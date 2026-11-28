@@ -156,6 +156,13 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNotNone(r['crossedAt'])
         self.assertGreater(r['crossedAt'], r['tailPast'])
 
+    def test_two_cars_inside_each_other_on_one_lane_go_on_the_one_ahead_first(self):
+        # (#602, line 17 s 18762, seed 13: the one ahead had the one behind it in its way, and the one behind the one ahead;
+        # our tram stood behind them for good. They start inside each other, so the overlap is not asserted here)
+        r = self.play('overlapOnLane')
+        self.assertGreater(r['a'], 20)
+        self.assertGreater(r['b'], 10)
+
     def test_walkers_round_a_ring_of_walks_no_longer_hold_a_car(self):
         # (#496: before #608 the walkers circled the ring for good and the car stood behind them)
         jam = self.play('walkerRing', fixOff=True, t=90)

@@ -299,6 +299,16 @@ export const SCENES = {
     }, report: () => ({ yielded, tramVMin: r1(vMin), crossedAt, tailPast }) };
   },
 
+  // Two cars inside each other on one lane, the one ahead 0.95 m on (two let into the lane at once): the one ahead goes on
+  // and the other after it (#602, line 17 s 18762, seed 13: each had the other in its way, and our tram stood behind the two
+  // for good). Reports how far each went in 10 s.
+  overlapOnLane() {
+    const T = build({ roads: [{ p: [[0, 0], [300, 0]], o: 1 }] });
+    const B = addCar(T, { road: 0, dir: 1, s: 10, v: 10, vNow: 0, id: 2 });
+    const A = addCar(T, { road: 0, dir: 1, s: 10.95, v: 10, vNow: 0, id: 1 });
+    return { T, t: 10, report: () => ({ a: r1(A.s - 10.95), b: r1(B.s - 10) }) };
+  },
+
   // A one-way street south over our track at x 0, its surface 8.7 m up until 6 m before the track's centre and at the
   // track's height from there (the ground under a viaduct taking the deck's height); a car on it 30 m off at 10 m/s, our
   // tram 30 m off at 10 m/s. The car's way meets the track at grade: it waits for the tram there (#602, line 9 s 11848,

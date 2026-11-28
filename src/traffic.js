@@ -1371,8 +1371,11 @@ export class Traffic {
     // (something whose centre is behind the car can never be in its way: a car beside the front of
     // a tram waited for it while the tram waited for the car)
     // (nor something on another level: the bridge above, the road below)
+    // (nor a car behind it on its own path, however near: one 0.95 m behind on the same lane, the two inside each other
+    // after a merge, was in its way here and it in that one's; the circle let the one behind go, which the one ahead on
+    // its own path still held, and our tram stood behind the two for good, line 17 s 18762, seed 13, #602)
     const near = obstacles.filter((o) => Math.abs(o.x - p0.x) < 50 && Math.abs(o.y - p0.y) < 50 && (o.x - p0.x) * p0.hx + (o.y - p0.y) * p0.hy > -1
-      && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART));
+      && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART) && !(o.car && o.car.path === c.path && o.car.s < c.s));
     if (!near.length) return null;
     for (let d = 2; d <= 40; d += 2) {
       let q = null;
