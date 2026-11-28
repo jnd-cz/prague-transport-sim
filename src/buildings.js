@@ -213,7 +213,7 @@ export function bridgeWire(data, ground) {
   const ceilings = new Ceilings();
   // A triangle's points over a track: halved along its longest side down to SCAN m, a piece dropped as soon as no
   // track comes within REACH m of it or it lies lower than WIRE_FROM m over the lowest rail that near (a deck the
-  // tracks run on), the last pieces' centres taken. (Every 0.4 m of every triangle near a track asked for its distance
+  // tracks run on), the last pieces' corners taken. (Every 0.4 m of every triangle near a track asked for its distance
   // to the tracks: 9.3 s of line 17's load, the decks the tracks run on sampled whole.) The tracks' index answers to
   // its cells' 10 m; a larger piece is halved unasked.
   const REACH = COLLECTOR + 0.1, SCAN = 0.5, own = ground.trackOwn;
@@ -227,10 +227,15 @@ export function bridgeWire(data, ground) {
     const lab = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), lbc = Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), lca = Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
     const m = Math.max(lab, lbc, lca);
     if (m <= SCAN) {
-      if (!ground.trackWithin(cx, cy, REACH)) return;
-      const z = (a[2] + b[2] + c[2]) / 3, zr = ground.trackAt(cx, cy);
-      // (to TOP_OVER m up: a model's top over a point says how far its underside can be lifted)
-      if (z > zr + WIRE_FROM && z < zr + TOP_OVER) ceilings.add(cx, cy, z, zr);
+      // (a last piece's corners, not its centre: the model's own corners and edges are among them, and a face's lowest
+      // edge is what the wire passes under. By their centres the lowest point of the bridge over line 9 at s 800 read
+      // 4.44 m over the rails, by the points inside each triangle before that 4.72 m.)
+      for (const p of [a, b, c]) {
+        if (!ground.trackWithin(p[0], p[1], REACH)) continue;
+        const zr = ground.trackAt(p[0], p[1]);
+        // (to TOP_OVER m up: a model's top over a point says how far its underside can be lifted)
+        if (p[2] > zr + WIRE_FROM && p[2] < zr + TOP_OVER) ceilings.add(p[0], p[1], p[2], zr);
+      }
       return;
     }
     if (m === lab) { const d = mid(a, b); scan(a, d, c); scan(d, b, c); }
