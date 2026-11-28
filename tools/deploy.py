@@ -136,10 +136,10 @@ def checks(allow_dirty, public=False):
 
 
 def data_matches(root=ROOT):
-    """Whether data/ holds what data/MANIFEST.json names: snapshot.py status's differences, none. (Read from its
-    printed line, "data: 10 differences" held "0 differences" and passed, #891.)"""
+    """Verify the required build files. The upload selects its data from the same manifest (#917)."""
     import snapshot  # (here, not at the top: it reconfigures stdout when imported)
-    return os.path.exists(os.path.join(root, "data", "MANIFEST.json")) and not snapshot.data_diff(root)
+    return (os.path.exists(os.path.join(root, "data", "MANIFEST.json"))
+            and all(kind == "new" for kind, _ in snapshot.data_diff(root)))
 
 
 def packed(rel):
@@ -164,7 +164,14 @@ def tag(commit):
 def site(commit, reports=False, github=True, public=False):
     """{path: bytes or a local file path} of everything that goes up (github: the review index asks it for the
     issues' titles and the PRs' questions). A public target has no review tools and is not indexed."""
-    rels = [r for r in files() if not (public and r.startswith(REVIEW_TOOLS))]
+    from snapshot import DATA_KEEP
+
+    with open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8") as fh:
+        man = json.load(fh)
+    data_paths = {f"data/{name}" for name in (man["files"].keys() | DATA_KEEP)}
+    # The deploy checkout is reused. data-fetch can leave files retired by a previous manifest on disk.
+    rels = [r for r in files() if (not r.startswith("data/") or r in data_paths)
+            and not (public and r.startswith(REVIEW_TOOLS))]
     out = {rel: os.path.join(ROOT, rel) for rel in rels if not packed(rel)}
     out.update(pack([rel for rel in rels if packed(rel)]))
     if reports:
@@ -172,8 +179,6 @@ def site(commit, reports=False, github=True, public=False):
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if f.endswith(".json"):
                 out[f"reports/headless/{f}"] = os.path.join(d, f)
-    with open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8") as fh:
-        man = json.load(fh)
     version = {"commit": commit, "subject": git("log", "-1", "--format=%s", commit),
                "data": {k: man[k] for k in ("snapshot", "built_at_commit", "published", "note") if k in man},
                "deployed": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
