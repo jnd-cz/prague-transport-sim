@@ -350,11 +350,11 @@ export function buildDtm(group, ground) {
     // (the area's thickness over the tracks: the wire is ground.wire's, src/wire.js, #71, lower under a bridge model, read
     // at each triangle's corners, the middles of its sides and its centre where they lie within 1.5 m of a drawn track)
     let thin = slab;
-    if (slab && ground.trackDist && ground.trackAt) {
+    if (slab && ground.trackWithin && ground.trackAt) {
       const Wr = ground.wire, mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2];
       for (const [p, q, r] of a.mesh) {
         for (const v of [p, q, r, mid(p, q), mid(q, r), mid(r, p), [(p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3]]) {
-          if (ground.trackDist(v[0], v[1]) > 1.5) continue;
+          if (!ground.trackWithin(v[0], v[1], 1.5)) continue;
           const zr = ground.trackAt(v[0], v[1]);
           if (v[2] < zr + 3) continue; // (a deck the track runs on, or beside it)
           thin = Math.max(SLAB_MIN, Math.min(thin, v[2] - zr - (Wr ? Wr.over(v[0], v[1], zr) : 5.34) - SLAB_OVER));

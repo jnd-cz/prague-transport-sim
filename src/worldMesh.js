@@ -104,6 +104,23 @@ export class SegmentIndex {
     }
     return z;
   }
+  // the lowest end height (add's za, zb) of the segments within r (<= cell) of (x, y), or null where there is none
+  lowest(x, y, r) {
+    const c = this.cell, ci = Math.floor(x / c), cj = Math.floor(y / c), r2 = r * r;
+    let z = null;
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      const arr = this.map.get(i * 65536 + j);
+      if (!arr) continue;
+      for (const [ax, ay, bx, by, , za, zb] of arr) {
+        const low = Math.min(za, zb);
+        if (z !== null && low >= z) continue;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+        if ((ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2 <= r2) z = low;
+      }
+    }
+    return z;
+  }
 }
 
 // Building footprints on a grid, for point-in-building tests.

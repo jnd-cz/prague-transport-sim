@@ -211,7 +211,33 @@ const CLASS_COLORS = {
 export function bridgeWire(data, ground) {
   const geo = data.geo.buildings, arr = geo.arr, q = geo.q;
   const ceilings = new Ceilings();
-  if (ground.trackDist && ground.trackAt) {
+  // A triangle's points over a track: halved along its longest side down to SCAN m, a piece dropped as soon as no
+  // track comes within REACH m of it or it lies lower than WIRE_FROM m over the lowest rail that near (a deck the
+  // tracks run on), the last pieces' centres taken. (Every 0.4 m of every triangle near a track asked for its distance
+  // to the tracks: 9.3 s of line 17's load, the decks the tracks run on sampled whole.) The tracks' index answers to
+  // its cells' 10 m; a larger piece is halved unasked.
+  const REACH = COLLECTOR + 0.1, SCAN = 0.5, own = ground.trackOwn;
+  const scan = (a, b, c) => {
+    const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3;
+    const r = Math.sqrt(Math.max((a[0] - cx) ** 2 + (a[1] - cy) ** 2, (b[0] - cx) ** 2 + (b[1] - cy) ** 2, (c[0] - cx) ** 2 + (c[1] - cy) ** 2)) + REACH;
+    if (r <= 9) {
+      const low = own.lowest(cx, cy, r);
+      if (low === null || Math.max(a[2], b[2], c[2]) <= low + WIRE_FROM) return;
+    }
+    const lab = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), lbc = Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), lca = Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+    const m = Math.max(lab, lbc, lca);
+    if (m <= SCAN) {
+      if (!ground.trackWithin(cx, cy, REACH)) return;
+      const z = (a[2] + b[2] + c[2]) / 3, zr = ground.trackAt(cx, cy);
+      // (to TOP_OVER m up: a model's top over a point says how far its underside can be lifted)
+      if (z > zr + WIRE_FROM && z < zr + TOP_OVER) ceilings.add(cx, cy, z, zr);
+      return;
+    }
+    if (m === lab) { const d = mid(a, b); scan(a, d, c); scan(d, b, c); }
+    else if (m === lbc) { const d = mid(b, c); scan(a, b, d); scan(a, d, c); }
+    else { const d = mid(c, a); scan(a, b, d); scan(d, b, c); }
+  };
+  if (own && ground.trackWithin && ground.trackAt) {
     for (const ch of geo.chunks) {
       if (!ch.k) continue;
       const [ox, oy, oz] = ch.o;
@@ -219,18 +245,8 @@ export function bridgeWire(data, ground) {
       for (const [bi, count] of ch.b.entries()) {
         if (ch.k[bi] === 1) {
           for (let t = v; t < v + count; t += 3) {
-            const P = [0, 1, 2].map((k) => [ox + arr[(t + k) * 3] * q, oy + arr[(t + k) * 3 + 1] * q, oz + arr[(t + k) * 3 + 2] * q]);
-            const e = Math.max(Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]), Math.hypot(P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]));
-            if (ground.trackDist((P[0][0] + P[1][0] + P[2][0]) / 3, (P[0][1] + P[1][1] + P[2][1]) / 3) > COLLECTOR + 0.5 + e) continue;
-            const n = Math.max(1, Math.ceil(e / 0.4));
-            for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
-              const bu = (i + 1 / 3) / n, bv = (j + 1 / 3) / n, bw = 1 - bu - bv;
-              const x = bw * P[0][0] + bu * P[1][0] + bv * P[2][0], y = bw * P[0][1] + bu * P[1][1] + bv * P[2][1];
-              if (ground.trackDist(x, y) > COLLECTOR + 0.1) continue;
-              const z = bw * P[0][2] + bu * P[1][2] + bv * P[2][2], zr = ground.trackAt(x, y);
-              // (to TOP_OVER m up: a model's top over a point says how far its underside can be lifted)
-              if (z > zr + WIRE_FROM && z < zr + TOP_OVER) ceilings.add(x, y, z, zr);
-            }
+            scan([ox + arr[t * 3] * q, oy + arr[t * 3 + 1] * q, oz + arr[t * 3 + 2] * q], [ox + arr[t * 3 + 3] * q, oy + arr[t * 3 + 4] * q, oz + arr[t * 3 + 5] * q],
+              [ox + arr[t * 3 + 6] * q, oy + arr[t * 3 + 7] * q, oz + arr[t * 3 + 8] * q]);
           }
         }
         v += count;
@@ -389,16 +405,23 @@ export function buildLod2(group, data, route, ground) {
         // under the model's own top there, whichever is lower. A corner of the top stays (its top is itself), so a
         // stair or a ramp keeps its surface.
         const Wr = ground.wire;
-        if (Wr.lifts.length) {
+        let nearLift = false;
+        if (Wr.lifts.length) { // (the models near a lifted place alone: by their boxes)
+          let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+          for (let i = 0; i < count; i++) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]); }
+          nearLift = Wr.liftNear(x0, y0, x1, y1);
+        }
+        if (nearLift) {
           const L = out.map((p) => { const l = Wr.liftAt(p[0], p[1]); return l && p[2] >= l.zr + LIFT_FROM && p[2] < l.to ? l : null; });
           if (L.some(Boolean)) {
             const tops = new Ceilings(); // (the model's own points near the lifted places, every 0.3 m)
             for (let t = 0; t < out.length; t += 3) {
               const [a, b, c] = [out[t], out[t + 1], out[t + 2]];
+              if (!Wr.liftNear(Math.min(a[0], b[0], c[0]), Math.min(a[1], b[1], c[1]), Math.max(a[0], b[0], c[0]), Math.max(a[1], b[1], c[1]))) continue;
               const n = Math.max(1, Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2])) / 0.3));
               for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
                 const bu = i / n, bv = j / n, bw = 1 - bu - bv, x = bw * a[0] + bu * b[0] + bv * c[0], y = bw * a[1] + bu * b[1] + bv * c[1];
-                if (Wr.liftAt(x, y)) tops.add(x, y, bw * a[2] + bu * b[2] + bv * c[2]);
+                if (Wr.liftNear(x, y, x, y)) tops.add(x, y, bw * a[2] + bu * b[2] + bv * c[2]);
               }
             }
             for (let i = 0; i < out.length; i++) {

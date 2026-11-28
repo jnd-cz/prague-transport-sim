@@ -33,7 +33,7 @@ const TOP_NEAR = 0.45;             // m in plan: a point's top is the highest po
 const HEADROOM_REACH = 20;
 const SAME_LEVEL = 3;              // m: a low point lowers the wires of tracks within this of its own rail height
 const LOW_STEP = 0.5, BESIDE = 6;  // m: the tracks are read for structures this often; within BESIDE m of a low point the wire keeps its height, not its height over the rails
-const CELL = 0.5, FAR = 512;
+const CELL = 0.5;
 
 // The clearance posted near a place: `list` is the line's `headroom` (tools/clearances.py: [{p: [[x, y], ...], mh}],
 // OSM's ways with a posted maxheight near the tracks), the answer the highest of the ways within HEADROOM_REACH m, or
@@ -150,10 +150,10 @@ export class Ceilings {
 // than a collector reaches (under WIRE_MIN + WIRE_UNDER over the rails) is no evidence of a low wire, the model or the
 // track's height is off there: `impossible` lists it, and its wire stays at its normal height. The heights are the
 // ceilings' as lifted (Ceilings.lift): `lifts` lists those places (the underside over the rails from, to; the clearance),
-// and `liftAt(x, y)` is the nearest lifted point within LIFT_REACH m in plan, for the models' corners (src/buildings.js).
+// and `liftAt(x, y)` is the nearest lifted point (of one a square metre) within LIFT_REACH m in plan, for the models'
+// corners (src/buildings.js); `liftNear(x0, y0, x1, y1)`: whether a box comes that near a lifted place at all.
 export function makeWire(tracks, ceilings, normal) {
   let low = [];
-  const far = new Map();
   if (ceilings.count) {
     // (every LOW_STEP m along each track, not at its vertices alone: a structure's edge is met within half a metre)
     for (const t of tracks) {
@@ -182,42 +182,49 @@ export function makeWire(tracks, ceilings, normal) {
   const impossible = places.filter((d) => d.under < WIRE_MIN + WIRE_UNDER);
   for (const d of impossible) for (const p of d.points) p.out = true;
   low = low.filter((p) => !p.out);
-  for (const p of low) {
-    const k = Math.floor(p.x / FAR) * 2000003 + Math.floor(p.y / FAR);
-    if (!far.has(k)) far.set(k, []);
-    far.get(k).push(p);
-  }
+  // (each place's box, as far out as its lowest point lowers a wire: a point outside every box has the normal height
+  // unasked; the models' envelope asks at every corner)
+  const boxes = places.filter((d) => !impossible.includes(d)).map((d) => {
+    const R = Math.max(BESIDE, ...d.points.map((p) => (normal - p.h) / WIRE_GRADE));
+    return { points: d.points, x0: Math.min(...d.points.map((p) => p.x)) - R, x1: Math.max(...d.points.map((p) => p.x)) + R,
+      y0: Math.min(...d.points.map((p) => p.y)) - R, y1: Math.max(...d.points.map((p) => p.y)) + R };
+  });
   const over = (x, y, zr) => {
-    if (!low.length) return normal;
     let h = normal;
-    const gx = Math.floor(x / FAR), gy = Math.floor(y / FAR);
-    for (let ix = gx - 1; ix <= gx + 1; ix++) {
-      for (let iy = gy - 1; iy <= gy + 1; iy++) {
-        for (const p of far.get(ix * 2000003 + iy) || []) {
-          if (Math.abs(p.zr - zr) > SAME_LEVEL + 0.08 * (Math.abs(p.x - x) + Math.abs(p.y - y))) continue;
-          const d = Math.hypot(p.x - x, p.y - y);
-          let v = p.h + d * WIRE_GRADE;
-          // (beside the structure the wire is no higher than under it, whatever the rails do: on a street that comes
-          // down to a bridge the rails before it stand higher, and a wire as high over them ran into the bridge's
-          // face; the maintainer, #71)
-          if (d < BESIDE) v = Math.max(WIRE_MIN, Math.min(v, p.zr + p.h - zr + d * WIRE_GRADE));
-          if (v < h) h = v;
-        }
+    for (const b of boxes) {
+      if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+      for (const p of b.points) {
+        if (Math.abs(p.zr - zr) > SAME_LEVEL + 0.08 * (Math.abs(p.x - x) + Math.abs(p.y - y))) continue;
+        const d = Math.hypot(p.x - x, p.y - y);
+        let v = p.h + d * WIRE_GRADE;
+        // (beside the structure the wire is no higher than under it, whatever the rails do: on a street that comes
+        // down to a bridge the rails before it stand higher, and a wire as high over them ran into the bridge's
+        // face; the maintainer, #71)
+        if (d < BESIDE) v = Math.max(WIRE_MIN, Math.min(v, p.zr + p.h - zr + d * WIRE_GRADE));
+        if (v < h) h = v;
       }
     }
     return h;
   };
-  const lifts = [], near = new Map(), LC = 16;
+  // (the lifted points by place, each place with its box; for liftAt one point a square metre, by 16 m cell: every
+  // corner of every model near a lifted place asks it, and with every point it took 4.8 s of line 17's load)
+  const lifts = [], near = new Map(), one = new Set(), LC = 16;
   for (const p of ceilings.lifted) {
     let d = lifts.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60);
-    if (!d) lifts.push((d = { x: p.x, y: p.y, from: Infinity, to: Infinity, mh: p.mh, points: 0 }));
+    if (!d) lifts.push((d = { x: p.x, y: p.y, from: Infinity, to: Infinity, mh: p.mh, points: 0, x0: p.x, x1: p.x, y0: p.y, y1: p.y }));
     d.points++;
     if (p.from - p.zr < d.from) Object.assign(d, { x: p.x, y: p.y, from: p.from - p.zr, mh: p.mh });
     d.to = Math.min(d.to, p.z - p.zr);
+    d.x0 = Math.min(d.x0, p.x); d.x1 = Math.max(d.x1, p.x); d.y0 = Math.min(d.y0, p.y); d.y1 = Math.max(d.y1, p.y);
+    const m = Math.floor(p.x) * 2000003 + Math.floor(p.y);
+    if (one.has(m)) continue;
+    one.add(m);
     const k = Math.floor(p.x / LC) * 2000003 + Math.floor(p.y / LC);
     if (!near.has(k)) near.set(k, []);
     near.get(k).push(p);
   }
+  // whether the box x0..x1, y0..y1 comes within LIFT_REACH m of a lifted place's box
+  const liftNear = (x0, y0, x1, y1) => lifts.some((d) => x1 >= d.x0 - LIFT_REACH && x0 <= d.x1 + LIFT_REACH && y1 >= d.y0 - LIFT_REACH && y0 <= d.y1 + LIFT_REACH);
   const liftAt = (x, y) => {
     if (!near.size) return null;
     let best = null, bd = LIFT_REACH;
@@ -230,5 +237,5 @@ export function makeWire(tracks, ceilings, normal) {
   };
   const r2 = (v) => Math.round(v * 100) / 100;
   return { over, low, drops: places.filter((d) => !impossible.includes(d)).map(round), impossible: impossible.map(round), ceilings, normal,
-    lifts: lifts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), from: r2(d.from), to: r2(d.to), mh: d.mh, points: d.points })), liftAt };
+    lifts: lifts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), from: r2(d.from), to: r2(d.to), mh: d.mh, points: d.points })), liftAt, liftNear };
 }
