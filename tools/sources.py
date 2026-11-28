@@ -96,8 +96,9 @@ LAYERS = {
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
-    # the feature layer (#14, tools/features.py): the archive survey's points, the survey's shelter footprints, OSM, rules
-    "furniture": ("dtmpoints", "zps", "osm", "rule:placement"),
+    # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
+    # shelter footprints, OSM's nodes of the kinds the survey lacks, rules
+    "furniture": ("truth", "dtmpoints", "zps", "osm", "rule:placement"),
     "buildings": ("lod2", "osm"),
     "walls": ("zps", "walls", "rule:placement"),
     "trees": ("trees", "osm"),
@@ -216,6 +217,7 @@ OVERRIDES = {
     "surveyGround": (("surveyGround", "places"), lambda f: f"{f['lat']},{f['lon']}", "tools/dtm.py (zps_ground.judge)"),
     "grassReview": (("grassReview", "answers"), lambda f: f["id"], "tools/track_styles.py",
                     lambda f: f.get("answer") == "grass"),
+    "features": (("features", "facts"), lambda f: f["id"], "tools/features.py"),
     "trackSurfaceReview": (("trackSurfaceReview", "answers"), lambda f: f["id"], "tools/track_styles.py",
                            lambda f: f.get("answer") in ("setts", "embedded", "panels", "grass")),
 }
