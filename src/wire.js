@@ -11,7 +11,7 @@
 export const COLLECTOR = 1.0;      // m a side of a track's axis that the collector takes (the lint's mounted-clear-of-tram)
 export const WIRE_FROM = 3.6;      // m over the rails: what stands from here up is over the collector, lower is beside the car body
 export const WIRE_UNDER = 0.15;    // m: the wire under the lowest point of a structure over the collector
-export const WIRE_MIN = 3.9;       // m: the wire is never lower over the rails: the T3's collector reaches down to 3.89 m (assets/t3h/rig.json minContactHeight)
+export const WIRE_MIN = 3.9;       // m: the wire is never lower over the rails: the T3's collector reaches down to 3.89 m (the rigged T3's rig, minContactHeight)
 // The wire's slope: at most 1 in (5 x the speed in km/h) is the desired figure of Yarra Trams' CE-019-ST-0032 (4.11.4, #71),
 // 1 in 250 at the network's 50 km/h, the gentlest it asks for at any speed driven here; 1 in 75 is its absolute limit.
 export const WIRE_GRADE = 1 / 250;
