@@ -7,8 +7,10 @@ the **data store** and is fetched by `tools/snapshot.py`, checked by SHA-256:
 |---|---|---|---|
 | raw sources (`raw/`): OSM, GTFS, street survey, Geoportál, terrain, imagery | `snapshots/<id>.json` (manifest), `snapshots/CURRENT` | `store/sources/<sha256>` | building the world |
 | built game data (`data/`, except `truth.json`) | `data/MANIFEST.json` | `store/builds/<sha256>` | playing, tuning the engine, lints |
+| players' feedback notes, screenshots and their states (#911) | nothing | `store/feedback/<site>/<id>.json`, `.jpg`, `.<time>-<machine>.event.json` | every machine's view of the notes (`tools/feedback.py --sync`) |
 
-Files are stored by their hash, so one that did not change between snapshots or builds is stored once.
+Files are stored by their hash, so one that did not change between snapshots or builds is stored once. Feedback files
+are stored by their own names instead: each is written once and never changed, so a sync only copies what one side lacks.
 
 ## Why snapshots
 

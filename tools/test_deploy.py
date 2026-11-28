@@ -395,10 +395,15 @@ class DeployTest(unittest.TestCase):
         with mock.patch.object(deploy.feedback, "DEST", dest), mock.patch("sys.stdout", new_callable=io.StringIO), \
                 mock.patch.object(deploy, "pull_reviews", lambda ftp: pulled.append(ftp.root)):
             pulled = []
-            deploy.main(["--pull"], connect=lambda cfg, pw: FakeFtp(os.path.join(self.tmp, cfg["user"])))
+            store = os.path.join(self.tmp, "store")
+            deploy.main(["--pull"], connect=lambda cfg, pw: FakeFtp(os.path.join(self.tmp, cfg["user"])),
+                        sync=lambda: deploy.feedback.sync(store=deploy.feedback.FolderRemote(store)))
         self.assertEqual(sorted(os.listdir(os.path.join(dest, "test"))), ["fb-20261111-120000-00000001.json"])
         self.assertEqual(sorted(os.listdir(os.path.join(dest, "alpha"))), ["fb-20261111-120000-00000002.json"])
         self.assertEqual(pulled, [os.path.join(self.tmp, "u")])  # (no review verdicts on the public target)
+        # (#911: what was pulled went on to the data store, for every machine)
+        self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
+                         {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
     def on_server(self):
         """{name: sha256} of the files on the fake host, the manifest and .part files left out."""

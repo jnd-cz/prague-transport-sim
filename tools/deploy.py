@@ -16,7 +16,8 @@ A "public" target (the closed alpha, #350) has no login: no review tools go up (
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
 version testers name), and after a deploy the URL is checked to serve the page and none of the review tools.
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
-feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them).
+feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
+and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
 stores them in submissions/ (no direct access); --pull moves them into <submissions>/<target>/ (tools/submissions.py
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
@@ -475,7 +476,7 @@ def protected(url):
     return status(url, "version.json")
 
 
-def main(argv=None, connect=connect):
+def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -498,6 +499,10 @@ def main(argv=None, connect=connect):
             except (ftplib.Error, OSError, SystemExit) as e:
                 print(f"{name}: pulling failed: {e}")
                 failed.append(name)
+        try:  # (#911: the notes to the data store, for every machine; what fails here goes up with the next pull)
+            sync()
+        except (SystemExit, OSError) as e:
+            print(f"feedback to the data store failed: {e}")
         if failed:
             raise SystemExit(1)
         return
