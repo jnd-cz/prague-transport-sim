@@ -16,6 +16,90 @@ python -I tools/snapshot.py data-fetch     # data/ to play and tune the game (~1
 python -I tools/snapshot.py fetch          # raw/ to build the world (~4.3 GB, the pinned source snapshot)
 ```
 
+### A Linux build machine (Debian 13 VPS)
+
+A second machine for what needs CPU and memory, not a GPU: world builds (`rebuild.py`, `ground_mesh.py` 21 GB,
+`city_terrain.py` 15 GB), the place loop, tool tests, unattended sessions. 8+ cores and 32+ GB. It has no GPU: page
+tests run on SwiftShader (slow, right answers), frame time means nothing there, and seeded compares stay on the
+machine that holds main's baselines. `heavy.py` queues per machine; the `rebuild` label is on GitHub and holds
+across machines. Steps, as a normal user with sudo (not root):
+
+1. **Packages** (Debian's own Python 3.13; `python-is-python3` lets the docs' `python` commands run as written):
+   ```bash
+   sudo apt update
+   sudo apt install -y git curl tmux python-is-python3 python3-pip python3-venv \
+       python3-pyosmium python3-pyproj python3-shapely python3-numpy python3-scipy python3-pil
+   python -m pip install --user --break-system-packages pydelatin==0.4.0 brotli playwright lameenc
+   python -m playwright install --with-deps chromium
+   python -P -E -c "import osmium, pyproj, shapely, numpy, scipy, PIL, pydelatin, brotli; print('ok')"
+   ```
+   (Debian refuses `pip install --user` into its Python; `--break-system-packages` only lets it write
+   `~/.local`.) **`gh` from GitHub's own packages, not Debian's:** Debian 13's gh 2.46 has no `blockedBy` field, so
+   `board.py`'s issue list fails and it says "GitHub not reachable" (Windows had 2.103.3; 2.106.0 works):
+   ```bash
+   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+       | sudo tee /usr/share/keyrings/githubcli-archive-keyring.gpg > /dev/null
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg]" \
+       "https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+   sudo apt update && sudo apt install -y gh && gh --version
+   ```
+   Without sudo, the release's `gh` binary in `~/.local/bin` does too (updated by hand).
+2. **Clock and environment.** The night window (23:00-07:00) is the machine's local time. `/tmp` is erased at boot,
+   and `heavy.py`'s queue and history live under the temp folder: `TMPDIR=/var/tmp` keeps the history.
+   ```bash
+   sudo timedatectl set-timezone Europe/Prague
+   echo 'export TRAMDATA_CACHE="$HOME/tramdata-cache"' >> ~/.bashrc
+   echo 'export TMPDIR=/var/tmp' >> ~/.bashrc
+   echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+   source ~/.bashrc && mkdir -p "$TRAMDATA_CACHE"
+   ```
+3. **Claude Code**, signed in through a link opened on another device:
+   ```bash
+   curl -fsSL https://claude.ai/install.sh | bash
+   claude --version && claude doctor
+   claude                  # log in: open the printed URL elsewhere, paste the code back
+   ```
+4. **GitHub**: a fine-grained token for this repository only, under *Repository permissions*:
+
+   | permission | access | for |
+   |---|---|---|
+   | Contents | read and write | push branches (and small doc changes to main) |
+   | Pull requests | read and write | open, update and comment on PRs |
+   | Issues | read and write | comments, labels (`rebuild`, `needs-user`), findings |
+   | Actions | read and write | read CI runs and their logs, rerun or cancel a run |
+   | Commit statuses | read | the checks on a commit |
+   | Workflows | read and write | only for CI work (`.github/workflows/`) |
+   | Metadata | read | (always on) |
+   | everything else | no access | |
+
+   With Contents left on read, `git push` fails with 403 "Permission … denied" although the account owns the
+   repository (the ruleset on main only forbids deletion and force-push); a token's access can be edited in place.
+   ```bash
+   gh auth login           # GitHub.com, HTTPS, paste the token
+   gh auth setup-git && gh auth status   # run setup-git with the gh that stays (it writes that gh's path)
+   git push --dry-run origin main        # "Everything up-to-date" or a ref line: the token can push
+   ```
+5. **Clone**, then the store's key and SSH config as in [DATA.md](DATA.md) (one-time setup, steps 1-3). Copy the
+   `Host tramdata` block from a machine that has it; check the server's fingerprint on the first `sftp tramdata`
+   against that machine's (`ssh-keygen -lF "[host]:port"`).
+   ```bash
+   git clone https://github.com/jnd-cz/prague-transport-sim ~/transport-game && cd ~/transport-game
+   git config user.name "<name>"
+   git config user.email "2506000+jnd-cz@users.noreply.github.com"
+   chmod 600 ~/.ssh/config
+   python -I tools/snapshot.py fetch && python -I tools/snapshot.py data-fetch
+   ```
+6. **Check**: `python -I tools/board.py`, `python -I tools/test_all.py`, then one line's build through the queue.
+   `free -h`: the builds read the `available` column (`sysinfo.available_gb`, MemAvailable, #897), not `free`.
+7. **Sessions from the phone**: Claude Code in tmux with Remote Control; the session shows in the Claude app.
+   ```bash
+   tmux new -s tram        # Ctrl+B D leaves it running; tmux attach -t tram comes back
+   cd ~/transport-game && claude remote-control
+   ```
+
+On Linux a job's stop ends what it started by walking the process tree; a `kill -9` of `heavy.py` itself leaves
+its children running (no Job Object there).
+
 ## Rebuild the line data
 
 Every build reads the pinned source snapshot in `raw/` (DATA.md); OSM comes from its local extract
@@ -128,13 +212,13 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them) |
-| `dtm_points` | `lineN.dtmpoints.json` | street furniture from the archived technical map |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
 | `geoportal` | `lineN.geo.json`, `lineN.bld.bin` | 110 m either side of the route: IPR LOD2 buildings and Mosty 3D bridges (I3S), retaining walls with heights, the city tree register (`--trees-only`); without it the game extrudes OSM footprints |
 | `dtm` → `zps_source` | `lineN.dtm.json`, `lineN.zps.json` | the surveyed streets (DTM ZPS), their ground level judged against IPR (`tools/zps_ground.py`, #446), their decks checked against Mosty 3D and the raised rails, flat over the ways under them, thinner by `maxheight` (`tools/zps_decks.py`, #445), railway yards, lawns and paved yards on IPR's ground marked to take the lidar inside and the passages' plugged portals on IPR's floor (`tools/zps_inside.py`, #444), with their kerbs put back (`tools/kerbs.py`, #21), then the survey's own lines for review mode; the districts per line are `DTM` in `tools/dtm_packages.py`, lines held from it are `HOLD` |
 | `placement` | `lineN.json`, `lineN.built.geojson` | where each signal stands and where the front stops beside a hung one, by the game's rules with the rule that decided (`signals`; `signalsRaw` as `build_line` found them), where each platform is drawn, and the stop types from the survey's areas (`vienna`: so after `dtm`, #701). The compiled world for review (docs/architecture.md §10.4). The game logs where its own rules disagree (`game.placementDiffs`, #22). From here on a line with surveyed streets needs its `lineN.dtm.json`: a step that reads it and finds none stops `rebuild.py` (`tools/step_inputs.py`) |
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
+| `features` | `lineN.features.json` | the feature layer (#14): every placed object as a record with its source's id, kind, place, heading and mount; now the archive survey's points (raw answers fetched by `dtm_points.py --refresh`) and the surveyed shelter footprints (`docs/decisions/2026-11-28-feature-layer.md`; `--geojson OUT` writes them for a review) |
 | `line_heights` (all lines once) | `lineN.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
@@ -270,21 +354,58 @@ the browser has `EXT_disjoint_timer_query_webgl2`; it starts 10 s before the dep
 minute is measured from the departure on, all driving. The Reference test is line 17 from Palackého náměstí (by name, not the middle stop) with
 the detailed model. `tools/test_perf.py --runs N` runs it N times here.
 
+**Where a frame's time goes, without the GPU's timer** (#705: Firefox has none, and most weak machines' results
+come from it; `tools/feedback.py --perf` shows each):
+
+- **The page's own time a frame** (`cpuMs`, `cpuP90`; of it the game's steps `cpuSim` and the draws' calls
+  `cpuDraw`), in a shift's summary and a test's result: its scripts from the frame's start to its end. An interval
+  near it is the processor's and no smaller picture shortens it. The reference stretch here (Arc A770, 1280 x
+  720, 2026-11-27): 6.2 ms in Chromium (steps 0.8, draws' calls 4.4), 10.6 ms in Playwright's Firefox (1.4, 7.2).
+- **A draw waited for** (`drawWaitMs`, a test's 3 s after its minute): each frame reads a pixel back, which
+  returns once the GPU has drawn the frame; the time from the draw's first call to that. It holds the draws'
+  calls, so it is the upper bound of the GPU's time, and follows it: in Chromium here the timer's 2.2, 5.5 and
+  12.1 ms a frame (1280 x 720; 7680 x 4320; that with `gfx=log,snowall`) read 4.9, 11.1 and 17.4 ms.
+- **Half the resolution** (`half`, a test's four windows of 3 s after that, in turn at half the resolution each
+  way and at the full one, each window's first 0.5 s left out): the frames a second of both, on the same stretch
+  of route. Equal rates say the pixels are not the limit: Playwright's Firefox here ran the minute at 45.1 frames
+  a second and the windows at 39.9 (640 x 360) and 39.8 (1280 x 720). A display's rate caps both: a machine
+  already at it shows nothing here.
+
 **What the fragments cost** (#705): a weak GPU is short of fragments, not of triangles or draw calls (the testers'
-phone was no faster with both halved). The page's address takes drawing switches, each change alone or several
-(`?gfx=nolog,snowif,front,pr1,noaa`, `src/gfx.js` lists them); a performance test's result and a note's machine
-facts carry the list, the renderer's pixel ratio and whether the canvas is antialiased. Here the frame interval
-cannot see the fragments: on the Arc A770 a frame takes 3.0 ms at pixel ratio 1 and 3.1 ms at 1.75, the CPU's
-time. `tools/frametime.py --ratio 1,6` sets the renderer's ratio in the bench and prints the GPU's own time for a
-frame's draws and its cost per megapixel; 6 is 7680 x 4320, the largest buffer Chromium draws in full (at 8 it cuts
-the buffer: the row is marked and left out of the cost). Line 17, the detailed model, stop 15, ratio 6, GPU time
-of two runs each, 2026-11-27: 10.6 / 10.8 ms as drawn now; 5.9 / 5.7 without the logarithmic depth buffer; 6.1 /
-6.0 with the snow's noise in the shaders only while it snows; 9.6 / 9.6 with front faces only on the ground and the
-buildings; 6.8 / 6.8 without antialiasing; 2.9 / 2.9 without the depth buffer and the noise together, which is what
-the same frame takes at ratio 1 (2.4-3.3 ms: the GPU is then no longer the limit, and front faces on top of the two
-measure nothing more). `tools/shot.py --params gfx=front --ref .` shows what a switch changes in a picture: the
-noise's switch nothing in any weather (the snow's shader is the same text), no logarithmic depth only hairlines
-at edges in four views, front faces the roofs (wound inwards: some vanish, others show their insides).
+phone was no faster with both halved). Two things made every fragment dear, and the page draws without both since
+2026-11-27: the logarithmic depth buffer (three.js then writes each fragment's depth, so the GPU cannot reject a
+hidden fragment before shading it) and the snow's two octaves of noise, which ran in every weather (now compiled
+into a material only while it snows; the snow's first draw compiles them anew, 381 ms once here). The page's address
+takes drawing switches to measure with, each alone or several (`?gfx=log,snowall,front,pr1,noaa`, `src/gfx.js`
+lists them: `log` and `snowall` draw the old way); a performance test's result and a note's machine facts carry the
+list, the renderer's pixel ratio, the render scale and whether the canvas is antialiased, and
+`tools/feedback.py --perf` gives each list its own row.
+
+- **Here** the frame interval cannot see the fragments: on the Arc A770 a frame takes 3.0 ms at pixel ratio 1 and
+  3.1 ms at 1.75, the CPU's time. `tools/frametime.py --ratio 1,6` sets the renderer's ratio in the bench and
+  prints the GPU's own time for a frame's draws and its cost per megapixel; 6 is 7680 x 4320, the largest buffer
+  Chromium draws in full (at 8 it cuts the buffer: the row is marked and left out of the cost). Line 17, the
+  detailed model, stop 15, ratio 6, GPU ms a frame, 2026-11-27: 10.6 the old way (`log,snowall`); 5.7-5.9 with
+  the noise only (`snowall`); 5.9-6.1 with the logarithmic depth only (`log`); 2.9 as drawn now, which is what the frame
+  takes at ratio 1 (the GPU is then no longer the limit); with the old way, 6.8 without antialiasing and 9.6 with
+  front faces only on the ground and the buildings (nothing more once the two are gone; roofs are wound inwards,
+  so `front` is for timing only).
+- **On a tester's integrated GPU** (Intel HD Graphics 400 as Firefox names it, 1699 x 1016; the reference test,
+  2026-11-27): 43.5 frames a second and 32.7 % of frames over 20 ms the old way; 59.4 and 1.0 % without the
+  logarithmic depth; 58.4 and 2.4 % without the noise. Either alone reaches that display's 60 Hz.
+- **Flicker** is what the logarithmic depth buffer was for, and `tools/flicker.py` counts it in motion: the same
+  drive drawn two ways, the pixels that change and come back. At eight places of lines 17 and 22 (cab and chase)
+  the plain buffer has 4-27 flicks a frame of its own, the logarithmic one 33-234: thin dark cracks along the
+  seams of the track bed's triangles, which the plain buffer does not draw. With the near plane put at 1 mm
+  (`--near 0.001`, its calibration) the plain buffer's own flicks rise from 6 to 103 and from 4 to 54: rails
+  against their bed, far windows against their walls. The near plane is 0.3 m and the far one the fog's end (at
+  most 970 m).
+- **The render scale** (the menu; `src/autoscale.js`): automatic, it steps to 75 % and 50 % of the display's
+  pixels along each axis while over a quarter of the driving frames take over 20.5 ms, and takes a step back when
+  the frames got no shorter for it (the CPU, or a display held to 30 frames a second). The performance overlay
+  and a note's machine facts say what it decided. A performance test and `?gfx=pr<n>` hold the scale.
+
+`tools/shot.py --params gfx=log,snowall --ref origin/main` shows what a switch changes in a picture.
 
 **The HUD's cost** (`python -P -E tools/bench/hud.py`, #706): what one update of the HUD changes in the page (0 when
 nothing changed: texts are written only when they change, `src/hud.js` `put`) and how long it takes with the CPU
@@ -427,7 +548,8 @@ python -I tools/datadiff.py --line 17 dtm --ref '5d6c427^'
 ```
 
 `shot.py` writes individual PNGs, a labelled pair and camera/data hashes to `reports/shots/`. The small things drawn near the camera (`src/nearbatch.js`) are refilled round the captured camera before the picture, and the JSON keeps each set's range and drawn count (`near`); two captures of one checkout are the same picture (`tools/test_shot.py`, #689).
-Views: `cab` (default), `chase`, `review`. The tram is paused at `s`, traffic and HUD are hidden;
+Views: `cab` (default), `chase`, `review` (`--drawn`: from above as the game draws the place, without the review's
+surface classes, kerbs, seams and track line over it). The tram is paused at `s`, traffic and HUD are hidden;
 review uses `&at=` at that route point. Both sides use the current view's exact camera, so a changed
 profile cannot move the comparison camera. It starts its own free-port servers, one view at a time.
 The reference defaults to `origin/main`: a git revision is exported temporarily with its published
@@ -715,7 +837,8 @@ merge (#578 on #575).
 standing on it, mergeable, its checks passed, the worktree's changed and untracked files looked at; then the squash
 as `<PR title> (#PR)`, the worktree, the local and the remote branch removed and the agent's label taken off. gh's
 own `--delete-branch` removes the worktree folder with its untracked files at once (gh 2.103.3, seen at #751 and
-#752: each folder was gone right after its merge).
+#752: each folder was gone right after its merge). An issue split over two branches (#228's two PRs) is merged one
+branch at a time with `--branch N-...`; without it the merge refuses, and the label stays until the last one goes (#891).
 
 **Unattended runs:** an investigation script is committed only when it runs like the other tools: its own server
 on a free port (as `headless.py`), no fixed agent port, a usage line at the top. Without issues allowed, findings

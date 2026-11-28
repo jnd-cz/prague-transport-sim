@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -465,6 +465,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   underside 1.2 m apart, and Libeň's railway areas lie about 1 m under the top: a piece keeps its offset from the top,
   the nearest face flipped between the two.
   The rails, not our track profile, check the decks: `line_heights.py` runs after `dtm.py` and reads its sidecar.
+- **A bridge's outline in the survey (class `deck`) is no surface** (#13, `src/groundDraw.js` `buildDtm`, the lint
+  `outlineOverStreets`). It is one coarse area under everything the bridge carries, with heights only along its edges
+  (the parapet's or the kerb's), and the page laid it with an offset of its own. Drawn as a slab like the streets on
+  it, it stood 0.02-0.5 m over the carriageway and the sidewalks on 5,732 of its 8,940 m2 on Trojský most and within
+  1.5 cm of them on 1,059 m2 more, in soft-edged patches; on Čechův most over the sidewalks along both edges (line 17,
+  the maintainer's notes of 2026-11-27). Its top is not drawn where another area of a structure but a roof lies within
+  3 m of it in height: of the outlines' area 71,545 of 79,379 m2 is cut on line 17, 41,192 of 42,950 on line 9. What is
+  left is the bridge's body where the survey has no street: the strips past the sidewalks, the gaps between areas. The
+  check counts places on our bridges where the outline is the first surface over a street: 50, 46, 33, 31 and 3 on
+  lines 9, 17, 22, 23 and 37 before, none after.
 - **Along a kerb the survey and IPR's lidar are equally noisy** (#470, `tools/bench/street_scatter.py` on the five lines'
   data of 2026-11-12). Straight street outline over 8 cm off its 21 m mean, survey / IPR read 1 m inside the area:
   road 1.8-2.7 / 1.6-2.3 %, tram 1.7-3.3 / 0.4-2.1 %, sidewalk 4.0-5.1 / 3.6-5.9 %, parking 1.5-4.3 / 4.5-9.6 %, paved
@@ -1202,6 +1212,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   The survey also has 65 km of `Terénní_hrana` (the tops and feet of slopes) on line 17, not read by the ground, and
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
+
+### Placed objects: the feature layer (#14)
+
+- **One record per object** in `data/lineN.features.json` (`tools/features.py`, `src/features.js`): the fields and
+  the reasons are in `docs/decisions/2026-11-28-feature-layer.md`.
+- **The archive survey's points** (`DTMP_CUR_TMISZNAK_B`, state 2024-06-30) carry an object number, kept as the id
+  (`dtmp:<number>`): of 76,142 objects along lines 9, 17, 22, 23 and 37, 11,775 lie along more than one line and
+  have one id on each. They have no height and no heading.
+- **One shaft is often recorded twice,** under two networks' codes: of a ground cover's kind, one record per 0.3 m
+  each way is kept (304-658 dropped a line).
+- **A grate has no heading in the survey:** it takes the nearest carriageway segment's. 317-652 grates a line have
+  no carriageway within the 20 m cells around them (courtyards, parks, squares) and lie unturned.
+- **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
+  taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
 
 ### Street design: ČSN 73 6110 (2006, amendment Z1 2010)
 
@@ -2021,7 +2045,8 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
 
 ## Environment (Windows dev machines)
 
-- Python `-I` ignores `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`.
+- Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
+  `tools/test_all.py` runs each test with `-X utf8` (#891).
 - Shell heredocs with quotes or backticks break: write scripts to a file.
 - ES modules are cached hard: the dev server sends `no-store`; import tools with `?v=` + `Date.now()`.
 - A full listen backlog refuses connections on Windows (Linux queues them). Python's HTTP server
