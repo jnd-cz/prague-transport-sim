@@ -7,15 +7,21 @@
 // tram's stopping distance (v²/2 + 10 m at 1 m/s2) while it moved faster than 2 m/s (of them bold);
 // bells = the autopilot's bell; hits = collisions with crossing cars.
 import { stuckWatch, stuckScene } from './stuck.js';
-import { bodies, sep } from './giveway.js';
+import { boxesApart as sep, tramBoxes } from '../../src/traffic.js';
 import { T3 } from '../../src/tram.js';
 
 // #602: a car's body (its type's half length and half width over the tyres, src/carTypes.js) against both tracks. FOUL: a
 // tram's half width (1.25 m) with its swing in a tight curve's overhang (about 0.45 m) and 0.3 m; a body corner nearer a
 // track's centre fouls the tram passing there
 const FOUL = 2.0;
-// #602: a car's box, its type's size; and how far it is from a T3 body on route rt with the body's middle at route position
-// sm and 3.5 and 7 m either side (the swept body there, the bodies as the give-way check places them: < 0 inside it)
+// #602: a tram's bodies on route rt with its front at sF, one box per car, placed by the running gear as the traffic's rules
+// place them (src/traffic.js tramBoxes; the body's half length and width, 7.0 and 1.25 m)
+function bodies(rt, sF, cars = 1) {
+  if (sF - T3.length < -1 || sF > rt.length + 1) return [];
+  return tramBoxes(sF, cars, (q) => { const p = rt.at(q); return [p.x, p.y, 0, 0]; }).map((b) => ({ x: b.x, y: b.y, hx: b.hx, hy: b.hy, l: 7.0, w: 1.25 }));
+}
+// a car's box, its type's size; and how far it is from a T3 body on route rt with the body's middle at route position sm and
+// 3.5 and 7 m either side (the swept body there: < 0 inside it)
 const carBoxOf = (p, c) => ({ x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW ?? 0.9 });
 function swept(rt, sm, box) {
   let least = Infinity;
