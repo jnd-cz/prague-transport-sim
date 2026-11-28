@@ -118,6 +118,13 @@ things are done, and why a rule exists, is in the files it points to:
   or penalty run and every seedless move needs a reason tied to the change.
 - A measurement worth repeating becomes a check (`tools/bench/`, a `headless.py --checks` entry). Scratch output
   goes to `reports/` or outside the checkout.
+- **Gotchas** (each cost a session time): `test_all.py -k` takes one pattern (a second `-k` replaces the first: loop
+  over them); `test_all.py --list` says how each test runs (`-I`, `-P -E`, browser); a worktree started without
+  `--fetch-raw` skips the tests that read `raw/` silently, as `(skipped=N)`; `board.py` is imported by `rebuild.py`,
+  whose step keys follow what it imports, so `board.py` imports any other tool inside the function that needs it;
+  sftp batches take paths relative to the checkout (`snapshot.Store`), so a tool copies through a temporary folder
+  in it; `gh` must know `blockedBy` (2.103 or newer; Debian's 2.46 does not, and `board.py` then says "GitHub not
+  reachable"); CI lints with `ruff check tools` at the version in `.github/workflows/tests.yml`.
 
 ## Unattended runs (overnight, Codex /goal, scheduled sessions)
 
@@ -135,7 +142,6 @@ things are done, and why a rule exists, is in the files it points to:
 |---|---|---|---|
 | stops, load10 | 9 seed 2; 17 `load10` seed 5 | one brake-to-drive change with nothing in front, 1.7 m before the stop point (Klamovka s 6087; Strossmayerovo náměstí s 16329) | #756 |
 | u3 | 9 seed 4 | one collision at s 20286, on main since at least 9c98999 | #884 |
-| `test_people.py` (browser) | | scene "Doors I": the 6 at the shut doors do not each go as one figure into the first car (jumps of 14.1 and 4.8) | #249 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
 
 ## Code and docs
