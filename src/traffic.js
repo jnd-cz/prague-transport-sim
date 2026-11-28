@@ -359,6 +359,7 @@ export class Traffic {
     for (const L of N.lanes) {
       const r = this.roads[L.road], k = L.road, dir = L.dir, path = new Path(pts(L.p)), trim = Math.min(5, r.path.length * 0.2);
       const lane = { id: this.laneList.length, road: r, k, dir, sel: L.sel, trim, path, from: r.ends[dir > 0 ? 0 : 1], to: r.ends[dir > 0 ? 1 : 0] };
+      path.hf = r.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
       this.laneList.push(lane);
       r.lanes.push(lane);
       for (const q of path.p) {
@@ -440,6 +441,7 @@ export class Traffic {
         const t = Math.max(0, Math.min(1, ((x - p0.x) * (p1.x - p0.x) + (y - p0.y) * (p1.y - p0.y)) / (d * d)));
         return ha(x, y) * (1 - t) + hb(x, y) * t;
       };
+      c.path.hf = c.hf;
     }
     this.connectors.set(key, c);
     return c;
@@ -795,7 +797,11 @@ export class Traffic {
         if (ob && (gap === null || ob.gap < gap)) { gap = ob.gap; vLead = ob.v; gapFor = ob.car || ob.tram || ob.walker || (ob.what === 'our tram' ? tram : null); }
         c.xing = xs.find((x) => x.rt === this.route) || null; // (our track's: the checks read it)
         for (const x of xs) {
-          if (c.z !== undefined && x.sOurs !== null && Math.abs(c.z - this.ground.profile.height(x.sOurs)) > LEVEL_APART) continue;
+          // (not a place on another level, as the way's height where it comes nearest the track tells, not the car's height
+          // now: line 9 s 11848, seed 1, a car on a lane at grade across our track read 8.7 m above it 20 m before, the
+          // surface there taking the magistrála's viaduct over it, and drove into our tram's side at 11 m/s, #602)
+          const zw = x.zWay ?? c.z, sl = x.zWay !== null && x.zWay !== undefined ? x.sLevel : x.sOurs;
+          if (zw !== undefined && sl !== null && Math.abs(zw - this.ground.profile.height(sl)) > LEVEL_APART) continue;
           const ours = x.rt === this.route, { dC, sx } = x, v = c.vNow ?? 0, front = dC - c.half;
           // where it waits: its front YIELD_GAP before the first track of the group, or before this one when already past that
           const gFront = x.g.dC - c.half, wait = gFront > 0 ? gFront : front;
@@ -1076,8 +1082,10 @@ export class Traffic {
   // track's s on each part of the route it comes near (addSpan); railsLen the metres within RAILS of it, rsx the track's s
   // where it first comes within RAILS (null: never); rt that route, sOurs our route's position at sIn (for the heights;
   // null where the opposite track runs apart from ours); the least distance to the centre, the side of it the path is on
-  // first and last (+1 left, -1 right) and how often it changed sides. Every approach at any angle: what it is, the way it
-  // is part of tells (_wayCrossings). Not where our track passes over the path on a bridge.
+  // first and last (+1 left, -1 right) and how often it changed sides; zWay the way's height (the surface its cars stand on)
+  // at its point nearest the track and sLevel our route's position there (null where the opposite track runs apart from
+  // ours): its level. Every approach at any angle: what it is, the way it is part of tells (_wayCrossings). Not where our
+  // track passes over the path on a bridge.
   _trackCrossings(path) {
     if (path._xings) return path._xings;
     const out = [];
@@ -1088,13 +1096,15 @@ export class Traffic {
         const p = path.at(s), n = rt.nearest(p.x, p.y);
         if (n && n.d < NEAR) {
           const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
+          const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
           if (!cur) {
-            const o = rt === this.route ? n : this.route.nearest(p.x, p.y), sOurs = o && o.d < 10 ? o.s : null;
-            cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: n.d,
-              sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, skip: sOurs !== null && this.ground.profile.overBridge(sOurs) };
+            const sOurs = ours();
+            cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
+              zWay: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, skip: sOurs !== null && this.ground.profile.overBridge(sOurs) };
             out.push(cur);
           }
           if (n.d > 0.05) { if (side !== cur.sides[1]) cur.flips++; cur.sides[1] = side; }
+          if (n.d < cur.minD) { cur.zWay = path.hf ? path.hf(p.x, p.y) : null; cur.sLevel = ours(); }
           cur.minD = Math.min(cur.minD, n.d);
           cur.sxOut = n.s;
           addSpan(cur.spans, n.s, n.d < BAND, s, Math.min(path.length, s + 1));
@@ -1173,6 +1183,9 @@ export class Traffic {
       x.sx = band ? x.sxBand : x.sxNear; x.sxOut = band ? x.sxBandOut : x.sxNearOut;
       if (band) x.k = x.kBand;
       if (x.dC >= ahead || x.dOut + car.half < 0) continue; // (beyond 45 m; or left behind)
+      // (its level: the way's height where it comes nearest the track, and our route's position there)
+      const lv = x.parts.reduce((a, b) => (b.minD < a.minD ? b : a));
+      x.zWay = lv.zWay; x.sLevel = lv.sLevel;
       const reach = () => x.parts.some((st) => this._stretchReach(st, car.half, car.halfW) < 0);
       x.kind = !band ? (reach() ? 'reach' : null) : x.railsLen >= RAILS_RUN ? 'rails'
         : (!x.endsIn && x.sides[0] !== x.sides[1]) || x.flips > 0 || x.minD < CROSSES ? 'cross' : reach() ? 'reach' : null;
