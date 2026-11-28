@@ -212,13 +212,13 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
-| `dtm_points` | `lineN.dtmpoints.json` | street furniture from the archived technical map |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
 | `geoportal` | `lineN.geo.json`, `lineN.bld.bin` | 110 m either side of the route: IPR LOD2 buildings and Mosty 3D bridges (I3S), retaining walls with heights, the city tree register (`--trees-only`); without it the game extrudes OSM footprints |
 | `dtm` → `zps_source` | `lineN.dtm.json`, `lineN.zps.json` | the surveyed streets (DTM ZPS), their ground level judged against IPR (`tools/zps_ground.py`, #446), their decks checked against Mosty 3D and the raised rails, flat over the ways under them, thinner by `maxheight` (`tools/zps_decks.py`, #445), railway yards, lawns and paved yards on IPR's ground marked to take the lidar inside and the passages' plugged portals on IPR's floor (`tools/zps_inside.py`, #444), with their kerbs put back (`tools/kerbs.py`, #21), then the survey's own lines for review mode; the districts per line are `DTM` in `tools/dtm_packages.py`, lines held from it are `HOLD` |
 | `placement` | `lineN.json`, `lineN.built.geojson` | where each signal stands and where the front stops beside a hung one, by the game's rules with the rule that decided (`signals`; `signalsRaw` as `build_line` found them), where each platform is drawn, and the stop types from the survey's areas (`vienna`: so after `dtm`, #701). The compiled world for review (docs/architecture.md §10.4). The game logs where its own rules disagree (`game.placementDiffs`, #22). From here on a line with surveyed streets needs its `lineN.dtm.json`: a step that reads it and finds none stops `rebuild.py` (`tools/step_inputs.py`) |
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
+| `features` | `lineN.features.json` | the feature layer (#14): every placed object as a record with its source's id, kind, place, heading and mount; now the archive survey's points (raw answers fetched by `dtm_points.py --refresh`) and the surveyed shelter footprints (`docs/decisions/2026-11-28-feature-layer.md`; `--geojson OUT` writes them for a review) |
 | `line_heights` (all lines once) | `lineN.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
@@ -252,6 +252,11 @@ same of the written file, both from above as pictures, and the **locality**: the
 and its ring only, so with unchanged tools every difference is a rule that reads something farther away, named by
 what gave the vertex its height. A ground rule is tried on its places first; the lines are rebuilt once for a
 batch of changes.
+`--streets` also builds the street surface's squares (`street_profile.build_square`, 300 m, about 9 s each after
+30 s reading the line) reaching the place's reach and 50 m round it, by the tools at hand, and the ground reads them
+in place of `data/lineN.streets.*` (`ground_mesh.STREETS`): a rule of the street surface shows on its places before
+the lines' rebuild (#653). The report gives the squares built and the cells over 1 cm off the file's; built by the
+file's own tools, a square matches it to the cell. A rule marked `streets` in `tools/ground_rules.py` turns it on.
 
 **Which places a ground change runs** (#865). Two sets:
 - **`--locality`:** a fixed set of 8, one place for each kind of defect #812 found reading past the ring (`tools/ground_rules.py` `LOCALITY`). It is built with one ring and with two in 13.5 min at 4 at once (2026-11-26), and each place must come out with 0 triangles and 0 heights differing.
@@ -660,6 +665,10 @@ edges); `--import` takes the answers into `data/truth.json` `grassReview`, and g
 steeper than 1:1, and at the places #447's thread named (`python -P -E tools/stairs_review.py`, which prints the stairs
 per line, one flight or not and how steep; `--table` alone); `--import` takes the kinds into `data/truth.json`
 `stairsReview`, keyed by a point inside the area.
+`?line=17&review=reports/review/sidewalk-walls-17.json` asks at which level a walkway meets a wall where the survey's
+heights there and IPR's lidar part by over 1 m (#653; `python -P -E tools/sidewalk_walls_review.py`, which prints the
+metres per line and kind; `--table` alone, `--list N` each kind's longest stretches); `--import` takes the answers into
+`data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
 `?line=17&review=reports/review/track-sources-17.json` lists where the track is not from DI and where DI and
 OSM disagree on a switch (#20, `tools/track_sources.py`); "matches reality" recorded in `data/truth.json`
 (`trackSources.reviewAnswers`) takes a finding off the list, anything else goes in a note.

@@ -118,6 +118,13 @@ things are done, and why a rule exists, is in the files it points to:
   or penalty run and every seedless move needs a reason tied to the change.
 - A measurement worth repeating becomes a check (`tools/bench/`, a `headless.py --checks` entry). Scratch output
   goes to `reports/` or outside the checkout.
+- **Gotchas** (each cost a session time): `test_all.py -k` takes one pattern (a second `-k` replaces the first: loop
+  over them); `test_all.py --list` says how each test runs (`-I`, `-P -E`, browser); a worktree started without
+  `--fetch-raw` skips the tests that read `raw/` silently, as `(skipped=N)`; `board.py` is imported by `rebuild.py`,
+  whose step keys follow what it imports, so `board.py` imports any other tool inside the function that needs it;
+  sftp batches take paths relative to the checkout (`snapshot.Store`), so a tool copies through a temporary folder
+  in it; `gh` must know `blockedBy` (2.103 or newer; Debian's 2.46 does not, and `board.py` then says "GitHub not
+  reachable"); CI lints with `ruff check tools` at the version in `.github/workflows/tests.yml`.
 
 ## Unattended runs (overnight, Codex /goal, scheduled sessions)
 
