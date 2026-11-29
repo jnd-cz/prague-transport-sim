@@ -168,6 +168,27 @@ class DeployTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.server, "data", "MANIFEST.json")))
         self.assertTrue(os.path.exists(os.path.join(self.server, "data", "MANIFEST.json.brotli")))
 
+    def test_retired_generated_file_is_removed_from_the_site(self):
+        retired = "data/line17.fine.json"
+        remote = retired + deploy.PACKED_SUFFIX
+        self.run_deploy()
+        manifest = os.path.join(self.server, deploy.MANIFEST)
+        with open(manifest, encoding="utf-8") as fh:
+            hashes = json.load(fh)
+        hashes[remote] = "0" * 64
+        with open(manifest, "w", encoding="utf-8") as fh:
+            json.dump(hashes, fh)
+        remote_path = os.path.join(self.server, remote)
+        with open(remote_path, "wb") as fh:
+            fh.write(b"old build")
+
+        with mock.patch.object(deploy, "files", lambda: iter([*SOME, "data/truth.json", retired])):
+            up, gone = self.run_deploy()
+        self.assertIn("data/truth.json.brotli.part", up)
+        self.assertNotIn(remote + ".part", up)
+        self.assertEqual(gone, [remote])
+        self.assertFalse(os.path.exists(remote_path))
+
     def test_data_that_differs_from_its_manifest_stops_a_deploy(self):
         with mock.patch.object(deploy, "data_matches", lambda: False), self.assertRaises(SystemExit) as e:
             self.run_deploy()
@@ -491,7 +512,10 @@ class DataMatches(unittest.TestCase):
             self.assertFalse(deploy.data_matches(root), "no manifest")
             open(os.path.join(root, "data", "MANIFEST.json"), "w").close()
             # (10 differences: the printed "data: 10 differences" held "0 differences" and passed, #891)
-            for diff, want in (([], True), ([("changed", f"line{n}.json") for n in range(10)], False), ([("new", "a.bin")], False)):
+            for diff, want in (([], True), ([("new", "a.bin")], True),
+                               ([("changed", f"line{n}.json") for n in range(10)], False),
+                               ([("new", "a.bin"), ("missing", "line17.json")], False),
+                               ([("stale", "line17.json")], False)):
                 with mock.patch.object(snapshot, "data_diff", lambda r, d=diff: d if r == root else None):
                     self.assertIs(deploy.data_matches(root), want, diff)
 
