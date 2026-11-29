@@ -160,7 +160,8 @@ def judge(check, r):
             bad.append(f"stuck at {round(r['stuck'])}")
         if r.get("signalPenalty"):
             bad.append(f"signal penalty {r['signalPenalty']}")
-        more = f"yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}"
+        more = (f"yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
+                f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}/{r.get('inPathBack')}")
     elif check == "redruns":
         if r.get("stuck") is not None:
             bad.append(f"stuck at {round(r['stuck'])}")
@@ -274,7 +275,8 @@ PLACES = os.path.join(ROOT, "reports", "baseline", "headless-places.json")  # wh
 def load_places():
     return json.load(open(PLACES, encoding="utf-8")) if os.path.exists(PLACES) else {}
 # counts that are problems when they rise (the rest are context: yields, junction phases, holds)
-BAD = {"u3": {"stuck", "hits", "red", "signalPenalty"},
+# (#602: cars inside our tram's body and standing in a tram's path, judged against main's spread until main has none)
+BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "inPathBack"},
        "stops": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
        "load10": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
        "load90": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
