@@ -211,7 +211,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 |---|---|---|
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves |
-| `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them) |
+| `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
 | `geoportal` | `lineN.geo.json`, `lineN.bld.bin` | 110 m either side of the route: IPR LOD2 buildings and Mosty 3D bridges (I3S), retaining walls with heights, the city tree register (`--trees-only`); without it the game extrudes OSM footprints |
@@ -287,8 +287,9 @@ packs them into `dist/tatra-t3-prague.zip`; unzip it into any web server directo
 brotli for `.json` and `.bin` on the server (~3x smaller downloads). The detailed tram model is
 CC BY-NC 4.0: fine for a non-commercial public test, with its attribution shown in the menu.
 
-To a web host over FTPS (#131): `python -P -E tools/deploy.py` uploads the same files from a clean commit
-whose data matches the manifest:
+To a web host over FTPS (#131): `python -P -E tools/deploy.py` uploads the site from a clean commit.
+The data payload uses the files listed in the manifest and the checked-in data settings.
+The uploader verifies the listed files and skips older generated files left in the deploy checkout (#917).
 - only the changed files go up (the server keeps `.deploy-manifest.json`), and removed ones are deleted;
 - a connection the host drops (the alpha's did after ~130 files, #861) is opened again and the step tried again, up to 4 times; the manifest goes up every 20 files too, so a deploy that stops is resumed by the next run, not started over;
 - the data heavy packs (`.json`, `.bin`, `.glb`, `.gltf` in `data/` and `assets/`) go up only compressed, as `<name>.brotli` at quality 11 (#275), and the `.htaccess` hands that file to every request for `<name>`. The rest stays plain, for the host to compress on the fly. The site was 114.6 MB plain and is 31.5 MB this way. Browsers accept brotli only over HTTPS, so the host must redirect HTTP (Plesk: Permanent SEO-safe 301 redirect from HTTP to HTTPS). Without it Chromium refuses the files (`ERR_CONTENT_DECODING_FAILED`), a browser that hands the page the raw bytes shows the bar at 5 % with every file ticked, and the loading screen says to open the page over https (#371);

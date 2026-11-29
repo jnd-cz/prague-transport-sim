@@ -147,6 +147,22 @@ class TrafficScenes(unittest.TestCase):
         self.assertGreater(r['short'], 2)  # (stood short of x 0, its front clear of the car's nose)
         self.assertIsNotNone(r['tailPast'])  # (and went on once the car was across)
 
+    def test_a_car_gives_way_where_its_way_meets_the_track_at_grade_whatever_its_height_before(self):
+        # (#602, line 9 s 11848, seed 1: the surface 8.7 m up 20 m before an at-grade crossing, the ground under a viaduct
+        # taking the deck's height; the car read as on another level and drove into our tram's side at 11 m/s)
+        r = self.play('levelAtPlace')
+        self.clean(r)
+        self.assertTrue(r['yielded'])
+        self.assertIsNotNone(r['crossedAt'])
+        self.assertGreater(r['crossedAt'], r['tailPast'])
+
+    def test_two_cars_inside_each_other_on_one_lane_go_on_the_one_ahead_first(self):
+        # (#602, line 17 s 18762, seed 13: the one ahead had the one behind it in its way, and the one behind the one ahead;
+        # our tram stood behind them for good. They start inside each other, so the overlap is not asserted here)
+        r = self.play('overlapOnLane')
+        self.assertGreater(r['a'], 20)
+        self.assertGreater(r['b'], 10)
+
     def test_walkers_round_a_ring_of_walks_no_longer_hold_a_car(self):
         # (#496: before #608 the walkers circled the ring for good and the car stood behind them)
         jam = self.play('walkerRing', fixOff=True, t=90)
