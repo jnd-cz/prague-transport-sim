@@ -88,7 +88,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("spoken.length === 1")
             self.assertEqual(page.evaluate("[spoken[0].text, spoken[0].voice.name, spoken[0].rate, spoken[0].volume]"),
-                             ["Čechův most. Příští zastávka: Štrosmajerovo náměstí.", "Local Czech", 0.85, 1])
+                             ["Čechův most. Příští zastávka... Štrosmajerovo náměstí.", "Local Czech", 0.85, 1])
             page.evaluate("audio.setActive(false)")
             self.assertTrue(page.evaluate("!audio.announcements.utterance"))
             page.locator("#optAnnouncementVolume").evaluate("el => { el.value = '45'; el.dispatchEvent(new Event('input')); }")
@@ -111,6 +111,23 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertEqual(requests, [])
             page.evaluate("setVoices([{name: 'English', lang: 'en-GB'}])")
             self.assertEqual(option.count(), 0)
+            browser.close()
+
+    def test_android_browser_czech_next_stop(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(**pw.devices["Pixel 7"])
+            page.add_init_script(f"({SPEECH_FIXTURE})();")
+            path = "/announcement-android-voice"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.goto(self.url + path)
+            page.wait_for_function("window.audio")
+            page.evaluate("setVoices([{name: 'Android Czech', lang: 'cs-CZ', localService: true}])")
+            page.select_option("#optAnnouncementVoice", "browser")
+            page.click("#start")
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
+            page.wait_for_function("spoken.length === 1")
+            self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Příští zastávka: Štrosmajerovo náměstí.")
             browser.close()
 
     def test_shared_cache_and_changed_itinerary(self):
@@ -165,9 +182,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page.wait_for_function("audio.announcements.source")
             paths = page.evaluate("[...audio.announcements.run.segments.keys()]")
             for voice in ("aoede", "algieba", "sulafat"):
-                for cue in ("next", "terminus"):
-                    self.assertIn(f"{voice}/{cue}.ogg", paths)
-                    self.assertIn(f"{voice}/{cue}.mp3", paths)
+                self.assertIn(f"{voice}/next.mp3", paths)
+                self.assertIn(f"{voice}/terminus.ogg", paths)
+                self.assertIn(f"{voice}/terminus.mp3", paths)
             browser.close()
 
     def test_audio_lifecycle_and_settings(self):

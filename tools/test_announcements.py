@@ -22,7 +22,8 @@ class AnnouncementPack(unittest.TestCase):
         self.assertEqual(last["segments"], [c, "terminus"])
         self.assertEqual(clips[b]["text"], "Transfer.")
         self.assertEqual(clips[b]["spoken"], "Spoken.")
-        self.assertEqual(clips["next"]["text"], "Příští zastávka:")
+        self.assertEqual(clips["next"]["text"], "Příští zastávka...")
+        self.assertEqual(clips["next"]["androidSpoken"], "Příští zastávka:")
         self.assertEqual(clips["terminus"]["text"], "Konečná zastávka, prosíme, vystupte.")
         self.assertEqual(clips["next-request"]["text"], "Příští zastávka je na znamení.")
         self.assertEqual(clips["request"]["text"], "Zastávka na znamení.")
@@ -44,12 +45,15 @@ class AnnouncementPack(unittest.TestCase):
         self.assertEqual(set(lines), {"9", "17", "22", "23", "37"})
         self.assertEqual(tuple(pack["voices"]), VOICES)
         self.assertEqual(pack["speakingRate"], 0.85)
-        for key, text in (("next", "Příští zastávka:"), ("terminus", "Konečná zastávka, prosíme, vystupte.")):
-            segment = pack["segments"][key]
-            self.assertEqual(segment["text"], text)
-            self.assertTrue(all(p.endswith(".ogg") for p in segment["clips"].values()))
-            self.assertEqual(tuple(segment["fallbacks"]), VOICES)
-            self.assertTrue(all(p.endswith(".mp3") for p in segment["fallbacks"].values()))
+        next_cue = pack["segments"]["next"]
+        self.assertEqual(next_cue["text"], "Příští zastávka...")
+        self.assertEqual(next_cue["androidSpoken"], "Příští zastávka:")
+        self.assertEqual(next_cue["clips"], {v: f"{v.lower()}/next.mp3" for v in VOICES})
+        self.assertNotIn("fallbacks", next_cue)
+        terminus = pack["segments"]["terminus"]
+        self.assertEqual(terminus["text"], "Konečná zastávka, prosíme, vystupte.")
+        self.assertEqual(terminus["clips"], {v: f"{v.lower()}/terminus.ogg" for v in VOICES})
+        self.assertEqual(terminus["fallbacks"], {v: f"{v.lower()}/terminus.mp3" for v in VOICES})
         by_name = {s["name"]: s for s in lines["17"]}
         self.assertEqual(by_name["Nádraží Holešovice"]["segments"][1:3], ["metro", "train"])
         self.assertNotIn("road", by_name["Březiněveská"]["segments"])

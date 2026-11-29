@@ -399,8 +399,10 @@ export class StopAnnouncements {
       return;
     }
     const { pack } = this.run;
+    const android = navigator.userAgentData?.platform === 'Android' || /\bAndroid\b/i.test(navigator.userAgent);
     const text = this.run.calls[clip.i].map(key => {
       const segment = pack.segments[key];
+      if (android && segment.androidSpoken) return segment.androidSpoken;
       return segment.spoken ?? segment.text;
     }).join(' ');
     if (!text) {

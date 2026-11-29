@@ -1838,17 +1838,13 @@
       }
     },
     "next": {
-      "text": "Příští zastávka:",
+      "text": "Příští zastávka...",
       "clips": {
-        "Aoede": "aoede/next.ogg",
-        "Algieba": "algieba/next.ogg",
-        "Sulafat": "sulafat/next.ogg"
-      },
-      "fallbacks": {
         "Aoede": "aoede/next.mp3",
         "Algieba": "algieba/next.mp3",
         "Sulafat": "sulafat/next.mp3"
-      }
+      },
+      "androidSpoken": "Příští zastávka:"
     },
     "next-request": {
       "text": "Příští zastávka je na znamení.",
@@ -2985,5 +2981,5 @@
       }
     }
   },
-  "audioVersion": "06de04ba3da71a86"
+  "audioVersion": "d58fa179dc119edf"
 }

@@ -27,7 +27,7 @@ VOICES = ("Aoede", "Algieba", "Sulafat")
 RATE = 0.85
 ICONS = {"Ma": "metro", "Mb": "metro", "Mc": "metro", "Md": "metro", "Ra": "train", "Sb": "train"}
 CLAUSES = {"metro": "Přestup na metro.", "train": "Přestup na vlak.", "road": "Výstup do vozovky."}
-PHRASES = {**CLAUSES, "request": "Zastávka na znamení.", "next": "Příští zastávka:",
+PHRASES = {**CLAUSES, "request": "Zastávka na znamení.", "next": "Příští zastávka...",
            "next-request": "Příští zastávka je na znamení.",
            "terminus": "Konečná zastávka, prosíme, vystupte."}
 
@@ -156,6 +156,8 @@ def announcement_plan(names, pattern, stop_facts, pronunciations):
     used = {key for stop in entries for key in stop["segments"]}
     segments = {key: {"text": text, "clips": {v: f"{v.lower()}/{key}.ogg" for v in VOICES}}
                 for key, text in clips.items() if key in used}
+    if "next" in segments:
+        segments["next"]["androidSpoken"] = "Příští zastávka:"
     for key, text in spoken.items():
         segments[key]["spoken"] = text
     return entries, segments
