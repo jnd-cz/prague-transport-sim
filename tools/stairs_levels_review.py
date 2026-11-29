@@ -57,9 +57,10 @@ PER_GROUP = 6   # the cards of each width group
 SAME = 0.5      # m: two lines' areas whose inside points lie this near are one place
 NEAR = 3.0      # m: an area with an answered place inside it or this near gets no card
 GROUPS = ["narrow", "wide"]
-# Places the issue's thread asked about (x, y in the city frame, metres): line 17's stairs beside the ramp down to an
-# underpass, answered unsure as a sidewalk at a wall (data/truth.json sidewalkWallsReview, 2026-11-28)
-ASKED = [(-418.1, -9163.8)]
+# Places the issue's thread asked about (x, y in the city frame, metres): line 17's stairs 7675 beside the ramp down to
+# an underpass, 12 m from the sidewalk's card answered unsure at (-418.1, -9163.8) (data/truth.json sidewalkWallsReview,
+# 2026-11-28)
+ASKED = [(-406.9, -9169.9)]
 ANSWERS = [  # (the answer on the card, its key in data/truth.json)
     ("down as IPR's lidar has them: from the orange pin's height to the blue pin's", "lidar"),
     ("at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)", "survey"),
