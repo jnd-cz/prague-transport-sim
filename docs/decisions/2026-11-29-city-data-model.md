@@ -1,6 +1,7 @@
 # The city data model: places, one track graph, lines as routes over it, tiles built once (#714)
 
-Status: **proposed** (#714). The questions for the maintainer are at the end. What it decides is built by #715 (one
+Status: **proposed** (#714, PR #929). Answered so far: questions 1 and 2 (the maintainer, 2026-11-29, at the end);
+the rest are open. What it decides is built by #715 (one
 tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions), #33 (one controller per junction) and
 #35 (line ends and depots); this record says what they build on, not how each is built.
 
@@ -63,7 +64,7 @@ A track edge gets no ID across builds because none would hold:
 
 | thing | across builds | inside one build |
 |---|---|---|
-| a place on the track | its point (x, y to 0.1 m) and, where two tracks are near, its direction of travel | (edge, offset, direction): bound at build by projection, within 1.5 m |
+| a place on the track | its point `at: [x, y, z]`, to the millimetre (below) | (edge, offset, direction): bound at build by projection |
 | track edge, node | none | numbers in a fixed order (by the start's coordinates), each edge with DI's record IDs |
 | switch | its tip's point | the node |
 | stop, platform | GTFS stop ID (`U1006Z1P`), as now | |
@@ -74,6 +75,21 @@ A track edge gets no ID across builds because none would hold:
 | tree | the city register's ID | |
 | a line's route | the feed's route, direction and shape (GTFS `route_id`, `direction_id`, `shape_id`) | the route file |
 | tile | its name on the grid | |
+
+**A place is a point in the city frame:** x and y are S-JTSK minus the Marian column (`tools/geo.py` `ORIGIN`,
+(-742 806, -1 043 024), whole metres), as every tool, the F8 overlay and the page give them; z is the Bpv height.
+Stored to the millimetre (the maintainer, 2026-11-29): the gauntlet on Malostranské náměstí runs its two tracks 9 cm
+apart and an interlaced switch 13 cm (Čechův most; `tools/di_tracks.py`), so a point to 0.1 m could name the other
+track. A place given in latitude and longitude (the review files' answers, a map) is read through `tools/geo.py`;
+what a tool writes is in the city frame.
+
+**Binding a place to the track.** It goes to the nearest track within 1.5 m in plan (a place from a map or a photo is
+not millimetre-true) and within 2 m in height. Where two tracks are within that reach the place says which: on a
+gauntlet or side by side, its direction of travel; at an interlaced switch, the leg (the node it leads to); where
+tracks lie on several levels (a bridge over the track, and the railways and the metro once they are in, the
+maintainer, 2026-11-29), its height. A place with no hint where it needs one is reported as ambiguous, never bound by
+guess. A tool writes z always (it knows the track's height); a fact given by hand may leave z out where one level is
+within reach.
 
 architecture.md §10.4's last-but-one rule (`tram_signal:17:sig@12343`, a line and its `s`) goes: a rule's object is
 named by its place. A fact or an answer that binds to no track, or to two, is reported as today (`sources.fact_state`,
@@ -93,11 +109,24 @@ direction where the sources differ.**
 - A junction (#33) is a record of the graph: its tram signals, the lanes' and crossings' heads, its detectors, and
   the stops before it (the maintainer, #33, 2026-11-26: the controller reads the schedule, later the crowds).
 
-**A line is a route file: an ordered list of edges, each with its direction and the offsets it enters and leaves
-at, its stops (GTFS stop IDs, each with the platform and its offset along the route), its trips, and where a run
-continues as another line** (the maintainer, #249, 2026-11-26: passengers may stay aboard). The two directions are
-two routes (#34). The route is matched over the graph from the feed's shape as now; a route the graph does not
-cover is listed with its reason (#715).
+**A line is a route over the graph: an ordered list of edges, each with its direction and the offsets it enters
+and leaves at, its stops (GTFS stop IDs, each with the platform and its offset along the route), its trips, and where
+a run continues as another line** (the maintainer, #249, 2026-11-26: passengers may stay aboard). The two directions
+are two routes (#34).
+
+**What the player drives** (the maintainer, 2026-11-29):
+- **Any line of a timetable:** the pinned feed's, the current one, or one the player supplies. Only the pinned feed is
+  built with the world, so a route is matched over the graph where the feed is read: by the build for the pinned
+  one, by the page for the others, with one matcher (a module both run, as #37's core). A feed's shapes are optional
+  in GTFS, so the matcher takes the shape where there is one and the stops' order over the graph where not. A route
+  the graph does not cover is listed with its reason (#715).
+- **Free ride:** any track and any switch the player sets, the whole graph, terminus loops included, and on from a
+  finished run into the next shift's (as in SimT). So nothing on the track is placed for one line: what stands on an
+  edge is placed for the edge in both directions, and the tiles stream around wherever the tram is, not along a
+  route alone (#31).
+- **Later:** diversions set during a ride, and runs to and from a depot (#35): routes the page makes over the graph.
+
+So a route file is what the build hands over for the pinned feed; the page can make the same from the graph.
 
 **`s` stays as a view.** The page computes a route's `s` from its edges at load, and the lists at `s` (next signal,
 next stop) from the graph; the interfaces of the driving, the autopilot and the panel read `s` as now, so #32 moves
@@ -176,10 +205,11 @@ The order, each a PR with its checks:
 
 ## Questions for the maintainer
 
-1. **No ID for a track edge across builds; what must last is keyed by its place** (§1). DI redraws districts and
-   its record IDs change with them, so an edge ID would break on the next export. Recommendation: yes.
-2. **Which routes the menu offers:** every tram route the graph covers is drivable, the rest listed with the reason
-   (#715), rather than all 37 at once (#340). Recommendation: yes.
+1. ~~**No ID for a track edge across builds; what must last is keyed by its place** (§1).~~ **Answered:** yes, by
+   place in the city frame, to the millimetre and with the height (the maintainer, 2026-11-29).
+2. ~~**Which routes the menu offers.**~~ **Answered:** every line of the chosen timetable (pinned, current or the
+   player's) that the graph covers, the rest listed with the reason; and a free ride over the whole graph, terminus
+   loops and the next shift included; diversions and depot runs later (the maintainer, 2026-11-29; §2).
 3. **The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track graph,
    the junctions, stops and routes are the city's** (§3). The micro traffic and the walkers are near the player
    anyway; the meso and macro tiers need the track graph, not the lanes. Recommendation: yes.
