@@ -8067,17 +8067,18 @@
   ]
  },
  "features":{
-  "note": "Facts over the feature layer (#14, tools/features.py): a record by its id (data/lineN.features.json) moved (`x`, `y`), turned (`heading`, compass degrees), dropped (`drop`) or given its model (`variant`), or an object the sources lack (id `truth:<name>` with its `kind`, `x`, `y`). `was` is what the source gave when the fact was recorded (its place in the city frame, its heading), so that tools/fact_status.py can tell a source that changed. A fact applies to the lines whose path passes within 60 m of its place.",
+  "note": "Facts over the feature layer (#14, tools/features.py): a record by its id (data/lineN.features.json) moved (`x`, `y`), turned (`heading`, compass degrees), dropped (`drop`) or given its model (`variant`; a shelter's `bench`, `compact` for the integrated seat), or an object the sources lack (id `truth:<name>` with its `kind`, `x`, `y`). `was` is what the source gave when the fact was recorded (its place in the city frame, its heading), so that tools/fact_status.py can tell a source that changed. A fact applies to the lines whose path passes within 60 m of its place.",
   "facts": [
    {
     "id": "shelter:zps:-743544,-1044620",
     "stop": "Palackého náměstí I (U237Z7P)",
     "variant": "P.12",
+    "bench": "compact",
     "was": {
      "x": -737.62,
      "y": -1596.36
     },
-    "source": "#889 (2026-11-27), from the maintainer in #252: the narrow P.12 with the taller two-line name plate and the compact seat seen on the newer Street View image; the survey's footprint is 3.9 × 1.29 m"
+    "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
    }
   ]
  }

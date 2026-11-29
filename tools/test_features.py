@@ -167,11 +167,12 @@ class Facts(unittest.TestCase):
     def test_a_record_moved_turned_dropped_or_given_its_model(self):
         by, st = self.run_facts([
             {"id": "dtmp:1", "x": 11.0, "y": 0.5, "was": {"x": 10.0, "y": 0.0}},
-            {"id": "shelter:zps:a", "heading": 180.0, "variant": "P.12", "was": {"x": 20.0, "y": 0.0, "heading": 0.0}},
+            {"id": "shelter:zps:a", "heading": 180.0, "variant": "P.12", "bench": "compact", "was": {"x": 20.0, "y": 0.0, "heading": 0.0}},
             {"id": "osm:node/5", "drop": True, "was": {"x": 30.0, "y": 0.0}}])
         self.assertEqual((by["dtmp:1"]["x"], by["dtmp:1"]["y"], by["dtmp:1"]["fixed"]), (11.0, 0.5, "place"))
         sh = by["shelter:zps:a"]
-        self.assertEqual((sh["heading"], sh["headingFrom"], sh["variant"], sh["fixed"]), (180.0, "truth", "P.12", "heading,variant"))
+        self.assertEqual((sh["heading"], sh["headingFrom"], sh["variant"], sh["bench"], sh["fixed"]),
+                         (180.0, "truth", "P.12", "compact", "heading,variant,bench"))
         self.assertNotIn("osm:node/5", by)
         self.assertEqual(st, {"dtmp:1": "holds", "shelter:zps:a": "holds", "osm:node/5": "holds"})
 
@@ -211,7 +212,7 @@ class Facts(unittest.TestCase):
                 self.assertTrue({"kind", "x", "y"} <= set(f), f["id"])
             else:
                 self.assertTrue({"x", "y"} <= set(f.get("was") or {}), f"{f['id']}: the source's place when it was recorded")
-                self.assertTrue(set(f) & {"x", "heading", "drop", "variant"}, f["id"])
+                self.assertTrue(set(f) & {"x", "heading", "drop", "variant", "bench"}, f["id"])
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'capacity', 'fixed')
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed')
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -143,7 +143,8 @@ def facing_ways(recs, roads, kinds=FACING, reach=REACH):
 
 # A fact over the layer (data/truth.json `features` `facts`): `id` a record's (its place where the source gave it
 # recorded in `was`), or `truth:<name>` for an object the sources lack (with `kind`, `x`, `y`); what it sets: `x`, `y`
-# (moved), `heading` (turned), `drop` (the source's record is not there), `variant` (its model), and its `source`.
+# (moved), `heading` (turned), `drop` (the source's record is not there), `variant` (its model), `bench` (a shelter's
+# bench where its model has one: `compact`, src/shelters.js compactBench), and its `source`.
 NEAR = 0.5  # m: the source gives the fact's place (matches)
 SAME = 0.05  # m: the source's place is what it was when the fact was recorded
 TURN = 5.0  # degrees: the source gives the fact's heading
@@ -191,7 +192,7 @@ def apply_facts(recs, facts, near):
             there = any(p['kind'] == f['kind'] and math.dist((p['x'], p['y']), at) < SEEN for p in recs)
             parts.append('matches' if there else 'holds')
             o = {'id': f['id'], 'kind': f['kind'], 'x': f['x'], 'y': f['y'], 'mount': f.get('mount', 'ground'), 'source': 'truth'}
-            for c in ('heading', 'variant', 'z', 'length', 'width', 'stop', 'capacity'):
+            for c in ('heading', 'variant', 'bench', 'z', 'length', 'width', 'stop', 'capacity'):
                 if c in f:
                     o[c] = f[c]
             if 'heading' in f:
@@ -219,10 +220,11 @@ def apply_facts(recs, facts, near):
                                                 same=lambda a, b: _turn(a, b) < TURN, unchanged=lambda a, b: _turn(a, b) < 0.5))
                 o['heading'], o['headingFrom'] = f['heading'], 'truth'
                 fixed.append('heading')
-            if 'variant' in f:
-                parts.append('matches' if o.get('variant') == f['variant'] else 'holds')
-                o['variant'] = f['variant']
-                fixed.append('variant')
+            for c in ('variant', 'bench'):  # (its model, and a shelter's bench where the model has one: `compact`)
+                if c in f:
+                    parts.append('matches' if o.get(c) == f[c] else 'holds')
+                    o[c] = f[c]
+                    fixed.append(c)
             o['fixed'] = ','.join(fixed)
         state = 'changed' if 'changed' in parts else 'matches' if parts and all(p == 'matches' for p in parts) else 'holds'
         states.append({'id': f['id'], 'state': state})

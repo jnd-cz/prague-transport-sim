@@ -4,13 +4,14 @@
 // frame, m; the world's z is -y), `mount` (ground, wall) and `source`; where known a `heading` (compass degrees,
 // clockwise from north, the way the object's front, its model's +Z, faces) with `headingFrom`, and what its source
 // knows beside (a shelter's `length`, `width`, `z` and `stop`, a bicycle parking's `capacity`), and `fixed`: what a fact of
-// data/truth.json set over the source (`place`, `heading`, `drop`, `variant`; `added` for an object the sources lack).
+// data/truth.json set over the source (`place`, `heading`, `drop`, `variant`, `bench`; `added` for an object the
+// sources lack). A shelter's `bench` is the seat its model takes (`compact`: src/shelters.js compactBench).
 // The file holds them in groups (kind, source, mount), column by column.
 // What draws a kind reads it here (`of`): the covers and inlets in src/streets.js. A kind with no model yet has a
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'capacity', 'fixed'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed'];
 
 // the rotation about +Y that turns a model's +Z to a compass heading (degrees)
 export const yaw = (heading) => Math.PI - (heading * Math.PI) / 180;
