@@ -46,10 +46,12 @@ import sources  # noqa: E402  (fact_state, #670)
 
 JOIN = di_tracks.JOIN    # m: record ends this near meet
 ATTACH = 0.5             # m: a lone chain end this near another chain's middle joins it there
-OVERLAP_JOIN = 20.0, 0.08  # m: two records overlapping in line by up to this (Kobylisy: 15 m), each end on the other's
-                           # middle and lying within the second of each other along the overlap, are one track (DI's
+OVERLAP_JOIN = 20.0, 0.08, 0.20  # m: two records overlapping in line by up to this (Kobylisy: 15 m), each end on the
+                           # other's middle and lying within the second of each other along the overlap, are one track (DI's
                            # re-entries differ from the old records by up to 8.8 cm; an interlaced track runs 9-17 cm beside
-                           # its partner and stays two)
+                           # its partner and stays two); within the third where the two were entered on different dates: a
+                           # track surveyed again over an old record (Spořilov under the railway bridge: 2026-06-05 over
+                           # 2025-01-30's incomplete data, the new track 17.6 cm off the old one at its end)
 MEET_ON = 0.05, 5.0      # m: ends meeting this near another chain's middle, and this far from its ends, are a branch of it
                          # (the straight branch north of Vítězné náměstí: 0.8 cm; at 0.2-0.43 m, 45 places, they were records of a
                          # track running beside it; nearer its end the track runs on past the fork: _folded_stubs, Kobylisy)
@@ -167,6 +169,12 @@ class Network:
             sj = chains[j].project(Point(xy))
             return sj if END_CLEAR < sj < chains[j].length - END_CLEAR else None
 
+        def entered(c, xy):
+            """When the record of chain c nearest the point xy was entered (DI's DatumVkladu), or ''."""
+            r = min((r for r in recs[c] if isinstance(r, dict) and len(r.get('coords') or ()) > 1),
+                    key=lambda r: LineString([q[:2] for q in r['coords']]).distance(Point(xy)), default=None)
+            return ((r or {}).get('attrs') or {}).get('DatumVkladu') or ''
+
         def in_line(c, sc, j, sj):
             a, b = _unit(self._dir(chains[c], sc)), _unit(self._dir(chains[j], sj))
             return abs(a[0] * b[0] + a[1] * b[1]) >= math.cos(math.radians(TURN))
@@ -197,7 +205,8 @@ class Network:
                     # (the two lie on each other along the overlap: a re-entry, not an interlaced pair)
                     a0, a1 = sorted((sc, 0.0 if e == 0 else chains[c].length))
                     k = max(2, int((a1 - a0) / 0.5))
-                    if max(chains[j].distance(chains[c].interpolate(a0 + (a1 - a0) * q / k)) for q in range(k + 1)) > OVERLAP_JOIN[1]:
+                    gap = max(chains[j].distance(chains[c].interpolate(a0 + (a1 - a0) * q / k)) for q in range(k + 1))
+                    if gap > (OVERLAP_JOIN[2] if entered(c, xy) != entered(j, txy[i2]) else OVERLAP_JOIN[1]):
                         continue
                     # (each end lies inside the other record: c's end ahead of j's end e2 along the track, both ways)
                     if (sc < chains[c].length / 2) != (e == 0) or (sj < chains[j].length / 2) != (e2 == 0):

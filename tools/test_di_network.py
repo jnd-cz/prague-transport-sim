@@ -183,6 +183,19 @@ class Network(unittest.TestCase):
         net = net_of([(0, 0), (100, 0)], [(75, 0.01), (200, 0.01)])  # (25 m: past OVERLAP_JOIN)
         self.assertEqual(net.report['overlaps joined'], 0)
 
+    def test_a_track_surveyed_again_joins_its_old_record_17_cm_off(self):
+        # Spořilov under the railway bridge (#934): re-entered 2026-06-05 over 2025-01-30's record, 17 cm off it at the end
+        old = rec(0, [(0, 0), (100, 0)])
+        old['attrs'] = {'DatumVkladu': '2025-01-30T20:15:56'}
+        new = rec(1, [(94, 0.17), (200, 0.17)])
+        new['attrs'] = {'DatumVkladu': '2026-06-05T19:17:28'}
+        net = dn.Network(dt.Source('di', [old, new]))
+        self.assertEqual(net.report['overlaps joined'], 1)
+        # (entered together, as an interlaced pair is, they stay two)
+        new['attrs'] = {'DatumVkladu': '2025-01-30T20:15:56'}
+        net = dn.Network(dt.Source('di', [dict(old), dict(new)]))
+        self.assertEqual(net.report['overlaps joined'], 0)
+
     def test_a_branch_starting_where_records_end_on_a_track_joins_it(self):
         # north of Vítězné náměstí (#934): the straight branch starts on the curving track where two more records end
         curve = [(0, 0), (40, 0), (80, 4), (110, 14)]
