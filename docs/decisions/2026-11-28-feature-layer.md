@@ -1,7 +1,8 @@
 # The feature layer: one record per placed object (#14)
 
 Status: **accepted** with the maintainer's answers (#905, 2026-11-28): placeholders in the dev overlay only; the covers'
-sizes looked up and shown before they went in (#914). Steps 3 and 4 below are proposed (#14's third PR).
+sizes looked up and shown before they went in (#914); the facts and OSM's furniture with the benches' facing rule
+(#916, 2026-11-29). The catenary's supports from the build are proposed (#14's fourth PR).
 
 ## Why
 
@@ -85,11 +86,21 @@ A bench, waste basket or post box without a `direction` faces the nearest footwa
 that carry a `direction`: 36 within 30° of it, 5 turned away from it (over 120°), the rest across it; the median is
 7°. The tag stays first where it is.
 
+## What stands by a rule
+
+The catenary's supports are the first: `tools/catenary.py` runs the rule `src/catenary.js` ran at each load, in the
+same arithmetic (`tools/route.py` Route, the page's indexes and its widening of the tram streets), and the layer holds
+them as `catenary_pole` and `wall_rosette`, `rule:placement`, each with the span it carries (`span`, `side`, `lat`).
+The page hangs its spans from them; on the five lines they are the page's own 5,202 supports to the float. Its id is
+the kind and the place to 0.1 m: the rule has no source identity. #277's survey poles and wall brackets replace
+these records where they stand, and the debug overlay can then show which came from where.
+
 ## Next, in this order
 
 1. **The grates' turn** (#914's open point): the long side along the kerb, once the maintainer's photos of the
    surveyed grates show it.
-2. **What stands by a rule as records:** stop posts, tram signals and signs with `mount` `pole` and `span`
-   (`GameView._mount`), catenary poles and rosettes: `rule:placement` in the chain, until #277's data replaces it.
+2. **The rest of what stands by a rule:** stop posts, tram signals and signs with `mount` `pole` and `span`
+   (`GameView._mount`, which still asks the page's copy of the catenary rule for the kerb: `route.kerbAt`), until
+   #277's data replaces them.
 3. Then #889 (the prepared shelters and furniture on these records) and #277 (the second archive layer, the wall
    brackets, section insulators).

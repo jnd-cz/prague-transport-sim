@@ -7,11 +7,15 @@
 // data/truth.json set over the source (`place`, `heading`, `drop`, `variant`, `bench`; `added` for an object the
 // sources lack). A shelter's `bench` is the seat its model takes (`compact`: src/shelters.js compactBench).
 // The file holds them in groups (kind, source, mount), column by column.
-// What draws a kind reads it here (`of`): the covers and inlets in src/streets.js. A kind with no model yet has a
+// What draws a kind reads it here (`of`): the covers and inlets in src/streets.js, the catenary's supports in
+// src/catenary.js. A kind with no model yet has a
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat'];
+// kinds a module of their own draws from the layer (no placeholder): the catenary's supports, with the span each carries
+// (`span` its route position, `side` +1 left of the line's direction, `lat` m off the route)
+export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js' };
 
 // the rotation about +Y that turns a model's +Z to a compass heading (degrees)
 export const yaw = (heading) => Math.PI - (heading * Math.PI) / 180;
