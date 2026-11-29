@@ -283,10 +283,10 @@ export class StopAnnouncements {
     if (!run.pack || voice === BROWSER_VOICE || voice === 'off') return;
     // Load all three voices at the previous stop so a voice change needs no new request on approach.
     for (let j = run.loadedThrough + 1; j <= run.through; j++) {
-      const paths = run.calls[j].map(key => run.pack.segments[key].clips);
-      if (!paths.length) continue;
+      const segments = run.calls[j].map(key => run.pack.segments[key]);
+      if (!segments.length) continue;
       const voices = new Map(run.pack.voices.map(voice => [voice,
-        Promise.all(paths.map(path => this.loadSegment(run, path[voice]))).catch(error => {
+        Promise.all(segments.map(segment => this.loadSegment(run, segment.clips[voice], segment.fallbacks?.[voice]))).catch(error => {
           if (this.run === run) console.warn('Could not preload the stop announcement', error);
           return null;
         }),
@@ -296,12 +296,12 @@ export class StopAnnouncements {
     run.loadedThrough = run.through;
   }
 
-  loadSegment(run, path) {
+  loadSegment(run, path, fallback) {
     if (!run.segments.has(path)) {
       run.cache ??= openClipCache(run.pack.audioVersion);
       const url = new URL(path, PACK);
       url.searchParams.set('v', run.pack.audioVersion);
-      const decoded = run.cache.then(async cache => {
+      let decoded = run.cache.then(async cache => {
         const cached = await cache?.match(url.href).catch(() => null);
         if (cached) return cached.arrayBuffer();
         const response = await fetch(url);
@@ -317,6 +317,7 @@ export class StopAnnouncements {
         const margin = Math.round(buffer.sampleRate * 0.065);
         return samples.subarray(Math.max(0, first - margin), samples.findLastIndex(audible) + margin + 1);
       });
+      if (fallback) decoded = decoded.catch(() => this.loadSegment(run, fallback));
       run.segments.set(path, decoded);
     }
     return run.segments.get(path);
@@ -398,8 +399,10 @@ export class StopAnnouncements {
       return;
     }
     const { pack } = this.run;
+    const android = navigator.userAgentData?.platform === 'Android' || /\bAndroid\b/i.test(navigator.userAgent);
     const text = this.run.calls[clip.i].map(key => {
       const segment = pack.segments[key];
+      if (android && segment.androidSpoken) return segment.androidSpoken;
       return segment.spoken ?? segment.text;
     }).join(' ');
     if (!text) {

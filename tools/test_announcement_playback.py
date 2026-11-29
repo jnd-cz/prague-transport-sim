@@ -52,6 +52,10 @@ APPROACH = """i => {
 }"""
 
 
+def is_recording(request):
+    return urlsplit(request.url).path.endswith((".mp3", ".ogg"))
+
+
 class AnnouncementPlayback(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -67,8 +71,8 @@ class AnnouncementPlayback(unittest.TestCase):
             page.add_init_script(f"({SPEECH_FIXTURE})()")
             path = "/announcement-browser-voice"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
-            mp3 = []
-            page.on("request", lambda request: mp3.append(request.url) if urlsplit(request.url).path.endswith(".mp3") else None)
+            requests = []
+            page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
             page.goto(self.url + path)
             page.wait_for_function("window.audio")
             option = page.locator('#optAnnouncementVoice option[value="browser"]')
@@ -101,9 +105,29 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertTrue(page.evaluate("!audio.announcements.utterance"))
             page.evaluate("audio.announcements.approach(26, 99, false); audio.setMuted(false)")
             self.assertEqual(page.evaluate("spoken.length"), 3)
-            self.assertEqual(mp3, [])
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 1)", self.stops)
+            page.wait_for_function("spoken.length === 4")
+            self.assertTrue(page.evaluate("spoken.at(-1).text.endsWith('Konečná zastávka, prosíme, vystupte.')"))
+            self.assertEqual(requests, [])
             page.evaluate("setVoices([{name: 'English', lang: 'en-GB'}])")
             self.assertEqual(option.count(), 0)
+            browser.close()
+
+    def test_android_browser_czech_next_stop(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(**pw.devices["Pixel 7"])
+            page.add_init_script(f"({SPEECH_FIXTURE})();")
+            path = "/announcement-android-voice"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.goto(self.url + path)
+            page.wait_for_function("window.audio")
+            page.evaluate("setVoices([{name: 'Android Czech', lang: 'cs-CZ', localService: true}])")
+            page.select_option("#optAnnouncementVoice", "browser")
+            page.click("#start")
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
+            page.wait_for_function("spoken.length === 1")
+            self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Příští zastávka: Štrosmajerovo náměstí.")
             browser.close()
 
     def test_shared_cache_and_changed_itinerary(self):
@@ -130,12 +154,37 @@ class AnnouncementPlayback(unittest.TestCase):
             page.reload()
             page.wait_for_function("window.audio")
             page.click("#start")
-            mp3 = []
-            page.on("request", lambda request: mp3.append(request.url) if urlsplit(request.url).path.endswith(".mp3") else None)
+            requests = []
+            page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
             page.evaluate("stops => audio.announcements.prepareRun('diversion', stops, 0)", self.stops[-2:])
             page.wait_for_function("audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.run.calls[0].includes('next')"), True)
-            self.assertEqual(mp3, [])
+            self.assertEqual(requests, [])
+            browser.close()
+
+    def test_mp3_fallback_when_opus_cannot_decode(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            path = "/announcement-mp3-fallback"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.route("**/announcements/**/*.ogg?*", lambda route: route.fulfill(body="unsupported audio"))
+            page.goto(self.url + path)
+            page.wait_for_function("window.audio")
+            page.click("#start")
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 2)", self.stops)
+            page.wait_for_function("audio.announcements.run.pack")
+            page.evaluate("""async () => {
+                const run = audio.announcements.run;
+                if (!(await Promise.all([...run.preloads.values()].flatMap(v => [...v.values()]))).every(Boolean))
+                  throw new Error('MP3 fallbacks did not decode');
+            }""")
+            page.wait_for_function("audio.announcements.source")
+            paths = page.evaluate("[...audio.announcements.run.segments.keys()]")
+            for voice in ("aoede", "algieba", "sulafat"):
+                self.assertIn(f"{voice}/next.mp3", paths)
+                self.assertIn(f"{voice}/terminus.ogg", paths)
+                self.assertIn(f"{voice}/terminus.mp3", paths)
             browser.close()
 
     def test_audio_lifecycle_and_settings(self):
@@ -157,7 +206,7 @@ class AnnouncementPlayback(unittest.TestCase):
                 if (prepared.length !== a.run.calls[3].length) throw new Error('Incomplete preload');
             }""")
             requests = []
-            page.on("request", lambda request: requests.append(request.url) if urlsplit(request.url).path.endswith(".mp3") else None)
+            page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
             page.context.set_offline(True)
             page.evaluate("""() => {
                 for (const [i, distance] of [[1, 0], [2, 115], [2, 99], [2, 95]]) {

@@ -14,9 +14,10 @@ The file holds the records in groups, one per kind, source and mount, column by 
 back): a line has some 20,000 of them. Sources, in the furniture chain's order (tools/sources.py): the maintainer's
 facts (data/truth.json `features`: a record moved, turned, dropped or given its model by its id, or an object the
 sources lack), the archive survey's points (raw/dtmpoints, fetched by tools/dtm_points.py), the surveyed shelter
-footprints (data/lineN.dtm.json, tools/zps_shelters.py) and OSM's nodes of the kinds the survey does not record
-(benches, waste baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract). The
-design: docs/decisions/2026-11-28-feature-layer.md.
+footprints (data/lineN.dtm.json, tools/zps_shelters.py), OSM's nodes of the kinds the survey does not record
+(benches, waste baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract), and what
+stands by the game's rules: the catenary's poles and wall rosettes (tools/catenary.py, which reads
+data/lineN.geo.json's retaining walls). The design: docs/decisions/2026-11-28-feature-layer.md.
 """
 import argparse
 import json
@@ -51,7 +52,7 @@ STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed')
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat')
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -365,16 +366,17 @@ def records(groups):
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=()):
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), supports=()):
     """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
     raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
-    inside(lat, lon) the line's corridor, data/truth.json's `features` facts."""
+    inside(lat, lon) the line's corridor, data/truth.json's `features` facts, the catenary's supports by the game's rule
+    (tools/catenary.py records)."""
     pts, dropped = merge(survey_points(raw, to_xy))
     along_streets(pts, line['roads'])
     paths = [line['path'], line.get('pathBack') or []]
     shel = shelters((dtm or {}).get('shelters', ()), paths)
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
-    recs, states = apply_facts(pts + shel + street, facts, near_paths(paths))
+    recs, states = apply_facts(pts + shel + street + list(supports), facts, near_paths(paths))
     ids = [o['id'] for o in recs]
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
@@ -411,7 +413,11 @@ def main(argv=None):
     boxes = [frame.bbox(pts, 60) for pts in path_boxes(line['path'])]
     inside = lambda lat, lon: any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)  # noqa: E731
     osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
-    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'))
+    gp = data('geo.json')
+    walls = json.load(open(gp, encoding='utf-8')).get('walls', []) if os.path.exists(gp) else []
+    import catenary
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'),
+                                       catenary.records(line, walls))
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))

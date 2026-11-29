@@ -1941,7 +1941,9 @@ Review these when realism matters; most move into the build in M2.
 - **Contacts** at switch − 22 m (real positions unknown), worked by the pantograph, moved out of stop
   zones and signal queues; all switches manual on purpose (driver skill).
 - **Catenary poles** march out past tracks and carriageway to the kerb; a building within 5.5 m gets a
-  wall rosette, else bracket arms.
+  wall rosette, else bracket arms. The build stands them (`tools/catenary.py`, the feature layer's `catenary_pole`
+  and `wall_rosette`, `rule:placement`, #14): on lines 9, 17, 22, 23 and 37 its 5,202 supports are the page's own
+  to the float. The page still runs the rule for `route.kerbAt`, where the signals and signs mount.
 - **Tram streets**: a road within 2.6 m of a track over 60 % of its length is widened 3.2 m per track.
 - **Cars' curve speeds** (`src/traffic.js` Path.curveSpeeds): 2.5 m/s² sideways on the circle through each lane point
   and its neighbours, 1 m apart. A few millimetres of noise reads as a curve there. The lanes' points rounded to the cm
