@@ -389,14 +389,15 @@ def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
     return shelters(out, [pts]) if pts else shelters(out, []), skipped
 
 
-# The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a platform or an island of its own (within RAIL_ALONG m of
-# one): IPR's railing modules, the straight two-bar Z.5 (2 m) along each straight piece and the Z.1 (1 m) where at least
-# RAIL_SHORT m is left. Measured on lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track,
+# The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a stop's platform (within RAIL_ALONG m of one of its
+# `platform` areas; maintainer, #928: stop platforms only for now): IPR's railing modules, the straight two-bar with glass
+# Z.6 (2 m) along each run and the Z.2 (1 m) where at least RAIL_SHORT m is left (maintainer, #928). Measured on lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track,
 # 449 and 1,079 m of them along a platform or island; OSM has 2.5 and 3.3 km of railing-like barriers there (#889,
 # 2026-11-29). Modules on the five lines (with the platforms' and islands' railings further than 15 m from a track):
 # 551, 420, 651, 211, 135. The rest (an embankment's, a stair's, a bridge's) is of other makes: not drawn yet.
 RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 0.5
-RAIL_MODELS = ('railing-bars', 'railing-bars-short')  # (Z.5, Z.1: the default where nothing names the make)
+RAIL_MODELS = ('railing-glass', 'railing-glass-short')  # (Z.6, Z.2: the default where nothing names the make)
+RAIL_AREAS = ('platform',)
 
 
 RAIL_TURN = 15.0  # degrees: a railing's line turning more at a vertex starts a new run of modules there
@@ -431,7 +432,7 @@ def railing_modules(lines, areas, tracks):
     `tracks` polylines; a module's front faces the nearest track."""
     from shapely.geometry import LineString, Polygon
     from shapely.strtree import STRtree
-    polys = [Polygon([(p[0], p[1]) for p in a['r']]) for a in areas if a['c'] in ('platform', 'island') and len(a['r']) > 2]
+    polys = [Polygon([(p[0], p[1]) for p in a['r']]) for a in areas if a['c'] in RAIL_AREAS and len(a['r']) > 2]
     polys = [g if g.is_valid else g.buffer(0) for g in polys]
     if not polys:
         return []

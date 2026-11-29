@@ -19,7 +19,7 @@ const KINDS = {
   bicycle_parking: { scene: (o) => (!o.variant || o.variant === 'stands' ? 'cycle-stand' : null), size: 0.9 },
   bollard: { scene: () => 'bollard', size: 1.1 },
   // (the survey's railings along platforms and islands, as IPR's modules: the record's variant, tools/features.py)
-  railing: { scene: (o) => o.variant || 'railing-bars', size: 1.1 },
+  railing: { scene: (o) => o.variant || 'railing-glass', size: 1.1 },
 };
 
 // The pack's scenes by name (`<kind>--<level>`), loaded once.
@@ -41,6 +41,8 @@ function parts(root) {
     if (!o.isMesh) return;
     const g = o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
+    // (a railing's glass: sorted with the transparent, drawn in one pass, as the pack marks it, #889)
+    if (o.userData.singlePass) o.material.forceSinglePass = true;
     out.push({ geometry: g, material: o.material });
   });
   return out;

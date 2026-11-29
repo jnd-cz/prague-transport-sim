@@ -127,10 +127,11 @@ class Railings(unittest.TestCase):
     def test_modules_along_a_platforms_railing(self):
         # (along the platform's back edge 5.3 m long, then a corner and 2.4 m on; a railing far from any platform)
         lines = [(7, [(2, 4.6, 200), (5, 4.6, 200), (7.3, 4.6, 200), (7.3, 7.0, 200)]), (8, [(2, 40, 200), (12, 40, 200)])]
+        self.assertEqual(F.railing_modules(lines, [dict(self.PLATFORM, c="island")], [[[0, 0], [30, 0]]]), [])  # (a stop's platform only)
         recs = F.railing_modules(lines, [self.PLATFORM], [[[0, 0], [10, 0], [20, 0], [30, 0]]])  # (the track's points: its nearest faces)
         self.assertEqual([(o["id"], o["variant"]) for o in recs],
-                         [("railing:zps:7:0", "railing-bars"), ("railing:zps:7:1", "railing-bars"), ("railing:zps:7:2", "railing-bars-short"),
-                          ("railing:zps:7:3", "railing-bars")])  # (2 + 2 + 1 m along the edge, 2 m after the corner, 0.4 m left)
+                         [("railing:zps:7:0", "railing-glass"), ("railing:zps:7:1", "railing-glass"), ("railing:zps:7:2", "railing-glass-short"),
+                          ("railing:zps:7:3", "railing-glass")])  # (2 + 2 + 1 m along the edge, 2 m after the corner, 0.4 m left)
         first = recs[0]
         self.assertEqual((first["x"], first["y"], first["heading"], first["headingFrom"], first["source"]), (3.0, 4.6, 180.0, "track", "zps"))
         self.assertEqual(recs[3]["heading"], 90.0)  # (the piece after the corner: its front to the east, where the track lies nearer)
