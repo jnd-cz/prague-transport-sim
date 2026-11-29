@@ -19,7 +19,8 @@ then track_styles (the maintainer's marks, the grassed-track list and the survey
 rails' height over the bed, #479, #503, #480: it reads the survey's areas and writes data/lineN.json), then track_graph
 once (the city's track graph, data/city.graph.json, from DI's network as every line's build_line reads it, #715) and
 its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures, data/city.structures.json)
-and its curvature (cant --graph, data/city.curvature.json), then ipr_pits once
+and its curvature (cant --graph, data/city.curvature.json), and the timetable's routes over it (graph_routes,
+data/city.routes.json), then ipr_pits once
 (IPR's pits under the survey's streets filled from their rim, data/ipr.fills.json from every line's survey: the steps
 after it read the raster so, #867; dtm and track_styles before it read it as it is), then line_heights
 once for all the lines rebuilt (the top of rail, #197: the network's profile reads every line's survey sidecar and the
@@ -122,7 +123,7 @@ def steps(line):
 
 def names():
     """Every step's name (for --from)."""
-    out = {"build_line", "geoportal", "dtm", "zps_source", "track_graph", "graph_structures", "ipr_pits", "line_heights", "line_structures", "cross_level",
+    out = {"build_line", "geoportal", "dtm", "zps_source", "track_graph", "graph_structures", "graph_routes", "ipr_pits", "line_heights", "line_structures", "cross_level",
            "street_profile"}
     return out | {st[0][:-3] for st in writers("17") + after("17") + ground_steps("17")}
 
@@ -254,6 +255,11 @@ def heights(lines):
     times.append(run_step("city", ["cant.py", "--graph"], log, phase="heights"))
     if times[-1][2] not in (0, "skip"):
         return "the track graph's curvature: FAILED, see reports/rebuild/graph_curvature.log"
+    # (the timetable's routes over the graph, every tram shape: tools/graph_routes.py, after the speeds' one-way tracks)
+    log = os.path.join(ROOT, "reports", "rebuild", "graph_routes.log")
+    times.append(run_step("city", ["graph_routes.py"], log, phase="heights"))
+    if times[-1][2] not in (0, "skip"):
+        return "the track graph's routes: FAILED, see reports/rebuild/graph_routes.log"
     log = os.path.join(ROOT, "reports", "rebuild", "ipr_pits.log")
     times.append(run_step("city", ["ipr_pits.py"], log, phase="heights"))
     if times[-1][2] not in (0, "skip"):
