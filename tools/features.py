@@ -391,17 +391,45 @@ def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
 
 # The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a stop's platform (within RAIL_ALONG m of one of its
 # `platform` areas; maintainer, #928: stop platforms only for now): IPR's railing modules, the straight two-bar with glass
-# Z.6 (2 m) along each run and the Z.2 (1 m) where at least RAIL_SHORT m is left (maintainer, #928). Measured on
+# Z.6 (2 m) along each run and the Z.2 (1 m) where at least 1 m is left (maintainer, #928), flush, so that none
+# overlaps: what is left under 1 m stays open at the run's free end, and railings whose ends meet (within RAIL_JOIN m:
+# 88 ends of the five lines' platform railings touch, 13 more are 0.2-0.5 m apart, the next over 0.5 m) are one railing
+# (maintainer, #928). Measured on
 # lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track, 449 and 1,079 m of them along a
 # platform or island; OSM has 2.5 and 3.3 km of railing-like barriers there (#889, 2026-11-29). Modules on the five
 # lines (9, 17, 22, 23, 37), platforms only: 551, 394, 617, 179, 135. The rest (an island's, an embankment's, a
 # stair's, a bridge's) is not drawn yet.
-RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 0.5
+RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 1.0  # (m: the modules' lengths)
 RAIL_MODELS = ('railing-glass', 'railing-glass-short')  # (Z.6, Z.2: the default where nothing names the make)
 RAIL_AREAS = ('platform',)
+RAIL_JOIN = 0.5
+RAIL_SLACK = 0.05  # m: a module may reach this far past its run's end (the survey's own precision)
 
 
 RAIL_TURN = 15.0  # degrees: a railing's line turning more at a vertex starts a new run of modules there
+
+
+def _chains(lines):
+    """The railings joined where their ends meet (within RAIL_JOIN m), the closest ends first: [(ID, [(x, y) ...])],
+    a joined railing's ID its lines' in order, joined by '+'."""
+    out = [(str(fid), [(p[0], p[1]) for p in loc]) for fid, loc in lines]
+    while True:
+        best = None
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                for ei in (0, -1):
+                    for ej in (0, -1):
+                        d = math.dist(out[i][1][ei], out[j][1][ej])
+                        if d < RAIL_JOIN and (best is None or d < best[0]):
+                            best = (d, i, j, ei, ej)
+        if best is None:
+            return out
+        d, i, j, ei, ej = best
+        (ia, a), (ib, b) = out[i], out[j]
+        a = a[::-1] if ei == 0 else a  # (a ends where b starts)
+        b = b[::-1] if ej == -1 else b
+        out[i] = (f'{ia}+{ib}', a + (b[1:] if d < 0.01 else b))
+        del out[j]
 
 
 def _runs(pts):
@@ -440,21 +468,24 @@ def railing_modules(lines, areas, tracks):
     tree = STRtree(polys)
     pts = [p for t in tracks for p in t]
     out = []
-    for fid, loc in lines:
-        ls = LineString([(p[0], p[1]) for p in loc])
-        if not any(polys[i].distance(ls) < RAIL_ALONG for i in tree.query(ls.buffer(RAIL_ALONG))):
-            continue
+    near = [(fid, loc) for fid, loc in lines
+            if any(polys[i].distance(ls) < RAIL_ALONG for ls in [LineString([(p[0], p[1]) for p in loc])]
+                   for i in tree.query(ls.buffer(RAIL_ALONG)))]
+    for fid, loc in _chains(near):
         k = 0
-        for run in _runs([(p[0], p[1]) for p in loc]):
+        runs = _runs(loc)
+        for r, run in enumerate(runs):
+            if r == 0 and len(runs) > 1:  # (the first of several runs from its corner back: what is left at the free end)
+                run = run[::-1]
             cum = [0.0]
             for u, v in zip(run, run[1:]):
                 cum.append(cum[-1] + math.dist(u, v))
             L, at, mods = cum[-1], 0.0, []
-            while L - at >= RAIL_LONG:
+            while L - at >= RAIL_LONG - RAIL_SLACK:
                 mods.append((at, at + RAIL_LONG, RAIL_MODELS[0]))
                 at += RAIL_LONG
-            if L - at >= RAIL_SHORT:
-                mods.append((at, at + min(L - at, 1.0), RAIL_MODELS[1]))
+            if L - at >= RAIL_SHORT - RAIL_SLACK:
+                mods.append((at, at + RAIL_SHORT, RAIL_MODELS[1]))
             for d0, d1, model in mods:
                 (x0, y0), (x1, y1) = _along(run, cum, d0), _along(run, cum, d1)
                 x, y = (x0 + x1) / 2, (y0 + y1) / 2
