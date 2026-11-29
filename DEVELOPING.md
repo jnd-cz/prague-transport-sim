@@ -316,10 +316,19 @@ named target takes the top level's keys it does not set. A public target:
 - is deployed only when `CHANGELOG.md` and `CHANGELOG.en.md` have the tag's section (#931);
 - is checked after a deploy: the page and `version.json` served, every review tool 404, `feedback/` 403.
 
-A release (#931): write its section at the top of `CHANGELOG.md` (Czech, first) and `CHANGELOG.en.md`, `## alpha-N
-(date)` and what a player notices with its issues, merge it, tag that commit (`git tag -a alpha-N`, the message the
-section in one line, and push the tag), then `python -P -E tools/deploy.py --target alpha` from a checkout at the tag
-(`--dry-run` first). The menu's What's new shows the changelog in the player's language.
+A release (#931), on the maintainer's word:
+1. Merge what goes into it, then write its section at the top of `CHANGELOG.md` (Czech, first) and `CHANGELOG.en.md`:
+   `## alpha-N (date)` and what a player notices, with its issues. The menu's What's new shows it in the player's
+   language.
+2. Tag the commit that has the section: `git tag -a alpha-N`, the message the section in one line and "N commits
+   since alpha-(N-1)", then `git push origin alpha-N`.
+3. Deploy from a checkout of its own at the tag, not `../tg-deploy`: autodeploy moves that one to `origin/main` every
+   10 minutes, under a long upload. `git worktree add --detach ../tg-alphaN alpha-N`, copy `deploy.local.json` from
+   `../tg-deploy` into it, `python -I tools/snapshot.py data-fetch`, `python -P -E tools/deploy.py --target alpha
+   --dry-run` (files to upload and delete; a deletion is a file the manifest no longer lists), then without
+   `--dry-run`. The tool checks the site after the upload.
+4. Open the site: the menu's version line names the tag, What's new opens, no errors in the console. Then
+   `git worktree remove --force ../tg-alphaN`.
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the
