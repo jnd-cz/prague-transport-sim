@@ -329,6 +329,63 @@ def shelters(footprints, tracks):
     return out
 
 
+# A shelter's hole in the survey's sidewalks, squares and islands (tools/zps_shelters.py takes only the platforms'): IPR's
+# single shelter is 4.04 x 1.86 m, its double 7.08 m long (src/shelters.js), and the survey's holes come 3.7-4.3 and
+# 7.5-8.2 m long, 1.2-2.0 m wide. Taken where OSM has a stop within HOLE_STOP or a shelter within HOLE_SHELTER: of such
+# holes along the five lines 66 % of the singles and 91 % of the doubles are, of the other holes 2.5-12 x 0.8-3 m 11 %
+# (#889, 2026-11-29).
+HOLE_AREAS = ('sidewalk', 'paved', 'island')
+SINGLE, DOUBLE, HOLE_WIDTH = (3.7, 4.3), (7.5, 8.2), (1.2, 2.0)
+HOLE_STOP, HOLE_SHELTER = 30.0, 15.0  # m
+HOLE_NAMED, HOLE_NAMED_STOP = 15.0, 25.0  # m: a platform's outline this near, else its stop point, names the shelter's stop
+
+
+def _near(points, cell=50.0):
+    """A function (x, y, r) -> whether one of the points lies within r (r <= cell)."""
+    grid = {}
+    for p in points:
+        grid.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell)), []).append(p)
+    return lambda x, y, r: any(math.dist(p, (x, y)) <= r for gx in (-1, 0, 1) for gy in (-1, 0, 1)
+                               for p in grid.get((math.floor(x / cell) + gx, math.floor(y / cell) + gy), ()))
+
+
+def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
+    """(records, a count of the holes passed over): the shelter-sized holes of the survey's `areas` (dtm.json, rings of
+    [x, y, z]) where OSM has a stop (`stops`, [x, y]) or a shelter (`osm_shelters`) near. The front faces the nearest of
+    `faces` (polylines: the tracks, the carriageways); `platforms` (line.json's) name the stop."""
+    from shapely.geometry import LineString, Point, Polygon
+    from zps_shelters import _rect
+    near_stop, near_shelter = _near(stops), _near(osm_shelters)
+    pts = [p for f in faces for p in f]
+    # (a platform OSM draws as a line, as Vozovna Žižkov's, has its stop point named from further)
+    named = [((Polygon(p['p']) if len(p['p']) > 2 else LineString(p['p'])) if len(p.get('p') or ()) > 1 else None,
+              Point(p['stop']) if p.get('stop') else None, p['id']) for p in platforms if p.get('id')]
+    out, skipped = [], 0
+    for a in areas:
+        if a['c'] not in HOLE_AREAS:
+            continue
+        for h in a.get('h', ()):
+            if len(h) < 4:
+                continue
+            poly = Polygon([(p[0], p[1]) for p in h])
+            if not poly.is_valid:
+                continue
+            ln, wd, brg = _rect(poly)
+            if not ((SINGLE[0] <= ln <= SINGLE[1] or DOUBLE[0] <= ln <= DOUBLE[1]) and HOLE_WIDTH[0] <= wd <= HOLE_WIDTH[1]):
+                continue
+            c = poly.centroid
+            if not (near_stop(c.x, c.y, HOLE_STOP) or near_shelter(c.x, c.y, HOLE_SHELTER)):
+                skipped += 1
+                continue
+            zs = [p[2] for p in h if len(p) > 2 and p[2] is not None]
+            stop = min(((poly.distance(g) if g is not None and poly.distance(g) < HOLE_NAMED else
+                         poly.distance(q) if q is not None and poly.distance(q) < HOLE_NAMED_STOP else 1e9, i) for g, q, i in named),
+                       default=(1e9, None))
+            out.append({'x': round(c.x, 2), 'y': round(c.y, 2), 'length': round(ln, 2), 'width': round(wd, 2), 'bearing': round(brg, 1),
+                        'z': round(sum(zs) / len(zs), 2) if zs else None, 'stop': {'id': stop[1]} if stop[0] < 1e9 else None})
+    return shelters(out, [pts]) if pts else shelters(out, []), skipped
+
+
 def pack(recs):
     """The records as groups (kind, source, mount), each column by column, sorted: the file's `groups`."""
     groups = {}
@@ -365,21 +422,26 @@ def records(groups):
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=()):
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ())):
     """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
     raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
-    inside(lat, lon) the line's corridor, data/truth.json's `features` facts."""
+    inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
+    each) that confirm a shelter's hole in the survey's sidewalks."""
     pts, dropped = merge(survey_points(raw, to_xy))
     along_streets(pts, line['roads'])
     paths = [line['path'], line.get('pathBack') or []]
     shel = shelters((dtm or {}).get('shelters', ()), paths)
+    faces = [t['p'] for t in line.get('tracks', [])] + [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')]
+    holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
+    have = {o['id'] for o in shel}
+    shel += [o for o in holes if o['id'] not in have]
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
     recs, states = apply_facts(pts + shel + street, facts, near_paths(paths))
     ids = [o['id'] for o in recs]
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
     counts = [sum(o['source'] == s for o in recs) for s in sources.LAYERS['furniture']]
-    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped}, counts, states
+    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed}, counts, states
 
 
 def geojson(recs, line):
@@ -388,6 +450,23 @@ def geojson(recs, line):
             'properties': {'line': str(line), 'origin': list(ORIGIN)},
             'features': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(o['x'] + ORIGIN[0], 2), round(o['y'] + ORIGIN[1], 2)]},
                           'properties': {k: v for k, v in o.items() if k not in ('x', 'y')} | {'type': o['kind']}} for o in recs]}
+
+
+def transit(frame):
+    """OSM's stops (bus stops, platforms, stop positions, tram stops) and public transport shelters (nodes, and ways'
+    middles), [x, y] each: what confirms a shelter's hole in the survey's sidewalks (hole_shelters)."""
+    import osm_local
+    stop = lambda t: t.get('highway') == 'bus_stop' or t.get('public_transport') in ('platform', 'stop_position') or t.get('railway') == 'tram_stop'  # noqa: E731
+    shelter = lambda t: t.get('amenity') == 'shelter' and t.get('shelter_type') in (None, 'public_transport')  # noqa: E731
+    stops = [frame.xy(n['lat'], n['lon']) for n in osm_local.nodes(stop)]
+    sh = [frame.xy(n['lat'], n['lon']) for n in osm_local.nodes(lambda t: shelter(t) or (t.get('shelter') == 'yes' and stop(t)))]
+    ways = osm_local.ways(shelter)
+    at = osm_local.node_coords([i for w in ways for i in w['nodes']]) if ways else {}
+    for w in ways:
+        xy = [frame.xy(*at[i]) for i in w['nodes'] if i in at]
+        if xy:
+            sh.append((sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))
+    return stops, sh
 
 
 def main(argv=None):
@@ -411,7 +490,7 @@ def main(argv=None):
     boxes = [frame.bbox(pts, 60) for pts in path_boxes(line['path'])]
     inside = lambda lat, lon: any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)  # noqa: E731
     osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
-    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'))
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame))
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))
@@ -427,7 +506,7 @@ def main(argv=None):
     for g in out['groups']:
         counts[g['kind']] = counts.get(g['kind'], 0) + len(g['id'])
     print(f"line {a.line}: " + ', '.join(f'{v} {k}' for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
-          + f"; {out['merged']} merged; facts: " + (', '.join(f"{s['id']} {s['state']}" for s in states) or 'none')
+          + f"; {out['merged']} merged; {out['holesPassed']} shelter-sized holes with no stop by them; facts: " + (', '.join(f"{s['id']} {s['state']}" for s in states) or 'none')
           + f" -> data/line{a.line}.features.json")
 
 

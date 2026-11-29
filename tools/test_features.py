@@ -96,6 +96,31 @@ class File(unittest.TestCase):
         self.assertIn("5514", gj["crs"]["properties"]["name"])
 
 
+class Holes(unittest.TestCase):
+    @staticmethod
+    def area(c, holes):
+        return {"c": c, "l": 0, "r": [[0, -10, 200], [100, -10, 200], [100, 10, 200], [0, 10, 200]], "h": holes}
+
+    @staticmethod
+    def hole(x0, y0, ln, wd, z=200.1):
+        return [[x0, y0, z], [x0 + ln, y0, z], [x0 + ln, y0 + wd, z], [x0, y0 + wd, z]]
+
+    def test_a_shelters_hole_by_a_stop_is_a_shelter(self):
+        areas = [self.area("sidewalk", [self.hole(10, 2, 4.0, 1.85), self.hole(40, 2, 7.8, 1.8), self.hole(85, 2, 4.0, 1.85),
+                                        self.hole(20, -6, 1.2, 1.2), self.hole(55, -6, 4.0, 3.5)]),
+                 self.area("road", [self.hole(80, -6, 4.0, 1.85)])]
+        stops = [(12, 0), (44, 0)]  # (OSM's stop positions: none by the third hole)
+        plat = [{"id": "U1Z1P", "p": [[8, 1], [16, 1]], "stop": [12, 0]}]
+        recs, passed = F.hole_shelters(areas, stops, [], [[[0, 0], [100, 0]]], plat)
+        self.assertEqual(passed, 1)  # (the single at 85 m: no stop and no OSM shelter by it)
+        self.assertEqual([(o["length"], o["width"]) for o in recs], [(4.0, 1.85), (7.8, 1.8)])  # (not a tree pit, a square, a road's)
+        one = recs[0]
+        self.assertEqual((one["source"], one["stop"], one["z"], one["heading"], one["headingFrom"]), ("zps", "U1Z1P", 200.1, 180.0, "footprint"))
+        self.assertIsNone(recs[1]["stop"])  # (no platform near the double)
+        recs, passed = F.hole_shelters(areas, [], [(87, 3)], [[[0, 0], [100, 0]]])
+        self.assertEqual(([o["x"] for o in recs], passed), ([87.0], 2))  # (an OSM shelter by it is enough)
+
+
 class Build(unittest.TestCase):
     def test_the_layer_is_built_after_the_survey_and_its_sources_are_the_chains(self):
         for line in ("9", "17", "22", "23", "37"):
