@@ -1004,8 +1004,15 @@ export class Traffic {
     this.game.carsCrossing = crossing;
     // (a car standing on our track in front of our standing tram, its queue ending at a car that waits for a standing
     // tram, ours or an oncoming one, is a circle through a tram: _tramCircles, #154, #259)
+    // (and only where the two meet: the car's box against our tram's cars, #602)
+    let tb = null;
+    const meets = (c) => {
+      tb ||= tramBoxes(tram.s, tram.cars || 1, (q) => { const a = this.route.at(q); return [a.x, a.y, 0, 0]; });
+      const p = c.path.at(c.s), box = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW };
+      return tb.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < 0);
+    };
     for (const x of crossing) {
-      if (!x.onTrack || x.car.hitTram || x.s < tram.s - 1 || x.s > tram.s + 0.5 || tram.v < 0.3) continue;
+      if (!x.onTrack || x.car.hitTram || x.s < tram.s - 1 || x.s > tram.s + 0.5 || tram.v < 0.3 || !meets(x.car)) continue;
       x.car.hitTram = true;
       this.game._collision(tx('obj.crossingCar'));
     }
