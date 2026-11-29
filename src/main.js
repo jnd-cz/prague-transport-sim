@@ -4,6 +4,7 @@ import { Route, checkBuiltRoute } from './route.js';
 import { Terrain, Profile, makeGround, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, WORLD_PARTS } from './world.js';
 import { widenTramStreets, buildStreetDetail } from './streets.js';
+import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { readFeatures } from './features.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
@@ -316,6 +317,7 @@ function useGroundLookup(ground, lk) {
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(WORLD_PARTS);
+  if (data.features) loadFurniturePack();
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
@@ -323,6 +325,8 @@ async function buildCity() {
   await groundTiles.settle(windowPoints(previewSpot(s0), route, s0), groundTiles.reach(scene.fog.far));
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
+  // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
+  if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   const lm = world.userData.landmarks;
   if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list);

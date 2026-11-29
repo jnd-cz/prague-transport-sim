@@ -33,6 +33,7 @@ export const PLACEHOLDER = {
   bench: { h: 0.8, l: 1.8, w: 0.6, color: 0xa0522d }, waste_basket: { h: 0.9, r: 0.2, color: 0x2e8b57 },
   bicycle_parking: { h: 0.8, l: 2, w: 0.3, color: 0x7b68ee }, bollard: { h: 0.9, r: 0.07, color: 0x555555 },
   post_box: { h: 1.2, r: 0.25, color: 0xff8c00 }, advertising_column: { h: 3, r: 0.6, color: 0xdddd88 },
+  railing: { h: 1.1, l: 2, w: 0.06, color: 0xc0c0c0 }, // (the survey's, as IPR's modules: src/furniture.js)
   shelter: { h: 2.46, color: 0x00e5ff },
 };
 
