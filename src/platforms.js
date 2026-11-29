@@ -4,7 +4,9 @@
 // and what kind each stop is: src/platformRules.js (game.platforms, stop.vienna, standIn, shelterOuter); this draws it
 // (src/gameView.js).
 import * as THREE from 'three';
+import { yaw } from './features.js';
 import { makeStopSign } from './models.js';
+import { makeIprShelter } from './shelters.js';
 
 // Place an object at route position s with lateral offset, facing direction of travel
 // (or facing the tram when `faceBack`). Within 9 m of the track (or on a bridge) it stands at the track's profile; past
@@ -22,15 +24,79 @@ export function place(obj, route, s, lateral, h = 0, faceBack = false, z = null)
   obj.rotation.y = Math.atan2(fx, -fy);
 }
 
-// a glass stop shelter (back panel on its local -x side)
-function makeShelter() {
-  const shelter = new THREE.Group();
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 5), new THREE.MeshLambertMaterial({ color: 0x3d4a52 }));
-  roof.position.y = 2.5;
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.1, 5), new THREE.MeshLambertMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.45 }));
-  back.position.set(-0.75, 1.3, 0);
-  shelter.add(roof, back);
-  return shelter;
+// The stop shelters are IPR's (src/shelters.js, #252, #889): their length on local X, their front +Z, Y = 0 the paving
+// at their middle. Each at three detail levels by distance (THREE.LOD: the renderer picks one a frame).
+const SHELTER_LEVELS = [['near', 0], ['middle', 30], ['far', 90]];
+const NARROW = (1.438 + 1.858) / 2; // m: a footprint narrower than the mean of the catalogue's two depths is the narrow P.12
+const RULE_DEPTH = 1.858; // m: the depth of the P.3 a rule stands where the survey has no footprint
+export const SHELTER_NEAR = 25; // m along the track: a rule's shelter gives way to a surveyed one this near on its side
+
+// A placed shelter's local matrices once: it never moves (the scene's root still multiplies them into the world each
+// frame, three.js's force from an automatic root)
+function settle(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => { o.matrixAutoUpdate = false; });
+  return obj;
+}
+
+// THREE.LOD keeps all its levels as children, and the scene's matrix update walks all of them every frame: 63 shelters'
+// ~25 nodes took line 17's from 0.5 to 0.8 ms (tools/frametime.py, #889). This one keeps only the level it draws.
+class OneLevelLOD extends THREE.LOD {
+  update(camera) {
+    super.update(camera);
+    const want = this.levels[this.getCurrentLevel()].object;
+    if (this.children.length === 1 && this.children[0] === want) return;
+    for (const c of [...this.children]) if (c !== want) this.remove(c);
+    if (want.parent !== this) { this.add(want); want.updateMatrixWorld(true); }
+  }
+}
+
+function iprShelter(variant, name = '', opts = {}) {
+  const lod = new OneLevelLOD();
+  for (const [level, d] of SHELTER_LEVELS) lod.addLevel(makeIprShelter(variant, level, name, opts), d);
+  lod.name = `shelter ${variant}`;
+  return lod;
+}
+
+// A surveyed footprint's shelter (the feature layer's `shelter` record, tools/zps_shelters.py): its catalogue variant,
+// or why it is none. A fact's variant first (data/truth.json `features`); else by its size: over 6 m a double (P.7, with
+// closed sides and no citylight, as the single P.3), narrower than NARROW the P.12 (no narrow double in the catalogue:
+// the P.7, logged as ambiguous). Under 1 m, or a metre wide or less, it is no shelter.
+export function shelterOf(rec) {
+  if (rec.length < 1 || rec.width <= 1) return { reject: `${rec.length} x ${rec.width} m: no shelter` };
+  if (rec.variant) return { variant: rec.variant, compactBench: rec.bench === 'compact', from: 'fact' };
+  const narrow = rec.width < NARROW;
+  if (rec.length >= 6) return narrow ? { variant: 'P.7', ambiguous: `a narrow double, ${rec.width} m: the P.7 drawn` } : { variant: 'P.7' };
+  return { variant: narrow ? 'P.12' : 'P.3' };
+}
+
+// The surveyed shelters, into `group`; log.shelters: what was placed, rejected or ambiguous (the dev overlay colours the
+// footprints by it). Returns the placed ones' [x, y]: a rule's shelter near one gives way.
+export function buildSurveyedShelters({ data, ground, group, log }) {
+  const names = new Map((data.platforms || []).map((p) => [p.id, p.name]));
+  log.shelters = { placed: [], rejected: [], ambiguous: [], rule: [] };
+  const out = [];
+  for (const rec of data.features?.of('shelter') || []) {
+    const k = shelterOf(rec);
+    if (k.reject) { log.shelters.rejected.push({ id: rec.id, why: k.reject }); continue; }
+    const sh = iprShelter(k.variant, names.get(rec.stop) || '', { compactBench: !!k.compactBench });
+    sh.position.set(rec.x, rec.z ?? ground.at(rec.x, rec.y), -rec.y);
+    sh.rotation.y = yaw(rec.heading ?? 0);
+    group.add(settle(sh));
+    log.shelters.placed.push({ id: rec.id, variant: k.variant, stop: rec.stop ?? null });
+    if (k.ambiguous) log.shelters.ambiguous.push({ id: rec.id, why: k.ambiguous });
+    out.push([rec.x, rec.y]);
+  }
+  return out;
+}
+// whether a surveyed shelter stands near a rule's spot at s, lat (+ left) of route rt: within SHELTER_NEAR along it, on the
+// same side and within 4 m across (Palackého náměstí's opposite platform's two stand 10 m from ours, across the tracks)
+function nearOne(surveyed, rt, s, lat) {
+  const o = rt.at(s);
+  return surveyed.some(([x, y]) => {
+    const dx = x - o.x, dy = y - o.y, along = dx * o.hx + dy * o.hy, across = -dx * o.hy + dy * o.hx;
+    return Math.abs(along) < SHELTER_NEAR && Math.sign(across) === Math.sign(lat) && Math.abs(across - lat) < 4;
+  });
 }
 
 // A platform strip along rt from s0 to s1 (`side` +1 left), from `inner` to `outer` m off the axis, its top 0.18 m over
@@ -98,7 +164,7 @@ function platformMesh(pos, col) {
 // a stop sign at their head and a shelter where OSM has one. The heights the strip's outer kerb, a Vienna-type one's sign
 // and a shelter stand on are the build's (zo, zs, zh, tools/network.py heights, #682): Start reads no ground (#658).
 // Into `group`; `log.platformGaps` collects the strips left out over tracks.
-export function buildPlatforms({ data, route, platforms, group, log }) {
+export function buildPlatforms({ data, route, platforms, group, log, surveyed = [] }) {
   const ground = route.ground, pos = [], col = [];
   const cTop = new THREE.Color(TOP), cKerb = new THREE.Color(KERB);
   for (const p of platforms) {
@@ -123,11 +189,14 @@ export function buildPlatforms({ data, route, platforms, group, log }) {
       sign.rotation.y = Math.atan2(-h.hx, h.hy);
       group.add(sign);
     }
-    if (p.shelter) {
-      const sh = makeShelter(), m = p.rt.offset((p.s0 + p.s1) / 2, p.side * (p.outer - 0.6));
+    // (a P.3 at the platform's back, its front to the track, where OSM tags a shelter and the survey has none near)
+    const mid = (p.s0 + p.s1) / 2, lat = p.side * (p.outer - 0.1 - RULE_DEPTH / 2), m = p.shelter ? p.rt.offset(mid, lat) : null;
+    if (m && !nearOne(surveyed, p.rt, mid, lat)) {
+      const sh = iprShelter('P.3', p.name || '');
       sh.position.set(m.x, p.zh + 0.18, -m.y);
-      sh.rotation.y = Math.atan2(m.hx, -m.hy) + (p.side > 0 ? Math.PI : 0);
-      group.add(sh);
+      sh.rotation.y = Math.atan2(m.hx, -m.hy) - (p.side * Math.PI) / 2;
+      group.add(settle(sh));
+      log.shelters?.rule.push({ platform: `${p.name} ${p.code ?? ''}`.trim(), variant: 'P.3' });
     }
   }
 }
@@ -136,7 +205,7 @@ export function buildPlatforms({ data, route, platforms, group, log }) {
 // its stop point, the sign for every set (src/game.js _stopZone, #694). The heights a Vienna-type stop's sign and shelter
 // and a stand-in platform stand on are the build's (data/lineN.network.json `stops`, tools/network.py Stops and heights):
 // Start reads no ground (#658). Returns the sign.
-export function buildStop({ stop, data, route, group, log }) {
+export function buildStop({ stop, data, route, group, log, surveyed = [] }) {
   const g = new THREE.Group(), ground = route.ground, N = data.network.stops[stop.i], cm = (v) => (v === undefined ? null : v / 100);
   const len = 30;
   // (a strip along the route as the OSM platforms, 1.5-4.1 m to the right, 0.18 m over the top of rail; before #581 a
@@ -156,10 +225,16 @@ export function buildStop({ stop, data, route, group, log }) {
   if (off !== undefined) place(sign, route, at, off, 0.18, true, cm(N.zs));
   else place(sign, route, stop.target + 0.5, stop.vienna ? -(stop.kerb + 0.6) : -2.3, 0.18, true, cm(N.zs));
   g.add(sign);
-  // the shelter: at the back of the OSM platform where there is one (stop.shelterOuter)
-  const shelter = makeShelter();
-  place(shelter, route, stop.target - 12, stop.vienna ? -(stop.kerb + 2.4) : stop.shelterOuter !== null ? -(stop.shelterOuter - 0.6) : -3.4, 0.18, false, cm(N.zh));
-  g.add(shelter);
+  // the shelter: a P.3 at the back of the OSM platform where there is one (stop.shelterOuter), its front to the track,
+  // where the survey has none near (buildSurveyedShelters)
+  const lat = stop.vienna ? -(stop.kerb + 2.4) : stop.shelterOuter !== null ? -(stop.shelterOuter - 0.1 - RULE_DEPTH / 2) : -3.4;
+  if (!nearOne(surveyed, route, stop.target - 12, lat)) {
+    const shelter = iprShelter('P.3', stop.name);
+    place(shelter, route, stop.target - 12, lat, 0.18, false, cm(N.zh));
+    shelter.rotation.y += Math.PI / 2; // (place() turns +Z along the track; the front faces it, to the left)
+    g.add(settle(shelter));
+    log.shelters?.rule.push({ stop: stop.name, variant: 'P.3' });
+  }
   group.add(g);
   return sign;
 }

@@ -14,7 +14,7 @@ import {
 } from './models.js';
 import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
-import { buildPlatforms, buildStop, place } from './platforms.js';
+import { buildPlatforms, buildStop, buildSurveyedShelters, place } from './platforms.js';
 import { leafTexture } from './weather.js';
 import { CROWD_MAX, crowdPlaces } from './platformRules.js';
 
@@ -31,9 +31,12 @@ export class GameView {
     // the platforms of both directions and the opposite stops' furniture; our stops' (platformGaps: the strips left out
     // over a track)
     this.platformGaps = [];
-    buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this });
+    // (the surveyed shelters first: a rule's shelter near one gives way; this.shelters: what was placed and why, #889)
+    const surveyed = buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
+    buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this, surveyed });
     this.stopSigns = new Map(); // our stop -> its sign
-    for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this }));
+    for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this, surveyed }));
+    g.shelters = this.shelters; // (what was placed, rejected, guessed and stood by the rule: window.game.shelters)
     this.crowd = makeCrowd(120); // (the people waiting at the stop ahead and the one just passed: syncCrowd)
     this.objects.add(this.crowd);
     // the tram signals' heads (sig -> head); a gauntlet's two (G.sig's, and theirs facing oncoming trams: G -> head)
