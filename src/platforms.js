@@ -31,17 +31,28 @@ const NARROW = (1.438 + 1.858) / 2; // m: a footprint narrower than the mean of 
 const RULE_DEPTH = 1.858; // m: the depth of the P.3 a rule stands where the survey has no footprint
 export const SHELTER_NEAR = 25; // m along the track: a rule's shelter gives way to a surveyed one this near on its side
 
-// A placed shelter's matrices once, then left out of the scene's walk: it never moves, and its three levels' ~25 nodes
-// each took the frame's matrix update from 0.5 to 0.7-0.8 ms on line 17 (tools/frametime.py, #889)
+// A placed shelter's local matrices once: it never moves (the scene's root still multiplies them into the world each
+// frame, three.js's force from an automatic root)
 function settle(obj) {
   obj.updateMatrixWorld(true);
   obj.traverse((o) => { o.matrixAutoUpdate = false; });
-  obj.matrixWorldAutoUpdate = false;
   return obj;
 }
 
+// THREE.LOD keeps all its levels as children, and the scene's matrix update walks all of them every frame: 63 shelters'
+// ~25 nodes took line 17's from 0.5 to 0.8 ms (tools/frametime.py, #889). This one keeps only the level it draws.
+class OneLevelLOD extends THREE.LOD {
+  update(camera) {
+    super.update(camera);
+    const want = this.levels[this.getCurrentLevel()].object;
+    if (this.children.length === 1 && this.children[0] === want) return;
+    for (const c of [...this.children]) if (c !== want) this.remove(c);
+    if (want.parent !== this) { this.add(want); want.updateMatrixWorld(true); }
+  }
+}
+
 function iprShelter(variant, name = '', opts = {}) {
-  const lod = new THREE.LOD();
+  const lod = new OneLevelLOD();
   for (const [level, d] of SHELTER_LEVELS) lod.addLevel(makeIprShelter(variant, level, name, opts), d);
   lod.name = `shelter ${variant}`;
   return lod;
