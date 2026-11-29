@@ -24,6 +24,7 @@ upload. A verdict stays beside meta.json (verdict.json) until --delete.
 import argparse
 import datetime
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -55,13 +56,15 @@ HOSTED = os.path.join(DEST, "hosted")   # accepted packs the project hosts: depl
 ID = re.compile(r"sub-\d{8}-\d{6}-[0-9a-f]{8}")
 VERSION = re.compile(r"\d+\.\d+\.\d+")   # (a package's: major.minor.patch, src/packages.js manifestProblems)
 # (the caps of tools/submit.php, which tools/serve.py applies locally: change both. The limits the
-# maintainer accepted for now, #580: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull)
+# maintainer accepted for now, #580: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull; 3 an hour from one
+# sender, 2026-11-29, #713)
 MAX_META = 65536          # bytes of the meta field
 MAX_CONTACT = 200         # characters: an email or a Discord name
 MAX_NOTE = 2000
 MAX_URL = 500
 MAX_ENTRIES = 1000        # files in one zip
 PER_HOUR = 10
+PER_SENDER = 3            # of them from one sender (their address, hashed with the site's salt, kept an hour; #713)
 MAX_KEPT = 200            # submissions kept until a pull
 MAX_BYTES = 2_000_000_000
 URL = re.compile(r"https://[^\s\"'<>]+?(\.zip|/package\.json)(\?[^\s\"'<>]*)?")
@@ -162,9 +165,9 @@ def save(site_dir, meta, pack=None):
     return final
 
 
-def take(site_dir, raw, pack=None, r=None, now=None):
-    """A submission as submit.php takes it (raw: the meta field's bytes, pack: the .zip's or None): checked, counted
-    against the caps and saved. Returns (HTTP status, answer)."""
+def take(site_dir, raw, pack=None, r=None, now=None, sender=None):
+    """A submission as submit.php takes it (raw: the meta field's bytes, pack: the .zip's or None; sender: the address it
+    came from, None for none to count): checked, counted against the caps and saved. Returns (HTTP status, answer)."""
     if raw is None or len(raw) > MAX_META:
         return 400, {"error": "meta"}
     try:
@@ -187,6 +190,26 @@ def take(site_dir, raw, pack=None, r=None, now=None):
         n += 1
         size += sum(os.path.getsize(os.path.join(f, g)) for g in ("meta.json", "pack.zip") if os.path.isfile(os.path.join(f, g)))
         recent += os.path.getmtime(f) > now - 3600
+    # (#713: a sender's own share of the hour, as submit.php's: "hash time" lines in site_dir/.senders, the address's HMAC
+    # with the site's salt, site_dir/.salt; the lines older than an hour dropped as the file is written again)
+    who, kept = None, []
+    if sender is not None:
+        os.makedirs(site_dir, exist_ok=True)
+        salt_file = os.path.join(site_dir, ".salt")
+        salt = open(salt_file, encoding="ascii").read() if os.path.isfile(salt_file) else ""
+        if len(salt) < 64:
+            salt = secrets.token_hex(32)
+            with replacing(salt_file, "w", encoding="ascii") as f:
+                f.write(salt)
+        who = hmac.new(salt.encode(), str(sender).encode(), hashlib.sha256).hexdigest()
+        led = os.path.join(site_dir, ".senders")
+        lines = open(led, encoding="ascii").read().splitlines() if os.path.isfile(led) else []
+        for line in lines:
+            p = line.split(" ")
+            if len(p) == 2 and p[1].isdigit() and int(p[1]) > now - 3600:
+                kept.append(line)
+        if sum(line.split(" ")[0] == who for line in kept) >= PER_SENDER:
+            return 429, {"error": "sender"}
     if recent >= PER_HOUR:
         return 429, {"error": "busy"}
     if n >= MAX_KEPT or size + len(raw) + len(pack or b"") > MAX_BYTES:
@@ -194,6 +217,9 @@ def take(site_dir, raw, pack=None, r=None, now=None):
     meta["id"] = new_id()
     meta["received"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     save(site_dir, meta, pack)
+    if who:
+        with replacing(os.path.join(site_dir, ".senders"), "w", encoding="ascii", newline="\n") as f:
+            f.write("".join(line + "\n" for line in kept + [f"{who} {int(now)}"]))
     return 200, {"ok": True, "id": meta["id"]}
 
 

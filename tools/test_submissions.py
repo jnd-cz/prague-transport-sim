@@ -140,6 +140,21 @@ class Store(unittest.TestCase):
         with mock.patch.object(submissions, "MAX_KEPT", submissions.PER_HOUR):
             self.assertEqual(submissions.take(self.site, json.dumps(meta()).encode(), pack(), now=later), (507, {"error": "full"}))
 
+    def test_per_sender(self):
+        """(#713) one sender's share of the hour: PER_SENDER, then refused while others are taken; an hour on, again. The
+        address is kept only as its HMAC with the site's salt, an hour."""
+        now, one = time.time(), json.dumps(meta(url="https://e.org/a.zip")).encode()
+        got = [submissions.take(self.site, one, now=now, sender="203.0.113.7")[0] for _ in range(submissions.PER_SENDER + 1)]
+        self.assertEqual(got, [200] * submissions.PER_SENDER + [429])
+        self.assertEqual(submissions.take(self.site, one, now=now, sender="203.0.113.7")[1], {"error": "sender"})
+        self.assertEqual(submissions.take(self.site, one, now=now, sender="198.51.100.2")[0], 200)
+        led = open(os.path.join(self.site, ".senders"), encoding="ascii").read()
+        self.assertNotIn("203.0.113", led)
+        self.assertEqual(len(led.splitlines()), submissions.PER_SENDER + 1)
+        self.assertEqual(submissions.take(self.site, one, now=now + 3601, sender="203.0.113.7")[0], 200)
+        # (the lines over an hour old dropped)
+        self.assertEqual(len(open(os.path.join(self.site, ".senders"), encoding="ascii").read().splitlines()), 1)
+
     def test_accept_hosted_linked_and_reject(self):
         cat = os.path.join(self.tmp, "catalogue.json")
         with open(cat, "w", encoding="utf-8") as f:
@@ -262,6 +277,16 @@ class ServeTest(unittest.TestCase):
     def test_takes_both_forms_and_refuses(self):
         cases(self, self.url, lambda sid: os.path.join(self.tmp, "local", sid))
 
+    def test_per_sender(self):
+        sender(self, self.url)
+
+
+def sender(t, url):
+    """(#713) one sender (every post here comes from 127.0.0.1): PER_SENDER taken, the next refused as theirs."""
+    got = [post(url, {"meta": json.dumps(meta(url="https://e.org/a.zip"))}) for _ in range(submissions.PER_SENDER + 1)]
+    t.assertEqual([c for c, _ in got], [200] * submissions.PER_SENDER + [429])
+    t.assertEqual(got[-1][1], {"error": "sender"})
+
 
 def cases(t, url, stored):
     """The same cases for serve.py and submit.php: stored(id) is where a submission lands."""
@@ -324,8 +349,12 @@ class PhpTest(unittest.TestCase):
     def test_rate(self):
         d = os.path.join(self.root, "submissions")
         shutil.rmtree(d, ignore_errors=True)
-        got = [post(self.url, {"meta": json.dumps(meta(url="https://e.org/a.zip"))})[0] for _ in range(submissions.PER_HOUR + 1)]
-        self.assertEqual(got, [200] * submissions.PER_HOUR + [429])
+        # (#713) one sender's share, then everyone's hour: PER_HOUR submissions of this hour there already, from others
+        sender(self, self.url)
+        shutil.rmtree(d)
+        for i in range(submissions.PER_HOUR):
+            os.makedirs(os.path.join(d, f"sub-20261129-0600{i:02d}-0000000{i % 10}"))
+        self.assertEqual(post(self.url, {"meta": json.dumps(meta(url="https://e.org/a.zip"))}), (429, {"error": "busy"}))
         shutil.rmtree(d)
 
 

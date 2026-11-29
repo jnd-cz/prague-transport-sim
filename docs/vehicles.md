@@ -301,7 +301,8 @@ contact for the verdict (an email or a Discord name) and a note. A box says whet
 its server and offer them to everyone from the menu; unticked, they stay on the author's host and the list links
 them (maintainer, 2026-11-15). The page checks the package as an install does, keeping nothing (`src/packages.js`
 `dryCheck`), and sends only one that passes, with the check's report, to the host's `submit.php`
-(`tools/submit.php`: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull; only the file types of
+(`tools/submit.php`: 10 an hour from everyone together and 3 of them from one sender, whose address the host keeps an hour
+only as a hash with its own salt, #713; 64 MB each, 2 GB kept until a pull; only the file types of
 `src/packageRules.json`; no IP address stored). The review (DEVELOPING.md, Deploy) adds an accepted one to the list.
 A GitHub issue with the same facts stays a way in.
 
