@@ -463,7 +463,7 @@ with replacing(out, "w", encoding="utf-8") as f:
 L = "data/line9.json"
 CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "build_line": (["raw/in.txt"], L, True), "platforms": ([], L, False), "osm_speeds": ([], L, False),
-    "cant": ([], L, False), "clearances": ([], L, False), "features": ([L, "data/line9.dtm.json"], "data/line9.features.json", True),
+    "cant": ([], L, False), "clearances": ([], L, False), "features": ([L, "data/line9.dtm.json", "data/line9.geo.json"], "data/line9.features.json", True),
     "osm_validate": ([L], "data/line9.validate.json", True), "geoportal": (["raw/in.txt"], "data/line9.geo.json", True),
     "dtm": (["raw/in.txt"], "data/line9.dtm.json", True), "zps_source": (["data/line9.dtm.json"], "data/line9.zps.json", True),
     "placement": (["data/line9.dtm.json"], L, False), "track_styles": (["data/line9.dtm.json"], L, False),

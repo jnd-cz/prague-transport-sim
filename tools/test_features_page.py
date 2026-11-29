@@ -42,7 +42,7 @@ READER = """async () => {
 }"""
 
 PAGE = """async () => {
-  const { PLACEHOLDER, yaw } = await import('/src/features.js');
+  const { PLACEHOLDER, MODELLED, yaw } = await import('/src/features.js');
   const { shelterOf } = await import('/src/platforms.js');
   const feats = window.game.data.features, drawn = {}, shown = {};
   window.world.traverse((o) => { if (o.userData.counts) Object.assign(drawn, { counts: o.userData.counts, meshes: o.children.map((m) => m.instanceMatrix.count).sort((a, b) => a - b) }); });
@@ -50,7 +50,7 @@ PAGE = """async () => {
   window.scene.traverse((o) => { if (o.isInstancedMesh && o.name.startsWith('placeholder:')) shown[o.name.slice(12)] = o.count; });
   const want = {};
   for (const k of feats.kinds()) if (PLACEHOLDER[k]) want[k] = feats.count(k);
-  const none = feats.kinds().filter((k) => !PLACEHOLDER[k] && !(k in (drawn.counts || {})));
+  const none = feats.kinds().filter((k) => !PLACEHOLDER[k] && !MODELLED[k] && !(k in (drawn.counts || {})));
   // (the shelters: one IPR shelter of its variant on each footprint the page takes, standing on it and facing its way;
   // none on a rejected one; a rule's P.3 where the survey has none, the prototype box gone, #889)
   const lods = [];
@@ -66,7 +66,12 @@ PAGE = """async () => {
   const fg = window.world.children.find((o) => o.name === 'furniture');
   const furniture = fg ? Object.fromEntries(Object.entries(fg.userData.log).map(([k, v]) => [k, [v.drawn + v.without, feats.count(k)]])) : null;
   const shelterCheck = { footprints: recs.length, taken: taken.length, onFoot: onFoot.length, onRejected: onRejected.length, all: lods.length, boxes };
-  return { drawn, shown, want, none, shelterCheck, furniture, kinds: feats.kinds().length, shelters: feats.count('shelter') };
+  // (the catenary's supports: the spans the page hangs from them are the layer's, side by side)
+  const spans = window.game.route.catenary || [], sup = [...feats.of('catenary_pole'), ...feats.of('wall_rosette')];
+  const at = new Map(spans.map((c) => [c.s, c]));
+  const off = sup.filter((o) => { const a = at.get(o.span)?.[o.side > 0 ? 'L' : 'R']; return !a || a.x !== o.x || a.y !== o.y || a.wall !== (o.kind === 'wall_rosette'); });
+  const catenary = { spans: spans.length, supports: sup.length, anchors: spans.reduce((n, c) => n + !!c.L + !!c.R, 0), off: off.length };
+  return { drawn, shown, want, none, shelterCheck, furniture, catenary, kinds: feats.kinds().length, shelters: feats.count('shelter') };
 }"""
 
 
@@ -110,6 +115,9 @@ def pages(context, url, line, fails):
     sc = off["shelterCheck"]
     if not (sc["footprints"] and sc["onFoot"] == sc["taken"] and sc["onRejected"] == 0 and sc["all"] > sc["taken"] and sc["boxes"] == 0):
         fails.append(f"the shelters against the layer's footprints: {sc}")
+    c = off["catenary"]
+    if not (c["supports"] > 500 and c["anchors"] == c["supports"] and c["off"] == 0):
+        fails.append(f"the catenary's spans against the layer's supports: {c}")
     if off["none"]:
         fails.append(f"kinds with neither a model nor a placeholder: {off['none']}")
     if off["shown"]:
@@ -126,7 +134,8 @@ def pages(context, url, line, fails):
         fails.append(f"page errors: {errors[:3]}")
     page.close()
     return (f"line {line}: {off['kinds']} kinds, {sum(counts.values())} drawn, {sum(on['want'].values())} placeholders ({on['shelters']} shelters); "
-            f"IPR shelters {sc['all']}, {sc['onFoot']} of them on the survey's {sc['taken']} footprints")
+            f"IPR shelters {sc['all']}, {sc['onFoot']} of them on the survey's {sc['taken']} footprints; "
+            f"{c['supports']} catenary supports on {c['spans']} spans")
 
 
 def main():

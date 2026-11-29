@@ -166,13 +166,15 @@ class Build(unittest.TestCase):
         self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))
 
     def test_the_page_and_the_build_know_the_same_kinds(self):
-        """Every kind the build writes is one the page draws (src/streets.js) or has a placeholder for (src/features.js)."""
+        """Every kind the build writes is one the page draws (src/streets.js, a module MODELLED names) or has a placeholder
+        for (src/features.js)."""
         js = pathlib.Path(ROOT, "src", "features.js").read_text(encoding="utf-8")
         streets = pathlib.Path(ROOT, "src", "streets.js").read_text(encoding="utf-8")
         placeholder = js[js.index("export const PLACEHOLDER"):js.index("};", js.index("export const PLACEHOLDER"))]
         drawn = streets[streets.index("const kinds = {"):streets.index("};", streets.index("const kinds = {"))]
-        for kind in sorted(set(F.DTMP.values()) | {"shelter"} | set(F.OSM_KINDS)):
-            self.assertTrue(f"{kind}: {{" in placeholder or f"{kind}: {{" in drawn, kind)
+        modelled = js[js.index("export const MODELLED"):js.index("};", js.index("export const MODELLED"))]
+        for kind in sorted(set(F.DTMP.values()) | {"shelter"} | set(F.OSM_KINDS) | {"catenary_pole", "wall_rosette"}):
+            self.assertTrue(f"{kind}: {{" in placeholder or f"{kind}: {{" in drawn or f"{kind}: 'src/" in modelled, kind)
         self.assertIn(f"export const VERSION = {F.VERSION};", js)
 
 

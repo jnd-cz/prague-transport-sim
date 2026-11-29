@@ -11,7 +11,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -30,7 +29,7 @@ ICONS = {"Ma": "metro", "Mb": "metro", "Mc": "metro", "Md": "metro", "Ra": "trai
 CLAUSES = {"metro": "Přestup na metro.", "train": "Přestup na vlak.", "road": "Výstup do vozovky."}
 PHRASES = {**CLAUSES, "request": "Zastávka na znamení.", "next": "Příští zastávka...",
            "next-request": "Příští zastávka je na znamení.",
-           "terminus": "Konečná zastávka, prosíme vystupte."}
+           "terminus": "Konečná zastávka, prosíme, vystupte."}
 
 
 def pinned_gtfs():
@@ -155,8 +154,10 @@ def announcement_plan(names, pattern, stop_facts, pronunciations):
             segments.append("terminus")
         entries.append({"id": stop_id, "name": name, "request": request, "segments": segments})
     used = {key for stop in entries for key in stop["segments"]}
-    segments = {key: {"text": text, "clips": {v: f"{v.lower()}/{key}.mp3" for v in VOICES}}
+    segments = {key: {"text": text, "clips": {v: f"{v.lower()}/{key}.ogg" for v in VOICES}}
                 for key, text in clips.items() if key in used}
+    if "next" in segments:
+        segments["next"]["androidSpoken"] = "Příští zastávka:"
     for key, text in spoken.items():
         segments[key]["spoken"] = text
     return entries, segments
@@ -180,7 +181,7 @@ def synthesize(project, token, voice, text):
     body = {
         "input": {"text": text},
         "voice": {"name": f"cs-CZ-Chirp3-HD-{voice}", "languageCode": "cs-CZ"},
-        "audioConfig": {"audioEncoding": "MP3", "speakingRate": RATE},
+        "audioConfig": {"audioEncoding": "OGG_OPUS", "speakingRate": RATE},
     }
     request = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize",
                                      data=json.dumps(body).encode("utf-8"), headers={
@@ -199,10 +200,37 @@ def synthesize(project, token, voice, text):
             time.sleep(delay)
 
 
+def recording_jobs(segments, previous):
+    jobs = []
+    for key, segment in segments.items():
+        text = segment.get("spoken", segment["text"])
+        old = previous.get(key)
+        for voice, path in segment["clips"].items():
+            if old and old.get("spoken", old["text"]) == text:
+                primary = old["clips"].get(voice)
+                fallback = old.get("fallbacks", {}).get(voice)
+                if primary and (OUTPUT / primary).is_file() and (not fallback or (OUTPUT / fallback).is_file()):
+                    segment["clips"][voice] = primary
+                    if fallback:
+                        segment.setdefault("fallbacks", {})[voice] = fallback
+                    continue
+            fallback = Path(path).with_suffix(".mp3").as_posix()
+            segment.setdefault("fallbacks", {})[voice] = fallback
+            jobs.append((voice, text, path, fallback))
+    return jobs
+
+
+def mp3_fallback(ffmpeg, opus):
+    return subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                           "-c:a", "libmp3lame", "-b:a", "64k", "-ar", "24000", "-ac", "1",
+                           "-f", "mp3", "pipe:1"], input=opus, capture_output=True, check=True).stdout
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", required=True, help="Google Cloud quota project with Text-to-Speech enabled")
     parser.add_argument("--gcloud", default="gcloud", help="path to the authenticated Google Cloud CLI")
+    parser.add_argument("--ffmpeg", default="ffmpeg", help="path to FFmpeg for local MP3 fallbacks")
     args = parser.parse_args()
     archive, snapshot, source_hash = pinned_gtfs()
     data_dir = ROOT / "data"
@@ -222,56 +250,39 @@ def main():
         "segments": segments,
     }
     target = OUTPUT / "manifest.json"
-    checkpoint = ROOT / "reports/announcement-synthesis.json"
-    cached = {}
-    for previous in (target, checkpoint):
-        if not previous.exists():
-            continue
-        old = json.loads(previous.read_text(encoding="utf-8"))
+    previous = {}
+    if target.exists():
+        old = json.loads(target.read_text(encoding="utf-8"))
         if old["speakingRate"] == RATE and old["synthesis"] == manifest["synthesis"]:
-            for segment in old["segments"].values():
-                for voice, path in segment["clips"].items():
-                    if (OUTPUT / path).is_file():
-                        cached[voice, segment.get("spoken", segment["text"])] = OUTPUT / path
-    pending = []
-    for segment in segments.values():
-        text = segment.get("spoken", segment["text"])
-        for voice, path in segment["clips"].items():
-            dest = OUTPUT / path
-            known = cached.get((voice, text))
-            if known is None:
-                pending.append((voice, text, dest))
-            elif known != dest:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                with replacing(dest, "wb") as stream, known.open("rb") as source:
-                    shutil.copyfileobj(source, stream)
+            previous = old["segments"]
+    pending = recording_jobs(segments, previous)
     if pending:
-        checkpoint.parent.mkdir(parents=True, exist_ok=True)
-        with replacing(checkpoint, encoding="utf-8") as stream:
-            json.dump(manifest, stream, ensure_ascii=False)
         token = subprocess.run([args.gcloud, "auth", "application-default", "print-access-token"],
                                check=True, capture_output=True, text=True).stdout.strip()
 
         def render(job):
-            voice, text, path = job
+            voice, text, path, fallback = job
             audio = synthesize(args.project, token, voice, text)
-            if len(audio) < 1000:
-                raise ValueError(f"Short audio from Chirp for {path.name}")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with replacing(path, "wb") as stream:
-                stream.write(audio)
+            if len(audio) < 1000 or not audio.startswith(b"OggS") or b"OpusHead" not in audio[:128]:
+                raise ValueError(f"Invalid Ogg Opus from Chirp for {path}")
+            return ((path, audio), (fallback, mp3_fallback(args.ffmpeg, audio)))
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            list(pool.map(render, pending))
+            recordings = list(pool.map(render, pending))
+        for pair in recordings:
+            for name, content in pair:
+                path = OUTPUT / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with replacing(path, "wb") as stream:
+                    stream.write(content)
     digest = hashlib.sha256()
     for segment in segments.values():
-        for path in segment["clips"].values():
+        for path in (*segment["clips"].values(), *segment.get("fallbacks", {}).values()):
             digest.update((OUTPUT / path).read_bytes())
     manifest["audioVersion"] = digest.hexdigest()[:16]
     with replacing(target, encoding="utf-8") as stream:
         json.dump(manifest, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
-    checkpoint.unlink(missing_ok=True)
     print(f"{len(lines)} runs, {len(segments)} segments × {len(VOICES)} voices; "
           f"synthesized {len(pending)} clips.")
 

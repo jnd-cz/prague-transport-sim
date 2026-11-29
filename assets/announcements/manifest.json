@@ -1843,7 +1843,8 @@
         "Aoede": "aoede/next.mp3",
         "Algieba": "algieba/next.mp3",
         "Sulafat": "sulafat/next.mp3"
-      }
+      },
+      "androidSpoken": "Příští zastávka:"
     },
     "next-request": {
       "text": "Příští zastávka je na znamení.",
@@ -2959,8 +2960,13 @@
       }
     },
     "terminus": {
-      "text": "Konečná zastávka, prosíme vystupte.",
+      "text": "Konečná zastávka, prosíme, vystupte.",
       "clips": {
+        "Aoede": "aoede/terminus.ogg",
+        "Algieba": "algieba/terminus.ogg",
+        "Sulafat": "sulafat/terminus.ogg"
+      },
+      "fallbacks": {
         "Aoede": "aoede/terminus.mp3",
         "Algieba": "algieba/terminus.mp3",
         "Sulafat": "sulafat/terminus.mp3"
@@ -2975,5 +2981,5 @@
       }
     }
   },
-  "audioVersion": "0c8581898f3e06c1"
+  "audioVersion": "d58fa179dc119edf"
 }
