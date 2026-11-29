@@ -62,13 +62,16 @@ PAGE = """async () => {
   const onRejected = recs.filter((r) => shelterOf(r).reject && lods.some((o) => Math.hypot(o.position.x - r.x, o.position.z + r.y) < 1));
   let boxes = 0;
   window.scene.traverse((o) => { if (o.isMesh && o.geometry?.parameters?.width === 1.6 && o.geometry.parameters.depth === 5) boxes++; });
+  // (IPR's furniture: every bench, bin, bollard and bicycle parking of a kind a model stands for, drawn by src/furniture.js)
+  const fg = window.world.children.find((o) => o.name === 'furniture');
+  const furniture = fg ? Object.fromEntries(Object.entries(fg.userData.log).map(([k, v]) => [k, [v.drawn + v.without, feats.count(k)]])) : null;
   const shelterCheck = { footprints: recs.length, taken: taken.length, onFoot: onFoot.length, onRejected: onRejected.length, all: lods.length, boxes };
   // (the catenary's supports: the spans the page hangs from them are the layer's, side by side)
   const spans = window.game.route.catenary || [], sup = [...feats.of('catenary_pole'), ...feats.of('wall_rosette')];
   const at = new Map(spans.map((c) => [c.s, c]));
   const off = sup.filter((o) => { const a = at.get(o.span)?.[o.side > 0 ? 'L' : 'R']; return !a || a.x !== o.x || a.y !== o.y || a.wall !== (o.kind === 'wall_rosette'); });
   const catenary = { spans: spans.length, supports: sup.length, anchors: spans.reduce((n, c) => n + !!c.L + !!c.R, 0), off: off.length };
-  return { drawn, shown, want, none, shelterCheck, catenary, kinds: feats.kinds().length, shelters: feats.count('shelter') };
+  return { drawn, shown, want, none, shelterCheck, furniture, catenary, kinds: feats.kinds().length, shelters: feats.count('shelter') };
 }"""
 
 
@@ -106,6 +109,9 @@ def pages(context, url, line, fails):
         fails.append(f"the street detail's meshes {off['drawn'].get('meshes')} against the layer's counts {counts}")
     if not (counts.get("manhole", 0) > 1000 and counts.get("gutter_inlet", 0) > 500):
         fails.append(f"line {line}'s covers and grates: {counts}")
+    fu = off["furniture"]
+    if not fu or any(a != b or b == 0 for a, b in fu.values()):
+        fails.append(f"the furniture's records against the layer's, per kind: {fu}")
     sc = off["shelterCheck"]
     if not (sc["footprints"] and sc["onFoot"] == sc["taken"] and sc["onRejected"] == 0 and sc["all"] > sc["taken"] and sc["boxes"] == 0):
         fails.append(f"the shelters against the layer's footprints: {sc}")

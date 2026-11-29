@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-11-18",
- "built_at_commit": "5736a96",
- "published": "2026-11-29 14:24",
- "note": "the feature layer (#14): lineN.features.json with the catenary's supports placed by the build (tools/catenary.py); no line rebuilt",
+ "built_at_commit": "059c71e",
+ "published": "2026-11-29 18:29",
+ "note": "the feature layer's IPR furniture (#889): shelters in sidewalk holes, railing modules along stop platforms, joined and flush; no line rebuilt",
  "files": {
   "ipr.fills.json": {
    "size": 405736,
@@ -21,8 +21,8 @@
    "sha256": "90b4d5db5fca2c15d204ce9e9d7a2a393ce0a34de32da832045d878471d6afdf"
   },
   "line17.features.json": {
-   "size": 783633,
-   "sha256": "166c497f605f343ac9475636cca105f58914cacabacf635522cb0cafd33d6908"
+   "size": 822942,
+   "sha256": "6c5fb50df816d40fab912514bf44ba00e3fa446d3d6b903ddd85ec7c1bc3b076"
   },
   "line17.geo.json": {
    "size": 231607,
@@ -77,8 +77,8 @@
    "sha256": "1bd2f6033c03bffbe89497c36beaf15bd7322707f40e6b7052277fc50dc9036b"
   },
   "line22.features.json": {
-   "size": 836246,
-   "sha256": "b30126955be8f69d6159e5bb0240037615f6538278ecf44fd6562727a1dfc2c5"
+   "size": 883430,
+   "sha256": "903602af45a2c5d9dc0f28e4cd93b06674d53455d86e6009e540f10835747e69"
   },
   "line22.geo.json": {
    "size": 210638,
@@ -129,8 +129,8 @@
    "sha256": "7acea4b6d41cca504ea59fa917fad174b97680dc9e941d76848e9ab6b11db1bb"
   },
   "line23.features.json": {
-   "size": 435612,
-   "sha256": "bafbd788da0677eaee880738e9aa1bffadcf0735b5304307f8241a5879915ec2"
+   "size": 449693,
+   "sha256": "40190749529f23ed3c8cfee6f10ff4f9726aa3b1764ff5d5274b02804804fea0"
   },
   "line23.geo.json": {
    "size": 83366,
@@ -181,8 +181,8 @@
    "sha256": "d6579847189cc519365befd8266bcde686a5784cb7032c0d5ef5ad993f05dd34"
   },
   "line37.features.json": {
-   "size": 394117,
-   "sha256": "b8c3c0f6c1839af47a21aef3ca6d048f2a1b470eabb8572734b48e4cc64ddaca"
+   "size": 404929,
+   "sha256": "6a4464ec8766def35c572fe0b2069848a795610fd4da5e116bc93802b4e03ff9"
   },
   "line37.geo.json": {
    "size": 175612,
@@ -233,8 +233,8 @@
    "sha256": "254b49bb815d282de2a88ae781b00b19ea9434991b04fa4a5d0453bf27ab609e"
   },
   "line9.features.json": {
-   "size": 1107717,
-   "sha256": "c68ca303ee1f9a7be8f2acdff8aa460edb527dbfe41f111c03b35ef31055fe1c"
+   "size": 1149757,
+   "sha256": "dd16d10a92b8564dff4e56ec93289c95bec405e849dd0ba03ff8d529bcd6ab7a"
   },
   "line9.geo.json": {
    "size": 276163,
