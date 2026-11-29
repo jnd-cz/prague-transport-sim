@@ -1,7 +1,7 @@
 # The city data model: places, one track graph, lines as routes over it, tiles built once (#714)
 
-Status: **proposed** (#714, PR #929). Answered so far: questions 1 and 2 (the maintainer, 2026-11-29, at the end);
-the rest are open. What it decides is built by #715 (one
+Status: **proposed** (#714, PR #929). Answered so far: questions 1 to 3 (the maintainer, 2026-11-29, at the end);
+question 4 is open. What it decides is built by #715 (one
 tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions), #33 (one controller per junction) and
 #35 (line ends and depots); this record says what they build on, not how each is built.
 
@@ -134,6 +134,9 @@ the tram to (edge, offset) without changing them (architecture.md §2).
 
 ## 3. What is the city's and what lies in a tile
 
+**What stands still to be drawn lies in a tile; what is simulated in relations wider than a tile has a city-wide
+reference** (the maintainer, 2026-11-29).
+
 **The simulation reads only the city's data, and no tile hands it anything** (as proposed on #31, 2026-11-13): the
 track graph with its attributes and what stands on it, the junctions, the stops and platforms, the routes and the
 trips. The meso and macro tiers (#38) run on these without a tile loaded.
@@ -211,9 +214,9 @@ The order, each a PR with its checks:
 2. ~~**Which routes the menu offers.**~~ **Answered:** every line of the chosen timetable (pinned, current or the
    player's) that the graph covers, the rest listed with the reason; and a free ride over the whole graph, terminus
    loops and the next shift included; diversions and depot runs later (the maintainer, 2026-11-29; §2).
-3. **The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track graph,
-   the junctions, stops and routes are the city's** (§3). The micro traffic and the walkers are near the player
-   anyway; the meso and macro tiers need the track graph, not the lanes. Recommendation: yes.
+3. ~~**The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track
+   graph, the junctions, stops and routes are the city's** (§3).~~ **Answered:** yes: what stands still for display
+   is per tile, what is simulated in wider relations has a city-wide reference (the maintainer, 2026-11-29).
 4. **A platform's lines are its lines in normal service;** a diversion is a state of the network for a time, later
    (the maintainer, #715, 2026-11-26: diversions are for future issues). Today `stops[].lines` takes the feed's
    two weeks, diversions included. Recommendation: yes.
