@@ -2,9 +2,10 @@
 // Help in the menu (#330): the player's guide from README.md (Czech) or README.en.md (English), one source for
 // the repository and the game. Shown is what stands between the two markers; the renderer knows only the
 // Markdown those files use: headings, paragraphs, lists with one nested level, tables, bold, italics, code, links.
+// The same panel shows what's new in each alpha (#931): CHANGELOG.md (Czech) or CHANGELOG.en.md.
 import { t, getLang, onLangChange } from './i18n.js';
 
-const FILES = { cs: 'README.md', en: 'README.en.md' };
+export const FILES = { help: { cs: 'README.md', en: 'README.en.md' }, news: { cs: 'CHANGELOG.md', en: 'CHANGELOG.en.md' } };
 const OPEN = '<!-- help -->', CLOSE = '<!-- /help -->';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -63,32 +64,38 @@ export function renderMarkdown(md) {
   return out.join('\n');
 }
 
-const seen = {}; // language -> its page, fetched once
+const seen = {}; // file -> its page, fetched once
 
-async function page(lang) {
-  if (!seen[lang]) {
-    seen[lang] = fetch(FILES[lang]).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+async function page(file) {
+  if (!seen[file]) {
+    seen[file] = fetch(file).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then((md) => renderMarkdown(helpPart(md)));
-    seen[lang].catch(() => { delete seen[lang]; }); // (a failed load may be tried again)
+    seen[file].catch(() => { delete seen[file]; }); // (a failed load may be tried again)
   }
-  return seen[lang];
+  return seen[file];
 }
 
 export function initHelp() {
   const panel = document.getElementById('helpPanel'), body = document.getElementById('helpBody');
+  let kind = 'help'; // (which page the panel shows: help or news)
   const show = async () => {
-    const lang = getLang();
+    const lang = getLang(), was = kind;
     try {
-      const html = await page(lang);
-      if (lang === getLang()) body.innerHTML = html;
-    } catch { body.textContent = t('help.failed'); }
+      const html = await page(FILES[was][lang]);
+      if (lang === getLang() && was === kind) body.innerHTML = html;
+    } catch { body.textContent = t(`${was}.failed`); }
   };
   const close = () => panel.classList.add('hidden');
-  document.getElementById('btnHelp').addEventListener('click', () => {
+  const open = (k) => (e) => {
+    e.preventDefault();
+    kind = k;
+    body.textContent = '';
     panel.classList.remove('hidden');
     panel.firstElementChild.scrollTop = 0;
     show();
-  });
+  };
+  document.getElementById('btnHelp').addEventListener('click', open('help'));
+  document.getElementById('btnNews').addEventListener('click', open('news'));
   document.getElementById('btnHelpClose').addEventListener('click', close);
   panel.addEventListener('click', (e) => { if (e.target === panel) close(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.classList.contains('hidden')) close(); });
