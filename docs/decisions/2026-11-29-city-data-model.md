@@ -147,8 +147,9 @@ two tiles' pieces join by ID, and the footways are one network (#683) without be
 when one of its inputs changes (the maintainer's pick, #30, 2026-11-05: rebuild a tile when the hash of its inputs
 changes). The five lines' 854 tile copies become their 561 tiles, and two lines meeting see one world.
 
-**The index** (loaded at the menu): the routes for the menu and every tile's name, bounds, bytes per level and
-fingerprint (#31's flat index).
+**The index** (loaded at the menu): the routes for the menu and every tile of the city's network with its name,
+bounds, bytes per level and fingerprint (#31's flat index); a tile is fetched when the window reaches it, so the whole
+network is there without being downloaded whole.
 
 ## 4. Facts keyed by place
 
