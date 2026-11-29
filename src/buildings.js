@@ -10,6 +10,7 @@ import { Ceilings, makeWire, headroomAt, COLLECTOR, WIRE_FROM, SLAB_LEFT } from 
 import { LANDMARK_TALL, LANDMARK_HIGH, LANDMARK_RISE, landmarkHaze, textureMean } from './landmarks.js';
 import { weatherize } from './weather.js';
 import { GFX } from './gfx.js';
+import { shelterOf } from './platforms.js';
 import { ChunkedGeometry, FootprintIndex, GROUND_SNOW, W, addFlatPolygon, pointInRing, signedArea } from './worldMesh.js';
 
 function facadeTexture() {
@@ -289,7 +290,35 @@ export function buildLod2(group, data, route, ground) {
   data.buildings.forEach((b, i) => { osm.entries[i].kind = b.k; });
   const counts = {};
   const roofMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side }), { snow: GROUND_SNOW });
-  let bIndex = 0, lifted = 0, total = 0, undersides = 0;
+  let bIndex = 0, lifted = 0, total = 0, undersides = 0, surrogates = 0;
+  // The IPR shelters stand on the survey's footprints (src/platforms.js, #889); IPR's LOD2 has some shelters as solids of
+  // their own (Spojovací A: one covering 11.81 of the footprint's 14.00 m²). A solid over at least SURROGATE_COVER of a
+  // footprint, its box at most SURROGATE_BOX times the footprint's area and SURROGATE_TALL m high, is that shelter, left
+  // out; a building beside it covers none of the footprint and stays.
+  const SURROGATE_COVER = 0.5, SURROGATE_BOX = 3, SURROGATE_TALL = 4.5;
+  const shelters = (data.features?.of('shelter') || []).filter((o) => !shelterOf(o).reject).map((o) => {
+    const h = ((o.heading ?? 0) * Math.PI) / 180, fx = Math.sin(h), fy = Math.cos(h), lx = fy, ly = -fx, pts = [];
+    for (let a = -o.length / 2 + 0.25; a < o.length / 2; a += 0.5) for (let b = -o.width / 2 + 0.25; b < o.width / 2; b += 0.5) pts.push([o.x + a * lx + b * fx, o.y + a * ly + b * fy]);
+    const r = Math.hypot(o.length, o.width) / 2;
+    return { pts, area: o.length * o.width, x0: o.x - r, x1: o.x + r, y0: o.y - r, y1: o.y + r };
+  });
+  const inTri = (px, py, ax, ay, bx, by, cx, cy) => {
+    const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by), d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy), d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+  };
+  const surrogate = (xs, ys, zs, count) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < count; i++) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]); z0 = Math.min(z0, zs[i]); z1 = Math.max(z1, zs[i]); }
+    if (z1 - z0 > SURROGATE_TALL) return false;
+    return shelters.some((s) => {
+      if (x1 < s.x0 || x0 > s.x1 || y1 < s.y0 || y0 > s.y1 || (x1 - x0) * (y1 - y0) > SURROGATE_BOX * s.area) return false;
+      let hit = 0;
+      for (const [px, py] of s.pts) {
+        for (let t = 0; t + 2 < count; t += 3) if (inTri(px, py, xs[t], ys[t], xs[t + 1], ys[t + 1], xs[t + 2], ys[t + 2])) { hit++; break; }
+      }
+      return hit >= SURROGATE_COVER * s.pts.length;
+    });
+  };
   // the car roads on bridges: a bridge model is cut out over them too (half their width, 0.4-4.5 m over
   // their surface; parapet blocks 1.2-1.7 m over the deck stood in the lanes, the lint deckClip)
   const bridgeRoads = new Map(), RC = 20;
@@ -384,6 +413,7 @@ export function buildLod2(group, data, route, ground) {
         zs[i] = oz + arr[v * 3 + 2] * q;
         zmin = Math.min(zmin, zs[i]);
       }
+      if (!isBridge && shelters.length && surrogate(xs, ys, zs, count)) { surrogates++; bIndex++; continue; }
       // a bridge model near our track: triangles split to <= 1.5 m, so the tram's envelope (below) cuts
       // just that space out of it (a coarse block's top, 1.6-1.9 m over the surveyed bed, spanned the
       // track with triangles whose centres lay outside the envelope: Modřany s 5070, 5824)
@@ -625,7 +655,8 @@ export function buildLod2(group, data, route, ground) {
   }
   if (lmPos.length) group.userData.landmarks = { pos: lmPos, nor: lmNor, col: lmCol, list: lmList, baseMed: Math.round(baseMed) };
   console.log(`landmarks: ${lmCount} buildings, ${lmPos.length / 9} triangles (line's ground ${Math.round(baseMed)} m)`);
-  console.log(`LOD2 buildings: ${total} (${lifted} spanning the track)`, counts);
+  console.log(`LOD2 buildings: ${total} (${lifted} spanning the track, ${surrogates} left out for the IPR shelter standing there)`, counts);
+  group.userData.shelterSurrogates = surrogates; // (tools/test_features_page.py)
   if (undersides) console.log(`bridge models: ${undersides} corners of undersides lifted to the clearance`);
   ground.wire.undersides = undersides;
 }
