@@ -192,7 +192,7 @@ function meshes(g, cfg, box, ring) {
   return out;
 }
 
-const COVER_CELL = 10; // m: src/terrain.js TriIndex's cover
+const COVER_CELL = 10; // m: the cells of covered (src/groundFile.js), whether the survey is about at all
 // (the grid from the tile's corner, `side` m across: a vertex on its far border in the last cell)
 function lookup(g, cell, box, side) {
   const { vx, vy, vz, classes } = g, [x0, y0] = box, col = [];
