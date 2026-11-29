@@ -1,0 +1,188 @@
+# The city data model: places, one track graph, lines as routes over it, tiles built once (#714)
+
+Status: **proposed** (#714). The questions for the maintainer are at the end. What it decides is built by #715 (one
+tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions), #33 (one controller per junction) and
+#35 (line ends and depots); this record says what they build on, not how each is built.
+
+## Why
+
+Measured on main `ece91a5`, 2026-11-29 (the methods on the PR):
+
+- **Five lines, five worlds.** Each line is built into its own files and everything in `lineN.json` hangs on that
+  line's route position `s`. In code, 266 lines in 116 files name a per-line file (158 lines in 60 tools); 48 files
+  write the list of lines out (9, 17, 22, 23, 37), and 2 of them read `data/lines.json` first.
+- **Built more than once.** Of what the five lines list, a second copy of the same thing is (listed against
+  distinct): ground tiles 34 % (854 against 561; 81 of line 23's 84 tiles are line 22's), tracks 21-23 %, roads
+  18-20 %, OSM footprints 18 %, LOD2 models 16 %, trees 18 %, placed objects 16.5 % (97,502 against 81,374 source
+  IDs), platforms 15 %. A shared tile is not the same tile twice: each line cuts its own corridor, and 6 of the 174
+  tiles two lines share are byte-identical (a tile's smallest copy is a median 0.30 of its largest). Where two lines
+  meet, the world changes with the line chosen.
+- **No identity.** 81 % of `lineN.json`'s bytes are geometry in plan with no ID (tracks, roads, footprints, water,
+  green, terrain); 18 % is keyed by `s` (the route, the lists at `s`, the samples every 1-5 m). Only platforms (GTFS
+  stop IDs), `headroom` and posted speeds (OSM ways) carry a source's ID. `lineN.network.json` points into the line's
+  lists by index; #702's build ID keeps a rebuild from binding it to the wrong signals.
+- **Facts by line.** Of `data/truth.json`'s 611 facts, 47 are dropped on every line but the one they were asked on
+  (`trackStyles` 12, `grassReview` 8, `trackHeights.reviewAnswers` 27), though the track is the same; 170 are by
+  place with the asking line recorded; 68 name a place and the line to build it on (`groundPlaces`).
+- **One file, nine writers.** `build_line.py` writes `lineN.json` and nine steps rewrite it whole (platforms,
+  osm_speeds, cant, clearances, placement, track_styles, line_heights, line_structures, cross_level).
+- **Already the city's.** DI's track graph (2,277 edges, 1,742 nodes, 335 km; 814 forks, 342 crossings), the track
+  heights (`line_heights.py` solves every DI chain at once and writes each line from them), the pits (`ipr_pits`)
+  and the city's terrain mesh (6.96 M triangles) are built once; each line then takes its part.
+- **The page loads a line whole.** Before the menu it fetches every file of the line (66, 65, 68, 31, 28 MB
+  uncompressed on lines 9, 17, 22, 23, 37) and decodes every tile's height lookup; a tile is a slice of the line's
+  ground file in memory, not a fetch; another line is another page load.
+
+The aim is the maintainer's (#714, 2026-11-18): the whole tram network drivable, railways within the city, then
+buses and trolleybuses, with passengers at the core.
+
+## What stands, from earlier records
+
+- **The frame and tiles:** S-JTSK with Bpv heights through `tools/geo.py`; 500 m tiles on the absolute grid, named
+  by index (`e-1486_n-2086`) (2026-10-29-city-frame-and-tiles.md; the size: the maintainer, #30, 2026-11-17).
+  Networks are graphs, not cut by tiles; their meshes are clipped at tile edges.
+- **The tile container** (2026-11-06-tile-container.md): integer lattices per layer, one decoder in a worker.
+- **The track graph from DI** (2026-11-05-track-network-from-di.md): chains split into edges where tracks meet, the
+  passes at a node, routes matched over it.
+- **Placed objects** (2026-11-28-feature-layer.md): one record each, its source's ID, the same on every line.
+- **The network layer** (2026-11-18-network-layer.md): built by the build, heights stored; one file a line "until
+  lines share a city network" (the maintainer, PR #665). This record is that point.
+- **architecture.md §1-§2:** what stands on the track hangs on an edge with an offset; vehicles at (edge, offset);
+  lines as paths over the graph; route-relative views (next signal, stop, crossing) computed from the graph.
+
+## 1. Identity: a place or a source's ID across builds, numbers inside one
+
+**What must outlive a rebuild is keyed by a place or by its source's own ID. A number the build gives (an edge,
+a node, an index into a list) lives inside one build, and files that use it carry that build's ID.**
+
+A track edge gets no ID across builds because none would hold:
+- the graph numbers its nodes and edges as it makes them (`tools/di_network.py` `_node`, `add_edge`), and its quirk
+  rules move where edges split (a switch leg of 9 m or less collapses to the tip; nodes closer than 2 m merge);
+- DI's own record IDs change when DI redraws a district: the export of 2026-10-31 has 1,112 records of 2025-01-30
+  and 2026-05-27 (30 km) lying on records entered 2026-10-07 (`tools/di_tracks.py` `Source`).
+
+| thing | across builds | inside one build |
+|---|---|---|
+| a place on the track | its point (x, y to 0.1 m) and, where two tracks are near, its direction of travel | (edge, offset, direction): bound at build by projection, within 1.5 m |
+| track edge, node | none | numbers in a fixed order (by the start's coordinates), each edge with DI's record IDs |
+| switch | its tip's point | the node |
+| stop, platform | GTFS stop ID (`U1006Z1P`), as now | |
+| signal, stop post, pole | its source's ID (OSM node, survey point), else the rule and its place (`rule:placement`, 2026-11-28) | (edge, offset, direction) |
+| road, lane, footway | OSM way and node IDs | the lane or walk number |
+| building | Mosty 3D's and IPR's model IDs (`geoportal.py` reads them and drops them: it will write them), OSM way | |
+| survey area | its survey ID, as now | |
+| tree | the city register's ID | |
+| a line's route | the feed's route, direction and shape (GTFS `route_id`, `direction_id`, `shape_id`) | the route file |
+| tile | its name on the grid | |
+
+architecture.md §10.4's last-but-one rule (`tram_signal:17:sig@12343`, a line and its `s`) goes: a rule's object is
+named by its place. A fact or an answer that binds to no track, or to two, is reported as today (`sources.fact_state`,
+#670).
+
+## 2. One track graph, and a line as a route over it
+
+**The track graph is the city's, built once: DI's edges with their attributes, each kept along its edge, per
+direction where the sources differ.**
+
+- On an edge, as intervals or samples along it (from, to, value): the rails' heights (every 2 m, once per edge, not
+  once per line passing), cant, styles, speed limits, structures (bridges, tunnels, decks, underpasses), clearances,
+  the wire's height. Per direction where a source says so: OSM's speeds differ by direction between Krejcárek and
+  Ohrada (65 and 60 km/h, 2026-11-07-speed-limits-and-signs.md).
+- What stands on the track (signals, stop signs, switches, crossings, platforms' edges) as (edge, offset,
+  direction), from their places (§1).
+- A junction (#33) is a record of the graph: its tram signals, the lanes' and crossings' heads, its detectors, and
+  the stops before it (the maintainer, #33, 2026-11-26: the controller reads the schedule, later the crowds).
+
+**A line is a route file: an ordered list of edges, each with its direction and the offsets it enters and leaves
+at, its stops (GTFS stop IDs, each with the platform and its offset along the route), its trips, and where a run
+continues as another line** (the maintainer, #249, 2026-11-26: passengers may stay aboard). The two directions are
+two routes (#34). The route is matched over the graph from the feed's shape as now; a route the graph does not
+cover is listed with its reason (#715).
+
+**`s` stays as a view.** The page computes a route's `s` from its edges at load, and the lists at `s` (next signal,
+next stop) from the graph; the interfaces of the driving, the autopilot and the panel read `s` as now, so #32 moves
+the tram to (edge, offset) without changing them (architecture.md §2).
+
+## 3. What is the city's and what lies in a tile
+
+**The simulation reads only the city's data, and no tile hands it anything** (as proposed on #31, 2026-11-13): the
+track graph with its attributes and what stands on it, the junctions, the stops and platforms, the routes and the
+trips. The meso and macro tiers (#38) run on these without a tile loaded.
+
+**A tile holds what is drawn and what walks or drives near the player:** the survey, the ground, the street
+surfaces, buildings, trees, placed objects off the track, the meshes of the tracks, and its part of the road, lane
+and footway graphs. Those graphs are one graph each in pieces: a piece's ends at the tile's edge are OSM nodes, so
+two tiles' pieces join by ID, and the footways are one network (#683) without being loaded whole.
+
+**A tile is built once, from everything of the city in it** (#715), not from one line's corridor, and again only
+when one of its inputs changes (the maintainer's pick, #30, 2026-11-05: rebuild a tile when the hash of its inputs
+changes). The five lines' 854 tile copies become their 561 tiles, and two lines meeting see one world.
+
+**The index** (loaded at the menu): the routes for the menu and every tile's name, bounds, bytes per level and
+fingerprint (#31's flat index).
+
+## 4. Facts keyed by place
+
+**A fact holds wherever its place is, on whichever line reaches it.** The line it was asked on may be recorded,
+never used to drop it. The 47 facts dropped on other lines today are re-keyed by their places; `groundPlaces`
+names the tile to build, not a line. A fact over a source keeps recording what the source said (DATA.md).
+
+## 5. The other modes fit the same model; building them stays in their milestones
+
+- **Railways** (#65, #69): a second track graph on the same code (DTM's railway axes with the trams' fallbacks,
+  #65), routes from the feed's 91 rail routes. The maintainer, #340 (2026-11-06): the full city tram network,
+  then the full city railway network.
+- **Buses and trolleybuses** (M6, #39): routes over the lane graph, stops by GTFS ID; a trolleybus's wire an
+  attribute of its lanes.
+- **Passengers** (#40, #249): platforms by GTFS ID, the footway graph to and between them, the doors on the routes'
+  trips.
+
+Nothing here builds them now: the IDs and files above admit them.
+
+## 6. Files
+
+**Each step writes its own file, and no step rewrites another's** (nine rewrite `lineN.json` whole today).
+
+| file | written by | loaded |
+|---|---|---|
+| `data/index.json` | the last step | at the menu |
+| the track graph: its edges and nodes, then one file per attribute (heights, speeds, styles, structures, ...) | `di_network`, then each attribute's step | at Start |
+| the junctions, stops and platforms | their steps | at Start |
+| a route file per route | the route step | at Start, the one chosen |
+| a tile's files (the container, 2026-11-06) | each layer's step, per tile | as the window reaches it (#31) |
+
+**One build ID for the graph; a fingerprint per tile.** The graph's files carry one build ID; a route and a tile
+name the graph build they were made against, and a tile its own fingerprint (the hash of its inputs). The page
+refuses a route or a tile made against another graph build. This is #702's rule for a city whose tiles are rebuilt
+one at a time.
+
+## 7. How the five lines move over
+
+The per-line files are built as now until the city's world drives the five lines the same: `tools/datadiff.py` on
+tracks and heights per line, and the seeded checks of each line on the city's world against its per-line world,
+within main's seed spread (#715). Then they go, and the tools read `data/index.json` (the 48 files with the list
+written out, the 266 lines naming a per-line file).
+
+The order, each a PR with its checks:
+
+1. **The graph with its attributes, built once;** `lineN.json`'s lists at `s` derived from it, the same numbers
+   (`datadiff`). The graph's size is measured then; the five lines' lists at `s` are 4.7 MB today (18 % of their
+   25.7 MB of `lineN.json`).
+2. **Route files from the feed;** `lineN.json`'s route, stops and timetable derived from them; the page computes
+   `s` from the route. #32 and #34 build on it.
+3. **Facts by place** (§4).
+4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31).
+5. **The per-line files removed.**
+
+## Questions for the maintainer
+
+1. **No ID for a track edge across builds; what must last is keyed by its place** (§1). DI redraws districts and
+   its record IDs change with them, so an edge ID would break on the next export. Recommendation: yes.
+2. **Which routes the menu offers:** every tram route the graph covers is drivable, the rest listed with the reason
+   (#715), rather than all 37 at once (#340). Recommendation: yes.
+3. **The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track graph,
+   the junctions, stops and routes are the city's** (§3). The micro traffic and the walkers are near the player
+   anyway; the meso and macro tiers need the track graph, not the lanes. Recommendation: yes.
+4. **A platform's lines are its lines in normal service;** a diversion is a state of the network for a time, later
+   (the maintainer, #715, 2026-11-26: diversions are for future issues). Today `stops[].lines` takes the feed's
+   two weeks, diversions included. Recommendation: yes.
