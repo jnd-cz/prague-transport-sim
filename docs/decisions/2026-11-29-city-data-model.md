@@ -1,6 +1,6 @@
 # The city data model: places, one track graph, lines as routes over it, tiles built once (#714)
 
-Status: **proposed** (#714, PR #929), its four questions answered by the maintainer (2026-11-29, at the end).
+Status: **accepted** with the maintainer's answers to its four questions (PR #929, 2026-11-29), listed at the end.
 What it decides is built by #715 (one tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions),
 #33 (one controller per junction) and #35 (line ends and depots); this record says what they build on, not how each
 is built.
