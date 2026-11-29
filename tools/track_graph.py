@@ -5,7 +5,10 @@
 
 DI's network (`di_network.load_network`: the chains split into edges where tracks meet, with the maintainer's switch
 tips and orthophoto tracks; kept per machine for its sources and code) is the city's: every line takes its part of
-it. Until now it lived only inside each line's build; this writes it once, for every step and, later, the page.
+it. Until now it lived only inside each line's build; this writes it once, for every step and, later, the page. Its
+edges are written as the game draws them: fitted as smooth curves over the whole network at once (`di_network.Drawn`,
+tools/track_curve.py, 48 s), as each line's build fits those it draws; DI's polylines, which step at their vertices,
+gave radii 10 % off the lines' on 5-29 % of their curves (tools/bench/graph_curvature.py).
 
 The file, column-wise as the feature layer (2026-11-28-feature-layer.md):
 - `nodes`: `xy` (flat [x, y, ...] in millimetres of the city frame: S-JTSK minus tools/geo.py ORIGIN) and `kind`
@@ -42,15 +45,17 @@ def mm(v):
     return int(round(v * MM))
 
 
-def graph(net):
+def graph(net, drawn=None):
     """The file's lists from a di_network.Network (or anything with its nodes, edges and passes), and the network's
-    edge behind each of the file's (in its order)."""
+    edge behind each of the file's (in its order). `drawn`: {edge: its fitted points from a to b} (di_network.Drawn),
+    else the network's lines."""
+    from shapely.geometry import LineString
     used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b")})
     order = sorted(used, key=lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]), n))
     num = {n: i for i, n in enumerate(order)}
     rows = []
     for e, ed in net.edges.items():
-        line = ed["line"]
+        line = LineString(drawn[e]) if drawn and e in drawn else ed["line"]
         coords = list(line.simplify(SIMPLIFY, preserve_topology=False).coords) if len(line.coords) > 2 else list(line.coords)
         a, b, flip = num[ed["a"]], num[ed["b"]], False
         if a > b:
@@ -110,8 +115,15 @@ def edge_points(g, i):
     return out
 
 
-def write(net, path=OUT):
-    g, olds = graph(net)
+def drawn_points(net):
+    """Every edge's points as the game draws it: the network fitted as smooth curves at once (di_network.Drawn)."""
+    import di_network
+    geo = di_network.Drawn(net, list(net.edges))
+    return {e: geo.pts[e] for e in net.edges if e in geo.pts}, geo.report  # (by edge, from its a to its b)
+
+
+def write(net, path=OUT, drawn=None):
+    g, olds = graph(net, drawn)
     g = {"format": FORMAT, "build": build_id(g), **g}
     counts = [sum(s == k for s in g["edges"]["src"]) for k in SOURCES]
     g["provenance"] = sources.stamp("track_graph.py", {"edges": sources.entry("tracks", counts, "edges")},
@@ -122,21 +134,24 @@ def write(net, path=OUT):
     return g, olds
 
 
-def off(g, olds, net):
-    """The largest distance (m) between an edge as written and the network's line behind it, either way."""
+def off(g, olds, net, drawn=None):
+    """The largest distance (m) between an edge as written and the line behind it (drawn, else the network's)."""
     from shapely.geometry import LineString
-    return max(LineString(edge_points(g, i)).hausdorff_distance(net.edges[old]["line"]) for i, old in enumerate(olds))
+    return max(LineString(edge_points(g, i)).hausdorff_distance(LineString(drawn[old]) if drawn and old in drawn else net.edges[old]["line"])
+               for i, old in enumerate(olds))
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import di_network
     net = di_network.load_network()
-    g, olds = write(net)
+    drawn, report = drawn_points(net)
+    print(f"drawn: {len(drawn)} of {len(net.edges)} edges fitted; " + ", ".join(f"{k} {v if not isinstance(v, list) else len(v)}" for k, v in report.items()))
+    g, olds = write(net, drawn=drawn)
     n, e = len(g["nodes"]["kind"]), len(g["edges"]["a"])
     km = sum(g["edges"]["length"]) / MM / 1000
     pts = sum(len(x) // 2 for x in g["edges"]["xy"])
-    worst = off(g, olds, net)
+    worst = off(g, olds, net, drawn)
     print(f"track graph {g['build']}: {n} nodes, {e} edges, {km:.1f} km, {len(g['passes']) // 4} passes, {pts} points "
           f"(of {sum(len(ed['line'].coords) for ed in net.edges.values())} in the network's lines), at most "
           f"{worst * MM:.2f} mm off them, {os.path.getsize(OUT) / 1e6:.2f} MB: {os.path.relpath(OUT, ROOT)}")
