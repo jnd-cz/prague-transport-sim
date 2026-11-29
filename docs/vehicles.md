@@ -286,9 +286,13 @@ ones join the registry after the repository's (`src/packages.js` `loadInstalled`
 package installed from a `package.json` address offers *Update* when a newer version is there.
 
 **The curated list** of what others submitted (maintainer, 2026-11-11):
-`assets/catalogue.json`, shown under the installed ones with an *Install* button. An entry: `id`, `names` (cs, en),
-`author`, `licence`, `url`, `home` (its page), `packages` (a bundle's), `submission`. `tools/test_vehicles.py` checks
-the entries.
+`assets/catalogue.json`, shown under the installed ones with an *Install* button. An entry: `id`, `version`, `names`
+(cs, en), `author`, `licence`, `url`, `home` (its page), `submission` and `pins`: each package in it (a bundle has
+several) with the version and the sha256 of its `package.json` as the project's check saw them (#713). That file lists
+every other file's sha256, so the files at the `url` install only as reviewed (`src/packages.js` `installCatalogued`):
+another version or `package.json`, or a package the entry does not name, is refused. A package installed from the list
+offers *Update* when the list names a newer version, never for one at the address not yet reviewed.
+`tools/test_vehicles.py` checks the entries.
 
 **Submitting a package** through the project's website, for the project to pick up and review (maintainer, #580):
 the Vehicles… page's *Submit a package to the project* takes a .zip or its address
@@ -297,7 +301,8 @@ contact for the verdict (an email or a Discord name) and a note. A box says whet
 its server and offer them to everyone from the menu; unticked, they stay on the author's host and the list links
 them (maintainer, 2026-11-15). The page checks the package as an install does, keeping nothing (`src/packages.js`
 `dryCheck`), and sends only one that passes, with the check's report, to the host's `submit.php`
-(`tools/submit.php`: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull; only the file types of
+(`tools/submit.php`: 10 an hour from everyone together and 3 of them from one sender, whose address the host keeps an hour
+only as a hash with its own salt, #713; 64 MB each, 2 GB kept until a pull; only the file types of
 `src/packageRules.json`; no IP address stored). The review (DEVELOPING.md, Deploy) adds an accepted one to the list.
 A GitHub issue with the same facts stays a way in.
 

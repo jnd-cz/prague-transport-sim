@@ -6,7 +6,7 @@
 // to the host's submit.php (tools/submit.php; tools/serve.py locally) with the check's report; tools/submissions.py
 // reviews them.
 import { t, getLang, onLangChange } from './i18n.js';
-import { state, install, installUrl, readZip, setEnabled, remove, newerAt, canInstall, catalogue, dryCheck, fetchEntries, packageRules, withinCaps } from './packages.js';
+import { state, install, installUrl, installCatalogued, catalogueEntry, readZip, setEnabled, remove, newerAt, canInstall, catalogue, dryCheck, fetchEntries, packageRules, withinCaps } from './packages.js';
 import { localUrl } from './localFiles.js';
 
 const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset); e.append(...kids.filter((k) => k != null)); return e; };
@@ -33,8 +33,13 @@ export function initPackages({ onChange }) {
       toggle.onchange = () => run(async () => { await setEnabled(s.id, toggle.checked); return []; });
       const del = el('button', { textContent: t('pkg.remove'), className: 'pkgBtn' });
       del.onclick = () => { if (confirm(t('pkg.removeAsk', { name: name(m) }))) run(async () => { await remove(s.id); return []; }); };
-      const upd = /^https?:/.test(s.source || '') ? el('button', { textContent: t('pkg.update'), className: 'pkgBtn' }) : null;
-      if (upd) upd.onclick = () => run(async () => { const v = await newerAt(s.id); return v ? installUrl(s.source) : [{ id: s.id, names: m.names, ok: true, problems: [], warnings: [t('pkg.newest')] }]; });
+      // (one from the catalogue updates to the version its entry names now, as reviewed: #713)
+      const upd = s.pin || /^https?:/.test(s.source || '') ? el('button', { textContent: t('pkg.update'), className: 'pkgBtn' }) : null;
+      if (upd) upd.onclick = () => run(async () => {
+        const v = await newerAt(s.id);
+        if (!v) return [{ id: s.id, names: m.names, ok: true, problems: [], warnings: [t('pkg.newest')] }];
+        return s.pin ? installCatalogued(await catalogueEntry(s.id)) : installUrl(s.source);
+      });
       const thumb = m.thumbnail && s.enabled && s.ok ? el('img', { src: localUrl(`packages/${s.id}/${m.thumbnail}`), className: 'pkgThumb', alt: '' }) : null;
       return el('div', { className: 'pkgRow' + (s.ok ? '' : ' bad'), dataset: { id: s.id } }, thumb,
         el('div', { className: 'pkgMain' },
@@ -81,7 +86,7 @@ export function initPackages({ onChange }) {
       if (!box) return;
       box.replaceChildren(...(c.length ? c.map((x) => {
         const b = el('button', { textContent: state.has(x.id) ? t('pkg.have') : t('pkg.install'), className: 'pkgBtn', disabled: state.has(x.id) || !canInstall() });
-        b.onclick = () => run(() => installUrl(x.url));
+        b.onclick = () => run(() => installCatalogued(x));
         return el('div', { className: 'pkgRow' }, el('div', { className: 'pkgMain' }, el('b', { textContent: name(x) }), ` · ${x.author || ''} · ${x.licence || ''} · `,
           x.home ? el('a', { href: x.home, target: '_blank', rel: 'noopener', textContent: new URL(x.home).host }) : null), b);
       }) : [el('p', { className: 'dim', textContent: t('pkg.catalogueEmpty') })]));

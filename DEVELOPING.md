@@ -334,7 +334,9 @@ them into the machine's submissions folder (`$TRAM_SUBMISSIONS`, else beside the
 `tramdata/submissions/<target>/<id>/`, never in git: the contact is the author's). The review:
 `python -I tools/submissions.py` lists them; `python -P -E tools/submissions.py --check ID` installs it in a fresh
 headless browser, writes the check's report and pictures it beside the hybrid (`reports/submissions/<id>/`);
-`--accept ID` adds it to `assets/catalogue.json` (a PR), hosted when its author allowed it (the pack copied to
+`--accept ID` adds it to `assets/catalogue.json` (a PR) from that report only, once it passed: each package pinned by its
+version and its `package.json`'s sha256 as checked (#713; `--report` for a report elsewhere), hosted when its author
+allowed it (the pack checked, copied to
 `tramdata/submissions/hosted/`, which `deploy.py` uploads as `hosted/<name>`: a deploy refuses while the catalogue
 names one that is not there) or linked at the author's address (`--url` for an uploaded one; the upload deleted);
 `--reject ID "why"`; `--delete ID` once the author has the verdict.

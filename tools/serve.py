@@ -119,7 +119,8 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
         msg = email.message_from_bytes(head + body, policy=email.policy.HTTP)
         fields = {p.get_param("name", header="content-disposition"): p.get_payload(decode=True)
                   for p in (msg.iter_parts() if msg.is_multipart() else [])}
-        code, ans = submissions.take(os.path.join(submissions.DEST, "local"), fields.get("meta"), fields.get("pack"))
+        code, ans = submissions.take(os.path.join(submissions.DEST, "local"), fields.get("meta"), fields.get("pack"),
+                                     sender=self.client_address[0])
         out = json.dumps(ans).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")

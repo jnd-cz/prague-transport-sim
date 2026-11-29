@@ -5,8 +5,9 @@
 // game's check of each package in it, the author's optional contact and note, whether the project may host it) and
 // either `pack` (the .zip) or meta.url (its address on the author's host). Stored as submissions/<id>/ (meta.json,
 // pack.zip), denied to the web; tools/deploy.py --pull moves them off over FTPS and tools/submissions.py reviews
-// them. No IP address is stored. Its checks and caps are tools/submissions.py's (tools/serve.py applies them
-// locally): change both. The limits hold for now (maintainer, #580).
+// them. No IP address is stored: for an hour a hash of it with this site's own salt (submissions/.senders, .salt: the
+// per-sender cap, #713; never pulled, denied to the web). Its checks and caps are tools/submissions.py's (tools/serve.py
+// applies them locally): change both. The limits hold for now (maintainer, #580; the per-sender one, 2026-11-29).
 // The host's PHP must take a 64 MB upload (upload_max_filesize, post_max_size).
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -16,6 +17,7 @@ const MAX_NOTE = 2000;
 const MAX_URL = 500;
 const MAX_ENTRIES = 1000;
 const PER_HOUR = 10;              // submissions from everyone together
+const PER_SENDER = 3;             // of them from one sender (their address, salted and hashed, kept an hour)
 const MAX_KEPT = 200;             // submissions kept until a pull
 const MAX_BYTES = 2000000000;     // bytes kept until a pull
 
@@ -101,6 +103,23 @@ foreach (scandir($dir) as $f) {
   foreach (array('meta.json', 'pack.zip') as $g) if (is_file("$dir/$f/$g")) $bytes += filesize("$dir/$f/$g");
   if (filemtime("$dir/$f") > $now - 3600) $recent++;
 }
+// (#713, the maintainer, 2026-11-29: one sender may not fill the hour for all: a line "hash time" a submission, the address's
+// HMAC with the site's salt, the lines older than an hour dropped as the file is written again)
+$salt = @file_get_contents("$dir/.salt");
+if (!is_string($salt) || strlen($salt) < 64) {
+  $salt = bin2hex(random_bytes(32));
+  if (file_put_contents("$dir/.salt", $salt) === false) fail(500, 'write');
+}
+$who = hash_hmac('sha256', isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '', $salt);
+$lines = @file("$dir/.senders", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+$kept = array(); $mine = 0;
+foreach (is_array($lines) ? $lines : array() as $line) {
+  $p = explode(' ', $line);
+  if (count($p) !== 2 || (int)$p[1] <= $now - 3600) continue;
+  $kept[] = $line;
+  if ($p[0] === $who) $mine++;
+}
+if ($mine >= PER_SENDER) fail(429, 'sender');
 if ($recent >= PER_HOUR) fail(429, 'busy');
 if ($n >= MAX_KEPT || $bytes + strlen($raw) + ($pack === null ? 0 : strlen($pack)) > MAX_BYTES) fail(507, 'full');
 
@@ -113,6 +132,8 @@ if ($out === false) fail(400, 'meta');
 $tmp = "$dir/$id.tmp";
 if (!mkdir($tmp, 0750) || file_put_contents("$tmp/meta.json", $out) === false
     || ($pack !== null && file_put_contents("$tmp/pack.zip", $pack) === false) || !rename($tmp, "$dir/$id")) fail(500, 'write');
+$kept[] = "$who $now";
+file_put_contents("$dir/.senders", implode("\n", $kept) . "\n");
 flock($lock, LOCK_UN);
 fclose($lock);
 echo json_encode(array('ok' => true, 'id' => $id));
