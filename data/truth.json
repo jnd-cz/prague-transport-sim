@@ -7268,6 +7268,52 @@
     }
    ]
   },
+  "ramp-to-an-underpass-between-walls": {
+   "line": "22",
+   "at": [
+    -2780.0,
+    168.8
+   ],
+   "reach": 15,
+   "issue": 653,
+   "what": "a ramp 3.7 m across between two walls down to an underpass on line 22 (50.08546, 14.38252), its floor rising 1.85 m in 14.5 m from 294.3 m at the underpass's mouth, the sidewalks either side 2.4-2.7 m over it (the maintainer's note on its card: another ramp down to an underpass, seen on the orthophoto). Its outline carries the sidewalks' level at its edges; since the street surface's floor rule (#909, batch G) the floor lies on IPR",
+   "source": "the maintainer's note on card sidewalk-wall-50.08546-14.38244 (data/truth.json sidewalkWallsReview, answered unsure), profiles across and along the floor on batch G's written ground against IPR's lidar, 2026-11-29",
+   "sections": [
+    {
+     "name": "across the ramp's floor from wall to wall",
+     "from": [
+      -2780.0,
+      170.45
+     ],
+     "to": [
+      -2780.0,
+      167.1
+     ],
+     "expect": {
+      "off the lidar m": 0.75,
+      "off the chord m": 0.15
+     },
+     "why": "the floor lies level on IPR's 295.0 m across (batch G: 0.25 m of the section off IPR, at the wall's smear, 0.02 m off its chord); the sidewalks' level over it would be 2.4 m"
+    },
+    {
+     "name": "along the ramp's floor from the underpass's mouth",
+     "from": [
+      -2785.5,
+      168.8
+     ],
+     "to": [
+      -2771.0,
+      168.8
+     ],
+     "expect": {
+      "off the lidar m": 0.5,
+      "off the chord m": 0.15,
+      "largest step m": 0.1
+     },
+     "why": "the floor rises evenly on IPR, 294.3 to 296.2 m (batch G: nowhere off IPR, 0.06 m off its chord, the largest step 0.04 m)"
+    }
+   ]
+  },
   "walkway-under-a-slab": {
    "line": "9",
    "at": [

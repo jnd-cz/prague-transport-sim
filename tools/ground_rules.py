@@ -140,7 +140,7 @@ RULES = {
         "streets": True,
         "places": ["quay-walkway-at-a-walls-foot", "walkway-on-a-quay-wall-top", "sidewalk-under-a-track-wall",
                    "kerb-level-walkway-at-a-wall", "footpath-beside-a-garden-stair", "ramp-down-to-an-underpass",
-                   "walkway-under-a-slab", "rasinovo-quay", "sidewalk-on-a-quay-wall", "sidewalk-under-a-road-wall",
+                   "ramp-to-an-underpass-between-walls", "walkway-under-a-slab", "rasinovo-quay", "sidewalk-on-a-quay-wall", "sidewalk-under-a-road-wall",
                    "wall-above-a-lower-walkway", "krejcarek-ramp", "branik-platform-ramps", "modranska-skola-ramp",
                    "vysehrad-wall-over-the-ramp"],
     },

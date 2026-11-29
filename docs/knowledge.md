@@ -1015,6 +1015,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     V by line 37's stair well (a 2 m step along its rim); held at the edge alone, a footpath under a 5.6 m wall dipped
     0.3 m into the smear 1.5-2 m in; OSM's footprint stops 1.2 m short of the slab; a sidewalk's outline points near
     the reading did not tell the slab from a ramp, whose outline carries the top's level 0.6-1 m off IPR.
+  - *Stairs at one level* (`tools/stairs_levels_review.py`, batch G's ground, 2026-11-29): four of the review's cards
+    the maintainer answered unsure (ramps and stairs down to underpasses) are stairs whose own outline carries the level
+    of what they meet, at the flight's top or its foot, while IPR inside them falls as one plane: by the ramp at line 17
+    (-407, -9170), stairs 7675 at 280.5-280.7 m on 58 of its 60 points over a flight 280.7 → 276.9 m, drawn flat and
+    ending in a 3 m drop. `StairsHeights` keeps a point on the stairs' own boundary (the raster does not see a narrow
+    flight, maintainer, 2026-11-23). Of the level-0 stairs off IPR (a fifth of their inside 1 m or more off): line 9
+    155 of 652 areas, 17 96 of 525, 22 118 of 675, 23 28 of 222, 37 35 of 282; flights at one level (80 % of the
+    outline within 0.5 m of its median, IPR a plane falling 1.5 m or more within 0.35 m), the lines merged, 39 under
+    2 m across (359 m²) and 33 wider (879 m²). Which is right waits for the review (`reports/review/stairs-levels-N.json`).
 - **A paved strip is a wall for the sidewalk beside it** (#786, measured 2026-11-21). The survey has many a
   retaining wall and parapet as a paved area 0.2-0.5 m across and nothing else: no wall area, no `Zeď` line. What
   kept a sidewalk off IPR's smear at a wall (#653: the cells along a wall held at its level, a street corner on its
