@@ -31,6 +31,15 @@ const NARROW = (1.438 + 1.858) / 2; // m: a footprint narrower than the mean of 
 const RULE_DEPTH = 1.858; // m: the depth of the P.3 a rule stands where the survey has no footprint
 export const SHELTER_NEAR = 25; // m along the track: a rule's shelter gives way to a surveyed one this near on its side
 
+// A placed shelter's matrices once, then left out of the scene's walk: it never moves, and its three levels' ~25 nodes
+// each took the frame's matrix update from 0.5 to 0.7-0.8 ms on line 17 (tools/frametime.py, #889)
+function settle(obj) {
+  obj.updateMatrixWorld(true);
+  obj.traverse((o) => { o.matrixAutoUpdate = false; });
+  obj.matrixWorldAutoUpdate = false;
+  return obj;
+}
+
 function iprShelter(variant, name = '', opts = {}) {
   const lod = new THREE.LOD();
   for (const [level, d] of SHELTER_LEVELS) lod.addLevel(makeIprShelter(variant, level, name, opts), d);
@@ -62,7 +71,7 @@ export function buildSurveyedShelters({ data, ground, group, log }) {
     const sh = iprShelter(k.variant, names.get(rec.stop) || '', { compactBench: !!k.compactBench });
     sh.position.set(rec.x, rec.z ?? ground.at(rec.x, rec.y), -rec.y);
     sh.rotation.y = yaw(rec.heading ?? 0);
-    group.add(sh);
+    group.add(settle(sh));
     log.shelters.placed.push({ id: rec.id, variant: k.variant, stop: rec.stop ?? null });
     if (k.ambiguous) log.shelters.ambiguous.push({ id: rec.id, why: k.ambiguous });
     out.push([rec.x, rec.y]);
@@ -175,7 +184,7 @@ export function buildPlatforms({ data, route, platforms, group, log, surveyed = 
       const sh = iprShelter('P.3', p.name || '');
       sh.position.set(m.x, p.zh + 0.18, -m.y);
       sh.rotation.y = Math.atan2(m.hx, -m.hy) - (p.side * Math.PI) / 2;
-      group.add(sh);
+      group.add(settle(sh));
       log.shelters?.rule.push({ platform: `${p.name} ${p.code ?? ''}`.trim(), variant: 'P.3' });
     }
   }
@@ -212,7 +221,7 @@ export function buildStop({ stop, data, route, group, log, surveyed = [] }) {
     const shelter = iprShelter('P.3', stop.name);
     place(shelter, route, stop.target - 12, lat, 0.18, false, cm(N.zh));
     shelter.rotation.y += Math.PI / 2; // (place() turns +Z along the track; the front faces it, to the left)
-    g.add(shelter);
+    g.add(settle(shelter));
     log.shelters?.rule.push({ stop: stop.name, variant: 'P.3' });
   }
   group.add(g);
