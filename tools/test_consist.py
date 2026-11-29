@@ -21,6 +21,9 @@ passengers (src/passengers/consist.js) on two cars, by the maintainer's rules (#
 - (Dveře I, maintainer, #249) with the first car's front door alone open,
   the boarders queued at both cars' shut doors all get on through it, the second car's handed to the first where they stand;
   the first car's alighters leave through it, the second car's stay aboard until all the doors open; the counts right.
+- (maintainer, 2026-11-29) those boarding wait beside their doors, no deeper than the stop allows, nobody within 0.9 m of a
+  door's middle; two of the stop's crowd, behind and ahead of a door, each wait on their side of it; those getting off go
+  straight out of their door to 3.1 m from the car's middle; the counts right.
 And tools/cabin.py's game_cabin keeps one packing and what the passenger modules read.
 """
 import faulthandler
@@ -222,6 +225,35 @@ PAGE = """async () => {
     for (let i = 0; i < 60 / H && p.toAlight; i++) count(p.update(H, true));
     out.only = { n, ofCar, queued, was: was.size, handed, moved: +moved.toFixed(3), lanes, t: +t.toFixed(1), stuck, aboard1, after: p.toAlight, aboard: p.aboard, bad, check: p.check() };
   }
+  // (#249, 2026-11-29) beside the doors: those waiting no deeper than 2.6 m (two rows); two of the stop's crowd standing behind
+  // and ahead of the first car's middle door, then 20 more on and 15 off: those waiting (still, at their places) beside the doors
+  // and on their side of them; those off straight out of their stream to 3.1 m
+  {
+    const p = set(50, 8), depth = 2.6, bad = { front: 0, deep: 0, side: 0, crooked: 0, far: 0 }, doorX = new Map(L.doors.map((d) => [d.id, d.x]));
+    p.waitDepth(depth);
+    p.board(1, 7, { car: 0, door: 'Middle', soft: true, x: -3.2, z: 3.0, pitch: 15.2, spot: 0 });
+    p.board(1, 7, { car: 0, door: 'Middle', soft: true, x: 1.6, z: 3.2, pitch: 15.2, spot: 1 });
+    p.board(20, 7);
+    const n = p.alight(15);
+    let t = 0, ins = 0, outs = 0, waited = 0;
+    for (; t < 90; t += H) {
+      for (const x of p.update(H, true)) { if (x.dir === 'in') ins++; else outs++; }
+      for (const car of p.cars) for (const a of car.c.actors.values()) {
+        if (a.stage === 'queue' && a.motion === 'Idle') {
+          waited++;
+          if (Math.min(...[...doorX.values()].map((x) => Math.abs(a.x - x))) < 0.9) bad.front++;
+          if (a.z > depth + 1e-6) bad.deep++;
+          if (a.spot != null && (a.spot === 0) !== (a.x < doorX.get(a.doorId))) bad.side++;
+        }
+        if (a.exiting && a.outsideAt != null) {
+          if (Math.abs(a.x - car.c.channels.find((c) => c.id === a.channel).x) > 1e-6) bad.crooked++;
+          if (a.z > 3.1 + 1e-6) bad.far++;
+        }
+      }
+      if (p.waiting(7) === 0 && p.toAlight === 0) break;
+    }
+    out.aside = { n, ins, outs, waited, t: +t.toFixed(1), bad, aboard: p.aboard, check: p.check() };
+  }
   return out;
 }"""
 
@@ -289,6 +321,7 @@ def main():
     yl = y["late"]
     fl = f["lanes"]
     o = r["only"]
+    a = r["aside"]
     ol = o["lanes"]
     share = s["standers"] / s["boarders"]
     want = {
@@ -327,6 +360,10 @@ def main():
         f"then all the doors: they get off ({o['after']} left), the counts right ({(o['bad'] + o['check'])[:1]})":
             min(o["ofCar"]) > 0 and o["ofCar"][0] + o["ofCar"][1] == o["n"] == 20 and ol.get("0 Front out", 0) == o["ofCar"][0]
             and o["stuck"] == o["ofCar"][1] and o["after"] == 0 and o["aboard"] == 64 and not o["bad"] and not o["check"],
+        f"beside the doors: {a['ins']} on and {a['outs']} off in {a['t']} s; of {a['waited']} waiting steps none within 0.9 m of a door's "
+        f"middle ({a['bad']['front']}), deeper than 2.6 m ({a['bad']['deep']}) or on the other side of their door from where they stood "
+        f"({a['bad']['side']}); those off straight out ({a['bad']['crooked']}) to 3.1 m ({a['bad']['far']}); the counts right ({a['check'][:1]})":
+            a["n"] == 15 and a["ins"] == 22 and a["outs"] == 15 and a["waited"] > 0 and not any(a["bad"].values()) and not a["check"],
         "tools/cabin.py game_cabin: one packing and what is read; off_floor finds a place over a fixture": game_cabin_keeps(),
     }
     fails += [k for k, ok in want.items() if not ok]
