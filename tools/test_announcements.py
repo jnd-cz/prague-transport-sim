@@ -22,6 +22,8 @@ class AnnouncementPack(unittest.TestCase):
         self.assertEqual(last["segments"], [c, "terminus"])
         self.assertEqual(clips[b]["text"], "Transfer.")
         self.assertEqual(clips[b]["spoken"], "Spoken.")
+        self.assertEqual(clips["next"]["text"], "Příští zastávka:")
+        self.assertEqual(clips["terminus"]["text"], "Konečná zastávka, prosíme, vystupte.")
         self.assertEqual(clips["next-request"]["text"], "Příští zastávka je na znamení.")
         self.assertEqual(clips["request"]["text"], "Zastávka na znamení.")
 
@@ -42,6 +44,12 @@ class AnnouncementPack(unittest.TestCase):
         self.assertEqual(set(lines), {"9", "17", "22", "23", "37"})
         self.assertEqual(tuple(pack["voices"]), VOICES)
         self.assertEqual(pack["speakingRate"], 0.85)
+        for key, text in (("next", "Příští zastávka:"), ("terminus", "Konečná zastávka, prosíme, vystupte.")):
+            segment = pack["segments"][key]
+            self.assertEqual(segment["text"], text)
+            self.assertTrue(all(p.endswith(".ogg") for p in segment["clips"].values()))
+            self.assertEqual(tuple(segment["fallbacks"]), VOICES)
+            self.assertTrue(all(p.endswith(".mp3") for p in segment["fallbacks"].values()))
         by_name = {s["name"]: s for s in lines["17"]}
         self.assertEqual(by_name["Nádraží Holešovice"]["segments"][1:3], ["metro", "train"])
         self.assertNotIn("road", by_name["Březiněveská"]["segments"])
@@ -68,11 +76,12 @@ class AnnouncementPack(unittest.TestCase):
         paths = set()
         for segment in pack["segments"].values():
             self.assertEqual(tuple(segment["clips"]), VOICES)
-            for path in segment["clips"].values():
+            for path in (*segment["clips"].values(), *segment.get("fallbacks", {}).values()):
                 self.assertNotIn(path, paths)
                 self.assertGreater((OUTPUT / path).stat().st_size, 1000, path)
                 paths.add(path)
-        self.assertEqual(paths, {p.relative_to(OUTPUT).as_posix() for p in OUTPUT.rglob("*.mp3")})
+        self.assertEqual(paths, {p.relative_to(OUTPUT).as_posix() for p in OUTPUT.rglob("*")
+                                 if p.suffix in {".mp3", ".ogg"}})
 
 
 if __name__ == "__main__":

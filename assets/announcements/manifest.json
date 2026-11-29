@@ -1838,8 +1838,13 @@
       }
     },
     "next": {
-      "text": "Příští zastávka...",
+      "text": "Příští zastávka:",
       "clips": {
+        "Aoede": "aoede/next.ogg",
+        "Algieba": "algieba/next.ogg",
+        "Sulafat": "sulafat/next.ogg"
+      },
+      "fallbacks": {
         "Aoede": "aoede/next.mp3",
         "Algieba": "algieba/next.mp3",
         "Sulafat": "sulafat/next.mp3"
@@ -2959,8 +2964,13 @@
       }
     },
     "terminus": {
-      "text": "Konečná zastávka, prosíme vystupte.",
+      "text": "Konečná zastávka, prosíme, vystupte.",
       "clips": {
+        "Aoede": "aoede/terminus.ogg",
+        "Algieba": "algieba/terminus.ogg",
+        "Sulafat": "sulafat/terminus.ogg"
+      },
+      "fallbacks": {
         "Aoede": "aoede/terminus.mp3",
         "Algieba": "algieba/terminus.mp3",
         "Sulafat": "sulafat/terminus.mp3"
@@ -2975,5 +2985,5 @@
       }
     }
   },
-  "audioVersion": "0c8581898f3e06c1"
+  "audioVersion": "06de04ba3da71a86"
 }
