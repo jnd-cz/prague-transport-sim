@@ -15,8 +15,8 @@
 // #249 (2026-11-26): outside (the boarders abandon would take, left where they are: those the doors close on wait at them).
 // #249 (2026-11-26, Dveře I): redirect (boarders and alighters not yet through their door sent to the one door open).
 // #249 (2026-11-29): aside (those waiting stand beside their door, in rows along the platform no deeper than waitDepth, and step
-// in front of it only once their turn comes; one coming from where they stood waits on their side of it, walking there at the
-// option's approach; the lab's queue out in front of the door without it).
+// in front of it only once their turn comes; one coming from where they stood waits on their side of it, walking there and on
+// to the door's front at the option's approach; the lab's queue out in front of the door without it).
 import {createPassengerCore,doorIsOpen} from './passenger-core.js';
 import {createExitFlow} from './exit-flow.js';
 import {planExitDoors} from './exit-routing.js';
@@ -116,9 +116,9 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  const walk=(x,y,z)=>({type:'walk',x,y,z});
  function planBoard(a,c){
   // (#249: a counted passenger climbs the steps like the others and joins the count at their head)
-  if(a.counted){a.actions=[walk(c.x,c.door.platformY,aside?aside.front:2.45),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
+  if(a.counted){a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
   const p=place(a),approach=a.seatId?{x:p.anchor.x+p.forward.x*.23,z:Math.sign(p.anchor.z)*.45}:{x:p.x,z:p.z};
-  a.actions=[walk(c.x,c.door.platformY,aside?aside.front:2.45),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
+  a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
  }
  function advance(a){a.actionIndex++;a.actionTime=0;a.actionStart=null;}
  function entrySample(c,t){

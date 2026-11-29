@@ -39,8 +39,10 @@ const RESEAT_TRIES = 3; // ways looked for a look and a car (cabin-navigation.js
 // x along it): rows 0.57, 1.17 and 1.77 m out from the platform's edge (1.33 m), no deeper than the stop allows (waitDepth); the
 // nearest 0.95 m from the door's middle (its leaves 0.73 m, those getting off 0.34 m either side of it, 0.28 m each of their
 // width), then every 0.6 m (the body outline's 0.56 m); 1.95 m along at most beside a door with none of the car's own beyond; each
-// in turn steps to 2.0 m out in front of their stream, then up to the steps; from where they stood at the stop (src/game.js) at
-// a brisk 1.3 m/s (the lab's queue moves up at 0.85, as they do within 0.7 m of their place)
+// in turn steps to 2.0 m out in front of their stream, then up to the steps; from where they stood at the stop (src/game.js) and
+// on to the door's front at a brisk 1.3 m/s (the lab's queue moves up at 0.85, as they do within 0.7 m of their place; the lab's
+// boarders walk to the steps at 0.95: at a stop where our tram stood 35 m short of the sign, behind another, those waiting by the
+// sign walked up to 30 m back to it)
 const ASIDE = { rows: [1.9, 2.5, 3.1], first: 0.95, step: 0.6, cap: 1.95, front: 2.0, approach: 1.3 };
 
 // layout: the cabin; cars; crush: a car's declared capacity (src/tram.js T3.crushCapacity); rand: the game's seeded stream for the
