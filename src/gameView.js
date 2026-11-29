@@ -36,6 +36,7 @@ export class GameView {
     buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this, surveyed });
     this.stopSigns = new Map(); // our stop -> its sign
     for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this, surveyed }));
+    g.shelters = this.shelters; // (what was placed, rejected, guessed and stood by the rule: window.game.shelters)
     this.crowd = makeCrowd(120); // (the people waiting at the stop ahead and the one just passed: syncCrowd)
     this.objects.add(this.crowd);
     // the tram signals' heads (sig -> head); a gauntlet's two (G.sig's, and theirs facing oncoming trams: G -> head)
