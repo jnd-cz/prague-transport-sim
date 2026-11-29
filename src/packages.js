@@ -378,9 +378,22 @@ export async function loadInstalled() {
   return state;
 }
 
-// install the packages in a set of files (path -> bytes); source: where they came from ('file', 'folder' or a URL).
-// Returns one report per package: { id, names, ok, problems, warnings, replaced }
-export async function install(entries, source) {
+// (#713) a package of the catalogue's against its entry's pins ({ id: { version, sha256 } }, tools/submissions.py --accept, from
+// the check's report): its version, and the sha256 of its package.json, which lists every file's sha256 (fileProblems holds
+// the files to it): what is at the address now must be what was reviewed. Null, or why not
+async function pinProblem(pkg, pins) {
+  const id = pkg.manifest?.id, pin = typeof id === 'string' && Object.hasOwn(pins, id) ? pins[id] : null;
+  if (!pin) return `${id ?? 'a package'}: not one its catalogue entry names`;
+  if (pkg.manifest.version !== pin.version) return `version ${pkg.manifest.version} is not the one reviewed (${pin.version})`;
+  const b = pkg.files.get('package.json');
+  if (!b || await sha256(b) !== pin.sha256) return 'its files are not the ones reviewed (its package.json is not the one in the catalogue)';
+  return null;
+}
+
+// install the packages in a set of files (path -> bytes); source: where they came from ('file', 'folder' or a URL); pins:
+// a catalogue entry's (installCatalogued), the packages it names only, as reviewed. Returns one report per package:
+// { id, names, ok, problems, warnings, replaced }
+export async function install(entries, source, pins = null) {
   if (!canInstall()) return [{ id: null, ok: false, problems: ['this browser keeps no files for a page (no OPFS)'], warnings: [] }];
   index ??= await readIndex();
   const found = unpack(entries);
@@ -390,7 +403,9 @@ export async function install(entries, source) {
   const reports = [];
   for (const pkg of found) {
     const id = pkg.manifest?.id, old = id && state.get(id);
-    if (old?.manifest?.version === pkg.manifest.version) { reports.push({ id, names: pkg.manifest.names, ok: false, problems: [`version ${old.manifest.version} is installed already`], warnings: [] }); continue; }
+    const pinned = pins && await pinProblem(pkg, pins);
+    if (pinned) { reports.push({ id, names: pkg.manifest?.names, ok: false, problems: [pinned], warnings: [] }); continue; }
+    if (old && old.manifest?.version === pkg.manifest?.version) { reports.push({ id, names: pkg.manifest.names, ok: false, problems: [`version ${old.manifest.version} is installed already`], warnings: [] }); continue; }
     if (old) { unregisterPackage(id); forget(old.manifest); }
     const c = await checkPackage(pkg);
     if (c.problems.length) {
@@ -403,12 +418,14 @@ export async function install(entries, source) {
     const d = await dir.getDirectoryHandle(id, { create: true });
     for (const f of pkg.manifest.files) await writeFile(d, f.path, pkg.files.get(f.path));
     await writeFile(d, 'package.json', pkg.files.get('package.json'));
-    index.packages[id] = { enabled: true, source, at: new Date().toISOString(), fit: c.fit ?? null };
+    index.packages[id] = { enabled: true, source, at: new Date().toISOString(), fit: c.fit ?? null, ...(pins ? { pin: pins[id].sha256 } : {}) };
     await saveIndex();
     registerPackage(pkg.manifest);
     state.set(id, { id, manifest: pkg.manifest, ...index.packages[id], ok: true, ...c });
     reports.push({ id, names: pkg.manifest.names, ok: true, ...c, replaced: old?.manifest?.version ?? null });
   }
+  // (a package the entry names that is not there: not taken either)
+  for (const id of Object.keys(pins || {})) if (!found.some((p) => p.manifest?.id === id)) reports.push({ id, ok: false, problems: [`${id}: not in the files at its address`], warnings: [] });
   return reports;
 }
 // the installed version back, from its files (a newer one was refused)
@@ -464,9 +481,17 @@ export async function dryCheck(entries) {
   for (const id of away) await restore(id);
   return reports;
 }
-// a newer version at its address: the version there, or null
+// one of the catalogue's (#713): from its url, the packages its entry names only, as reviewed
+export const installCatalogued = async (entry) => install(await fetchEntries(entry.url), entry.url, entry.pins || {});
+
+// a newer version at its address: the version there, or null; for one installed from the catalogue (`pin`), the version its
+// entry names now (one at the address not yet reviewed is not offered)
 export async function newerAt(id) {
   const s = state.get(id);
+  if (s?.pin) {
+    const v = (await catalogueEntry(id))?.pins[id].version;
+    return v && cmp(v, s.manifest.version) > 0 ? v : null;
+  }
   if (!/^https?:/.test(s?.source ?? '') || /\.zip($|\?)/i.test(s.source)) return null;
   const p = JSON.parse(new TextDecoder().decode(await readCapped(await fetch(s.source, { cache: 'no-store' }), (await packageRules()).caps.data, s.source)));
   return cmp(p.version, s.manifest.version) > 0 ? p.version : null;
@@ -510,5 +535,7 @@ export async function remove(id) {
 // the curated list (maintainer, 2026-11-11):
 // assets/catalogue.json, packages their authors submitted and the project reviewed, installed by URL
 export async function catalogue() {
-  try { return (await (await fetch('assets/catalogue.json')).json()).packages || []; } catch { return []; }
+  try { return (await (await fetch('assets/catalogue.json', { cache: 'no-store' })).json()).packages || []; } catch { return []; }
 }
+// the catalogue's entry that names a package (its pins), or null
+export const catalogueEntry = async (id) => (await catalogue()).find((e) => e.pins && Object.hasOwn(e.pins, id)) ?? null;

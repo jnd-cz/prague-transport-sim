@@ -2,11 +2,13 @@
 """Package submissions (#580): python -I tools/test_submissions.py
 
 tools/submissions.py (a submission's checks and caps, saving, the listing, --accept into a catalogue as hosted or
-linked, --reject, --delete), tools/serve.py's POST /submit.php, and the host's tools/submit.php under `php -S` on a
+linked from a passed check's report only, each package pinned by its version and its package.json's sha256 as checked,
+#713; --reject, --delete), tools/submission_check.py's pins read from a pack, tools/serve.py's POST /submit.php, and the host's tools/submit.php under `php -S` on a
 free port with the same cases (it only takes submissions in, within its caps). Without PHP on PATH the PHP part
 skips and says so; CI's Ubuntu runners have it. The page's side: tools/test_submission_check.py.
 """
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -26,6 +28,7 @@ from unittest import mock
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import serve  # noqa: E402
+import submission_check  # noqa: E402
 import submissions  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +48,18 @@ def meta(**more):
                        "authors": ["Sample Author"], "licence": "CC-BY-4.0"}]}
     m.update(more)
     return {k: v for k, v in m.items() if v is not ...}
+
+
+def checked(tmp, sid, pack_bytes=None, packages=None, **more):
+    """A passed check's report of a submission, as tools/submission_check.py writes it (#713): its path"""
+    ps = packages or [{"id": "sample.box-tram", "version": "1.0.0", "kind": "vehicle", "names": {"en": "Box", "cs": "Krabice"},
+                       "authors": ["Sample Author"], "licence": "CC-BY-4.0", "ok": True, "problems": [], "warnings": [], "sha256": "a" * 64}]
+    r = {"id": sid, "zip": None, "packages": ps, "pack": hashlib.sha256(pack_bytes).hexdigest() if pack_bytes else None, **more}
+    out = os.path.join(tmp, "reports", sid, "report.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(r, f)
+    return out
 
 
 def multipart(fields):
@@ -135,28 +150,52 @@ class Store(unittest.TestCase):
                                                "packages": [{**meta()["packages"][0], "id": "other.tram"}]})
         rows = submissions.submissions(self.tmp)
         self.assertEqual([r[2]["id"] for r in rows], ["sub-20261116-100002-0000000c", "sub-20261116-100001-0000000b", "sub-20261116-100000-0000000a"])
-        # hosted: the pack goes to hosted/, the entry points there
-        e = submissions.accept("sub-20261116-100000-0000000a", catalogue=cat, dest=self.tmp)
-        self.assertEqual(e["url"], "hosted/sample.box-tram-1.0.0.zip")
-        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "hosted", "sample.box-tram-1.0.0.zip")))
-        self.assertEqual((e["author"], e["licence"], e["names"]["cs"]), ("Sample Author", "CC-BY-4.0", "Krabice"))
-        # linked: an uploaded pack needs its author's address; the upload is deleted with the verdict
+        # (#713) not without a passed check's report of it: none, another's, a package refused, its zip refused, one checked
+        # before the reports held the pins; nothing hosted or listed then
+        a = "sub-20261116-100000-0000000a"
         with self.assertRaises(SystemExit):
-            submissions.accept("sub-20261116-100001-0000000b", catalogue=cat, dest=self.tmp)
-        submissions.accept("sub-20261116-100001-0000000b", url="https://example.org/box/package.json", catalogue=cat, dest=self.tmp)
+            submissions.accept(a, catalogue=cat, dest=self.tmp, report=os.path.join(self.tmp, "reports", a, "report.json"))
+        good = submissions.load(checked(self.tmp, a, pack()))
+        for bad in ({**good, "id": "sub-20261116-100009-00000009"}, {**good, "zip": "type"},
+                    {**good, "packages": [{**good["packages"][0], "ok": False}]}, {**good, "packages": []},
+                    {**good, "packages": [{k: v for k, v in good["packages"][0].items() if k != "sha256"}]}):
+            with open(os.path.join(self.tmp, "reports", a, "report.json"), "w", encoding="utf-8") as f:
+                json.dump(bad, f)
+            with self.assertRaises(SystemExit):
+                submissions.accept(a, catalogue=cat, dest=self.tmp, report=os.path.join(self.tmp, "reports", a, "report.json"))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "hosted")))
+        self.assertEqual(submissions.load(cat)["packages"], [])
+        # (a hosted pack changed after its check: not the files checked)
+        with self.assertRaises(SystemExit):
+            submissions.accept(a, catalogue=cat, dest=self.tmp, report=checked(self.tmp, a, pack(("package.json", "other.glb"))))
+        # hosted: the pack goes to hosted/, the entry points there; its fields and pins are the report's (a version 1.0.1
+        # checked where the submitter's meta says 1.0.0)
+        pinned = [{**good["packages"][0], "version": "1.0.1", "sha256": "b" * 64}]
+        e = submissions.accept(a, catalogue=cat, dest=self.tmp, report=checked(self.tmp, a, pack(), packages=pinned))
+        self.assertEqual(e["url"], "hosted/sample.box-tram-1.0.1.zip")
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "hosted", "sample.box-tram-1.0.1.zip")))
+        self.assertEqual((e["author"], e["licence"], e["names"]["cs"], e["version"]), ("Sample Author", "CC-BY-4.0", "Krabice", "1.0.1"))
+        self.assertEqual(e["pins"], {"sample.box-tram": {"version": "1.0.1", "sha256": "b" * 64}})
+        # linked: an uploaded pack needs its author's address; the upload is deleted with the verdict
+        b = "sub-20261116-100001-0000000b"
+        with self.assertRaises(SystemExit):
+            submissions.accept(b, catalogue=cat, dest=self.tmp, report=checked(self.tmp, b, pack()))
+        submissions.accept(b, url="https://example.org/box/package.json", catalogue=cat, dest=self.tmp, report=checked(self.tmp, b, pack()))
         self.assertFalse(os.path.exists(os.path.join(linked, "pack.zip")))
-        submissions.accept("sub-20261116-100002-0000000c", catalogue=cat, dest=self.tmp)
+        c = "sub-20261116-100002-0000000c"
+        submissions.accept(c, catalogue=cat, dest=self.tmp, report=checked(self.tmp, c, packages=[{**good["packages"][0], "id": "other.tram"}]))
         got = submissions.load(cat)["packages"]
         # (one entry per package id: the second accept of sample.box-tram replaced the first)
         self.assertEqual([(c["id"], c["url"]) for c in got], [("sample.box-tram", "https://example.org/box/package.json"),
                                                                ("other.tram", "https://example.org/t/package.json")])
         self.assertEqual(submissions.load(os.path.join(address, "verdict.json"))["verdict"], "accepted")
-        # a stored meta whose package is not named as the check passes it is not accepted: nothing is copied or listed
-        odd = submissions.save(self.site, {**meta(host=True), "id": "sub-20261116-100004-0000000e",
-                                           "packages": [{**meta()["packages"][0], "id": "../../out"}]}, pack())
+        # a report whose package is not named as the check passes it is not accepted: nothing is copied or listed
+        e4 = "sub-20261116-100004-0000000e"
+        odd = submissions.save(self.site, {**meta(host=True), "id": e4}, pack())
         with self.assertRaises(SystemExit):
-            submissions.accept("sub-20261116-100004-0000000e", catalogue=cat, dest=self.tmp)
-        self.assertEqual(os.listdir(os.path.join(self.tmp, "hosted")), ["sample.box-tram-1.0.0.zip"])
+            submissions.accept(e4, catalogue=cat, dest=self.tmp,
+                               report=checked(self.tmp, e4, pack(), packages=[{**good["packages"][0], "id": "../../out"}]))
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "hosted")), ["sample.box-tram-1.0.1.zip"])
         self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.tmp), "out-1.0.0.zip")))
         self.assertEqual(len(submissions.load(cat)["packages"]), 2)
         shutil.rmtree(odd)
@@ -172,10 +211,29 @@ class Store(unittest.TestCase):
         self.assertIsNone(submissions.save(self.site, {"id": "../x"}))
 
     def test_catalogue_entry_strictest_licence(self):
-        m = {**meta(), "id": "sub-x", "packages": [{"id": "a.fleet", "kind": "fleet", "licence": "CC-BY-4.0"},
-                                                  {"id": "a.tram", "kind": "vehicle", "licence": "CC-BY-NC-SA-4.0", "authors": ["A"]}]}
-        e = submissions.entry(m, "hosted/a.zip")
-        self.assertEqual((e["id"], e["licence"], e["packages"]), ("a.tram", "CC-BY-NC-SA-4.0", ["a.fleet", "a.tram"]))
+        r = {"id": "sub-x", "packages": [{"id": "a.fleet", "kind": "fleet", "licence": "CC-BY-4.0", "version": "1.0.0", "sha256": "c" * 64},
+                                         {"id": "a.tram", "kind": "vehicle", "licence": "CC-BY-NC-SA-4.0", "authors": ["A"],
+                                          "version": "2.0.0", "sha256": "d" * 64}]}
+        e = submissions.entry(r, "hosted/a.zip")
+        self.assertEqual((e["id"], e["version"], e["licence"], sorted(e["pins"])), ("a.tram", "2.0.0", "CC-BY-NC-SA-4.0", ["a.fleet", "a.tram"]))
+        self.assertEqual(e["pins"]["a.fleet"], {"version": "1.0.0", "sha256": "c" * 64})
+
+    def test_check_pins_from_the_pack(self):
+        """tools/submission_check.py manifests: each package.json in a pack by its id, the sha256 of its bytes (#713)."""
+        one = json.dumps({"id": "a.tram", "version": "1.2.3", "kind": "vehicle", "names": {"en": "A"},
+                          "licence": {"spdx": "CC-BY-4.0", "authors": ["Au"], "credit": "x"}}).encode()
+        two = json.dumps({"id": "a.fleet", "version": "1.0.0", "kind": "fleet"}).encode()
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("tram/package.json", one)
+            z.writestr("tram/model.glb", b"x")
+            z.writestr("fleet/package.json", two)
+            z.writestr("broken/package.json", b"{half")
+        got = submission_check.manifests(buf.getvalue())
+        self.assertEqual(sorted(got), ["a.fleet", "a.tram"])
+        self.assertEqual(got["a.tram"], {"sha256": hashlib.sha256(one).hexdigest(), "version": "1.2.3", "kind": "vehicle",
+                                         "names": {"en": "A"}, "authors": ["Au"], "licence": "CC-BY-4.0"})
+        self.assertEqual(got["a.fleet"]["sha256"], hashlib.sha256(two).hexdigest())
 
 
 class Quiet(serve.NoCache):

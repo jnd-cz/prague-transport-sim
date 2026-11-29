@@ -11,11 +11,15 @@ Makes the sample packages here (a box the size of a T3 car as a tier-1 glTF vehi
   (the box lying across the track), a claimed tier without its nodes (a rig naming bogies the model lacks), over the
   triangle budget, longer than a vehicle may be (34 m: the cap is 33 m), a file's name that is not a plain one, a
   model that links to an address outside the package.
-- seven over the limits (#713), refused before they are unpacked or at their content: an archive whose directory
+- eight over the limits (#713), refused before they are unpacked or at their content: an archive whose directory
   understates a file, one of more files than the cap, a file declared over its type's cap, an image over 2048 px a
-  side, a sound over 60 s, a pack's gain over 2, an id the store keeps for itself.
+  side, a sound over 60 s, a pack's gain over 2, an id the store keeps for itself, a livery's texture whose sides are not
+  powers of two.
 - a .gltf with its .bin beside it among the files installs; the loading screen writes any file's name as text.
 - a 25 m box installs with a warning: longer than its type, it runs on the type's pivots (articulated types: #579).
+- from the catalogue (#713): the files at an entry's url install only as reviewed, by its pins (each package's version and
+  its package.json's sha256): another sha256 or version is refused, a package it does not name is not taken, one it names
+  missing is reported; Update offers the version the catalogue names, not a newer one at the address.
 - removing the vehicle takes it out of the menu, and its sound pack and fleet out of the registry.
 - each glTF vehicle of the repository loads and measures within src/packageRules.json's fit and budget (the rules' calibration).
 Needs the line's data (python -I tools/snapshot.py data-fetch); skips without it.
@@ -169,7 +173,7 @@ def vehicle(pid=VID, model=None, **more):
 
 
 def samples():
-    vm, vf = vehicle()
+    vm, vf = vehicle(extra={"thumb.png": png(96, 64)}, thumbnail="thumb.png")   # (a picture for the reviewer's sheet, #713)
     sf = {"bell.wav": bell()}
     sm = manifest("sounds", "sample.box-sounds", sf, requires={VID: ">=1.0"}, events={"bell": "bell.wav"})
     fm = manifest("fleet", "sample.box-fleet", {"LICENSE.txt": b"CC0"}, requires={VID: ">=1.0"},
@@ -220,6 +224,10 @@ def samples():
     broken["a gain over the range"] = (zipped([("", gm, gf)]), f"gain 5 is not between 0 and {RULES['sound']['maxGain']}")
     m, f = vehicle("index.json")
     broken["an id the store keeps"] = (zipped([("", m, f)]), "a name the browser's store keeps for itself")
+    # (#713) a livery's texture whose sides are not powers of two (its thumbnail may be any size)
+    wf = {"wrap.png": png(300, 256), "thumb.png": png(120, 90)}
+    wm = manifest("livery", "sample.odd-wrap", wf, requires={VID: ">=1.0"}, textures={"body": "wrap.png"}, thumbnail="thumb.png")
+    broken["a livery texture not a power of two"] = (zipped([("", wm, wf)]), "is 300 x 256 px: a livery's textures have power-of-two sides")
     gltf, binary = glb(split="box.bin")
     sf = {"box.gltf": gltf, "box.bin": binary}
     sm = manifest("vehicle", "sample.split", sf, type="T3", loader="gltf", model="box.gltf", tier=1,
@@ -251,6 +259,11 @@ BUILTIN = r"""async () => {
       inBudget: f.triangles <= r.budget.triangles && f.drawCalls <= r.budget.drawCalls };
   }
   return out;
+}"""
+PINNED = r"""async ({ entry, update }) => {
+  const P = await import('/src/packages.js');
+  if (update) return { newer: await P.newerAt(update), pin: P.state.get(update)?.pin ?? null };
+  return (await P.installCatalogued(entry)).map((x) => ({ id: x.id, ok: x.ok, problems: x.problems, replaced: x.replaced ?? null }));
 }"""
 START = r"""async () => {
   const $ = (id) => document.getElementById(id), { startShift } = await import('/tools/bench/shift.js');
@@ -333,6 +346,49 @@ def main():
             print("split:", rep)
             need(len(rep) == 1 and rep[0].startswith("✓"), f"a .gltf with its .bin beside it among the files: wants installed, got {rep}")
             page.evaluate("async () => (await import('/src/packages.js')).remove('sample.split')")
+            # (#713) from the catalogue: as reviewed only, by the entry's pins
+            pm, pf = vehicle("sample.pinned")
+            pm2, pf2 = vehicle("sample.pinned", version="1.0.1")
+            um, uf = vehicle("sample.unpinned")
+
+            def pin(m):
+                return {"version": m["version"], "sha256": hashlib.sha256(json.dumps(m, indent=1).encode()).hexdigest()}
+            served = {"/__pinned.zip": zipped([("", pm, pf)]), "/__pinned2.zip": zipped([("", pm2, pf2)]),
+                      "/__pinned-more.zip": zipped([("a", pm, pf), ("b", um, uf)])}
+            def answer(body):
+                return lambda route: route.fulfill(status=200, body=body, content_type="application/zip")
+            for where, body in served.items():
+                page.route(base + where, answer(body))
+            cat = {"packages": []}
+            page.route(base + "/assets/catalogue.json", lambda route: route.fulfill(status=200, body=json.dumps(cat), content_type="application/json"))
+
+            def pinned(url, pins):
+                return page.evaluate(PINNED, {"entry": {"id": "sample.pinned", "url": url, "pins": pins}, "update": None})
+
+            def gone():
+                page.evaluate("async () => (await import('/src/packages.js')).remove('sample.pinned')")
+            r1 = pinned("/__pinned.zip", {"sample.pinned": {**pin(pm), "sha256": "0" * 64}})
+            r2 = pinned("/__pinned.zip", {"sample.pinned": {**pin(pm), "version": "1.0.2"}})
+            r3 = pinned("/__pinned-more.zip", {"sample.pinned": pin(pm)})
+            gone()
+            r4 = pinned("/__pinned.zip", {"sample.pinned": pin(pm), "sample.gone": pin(pm)})
+            print("pinned:", json.dumps([r1, r2, r3, r4]))
+            need(r1 == [{"id": "sample.pinned", "ok": False, "problems": ["its files are not the ones reviewed (its package.json is not the one in the catalogue)"], "replaced": None}],
+                 f"pinned: another package.json's sha256 not refused: {r1}")
+            need(len(r2) == 1 and not r2[0]["ok"] and "not the one reviewed (1.0.2)" in r2[0]["problems"][0], f"pinned: another version not refused: {r2}")
+            need(sorted((x["id"], x["ok"]) for x in r3) == [("sample.pinned", True), ("sample.unpinned", False)]
+                 and "not one its catalogue entry names" in next(x for x in r3 if not x["ok"])["problems"][0], f"pinned: a package the entry does not name taken: {r3}")
+            need(sorted((x["id"], x["ok"]) for x in r4) == [("sample.gone", False), ("sample.pinned", True)], f"pinned: one it names missing not reported: {r4}")
+            # Update: the catalogue names 1.0.0 (the address has 1.0.1, not reviewed): nothing; it names 1.0.1: that one, as reviewed
+            cat["packages"] = [{"id": "sample.pinned", "url": "/__pinned2.zip", "pins": {"sample.pinned": pin(pm)}}]
+            u1 = page.evaluate(PINNED, {"entry": None, "update": "sample.pinned"})
+            cat["packages"] = [{"id": "sample.pinned", "url": "/__pinned2.zip", "pins": {"sample.pinned": pin(pm2)}}]
+            u2 = page.evaluate(PINNED, {"entry": None, "update": "sample.pinned"})
+            r5 = page.evaluate(PINNED, {"entry": cat["packages"][0], "update": None})
+            print("pinned update:", json.dumps([u1, u2, r5]))
+            need(u1 == {"newer": None, "pin": pin(pm)["sha256"]} and u2["newer"] == "1.0.1", f"pinned: Update not by the catalogue: {u1}, {u2}")
+            need(r5 == [{"id": "sample.pinned", "ok": True, "problems": [], "replaced": "1.0.0"}], f"pinned: the reviewed 1.0.1 not installed over 1.0.0: {r5}")
+            gone()
             # the loading screen writes a file's name as text, whatever it is
             shown = page.evaluate("""async (name) => {
               const { Loader } = await import('/src/loading.js');

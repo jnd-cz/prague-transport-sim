@@ -286,9 +286,13 @@ ones join the registry after the repository's (`src/packages.js` `loadInstalled`
 package installed from a `package.json` address offers *Update* when a newer version is there.
 
 **The curated list** of what others submitted (maintainer, 2026-11-11):
-`assets/catalogue.json`, shown under the installed ones with an *Install* button. An entry: `id`, `names` (cs, en),
-`author`, `licence`, `url`, `home` (its page), `packages` (a bundle's), `submission`. `tools/test_vehicles.py` checks
-the entries.
+`assets/catalogue.json`, shown under the installed ones with an *Install* button. An entry: `id`, `version`, `names`
+(cs, en), `author`, `licence`, `url`, `home` (its page), `submission` and `pins`: each package in it (a bundle has
+several) with the version and the sha256 of its `package.json` as the project's check saw them (#713). That file lists
+every other file's sha256, so the files at the `url` install only as reviewed (`src/packages.js` `installCatalogued`):
+another version or `package.json`, or a package the entry does not name, is refused. A package installed from the list
+offers *Update* when the list names a newer version, never for one at the address not yet reviewed.
+`tools/test_vehicles.py` checks the entries.
 
 **Submitting a package** through the project's website, for the project to pick up and review (maintainer, #580):
 the Vehicles… page's *Submit a package to the project* takes a .zip or its address
