@@ -11,9 +11,12 @@ kind's source knows beside (a shelter's footprint and stop). A height only where
 the rest on its ground. The model is the kind's (src/features.js); a record names a `variant` only where it differs.
 
 The file holds the records in groups, one per kind, source and mount, column by column (`records()` gives them
-back): a line has some 20,000 of them. Sources now: the archive survey's points (raw/dtmpoints, fetched by
-tools/dtm_points.py) and the surveyed shelter footprints (data/lineN.dtm.json, tools/zps_shelters.py). The design:
-docs/decisions/2026-11-28-feature-layer.md.
+back): a line has some 20,000 of them. Sources, in the furniture chain's order (tools/sources.py): the maintainer's
+facts (data/truth.json `features`: a record moved, turned, dropped or given its model by its id, or an object the
+sources lack), the archive survey's points (raw/dtmpoints, fetched by tools/dtm_points.py), the surveyed shelter
+footprints (data/lineN.dtm.json, tools/zps_shelters.py) and OSM's nodes of the kinds the survey does not record
+(benches, waste baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract). The
+design: docs/decisions/2026-11-28-feature-layer.md.
 """
 import argparse
 import json
@@ -46,7 +49,201 @@ MERGED = {'manhole', 'gutter_inlet', 'hydrant_cap', 'hydrant', 'valve_cap'}
 MERGE = 0.3
 STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant')  # (a group's columns beside id and xy, where any record has one)
+# (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
+# headings came one way, else a column too)
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed')
+
+# OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
+# tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
+OSM_KINDS = ('bench', 'waste_basket', 'bicycle_parking', 'post_box', 'bollard', 'advertising_column')
+
+
+def osm_kind(t):
+    a = t.get('amenity')
+    if a in ('bench', 'waste_basket', 'bicycle_parking', 'post_box'):
+        return a
+    if t.get('barrier') == 'bollard':
+        return 'bollard'
+    if t.get('advertising') == 'column':
+        return 'advertising_column'
+    return None
+
+
+FACING = {'bench', 'waste_basket', 'post_box'}  # (kinds whose front faces the nearest way when OSM gives no direction)
+REACH = 15.0  # m: a way further than this turns nothing
+POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split()
+
+
+def direction(v):
+    """OSM's `direction` as compass degrees: a number, or a point of the compass (N, NNE …); None for the rest
+    (forward, backward, ranges)."""
+    if v is None:
+        return None
+    v = v.strip().upper()
+    if v in POINTS:
+        return POINTS.index(v) * 22.5
+    try:
+        return float(v) % 360
+    except ValueError:
+        return None
+
+
+def osm_points(nodes, to_xy, inside):
+    """OSM's nodes (osm_local.nodes) as records: the kinds osm_kind names, inside(lat, lon) the line's corridor. A
+    `direction` the node has is its heading; `support` a wall or a pole is its mount; a bench without a backrest and a
+    bicycle parking's type are the variant, its capacity kept."""
+    out = []
+    for el in nodes:
+        t = el.get('tags', {})
+        kind = osm_kind(t)
+        if not kind or not inside(el['lat'], el['lon']):
+            continue
+        x, y = to_xy(el['lat'], el['lon'])
+        sup = t.get('support')
+        o = {'id': f"osm:node/{el['id']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2), 'source': 'osm',
+             'mount': 'wall' if sup == 'wall' else 'pole' if sup in ('pole', 'street_lamp', 'lamp') else 'ground'}
+        if (h := direction(t.get('direction'))) is not None:
+            o['heading'], o['headingFrom'] = round(h, 1), 'osm'
+        if kind == 'bench' and t.get('backrest') == 'no':
+            o['variant'] = 'backless'
+        if kind == 'bicycle_parking':
+            if t.get('bicycle_parking'):
+                o['variant'] = t['bicycle_parking']
+            if (t.get('capacity') or '').isdigit():
+                o['capacity'] = int(t['capacity'])
+        out.append(o)
+    return out
+
+
+def facing_ways(recs, roads, kinds=FACING, reach=REACH):
+    """The heading of the kinds that face a way, where nothing gave one: towards the nearest point of a footway or a
+    carriageway (line.json's roads) within `reach` (in place)."""
+    grid = {}
+    for r in roads:
+        for a, b in zip(r['p'], r['p'][1:]):
+            grid.setdefault((math.floor((a[0] + b[0]) / 2 / CELL), math.floor((a[1] + b[1]) / 2 / CELL)), []).append((a, b))
+    for o in recs:
+        if o['kind'] not in kinds or o.get('heading') is not None:
+            continue
+        best = None
+        for gx in (-1, 0, 1):
+            for gy in (-1, 0, 1):
+                for a, b in grid.get((math.floor(o['x'] / CELL) + gx, math.floor(o['y'] / CELL) + gy), ()):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((o['x'] - a[0]) * dx + (o['y'] - a[1]) * dy) / (dx * dx + dy * dy or 1e-9)))
+                    px, py = a[0] + dx * t, a[1] + dy * t
+                    d = math.hypot(px - o['x'], py - o['y'])
+                    if d > 0.05 and d <= reach and (best is None or d < best[0]):
+                        best = (d, px, py)
+        if best:
+            o['heading'] = round(math.degrees(math.atan2(best[1] - o['x'], best[2] - o['y'])) % 360, 1)
+            o['headingFrom'] = 'way'
+    return recs
+
+
+# A fact over the layer (data/truth.json `features` `facts`): `id` a record's (its place where the source gave it
+# recorded in `was`), or `truth:<name>` for an object the sources lack (with `kind`, `x`, `y`); what it sets: `x`, `y`
+# (moved), `heading` (turned), `drop` (the source's record is not there), `variant` (its model), `bench` (a shelter's
+# bench where its model has one: `compact`, src/shelters.js compactBench), and its `source`.
+NEAR = 0.5  # m: the source gives the fact's place (matches)
+SAME = 0.05  # m: the source's place is what it was when the fact was recorded
+TURN = 5.0  # degrees: the source gives the fact's heading
+SEEN = 2.0  # m: an object the sources lacked is there now, of its kind
+CORRIDOR = 60.0  # m: a fact belongs to a line whose path passes this near its place
+
+
+def _turn(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def near_paths(paths, r=CORRIDOR):
+    """A function (x, y) -> whether a point lies within r of the polylines."""
+    grid = {}
+    for p in paths:
+        for a, b in zip(p, p[1:]):
+            for gx in range(math.floor(min(a[0], b[0]) / r), math.floor(max(a[0], b[0]) / r) + 1):
+                for gy in range(math.floor(min(a[1], b[1]) / r), math.floor(max(a[1], b[1]) / r) + 1):
+                    grid.setdefault((gx, gy), []).append((a, b))
+
+    def near(x, y):
+        for gx in (-1, 0, 1):
+            for gy in (-1, 0, 1):
+                for a, b in grid.get((math.floor(x / r) + gx, math.floor(y / r) + gy), ()):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1e-9)))
+                    if math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) <= r:
+                        return True
+        return False
+    return near
+
+
+def apply_facts(recs, facts, near):
+    """The facts whose place lies near(x, y) the line, over the records: (the records, each fact's state, as
+    tools/sources.py fact_state says it: holds, matches, changed). A record a fact touched names what it set (`fixed`)."""
+    by = {o['id']: o for o in recs}
+    dropped, added, states = set(), [], []
+    for f in facts:
+        was = f.get('was') or {}
+        at = (f['x'], f['y']) if 'kind' in f else (was.get('x'), was.get('y'))
+        if at[0] is None or not near(*at):
+            continue
+        o, parts = by.get(f['id']), []
+        if 'kind' in f:  # (an object the sources lack: matches once a source has one of its kind there)
+            there = any(p['kind'] == f['kind'] and math.dist((p['x'], p['y']), at) < SEEN for p in recs)
+            parts.append('matches' if there else 'holds')
+            o = {'id': f['id'], 'kind': f['kind'], 'x': f['x'], 'y': f['y'], 'mount': f.get('mount', 'ground'), 'source': 'truth'}
+            for c in ('heading', 'variant', 'bench', 'z', 'length', 'width', 'stop', 'capacity'):
+                if c in f:
+                    o[c] = f[c]
+            if 'heading' in f:
+                o['headingFrom'] = 'truth'
+            o['fixed'] = 'added'
+            added.append(o)
+        elif o is None:
+            parts.append('matches' if f.get('drop') else 'changed')  # (gone from the source: dropped there too, or moved)
+        else:
+            src = math.dist((o['x'], o['y']), at)
+            fixed = []
+            if f.get('drop'):
+                parts.append('holds' if src < SAME else 'changed')
+                dropped.add(o['id'])
+                fixed.append('drop')
+            if 'x' in f:
+                parts.append(sources.fact_state((f['x'], f['y']), at, (o['x'], o['y']),
+                                                same=lambda a, b: math.dist(a, b) < NEAR, unchanged=lambda a, b: math.dist(a, b) < SAME))
+                o['x'], o['y'] = f['x'], f['y']
+                fixed.append('place')
+            elif src >= SAME:
+                parts.append('changed')  # (the fact's record moved in the source since it was recorded)
+            if 'heading' in f:
+                parts.append(sources.fact_state(f['heading'], was.get('heading'), o.get('heading'),
+                                                same=lambda a, b: _turn(a, b) < TURN, unchanged=lambda a, b: _turn(a, b) < 0.5))
+                o['heading'], o['headingFrom'] = f['heading'], 'truth'
+                fixed.append('heading')
+            for c in ('variant', 'bench'):  # (its model, and a shelter's bench where the model has one: `compact`)
+                if c in f:
+                    parts.append('matches' if o.get(c) == f[c] else 'holds')
+                    o[c] = f[c]
+                    fixed.append(c)
+            o['fixed'] = ','.join(fixed)
+        state = 'changed' if 'changed' in parts else 'matches' if parts and all(p == 'matches' for p in parts) else 'holds'
+        states.append({'id': f['id'], 'state': state})
+    return [o for o in recs if o['id'] not in dropped] + added, states
+
+
+def path_boxes(path):
+    """The line in pieces of ~800 m, each to be asked for as its bounding box (the archive survey's query,
+    tools/dtm_points.py, and OSM's corridor here)."""
+    boxes, cur, acc = [], [path[0]], 0.0
+    for a, b in zip(path, path[1:]):
+        acc += math.dist(a[:2], b[:2])
+        cur.append(b)
+        if acc > 800:
+            boxes.append(cur)
+            cur, acc = [b], 0.0
+    if len(cur) > 1:
+        boxes.append(cur)
+    return boxes
 
 
 def survey_points(raw, to_xy):
@@ -142,10 +339,10 @@ def pack(recs):
         g = {'kind': kind, 'source': source, 'mount': mount, 'id': [o['id'] for o in rs],
              'xy': [v for o in rs for v in (o['x'], o['y'])]}
         froms = {o['headingFrom'] for o in rs if o.get('heading') is not None}
-        if len(froms) > 1:
-            raise ValueError(f'{kind} from {source}: headings from {sorted(froms)} in one group')
-        if froms:
+        if len(froms) == 1:
             g['headingFrom'] = froms.pop()
+        elif froms:
+            g['headingFrom'] = [o.get('headingFrom') if o.get('heading') is not None else None for o in rs]
         for c in COLUMNS:
             if any(o.get(c) is not None for o in rs):
                 g[c] = [o.get(c) for o in rs]
@@ -163,20 +360,26 @@ def records(groups):
                 if c in g and g[c][i] is not None:
                     o[c] = g[c][i]
             if 'heading' in o:
-                o['headingFrom'] = g['headingFrom']
+                o['headingFrom'] = g['headingFrom'][i] if isinstance(g['headingFrom'], list) else g['headingFrom']
             out.append(o)
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None):
-    """A line's file (without its provenance): raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None."""
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=()):
+    """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
+    raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
+    inside(lat, lon) the line's corridor, data/truth.json's `features` facts."""
     pts, dropped = merge(survey_points(raw, to_xy))
     along_streets(pts, line['roads'])
-    shel = shelters((dtm or {}).get('shelters', ()), [line['path'], line.get('pathBack') or []])
-    ids = [o['id'] for o in pts + shel]
+    paths = [line['path'], line.get('pathBack') or []]
+    shel = shelters((dtm or {}).get('shelters', ()), paths)
+    street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
+    recs, states = apply_facts(pts + shel + street, facts, near_paths(paths))
+    ids = [o['id'] for o in recs]
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
-    return {'version': VERSION, 'groups': pack(pts + shel), 'merged': dropped}, len(pts), len(shel)
+    counts = [sum(o['source'] == s for o in recs) for s in sources.LAYERS['furniture']]
+    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped}, counts, states
 
 
 def geojson(recs, line):
@@ -199,14 +402,24 @@ def main(argv=None):
     line = json.load(open(data('json'), encoding='utf-8'))
     raw = json.load(open(os.path.join(a.root, 'raw', 'dtmpoints', f'line{a.line}.json'), encoding='utf-8'))
     dtm = json.load(open(data('dtm.json'), encoding='utf-8')) if os.path.exists(data('dtm.json')) else None
-    out, n_pts, n_shel = compile_line(raw, line, dtm, Frame().xy)
+    truth = json.load(open(os.path.join(a.root, 'data', 'truth.json'), encoding='utf-8'))
+    import osm_local
+    if not osm_local.available():
+        raise SystemExit('no raw/osm/praha.osm.pbf: run python -I tools/snapshot.py fetch')
+    frame = Frame()
+    # (OSM's corridor: the archive survey's, boxes of ~800 m of the route and 60 m around them, tools/dtm_points.py)
+    boxes = [frame.bbox(pts, 60) for pts in path_boxes(line['path'])]
+    inside = lambda lat, lon: any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)  # noqa: E731
+    osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'))
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))
-        print(f"line {a.line}: {n_pts + n_shel} features -> {a.geojson}")
+        print(f"line {a.line}: {sum(counts)} features -> {a.geojson}")
         return
     out['fetched'] = raw['fetched']
-    out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', [n_pts, n_shel, 0, 0], checks={'merged': out['merged']})})
+    out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', counts, checks={'merged': out['merged']})},
+                                      facts={'features': states})
     out['attribution'] = sources.attribution(out['provenance'])
     with replacing(data('features.json'), 'w', encoding='utf-8') as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
@@ -214,7 +427,8 @@ def main(argv=None):
     for g in out['groups']:
         counts[g['kind']] = counts.get(g['kind'], 0) + len(g['id'])
     print(f"line {a.line}: " + ', '.join(f'{v} {k}' for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
-          + f"; {out['merged']} merged -> data/line{a.line}.features.json")
+          + f"; {out['merged']} merged; facts: " + (', '.join(f"{s['id']} {s['state']}" for s in states) or 'none')
+          + f" -> data/line{a.line}.features.json")
 
 
 if __name__ == '__main__':

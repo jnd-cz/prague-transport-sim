@@ -1259,6 +1259,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   no carriageway within the 20 m cells around them (courtyards, parks, squares) and lie unturned.
 - **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
   taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
+- **OSM's benches** mostly have no `direction` (676 of 19,640 in Prague's extract, 52 along the five lines). Facing
+  the nearest footway or carriageway within 15 m gives 36 of those 52 within 30° of their tag and turns 5 away from
+  it; why the rest miss is not measured. 8-23 % of a line's benches have no way within reach (the line's roads
+  cover only its streets) and stay unturned.
 
 ### Street design: ČSN 73 6110 (2006, amendment Z1 2010)
 

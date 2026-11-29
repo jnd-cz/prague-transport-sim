@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-11-18",
- "built_at_commit": "1ba60dd",
- "published": "2026-11-29 08:26",
- "note": "batch G (#915): every line rebuilt with #653's ground rules (#893, #899, #909) and #71's posted clearances (#906)",
+ "built_at_commit": "cf7111b",
+ "published": "2026-11-29 10:45",
+ "note": "the feature layer (#14): lineN.features.json with the maintainer's facts and OSM's street furniture, on batch G's lines (#915); no line rebuilt",
  "files": {
   "ipr.fills.json": {
    "size": 405736,
@@ -21,8 +21,8 @@
    "sha256": "90b4d5db5fca2c15d204ce9e9d7a2a393ce0a34de32da832045d878471d6afdf"
   },
   "line17.features.json": {
-   "size": 605087,
-   "sha256": "703983897a906ad2d42d6dc1714bbe763531670c12f488c9ca00da97245a1f59"
+   "size": 685117,
+   "sha256": "7aa479f1cab9cebc1f441920e905e53c1a95439203a4126b5791600dfa2d3647"
   },
   "line17.geo.json": {
    "size": 231607,
@@ -77,8 +77,8 @@
    "sha256": "1bd2f6033c03bffbe89497c36beaf15bd7322707f40e6b7052277fc50dc9036b"
   },
   "line22.features.json": {
-   "size": 656063,
-   "sha256": "a5d57097eb78f6fe67b07dc34a650b0fa8ea169c8f4166874a57b4c4b29c9161"
+   "size": 755292,
+   "sha256": "f6245507192a243dc067f7806515dd7988b2ded00a1fcde4f721f0d49869e164"
   },
   "line22.geo.json": {
    "size": 210638,
@@ -129,8 +129,8 @@
    "sha256": "7acea4b6d41cca504ea59fa917fad174b97680dc9e941d76848e9ab6b11db1bb"
   },
   "line23.features.json": {
-   "size": 332180,
-   "sha256": "97124e38d657c354c4725c6e5de7395536d672bde5237d7972e84bb6aa8b361a"
+   "size": 395691,
+   "sha256": "b2d9e7f346fabcafd33723747ec8395182682816880991f0416e5952352e15ae"
   },
   "line23.geo.json": {
    "size": 83366,
@@ -181,8 +181,8 @@
    "sha256": "d6579847189cc519365befd8266bcde686a5784cb7032c0d5ef5ad993f05dd34"
   },
   "line37.features.json": {
-   "size": 341075,
-   "sha256": "62e5f7c26c1f8b5da440979dfd82aba433518019c1acb803547498942b1198b3"
+   "size": 355742,
+   "sha256": "60aa5bbeeb1c29b88be1085b944c5b6689602ef627a09693fd268a84ed2554f1"
   },
   "line37.geo.json": {
    "size": 175612,
@@ -233,8 +233,8 @@
    "sha256": "254b49bb815d282de2a88ae781b00b19ea9434991b04fa4a5d0453bf27ab609e"
   },
   "line9.features.json": {
-   "size": 889983,
-   "sha256": "9d60dd546d3cac8e1ea621d59a2cce1f3e1618f227d899a3676c0fb20429d21f"
+   "size": 983305,
+   "sha256": "17ccbd2a084c7f8ff629a295f2c0f68ae697e65712765a347bce55146d158e6f"
   },
   "line9.geo.json": {
    "size": 276163,

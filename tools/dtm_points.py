@@ -13,7 +13,6 @@
 # Checked at Palackého náměstí: the stop sign ~3 m from the OSM stop position / the maintainer's photo, a
 # "semafor" ~1 m from the tram signal pole at the island's tip (tram signals are coded "semafor" too).
 import json
-import math
 import os
 import sys
 import time
@@ -25,7 +24,7 @@ URL = 'https://mp.iprpraha.cz/arcgis/rest/services/Hosted/DTMP_CUR_TMISZNAK_B/Fe
 line = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else '17'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I leaves it out)
 from atomic import replacing  # noqa: E402
-from features import DTMP as KINDS  # noqa: E402
+from features import DTMP as KINDS, path_boxes  # noqa: E402
 from geo import ROOT, Frame  # noqa: E402
 
 data = json.load(open(os.path.join(ROOT, 'data', f'line{line}.json'), encoding='utf-8'))
@@ -42,19 +41,6 @@ def get(params, url=URL):
             print(f'  {e}; retrying', file=sys.stderr)
             time.sleep(5 * (k + 1))
     raise SystemExit('the map server did not answer')
-
-
-def path_boxes(path):
-    """the line in pieces of ~800 m, each queried as its bounding box"""
-    boxes, cur, acc = [], [path[0]], 0.0
-    for a, b in zip(path, path[1:]):
-        acc += math.dist(a[:2], b[:2])
-        cur.append(b)
-        if acc > 800:
-            boxes.append(cur); cur, acc = [b], 0.0
-    if len(cur) > 1:
-        boxes.append(cur)
-    return boxes
 
 
 # The stop signs (zastávka MHD, 605240/605241) are in two layers of the archive: the second (_ADS_B) has as many

@@ -22,6 +22,7 @@
   "sourceAccuracy": "tools/track_curve.py class_errors (the classes, also for tools/di_network.py); the sources' stated accuracies are reference",
   "operation": "src/speedRules.js reads the speeds over switches and crossings, max-speed, small-radius-speed, restriction-past, trojska-descent, loop-speed, stop-pass-speed and curve-lateral-acceleration; src/speedSigns.js (signFacts) reads dangerous-gradients and the speed-switches with an OSM node's lat, lon; the rest is reference: #211 (stop speeds, the lists) and #221 (the T3SUCS traction) are to read it",
   "substations": "src/electric.js Feeding, through src/main.js and src/game.js (#351): the wire's feeds; tools/substations.py writes it",
+  "features": "tools/features.py: a placed object's place, heading, drop or model over its source's, or an object the sources lack, keyed by the feature layer's id (#14)",
   "stopSigns": "tools/build_line.py: each stop's sign, the point the tram front stops at (#258); tools/stop_signs_review.py --import writes it",
   "surveyGround": "tools/dtm.py (tools/zps_ground.py judge): an answered place decides whether the survey's ground-level area there keeps its heights or moves to IPR's lidar (#446); tools/survey_ground_answers.py writes it",
   "crossLevelReview": "tools/cross_level.py (level where answered so; an answered place gets no card)",
@@ -8062,6 +8063,22 @@
     "level": "unsure",
     "note": "same case as řašínovo nábřežtí, flat walkway at kerb's level up to the wall, with exception to the stairs down for underpass",
     "source": "user, review of sidewalks at a wall (reports/review/sidewalk-walls-37.json), 2026-11-28 (#653)"
+   }
+  ]
+ },
+ "features":{
+  "note": "Facts over the feature layer (#14, tools/features.py): a record by its id (data/lineN.features.json) moved (`x`, `y`), turned (`heading`, compass degrees), dropped (`drop`) or given its model (`variant`; a shelter's `bench`, `compact` for the integrated seat), or an object the sources lack (id `truth:<name>` with its `kind`, `x`, `y`). `was` is what the source gave when the fact was recorded (its place in the city frame, its heading), so that tools/fact_status.py can tell a source that changed. A fact applies to the lines whose path passes within 60 m of its place.",
+  "facts": [
+   {
+    "id": "shelter:zps:-743544,-1044620",
+    "stop": "Palackého náměstí I (U237Z7P)",
+    "variant": "P.12",
+    "bench": "compact",
+    "was": {
+     "x": -737.62,
+     "y": -1596.36
+    },
+    "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
    }
   ]
  }

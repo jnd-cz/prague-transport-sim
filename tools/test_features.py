@@ -69,8 +69,8 @@ class File(unittest.TestCase):
     RAW = {"features": [point(1, 106200, 10, 1), point(2, 106300, 30, 1), point(3, 106300, 20, 900), point(4, 606561, 5, 5), point(5, 606560, 6, 6)]}
 
     def test_the_groups_give_the_records_back(self):
-        out, n_pts, n_shel = F.compile_line(self.RAW, LINE, {"shelters": [Shelters.FOOT]}, XY)
-        self.assertEqual((out["version"], n_pts, n_shel, out["merged"]), (F.VERSION, 5, 1, 0))
+        out, counts, states = F.compile_line(self.RAW, LINE, {"shelters": [Shelters.FOOT]}, XY)
+        self.assertEqual((out["version"], counts, states, out["merged"]), (F.VERSION, [0, 5, 1, 0, 0], [], 0))  # (the chain's levels)
         self.assertEqual([(g["kind"], g["source"], g["mount"], len(g["id"])) for g in out["groups"]],
                          [("gutter_inlet", "dtmpoints", "ground", 2), ("light_on_building", "dtmpoints", "wall", 1),
                           ("light_on_pole", "dtmpoints", "ground", 1), ("manhole", "dtmpoints", "ground", 1), ("shelter", "zps", "ground", 1)])
@@ -101,7 +101,8 @@ class Build(unittest.TestCase):
         for line in ("9", "17", "22", "23", "37"):
             self.assertEqual(rebuild.after(line)[-1], ["features.py", "--line", line])
             self.assertNotIn("dtm_points.py", [w[0] for w in rebuild.writers(line)])  # (it fetches; the layer is features.py's)
-        self.assertEqual(sources.LAYERS["furniture"][:2], ("dtmpoints", "zps"))
+        self.assertEqual(sources.LAYERS["furniture"][:4], ("truth", "dtmpoints", "zps", "osm"))
+        self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))
 
     def test_the_page_and_the_build_know_the_same_kinds(self):
         """Every kind the build writes is one the page draws (src/streets.js) or has a placeholder for (src/features.js)."""
@@ -109,9 +110,109 @@ class Build(unittest.TestCase):
         streets = pathlib.Path(ROOT, "src", "streets.js").read_text(encoding="utf-8")
         placeholder = js[js.index("export const PLACEHOLDER"):js.index("};", js.index("export const PLACEHOLDER"))]
         drawn = streets[streets.index("const kinds = {"):streets.index("};", streets.index("const kinds = {"))]
-        for kind in sorted(set(F.DTMP.values()) | {"shelter"}):
+        for kind in sorted(set(F.DTMP.values()) | {"shelter"} | set(F.OSM_KINDS)):
             self.assertTrue(f"{kind}: {{" in placeholder or f"{kind}: {{" in drawn, kind)
         self.assertIn(f"export const VERSION = {F.VERSION};", js)
+
+
+def node(nid, lat, lon, **tags):
+    """An OSM node whose `lat`, `lon` are the frame's y, x."""
+    return {"type": "node", "id": nid, "lat": lat, "lon": lon, "tags": tags}
+
+
+class Osm(unittest.TestCase):
+    NODES = [node(1, 3, 20, amenity="bench"), node(2, 3, 30, amenity="bench", direction="NW", backrest="no"),
+             node(3, 3, 40, amenity="waste_basket", support="street_lamp"),
+             node(4, 3, 50, amenity="bicycle_parking", bicycle_parking="stands", capacity="10"),
+             node(5, 3, 60, barrier="bollard"), node(6, 3, 70, advertising="column"), node(7, 3, 80, amenity="post_box", direction="forward"),
+             node(8, 3, 90, amenity="bench", direction="120"), node(9, 3, 95, amenity="restaurant"), node(10, 400, 20, amenity="bench")]
+
+    def test_the_kinds_the_survey_lacks_with_what_osm_says(self):
+        recs = {o["id"]: o for o in F.osm_points(self.NODES, XY, lambda lat, lon: lat < 100)}
+        self.assertEqual(sorted(recs), [f"osm:node/{i}" for i in (1, 2, 3, 4, 5, 6, 7, 8)])  # (not a restaurant, not outside)
+        two = recs["osm:node/2"]
+        self.assertEqual((two["heading"], two["headingFrom"], two["variant"]), (315.0, "osm", "backless"))
+        self.assertEqual((recs["osm:node/8"]["heading"], recs["osm:node/3"]["mount"], recs["osm:node/1"]["mount"]), (120.0, "pole", "ground"))
+        self.assertEqual((recs["osm:node/4"]["variant"], recs["osm:node/4"]["capacity"]), ("stands", 10))
+        self.assertNotIn("heading", recs["osm:node/7"])  # (forward: not a compass direction)
+        self.assertEqual([recs[f"osm:node/{i}"]["kind"] for i in (5, 6)], ["bollard", "advertising_column"])
+        self.assertEqual(sorted({o["kind"] for o in recs.values()}), sorted(F.OSM_KINDS))
+
+    def test_a_bench_faces_its_nearest_way_unless_osm_turned_it(self):
+        recs = F.osm_points(self.NODES, XY, lambda lat, lon: lat < 100)
+        F.facing_ways(recs, EAST + [{"p": [[0, 30], [100, 30]], "c": 0, "f": 1}])  # (the street at y 0, a footway at y 30)
+        by = {o["id"]: o for o in recs}
+        self.assertEqual((by["osm:node/1"]["heading"], by["osm:node/1"]["headingFrom"]), (180.0, "way"))  # (3 m north of the street)
+        self.assertEqual((by["osm:node/2"]["heading"], by["osm:node/3"]["heading"]), (315.0, 180.0))
+        self.assertNotIn("heading", by["osm:node/5"])  # (a bollard faces nothing)
+        far = F.osm_points([node(11, 23, 20, amenity="bench")], XY, lambda lat, lon: True)
+        self.assertNotIn("heading", F.facing_ways(far, EAST, reach=15)[0])
+
+    def test_the_direction_tag(self):
+        self.assertEqual([F.direction(v) for v in ("0", "359.5", "370", "N", "ene", "SSW", "forward", "0-90", None)],
+                         [0.0, 359.5, 10.0, 0.0, 67.5, 202.5, None, None, None])
+
+
+class Facts(unittest.TestCase):
+    RECS = [{"id": "dtmp:1", "kind": "manhole", "x": 10.0, "y": 0.0, "mount": "ground", "source": "dtmpoints"},
+            {"id": "shelter:zps:a", "kind": "shelter", "x": 20.0, "y": 0.0, "mount": "ground", "source": "zps", "heading": 0.0,
+             "headingFrom": "footprint"},
+            {"id": "osm:node/5", "kind": "bench", "x": 30.0, "y": 0.0, "mount": "ground", "source": "osm"}]
+
+    def run_facts(self, facts, recs=None):
+        recs = [dict(o) for o in (recs or self.RECS)]
+        out, states = F.apply_facts(recs, facts, lambda x, y: abs(y) < 60)
+        return {o["id"]: o for o in out}, {s["id"]: s["state"] for s in states}
+
+    def test_a_record_moved_turned_dropped_or_given_its_model(self):
+        by, st = self.run_facts([
+            {"id": "dtmp:1", "x": 11.0, "y": 0.5, "was": {"x": 10.0, "y": 0.0}},
+            {"id": "shelter:zps:a", "heading": 180.0, "variant": "P.12", "bench": "compact", "was": {"x": 20.0, "y": 0.0, "heading": 0.0}},
+            {"id": "osm:node/5", "drop": True, "was": {"x": 30.0, "y": 0.0}}])
+        self.assertEqual((by["dtmp:1"]["x"], by["dtmp:1"]["y"], by["dtmp:1"]["fixed"]), (11.0, 0.5, "place"))
+        sh = by["shelter:zps:a"]
+        self.assertEqual((sh["heading"], sh["headingFrom"], sh["variant"], sh["bench"], sh["fixed"]),
+                         (180.0, "truth", "P.12", "compact", "heading,variant,bench"))
+        self.assertNotIn("osm:node/5", by)
+        self.assertEqual(st, {"dtmp:1": "holds", "shelter:zps:a": "holds", "osm:node/5": "holds"})
+
+    def test_an_object_the_sources_lack(self):
+        by, st = self.run_facts([{"id": "truth:kiosk", "kind": "bench", "x": 50.0, "y": 1.0, "heading": 90.0},
+                                 {"id": "truth:there", "kind": "bench", "x": 31.0, "y": 0.0}])
+        self.assertEqual({k: by["truth:kiosk"][k] for k in ("kind", "source", "heading", "headingFrom", "fixed")},
+                         {"kind": "bench", "source": "truth", "heading": 90.0, "headingFrom": "truth", "fixed": "added"})
+        self.assertEqual(st, {"truth:kiosk": "holds", "truth:there": "matches"})  # (OSM's bench 1 m away: it can retire)
+
+    def test_the_states_when_the_source_changes(self):
+        recs = [dict(self.RECS[0], x=10.03), dict(self.RECS[1], x=21.0)]  # (the manhole 3 cm off what was recorded; the shelter 1 m)
+        _, st = self.run_facts([{"id": "dtmp:1", "x": 10.03, "y": 0.0, "was": {"x": 10.0, "y": 0.0}},
+                                {"id": "shelter:zps:a", "variant": "P.12", "was": {"x": 20.0, "y": 0.0}},
+                                {"id": "dtmp:9", "variant": "x", "was": {"x": 5.0, "y": 0.0}},
+                                {"id": "osm:node/5", "drop": True, "was": {"x": 30.0, "y": 0.0}},
+                                {"id": "dtmp:7", "variant": "x", "was": {"x": 5.0, "y": 500.0}}], recs)
+        # (the source unchanged within 5 cm holds; a record moved since it was recorded, or gone, is looked at again; a
+        # dropped record the source dropped too matches; a fact far from the line is not this line's)
+        self.assertEqual(st, {"dtmp:1": "holds", "shelter:zps:a": "changed", "dtmp:9": "changed", "osm:node/5": "matches"})
+
+    def test_a_group_with_headings_from_several_ways(self):
+        recs = [{"id": "a", "kind": "bench", "x": 1, "y": 2, "mount": "ground", "source": "osm", "heading": 10.0, "headingFrom": "osm"},
+                {"id": "b", "kind": "bench", "x": 3, "y": 4, "mount": "ground", "source": "osm", "heading": 20.0, "headingFrom": "way"},
+                {"id": "c", "kind": "bench", "x": 5, "y": 6, "mount": "ground", "source": "osm"}]
+        g = F.pack(recs)
+        self.assertEqual(g[0]["headingFrom"], ["osm", "way", None])
+        self.assertEqual(F.records(json.loads(json.dumps(g))), recs)
+
+    def test_the_truth_files_facts_are_well_formed(self):
+        truth = json.loads(pathlib.Path(ROOT, "data", "truth.json").read_text(encoding="utf-8"))
+        facts = sources.overriding(truth, "features")
+        self.assertTrue(facts)
+        for f in facts:
+            self.assertTrue(f.get("source"), f["id"])
+            if f["id"].startswith("truth:"):
+                self.assertTrue({"kind", "x", "y"} <= set(f), f["id"])
+            else:
+                self.assertTrue({"x", "y"} <= set(f.get("was") or {}), f"{f['id']}: the source's place when it was recorded")
+                self.assertTrue(set(f) & {"x", "heading", "drop", "variant", "bench"}, f["id"])
 
 
 if __name__ == "__main__":
