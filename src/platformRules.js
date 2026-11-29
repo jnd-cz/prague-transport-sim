@@ -3,6 +3,10 @@
 // plain objects. The OSM platforms of both directions where the build placed them (tools/placement.py `place_platform`:
 // the path, s0, s1, side, far and `ours`); whether the survey draws each (data/lineN.network.json `platforms`, `stops`,
 // tools/network.py Stops). src/platforms.js draws them (buildPlatforms, buildStop) from what these return.
+import { rng } from './random.js';
+
+// the most people of one stop's crowd that stand there (src/gameView.js draws them; above it they are counted only)
+export const CROWD_MAX = 55;
 
 // An OSM platform's strip across its track: from 1.5 m off its centre out to its width (an OSM line usually runs along
 // its middle, 2-3.5 m wide unless tagged: it reached over the car lane at Trojská, 5.1 m; an area gives its outer edge)
@@ -47,7 +51,8 @@ export function platformsOf({ data, route, backRoute }) {
 // One of our stops' kind, once from its stop point (src/game.js _stopZone, #694): stop.vienna (boarding from the
 // sidewalk: stop.kerb its offset), stop.standIn (no platform of OSM's or the survey's there: a stand-in strip is drawn)
 // and stop.shelterOuter (the shelter's outer edge where OSM has its platform, else null; the survey's where it draws
-// the platform: OSM's island at Palackého náměstí is 6.2 m out, the survey's 4.5 m, and the shelter stood on the road).
+// the platform: OSM's island at Palackého náměstí is 6.2 m out, the survey's 4.5 m, and the shelter stood on the road);
+// stop.band and stop.walk: where people stand there and how our passengers walk (#249, stopWalk).
 export function stopOf({ stop, data, platforms }) {
   const N = data.network.stops[stop.i];
   // our platform: the OSM one (built with both directions' platforms) where it covers the stop zone, also one the
@@ -59,4 +64,37 @@ export function stopOf({ stop, data, platforms }) {
   stop.vienna = stop.kerb !== null;
   stop.standIn = N.stand;
   stop.shelterOuter = osm ? N.outer / 100 : null;
+  // (#249) where people stand at the stop, m right of the track: our OSM platform from its inner edge to its outer one where the
+  // survey ends it (the shelter's, N.outer); a Vienna-type stop's sidewalk, 2 m from its kerb; a stand-in strip's 1.5-4.1 m; else
+  // (the survey's platform, no OSM one) 1.5 m and the narrowest OSM width, 2.4 m
+  stop.band = stop.vienna ? [stop.kerb, stop.kerb + 2] : osm ? [osm.inner, N.outer != null ? N.outer / 100 : osm.outer]
+    : stop.standIn ? [1.5, 4.1] : [1.5, 3.9];
+  stop.walk = stopWalk(stop);
+}
+
+// How our passengers walk at a stop (#249; the maintainer, 2026-11-29: those getting off "should keep walking within the platform
+// or sidewalk area, cross the road only when getting off at vienna/street level type of stop"), m right of the track:
+// - lane: where those off walk along to the platform's end (src/passengerView.js): on the platform 1.4-2.2 m in from its inner
+//   edge and 0.55 m short of the outer one; at a Vienna-type stop on the sidewalk, 0.9 m past the kerb (across the car lane);
+// - wait: the deepest row of those waiting beside the doors (src/passengers/consist.js waitDepth): 0.35 m short of the outer edge
+//   and 0.45 m short of the lane, so that those off pass behind them; at a Vienna-type stop on the road by the tram, 0.5 m short
+//   of the kerb (the cars wait behind the tram).
+export function stopWalk(stop) {
+  const [inner, outer] = stop.band;
+  if (stop.vienna) return { lane: stop.kerb + 0.9, wait: stop.kerb - 0.5, vienna: true };
+  const lane = inner + Math.max(1.4, Math.min(2.2, outer - inner - 0.55));
+  return { lane, wait: Math.min(outer - 0.35, lane - 0.45), vienna: false };
+}
+
+// The people waiting at one of our stops, each where they stand: the first `count` of the stop's own stream (they stand where
+// they stood), 2-26 m behind the stop point, across its band (#249: 0.9 m in from a platform's inner edge, 0.4 m past a
+// Vienna-type stop's kerb, 1.6 m deep at most and 0.3 m short of the outer edge; it was 2.4-4 m right of the track at every
+// stop, on the road at a Vienna-type one). src/gameView.js draws them; src/game.js sends those boarding to the doors nearest
+// them. Each { along, lat (m, negative: right of the track), height (the box figure's scale), turn (0-1: which way they
+// face, src/gameView.js) }
+export function crowdPlaces(stop, count) {
+  const r = rng(stop.i * 977), [b0, b1] = stop.band || [1.5, 4.3];
+  const near = b0 + (stop.vienna ? 0.4 : 0.9), deep = Math.max(0.3, Math.min(1.6, b1 - 0.3 - near)), out = [];
+  for (let k = 0; k < count; k++) out.push({ along: stop.target - 2 - r() * 24, lat: -near - r() * deep, height: 0.85 + r() * 0.3, turn: r() });
+  return out;
 }
