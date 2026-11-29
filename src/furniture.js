@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// IPR's street furniture on the feature layer's records (#889): benches (src/benches.js), waste baskets, bicycle stands
-// and bollards (assets/furniture/ipr-street.glb, packed by tools/pack_street_furniture.py; ASSETS.md for the credits).
+// IPR's street furniture on the feature layer's records (#889): benches (src/benches.js), waste baskets, bicycle stands,
+// bollards and railing modules (assets/furniture/ipr-street.glb, packed by tools/pack_street_furniture.py; ASSETS.md for the credits).
 // Each kind at its middle detail level, one instanced mesh per material for the whole line, drawn near the camera by
 // src/nearbatch.js's rule for upright things (a thing goes when it would stand under 1.5 px tall, nothing past the
 // fog). A model's length is on X, its front +Z (the bench's sitter, the bin's opening), Y = 0 the paving: turned by the
@@ -18,6 +18,8 @@ const KINDS = {
   waste_basket: { scene: () => 'bin-large', size: 1.0 }, // (the sloped UK.2, #252; which bin stands where no source says)
   bicycle_parking: { scene: (o) => (!o.variant || o.variant === 'stands' ? 'cycle-stand' : null), size: 0.9 },
   bollard: { scene: () => 'bollard', size: 1.1 },
+  // (the survey's railings along platforms and islands, as IPR's modules: the record's variant, tools/features.py)
+  railing: { scene: (o) => o.variant || 'railing-bars', size: 1.1 },
 };
 
 // The pack's scenes by name (`<kind>--<level>`), loaded once.

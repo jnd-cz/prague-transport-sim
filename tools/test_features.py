@@ -121,6 +121,25 @@ class Holes(unittest.TestCase):
         self.assertEqual(([o["x"] for o in recs], passed), ([87.0], 2))  # (an OSM shelter by it is enough)
 
 
+class Railings(unittest.TestCase):
+    PLATFORM = {"c": "platform", "l": 0, "r": [[0, 1.5, 200], [30, 1.5, 200], [30, 4.5, 200], [0, 4.5, 200]]}
+
+    def test_modules_along_a_platforms_railing(self):
+        # (along the platform's back edge 5.3 m long, then a corner and 2.4 m on; a railing far from any platform)
+        lines = [(7, [(2, 4.6, 200), (5, 4.6, 200), (7.3, 4.6, 200), (7.3, 7.0, 200)]), (8, [(2, 40, 200), (12, 40, 200)])]
+        recs = F.railing_modules(lines, [self.PLATFORM], [[[0, 0], [10, 0], [20, 0], [30, 0]]])  # (the track's points: its nearest faces)
+        self.assertEqual([(o["id"], o["variant"]) for o in recs],
+                         [("railing:zps:7:0", "railing-bars"), ("railing:zps:7:1", "railing-bars"), ("railing:zps:7:2", "railing-bars-short"),
+                          ("railing:zps:7:3", "railing-bars")])  # (2 + 2 + 1 m along the edge, 2 m after the corner, 0.4 m left)
+        first = recs[0]
+        self.assertEqual((first["x"], first["y"], first["heading"], first["headingFrom"], first["source"]), (3.0, 4.6, 180.0, "track", "zps"))
+        self.assertEqual(recs[3]["heading"], 90.0)  # (the piece after the corner: its front to the east, where the track lies nearer)
+
+    def test_runs_break_at_corners_only(self):
+        self.assertEqual(len(F._runs([(0, 0), (1, 0.05), (2, 0.1), (3, 0.1)])), 1)
+        self.assertEqual(len(F._runs([(0, 0), (2, 0), (2, 2)])), 2)
+
+
 class Build(unittest.TestCase):
     def test_the_layer_is_built_after_the_survey_and_its_sources_are_the_chains(self):
         for line in ("9", "17", "22", "23", "37"):

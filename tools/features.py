@@ -14,7 +14,8 @@ The file holds the records in groups, one per kind, source and mount, column by 
 back): a line has some 20,000 of them. Sources, in the furniture chain's order (tools/sources.py): the maintainer's
 facts (data/truth.json `features`: a record moved, turned, dropped or given its model by its id, or an object the
 sources lack), the archive survey's points (raw/dtmpoints, fetched by tools/dtm_points.py), the surveyed shelter
-footprints (data/lineN.dtm.json, tools/zps_shelters.py) and OSM's nodes of the kinds the survey does not record
+footprints (data/lineN.dtm.json, tools/zps_shelters.py) and holes in its sidewalks, its railings along platforms and
+islands (raw/dtm's KR packages, as IPR's railing modules) and OSM's nodes of the kinds the survey does not record
 (benches, waste baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract). The
 design: docs/decisions/2026-11-28-feature-layer.md.
 """
@@ -388,6 +389,110 @@ def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
     return shelters(out, [pts]) if pts else shelters(out, []), skipped
 
 
+# The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a platform or an island of its own (within RAIL_ALONG m of
+# one): IPR's railing modules, the straight two-bar Z.5 (2 m) along each straight piece and the Z.1 (1 m) where at least
+# RAIL_SHORT m is left. Measured on lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track,
+# 449 and 1,079 m of them along a platform or island; OSM has 2.5 and 3.3 km of railing-like barriers there (#889,
+# 2026-11-29). Modules on the five lines (with the platforms' and islands' railings further than 15 m from a track):
+# 551, 420, 651, 211, 135. The rest (an embankment's, a stair's, a bridge's) is of other makes: not drawn yet.
+RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 0.5
+RAIL_MODELS = ('railing-bars', 'railing-bars-short')  # (Z.5, Z.1: the default where nothing names the make)
+
+
+RAIL_TURN = 15.0  # degrees: a railing's line turning more at a vertex starts a new run of modules there
+
+
+def _runs(pts):
+    """The pieces of a polyline between its vertices where it turns more than RAIL_TURN."""
+    out, cur = [], [pts[0]]
+    for i in range(1, len(pts)):
+        cur.append(pts[i])
+        if i < len(pts) - 1:
+            a, b, c = pts[i - 1], pts[i], pts[i + 1]
+            h1, h2 = math.atan2(b[1] - a[1], b[0] - a[0]), math.atan2(c[1] - b[1], c[0] - b[0])
+            if abs((math.degrees(h2 - h1) + 180) % 360 - 180) > RAIL_TURN:
+                out.append(cur)
+                cur = [pts[i]]
+    out.append(cur)
+    return [r for r in out if len(r) > 1]
+
+
+def _along(run, cum, d):
+    """The point d m along a run (cum: its vertices' distances)."""
+    for i in range(1, len(run)):
+        if cum[i] >= d or i == len(run) - 1:
+            t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) or 1.0)
+            return run[i - 1][0] + (run[i][0] - run[i - 1][0]) * t, run[i - 1][1] + (run[i][1] - run[i - 1][1]) * t
+    return run[-1]
+
+
+def railing_modules(lines, areas, tracks):
+    """The railing records: `lines` the survey's railings ([(ID, [(x, y, z) ...])], the city frame), `areas` dtm.json's,
+    `tracks` polylines; a module's front faces the nearest track."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.strtree import STRtree
+    polys = [Polygon([(p[0], p[1]) for p in a['r']]) for a in areas if a['c'] in ('platform', 'island') and len(a['r']) > 2]
+    polys = [g if g.is_valid else g.buffer(0) for g in polys]
+    if not polys:
+        return []
+    tree = STRtree(polys)
+    pts = [p for t in tracks for p in t]
+    out = []
+    for fid, loc in lines:
+        ls = LineString([(p[0], p[1]) for p in loc])
+        if not any(polys[i].distance(ls) < RAIL_ALONG for i in tree.query(ls.buffer(RAIL_ALONG))):
+            continue
+        k = 0
+        for run in _runs([(p[0], p[1]) for p in loc]):
+            cum = [0.0]
+            for u, v in zip(run, run[1:]):
+                cum.append(cum[-1] + math.dist(u, v))
+            L, at, mods = cum[-1], 0.0, []
+            while L - at >= RAIL_LONG:
+                mods.append((at, at + RAIL_LONG, RAIL_MODELS[0]))
+                at += RAIL_LONG
+            if L - at >= RAIL_SHORT:
+                mods.append((at, at + min(L - at, 1.0), RAIL_MODELS[1]))
+            for d0, d1, model in mods:
+                (x0, y0), (x1, y1) = _along(run, cum, d0), _along(run, cum, d1)
+                x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+                nx, ny = -(y1 - y0) / ln, (x1 - x0) / ln
+                if pts:
+                    px, py = min(pts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)[:2]
+                    if (px - x) * nx + (py - y) * ny < 0:
+                        nx, ny = -nx, -ny
+                out.append({'id': f'railing:zps:{fid}:{k}', 'kind': 'railing', 'x': round(x, 2), 'y': round(y, 2),
+                            'heading': round(math.degrees(math.atan2(nx, ny)) % 360, 1), 'headingFrom': 'track',
+                            'mount': 'ground', 'source': 'zps', 'variant': model})
+                k += 1
+    return out
+
+
+def survey_railings(line_id, root, line):
+    """The survey's railings (ZPS KR `Zábradlí`) within 40 m cells around the line's tracks: [(ID, [(x, y, z) ...])]."""
+    import gpkg
+    from dtm_packages import DTM, HOLD, select_packages
+    from geo import Frame
+    if line_id not in DTM or line_id in HOLD:
+        return []
+    F = Frame()
+    cells = {(int(p[0] // 40) + dx, int(p[1] // 40) + dy) for t in line['tracks'] for p in t['p'] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    keep, out, seen = gpkg.near(cells, 40, (F.E0, F.N0)), [], set()
+    for package in select_packages(root, districts=DTM[line_id]):
+        for t in gpkg.layers(package.kr):
+            if not t.endswith('_Zábradlí'):
+                continue
+            for f in gpkg.features(package.kr, t, keep=keep):
+                g = f['geom']
+                if not g or f.get('ID') in seen:  # (a line on a district border is in both districts' packages)
+                    continue
+                seen.add(f.get('ID'))
+                for n, pts in enumerate([g[1]] if g[0] == 'LineString' else [p[1] for p in g[1]]):
+                    out.append((f.get('ID') if n == 0 else f"{f.get('ID')}.{n}", [(x - F.E0, y - F.N0, z) for x, y, *z in pts]))
+    return out
+
+
 def pack(recs):
     """The records as groups (kind, source, mount), each column by column, sorted: the file's `groups`."""
     groups = {}
@@ -424,11 +529,11 @@ def records(groups):
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ())):
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ()), railings=()):
     """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
     raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
     inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
-    each) that confirm a shelter's hole in the survey's sidewalks."""
+    each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings)."""
     pts, dropped = merge(survey_points(raw, to_xy))
     along_streets(pts, line['roads'])
     paths = [line['path'], line.get('pathBack') or []]
@@ -437,6 +542,7 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
     have = {o['id'] for o in shel}
     shel += [o for o in holes if o['id'] not in have]
+    shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])])
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
     recs, states = apply_facts(pts + shel + street, facts, near_paths(paths))
     ids = [o['id'] for o in recs]
@@ -492,7 +598,8 @@ def main(argv=None):
     boxes = [frame.bbox(pts, 60) for pts in path_boxes(line['path'])]
     inside = lambda lat, lon: any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)  # noqa: E731
     osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
-    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame))
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
+                                       survey_railings(a.line, a.root, line) if dtm else ())
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))
