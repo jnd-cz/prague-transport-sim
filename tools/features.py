@@ -69,7 +69,9 @@ def osm_kind(t):
     return None
 
 
-FACING = {'bench', 'waste_basket', 'post_box'}  # (kinds whose front faces the nearest way when OSM gives no direction)
+# (kinds whose front faces the nearest way when OSM gives no direction; a bicycle parking's stands stand at right angles
+# to it, src/furniture.js)
+FACING = {'bench', 'waste_basket', 'post_box', 'bicycle_parking'}
 REACH = 15.0  # m: a way further than this turns nothing
 POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split()
 
