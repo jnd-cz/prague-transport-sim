@@ -14,6 +14,9 @@
 // ones chosen then alight, one still on the way from where they get to).
 // #249 (2026-11-26): outside (the boarders abandon would take, left where they are: those the doors close on wait at them).
 // #249 (2026-11-26, Dveře I): redirect (boarders and alighters not yet through their door sent to the one door open).
+// #249 (2026-11-29): aside (those waiting stand beside their door, in rows along the platform no deeper than waitDepth, and step
+// in front of it only once their turn comes; one coming from where they stood waits on their side of it, walking there and on
+// to the door's front at the option's approach; the lab's queue out in front of the door without it).
 import {createPassengerCore,doorIsOpen} from './passenger-core.js';
 import {createExitFlow} from './exit-flow.js';
 import {planExitDoors} from './exit-routing.js';
@@ -23,7 +26,7 @@ import {createCabinNavigator} from './cabin-navigation.js';
 const lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=Math.PI*2;
 const angle=(a,b,t)=>a+(((b-a+Math.PI)%tau+tau)%tau-Math.PI)*t;
 // Authored door channels and routes. This is deliberately not a crowd/navmesh solver.
-export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPolicy='balanced',avoidWaiting=false,exitPace=undefined,prepareStops=true,keepEvents=true,onEvent=null,overflow=null,navigator:sharedNavigator=null}={}){
+export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPolicy='balanced',avoidWaiting=false,exitPace=undefined,prepareStops=true,keepEvents=true,onEvent=null,overflow=null,navigator:sharedNavigator=null,aside=null}={}){
  const core=createPassengerCore({vehicleId,seats:layout.seats,doors:layout.doors??[layout.door],standing:layout.standing.places??[],capacity:layout.capacity}),{ledger,standingLedger,actors}=core,events=[];const record=(type,a)=>{if(keepEvents)events.push({type,time,passengerId:a.id,doorId:a.doorId,channel:a.channel});onEvent?.(type,a);};
  for(const p of layout.standing.places??[]){const e=p.footprintHalfExtents??{x:.32,z:.22},points=p.footprintPolygon?transformFootprint(p.footprintPolygon,p.x,p.z,p.heading):[[-e.x,-e.z],[e.x,-e.z],[e.x,e.z],[-e.x,e.z]].map(([x,z])=>[p.x+x,p.z+z]);for(const [x,z]of points)if(excludedFromPassengers(layout,x,z))throw new Error(`Standing place in excluded cab: ${p.id}`);}
  const doors=layout.doors??[layout.door],channels=doors.flatMap(door=>[-.34,.34].map((offset,lane)=>({id:`${door.id}:${lane}`,door,lane,x:door.x+offset,queue:[],entry:null,next:0,alighted:0})));
@@ -32,6 +35,22 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  const entryGap=.72,entryActors=c=>[...actors.values()].filter(a=>a.channel===c.id&&!a.exiting&&a.actions&&a.z>.1&&Math.abs(a.x-c.x)<.20);
  const leaderOf=(a,c)=>entryActors(c).filter(b=>b.id!==a.id&&b.z<a.z-1e-6).sort((a,b)=>b.z-a.z)[0];
  const innerX=c=>c.door.id==='Front'?Math.min(c.x,5.10):c.x;
+ // (#249, the maintainer, 2026-11-29: "the people wanting to board come to the doors as soon as the tram stops and stand aside
+ // the door, making room for passengers getting off first") a stream's waiting places, on its side of the door (lane 0 towards
+ // -x, lane 1 towards +x): aside.rows from the platform's edge out (those no deeper than waitDepth; the first always), in each
+ // aside.first, + aside.step ... m from the door's middle (the second row half a step on), the nearest first, a row before the
+ // next; a side's places reach halfway to the car's next door that way (a quarter metre short), else aside.cap, and past it only
+ // when those are taken. The queue's i-th waits at the i-th place: as one goes in, the others move up a place
+ let depth=Infinity;const asideCache=new Map();
+ const sideRoom=(door,sign)=>{const next=doors.filter(d=>d!==door&&Math.sign(d.x-door.x)===sign).map(d=>Math.abs(d.x-door.x)).sort((a,b)=>a-b)[0];return next?next/2-.25:aside.cap;};
+ function asidePlaces(c){const key=`${c.id}@${depth}`;let list=asideCache.get(key);if(list)return list;
+  const sign=c.lane===0?-1:1,room=sideRoom(c.door,sign),rows=aside.rows.filter((z,r)=>r===0||z<=depth+1e-6),cand=[];
+  rows.forEach((z,r)=>{for(let j=0;j<8;j++){const dx=aside.first+(j+(r%2)/2)*aside.step,beyond=dx>room+1e-6;cand.push({x:c.door.x+sign*dx,z,cost:beyond?100+j*rows.length+r:r*10+j});}});
+  list=cand.sort((a,b)=>a.cost-b.cost);asideCache.set(key,list);return list;}
+ const asideAt=(c,i)=>{const l=asidePlaces(c);return l[Math.min(i,l.length-1)];};
+ // (one coming from x along the car: the stream of the door's side they come from, the other if it is longer by two; they wait on
+ // that side and do not cross the doorway)
+ const sideChannel=(doorId,x)=>{const [a,b]=channels.filter(c=>c.door.id===doorId),n=c=>c.queue.length+entryActors(c).length,near=x<a.door.x?a:b,far=near===a?b:a;return n(near)>n(far)+1?far:near;};
  let exitPlan=null,waitForEntries=false;let time=0,exited=0,boarded=0,lastBoardDoorAt=null,lastExitDoorAt=null,lastExitRouteAt=null,message='Queue passengers at all three doors.',cursor=0;
  const occupied=a=>a.stage==='seated'||a.stage==='standing';
  const place=a=>a.seatId?bySeat.get(a.seatId):byStand.get(a.standingId);
@@ -70,8 +89,9 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  }
  function enqueue(count=1,seatId=null,doorId=null,{waitForPlace=false,extra=null}={}){if(seatId&&!bySeat.has(seatId))throw new Error('Unknown seat');if(doorId&&!doors.some(d=>d.id===doorId))throw new Error('Unknown door');let added=0;
   for(let i=0;i<count;i++){
-   const c=chooseChannel(seatId,doorId),{id,index}=core.nextIdentity();
-   const a={id,seatId:null,standingId:null,requestedSeat:seatId,channel:c.id,doorId:c.door.id,boardedDoorId:c.door.id,index,x:c.x,y:c.door.platformY,z:2.45+c.queue.length*.8,heading:Math.PI/2,distanceMetres:0,speedMps:0,motion:'Idle',animationPhase:0,legPose:null,poseBlend:null,stage:'queue',...(typeof extra==='function'?extra(i):extra)};
+   const from=aside&&doorId&&extra&&typeof extra!=='function'&&extra.x!=null?extra.x:null;
+   const c=from!=null?sideChannel(doorId,from):chooseChannel(seatId,doorId),{id,index}=core.nextIdentity(),at=aside?asideAt(c,c.queue.length):{x:c.x,z:2.45+c.queue.length*.8};
+   const a={id,seatId:null,standingId:null,requestedSeat:seatId,channel:c.id,doorId:c.door.id,boardedDoorId:c.door.id,index,x:at.x,y:c.door.platformY,z:at.z,heading:Math.PI/2,distanceMetres:0,speedMps:0,motion:'Idle',animationPhase:0,legPose:null,poseBlend:null,stage:'queue',...(typeof extra==='function'?extra(i):extra)};
    if(!waitForPlace&&!reservePlace(a,c))break;
    actors.set(id,a);c.queue.push(a);cursor=(queueOrder.indexOf(c)+1)%channels.length;added++;
   }message=added?`${added} passengers queued; seats first, then available standing destinations.`:seatId?'Selected seat is unavailable.':'All destinations in this arrangement are assigned. Queue a timed exchange to wait for places to be released.';return added;
@@ -96,9 +116,9 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  const walk=(x,y,z)=>({type:'walk',x,y,z});
  function planBoard(a,c){
   // (#249: a counted passenger climbs the steps like the others and joins the count at their head)
-  if(a.counted){a.actions=[walk(c.x,c.door.platformY,2.45),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
+  if(a.counted){a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
   const p=place(a),approach=a.seatId?{x:p.anchor.x+p.forward.x*.23,z:Math.sign(p.anchor.z)*.45}:{x:p.x,z:p.z};
-  a.actions=[walk(c.x,c.door.platformY,2.45),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
+  a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
  }
  function advance(a){a.actionIndex++;a.actionTime=0;a.actionStart=null;}
  function entrySample(c,t){
@@ -133,7 +153,8 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
    if(!a.seatId&&!a.standingId&&!a.counted&&overflow?.(a))a.counted=true;
    const doorway=a.doorBufferId&&doorwayMovementNearby(a);if((a.seatId||a.standingId||a.counted)&&!doorway){c.queue.shift();c.next=time+.9;planBoard(a,c);}
   }}
-  for(const c of channels)c.queue.forEach((a,i)=>{const activeBack=entryActors(c).sort((a,b)=>b.z-a.z)[0],preceding=i?c.queue[i-1]:activeBack,targetZ=Math.max(2.45+i*.8,preceding?preceding.z+.8:0),targetX=c.x,dx=targetX-a.x,dz=targetZ-a.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*.85);if(d>.001){a.x+=dx/d*move;a.z+=dz/d*move;a.heading=angle(a.heading,Math.atan2(-dz,dx),Math.min(1,dt*8));}a.distanceMetres+=move;a.speedMps=dt?move/dt:0;a.motion=move>.00001?'Walk':'Idle';});
+  // (#249 aside: to the i-th place beside the door; there, turned towards the door)
+  for(const c of channels)c.queue.forEach((a,i)=>{const at=aside?asideAt(c,i):null,activeBack=at?null:entryActors(c).sort((a,b)=>b.z-a.z)[0],preceding=at?null:i?c.queue[i-1]:activeBack,targetZ=at?at.z:Math.max(2.45+i*.8,preceding?preceding.z+.8:0),targetX=at?at.x:c.x,dx=targetX-a.x,dz=targetZ-a.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*(at&&d>.7?aside.approach:.85));if(d>.001){a.x+=dx/d*move;a.z+=dz/d*move;a.heading=angle(a.heading,Math.atan2(-dz,dx),Math.min(1,dt*8));}else if(at)a.heading=angle(a.heading,Math.atan2(a.z-1.45,c.x-a.x),Math.min(1,dt*3));a.distanceMetres+=move;a.speedMps=dt?move/dt:0;a.motion=move>.00001?'Walk':'Idle';});
   const moving=[...actors.values()].sort((a,b)=>Number(!!b.exiting)-Number(!!a.exiting)||(a.exiting?Math.abs(a.x-(channels.find(c=>c.id===a.channel)?.x??0))-Math.abs(b.x-(channels.find(c=>c.id===b.channel)?.x??0)):a.index-b.index));
   for(const a of moving){
    const action=a.actions?.[a.actionIndex];if(!action)continue;const c=channels.find(c=>c.id===a.channel),open=doorIsOpen(doorsOpen,c.door.id);
@@ -229,7 +250,7 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
   return n+out.length;}
  // (#249: nothing moving, queued or planned: a step only counts the time)
  const idle=()=>!exitFlow.preparing&&channels.every(c=>!c.queue.length)&&![...actors.values()].some(a=>a.actions||a.exiting||a.yielding||a.stage==='exit queue'||a.readyAt!=null);
- return {setExitPolicy(value){if(!['balanced','boarding'].includes(value))throw new Error('Unknown exit policy');exitPolicy=value;},layout,ledger,standingLedger,actors,channels,events,enqueue,preload,alight,seatAboard,reseat,ready,abandon,outside,redirect,doorDistance,quietDoor,get time(){return time;},get active(){return [...actors.values()].find(a=>a.actions||a.exiting||a.yielding)||null;},get message(){return message;},
+ return {setExitPolicy(value){if(!['balanced','boarding'].includes(value))throw new Error('Unknown exit policy');exitPolicy=value;},layout,ledger,standingLedger,actors,channels,events,enqueue,preload,alight,seatAboard,reseat,ready,abandon,outside,redirect,doorDistance,quietDoor,waitDepth(z){if(z!==depth){depth=z;asideCache.clear();}},get time(){return time;},get active(){return [...actors.values()].find(a=>a.actions||a.exiting||a.yielding)||null;},get message(){return message;},
  update(dt,{doorsOpen=true}={}){if(!Number.isFinite(dt)||dt<0)throw new Error('Non-negative finite dt required');if(dt===0){tick(0,doorsOpen);return;}if(!prepareStops&&idle()){time+=dt;return;}for(let left=dt;left>1e-8;left-=.025)tick(Math.min(left,.025),doorsOpen);},
  snapshot(){const active=[...actors.values()].filter(a=>a.actions||a.exiting||a.yielding),st=standingLedger.snapshot();return {waitingAvoidance:exitFlow.diagnostics,planningExits:exitFlow.preparing,scheduledExits:exitFlow.pending.length,exitPolicy,exitPlan,vehicleId,simulationTime:time,boarded,lastBoardDoorAt,lastExitDoorAt,lastExitRouteAt,...ledger.snapshot(),standing:st.seated,standingReserved:st.reserved,studyStandingPlaces:st.mappedSeats,queued:channels.reduce((n,c)=>n+c.queue.length,0),waitingForPlace:[...actors.values()].filter(a=>a.stage==='queue'&&!a.seatId&&!a.standingId).length,exited,active:active[0]?{id:active[0].id,stage:active[0].stage,seatId:active[0].seatId}:null,moving:active.length,doorStreams:channels.map(c=>({id:c.id,queued:c.queue.length,alighted:c.alighted,entry:c.entry??entryActors(c)[0]?.id??null,climbing:entryActors(c).filter(a=>a.legPose).length,descending:[...actors.values()].filter(a=>a.channel===c.id&&a.exiting&&a.legPose).length,direction:[...actors.values()].some(a=>a.doorId===c.door.id&&(a.stage==='exit queue'||a.exiting&&a.egressClearAt==null))?'out':'in'})),message};}};
 }

@@ -16,7 +16,7 @@ import { tramClearance } from './tram.js';
 import { FROG } from './speedRules.js';
 import { buildPlatforms, buildStop, place } from './platforms.js';
 import { leafTexture } from './weather.js';
-import { rng } from './random.js';
+import { CROWD_MAX, crowdPlaces } from './platformRules.js';
 
 // the signs that release a limit (an end, a Rychlostník): moved past a platform, not before it (_mount)
 const RELEASE = new Set(['end', 'higher', 'climbEnd', 'descentEnd', 'zoneEnd']);
@@ -330,7 +330,7 @@ export class GameView {
     for (const stop of [prev, st]) {
       if (!shown(stop)) continue;
       const used = stop === st ? usedS : usedP;
-      const count = Math.min(stop === st ? this._crowdCount(st) : stop.ambient, 55);
+      const count = Math.min(stop === st ? this._crowdCount(st) : stop.ambient, CROWD_MAX);
       this._stand(stop, count, (k, p, q, sc) => {
         if (n >= 120) return;
         this.crowd.setMatrixAt(n++, used?.has(k) ? none : m.compose(p, q, sc));
@@ -349,15 +349,16 @@ export class GameView {
   _stand(stop, count, fn) {
     const g = this.game, q = (this._cq ||= new THREE.Quaternion()), sc = (this._cs ||= new THREE.Vector3());
     const p = (this._cp ||= new THREE.Vector3()), up = (this._cu ||= new THREE.Vector3(0, 1, 0));
-    const r = rng(stop.i * 977);
+    // (where each stands: src/platformRules.js crowdPlaces, #249)
+    const places = crowdPlaces(stop, count);
     for (let k = 0; k < count; k++) {
-      const along = stop.target - 2 - r() * 24, lat = -2.4 - r() * 1.6;
+      const { along, lat, height, turn: v } = places[k];
       const o = g.route.offset(along, lat);
       p.set(o.x, g.profile.height(along) + 0.18, -o.y);
-      sc.set(1, 0.85 + r() * 0.3, 1);
-      // facing the track (within ±40°), 3 in 10 towards where the tram comes from (±25°); one draw of r()
-      // as before, so everyone stands where they stood (#251)
-      const h = g.route.heading(along), v = r();
+      sc.set(1, height, 1);
+      // facing the track (within ±40°), 3 in 10 towards where the tram comes from (±25°); one draw as before, so everyone
+      // stands where they stood (#251)
+      const h = g.route.heading(along);
       const yaw = v < 0.3 ? Math.atan2(-h.hx, h.hy) + (v / 0.3 - 0.5) * 0.9 : Math.atan2(-h.hy, -h.hx) + ((v - 0.3) / 0.7 - 0.5) * 1.4;
       q.setFromAxisAngle(up, yaw); // (the same quaternion as an Euler of yaw alone)
       fn(k, p, q, sc);
@@ -367,10 +368,10 @@ export class GameView {
   // the places of our stop's crowd (#249: a boarder walks from one to the doors, src/passengerView.js): [{ x, y, z, n,
   // shirt }], n and the shirt as src/people.js gives that person (by the place; the crowd's colour of its instance)
   crowdSpots(st) {
-    const count = Math.min(this._crowdCount(st), 55);
+    const count = Math.min(this._crowdCount(st), CROWD_MAX);
     if (this._spots?.stop === st && this._spots.list.length === count) return this._spots.list;
     const g = this.game, prev = g.stops[g.nextStop - 1];
-    const before = prev && st === g.stops[g.nextStop] && Math.abs(prev.target - g.tram.s) <= 450 ? Math.min(prev.ambient, 55) : 0;
+    const before = prev && st === g.stops[g.nextStop] && Math.abs(prev.target - g.tram.s) <= 450 ? Math.min(prev.ambient, CROWD_MAX) : 0;
     const c = new THREE.Color(), list = [];
     this._stand(st, count, (k, p) => {
       const gx = Math.round(p.x * 10), gz = Math.round(p.z * 10);

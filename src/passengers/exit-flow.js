@@ -4,6 +4,7 @@
 // #249: changed: the alighting pace an option (PACE, the lab's values by default: the lab's times hold).
 // #249 step 2: changed: an alighter already on the steps when the door closes finishes the way out (the lab froze them there).
 // #249 (2026-11-26, Dveře I): changed: drop (exits not yet set off taken from their door's plans, for another door).
+// #249 (2026-11-29): changed: the pace's out (straight out of the door; the lab's sidestep and 5.8 m without it).
 import {createCabinNavigator,pointPolygonDistance} from './cabin-navigation.js';
 // Cooperative time/space reservations for the stationary cabin's authored exit routes.
 // No scene objects. Optional root-core/waiting-outline guard is a bounded experiment.
@@ -17,7 +18,10 @@ export const PACE={walk:.95,foot:.64,gap:.64,stairGap:.74,laneSteps:30};
 // 2 cm) out of the doors in 34.1 s, in through them in 39.7 s (the lab's pace: out in 53.2 s; 0.58 m between centres: 36.1 s,
 // and two looser packings out as slowly as in). Measured slower or barely faster, left out: letting a door's two streams take
 // unequal counts, and the inner alighters setting off before the doorway group has left its places.
-export const GAME_PACE={walk:1.2,foot:.44,gap:.52,stairGap:.64,laneSteps:20};
+// (#249, 2026-11-29) out: off the steps straight out of the door (z, m from the car's middle): to the egress, where the boarders
+// may start (1.0 m from the steps' foot, as far as the lab's sidestep: as many 50 ms samples, its times kept), and on to end (two
+// steps from the platform's edge), where the core lets them go.
+export const GAME_PACE={walk:1.2,foot:.44,gap:.52,stairGap:.64,laneSteps:20,out:{egress:2.72,end:3.1}};
 const STEP=.05,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=Math.PI*2;
 const turn=(a,b,t)=>a+(((b-a+Math.PI)%tau+tau)%tau-Math.PI)*t;
 function stairSample(door,floorY,t,scale,startZ=.37,foot=.64){
@@ -42,7 +46,11 @@ export function traceExit(a,c,layout,route=null,pace=PACE){
  }
  const entryIndex=frames.length;let lastZ=p.z;const descent=5*pace.foot;for(let i=1;i<=Math.ceil(descent/STEP);i++){const sample=stairSample(c.door,layout.floorY,Math.min(descent,i*STEP),layout.fitProfile.scale.x,landingZ,pace.foot),distance=p.distance+Math.abs(sample.z-lastZ);append({...sample,x:c.x,heading:-Math.PI/2,distance,speed:Math.abs(sample.z-lastZ)/STEP,motion:'TramStepDown',poseBlend:null,phase:'stairs'});lastZ=sample.z;}
  p={...p,legPose:null,outside:true,y:c.door.platformY};frames[frames.length-1]=p;
- walk(c.x+(c.lane===0?-.95:.95),c.door.platformY,2.05,'egress');p={...p,egress:true};frames[frames.length-1]=p;walk(c.x+(c.lane===0?-.95:.95),c.door.platformY,5.8,'platform');
+ // (#249, 2026-11-29: the game's straight out of the door a couple of steps, pace.out, between those waiting beside it; on from
+ // there off the platform along it, src/passengerView.js. The lab's: 0.95 m aside, then 5.8 m out)
+ const out=pace.out;
+ if(out){walk(c.x,c.door.platformY,out.egress,'egress');p={...p,egress:true};frames[frames.length-1]=p;walk(c.x,c.door.platformY,out.end,'platform');}
+ else{walk(c.x+(c.lane===0?-.95:.95),c.door.platformY,2.05,'egress');p={...p,egress:true};frames[frames.length-1]=p;walk(c.x+(c.lane===0?-.95:.95),c.door.platformY,5.8,'platform');}
  for(const p of frames){const cx=Math.floor(p.x/.8),cz=Math.floor(p.z/.8);p.key=`${cx}:${cz}`;p.keys=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)p.keys.push(`${x}:${z}`);}
  return {frames,entryIndex,released:frames.findIndex(f=>f.released),outside:frames.findIndex(f=>f.outside),egress:frames.findIndex(f=>f.egress),channel:c};
 }

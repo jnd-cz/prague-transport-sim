@@ -1645,7 +1645,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   aboard from the head of the entry steps in to their foot out; the counts, the score and `st.waiting` / `st.alight` change
   there, and the autopilot closes the doors once the last one is across. How many alight is drawn as before (`alightFrac`);
   who alights is the nearest to a door by walking (the maintainer's rule), the counted ones (above the 105, up to the crush load of
-  160) first, from the doorways. The waiting queue at the doors of the car with the most room, two streams a door, those
+  160) first, from the doorways. Those waiting go to a door near where they stand and wait beside it (below, *Beside the
+  doors*; before 2026-11-29 the queue formed in front of the doors of the car with the most room), two streams a door, those
   alighting first at each door. About one boarder in five wishes to stand though seats are free (`STAND_SHARE`, from the
   passengers' own seeded stream: the rules' and the traffic's draws are as they were); a seat freed by a door whose exchange is
   over goes to the nearest standing passenger who wants to sit, at 0.8 m/s round the others, also while driving. Doors closed
@@ -1664,7 +1665,7 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   those alighting stood up when the doors opened: on line 17 (seed 1) a door's last alighter was out 5.7 s after the doors
   opened (median 5.7), and its boarders went up from 5.3 s; a door where nobody alighted boarded at once, so in 48 of 133
   boardings the car's other doors still had alighters walking to them (a door's own boarders never began before its
-  alighters were out). Now, 120 m before a stop the tram drives towards (`READY_DIST`, moving), the alighters are chosen as
+  alighters were out). Now, 100 m (120 m until 2026-11-29, below) before a stop the tram drives towards (`READY_DIST`, moving), the alighters are chosen as
   arrival would choose them (`consist.ready`; the same ones alight there) and go to free doorway places of the doors they will
   leave by, one a door every 0.8 s at 0.8 m/s, round the others; from a seat they stand up first. A doorway place is its
   door's, so they go out through it and first; boarders at that door wait for them. Those with no free doorway place or no way
@@ -1683,6 +1684,37 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   call comes 140 m before it (`_runController`), so at a stop before a junction it comes on arrival and the cross street's
   8 s and change-over can outlast a shorter exchange (held at signals: line 9 seed 1 178 → 233 s, seed 2 126 → 180 s, line 17
   seed 4 31 → 72 s; so more brake applies and pedal changes). Ready turned off, the branch repeats main's run exactly.
+  100 m since 2026-11-29 (the maintainer: "to go to the doors at 100 meters before the stop"): with the autopilot on every
+  stop of lines 17 and 22 (seed 1, 70 readied) the tram stood 9.2 s after it at the soonest (medians 18.9 and 18.2 s), getting
+  ready took 10.1 s at most (medians 5.3 and 5.7 s), everyone at least 7.2 s before the tram stood; nobody still on the way.
+- **Beside the doors, out straight, along the platform** (#249; the maintainer, 2026-11-29: those getting off went too far,
+  "often going to the road", and came back; "they should keep walking within the platform or sidewalk area, cross the road
+  only when getting off at vienna/street level type of stop"; those boarding "come to the doors as soon as the tram stops and
+  stand aside the door, making room for passengers getting off first"; those getting off "go straight out for couple steps").
+  A stop's band (`stop.band`, `src/platformRules.js` stopOf, m right of the track): our OSM platform from its inner edge to the
+  survey's outer one, a Vienna-type stop's sidewalk 2 m from its kerb, a stand-in's 1.5-4.1 m, else 1.5-3.9 m (the survey's
+  platform; OSM's narrowest width); `stopWalk` gives the lane those off walk along (on the platform 1.4-2.2 m in from its inner
+  edge and 0.55 m short of the outer; 0.9 m past a Vienna-type kerb) and the deepest row of those waiting (0.35 m short of the
+  outer edge and 0.45 m short of the lane; on a Vienna-type stop's road 0.5 m short of the kerb). The stop's crowd stands in
+  the band (`crowdPlaces`, the same draws: it stood 2.4-4 m off the track at every stop, on the road at a Vienna-type one and
+  past a narrow platform's edge). When the tram stands, each of them boarding goes to the door nearest where they stand, or the
+  next where its queue is longer (`_boardCrowd`, `DOOR_PICK`: 1/1.3 s a metre against 1.5 s a person bound for it before them;
+  before, the car with the most room, and the figure ran up to 19 m from its place to a door it did not choose and jumped onto
+  the steps), from that place at 1.3 m/s, to their side of it (`sideChannel`), and waits beside it (`ASIDE`): rows 0.57, 1.17
+  and 1.77 m from the platform's edge as deep as the band allows, from 0.95 m beside the door's middle every 0.6 m, at most
+  halfway to the car's next door, facing the door; in turn each steps in front of their stream, 2.0 m out, and up. Those off go
+  straight out of the door (`GAME_PACE.out`: to 2.72 m from the car's middle, the egress the boarders wait for, as many planner
+  steps as the lab's sidestep, then 3.1 m), then along the lane to the platform's nearer end, gone there; at a Vienna-type stop
+  across the car lane and along the sidewalk 2 m past it. Measured with the autopilot (seed 7, 31 stops of lines 9, 17, 22, 23
+  and 37 sampled every 0.2 s), main → branch: boarders standing within 0.75 m of a door's middle 11-531 samples a stop → 0;
+  the alighters' farthest point up to 2.3 m past the platform's outer edge → at least 0.39 m inside it, all of them walking back
+  over 0.5 m → none; at Vienna-type stops (Orionka, Vinohradská vodárna) they end on the sidewalk (5.6 and 4.8 m off the track)
+  where none reached it before; a boarder's jump onto the steps up to 19 m → 0.16 m; the exchange (arrival to the last one
+  across) 0.6 s longer on average (-4.2 to +4.3 s): longer where a boarder walks from their place (one waiting at Chmelnice:
+  3.3 → 7.6 s), shorter where one now goes to a door with nobody getting off (Ohrada, Palmovka 8.7-8.8 → 4.6 s). They walk to
+  the door's front at 1.3 m/s, as to their place (the lab's boarders walk to the steps at 0.95 m/s): the every-line compare
+  found an exchange of 47.6 s at Černý kůň (line 17 seed 2), where our tram stood 34.6 m short of the sign behind another
+  and the 23 waiting by the sign walked 8-32 m back to it; 38.3 s at 1.3 m/s (on main 13 s: their figures jumped there).
 - **The first stop and those waiting for other lines** (#249, maintainer). A run from the line's first stop, its
   terminus, starts empty and nobody alights there; from any other stop it starts with 10-35
   aboard by the time of day, as before. Where the run continues as its next line (line 9 as 10 at Nákladové nádraží
@@ -1702,7 +1734,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   on lines 9, 17, 22 and 37, 24-60 on 23), as a Poisson stream from a seeded stream of their own (`comeRand`, seed ^ 0x249c),
   so the passengers', the rules' and the traffic's draws stay. Each walks in at 1.2-1.5 m/s from the platform's back or front
   end (`platformEnds`: the OSM platform, else the crowd's 26 m behind the stop point to 2 m past it) to the door nearest that
-  end, along the edge (1.9-2.3 m right of the track; the crowd stands 2.4-4 m off it). At an open door they join its queue.
+  end, along the edge (1.9-2.3 m right of the track; at a Vienna-type stop along its sidewalk, 0.6-1.0 m past the kerb; the
+  crowd stands in the stop's band, above, *Beside the doors*). At an open door they join its queue.
   One who sees that a walk would not reach the door 2 s before the departure time (the tram past it: now) but a run at 3.4-4
   m/s would by 8 s after it runs (the maintainer: runners are those who see the tram and have time to catch it, not ones
   appearing out of nowhere); the late runners drawn per stop (C14, 0-3 at
@@ -1715,9 +1748,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   their look (`look`, the figure's person number; `model`, the box figure's shirt) into the passenger core: the core's boarder
   carries `who`, queued at once (`board`), and its figure
   (`src/passengerView.js`) has their key, number and shirt and walks on from where they stood. Before, the boarder was a new
-  person at the queue (a number from the car and its index, a shirt by it). Those who alight walk from where the core lets them
-  go (clear of the door, up to about 6 m off the track) to a lane 2.3-2.6 m off it and along it to the platform's nearer end and
-  1.5 m past it, and go (drawn only; before, 3 s on the way they faced).
+  person at the queue (a number from the car and its index, a shirt by it). Those who alight walk off along the platform
+  (above; before 2026-11-29 from about 6 m off the track back to a lane 2.3-2.6 m off it, to 1.5 m past the platform's end).
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE
