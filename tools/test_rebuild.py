@@ -521,7 +521,7 @@ class ChainTest(unittest.TestCase):
                                                             "line9.network.json", "line9.ground.json"})
         built = self.files()
         again = self.chain()
-        self.assertEqual([r.rsplit(", ", 1)[1] for r in again], ["all 12 steps skipped", "all 6 steps skipped", "all 3 steps skipped"])
+        self.assertEqual([r.rsplit(", ", 1)[1] for r in again], ["all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -533,7 +533,7 @@ class ChainTest(unittest.TestCase):
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[1].endswith("ran street_profile; 5 skipped"), r)
+        self.assertTrue(r[1].endswith("ran street_profile; 6 skipped"), r)
         self.assertTrue(r[2].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 

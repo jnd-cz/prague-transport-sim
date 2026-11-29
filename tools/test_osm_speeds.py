@@ -84,5 +84,33 @@ class Facts(unittest.TestCase):
         self.assertEqual(O.corrections(truth)[412908226]["maxspeed"], 65)
 
 
+
+class Graph(unittest.TestCase):
+    """The city's track graph's speeds (data/city.speeds.json, #715): every edge every 5 m, and the way trams run."""
+
+    def test_speeds_and_the_way_trams_run_on_each_edge(self):
+        # (a test frame: a way's points are (lat, lon) = (y, x) in metres)
+        xy = lambda lats, lons: (list(lons), list(lats))  # noqa: E731
+        geo = lambda pts: [{"lat": y, "lon": x} for x, y in pts]  # noqa: E731
+        # edges: 0 from x = 0 to 100 along y = 0; 1 from (100, 0) back to (0, 0) along y = 4; 2 along y = 50, no way
+        g = {"build": "0badc0de", "edges": {"a": [0, 2, 4], "b": [1, 3, 5],
+                                           "xy": [[0, 0, 100000, 0], [100000, 4000, -100000, 0], [0, 50000, 100000, 0]]}}
+        ways = [{"id": 1, "geometry": geo([(0, 0), (60, 0)]), "tags": {"maxspeed": "50", "oneway": "yes"}},
+                {"id": 2, "geometry": geo([(60, 0), (100, 0)]), "tags": {"maxspeed": "60", "oneway": "yes"}},
+                {"id": 3, "geometry": geo([(0, 4), (100, 4)]), "tags": {"oneway": "yes"}},
+                {"id": 4, "geometry": geo([(50, -20), (50, 20)]), "tags": {"maxspeed": "15", "oneway": "-1"}}]  # (crossing them)
+        v, d, facts, by_way = O.graph_speeds(g, ways, xy, {2: FIX})
+        self.assertEqual(len(v[0]), 21)
+        self.assertEqual(v[0][:3], [50, 50, 50])
+        self.assertEqual(v[0][-3:], [65, 65, 65])  # (way 2's correction holds over its 60)
+        self.assertEqual(v[1], [0] * 21)  # (way 3 posts nothing)
+        self.assertEqual(v[2], [0] * 21)
+        # (edge 0 runs with its ways; edge 1 runs from x = 100 to 0 against way 3, drawn from 0 to 100; the crossing
+        # way 4 votes for neither)
+        self.assertEqual(d, [1, -1, 0])
+        self.assertEqual([(f["way"], f["now"], f["fact"]) for f in facts], [(2, 60, 65)])  # (the one fact met, its state stated)
+        self.assertNotIn(4, by_way)
+
+
 if __name__ == "__main__":
     unittest.main()

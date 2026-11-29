@@ -17,8 +17,8 @@ reads only what those two wrote, and only the first group writes data/lineN.json
 then placement (the signals and the platforms placed, and the stop types from the survey's areas: after dtm, #701),
 then track_styles (the maintainer's marks, the grassed-track list and the survey's grass track with their holes, and the
 rails' height over the bed, #479, #503, #480: it reads the survey's areas and writes data/lineN.json), then track_graph
-once (the city's track graph, data/city.graph.json, from DI's network as every line's build_line reads it, #715), then
-ipr_pits once
+once (the city's track graph, data/city.graph.json, from DI's network as every line's build_line reads it, #715) and
+its speeds (osm_speeds --graph, data/city.speeds.json), then ipr_pits once
 (IPR's pits under the survey's streets filled from their rim, data/ipr.fills.json from every line's survey: the steps
 after it read the raster so, #867; dtm and track_styles before it read it as it is), then line_heights
 once for all the lines rebuilt (the top of rail, #197: the network's profile reads every line's survey sidecar and the
@@ -238,6 +238,11 @@ def heights(lines):
     times = [run_step("city", ["track_graph.py"], log, phase="heights")]
     if times[0][2] not in (0, "skip"):
         return "the track graph: FAILED, see reports/rebuild/track_graph.log"
+    # (its posted speeds and the way trams run on each edge, from the city's OSM tram ways: tools/osm_speeds.py --graph)
+    log = os.path.join(ROOT, "reports", "rebuild", "graph_speeds.log")
+    times.append(run_step("city", ["osm_speeds.py", "--graph"], log, phase="heights"))
+    if times[-1][2] not in (0, "skip"):
+        return "the track graph's speeds: FAILED, see reports/rebuild/graph_speeds.log"
     log = os.path.join(ROOT, "reports", "rebuild", "ipr_pits.log")
     times.append(run_step("city", ["ipr_pits.py"], log, phase="heights"))
     if times[-1][2] not in (0, "skip"):
