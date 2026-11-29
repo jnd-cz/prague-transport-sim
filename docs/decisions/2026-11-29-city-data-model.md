@@ -1,7 +1,6 @@
 # The city data model: places, one track graph, lines as routes over it, tiles built once (#714)
 
-Status: **proposed** (#714, PR #929). Answered so far: questions 1 to 3 (the maintainer, 2026-11-29, at the end);
-question 4 is open. What it decides is built by #715 (one
+Status: **proposed** (#714, PR #929), its four questions answered by the maintainer (2026-11-29, at the end). What it decides is built by #715 (one
 tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions), #33 (one controller per junction) and
 #35 (line ends and depots); this record says what they build on, not how each is built.
 
@@ -132,6 +131,24 @@ So a route file is what the build hands over for the pinned feed; the page can m
 next stop) from the graph; the interfaces of the driving, the autopilot and the panel read `s` as now, so #32 moves
 the tram to (edge, offset) without changing them (architecture.md §2).
 
+## The timetable's state at the game's time
+
+**What runs is the timetable's, at the date and time the player picks from what the data package holds, whether
+that day's service is the regular one or diverted** (the maintainer, 2026-11-29). Nothing in the built world says
+which lines serve a platform: the trips running at the game's time do.
+
+- **The state** at a time: the trips that run then (GTFS `calendar` and `calendar_dates` for the date, the trips'
+  times), each on its route over the graph (§2), with the platforms it serves. A diverted trip is a trip on another
+  route; the graph does not change.
+- **Ahead:** the same for the next hour (or as far as asked), recomputed as the game's time goes on, so the city can
+  meet a diversion that starts, a changed route or a new timetable period before it comes (the maintainer,
+  2026-11-29).
+- **What a platform shows:** its lines in regular service and the long-term changes posted at it; how fine that is
+  follows how closely the city's traffic is simulated (the maintainer, 2026-11-29). The departures are the state's.
+- **What the build gives:** every route of the pinned timetable matched over the graph (one per shape and
+  direction), so a diverted pattern is a route too; the page reads the calendar and the trips. Today `stops[].lines`
+  takes the pinned feed's two weeks, diversions included, as one list a stop: it goes once the state does this.
+
 ## 3. What is the city's and what lies in a tile
 
 **What stands still to be drawn lies in a tile; what is simulated in relations wider than a tile has a city-wide
@@ -217,6 +234,7 @@ The order, each a PR with its checks:
 3. ~~**The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track
    graph, the junctions, stops and routes are the city's** (§3).~~ **Answered:** yes: what stands still for display
    is per tile, what is simulated in wider relations has a city-wide reference (the maintainer, 2026-11-29).
-4. **A platform's lines are its lines in normal service;** a diversion is a state of the network for a time, later
-   (the maintainer, #715, 2026-11-26: diversions are for future issues). Today `stops[].lines` takes the feed's
-   two weeks, diversions included. Recommendation: yes.
+4. ~~**A platform's lines are its lines in normal service.**~~ **Answered:** no fixed list: what runs is the
+   timetable's at the game's date and time, regular or diverted, with the state for the next hour ahead; a platform
+   shows its regular lines and the long-term changes, as finely as the traffic is simulated (the maintainer,
+   2026-11-29; "The timetable's state at the game's time").
