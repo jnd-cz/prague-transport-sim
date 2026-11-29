@@ -23,7 +23,7 @@ import { rng } from './random.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
-import { platformsOf, stopOf } from './platformRules.js';
+import { CROWD_MAX, crowdPlaces, platformsOf, stopOf } from './platformRules.js';
 
 // Passenger demand by time of day (weekday): morning and afternoon peaks, quiet nights.
 const DEMAND = [[0, 0.3], [5, 0.35], [6, 1.0], [7, 2.2], [8.5, 2.3], [9.5, 1.3], [11, 1.0], [14, 1.3],
@@ -52,6 +52,9 @@ export const fmtDev = (d) => {
 // the drawn span); one runs once a walk would not reach the door RUN_IF s before the departure time but a run would RUN_HOPE s after
 // it; WAITED_FOR points each one running for the tram the driver waited for who got on
 const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
+// (#249) those waiting at the stop pick a door by the walk to it (s a metre) and the people bound for it before them (s each:
+// about a person's way up the steps, src/passengers/boarding-state.js): the nearest, or the next one where its queue is longer
+const DOOR_PICK = [1 / 1.3, 1.5];
 
 export class Game {
   constructor(data, route, tram, audio, opts) {
@@ -1017,8 +1020,43 @@ export class Game {
     const s = (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
     const [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(s);
     const look = (r() * 4294967296) >>> 0;
-    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: -1.9 - r() * 0.4, v: WALK_V[0] + r() * WALK_V[1],
+    // (along the platform's edge; at a Vienna-type stop along the sidewalk by its kerb, src/platformRules.js stopWalk: one draw either way)
+    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: st.vienna ? -(st.walk.lane - 0.3 + r() * 0.4) : -1.9 - r() * 0.4, v: WALK_V[0] + r() * WALK_V[1],
       vRun: RUN_V[0] + r() * RUN_V[1], ran: false, target: this.doorS(car, door), state: 'walk' });
+  }
+
+  // those waiting at the stop when the tram comes (#249; the maintainer, 2026-11-29: "the people wanting to board come to the
+  // doors as soon as the tram stops"): each from where they stand in its crowd (src/platformRules.js crowdPlaces, the places
+  // drawn) to a door near them (DOOR_PICK), the nearest of all first, so that a door's queue is in the order they come to it;
+  // one bound for a car with no room left goes to the one with the most (src/passengers/consist.js board's soft). Those over
+  // the crowd's places (CROWD_MAX) to the car with the most room, as before
+  _boardCrowd(st) {
+    const tr = this.tram, pitch = tr.length / tr.cars, places = crowdPlaces(st, Math.min(st.waiting, CROWD_MAX)), doors = [];
+    for (let k = 0; k < tr.cars; k++) for (const d of this.pax.cars[0].c.layout.doors) doors.push({ k, id: d.id, s: this.doorS(k, d.id), n: 0 });
+    const near = (p) => Math.min(...doors.map((d) => Math.abs(p.along - d.s)));
+    const order = places.map((p, j) => ({ p, j, d: null, walk: near(p) })).sort((a, b) => a.walk - b.walk || a.j - b.j);
+    for (const q of order) {
+      let bc = Infinity;
+      for (const d of doors) {
+        const c = Math.abs(q.p.along - d.s) * DOOR_PICK[0] + d.n * DOOR_PICK[1];
+        if (c < bc) { bc = c; q.d = d; }
+      }
+      q.d.n++;
+      q.walk = Math.abs(q.p.along - q.d.s);
+    }
+    order.sort((a, b) => a.walk - b.walk || a.j - b.j);
+    // (in the car's frame: its middle between its bogies' pivots, its axis their chord, as the car is drawn, src/articulated.js)
+    const frames = [];
+    for (let k = 0; k < tr.cars; k++) {
+      const mid = tr.s - pitch * (k + 0.5), a = this.route.at(mid + T3.bogies / 2), b = this.route.at(mid - T3.bogies / 2);
+      const l = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      frames.push({ ox: (a.x + b.x) / 2, oy: (a.y + b.y) / 2, ux: (a.x - b.x) / l, uy: (a.y - b.y) / l });
+    }
+    for (const { p, j, d } of order) {
+      const f = frames[d.k], w = this.route.offset(p.along, p.lat), dx = w.x - f.ox, dy = w.y - f.oy;
+      this.pax.board(1, st.i, { car: d.k, door: d.id, soft: true, x: dx * f.ux + dy * f.uy, z: dx * f.uy - dy * f.ux, spot: j, pitch });
+    }
+    if (st.waiting > places.length) this.pax.board(st.waiting - places.length, st.i);
   }
 
   // is anybody running for the tram at this stop whom the driver waits for (the autopilot keeps its doors open): until the tram is
@@ -1059,7 +1097,7 @@ export class Game {
         }
         const step = (r.ran && r.state === 'walk' ? r.vRun : r.v) * dt;
         r.s += Math.sign(d) * Math.min(Math.abs(d), step);
-        if (r.ran && r.state === 'walk') r.lat += (-1.9 - r.lat) * Math.min(1, dt * 0.8); // (towards the edge by the door)
+        if (r.ran && r.state === 'walk') r.lat += ((r.st.vienna ? -(r.st.walk.lane - 0.4) : -1.9) - r.lat) * Math.min(1, dt * 0.8); // (towards the edge by the door)
         if (Math.abs(d) <= step && r.state === 'walk') r.state = 'door';
       }
       if (r.state === 'door' || r.state === 'walk') {
@@ -1219,7 +1257,8 @@ export class Game {
       st.alightSet = true;
       const carry = this.pax.toAlight;
       st.alight = carry + this.pax.alight(Math.round((this.pax.aboard - carry) * st.alightFrac));
-      this.pax.board(st.waiting, st.i);
+      this.pax.waitDepth(st.walk.wait); // (they wait beside the doors as deep as the platform allows: src/platformRules.js stopWalk)
+      this._boardCrowd(st);
       st.boarders = st.waiting; // (how many waited when the tram came: the stop crowd's places, src/gameView.js)
     }
     // the exchange through the open doors is the passengers' own (src/passengers/consist.js); with the set full and everybody

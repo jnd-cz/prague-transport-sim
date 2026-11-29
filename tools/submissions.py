@@ -12,13 +12,19 @@ host's submit.php (tools/submit.php; tools/serve.py takes them locally as site "
 them into <submissions>/<site>/<id>/ (meta.json, pack.zip), beside the data cache like the feedback (DEST), never
 into git: an author's contact is theirs.
 
---accept adds one entry to assets/catalogue.json (--catalogue for another). Where the author ticked "the project may
-host these files" the pack goes to <submissions>/hosted/<id>-<version>.zip, which deploy uploads as hosted/..., and
-the entry's url is that; otherwise the url is the author's address (the submitted one, or --url) and the upload is
-deleted. --reject records why and deletes the upload. A verdict stays beside meta.json (verdict.json) until --delete.
+--accept adds one entry to assets/catalogue.json (--catalogue for another), built from the report of a passed --check
+(reports/submissions/<id>/report.json, or --report): each package's id with the version and the sha256 of the
+package.json that was checked (its `pins`; that file lists every other file's sha256), which the game holds the files
+at the url to when it installs or updates one (src/packages.js installCatalogued, #713); the submitter's own meta names
+nothing in it. Where the author ticked "the project may host these files" the pack checked goes to
+<submissions>/hosted/<id>-<version>.zip, which deploy uploads as hosted/..., and the entry's url is that; otherwise the url
+is the author's address (the submitted one, or --url) and the upload is deleted. --reject records why and deletes the
+upload. A verdict stays beside meta.json (verdict.json) until --delete.
 """
 import argparse
 import datetime
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -33,6 +39,7 @@ from atomic import replacing  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = os.path.join(ROOT, "src", "packageRules.json")
 CATALOGUE = os.path.join(ROOT, "assets", "catalogue.json")
+REPORTS = os.path.join(ROOT, "reports", "submissions")   # --check's: <id>/report.json and the pictures
 
 
 def _dest():
@@ -49,13 +56,15 @@ HOSTED = os.path.join(DEST, "hosted")   # accepted packs the project hosts: depl
 ID = re.compile(r"sub-\d{8}-\d{6}-[0-9a-f]{8}")
 VERSION = re.compile(r"\d+\.\d+\.\d+")   # (a package's: major.minor.patch, src/packages.js manifestProblems)
 # (the caps of tools/submit.php, which tools/serve.py applies locally: change both. The limits the
-# maintainer accepted for now, #580: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull)
+# maintainer accepted for now, #580: 10 an hour from everyone together, 64 MB each, 2 GB kept until a pull; 3 an hour from one
+# sender, 2026-11-29, #713)
 MAX_META = 65536          # bytes of the meta field
 MAX_CONTACT = 200         # characters: an email or a Discord name
 MAX_NOTE = 2000
 MAX_URL = 500
 MAX_ENTRIES = 1000        # files in one zip
 PER_HOUR = 10
+PER_SENDER = 3            # of them from one sender (their address, hashed with the site's salt, kept an hour; #713)
 MAX_KEPT = 200            # submissions kept until a pull
 MAX_BYTES = 2_000_000_000
 URL = re.compile(r"https://[^\s\"'<>]+?(\.zip|/package\.json)(\?[^\s\"'<>]*)?")
@@ -156,9 +165,9 @@ def save(site_dir, meta, pack=None):
     return final
 
 
-def take(site_dir, raw, pack=None, r=None, now=None):
-    """A submission as submit.php takes it (raw: the meta field's bytes, pack: the .zip's or None): checked, counted
-    against the caps and saved. Returns (HTTP status, answer)."""
+def take(site_dir, raw, pack=None, r=None, now=None, sender=None):
+    """A submission as submit.php takes it (raw: the meta field's bytes, pack: the .zip's or None; sender: the address it
+    came from, None for none to count): checked, counted against the caps and saved. Returns (HTTP status, answer)."""
     if raw is None or len(raw) > MAX_META:
         return 400, {"error": "meta"}
     try:
@@ -181,6 +190,26 @@ def take(site_dir, raw, pack=None, r=None, now=None):
         n += 1
         size += sum(os.path.getsize(os.path.join(f, g)) for g in ("meta.json", "pack.zip") if os.path.isfile(os.path.join(f, g)))
         recent += os.path.getmtime(f) > now - 3600
+    # (#713: a sender's own share of the hour, as submit.php's: "hash time" lines in site_dir/.senders, the address's HMAC
+    # with the site's salt, site_dir/.salt; the lines older than an hour dropped as the file is written again)
+    who, kept = None, []
+    if sender is not None:
+        os.makedirs(site_dir, exist_ok=True)
+        salt_file = os.path.join(site_dir, ".salt")
+        salt = open(salt_file, encoding="ascii").read() if os.path.isfile(salt_file) else ""
+        if len(salt) < 64:
+            salt = secrets.token_hex(32)
+            with replacing(salt_file, "w", encoding="ascii") as f:
+                f.write(salt)
+        who = hmac.new(salt.encode(), str(sender).encode(), hashlib.sha256).hexdigest()
+        led = os.path.join(site_dir, ".senders")
+        lines = open(led, encoding="ascii").read().splitlines() if os.path.isfile(led) else []
+        for line in lines:
+            p = line.split(" ")
+            if len(p) == 2 and p[1].isdigit() and int(p[1]) > now - 3600:
+                kept.append(line)
+        if sum(line.split(" ")[0] == who for line in kept) >= PER_SENDER:
+            return 429, {"error": "sender"}
     if recent >= PER_HOUR:
         return 429, {"error": "busy"}
     if n >= MAX_KEPT or size + len(raw) + len(pack or b"") > MAX_BYTES:
@@ -188,6 +217,9 @@ def take(site_dir, raw, pack=None, r=None, now=None):
     meta["id"] = new_id()
     meta["received"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     save(site_dir, meta, pack)
+    if who:
+        with replacing(os.path.join(site_dir, ".senders"), "w", encoding="ascii", newline="\n") as f:
+            f.write("".join(line + "\n" for line in kept + [f"{who} {int(now)}"]))
     return 200, {"ok": True, "id": meta["id"]}
 
 
@@ -235,34 +267,60 @@ def verdict(folder, what, **more):
         os.remove(pack)
 
 
-def entry(meta, url, home=None):
-    """The catalogue entry for a submission: its vehicle package's (else its first package's) id, names and author, the
-    licence of each package in it (the strictest first), and where the player installs it from."""
-    ps = meta["packages"]
+def entry(report, url, home=None):
+    """The catalogue entry for a submission from its check's report: its vehicle package's (else its first package's) id,
+    version, names and author, the licence of each package in it (the strictest first), where the player installs it from,
+    and each package's pin: the version and the sha256 of its package.json as checked (#713)."""
+    ps = report["packages"]
     main = next((p for p in ps if p.get("kind") == "vehicle"), ps[0])
     lics = sorted({p.get("licence") for p in ps if p.get("licence")}, key=lambda s: ("NC" not in s, "SA" not in s, s))
-    e = {"id": main["id"], "names": main.get("names") or {}, "author": ", ".join(main.get("authors") or []),
-         "licence": lics[0] if lics else None, "url": url, "submission": meta["id"]}
-    if len(ps) > 1:
-        e["packages"] = [p["id"] for p in ps]
+    e = {"id": main["id"], "version": main["version"], "names": main.get("names") or {}, "author": ", ".join(main.get("authors") or []),
+         "licence": lics[0] if lics else None, "url": url, "submission": report["id"],
+         "pins": {p["id"]: {"version": p["version"], "sha256": p["sha256"]} for p in ps}}
     if home:
         e["home"] = home
     return e
 
 
-def accept(sid, url=None, home=None, catalogue=CATALOGUE, dest=None):
+def report_problem(report, sid):
+    """Why a check's report does not let a submission in (None: it does): another submission's, its zip refused, no package,
+    one refused, or one without what the catalogue pins (an id and version the check passes, its package.json's sha256)."""
+    if not isinstance(report, dict) or report.get("id") != sid:
+        return "the report is not this submission's"
+    if report.get("zip"):
+        return f"its zip was refused ({report['zip']})"
+    ps = report.get("packages")
+    if not isinstance(ps, list) or not ps:
+        return "no package was checked"
+    if not all(isinstance(p, dict) and p.get("ok") for p in ps):
+        return "a package was refused by the check"
+    if not all(package_ok(p) and re.fullmatch(r"[0-9a-f]{64}", str(p.get("sha256"))) for p in ps):
+        return "a package without its id, version or package.json's sha256 in the report (checked before #713: check it again)"
+    return None
+
+
+def accept(sid, url=None, home=None, catalogue=CATALOGUE, dest=None, report=None):
+    """sid into the catalogue from its passed check (report: the report.json's path, else --check's own place)."""
     dest = dest or DEST
     site, folder, meta, _ = find(sid, dest)
     pack = os.path.join(folder, "pack.zip")
-    # (a meta stored before the check held the names, or put there by hand: the names below come from it)
-    if not isinstance(meta.get("packages"), list) or not meta["packages"] or not all(package_ok(p) for p in meta["packages"]):
-        raise SystemExit(f"submissions: {sid}: a package's id or version is not one the game's check passes; not accepted")
+    path = report or os.path.join(REPORTS, sid, "report.json")
+    if not os.path.isfile(path):
+        raise SystemExit(f"submissions: {sid} has no check's report ({path}): --check it first; not accepted")
+    rep = load(path)
+    why = report_problem(rep, sid)
+    if why:
+        raise SystemExit(f"submissions: {sid}: {why}; not accepted")
     if meta.get("host"):
         src = pack if os.path.isfile(pack) else None
         if not src:
             raise SystemExit(f"submissions: {sid} may be hosted but its pack is not here (an address: fetch it with --check first)")
-        main = next((p for p in meta["packages"] if p.get("kind") == "vehicle"), meta["packages"][0])
-        name = f"{main['id']}-{main.get('version', '0')}.zip"
+        # (the files hosted are the ones checked)
+        with open(src, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != rep.get("pack"):
+                raise SystemExit(f"submissions: {sid}: its pack.zip is not the one checked: --check it again; not accepted")
+        main = next((p for p in rep["packages"] if p.get("kind") == "vehicle"), rep["packages"][0])
+        name = f"{main['id']}-{main['version']}.zip"
         hosted = os.path.join(dest, "hosted")
         os.makedirs(hosted, exist_ok=True)
         shutil.copyfile(src, os.path.join(hosted, name))
@@ -272,7 +330,7 @@ def accept(sid, url=None, home=None, catalogue=CATALOGUE, dest=None):
         if not where:
             raise SystemExit(f"submissions: {sid} stays on its author's host: give its address (--url)")
     cat = load(catalogue)
-    new = entry(meta, where, home)
+    new = entry(rep, where, home)
     cat["packages"] = [c for c in cat.get("packages", []) if c.get("id") != new["id"]] + [new]
     with replacing(catalogue, "w", encoding="utf-8", newline="\n") as f:
         json.dump(cat, f, ensure_ascii=False, indent=2)
@@ -290,6 +348,7 @@ def main(argv=None):
     ap.add_argument("--accept", metavar="ID")
     ap.add_argument("--url", help="--accept: the address the players install it from (an author-hosted one)")
     ap.add_argument("--home", help="--accept: the author's page, shown in the list")
+    ap.add_argument("--report", help="--accept: the check's report.json (default reports/submissions/<id>/report.json)")
     ap.add_argument("--catalogue", default=CATALOGUE)
     ap.add_argument("--reject", nargs=2, metavar=("ID", "WHY"))
     ap.add_argument("--delete", metavar="ID")
@@ -298,7 +357,7 @@ def main(argv=None):
         import submission_check
         return submission_check.run(find(a.check), a.out or os.path.join(ROOT, "reports", "submissions", a.check))
     if a.accept:
-        e = accept(a.accept, a.url, a.home, a.catalogue)
+        e = accept(a.accept, a.url, a.home, a.catalogue, report=a.report)
         print(f"{os.path.relpath(a.catalogue, ROOT)}: {e['id']} from {e['url']}")
         return 0
     if a.reject:

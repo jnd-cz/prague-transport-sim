@@ -8,7 +8,8 @@ Usage: python -P -E tools/test_submission_check.py [--line 17]
    <submissions>/local/ with the check's report; the game is as it was after the check (nothing installed).
 2. A package the check refuses (a wrong hash) cannot be sent: the page says why and nothing lands.
 3. tools/submissions.py --check installs the zip's packages in a fresh browser and pictures its vehicle.
-4. --accept puts it in a catalogue, hosted; the game lists it and installs it from there.
+4. --accept puts it in a catalogue from the check's report, hosted, each package pinned by its version and its
+   package.json's sha256 as checked (#713); the game lists it and installs it from there through the pins.
 Needs the line's data (python -I tools/snapshot.py data-fetch); skips without it.
 """
 import argparse
@@ -137,11 +138,20 @@ def main():
             need(code == 0 and len(rep["packages"]) == 3 and all(x["ok"] for x in rep["packages"]), f"--check: {rep}")
             need(os.path.isfile(os.path.join(out, f"{VID}-side.png")) and os.path.isfile(os.path.join(out, "compare-side.png")),
                  f"--check pictures: {sorted(os.listdir(out))[:8]}")
+            # (#713) the reviewer's sheet of the pack's images, and its sounds with their lengths
+            media = {(m["pkg"], m["path"]): m for m in rep.get("media", [])}
+            thumb, bell = media.get((VID, "thumb.png"), {}), media.get(("sample.box-sounds", "bell.wav"), {})
+            need((thumb.get("w"), thumb.get("h")) == (96, 64) and rep.get("textures") and os.path.isfile(os.path.join(out, "textures.png")),
+                 f"--check: the images' sheet ({thumb}, {rep.get('textures')})")
+            need(bell.get("kind") == "sound" and 0.1 < bell.get("seconds", 0) < 5 and bell.get("channels") == 1, f"--check: the sounds' lengths ({bell})")
             cat = os.path.join(tmp, "catalogue.json")
             with open(cat, "w", encoding="utf-8") as f:
                 json.dump({"packages": []}, f)
-            e = submissions.accept(zid, catalogue=cat, dest=tmp)
-            need(e["url"] == f"hosted/{VID}-1.0.0.zip" and sorted(e["packages"]) == sorted([VID, "sample.box-sounds", "sample.box-fleet"]), f"--accept: {e}")
+            e = submissions.accept(zid, catalogue=cat, dest=tmp, report=os.path.join(out, "report.json"))
+            need(e["url"] == f"hosted/{VID}-1.0.0.zip" and sorted(e["pins"]) == sorted([VID, "sample.box-sounds", "sample.box-fleet"])
+                 and e["pins"] == {x["id"]: {"version": x["version"], "sha256": x["sha256"]} for x in rep["packages"]}
+                 and e["pins"][VID]["sha256"] == submission_check.manifests(open(os.path.join(tmp, "hosted", f"{VID}-1.0.0.zip"), "rb").read())[VID]["sha256"],
+                 f"--accept: {e}")
             hosted = open(os.path.join(tmp, "hosted", f"{VID}-1.0.0.zip"), "rb").read()
             with sync_playwright() as pw:
                 browser = gpu.launch(pw)[0]

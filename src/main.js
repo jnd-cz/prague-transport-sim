@@ -4,6 +4,7 @@ import { Route, checkBuiltRoute } from './route.js';
 import { Terrain, Profile, makeGround, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, WORLD_PARTS } from './world.js';
 import { widenTramStreets, buildStreetDetail } from './streets.js';
+import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { readFeatures } from './features.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
@@ -75,8 +76,9 @@ if (carModels) for (const f of CAR_FILES) load.prefetch(f);
 // the T3's cabin the passengers use, whichever model is drawn (#249: tools/cabin.py --game; src/passengers/consist.js)
 const CABIN = 'assets/passengers/t3-cabin.json';
 load.prefetch(CABIN);
-// (weights: the steps' usual milliseconds on line 17; the bar shares them with the downloads by time)
-load.plan([['terrain', 2000], ['profile', 500], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 1500], ['tram', 300]]);
+// (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
+// 300 before); the bar shares them with the downloads by time)
+load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const lineFile = await load.get(`data/line${lineId}.json`);
 const data = await lineFile.json();
 const lineBuild = crc32(lineFile.bytes); // (the line's build ID: every file of the line carries it, src/buildId.js, #702)
@@ -315,6 +317,7 @@ function useGroundLookup(ground, lk) {
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(WORLD_PARTS);
+  if (data.features) loadFurniturePack();
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
@@ -322,6 +325,8 @@ async function buildCity() {
   await groundTiles.settle(windowPoints(previewSpot(s0), route, s0), groundTiles.reach(scene.fog.far));
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
+  // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
+  if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   const lm = world.userData.landmarks;
   if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list);
@@ -551,7 +556,8 @@ $('attrib').textContent = data.attribution;
 // a deployed copy says which commit and data it is (tools/deploy.py writes version.json; not asked for
 // on a local server, where it would only be a 404 in the console)
 if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
-  if (v) $('attrib').textContent += ` · Version ${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
+  // (a tagged release by its name, as the changelog has it, #931)
+  if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
   window.deployVersion = v; // (in each report, src/report.js)
 }).catch(() => { /* not deployed */ });
 $('line').textContent = data.line;

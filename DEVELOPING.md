@@ -312,10 +312,23 @@ named target takes the top level's keys it does not set. A public target:
 - gets no review tools (`review.php`, `reviews.html`, `reports/review/`), and `robots.txt` with an
   `X-Robots-Tag: noindex` header ask search engines to keep away;
 - is deployed only from a tagged commit (`git tag alpha-N`, pushed), never with `--dirty` or `--reports`;
-  `version.json` names the tag, so a tester's note says which version it was;
+  `version.json` names the tag, so a tester's note says which version it was, and the menu's version line shows it;
+- is deployed only when `CHANGELOG.md` and `CHANGELOG.en.md` have the tag's section (#931);
 - is checked after a deploy: the page and `version.json` served, every review tool 404, `feedback/` 403.
 
-`python -P -E tools/deploy.py --target alpha` from a checkout at the tag (`--dry-run` first).
+A release (#931), on the maintainer's word:
+1. Merge what goes into it, then write its section at the top of `CHANGELOG.md` (Czech, first) and `CHANGELOG.en.md`:
+   `## alpha-N (date)` and what a player notices, with its issues. The menu's What's new shows it in the player's
+   language.
+2. Tag the commit that has the section: `git tag -a alpha-N`, the message the section in one line and "N commits
+   since alpha-(N-1)", then `git push origin alpha-N`.
+3. Deploy from a checkout of its own at the tag, not `../tg-deploy`: autodeploy moves that one to `origin/main` every
+   10 minutes, under a long upload. `git worktree add --detach ../tg-alphaN alpha-N`, copy `deploy.local.json` from
+   `../tg-deploy` into it, `python -I tools/snapshot.py data-fetch`, `python -P -E tools/deploy.py --target alpha
+   --dry-run` (files to upload and delete; a deletion is a file the manifest no longer lists), then without
+   `--dry-run`. The tool checks the site after the upload.
+4. Open the site: the menu's version line names the tag, What's new opens, no errors in the console. Then
+   `git worktree remove --force ../tg-alphaN`.
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the
@@ -334,7 +347,9 @@ them into the machine's submissions folder (`$TRAM_SUBMISSIONS`, else beside the
 `tramdata/submissions/<target>/<id>/`, never in git: the contact is the author's). The review:
 `python -I tools/submissions.py` lists them; `python -P -E tools/submissions.py --check ID` installs it in a fresh
 headless browser, writes the check's report and pictures it beside the hybrid (`reports/submissions/<id>/`);
-`--accept ID` adds it to `assets/catalogue.json` (a PR), hosted when its author allowed it (the pack copied to
+`--accept ID` adds it to `assets/catalogue.json` (a PR) from that report only, once it passed: each package pinned by its
+version and its `package.json`'s sha256 as checked (#713; `--report` for a report elsewhere), hosted when its author
+allowed it (the pack checked, copied to
 `tramdata/submissions/hosted/`, which `deploy.py` uploads as `hosted/<name>`: a deploy refuses while the catalogue
 names one that is not there) or linked at the author's address (`--url` for an uploaded one; the upload deleted);
 `--reject ID "why"`; `--delete ID` once the author has the verdict.

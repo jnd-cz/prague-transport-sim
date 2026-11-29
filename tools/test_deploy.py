@@ -320,6 +320,20 @@ class DeployTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             deploy.checks(True, public=True)
 
+    def test_public_target_only_with_its_release_in_the_changelogs(self):
+        with self.assertRaises(SystemExit) as e:
+            self.alpha(tags="alpha-999")
+        self.assertIn("CHANGELOG.md, CHANGELOG.en.md", str(e.exception))
+        self.alpha("--dry-run", tags="alpha-999")
+        root = os.path.join(self.tmp, "logs")
+        os.makedirs(root)
+        open(os.path.join(root, "CHANGELOG.md"), "w", encoding="utf-8").write("# Co je nového\n\n## alpha-7 (1. 12. 2026)\n\n- x\n")
+        self.assertEqual(deploy.unlisted("alpha-7", root), ["CHANGELOG.en.md"])
+        self.assertEqual(deploy.unlisted("x, alpha-7", root), ["CHANGELOG.en.md"])  # (one of the commit's tags will do)
+        self.assertEqual(deploy.unlisted("alpha-70", root), ["CHANGELOG.md", "CHANGELOG.en.md"])
+        # (the repository's own: every alpha tag so far has its section in both)
+        self.assertEqual([t for t in ("alpha-1", "alpha-2", "alpha-3", "alpha-4", "alpha-5") if deploy.unlisted(t)], [])
+
     def test_public_ok(self):
         right = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
                  "overview.html": 404, "overview.json": 404}

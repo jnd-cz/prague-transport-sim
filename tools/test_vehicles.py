@@ -14,7 +14,8 @@ game's (src/audio.js, read by tools/sound_lists.py), its files listed, present, 
 licences, movements and file types come from src/packageRules.json, the rules the game checks an installed package by
 (#530, src/packages.js); every vehicle's files are of those types. The curated list of submitted packages
 (assets/catalogue.json): each entry's id, names, author, licence and its package's address: an https one on its author's
-host, or hosted/<id>-<version>.zip, a pack the project hosts (#580). Exit code 1 on a failure.
+host, or hosted/<id>-<version>.zip, a pack the project hosts (#580); its pins (#713): each package's id with a version and
+the sha256 of its package.json as checked, its own id among them at the entry's version. Exit code 1 on a failure.
 """
 import hashlib
 import json
@@ -404,6 +405,13 @@ def main():
             fails.append(f"catalogue {what}: url is neither an https address of a package.json or a .zip nor hosted/<name>.zip")
         if not c.get("author"):
             fails.append(f"catalogue {what}: no author")
+        pins = c.get("pins")
+        if not (isinstance(pins, dict) and pins and all(re.match(RULES["id"], k) and isinstance(v, dict)
+                                                        and re.fullmatch(r"\d+\.\d+\.\d+", str(v.get("version")))
+                                                        and re.fullmatch(r"[0-9a-f]{64}", str(v.get("sha256"))) for k, v in pins.items())):
+            fails.append(f"catalogue {what}: pins are not each package's id with its version and package.json's sha256 (tools/submissions.py --accept)")
+        elif (pins.get(c.get("id")) or {}).get("version") != c.get("version"):
+            fails.append(f"catalogue {what}: its own package is not pinned at its version {c.get('version')!r}")
     # the sound packs (#528)
     sids = index.get("sounds", [])
     for d in sorted({d for d in os.listdir(ASSETS) if os.path.isfile(os.path.join(ASSETS, d, "sounds.json"))} - set(sids)):
