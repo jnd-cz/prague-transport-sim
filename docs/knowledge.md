@@ -1710,8 +1710,11 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   the alighters' farthest point up to 2.3 m past the platform's outer edge → at least 0.39 m inside it, all of them walking back
   over 0.5 m → none; at Vienna-type stops (Orionka, Vinohradská vodárna) they end on the sidewalk (5.6 and 4.8 m off the track)
   where none reached it before; a boarder's jump onto the steps up to 19 m → 0.16 m; the exchange (arrival to the last one
-  across) mostly 0-2 s longer, up to 4.5 s where a boarder walks from their place (one waiting at Chmelnice: 3.3 → 7.8 s), and
-  4 s shorter where one now goes to a door with nobody getting off (Ohrada, Palmovka).
+  across) 0.6 s longer on average (-4.2 to +4.3 s): longer where a boarder walks from their place (one waiting at Chmelnice:
+  3.3 → 7.6 s), shorter where one now goes to a door with nobody getting off (Ohrada, Palmovka 8.7-8.8 → 4.6 s). They walk to
+  the door's front at 1.3 m/s, as to their place (the lab's boarders walk to the steps at 0.95 m/s): the every-line compare
+  found an exchange of 47.6 s at Černý kůň (line 17 seed 2), where our tram stood 34.6 m short of the sign behind another
+  and the 23 waiting by the sign walked 8-32 m back to it; 38.3 s at 1.3 m/s (on main 13 s: their figures jumped there).
 - **The first stop and those waiting for other lines** (#249, maintainer). A run from the line's first stop, its
   terminus, starts empty and nobody alights there; from any other stop it starts with 10-35
   aboard by the time of day, as before. Where the run continues as its next line (line 9 as 10 at Nákladové nádraží
