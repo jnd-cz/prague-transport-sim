@@ -98,12 +98,15 @@ function ownHeights(t, step) {
 }
 
 // The parts of buildWorld in order, with their usual share of its time (line 17, ms) and the loading
-// screen's label for them. (A line without the surveyed streets skips the two DTM parts.)
+// screen's label for them. (A line without the surveyed streets skips the two DTM parts.) Measured 2026-11-29 (#707): line
+// 17 loaded as a player loads it, the median of 3 loads alone on the dev PC (tools/bench/load_times.py --plain); the
+// shares before were from the old ground (#510: 'terrain mesh' 1100 ms, now the ground file's, 8 ms; 'DTM streets' 3800,
+// now the survey's decks and the wire under the bridges, 2950; buildings 3300, now 7300)
 export const WORLD_PARTS = [
-  ['tracks + tunnel roads', 1600, 'tracks'], ['terrain mesh', 1100, 'terrain'],
-  ['DTM streets', 3800, 'streets'], ['OSM roads', 300, 'roads'], ['track bed + rails', 100, 'roads'], ['track support', 1200, 'roads'],
-  ['zebras', 50, 'roads'], ['bridges + tunnels', 20, 'roads'], ['buildings', 3300, 'buildings'],
-  ['trees', 200, 'wires'], ['catenary', 200, 'wires'],
+  ['tracks + tunnel roads', 670, 'tracks'], ['terrain mesh', 10, 'terrain'],
+  ['DTM streets', 2950, 'streets'], ['OSM roads', 720, 'roads'], ['track bed + rails', 630, 'roads'], ['track support', 660, 'roads'],
+  ['zebras', 120, 'roads'], ['bridges + tunnels', 20, 'roads'], ['buildings', 7300, 'buildings'],
+  ['trees', 640, 'wires'], ['catenary', 180, 'wires'],
 ];
 
 // onPart(name): called (and awaited) after each part, so a loading screen can show the progress.

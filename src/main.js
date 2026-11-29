@@ -75,8 +75,9 @@ if (carModels) for (const f of CAR_FILES) load.prefetch(f);
 // the T3's cabin the passengers use, whichever model is drawn (#249: tools/cabin.py --game; src/passengers/consist.js)
 const CABIN = 'assets/passengers/t3-cabin.json';
 load.prefetch(CABIN);
-// (weights: the steps' usual milliseconds on line 17; the bar shares them with the downloads by time)
-load.plan([['terrain', 2000], ['profile', 500], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 1500], ['tram', 300]]);
+// (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
+// 300 before); the bar shares them with the downloads by time)
+load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const lineFile = await load.get(`data/line${lineId}.json`);
 const data = await lineFile.json();
 const lineBuild = crc32(lineFile.bytes); // (the line's build ID: every file of the line carries it, src/buildId.js, #702)
