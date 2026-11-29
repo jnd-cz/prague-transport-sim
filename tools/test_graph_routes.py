@@ -39,5 +39,37 @@ class Breaks(unittest.TestCase):
         self.assertEqual(R.breaks(LENGTHS, self.passes, [[0, 1, 0.0, 99.97], [1, 1, 0.03, 50.0]]), [])
 
 
+class Repair(unittest.TestCase):
+    """A break mended by the graph's shortest way between points outside the junction (the maintainer's rule, #715)."""
+
+    def test_the_turning_track_beside_the_straight_one(self):
+        from shapely.geometry import LineString
+        # edge 0 runs east to a fork at x = 0; there edge 1 goes straight on and edge 2 turns off beside it, 5 m south,
+        # for 200 m, and on south into edge 3. The shape is drawn along the straight track and then south: the matcher
+        # stayed on edge 1 and hopped onto edge 2 near its end.
+        lines = [LineString([(-300, 0), (0, 0)]), LineString([(0, 0), (300, 0)]),
+                 LineString([(0, 0), (10, -5), (200, -5)]), LineString([(200, -5), (200, -305)])]
+        lengths = [x.length for x in lines]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 0, 1, 2, 0, 2, 1, 3, 0]})
+        L2 = lengths[2]
+        edges = [[0, 1, 0.0, 300.0], [1, 1, 0.0, 195.0], [2, 1, L2 - 8.0, L2], [3, 1, 0.0, 300.0]]
+        shape = LineString([(-300, 0), (198, 0), (200, -5), (200, -305)])
+        self.assertTrue(R.breaks(lengths, passes, edges))
+        mended, n = R.repair(edges, shape, lines, lengths, passes, [0, 0, 0, 0])
+        self.assertEqual(n, 1)
+        self.assertEqual(R.breaks(lengths, passes, mended), [])
+        self.assertEqual([p[0] for p in mended], [0, 2, 3])
+
+    def test_no_way_as_long_as_the_shape_no_mending(self):
+        from shapely.geometry import LineString
+        lines = [LineString([(-300, 0), (0, 0)]), LineString([(0, 0), (300, 0)]), LineString([(300, 20), (600, 20)])]
+        lengths = [x.length for x in lines]
+        passes = R.passes_of({"passes": [0, 1, 1, 0]})  # (edge 2 joined to nothing)
+        edges = [[0, 1, 0.0, 300.0], [1, 1, 0.0, 300.0], [2, 1, 0.0, 300.0]]
+        shape = LineString([(-300, 0), (300, 0), (300, 20), (600, 20)])
+        mended, n = R.repair(edges, shape, lines, lengths, passes, [0, 0, 0])
+        self.assertEqual((n, mended), (0, edges))
+
+
 if __name__ == "__main__":
     unittest.main()

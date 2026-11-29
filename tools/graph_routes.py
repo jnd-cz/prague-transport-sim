@@ -112,6 +112,77 @@ def breaks(lengths, passes, edges):
     return out
 
 
+REPAIR = (150.0, 300.0, 500.0)  # m before and after a break where the way round it starts and ends, tried in turn
+REPAIR_FIT = 0.05, 15.0         # the way may differ from the shape between the same points by this share, at least this
+
+
+def shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound):
+    """The shortest way over the passes from t m along edge e running in direction d (1 from its first node) to u m
+    along f running in fd, never against the way trams run (`oneway` per graph edge): (metres, [[edge, dir, from, to], ...])
+    or None within `bound` m."""
+    import heapq
+    end0 = 1 if d > 0 else 0
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, end0, ((e, d, t, lengths[e] if d > 0 else 0.0),))], set()
+    while heap:
+        dist, x, end, trail = heapq.heappop(heap)
+        if (x, end) in seen or dist > bound:
+            continue
+        seen.add((x, end))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if oneway[y] and oneway[y] != yd:
+                continue
+            if y == f and yd == fd:
+                return dist + (u if fd > 0 else lengths[f] - u), [list(p) for p in trail] + [[f, fd, 0.0 if fd > 0 else lengths[f], u]]
+            heapq.heappush(heap, (dist + lengths[y], y, 1 - yend, trail + ((y, yd, 0.0 if yd > 0 else lengths[y], lengths[y] if yd > 0 else 0.0),)))
+    return None
+
+
+def _at(edges, s):
+    acc = 0.0
+    for k, (e, d, t0, t1) in enumerate(edges):
+        run = abs(t1 - t0)
+        if acc + run >= s:
+            return k, t0 + (s - acc) * (1 if t1 >= t0 else -1)
+        acc += run
+    return len(edges) - 1, edges[-1][3]
+
+
+def repair(edges, shape, lines, lengths, passes, oneway):
+    """A route's breaks mended where the graph has the way (the maintainer's rule from the OSM tracks at Strossmayerovo
+    náměstí, #715: match the shortest way between points outside the junction): from REPAIR m before a break to REPAIR m
+    after it, the graph's shortest way, if as long as the shape between the same points within REPAIR_FIT. A shape drawn
+    along the straight track while the turning one runs beside it (Chotkova, 170 m), or 8 m off the outer track through
+    a junction (Štefánikův most), left the matcher off the network. Returns the mended edges and how many were mended."""
+    mended = 0
+    for _ in range(20):
+        cut = breaks(lengths, passes, edges)
+        if not cut:
+            break
+        k = cut[0][0]
+        s_gap = sum(abs(p[3] - p[2]) for p in edges[:k + 1])
+        total = sum(abs(p[3] - p[2]) for p in edges)
+        done = False
+        for reach in REPAIR:
+            kb, tb = _at(edges, max(0.0, s_gap - reach))
+            ka, ta = _at(edges, min(total, s_gap + reach))
+            if kb > k or ka <= k:
+                continue
+            pb, pa = lines[edges[kb][0]].interpolate(tb), lines[edges[ka][0]].interpolate(ta)
+            want = abs(shape.project(pa) - shape.project(pb))
+            w = shortest_way(lengths, passes, oneway, edges[kb][0], edges[kb][1], tb, edges[ka][0], edges[ka][1], ta,
+                             want * (1 + REPAIR_FIT[0]) + REPAIR_FIT[1])
+            if w and abs(w[0] - want) <= max(REPAIR_FIT[1], REPAIR_FIT[0] * want):
+                way = [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in w[1]]
+                edges = edges[:kb] + [[edges[kb][0], edges[kb][1], edges[kb][2], way[0][3]]] + way[1:-1] +                     [[edges[ka][0], edges[ka][1], way[-1][2], edges[ka][3]]] + edges[ka + 1:]
+                mended += 1
+                done = True
+                break
+        if not done:
+            break
+    return edges, mended
+
+
 def passes_of(g):
     out = defaultdict(set)
     p = g["passes"]
@@ -119,6 +190,14 @@ def passes_of(g):
         out[(p[k], p[k + 1])].add((p[k + 2], p[k + 3]))
         out[(p[k + 2], p[k + 3])].add((p[k], p[k + 1]))
     return out
+
+
+def _piece_points(lines, piece):
+    from shapely.ops import substring
+    e, d, t0, t1 = piece
+    seg = substring(lines[e], min(t0, t1), max(t0, t1))
+    c = list(seg.coords) if seg.geom_type == "LineString" else [seg.coords[0]]
+    return c[::-1] if t0 > t1 else c
 
 
 def one_way_match(oneway):
@@ -178,7 +257,9 @@ def main():
     print(f"{len(shapes)} shapes of {len({s['route_id'] for s in shapes.values()})} tram routes; the network on the graph "
           f"{g['build']} ({time.time() - t0:.0f} s)", flush=True)
     passes = passes_of(g)
-    lengths = [LineString(track_graph.edge_points(g, i)).length for i in range(len(g["edges"]["a"]))]
+    glines = [LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
+    lengths = [x.length for x in glines]
+    mended_total = 0
     order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
     if args.limit:
         order = order[:args.limit]
@@ -190,6 +271,11 @@ def main():
         xy = [p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5]
         t1 = time.time()
         edges, off, line, length = route_of(net, to_graph, xy, matcher)
+        edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
+        if mended:
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+            mended_total += mended
         rl = LineString(line) if len(line) > 1 else None
         st = []
         for sid_ in sh["stops"]:
@@ -216,6 +302,7 @@ def main():
     with replacing(OUT, "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False, separators=(",", ":"))
     covered = [r for r in out if r["status"] == "covered"]
+    print(f"{mended_total} breaks mended by the graph's shortest way between points outside the junction")
     print(f"{len(covered)} of {len(out)} shapes covered; {len({r['route'] for r in covered})} lines with a covered shape; "
           f"{time.time() - t0:.0f} s; wrote {os.path.relpath(OUT, ROOT)}")
     return 0
