@@ -312,10 +312,14 @@ named target takes the top level's keys it does not set. A public target:
 - gets no review tools (`review.php`, `reviews.html`, `reports/review/`), and `robots.txt` with an
   `X-Robots-Tag: noindex` header ask search engines to keep away;
 - is deployed only from a tagged commit (`git tag alpha-N`, pushed), never with `--dirty` or `--reports`;
-  `version.json` names the tag, so a tester's note says which version it was;
+  `version.json` names the tag, so a tester's note says which version it was, and the menu's version line shows it;
+- is deployed only when `CHANGELOG.md` and `CHANGELOG.en.md` have the tag's section (#931);
 - is checked after a deploy: the page and `version.json` served, every review tool 404, `feedback/` 403.
 
-`python -P -E tools/deploy.py --target alpha` from a checkout at the tag (`--dry-run` first).
+A release (#931): write its section at the top of `CHANGELOG.md` (Czech, first) and `CHANGELOG.en.md`, `## alpha-N
+(date)` and what a player notices with its issues, merge it, tag that commit (`git tag -a alpha-N`, the message the
+section in one line, and push the tag), then `python -P -E tools/deploy.py --target alpha` from a checkout at the tag
+(`--dry-run` first). The menu's What's new shows the changelog in the player's language.
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the

@@ -14,7 +14,8 @@ The test site's access protection is the web host's (Plesk: Password-Protected D
 the URL is checked to answer 401 without a login.
 A "public" target (the closed alpha, #350) has no login: no review tools go up (review.php, reviews.html, overview.html,
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
-version testers name), and after a deploy the URL is checked to serve the page and none of the review tools.
+version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931), and after a deploy the
+URL is checked to serve the page and none of the review tools.
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
@@ -159,6 +160,21 @@ def pack(rels):
 def tag(commit):
     """The tags on the commit, comma-separated, or ''."""
     return ", ".join(git("tag", "--points-at", commit).split())
+
+
+CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")  # (what changed in each release, for its testers; the menu shows it, #931)
+
+
+def unlisted(tags, root=ROOT):
+    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags."""
+    want = {t.strip() for t in tags.split(",") if t.strip()}
+    out = []
+    for name in CHANGELOGS:
+        path = os.path.join(root, name)
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if not want & {line[3:].split(" ")[0] for line in text.splitlines() if line.startswith("## ")}:
+            out.append(name)
+    return out
 
 
 def site(commit, reports=False, github=True, public=False):
@@ -514,6 +530,9 @@ def main(argv=None, connect=connect):
     if public and not tag(commit) and not args.dry_run:
         raise SystemExit(f"{commit[:7]} has no tag: a public target gets only a tagged commit "
                          "(git tag alpha-N, git push origin alpha-N), the version its testers name")
+    if public and tag(commit) and unlisted(tag(commit)) and not args.dry_run:
+        raise SystemExit(f"{tag(commit)} has no section in {', '.join(unlisted(tag(commit)))}: write what changed for "
+                         "its testers first (`## alpha-N (date)`, both languages, #931)")
     local = site(commit, args.reports, public=public)
     hashes = {r: digest(v) for r, v in local.items()}
     ftp = Host(connect, cfg, password(cfg))
