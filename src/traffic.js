@@ -171,6 +171,9 @@ const BODY_L = 7.0, BODY_W = 1.25;
 // the car the give-way audit measures every way with (tools/bench/giveway.js: 4.4 x 1.8 m, as every car before #250);
 // a car in the traffic is its type's size (c.half, c.halfW)
 const REF_HALF = 2.2, REF_HALFW = 0.9;
+// a way out of the band this long and back in it meets the track again: room for a car to stand clear between (two car
+// halves and the yield gaps, as the places with no room between them crossed as one, _wayCrossings), a place of its own
+const SPLIT = 2 * REF_HALF + 2 * YIELD_GAP;
 // a car whose box comes nearer a passing body than this holds the tram up (side by side they would touch)
 const SIDE_BY_SIDE = 0.1;
 
@@ -1104,6 +1107,11 @@ export class Traffic {
         if (n && n.d < NEAR) {
           const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
           const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
+          // (back in the band after SPLIT m and more out of it, near the track all the while: a place of its own, with its
+          // own entry. Line 17 s 20609-20705, lane 1477 then the turn to 1651: on the rails with the trams, out beside them
+          // for 50 m, and onto the rails again; taken as one place, held where it first turned in, a car past that turned
+          // back onto the rails 10 m ahead of our tram, seed 15, #602)
+          if (cur && n.d < BAND && cur.bIn !== null && s - cur.bOut >= SPLIT) { cur.sOut = s; cur.endsIn = false; cur = null; }
           if (!cur) {
             const sOurs = ours();
             cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
@@ -1165,7 +1173,10 @@ export class Traffic {
     seq.forEach(([path, off], k) => {
       for (const st of this._trackCrossings(path)) {
         const prev = xs.findLast((o) => o.rt === st.rt);
-        let x = prev && prev.endsIn && st.startsIn && Math.abs(prev.dNearOut - (off + st.sIn)) < 0.01 ? prev : null;
+        // (not where the way was out of the band SPLIT m and more before it comes back into it: a place of its own, as within
+        // one path, _trackCrossings)
+        const apart = prev && prev.dBandOut !== null && st.bIn !== null && off + st.bIn - prev.dBandOut >= SPLIT;
+        let x = prev && prev.endsIn && st.startsIn && !apart && Math.abs(prev.dNearOut - (off + st.sIn)) < 0.01 ? prev : null;
         if (x) {
           x.flips += st.flips + (x.sides[1] !== st.sides[0] ? 1 : 0);
           x.sides = [x.sides[0], st.sides[1]]; x.minD = Math.min(x.minD, st.minD); x.parts.push(st);
