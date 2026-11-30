@@ -122,6 +122,35 @@ class Ends(unittest.TestCase):
         R.ends(plain, names, lengths, passes, [0, 0, 0, 0], depots={3})
         self.assertEqual((plain[0]["turn"][1], plain[1]["turn"][0]), ("single", "single"))
 
+    def test_an_unmarked_start_on_the_regular_route_beside_a_depot_is_a_pull_out(self):
+        # (the maintainer, #940: the timetable leaves a pull-out unmarked where its first stop lies on the line's regular
+        # route, line 37 from Starý Hloubětín B out of Vozovna Hloubětín.) Edge 3 is a depot's track beyond edge 2's east
+        # end; line 37's trips run west past u2, 5 m from it; some start there
+        lengths = [100.0, 150.0, 100.0, 50.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 1, 1, 2, 0, 2, 1, 3, 0]})
+        names = {"e": "E", "u2": "U", "w": "W", "u1": "U"}
+        mk = lambda st, edges, d: {"status": "covered", "route": "37", "direction": d, "edges": edges,  # noqa: E731
+                                   "stops": [[s, 0, 0] for s in st]}
+        through = mk(("e", "u2", "w"), [[2, -1, 99.0, 0.0], [1, -1, 150.0, 0.0]], 1)
+        start = mk(("u2", "w"), [[2, -1, 95.0, 0.0], [1, -1, 150.0, 0.0]], 1)
+        R.ends([through, start], names, lengths, passes, [0, 0, 0, 0], depots={3})
+        self.assertEqual((start["turn"][0], start["turnM"][0]), ("depot", 5.0))
+        # (where the line turns, arriving the other way at a stop of that name, the start is the turn's, not a pull-out)
+        arrive = mk(("w", "u1"), [[1, 1, 0.0, 150.0], [2, 1, 0.0, 90.0]], 0)
+        start = mk(("u2", "w"), [[2, -1, 95.0, 0.0], [1, -1, 150.0, 0.0]], 1)
+        R.ends([through, start, arrive], names, lengths, passes, [0, 0, 0, 0], depots={3})
+        self.assertNotEqual(start["turn"][0], "depot")
+        # (nor where it arrives the other way about as often at a stop of another name nearby: Kobylisy, then Březiněveská)
+        names["v1"] = "V"
+        arrive = mk(("w", "v1"), [[1, 1, 0.0, 150.0], [2, 1, 0.0, 90.0]], 0)
+        start = mk(("u2", "w"), [[2, -1, 95.0, 0.0], [1, -1, 150.0, 0.0]], 1)
+        places = {"e": (350.0, 0.0), "u2": (345.0, 0.0), "w": (100.0, 0.0), "v1": (340.0, 0.0)}
+        R.ends([through, start, arrive], names, lengths, passes, [0, 0, 0, 0], depots={3}, places=places)
+        self.assertNotEqual(start["turn"][0], "depot")
+        arrive["trips"], start["trips"] = 1, 16   # (2 trips in against 32 out of the depot: Starý Hloubětín)
+        R.ends([through, start, arrive], names, lengths, passes, [0, 0, 0, 0], depots={3}, places=places)
+        self.assertEqual(start["turn"][0], "depot")
+
     def test_a_line_rests_where_the_fact_says_not_on_the_shortest_way(self):
         # (data/truth.json loopTracks, the maintainer, #940: line 19 rests on Depo Hostivař's east tracks) from the arrival
         # (edge 0) two tracks run to the departure (edge 3): the straight one (1, 100 m) and the bowed one (2), where the
@@ -141,6 +170,23 @@ class Ends(unittest.TestCase):
                lines=lines)
         self.assertEqual((a["turn"][1], b["turn"][0]), ("loop", "loop"))
         self.assertAlmostEqual(a["turnM"][1], 10 + lengths[2] + 10, places=1)   # (round the bowed one, where it rests)
+
+    def test_a_loops_tracks_with_their_regular_and_diverted_lines(self):
+        # (data/truth.json loopTracks, the maintainer, #940: Spojovací's outer track line 9's, diverted 37's; a line regular
+        # on one track and diverted on another rests on its regular one)
+        import json
+        import tempfile
+        fact = {"loopTracks": {"approach": 60, "places": [{"terminus": "Spojovací", "tracks": [
+            {"name": "outer", "at": [[50.0917978, 14.500113]], "lines": ["9"], "diverted": [{"line": "37", "since": "2026-11"}]},
+            {"name": "inner", "at": [[50.0915257, 14.5000698]], "lines": ["1"], "diverted": [{"line": "31"}, {"line": "9"}]}]}]}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "truth.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(fact, fh)
+            got = R.loop_tracks(path)
+        self.assertEqual([(x["terminus"], sorted(x["lines"])) for x in got], [("Spojovací", ["37", "9"]), ("Spojovací", ["1", "31"])])
+        self.assertEqual(got[0]["arrive"], "Spojovací")   # (the stop they arrive at, the same unless the fact names another)
+        self.assertEqual(len(got[0]["points"]), 1)
 
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
         # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting
