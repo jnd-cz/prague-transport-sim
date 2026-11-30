@@ -84,6 +84,28 @@ class OnNetwork(unittest.TestCase):
         self.assertIsNone(R.joined([[[0, 1, 0.0, 90.0]], [[1, 1, 10.0, 50.0]]], g, [0, -1]))
 
 
+class Ends(unittest.TestCase):
+    """Whether a single-direction tram turns at a route's end (the maintainer, #937: a single track with no way to turn,
+    as at Libuš, is for a bidirectional tram only)."""
+
+    def test_a_loop_turns_and_a_single_track_does_not(self):
+        # edge 0 runs out to the terminus T, on into a loop (edge 1) whose end leads into edge 2, the track home; from
+        # 2's far end a single track (edge 3) runs to the terminus U and ends there
+        lengths = [100.0, 150.0, 100.0, 50.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 1, 1, 2, 0, 2, 1, 3, 0]})
+        names = {"h1": "H1", "h2": "H2", "h3": "H3", "h4": "H4", "t1": "T", "t2": "T", "u1": "U", "u2": "U"}
+        r = lambda st, edges: {"status": "covered", "edges": edges, "stops": [[st[0], 0, 0], [st[1], 0, 0]]}  # noqa: E731
+        into = r(("h1", "t1"), [[0, 1, 0.0, 100.0]])                      # (out to T, at 0's end)
+        home = r(("t2", "h2"), [[1, 1, 140.0, 150.0], [2, 1, 0.0, 100.0]])  # (from T round the loop's end, home)
+        stub_in = r(("h3", "u1"), [[2, 1, 50.0, 100.0], [3, 1, 0.0, 45.0]])  # (into the stub, to U near its end)
+        stub_out = r(("u2", "h4"), [[3, -1, 45.0, 0.0], [2, -1, 100.0, 50.0]])  # (back out of it: reversing)
+        R.ends([into, home, stub_in, stub_out], names, lengths, passes, [0, 0, 0, 0])
+        self.assertEqual(into["turn"], [None, True])
+        self.assertEqual(home["turn"], [True, None])
+        self.assertEqual(stub_in["turn"], [None, False])
+        self.assertEqual(stub_out["turn"], [False, None])
+
+
 class Repair(unittest.TestCase):
     """A break mended by the graph's shortest way between points outside the junction (the maintainer's rule, #715)."""
 

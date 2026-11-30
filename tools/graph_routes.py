@@ -14,6 +14,10 @@ A route: `route` (the line's number), `route_id`, `direction`, `shape`, `trips` 
 [[edge, dir, from, to], ...] in order (`dir` 1 from the edge's first node to its second, -1 back; `from`, `to` in metres
 along the edge from its first node), `off` [[x, y, metres], ...] (where it left the network, and how far it ran off),
 `length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
+`turn` [start, end] (a covered route): whether a single-direction tram turns there, by `ends`: true where it goes on from
+another route's end at that stop's name to this one's start (from this one's end to another's start) over the passes,
+never reversing; false where they meet only by reversing (a single track with no way to turn: Libuš, for a bidirectional
+tram only, the maintainer on #937); null where no route ends (starts) at that stop.
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
 "no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
 has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
@@ -238,6 +242,55 @@ def repair(edges, shape, lines, lengths, passes, oneway):
     return edges, mended
 
 
+TURN_BOUND = 2000.0  # m: the way on from a route's end, round a loop or the blocks, to a route's start at the same stop
+JOIN_WITHIN = 300.0  # m of the next route's start where the tram may join it: a loop's two tracks between the same
+                     # switches, the arriving shape matched onto the outer, the departing one onto the inner (Bílá Hora:
+                     # the tram joins it 42 m on, at the switch out)
+
+
+def stop_names():
+    """{GTFS stop ID: its name}."""
+    with zipfile.ZipFile(GTFS) as z:
+        return {r["stop_id"]: r["stop_name"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), encoding="utf-8-sig"))}
+
+
+def goes_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+    """Whether a tram goes on, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
+    ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way, or over the
+    passes."""
+    e, d, _, t = a[-1]
+    acc = 0.0
+    for f, fd, u, u1 in b:
+        if acc > JOIN_WITHIN:
+            break
+        if f == e and fd == d and (u - t) * d >= -1.0:
+            return True
+        if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
+            return True
+        if shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound) is not None:
+            return True
+        acc += abs(u1 - u)
+    return False
+
+
+def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND):
+    """Each covered route's `turn` [start, end] (the module's docstring): routes meet at a stop by its name (the arrival and
+    departure platforms of a terminus have different IDs)."""
+    ok = [r for r in routes if r["status"] == "covered" and r["edges"] and r["stops"]]
+    last = lambda r: names.get(r["stops"][-1][0])  # noqa: E731
+    first = lambda r: names.get(r["stops"][0][0])  # noqa: E731
+    for r in ok:
+        r["turn"] = [None, None]
+    for a in ok:
+        for b in ok:
+            if a is b or last(a) is None or last(a) != first(b):
+                continue
+            on = goes_on(lengths, passes, oneway, a["edges"], b["edges"], bound)
+            a["turn"][1] = bool(a["turn"][1]) or on
+            b["turn"][0] = bool(b["turn"][0]) or on
+    return ok
+
+
 def passes_of(g):
     out = defaultdict(set)
     p = g["passes"]
@@ -351,6 +404,10 @@ def main():
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
               f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+    ends(out, stop_names(), lengths, passes, sp["dir"])
+    stub = sorted({f"{r['route']} {'from' if k == 0 else 'to'} {s}" for r in out for k, s in
+                   ((0, r["stops"][0][0]), (1, r["stops"][-1][0])) if r.get("turn") and r["turn"][k] is False})
+    print(f"{len(stub)} route ends a single-direction tram cannot turn at: {', '.join(stub[:40])}")
     res = {"format": 1, "graph": g["build"], "routes": out}
     res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
     res["attribution"] = sources.attribution(res["provenance"])
