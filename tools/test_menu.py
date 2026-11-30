@@ -116,7 +116,7 @@ class Menu(unittest.TestCase):
         page.select_option("#optWeather", "snow")
         page.check("#optAuto")
         page.click("#tabData")
-        self.assertFalse(page.is_visible("#btnClearPkgs"), "no add-ons installed: nothing to remove")
+        self.assertFalse(page.is_visible("#clearRow"), "no add-ons installed: nothing to remove, nor its text")
         self.assertEqual(page.input_value("#optPerfSend"), "ask")
         page.select_option("#optPerfSend", "never")
         self.assertEqual(page.evaluate("localStorage.getItem('tram.perfSend')"), "never")

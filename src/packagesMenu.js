@@ -165,7 +165,7 @@ export function initPackages({ onChange }) {
   tab.addEventListener('open', () => { last = []; render(); });
   // the Data tab's "Remove all add-ons": each installed package as its own Remove does it, after one question
   const clear = document.getElementById('btnClearPkgs');
-  const count = () => { clear.textContent = t('data.clear', { n: state.size }); clear.hidden = !state.size; };
+  const count = () => { clear.textContent = t('data.clear', { n: state.size }); document.getElementById('clearRow').hidden = !state.size; };
   document.getElementById('tabData').addEventListener('open', count);
   clear.addEventListener('click', () => {
     if (!state.size || !confirm(t('data.clearAsk', { n: state.size }))) return;

@@ -335,8 +335,10 @@
         <p class="dim" data-i18n="data.perfAbout"></p>
         <div class="btns"><button id="btnReset" data-i18n="data.reset" data-shift></button></div>
         <p class="dim" data-i18n="data.resetAbout"></p>
-        <div class="btns"><button id="btnClearPkgs" data-shift></button></div>
-        <p class="dim" data-i18n="data.clearAbout"></p>
+        <div id="clearRow" hidden>
+          <div class="btns"><button id="btnClearPkgs" data-shift></button></div>
+          <p class="dim" data-i18n="data.clearAbout"></p>
+        </div>
       </section>
       <section role="tabpanel" data-panel="about" hidden>
         <div class="attrib" id="attrib"></div>
