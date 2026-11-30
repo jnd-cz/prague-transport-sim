@@ -925,6 +925,16 @@ def main():
     print(f"sharp turns (over 60 degrees): path {sharp(pts)}, pathBack {sharp(back_pts)}")
     track_source = {"path": geo.sources(route_m, route_ends),
                     "pathBack": geo.sources(back_m, back_ends) if back_m else []}
+    # (the route over the city graph, each piece with its s along the drawn path: the lists at s read from the edges,
+    # tools/edge_lists.py; #715 step 2)
+    graph_route = None
+    if FROM_ROUTES:
+        import graph_routes
+        g_city = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
+        to_g = graph_routes.edge_map(net, g_city)
+        graph_route = {"graph": g_city["build"],
+                       "path": graph_routes.to_graph_pieces(route_m.pieces, route_ends, net, g_city, to_g),
+                       "pathBack": graph_routes.to_graph_pieces(back_m.pieces, back_ends, net, g_city, to_g) if back_m else []}
     print(f"opposite route: {len(path_back)} nodes")
 
     # ---------------- crossings and signals
@@ -1318,6 +1328,7 @@ def main():
         "tracks": track_lines,
         "pathBack": path_back,
         "trackSource": track_source,
+        **({"route": graph_route} if graph_route else {}),
         "trackCurve": {"tol": track_curve.TOL, "fill": track_curve.FILL_TOL},
         "buildings": buildings,
         "roads": roads,
