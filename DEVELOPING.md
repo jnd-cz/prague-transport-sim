@@ -196,7 +196,10 @@ The OSM answers are cached in `raw/` (line 22), `raw/runN-M/` (a run such as 9 â
 (`tools/osm_local.py`, `tools/geo.py`): a new snapshot's extract or an edit to either file recomputes
 them. A line without an OSM route
 relation (a substitute line such as 37) is built like a run, from its GTFS shapes (`--gtfs` forces
-it). Built lines: 9, 17, 22, 23, 37.
+it). The path and the opposite path are the routes of the shapes the line's trips run on, over the city's track graph
+(`data/city.routes.json`, built before the lines; a run's routes joined at the terminus), so a line starts and ends at
+its trips' first and last stop (#715 step 2, #937); `--match-osm` matches the line's OSM route over DI's network
+instead, as before. Built lines: 9, 17, 22, 23, 37.
 
 The city's steps, once before the lines (none reads a line's file; a line may take its route from `graph_routes`, #715), then the steps after each line's `build_line` (`tools/rebuild.py` runs them in this order; its docstring is the one
 list). Each also runs alone, as `python -P -E tools/<step>.py --line N` (the line-17 tools take the line

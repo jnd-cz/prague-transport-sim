@@ -69,8 +69,9 @@ POLE_CLEAR = 1.5    # m from the track's centre: a stop sign's pole nearer stand
 
 REFRESH = "--refresh" in sys.argv
 # the path and the opposite path from the timetable's routes over the city graph (data/city.routes.json,
-# tools/graph_routes.py) instead of matching the line's route over DI's network again (#715 step 2)
-FROM_ROUTES = "--from-routes" in sys.argv
+# tools/graph_routes.py; #715 step 2, the maintainer on #937: a line starts and ends where the trips it drives do);
+# --match-osm matches the line's OSM route over DI's network instead, as before
+FROM_ROUTES = "--match-osm" not in sys.argv
 FETCH = "--fetch" in sys.argv  # downloads what raw/ lacks; a cache miss is an error without it (#223)
 # decimals of the tracks' and paths' coordinates: the fitted curves (#204) to the millimetre (to the centimetre, points
 # 0.4 m apart scatter 0.7° in direction and a 19 m curve read 15.5 m over 2 m at Právnická fakulta)

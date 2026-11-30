@@ -120,6 +120,11 @@ are two routes (#34).
   one, by the page for the others, with one matcher (a module both run, as #37's core). A feed's shapes are optional
   in GTFS, so the matcher takes the shape where there is one and the stops' order over the graph where not. A route
   the graph does not cover is listed with its reason (#715).
+- **A line's variants are its routes:** a line has several (lines 17 and 22 alternate termini during the day, beside
+  the depot runs), and the player chooses one from the timetable. A route whose terminus is a single track with no
+  way to turn (Libuš) is offered only for a bidirectional tram: a single-direction tram may ride one run there but
+  cannot turn back to go on (the maintainer, #937, 2026-11-30). A built line starts and ends where its route does,
+  the first and last stop of the trips it drives.
 - **Free ride:** any track and any switch the player sets, the whole graph, terminus loops included, and on from a
   finished run into the next shift's (as in SimT). So nothing on the track is placed for one line: what stands on an
   edge is placed for the edge in both directions, and the tiles stream around wherever the tram is, not along a
