@@ -199,7 +199,10 @@ relation (a substitute line such as 37) is built like a run, from its GTFS shape
 it). The path and the opposite path are the routes of the shapes the line's trips run on, over the city's track graph
 (`data/city.routes.json`, built before the lines; a run's routes joined at the terminus), so a line starts and ends at
 its trips' first and last stop (#715 step 2, #937); `--match-osm` matches the line's OSM route over DI's network
-instead, as before. Built lines: 9, 17, 22, 23, 37.
+instead, as before. The line file keeps the route (`route`: its pieces over the city graph, each with its `s` along the
+drawn path), and the lists the graph has are read along it (`tools/edge_lists.py`): the bridges and tunnels here, the
+posted speeds in `osm_speeds`; `tools/bench/edge_lists.py` compares them with the line's own. Built lines: 9, 17, 22,
+23, 37.
 
 The city's steps, once before the lines (none reads a line's file; a line may take its route from `graph_routes`, #715), then the steps after each line's `build_line` (`tools/rebuild.py` runs them in this order; its docstring is the one
 list). Each also runs alone, as `python -P -E tools/<step>.py --line N` (the line-17 tools take the line
@@ -214,11 +217,11 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 |---|---|---|
 | `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
 | `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
-| `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them, the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
+| `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
-| `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves |
+| `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
