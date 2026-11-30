@@ -292,8 +292,14 @@ are acquired:
 ### Transport infrastructure (DI set 7)
 
 Acquisition and offline inspection: `python -P -E tools/dtm_di.py --fetch`, then
-`python -P -E tools/dtm_di.py`. It selects districts from both route directions of the five built
-lines and the snapshot's OSM district boundaries. Sources go to `raw/dtm-di/`, separately from the
+`python -P -E tools/dtm_di.py`. It selects every district the city's tram ways cross (OSM's, depots and sidings
+included: the track graph is the whole network's, #715) and both route directions of the five built lines, by the
+snapshot's OSM district boundaries: 20 districts. `--fetch` takes only the districts not held, at the index's newest
+state, and keeps the index it read as `catalogue-<date>.json`; the held packages stay as they are, so two states can
+stand side by side: in snapshot `2026-11-30` Praha 15, Slivenec, Štěrboholy and Zličín are at 2026-09-30, the other 16
+at 2026-10-31 (on 2026-11-30 the index listed only 2026-09-30 and October's paths answered 404; all 20 are JVF 1.4.3;
+the four's tram records are all `NeuplnaData`, last changed 2026-07-24, while October changed 2,526 of the 16's 23,464:
+the next refresh brings all 20 to one state, #63). Sources go to `raw/dtm-di/`, separately from the
 ZPS street survey: public **JVF ZIPs**, catalogue, exact download provenance and provider terms.
 The snapshot scanner includes them; the report reads the ZIPs directly, without unpacking or
 altering generated line data. [Access/licence distinction and measurements](docs/decisions/2026-10-27-track-source.md#district-acquisition-2026-10-30-61).

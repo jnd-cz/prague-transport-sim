@@ -3,6 +3,7 @@
 
     python -P -E tools/test_dtm_di.py
 """
+import io
 import json
 from pathlib import Path
 import sys
@@ -76,6 +77,39 @@ class Report(unittest.TestCase):
             self.assertEqual(len(group['files']), 4)
             self.assertFalse(group['unzip'])
             self.assertTrue(all(len(f['sha256']) == 64 for f in group['files']))
+
+
+class Acquire(unittest.TestCase):
+    def test_a_later_run_fetches_only_the_districts_not_held(self):
+        held = {'code': '500089', 'name': 'Praha 2', 'lines': [9], 'file': 'held.jvf.zip', 'state': '2026-10-31T00:00',
+                'url': 'u', 'sha256': 'h'}
+        package = io.BytesIO()
+        with zipfile.ZipFile(package, 'w') as z:
+            z.writestr('DI.jvf.xml', '<x/>')
+        name = 'VS_CZ010_MOMC_547387_20260930_DI.jvf.zip'
+        index = [{'obec': 'Praha 15', 'formats': [{'obec_kod': '547387', 'format': 'JVF', 'platnost': '2026-09-30T00:00',
+                                                   'soubor_nazev': name, 'kod_stazeni': f'id/{name}',
+                                                   'velikost': str(len(package.getvalue()))}]}]
+        asked = []
+
+        def get(url, body=None):
+            asked.append(url)
+            return json.dumps(index).encode() if url == dtm_di.DOWNLOADS else package.getvalue()
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder)
+            (raw / 'provenance.json').write_text(json.dumps({'packages': [held], 'terms_url': 't'}), encoding='utf-8')
+            with patch.object(dtm_di, 'RAW', raw), patch.object(dtm_di, 'get', get):
+                dtm_di.acquire([{'code': '500089', 'name': 'Praha 2', 'lines': [9]},
+                                {'code': '547387', 'name': 'Praha 15', 'lines': []}], day='2026-11-30')
+            prov = json.loads((raw / 'provenance.json').read_text(encoding='utf-8'))
+            self.assertTrue((raw / 'catalogue-2026-11-30.json').exists())
+            self.assertTrue((raw / name).exists())
+        self.assertEqual(asked, [dtm_di.DOWNLOADS, dtm_di.BASE + f'id/{name}'])  # (no terms, no held package)
+        self.assertEqual([p['code'] for p in prov['packages']], ['500089', '547387'])
+        self.assertEqual(prov['packages'][0], held)
+        self.assertEqual(prov['packages'][1]['catalogue'], 'catalogue-2026-11-30.json')
+        self.assertEqual(prov['packages'][1]['state'], '2026-09-30T00:00')
+        self.assertEqual(prov['terms_url'], 't')
 
 
 if __name__ == '__main__':
