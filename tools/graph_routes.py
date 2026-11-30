@@ -418,8 +418,9 @@ def from_depots(lengths, passes, oneway, depots, bound=DEPOT_REACH):
 
 
 def loop_tracks(truth=None):
-    """data/truth.json loopTracks as [{terminus, lines (set), points (city frame)}], one per track: where each line's
-    trams rest in a terminus loop of several tracks (the maintainer, #940). A track's regular and diverted lines rest
+    """data/truth.json loopTracks as [{terminus, arrive, lines (set), points (city frame)}], one per track: where each
+    line's trams rest in a terminus loop of several tracks (the maintainer, #940); `terminus` the stop name they leave
+    from again, `arrive` the one they arrive at (the same unless the fact names another). A track's regular and diverted lines rest
     there alike (a diverted line ends at that terminus only while diverted); a line listed regular on one track and
     diverted on another rests on its regular one."""
     from geo import Frame
@@ -431,7 +432,7 @@ def loop_tracks(truth=None):
         for t in x["tracks"]:
             lines = {str(v) for v in t.get("lines", ())} | {str(v["line"]) for v in t.get("diverted", ())
                                                             if str(v["line"]) not in regular}
-            out.append({"terminus": x["terminus"], "lines": lines,
+            out.append({"terminus": x["terminus"], "arrive": x.get("arrive", x["terminus"]), "lines": lines,
                         "points": [tuple(map(float, f.xy(la, lo))) for la, lo in t["at"]]})
     return out
 
@@ -524,7 +525,7 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
         import shapely
         tree = shapely.STRtree(lines)
         for f in rests:
-            arr = [a for a in ok if last(a) == f["terminus"] and str(a.get("route")) in f["lines"]]
+            arr = [a for a in ok if last(a) == f.get("arrive", f["terminus"]) and str(a.get("route")) in f["lines"]]
             dep = [b for b in ok if first(b) == f["terminus"] and str(b.get("route")) in f["lines"]]
             got = {}
             for a in arr:

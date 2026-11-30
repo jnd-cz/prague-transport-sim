@@ -156,6 +156,7 @@ class Ends(unittest.TestCase):
                 json.dump(fact, fh)
             got = R.loop_tracks(path)
         self.assertEqual([(x["terminus"], sorted(x["lines"])) for x in got], [("Spojovací", ["37", "9"]), ("Spojovací", ["1", "31"])])
+        self.assertEqual(got[0]["arrive"], "Spojovací")   # (the stop they arrive at, the same unless the fact names another)
         self.assertEqual(len(got[0]["points"]), 1)
 
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):

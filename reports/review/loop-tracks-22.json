@@ -33,7 +33,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 22 at Vypich: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 22 at Vypich: on which track do its trams rest between arriving and leaving again? They arrive at Vypich B and leave from Vypich A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Zahradní Město|22",
@@ -63,7 +63,129 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 22 at Zahradní Město: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 22 at Zahradní Město: on which track do its trams rest between arriving and leaving again? They arrive at Zahradní Město B and leave from Zahradní Město A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Kubánské náměstí|6",
+   "kind": "loop track",
+   "terminus": "Kubánské náměstí",
+   "route": "6",
+   "x": 3686.27,
+   "y": -2372.61,
+   "marks": [
+    {
+     "x": 3696.88,
+     "y": -2556.11,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1680
+    },
+    {
+     "x": 3731.28,
+     "y": -2530.9,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1672
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 6 at Kubánské náměstí (another line's terminus in line 22's world): on which track do its trams rest between arriving and leaving again? They arrive at Kubánské náměstí B and leave from Kubánské náměstí C. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Kubánské náměstí|21",
+   "kind": "loop track",
+   "terminus": "Kubánské náměstí",
+   "route": "21",
+   "x": 3686.27,
+   "y": -2372.61,
+   "marks": [
+    {
+     "x": 3696.88,
+     "y": -2556.11,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1680
+    },
+    {
+     "x": 3731.28,
+     "y": -2530.9,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1672
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 21 at Kubánské náměstí (another line's terminus in line 22's world): on which track do its trams rest between arriving and leaving again? They arrive at Kubánské náměstí B and leave from Kubánské náměstí C. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Staré Strašnice>Radošovická|91",
+   "kind": "loop track",
+   "terminus": "Radošovická",
+   "route": "91",
+   "x": 4776.25,
+   "y": -2795.33,
+   "marks": [
+    {
+     "x": 4872.15,
+     "y": -3006.9,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1990
+    },
+    {
+     "x": 4887.75,
+     "y": -2990.95,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1996
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 91 at Staré Strašnice → Radošovická (another line's terminus in line 22's world): on which track do its trams rest between arriving and leaving again? They arrive at Staré Strašnice B and leave from Radošovická C. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Staré Strašnice"
+  },
+  {
+   "id": "Staré Strašnice>Radošovická|95",
+   "kind": "loop track",
+   "terminus": "Radošovická",
+   "route": "95",
+   "x": 4776.25,
+   "y": -2795.33,
+   "marks": [
+    {
+     "x": 4872.15,
+     "y": -3006.9,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1990
+    },
+    {
+     "x": 4887.75,
+     "y": -2990.95,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1996
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 95 at Staré Strašnice → Radošovická (another line's terminus in line 22's world): on which track do its trams rest between arriving and leaving again? They arrive at Staré Strašnice B and leave from Radošovická C. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Staré Strašnice"
   },
   {
    "id": "Zahradní Město|99",
@@ -93,7 +215,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 99 at Zahradní Město: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 99 at Zahradní Město (another line's terminus in line 22's world): on which track do its trams rest between arriving and leaving again? They arrive at Zahradní Město B and leave from Zahradní Město A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   }
  ]
 }

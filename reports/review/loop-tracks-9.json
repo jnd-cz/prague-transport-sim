@@ -33,7 +33,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 7 at Kotlářka: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 7 at Kotlářka (another line's terminus in line 9's world): on which track do its trams rest between arriving and leaving again? They arrive at Kotlářka D and leave from Kotlářka C. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Sídliště Řepy|10",
@@ -63,7 +63,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 10 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 10 at Sídliště Řepy (another line's terminus in line 9's world): on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Řepy B and leave from Sídliště Řepy A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Sídliště Řepy|98",
@@ -93,15 +93,15 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 98 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 98 at Sídliště Řepy (another line's terminus in line 9's world): on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Řepy B and leave from Sídliště Řepy A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
-   "id": "Želivského|91",
+   "id": "Olšanské hřbitovy>Želivského|7",
    "kind": "loop track",
    "terminus": "Želivského",
-   "route": "91",
-   "x": 3616.35,
-   "y": -1509.35,
+   "route": "7",
+   "x": 3060.08,
+   "y": -1458.52,
    "marks": [
     {
      "x": 3089.53,
@@ -123,7 +123,39 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 91 at Želivského: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 7 at Olšanské hřbitovy → Želivského (another line's terminus in line 9's world): on which track do its trams rest between arriving and leaving again? They arrive at Olšanské hřbitovy A and leave from Želivského D. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Olšanské hřbitovy"
+  },
+  {
+   "id": "Olšanské hřbitovy>Želivského|95",
+   "kind": "loop track",
+   "terminus": "Želivského",
+   "route": "95",
+   "x": 3060.08,
+   "y": -1458.52,
+   "marks": [
+    {
+     "x": 3089.53,
+     "y": -1500.84,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1582
+    },
+    {
+     "x": 3057.46,
+     "y": -1502.41,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1581
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 95 at Olšanské hřbitovy → Želivského (another line's terminus in line 9's world): on which track do its trams rest between arriving and leaving again? They arrive at Olšanské hřbitovy A and leave from Želivského D. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Olšanské hřbitovy"
   }
  ]
 }

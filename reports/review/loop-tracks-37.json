@@ -33,7 +33,49 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 37 at Lehovec: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 37 at Lehovec: on which track do its trams rest between arriving and leaving again? They arrive at Lehovec B and leave from Lehovec A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Spojovací|37",
+   "kind": "loop track",
+   "terminus": "Spojovací",
+   "route": "37",
+   "x": 5599.71,
+   "y": -299.59,
+   "marks": [
+    {
+     "x": 5652.38,
+     "y": -277.85,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 2004
+    },
+    {
+     "x": 5653.09,
+     "y": -302.51,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2010
+    },
+    {
+     "x": 5645.22,
+     "y": -307.42,
+     "label": "inner",
+     "color": "#22a35a",
+     "edge": 2009
+    }
+   ],
+   "options": [
+    "outer",
+    "middle",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 37 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
   },
   {
    "id": "Lehovec|94",
@@ -63,7 +105,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 94 at Lehovec: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 94 at Lehovec (another line's terminus in line 37's world): on which track do its trams rest between arriving and leaving again? They arrive at Lehovec B and leave from Lehovec A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Spojovací|30",
@@ -101,7 +143,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 30 at Spojovací: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "info": "Line 30 at Spojovací (another line's terminus in line 37's world): on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
    "recorded": {
     "v": "middle",
     "t": 0
@@ -143,51 +185,9 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 31 at Spojovací: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "info": "Line 31 at Spojovací (another line's terminus in line 37's world): on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
    "recorded": {
     "v": "inner",
-    "t": 0
-   }
-  },
-  {
-   "id": "Spojovací|37",
-   "kind": "loop track",
-   "terminus": "Spojovací",
-   "route": "37",
-   "x": 5599.71,
-   "y": -299.59,
-   "marks": [
-    {
-     "x": 5652.38,
-     "y": -277.85,
-     "label": "outer",
-     "color": "#e8452c",
-     "edge": 2004
-    },
-    {
-     "x": 5653.09,
-     "y": -302.51,
-     "label": "middle",
-     "color": "#2c7be8",
-     "edge": 2010
-    },
-    {
-     "x": 5645.22,
-     "y": -307.42,
-     "label": "inner",
-     "color": "#22a35a",
-     "edge": 2009
-    }
-   ],
-   "options": [
-    "outer",
-    "middle",
-    "inner",
-    "unsure"
-   ],
-   "info": "Line 37 at Spojovací: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
-   "recorded": {
-    "v": "outer",
     "t": 0
    }
   },
@@ -227,7 +227,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 90 at Spojovací: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 90 at Spojovací (another line's terminus in line 37's world): on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Starý Hloubětín|8",
@@ -257,7 +257,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 8 at Starý Hloubětín: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 8 at Starý Hloubětín (another line's terminus in line 37's world): on which track do its trams rest between arriving and leaving again? They arrive at Starý Hloubětín V and leave from Starý Hloubětín F. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   }
  ]
 }

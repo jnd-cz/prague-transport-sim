@@ -34,6 +34,38 @@ class Tracks(unittest.TestCase):
         lines, lengths, passes = loop()
         self.assertEqual(L.tracks_of([[0, 1]], lines), {})
 
+    def test_a_loops_tracks_run_side_by_side_and_other_streets_do_not(self):
+        from shapely.geometry import LineString
+        lines, _, _ = loop()
+        self.assertLess(L.side_by_side([1, 2, 3], lines), L.SIDE)
+        far = lines + [LineString([(100, 0), (100, -200), (400, -200), (400, 10), (100, 10)])]   # (round a block)
+        self.assertGreater(L.side_by_side([1, 5], far), L.SIDE)
+
+
+class Pairs(unittest.TestCase):
+    def route(self, line, direction, first, last, trips, start, end, **kw):
+        r = {"route": line, "direction": direction, "status": "covered", "edges": [[0, 1, 0.0, 1.0]], "trips": trips,
+             "stops": [[first, 0, 0], [last, 0, 0]], "_at": (start, end)}
+        r.update(kw)
+        return r
+
+    def test_an_arrival_turns_to_the_departure_the_other_way_by_name_else_nearby(self):
+        names = {"M2": "Sídliště Modřany", "L1": "Levského", "K1": "Kobylisy", "K2": "Kobylisy", "R1": "Řepy", "R2": "Řepy",
+                 "X": "Kotlářka"}
+        routes = [
+            self.route("17", 0, "K1", "M2", 80, (0, 5000), (0, 0)),      # (arrives at Sídliště Modřany)
+            self.route("17", 1, "L1", "K2", 81, (200, 0), (0, 5000)),    # (leaves from Levského, 200 m on)
+            self.route("9", 0, "X", "R2", 300, (0, 900), (0, 0)),        # (arrives at Řepy)
+            self.route("9", 1, "R1", "X", 290, (5, 0), (0, 900)),        # (and leaves from Řepy the other way)
+            self.route("9", 0, "R1", "X", 20, (5, 0), (0, 900)),         # (the same way: no turn)
+            self.route("9", 1, "R1", "X", 9, (5, 0), (0, 900), pullOut=1.0)]   # (out of the depot: no loop)
+        end = lambda r, i: r["_at"][i]  # noqa: E731
+        got = L.pairs(routes, names, end)
+        self.assertEqual({k: (a["trips"], b["trips"]) for k, (a, b) in got.items()},
+                         {("Sídliště Modřany", "Levského", "17"): (80, 81), ("Kobylisy", "Kobylisy", "17"): (81, 80),
+                          ("Řepy", "Řepy", "9"): (300, 290),
+                          ("Kotlářka", "Kotlářka", "9"): (290, 300)})
+
 
 class Import(unittest.TestCase):
     def card(self):

@@ -6,26 +6,26 @@
  "title": "Terminus loops: on which track each line's trams rest",
  "findings": [
   {
-   "id": "Nádraží Braník|15",
+   "id": "Kobylisy>Březiněveská|17",
    "kind": "loop track",
-   "terminus": "Nádraží Braník",
-   "route": "15",
-   "x": -2020.48,
-   "y": -6311.08,
+   "terminus": "Březiněveská",
+   "route": "17",
+   "x": 3064.58,
+   "y": 3789.78,
    "marks": [
     {
-     "x": -2043.37,
-     "y": -6401.2,
+     "x": 3194.62,
+     "y": 3938.37,
      "label": "outer",
      "color": "#e8452c",
-     "edge": 378
+     "edge": 1611
     },
     {
-     "x": -2074.54,
-     "y": -6412.64,
+     "x": 3204.55,
+     "y": 3913.2,
      "label": "inner",
      "color": "#2c7be8",
-     "edge": 381
+     "edge": 1615
     }
    ],
    "options": [
@@ -33,7 +33,195 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 15 at Nádraží Braník: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 17 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Kobylisy"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|17",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "17",
+   "x": -393.16,
+   "y": -9186.57,
+   "marks": [
+    {
+     "x": -181.35,
+     "y": -9223.0,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 913
+    },
+    {
+     "x": -186.59,
+     "y": -9218.59,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 912
+    },
+    {
+     "x": -214.66,
+     "y": -9212.98,
+     "label": "inner",
+     "color": "#22a35a",
+     "edge": 900
+    }
+   ],
+   "options": [
+    "outer",
+    "middle",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 17 at Sídliště Modřany → Levského: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Kobylisy>Březiněveská|3",
+   "kind": "loop track",
+   "terminus": "Březiněveská",
+   "route": "3",
+   "x": 3064.58,
+   "y": 3789.78,
+   "marks": [
+    {
+     "x": 3194.62,
+     "y": 3938.37,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1611
+    },
+    {
+     "x": 3204.55,
+     "y": 3913.2,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1615
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 3 at Kobylisy → Březiněveská (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Kobylisy"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|3",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "3",
+   "x": -393.16,
+   "y": -9186.57,
+   "marks": [
+    {
+     "x": -181.35,
+     "y": -9223.0,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 913
+    },
+    {
+     "x": -186.59,
+     "y": -9218.59,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 912
+    },
+    {
+     "x": -214.66,
+     "y": -9212.98,
+     "label": "inner",
+     "color": "#22a35a",
+     "edge": 900
+    }
+   ],
+   "options": [
+    "outer",
+    "middle",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 3 at Sídliště Modřany → Levského (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|20",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "20",
+   "x": -393.16,
+   "y": -9186.57,
+   "marks": [
+    {
+     "x": -181.35,
+     "y": -9223.0,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 913
+    },
+    {
+     "x": -186.59,
+     "y": -9218.59,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 912
+    },
+    {
+     "x": -214.66,
+     "y": -9212.98,
+     "label": "inner",
+     "color": "#22a35a",
+     "edge": 900
+    }
+   ],
+   "options": [
+    "outer",
+    "middle",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 20 at Sídliště Modřany → Levského (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|92",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "92",
+   "x": -393.16,
+   "y": -9186.57,
+   "marks": [
+    {
+     "x": -181.35,
+     "y": -9223.0,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 913
+    },
+    {
+     "x": -186.59,
+     "y": -9218.59,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 912
+    },
+    {
+     "x": -214.66,
+     "y": -9212.98,
+     "label": "inner",
+     "color": "#22a35a",
+     "edge": 900
+    }
+   ],
+   "options": [
+    "outer",
+    "middle",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 92 at Sídliště Modřany → Levského (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A. The tracks are marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line.",
+   "arrive": "Sídliště Modřany"
   },
   {
    "id": "Nádraží Braník|3",
@@ -63,29 +251,29 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 3 at Nádraží Braník: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 3 at Nádraží Braník (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Braník V and leave from Nádraží Braník D. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
-   "id": "Nádraží Holešovice|5",
+   "id": "Nádraží Braník|15",
    "kind": "loop track",
-   "terminus": "Nádraží Holešovice",
-   "route": "5",
-   "x": 1638.36,
-   "y": 2108.35,
+   "terminus": "Nádraží Braník",
+   "route": "15",
+   "x": -2020.48,
+   "y": -6311.08,
    "marks": [
     {
-     "x": 852.02,
-     "y": 1772.9,
+     "x": -2043.37,
+     "y": -6401.2,
      "label": "outer",
      "color": "#e8452c",
-     "edge": 1133
+     "edge": 378
     },
     {
-     "x": 840.47,
-     "y": 1781.17,
+     "x": -2074.54,
+     "y": -6412.64,
      "label": "inner",
      "color": "#2c7be8",
-     "edge": 1132
+     "edge": 381
     }
    ],
    "options": [
@@ -93,7 +281,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 5 at Nádraží Holešovice: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 15 at Nádraží Braník (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Braník V and leave from Nádraží Braník D. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Výstaviště|1",
@@ -123,7 +311,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 1 at Výstaviště: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 1 at Výstaviště (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Výstaviště|25",
@@ -153,7 +341,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 25 at Výstaviště: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 25 at Výstaviště (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   },
   {
    "id": "Výstaviště|93",
@@ -183,7 +371,7 @@
     "inner",
     "unsure"
    ],
-   "info": "Line 93 at Výstaviště: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+   "info": "Line 93 at Výstaviště (another line's terminus in line 17's world): on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C. The tracks are marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
   }
  ]
 }
