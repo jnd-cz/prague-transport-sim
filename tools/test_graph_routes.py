@@ -100,10 +100,23 @@ class Ends(unittest.TestCase):
         stub_in = r(("h3", "u1"), [[2, 1, 50.0, 100.0], [3, 1, 0.0, 45.0]])  # (into the stub, to U near its end)
         stub_out = r(("u2", "h4"), [[3, -1, 45.0, 0.0], [2, -1, 100.0, 50.0]])  # (back out of it: reversing)
         R.ends([into, home, stub_in, stub_out], names, lengths, passes, [0, 0, 0, 0])
-        self.assertEqual(into["turn"], [None, True])
-        self.assertEqual(home["turn"], [True, None])
-        self.assertEqual(stub_in["turn"], [None, False])
-        self.assertEqual(stub_out["turn"], [False, None])
+        self.assertEqual((into["turn"], into["turnM"]), ([None, "loop"], [None, 140.0]))
+        self.assertEqual(home["turn"], ["loop", None])
+        self.assertEqual(stub_in["turn"], [None, "single"])
+        self.assertEqual(stub_out["turn"], ["single", None])
+
+    def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
+        # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting
+        # stop's track beyond C (5), both ending dead. In along 0 and 1 to the stop near B, on into the tail, back over B-C
+        # into the stop's track, off forward over C-A and out along the stem
+        lengths = [100.0, 60.0, 50.0, 50.0, 30.0, 40.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 0, 1, 3, 1, 1, 1, 4, 0, 2, 0, 4, 0, 2, 1, 5, 0, 3, 0, 5, 0]})
+        names = {"h1": "H1", "h2": "H2", "z1": "Z", "z2": "Z"}
+        a = {"status": "covered", "edges": [[0, 1, 0.0, 100.0], [1, 1, 0.0, 55.0]], "stops": [["h1", 0, 0], ["z1", 0, 0]]}
+        b = {"status": "covered", "edges": [[5, -1, 20.0, 0.0], [3, 1, 0.0, 50.0], [0, -1, 100.0, 0.0]],
+             "stops": [["z2", 0, 0], ["h2", 0, 0]]}
+        R.ends([a, b], names, lengths, passes, [0] * 6)
+        self.assertEqual((a["turn"], b["turn"]), ([None, "triangle"], ["triangle", None]))
 
 
 class Repair(unittest.TestCase):

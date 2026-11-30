@@ -14,10 +14,11 @@ A route: `route` (the line's number), `route_id`, `direction`, `shape`, `trips` 
 [[edge, dir, from, to], ...] in order (`dir` 1 from the edge's first node to its second, -1 back; `from`, `to` in metres
 along the edge from its first node), `off` [[x, y, metres], ...] (where it left the network, and how far it ran off),
 `length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
-`turn` [start, end] (a covered route): whether a single-direction tram turns there, by `ends`: true where it goes on from
-another route's end at that stop's name to this one's start (from this one's end to another's start) over the passes,
-never reversing; false where they meet only by reversing (a single track with no way to turn: Libuš, for a bidirectional
-tram only, the maintainer on #937); null where no route ends (starts) at that stop.
+`turn` [start, end] (a covered route): how a tram turns there between this route and another meeting it at that stop's
+name (`ends`; the maintainer, #937, #940): "loop", going on never reversing (round the nearest loop back, `turnM` the
+metres); "triangle", backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
+reversing); "single", a single track's end left driving the other way (Libuš, Pankrác: a bidirectional tram only); null
+where no route meets it there.
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
 "no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
 has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
@@ -242,10 +243,15 @@ def repair(edges, shape, lines, lengths, passes, oneway):
     return edges, mended
 
 
-TURN_BOUND = 2000.0  # m: the way on from a route's end, round a loop or the blocks, to a route's start at the same stop
+TURN_BOUND = 5000.0  # m: the way on from a route's end to the next route's start, round the nearest loop back: a
+                     # variant ending at a stop with no loop near it runs on to one (diverted to Plzeňka, the trams turn
+                     # at Smíchovské nádraží; Dvorce: the maintainer, #940)
 JOIN_WITHIN = 300.0  # m of the next route's start where the tram may join it: a loop's two tracks between the same
                      # switches, the arriving shape matched onto the outer, the departing one onto the inner (Bílá Hora:
                      # the tram joins it 42 m on, at the switch out)
+FORWARD = 300.0      # m a tram runs on from a route's end before it may stop and back
+BACK = 250.0         # m it backs: out of a single track's end, or into a triangle's starting stop (Zvonařka)
+KINDS = ("loop", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
 
 
 def stop_names():
@@ -254,40 +260,95 @@ def stop_names():
         return {r["stop_id"]: r["stop_name"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), encoding="utf-8-sig"))}
 
 
-def goes_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
-    """Whether a tram goes on, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
-    ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way, or over the
-    passes."""
+def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+    """The metres a tram runs, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
+    ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way (0), or over
+    the passes; None where it cannot."""
     e, d, _, t = a[-1]
     acc = 0.0
     for f, fd, u, u1 in b:
         if acc > JOIN_WITHIN:
             break
         if f == e and fd == d and (u - t) * d >= -1.0:
-            return True
+            return max(0.0, (u - t) * d)
         if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
-            return True
-        if shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound) is not None:
-            return True
+            return 0.0
+        w = shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound)
+        if w is not None:
+            return w[0]
         acc += abs(u1 - u)
+    return None
+
+
+def backed(lengths, passes, oneway, a, b, facing):
+    """Whether a tram from route a's end, running on at most FORWARD m (the way trams run) and then backing at most BACK m
+    (a backing move against the way trams run too), comes to route b's start moving b's way (`facing` 1: it then drives on
+    with its back first, a single track's end, for a bidirectional tram only) or against it (-1: it backs into the starting
+    stop and drives off forward, a triangle)."""
+    e, d, _, t = a[-1]
+    f, fd, u, _ = b[0]
+    m = fd * facing
+    free = [0] * len(lengths)
+    stops = [(e, d, t)]   # (where it may stop to back: a's end, and each edge's far end it reaches)
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, 1 if d > 0 else 0)], set()
+    import heapq
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in seen or dist > FORWARD:
+            continue
+        seen.add((x, end))
+        stops.append((x, 1 if end == 1 else -1, lengths[x] if end == 1 else 0.0))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if not (oneway[y] and oneway[y] != yd):
+                heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    for x, xd, tx in stops:
+        if x == f and -xd == m and (u - tx) * m >= -1.0:
+            return True
+        if shortest_way(lengths, passes, free, x, -xd, tx, f, m, u, BACK) is not None:
+            return True
     return False
 
 
+def turn_of(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+    """How a tram turns from route a's end onto route b: ("loop", metres), ("triangle", None), ("single", None) or None."""
+    m = way_on(lengths, passes, oneway, a, b, bound)
+    if m is not None:
+        return "loop", m
+    for kind, facing in (("triangle", -1), ("single", 1)):
+        if backed(lengths, passes, oneway, a, b, facing):
+            return kind, None
+    return None
+
+
 def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND):
-    """Each covered route's `turn` [start, end] (the module's docstring): routes meet at a stop by its name (the arrival and
-    departure platforms of a terminus have different IDs)."""
+    """Each covered route's `turn` [start, end] (the module's docstring) and, for a loop, `turnM` [start, end]: the
+    metres round. Routes meet at a stop by its name (the arrival and departure platforms of a terminus have different
+    IDs), and an end no route meets so meets the same line's routes the other way; of the ways two routes meet the best
+    counts (KINDS, the shorter loop)."""
     ok = [r for r in routes if r["status"] == "covered" and r["edges"] and r["stops"]]
     last = lambda r: names.get(r["stops"][-1][0])  # noqa: E731
     first = lambda r: names.get(r["stops"][0][0])  # noqa: E731
     for r in ok:
-        r["turn"] = [None, None]
-    for a in ok:
-        for b in ok:
-            if a is b or last(a) is None or last(a) != first(b):
-                continue
-            on = goes_on(lengths, passes, oneway, a["edges"], b["edges"], bound)
-            a["turn"][1] = bool(a["turn"][1]) or on
-            b["turn"][0] = bool(b["turn"][0]) or on
+        r["turn"], r["turnM"] = [None, None], [None, None]
+    rank = lambda k, m: (KINDS.index(k[0]) if k else 9, m if m is not None else 0)  # noqa: E731
+
+    def better(r, i, got):
+        if got and rank(got, got[1]) < rank((r["turn"][i],) if r["turn"][i] else None, r["turnM"][i]):
+            r["turn"][i], r["turnM"][i] = got[0], (round(got[1], 1) if got[1] is not None else None)
+    def meet(pairs):
+        for a, b in pairs:
+            got = turn_of(lengths, passes, oneway, a["edges"], b["edges"], bound)
+            better(a, 1, got)
+            better(b, 0, got)
+    meet((a, b) for a in ok for b in ok if a is not b and last(a) is not None and last(a) == first(b))
+    # (where no route meets an end at that stop's name, the same line's routes the other way: the trams go on round the
+    # nearest loop back, to a start of another name; line 17 arrives at Sídliště Modřany and leaves from Levského)
+    alone = lambda r, i: not any(o is not r and (last(o) == first(r) if i == 0 else first(o) == last(r)) for o in ok)  # noqa: E731
+    meet((a, b) for a in ok if alone(a, 1) for b in ok
+         if b is not a and b.get("route") == a.get("route") and b.get("direction") != a.get("direction"))
+    meet((a, b) for b in ok if alone(b, 0) for a in ok
+         if a is not b and a.get("route") == b.get("route") and a.get("direction") != b.get("direction"))
     return ok
 
 
@@ -404,10 +465,12 @@ def main():
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
               f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
-    ends(out, stop_names(), lengths, passes, sp["dir"])
-    stub = sorted({f"{r['route']} {'from' if k == 0 else 'to'} {s}" for r in out for k, s in
-                   ((0, r["stops"][0][0]), (1, r["stops"][-1][0])) if r.get("turn") and r["turn"][k] is False})
-    print(f"{len(stub)} route ends a single-direction tram cannot turn at: {', '.join(stub[:40])}")
+    names = stop_names()
+    ends(out, names, lengths, passes, sp["dir"])
+    for kind in KINDS[1:] + (None,):
+        at = sorted({names.get(s, s) for r in out if r.get("turn") for k, s in ((0, r["stops"][0][0]), (1, r["stops"][-1][0]))
+                     if r["turn"][k] == kind})
+        print(f"route ends turning by {kind or 'no way'}: {len(at)} stops{': ' + ', '.join(at[:30]) if kind else ''}")
     res = {"format": 1, "graph": g["build"], "routes": out}
     res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
     res["attribution"] = sources.attribution(res["provenance"])
