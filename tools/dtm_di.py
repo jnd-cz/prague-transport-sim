@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Acquire and report district DI set 7, without importing it into the world (#61).
 
-    python -P -E tools/dtm_di.py --fetch     # deliberate upstream refresh; stage raw/dtm-di/
+    python -P -E tools/dtm_di.py --fetch     # the districts not held yet, from upstream; stage raw/dtm-di/
     python -P -E tools/dtm_di.py             # offline, from the snapshot; JSON -> reports/dtm-di.json
 
-District selection uses both paths of the five built lines and administrative boundaries from the
-pinned local OSM extract. The provider currently lists JVF ZIPs for DI, not the ZPS GPKG packages.
+District selection: every district the city's tram ways cross (OSM's, depots and sidings included: the track graph
+is the whole network's, #715) and both paths of the five built lines, by the administrative boundaries of the pinned
+local OSM extract. The provider currently lists JVF ZIPs for DI, not the ZPS GPKG packages.
 Publishing a source snapshot remains a separate, user-approved snapshot.py publish command.
 """
 import argparse
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 import hashlib
 import json
 from pathlib import Path
@@ -49,9 +50,11 @@ def sha(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def districts(lines=LINES, buffer=0.0):
+def districts(lines=LINES, buffer=0.0, network=False):
     """Intersect complete line segments (including pathBack), not sampled points or bounding boxes;
-    with a buffer, the corridor around them (the ZPS street survey's, dtm_packages.CORRIDOR)."""
+    with a buffer, the corridor around them (the ZPS street survey's, dtm_packages.CORRIDOR). With network, also
+    every district OSM's tram ways cross by over a metre (DI's: Praha 15's and Štěrboholy's depots and yards,
+    Slivenec's line, a spur in Zličín were missing with the five lines', #715)."""
     import osmium
     from shapely.geometry import LineString
     from shapely.ops import polygonize, unary_union
@@ -66,6 +69,14 @@ def districts(lines=LINES, buffer=0.0):
         paths[line] = unary_union([LineString([p[:2] for p in data[key]])
                                    for key in ('path', 'pathBack') if data.get(key)])
     areas = {line: path.buffer(buffer) if buffer else path for line, path in paths.items()}
+    tram = None
+    if network:
+        from osm_local import ways as osm_ways
+        tram = []
+        for w in osm_ways(lambda t: t.get('railway') == 'tram'):
+            x, y = frame.xy([g['lat'] for g in w['geometry']], [g['lon'] for g in w['geometry']])
+            tram.append(LineString(zip(x, y)))
+        tram = unary_union(tram)
     rels = relations(lambda t: t.get('admin_level') == '9' and 'ref:cobe' in t
                      and t.get('name', '').startswith('Praha'))
     if len(rels) != 57:
@@ -89,7 +100,7 @@ def districts(lines=LINES, buffer=0.0):
             raise ValueError(f"invalid district boundary: {rel['tags']['name']}")
         polygons.append(poly)
         hits = [line for line, area in areas.items() if poly.intersects(area)]
-        if hits:
+        if hits or (tram is not None and poly.intersection(tram).length > 1.0):
             found.append({'code': rel['tags']['ref:cobe'], 'name': rel['tags']['name'],
                           'lines': hits, 'osm_relation': rel['id']})
     coverage = unary_union(polygons)
@@ -107,43 +118,64 @@ def get(url, body=None):
         return response.read()
 
 
-def acquire(selected):
+def acquire(selected, day=None):
+    """The JVF package of every selected district not held yet, at the index's newest state: its size checked against
+    the index, the ZIP tested, its URL, state and hash added to provenance.json after each package (a run that stops
+    keeps what it fetched). A first acquisition also keeps the dataset's catalogue record and the provider's terms;
+    a later one keeps the index it read as catalogue-<day>.json beside them and leaves the held packages as they are,
+    so districts of different states stand side by side (2026-11-30: the index listed only 2026-09-30, the held
+    packages were 2026-10-31's and their paths answered 404; #715)."""
     RAW.mkdir(parents=True, exist_ok=True)
-    metadata = json.loads(get(CATALOGUE, {'id': DATASET}))
+    path = RAW / 'provenance.json'
+    first = not path.exists()
+    prov = json.loads(path.read_text(encoding='utf-8')) if not first else {
+        'packages': [], 'terms_url': POLICY,
+        'licence_basis': 'IPR provision rules I.8: CC BY 4.0 for download services; '
+                         'catalogue openData=false retained in catalogue.json'}
+    held = {p['code'] for p in prov['packages']}
+    wanted = [d for d in selected if d['code'] not in held]
+    if not wanted:
+        print(f'every district held ({len(held)})')
+        return
     catalogue = json.loads(get(DOWNLOADS))
-    write_json(RAW / 'catalogue.json', {'metadata_url': CATALOGUE, 'metadata_body': {'id': DATASET},
-                                      'metadata': metadata, 'downloads_url': DOWNLOADS,
-                                      'downloads': catalogue})
-    # Capture the provider's terms alongside the ambiguous catalogue flag, not a guessed licence.
-    for name, url in [('terms.pdf', POLICY), ('access.html',
-            'https://portal.dtm-praha-sck.cz/poskytovani-dat/zpusoby-poskytovani-prazskych-dat-dtm')]:
-        with replacing(RAW / name, 'wb') as f:
-            f.write(get(url))
-    packages = []
-    for district in selected:
+    index = None
+    if first:
+        metadata = json.loads(get(CATALOGUE, {'id': DATASET}))
+        write_json(RAW / 'catalogue.json', {'metadata_url': CATALOGUE, 'metadata_body': {'id': DATASET},
+                                          'metadata': metadata, 'downloads_url': DOWNLOADS,
+                                          'downloads': catalogue})
+        # Capture the provider's terms alongside the ambiguous catalogue flag, not a guessed licence.
+        for name, url in [('terms.pdf', POLICY), ('access.html',
+                'https://portal.dtm-praha-sck.cz/poskytovani-dat/zpusoby-poskytovani-prazskych-dat-dtm')]:
+            with replacing(RAW / name, 'wb') as f:
+                f.write(get(url))
+    else:
+        index = f'catalogue-{day or date.today().isoformat()}.json'
+        write_json(RAW / index, {'downloads_url': DOWNLOADS, 'downloads': catalogue})
+    for district in wanted:
         entries = [f for row in catalogue for f in row['formats']
                    if f['obec_kod'] == district['code'] and f['format'] == 'JVF']
         if not entries:
             raise ValueError(f"no JVF package: {district['name']}")
-        entry = max(entries, key=lambda e: e['platnost'])
-        name = entry['soubor_nazev']
+        e = max(entries, key=lambda e: e['platnost'])
+        name = e['soubor_nazev']
         if Path(name).name != name or not name.endswith('_DI.jvf.zip'):
             raise ValueError(f'unexpected package name: {name}')
-        url = BASE + entry['kod_stazeni']
+        url = BASE + e['kod_stazeni']
         content = get(url)
-        if len(content) != int(entry['velikost']):
+        if len(content) != int(e['velikost']):
             raise ValueError(f'{name}: download size differs from catalogue')
         with replacing(RAW / name, 'wb') as f:
             f.write(content)
         with zipfile.ZipFile(RAW / name) as z:
             if z.testzip():
                 raise ValueError(f'{name}: corrupt ZIP')
-        packages.append(district | {'file': name, 'url': url, 'state': entry['platnost'],
-                                    'sha256': sha(RAW / name)})
+        entry = district | {'file': name, 'url': url, 'state': e['platnost'], 'sha256': sha(RAW / name)}
+        if index:
+            entry['catalogue'] = index
+        prov['packages'] = sorted(prov['packages'] + [entry], key=lambda p: p['code'])
+        write_json(path, prov)
         print(f"downloaded {district['name']}: {len(content):,} bytes", flush=True)
-    write_json(RAW / 'provenance.json', {'packages': packages, 'terms_url': POLICY,
-                                       'licence_basis': 'IPR provision rules I.8: CC BY 4.0 for download services; '
-                                       'catalogue openData=false retained in catalogue.json'})
 
 
 def classify_z(values):
@@ -219,7 +251,7 @@ def main():
     parser.add_argument('--fetch', action='store_true', help='refresh source files from the provider')
     parser.add_argument('--output', type=Path, default=ROOT / 'reports' / 'dtm-di.json')
     args = parser.parse_args()
-    selected = districts()
+    selected = districts(network=True)
     if args.fetch:
         acquire(selected)
     write_json(args.output, report(selected))
