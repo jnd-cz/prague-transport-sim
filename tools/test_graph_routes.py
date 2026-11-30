@@ -69,6 +69,9 @@ class OnNetwork(unittest.TestCase):
         self.assertAlmostEqual(got[0][2], L7 - 20.0 * f7, places=6)
         self.assertAlmostEqual(got[0][3], 0.0, places=6)
         self.assertAlmostEqual(got[1][3], 25.0 * 51 / 50, places=6)
+        # (a route's end rounded past its edge's end stays on the line: at -0.003 m shapely reads from the far end)
+        got = R.on_network([[0, 1, 0.0, 100.004]], net, g, R.edge_map(net, g))
+        self.assertEqual(got[0][3], 0.0)
 
     def test_a_run_joins_its_routes_by_the_way_between(self):
         net, g = self.graph()

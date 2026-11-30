@@ -102,7 +102,9 @@ def network_on_graph(g):
 def on_network(edges, net, g, to_graph):
     """A route's edges as the graph numbers them ([[graph edge, dir, from, to], ...], metres along the graph's drawn edge
     from its first node) as pieces over DI's network [(edge, dir, t0, t1)], t along the network's own line as
-    di_network.Match gives them: scaled by the two lines' lengths, as di_network.Drawn.piece scales the other way."""
+    di_network.Match gives them: scaled by the two lines' lengths, as di_network.Drawn.piece scales the other way, and
+    held to the line (a route's metres are rounded to the centimetre: an end at -0.003 m is read by shapely from the
+    line's far end, and line 17's path ran a 1,968 m chord across Troja so)."""
     from shapely.geometry import LineString
     back = {i: (e, flip) for e, (i, flip) in to_graph.items()}
     out = []
@@ -110,7 +112,7 @@ def on_network(edges, net, g, to_graph):
         e, flip = back[i]
         L = net.edges[e]["line"].length
         f = L / (LineString(track_graph.edge_points(g, i)).length or 1.0)
-        a, b = a * f, b * f
+        a, b = min(max(a * f, 0.0), L), min(max(b * f, 0.0), L)
         if flip:
             d, a, b = -d, L - a, L - b
         out.append((e, d, a, b))
