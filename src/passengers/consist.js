@@ -112,7 +112,7 @@ export function createConsist(layout, { cars, crush, rand }) {
       if (!car) { i++; continue; }
       const door = only ? only.door : car.k === b.car ? b.door : null;
       const at = b.x != null ? { x: b.x - (car.k - b.car) * b.pitch, z: b.z } : null;
-      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, spot: b.spot ?? null, approach: b.approach ?? undefined, ...at } });
+      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, spot: b.spot ?? null, approach: b.approach ?? undefined, from: b.from ?? undefined, ...at } });
       platform.splice(i, 1);
     }
   }
@@ -158,9 +158,17 @@ export function createConsist(layout, { cars, crush, rand }) {
     // same step); for one of the stop's crowd (#249) the door near them (soft), where they stand (x, z in that car's frame; pitch: m
     // between the cars' middles) and their place in the crowd (spot: src/platformRules.js crowdPlaces, the figure drawn there)
     // (#942: approach, m/s: one who walked or ran in goes on to the steps at their own pace, a runner at their run)
-    board(n, tag, { car = null, door = null, who = null, soft = false, x = null, z = null, spot = null, pitch = 0, approach = null } = {}) {
-      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, soft, x, z, spot, pitch, approach, stands: stands() });
+    // (#945: from, one taken off a door by takeWaiting and bound again: the same figure on, src/passengerView.js)
+    board(n, tag, { car = null, door = null, who = null, soft = false, x = null, z = null, spot = null, pitch = 0, approach = null, from = null } = {}) {
+      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, soft, x, z, spot, pitch, approach, from, stands: stands() });
       if (who) assign();
+    },
+    // (#945) the stop's crowd still on the platform (not those who walked or ran in), taken off their doors to be bound again from
+    // where they stand: [{ car, x, z (in that car's frame), spot, id }]; the places they held are freed
+    takeWaiting(tag) {
+      const out = [];
+      for (const car of set) for (const a of car.c.abandon((a) => a.tag === tag && !a.who)) { if (a.counted) car.flight--; out.push({ car: car.k, x: a.x, z: a.z, spot: a.spot ?? null, id: a.id }); }
+      return out;
     },
     // n of those aboard and not yet leaving alight: the nearest to a door in the whole set by walking, the counted ones first
     // (in the doorways), one car after another; the number scheduled
@@ -201,6 +209,12 @@ export function createConsist(layout, { cars, crush, rand }) {
     // (#249, 2026-11-29) those boarding wait no deeper than z m right of the cars' middle (the stop's platform, src/platformRules.js
     // stopWalk): its rows that fit, the first always
     waitDepth(z) { for (const car of set) car.c.waitDepth(z); },
+    // (#945) the set moved dx m on: the boarders on the platform stay where they stand in the world (boarding-state.js shift)
+    shift(dx) { for (const b of platform) if (b.x != null) b.x -= dx; for (const car of set) car.c.shift(dx); },
+    // (#945) nobody let onto the steps while v (the crowd bound as the tram rolls in, until the stop's alighters are set)
+    hold(v) { for (const car of set) car.c.hold(v); },
+    // (#945) the way the set has still to go to where it will stand: those beside the doors make for the places beside them there
+    lead(d) { for (const car of set) car.c.setLead(d); },
     // (#249, Dveře I) the first car's door `door` alone open (the others shut; spacing: m between the cars' middles), or with null all
     // of them: those bound for the others go to it (gather), from now until all open
     onlyDoor(door, spacing = 0) { only = door ? { car: 0, door, spacing } : null; },

@@ -1788,6 +1788,26 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   creates them where they stand (the drawn offset 0.06 m), and the figure walks one straight diagonal at its own 1.45 m/s to the
   step foot, heading constant, the drawn speed the core's. `tools/test_consist.py`: the ready exchange's first boarder in at
   5.5 s after the doors open (6.7 before).
+- **The crowd comes to the tram** (#945; the maintainer, 2026-11-30). Before, a stop's crowd (standing 2-26 m behind the sign,
+  `crowdPlaces`) was bound to doors only once the tram stood, each to a door by the walk alone, at 1.3 m/s: where the tram stood
+  35 m short of its sign behind another tram (line 17 seed 1, Pobřežní cesta, 18 boarders) the first was in 11.2 s after the
+  doors opened, the last at 35.8 s, the tram stood 40.8 s and its needed doors were idle 64 door-seconds with people still walking
+  up. Now (`src/game.js` `_updateStops`): the crowd is bound as the tram comes in (at or under `COME_V` 4 m/s within `COME_NEAR`
+  60 m of the sign) to the doors where its front will stand: the sign, or 2 m behind a tram standing before it; each picks the
+  door where they would be up soonest (`_pickDoors`: their walk at their pace, or the door busy with those chosen before them,
+  whichever is later, then `DOOR_SERVE` 0.85 s; the nearest of all choose first) and walks at a pace by the way (`comePace`:
+  1.3 m/s to 6 m, rising to 2.6 m/s, a jog, from 20 m). They wait beside where the doors will be (`boarding-state.js` `setLead`:
+  the way the car has still to go; `shift` keeps them in place on the ground as the car's frame rolls on), and nobody steps on
+  before the stop's alighters are set (`hold`). A tram standing `REBIND_D` 4 m or more from where they set off for (a driver
+  stopping short) has those still on the platform pick again from where they stand (`_rebindCrowd`, `consist.js`
+  `takeWaiting`; the same figures walk on). Measured, line 17 seeds 1 and 2 on autopilot, before → after: a needed door idle
+  17.0 → 9.5 % and 17.1 → 10.7 % of its time, with people still far 67 → 0 and 59 → 1 door-seconds; Pobřežní cesta (seed 1; the
+  tram at its sign in the after run) first in 11.2 → 5.1 s, last 35.8 → 8.8 s, standing 40.8 → 13.7 s; Přístaviště (seed 2, 35 m
+  short in both runs, 21 boarders) first in 9.4 → 7.2 s, last 36.6 → 20.9 s, standing 41.5 → 25.9 s; the standing per stop
+  14.4 → 13.4 s (seed 1) and 16.7 → 17.1 s (seed 2, whose after run stood 35 m short at four stops against one). At a stop
+  35 m short the first boarder is in 4.9-8.7 s after the doors open (three stops), not always within 5 s: the nearest of the
+  crowd stands 2 m behind the sign, 20 m or more from the nearest door. `tools/test_consist.py`: the set rolls on 6 m and those
+  bound to it stay in place on the ground.
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE
