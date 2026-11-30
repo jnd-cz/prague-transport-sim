@@ -105,18 +105,22 @@ class Ends(unittest.TestCase):
         self.assertEqual(stub_in["turn"], [None, "single"])
         self.assertEqual(stub_out["turn"], ["single", None])
 
-    def test_a_run_near_a_depot_turns_in_it(self):
-        # (the maintainer, #940: a pull-in near a depot goes on into it, which turns the tram; no terminus outside needed)
-        # edge 3 is a depot's track: the run into it and the run out of it turn there, not by backing out of a single track
+    def test_a_pull_in_and_a_pull_out_turn_in_the_depot(self):
+        # (the maintainer, #940: a pull-in goes on into the depot, which turns the tram; no terminus outside needed. The
+        # timetable marks them: PID's trip_operation_type 8 and 7.) Edge 3 is a depot's track: the marked runs into it and
+        # out of it turn there, not by backing out of a single track; unmarked, they would
         lengths = [100.0, 150.0, 100.0, 50.0]
         passes = R.passes_of({"passes": [0, 1, 1, 0, 1, 1, 2, 0, 2, 1, 3, 0]})
         names = {"h3": "H3", "h4": "H4", "u1": "U", "u2": "U"}
         r = lambda st, edges: {"status": "covered", "edges": edges, "stops": [[st[0], 0, 0], [st[1], 0, 0]]}  # noqa: E731
-        pull_in = r(("h3", "u1"), [[1, 1, 100.0, 150.0], [2, 1, 0.0, 90.0]])   # (ends 10 m before the depot's track)
-        pull_out = r(("u2", "h4"), [[2, -1, 95.0, 0.0]])                        # (starts 5 m before it, running away)
+        pull_in = {**r(("h3", "u1"), [[1, 1, 100.0, 150.0], [2, 1, 0.0, 90.0]]), "pullIn": 1.0}   # (10 m before the depot)
+        pull_out = {**r(("u2", "h4"), [[2, -1, 95.0, 0.0]]), "pullOut": 0.8}                    # (5 m before it, away)
         R.ends([pull_in, pull_out], names, lengths, passes, [0, 0, 0, 0], depots={3})
         self.assertEqual((pull_in["turn"][1], pull_in["turnM"][1]), ("depot", 10.0))
-        self.assertEqual(pull_out["turn"][0], "depot")
+        self.assertEqual((pull_out["turn"][0], pull_out["turnM"][0]), ("depot", 5.0))
+        plain = [{k: v for k, v in x.items() if k not in ("pullIn", "pullOut")} for x in (pull_in, pull_out)]
+        R.ends(plain, names, lengths, passes, [0, 0, 0, 0], depots={3})
+        self.assertEqual((plain[0]["turn"][1], plain[1]["turn"][0]), ("single", "single"))
 
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
         # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting

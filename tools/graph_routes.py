@@ -49,9 +49,16 @@ GAP = 50.0  # m: a route off the network for a piece this long has no track ther
            # pieces of 4-20 m at 100 places, where a shape runs 4-7 m beside the tracks along the street or to a stop's pole
 
 
+PULL_IN, PULL_OUT = "8", "7"   # PID's `trip_operation_type` in stop_times.txt: 8 zátah, the stops after a trip leaves its
+                               # regular route for the depot (the apps' "zatahující spoj", *7); 7 výjezd, the stops before it
+                               # joins it from the depot; 1 regular; 9 and 10 runs off the route or to another line
+                               # (pid.cz/o-systemu/opendata, the maintainer on #940)
+
+
 def gtfs():
-    """The tram routes' shapes: {shape_id: {route_id, route, direction, trips, stops (the most common pattern)}},
-    every shape's points, every stop's place (lat, lon)."""
+    """The tram routes' shapes: {shape_id: {route_id, route, direction, trips, stops (the most common pattern),
+    pullIn, pullOut (the share of its trips ending in a pull-in to a depot, starting in a pull-out from one)}}, every
+    shape's points, every stop's place (lat, lon)."""
     z = zipfile.ZipFile(GTFS)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))  # noqa: E731
     routes = {r["route_id"]: r for r in rd("routes.txt") if r["route_type"] == "0"}
@@ -59,16 +66,19 @@ def gtfs():
     pattern = defaultdict(list)
     for r in rd("stop_times.txt"):
         if r["trip_id"] in trips:
-            pattern[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"]))
+            pattern[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"], r.get("trip_operation_type", "")))
     by_shape = defaultdict(list)
     for tid, t in trips.items():
         by_shape[t["shape_id"]].append(tid)
     out = {}
     for sid, tids in by_shape.items():
         t0 = trips[tids[0]]
-        pats = Counter(tuple(s for _, s in sorted(pattern[t])) for t in tids)
+        rows = [sorted(pattern[t]) for t in tids]
+        pats = Counter(tuple(s for _, s, _ in r) for r in rows)
         out[sid] = {"route_id": t0["route_id"], "route": routes[t0["route_id"]]["route_short_name"],
-                    "direction": int(t0["direction_id"] or 0), "trips": len(tids), "stops": list(pats.most_common(1)[0][0])}
+                    "direction": int(t0["direction_id"] or 0), "trips": len(tids), "stops": list(pats.most_common(1)[0][0]),
+                    "pullIn": round(sum(r[-1][2] == PULL_IN for r in rows) / len(rows), 2),
+                    "pullOut": round(sum(r[0][2] == PULL_OUT for r in rows) / len(rows), 2)}
     pts = defaultdict(list)
     for r in rd("shapes.txt"):
         if r["shape_id"] in out:
@@ -256,10 +266,9 @@ LEAVE_WITHIN = 50.0  # m before a route's end where the tram may take the other 
 FORWARD = 300.0      # m a tram runs on from a route's end before it may stop and back
 BACK = 250.0         # m it backs: out of a single track's end, or into a triangle's starting stop (Zvonařka)
 NEAR_LOOP = 1500.0   # m: a way round this short is the terminus's own loop; longer, a depot nearer than it turns the tram
-DEPOT_REACH = 2000.0  # m from a route's end into a depot's tracks (from them to a route's start): a pull-in (pull-out) run
-                      # near a depot goes on into it, which has a loop or another way to turn of its own, and needs no
-                      # terminus outside (the maintainer, #940; GTFS marks no pull-in: `exceptional` is on 386 of 574
-                      # shapes, every variant, and 11,890 of 16,252 tram trips have no `block_id`)
+DEPOT_REACH = 2000.0  # m from a pull-in's end into a depot's tracks (from them to a pull-out's start), for `turnM`: the run
+                      # goes on into the depot, which has a loop or another way to turn of its own, and needs no terminus
+                      # outside (the maintainer, #940)
 KINDS = ("loop", "depot", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
 
 
@@ -434,13 +443,15 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
          if b is not a and b.get("route") == a.get("route") and b.get("direction") != a.get("direction"))
     meet((a, b) for b in ok if alone(b, 0) for a in ok
          if a is not b and a.get("route") == b.get("route") and a.get("direction") != b.get("direction"))
-    # (a pull-in or pull-out near a depot turns in it: where no loop of the terminus's own turns the tram, NEAR_LOOP)
-    if depots:
-        out = from_depots(lengths, passes, oneway, depots)
-        for r in ok:
-            for i in (0, 1):
-                if r["turn"][i] == "loop" and r["turnM"][i] is not None and r["turnM"][i] <= NEAR_LOOP:
-                    continue
+    # (a pull-in ends in a depot and a pull-out starts in one, as the timetable marks them (PULL_IN, PULL_OUT): the depot
+    # turns the tram; `turnM` the metres into it (out of it) where its tracks are known, within DEPOT_REACH)
+    out = from_depots(lengths, passes, oneway, depots) if depots else {}
+    for r in ok:
+        for i in (0, 1):
+            if r.get("pullIn" if i == 1 else "pullOut", 0) < 0.5:
+                continue
+            r["turn"][i], r["turnM"][i] = "depot", None
+            if depots:
                 if i == 1:
                     e, d, _, t = r["edges"][-1]
                     m = to_depot(lengths, passes, oneway, depots, e, d, t)
@@ -453,7 +464,7 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
                         m = min((out[p] for p in passes.get((f, k), ()) if p in out), default=None)
                         m = None if m is None else m + (u if fd > 0 else lengths[f] - u)
                 if m is not None and m <= DEPOT_REACH:
-                    r["turn"][i], r["turnM"][i] = "depot", round(m, 1)
+                    r["turnM"][i] = round(m, 1)
     return ok
 
 
@@ -565,6 +576,7 @@ def main():
         if cut:
             q = LineString(track_graph.edge_points(g, cut[0][1])).interpolate(edges[cut[0][0]][3])
         out.append({"route": sh["route"], "route_id": sh["route_id"], "direction": sh["direction"], "shape": sid, "trips": sh["trips"],
+                    "pullIn": sh["pullIn"], "pullOut": sh["pullOut"],
                     "edges": edges, "off": off, "length": round(length, 1), "stops": st,
                     "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
