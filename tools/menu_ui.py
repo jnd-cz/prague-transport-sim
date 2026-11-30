@@ -5,8 +5,9 @@ A control outside the tabs (Start, Help, the tabs themselves) is acted on as it 
 
 
 def reveal(page, selector):
-    """Open the menu tab the control is in (nothing where the page has no tabbed menu)."""
-    page.evaluate("(s) => window.menu?.reveal(s)", selector)
+    """Open the menu tab the control is in (nothing where the page has no tabbed menu: main before #896, a stand-in
+    page). (window.menu is the #menu element there, a browser's named access, so the test is for the function.)"""
+    page.evaluate("(s) => typeof window.menu?.reveal === 'function' && window.menu.reveal(s)", selector)
 
 
 def select(page, selector, *args, **kw):
