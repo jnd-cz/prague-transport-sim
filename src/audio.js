@@ -107,6 +107,10 @@ try {
   if (distance !== null && DISTANCES.includes(+distance)) options.distance = +distance;
   if (volume !== null && +volume >= 0 && +volume <= 100) options.volume = +volume;
 } catch { /* storage unavailable */ }
+// the master volume, 0..100 % of the master's 0.6 (the menu's Audio tab, #896): the shift's sounds and the announcements
+let masterVolume = 100;
+try { const v = localStorage.getItem('tram.volume'); if (v !== null && +v >= 0 && +v <= 100) masterVolume = +v; } catch { /* storage unavailable */ }
+export const volume = () => masterVolume;
 
 function czechSpeechVoice() {
   if (typeof globalThis.SpeechSynthesisUtterance !== 'function') return null;
@@ -227,7 +231,7 @@ export class StopAnnouncements {
       this.output = ctx.createGain();
       this.output.connect(ctx.destination);
     }
-    this.output.gain.value = muted ? 0 : 0.6 * options.volume / 100;
+    this.output.gain.value = muted ? 0 : 0.6 * options.volume / 100 * masterVolume / 100;
     this.active = active;
     this.playing = active || finishing;
     this.muted = muted;
@@ -460,7 +464,7 @@ export class TramAudio {
     if (this.ctx) return;
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)());
     this.master = ctx.createGain();
-    this.master.gain.value = this.active && !this.muted ? 0.6 : 0;
+    this.master.gain.value = this.active && !this.muted ? this.level() : 0;
     this.master.connect(ctx.destination);
     this.announcements.setAudio(ctx, this.active, this.finishing, this.muted);
 
@@ -563,7 +567,18 @@ export class TramAudio {
     if (this.muted === m) return;
     this.muted = m;
     this.announcements.setAudio(this.ctx, this.active, this.finishing, this.muted);
-    this._fade(this.active && !m ? 0.6 : 0, 0.05);
+    this._fade(this.active && !m ? this.level() : 0, 0.05);
+  }
+
+  // the master's level at the menu's volume
+  level() { return 0.6 * masterVolume / 100; }
+
+  // the menu's master volume, 0..100 (stored; heard at once)
+  setVolume(v) {
+    masterVolume = Math.max(0, Math.min(100, +v || 0));
+    try { localStorage.setItem('tram.volume', String(masterVolume)); } catch { /* storage unavailable */ }
+    this.announcements.setAudio(this.ctx, this.active, this.finishing, this.muted);
+    this._fade(this.active && !this.muted ? this.level() : 0, 0.05);
   }
 
   // On finish, let an already-started crash play as the shift fades out. A pause or menu
@@ -575,7 +590,7 @@ export class TramAudio {
     this.finishing = finishing;
     this.announcements.setAudio(this.ctx, on, finishing, this.muted);
     if (!on) this.contactorEvents.length = 0;
-    this._fade(on && !this.muted ? 0.6 : 0, finishing && !this.muted ? 1.3 : 0.05);
+    this._fade(on && !this.muted ? this.level() : 0, finishing && !this.muted ? 1.3 : 0.05);
   }
 
   _fade(target, seconds) {

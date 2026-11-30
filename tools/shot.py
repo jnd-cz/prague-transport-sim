@@ -40,6 +40,7 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing
 import gpu
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 import snapshot
 from data_reference import ROOT, checkout, digest, git
 
@@ -133,17 +134,17 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
             page.goto(f'{url}/?line={line}&seed=158{keep}', timeout=remaining())
             page.wait_for_function("document.getElementById('loading')?.classList.contains('hidden') && "
                                    "!document.getElementById('menu')?.classList.contains('hidden')", timeout=remaining())
-            page.select_option('#optWeather', weather)
-            page.select_option('#optObst', 'off')
+            menu_ui.select(page, '#optWeather', weather)
+            menu_ui.select(page, '#optObst', 'off')
             if page.locator('#selStop').count():
-                page.select_option('#selStop', index=0)
-                page.select_option('#selTrip', index=0)
+                menu_ui.select(page, '#selStop', index=0)
+                menu_ui.select(page, '#selTrip', index=0)
             if page.locator('#optTemp').count():
-                page.select_option('#optTemp', 'autumn')
+                menu_ui.select(page, '#optTemp', 'autumn')
             # the menu's vehicle and livery, where this checkout offers them (a reference before #529 has no liveries)
             for sel, value in picks:
                 if value and page.locator(f'{sel} option[value="{value}"]').count():
-                    page.select_option(sel, value)
+                    menu_ui.select(page, sel, value)
                     page.dispatch_event(sel, 'change')
             page.click('#btnStart', timeout=remaining())
             page.wait_for_function('window.game && window.camera', timeout=remaining())

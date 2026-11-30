@@ -27,6 +27,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 from shot import HIDE, require, site  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,11 +48,11 @@ def drive(browser, root, line, s, view, frames, step, params="", near=None, time
             page.goto(f"{url}/?line={line}&seed=158&keepgeo{more}", timeout=left())
             page.wait_for_function("document.getElementById('loading')?.classList.contains('hidden') && "
                                    "!document.getElementById('menu')?.classList.contains('hidden')", timeout=left())
-            page.select_option("#optWeather", "dry")
-            page.select_option("#optObst", "off")
+            menu_ui.select(page, "#optWeather", "dry")
+            menu_ui.select(page, "#optObst", "off")
             if page.locator("#selStop").count():
-                page.select_option("#selStop", index=0)
-                page.select_option("#selTrip", index=0)
+                menu_ui.select(page, "#selStop", index=0)
+                menu_ui.select(page, "#selTrip", index=0)
             page.click("#btnStart", timeout=left())
             page.wait_for_function("window.game && window.camera", timeout=left())
             require(page, "game")

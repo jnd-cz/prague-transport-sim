@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from headless import serve, stop_server  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BODY = bytes(i % 251 for i in range(300000))
@@ -76,7 +77,7 @@ def ground_window(page, check):
     """The ground's window (#711): round the stop the menu shows, moved with it, in the scene when Start returns; a
     tile that fails is asked for again only after a pause, its far ground drawn, the failure in the performance log."""
     check("the load's window is round the menu's stop", page.evaluate(f"() => ({MISSING})(window.menuWindow())") == [])
-    page.select_option("#selStop", index=page.evaluate("document.getElementById('selStop').options.length - 1"))
+    menu_ui.select(page, "#selStop", index=page.evaluate("document.getElementById('selStop').options.length - 1"))
     page.wait_for_function(f"() => ({MISSING})(window.menuWindow()).length === 0", timeout=30000)
     check("another stop moves it", True)
     got = page.evaluate(f"""async () => {{

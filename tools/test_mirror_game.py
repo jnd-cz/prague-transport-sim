@@ -17,6 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from atomic import replacing
 from shot import site
 import gpu
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -37,8 +38,8 @@ def main():
             page.add_init_script('window.headless = true')
             page.goto(f'{url}/?line={a.line}&seed=79',timeout=180000)
             page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')",timeout=180000)
-            page.select_option('#optTemp','autumn')
-            page.select_option('#selTrip',index=0)
+            menu_ui.select(page, '#optTemp','autumn')
+            menu_ui.select(page, '#selTrip',index=0)
             page.click('#btnStart')
             page.wait_for_function('window.game && window.mirror',timeout=60000)
             page.evaluate('''() => {
