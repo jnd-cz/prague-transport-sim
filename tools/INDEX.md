@@ -43,7 +43,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `fact_status.py` (-I): The data/truth.json facts that override a source, by their state in the built data (#670). · DATA.md › Publishing
 - `features.py` (-P -E): The feature layer (#14): every placed object of a line as one record, data/lineN.features.json.
 - `feedback.php` (host): Player feedback on the web host (#350): tools/deploy.py uploads this as /feedback.php on every target. It… · DEVELOPING.md › Feedback
-- `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--perf] · DEVELOPING.md › Feedback
+- `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--open] [--p… · DEVELOPING.md › Feedback
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick counted in… · DEVELOPING.md › What the fragments cost
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/fram… · DEVELOPING.md › Performance on players' machines
@@ -87,6 +87,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `osm_validate.py` (-P -E)
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy queu… · DEVELOPING.md › The project overview
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
+- `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto with th… · DEVELOPING.md › Which places a ground change runs
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram platforms, which
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
@@ -143,6 +144,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of the maintainer's marks and the survey's
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
+- `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
