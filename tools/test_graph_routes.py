@@ -122,6 +122,26 @@ class Ends(unittest.TestCase):
         R.ends(plain, names, lengths, passes, [0, 0, 0, 0], depots={3})
         self.assertEqual((plain[0]["turn"][1], plain[1]["turn"][0]), ("single", "single"))
 
+    def test_a_line_rests_where_the_fact_says_not_on_the_shortest_way(self):
+        # (data/truth.json loopTracks, the maintainer, #940: line 19 rests on Depo Hostivař's east tracks) from the arrival
+        # (edge 0) two tracks run to the departure (edge 3): the straight one (1, 100 m) and the bowed one (2), where the
+        # line rests
+        from shapely.geometry import LineString
+        lines = [LineString([(0, 0), (100, 0)]), LineString([(100, 0), (200, 0)]),
+                 LineString([(100, 0), (150, 20), (200, 0)]), LineString([(200, 0), (300, 0)])]
+        lengths = [x.length for x in lines]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 0, 1, 2, 0, 1, 1, 3, 0, 2, 1, 3, 0]})
+        names = {"h1": "H1", "h2": "H2", "t1": "T", "t2": "T"}
+        mk = lambda st, edges: {"status": "covered", "route": "19", "edges": edges, "stops": [[st[0], 0, 0], [st[1], 0, 0]]}  # noqa: E731
+        a, b = mk(("h1", "t1"), [[0, 1, 0.0, 90.0]]), mk(("t2", "h2"), [[3, 1, 10.0, 100.0]])
+        R.ends([a, b], names, lengths, passes, [0] * 4)
+        self.assertAlmostEqual(a["turnM"][1], 10 + 100 + 10, places=3)   # (the straight track, the shortest)
+        a, b = mk(("h1", "t1"), [[0, 1, 0.0, 90.0]]), mk(("t2", "h2"), [[3, 1, 10.0, 100.0]])
+        R.ends([a, b], names, lengths, passes, [0] * 4, rests=[{"terminus": "T", "lines": {"19"}, "points": [(150.0, 19.0)]}],
+               lines=lines)
+        self.assertEqual((a["turn"][1], b["turn"][0]), ("loop", "loop"))
+        self.assertAlmostEqual(a["turnM"][1], 10 + lengths[2] + 10, places=1)   # (round the bowed one, where it rests)
+
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
         # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting
         # stop's track beyond C (5), both ending dead. In along 0 and 1 to the stop near B, on into the tail, back over B-C
@@ -151,8 +171,11 @@ class Anchor(unittest.TestCase):
         self.assertEqual([p[:3] for p in got], [[1, 1, 10.0], [2, 1, 0.0]])
         self.assertAlmostEqual(got[0][3], lengths[1], places=1)
         self.assertEqual(got[1][3], 50.0)
-        # (a platform beside the route's own track leaves it as it is)
-        self.assertEqual(R.anchor_ends(edges, (10.0, 1.0), None, lines, lengths, passes, [0, 0, 0]), edges)
+        # (a platform on the route's own track's right leaves it as it is)
+        self.assertEqual(R.anchor_ends(edges, (10.0, -1.0), None, lines, lengths, passes, [0, 0, 0]), edges)
+        # (Sídliště Řepy's C: 1.6 m left of the route's track, 3.4 m right of the other: the other, the doors on the right)
+        got = R.anchor_ends(edges, (10.0, 1.6), None, lines, lengths, passes, [0, 0, 0])
+        self.assertEqual([p[:2] for p in got], [[1, 1], [2, 1]])
 
 
 class Repair(unittest.TestCase):
