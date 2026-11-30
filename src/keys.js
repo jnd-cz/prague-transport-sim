@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The keyboard's actions, one table (#896): src/main.js's key handler reads which action a key is (actionOf), and
+// the menu's Controls tab lists them from the same table (ROWS), so a key changed here changes the game and the
+// list together; a remapping later only writes this table. Keys are KeyboardEvent.key, lower-cased. The number
+// keys (a step, with Shift a brake step) and the indicators go by the key's place (e.code), the same on Czech and
+// English keyboards, so they are shown here but read in src/main.js by their code.
+export const KEYS = {
+  drive: ['w', 'arrowup'], brake: ['s', 'arrowdown'], emergency: [' '], neutral: ['n'], park: ['r'], sand: ['a'],
+  lookLeft: ['q', 'arrowleft'], lookRight: ['e', 'arrowright'], zoom: ['g'], mirror: ['z'], panel: ['tab'],
+  heatSaloon: ['h'], heatCab: ['k'], heatFlap: ['f'], cutout: ['c'], switchBtn: ['y'],
+  doors: ['d'], frontDoor: ['u'], bell: ['b'], crowbar: ['x'], lights: ['l'],
+  view: ['v'], autopilot: ['o'], mute: ['m'], pause: ['p', 'escape'], report: ['f9'],
+  indicateLeft: [','], indicateRight: ['.'], hazard: ['/'], // (read by e.code in src/main.js: named here for the pad)
+  debug: ['f8'], inspect: ['i'], // (dev tools, not in the list)
+};
+
+// the Controls tab's rows: [its text (src/i18n.js), the actions it shows]; one action shows all its keys, several
+// show the first key of each ("Q / E"); `show` stands for keys read by their place
+export const ROWS = [
+  ['k.drive', ['drive']], ['k.brake', ['brake']], ['k.emerg', ['emergency']], ['k.neutral', ['neutral']],
+  ['k.digits', [], '1–5'], ['k.park', ['park']], ['k.sand', ['sand']], ['k.look', ['lookLeft', 'lookRight']],
+  ['k.zoom', ['zoom']], ['k.mirror', ['mirror']], ['k.panel', ['panel']], ['k.heat', ['heatSaloon', 'heatCab', 'heatFlap']],
+  ['k.cutout', ['cutout']], ['k.switchBtn', ['switchBtn']], ['k.doors', ['doors']], ['k.frontDoor', ['frontDoor']],
+  ['k.bell', ['bell']], ['k.crowbar', ['crowbar']], ['k.lights', ['lights']], ['k.indicators', [], ', . /'],
+  ['k.view', ['view']], ['k.autopilot', ['autopilot']], ['k.mute', ['mute']], ['k.pause', ['pause']], ['k.report', ['report']],
+];
+
+// the action of a key (KeyboardEvent.key), or null
+export function actionOf(key) {
+  const k = String(key).toLowerCase();
+  for (const [a, ks] of Object.entries(KEYS)) if (ks.includes(k)) return a;
+  return null;
+}
+export const is = (key, action) => KEYS[action].includes(String(key).toLowerCase());
+
+const NAMES = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', escape: 'Esc', tab: 'Tab' };
+// a key as the list shows it; space: the word for it in the player's language
+export const keyName = (k, space = 'Space') => (k === ' ' ? space : NAMES[k] ?? k.toUpperCase());
+
+// a row's keys as shown: "W / ↑", "Q / E", "1–5"
+export function rowKeys([, actions, show], space) {
+  if (show) return show;
+  const ks = actions.length === 1 ? KEYS[actions[0]] : actions.map((a) => KEYS[a][0]);
+  return ks.map((k) => keyName(k, space)).join(' / ');
+}

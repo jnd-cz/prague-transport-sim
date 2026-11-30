@@ -10,13 +10,22 @@
 // (above the 105 places) are drawn only on the steps and outside. A boarder first seen at the queue walks there from one of
 // the stop crowd's places (src/gameView.js crowdSpots), which then stays empty; a runner, or one who walked in while the tram
 // stood (src/game.js runners, the boarder's `who`), is the same figure on: their key, look and place go on into the queue and
-// inside (#249). One who alighted walks from where the core lets them go to a lane along the platform and on
-// to its nearer end, and goes. With the front door alone open (Dveře I), one sent there from the other car is the same figure on.
+// inside (#249). One who alighted walks from where the core lets them go, two steps out of their door, to the stop's lane along the
+// platform and on to its nearer end, and goes (at a Vienna-type stop across the car lane, and along the sidewalk: src/platformRules.js
+// stopWalk). With the front door alone open (Dveře I), one sent there from the other car is the same figure on.
 import * as THREE from 'three';
 
-const EASE = 1.3; // m/s: from the crowd's place, or where a runner stopped, to the queue (only drawn: the core has them queued already)
+// m/s from the crowd's place, or where a runner stopped, to the queue (only drawn: the core has them queued already): the offset
+// closed in about EASE_T s, at least EASE and at most RUSH (a hurried run, those far from their door once the tram stands; the
+// first of a door with nobody getting off is at its steps 2 s on, once the doors are open: src/game.js DOOR_OPEN_TIME); one on
+// their way to the steps faster if need be, up to SPRINT (_due); at a run from RUN_V
+const EASE = 1.3, EASE_T = 1.2, RUSH = 3.4, SPRINT = 5, RUN_V = 2.2;
 const LEAVE = 3; // s an alighter walks on after the core lets them go, where the platform is not known
-const OFF_V = 1.3, OFF_LANE = 2.3, OFF_PAST = 1.5, OFF_MAX = 90, TURN_V = 4; // the alighters' walk: m/s, m right of the track, m past the platform's end, s at most; rad/s
+// the alighters' walk once the core lets them go, two steps out of their door (src/passengers/exit-flow.js GAME_PACE out): m/s;
+// to the stop's lane (src/platformRules.js stopWalk), each a little either side of it (m), towards it at most this share of the
+// step (across the car lane to the sidewalk at a Vienna-type stop nearly straight); m short of the platform's end where they go
+// (past it on a Vienna-type stop's sidewalk), m at least from where they start; s at most; rad/s
+const OFF_V = 1.3, OFF_SPREAD = 0.08, OFF_SIDE = 0.8, OFF_CROSS = 0.95, OFF_SHORT = 0.3, OFF_PAST = 2, OFF_MIN = 3, OFF_MAX = 90, TURN_V = 4;
 const SHIRTS = [0x8b2f2f, 0x2f4f8b, 0x3c6b3c, 0x666666, 0xc29a3a, 0x222222, 0x8a5a9a, 0xd0d0d0, 0x2a5c63, 0xa8523a]; // (the stop crowd's, src/models.js)
 const TURN_BACK = new THREE.Matrix4().makeRotationY(Math.PI / 2); // (src/people.js multiplies a record's matrix by its TURN)
 const UP = new THREE.Vector3(0, 1, 0);
@@ -73,16 +82,21 @@ export class PassengerView {
           // on the platform: the car's frame without its lean; a boarder new at the queue walks from a crowd place
           const p = this._onLevel(level, a.x, a.y, a.z, this._o);
           if (!s.last && who && !a.aboard) this._fromWho(s, who, p);
-          else if (!s.last && a.tag === st?.i && !a.runner && !a.aboard) this._fromSpot(s, st, gameView, p);
+          else if (!s.last && a.tag === st?.i && !a.runner && !a.aboard) {
+            if (a.spot != null) this._ownSpot(s, st, gameView, a.spot);
+            else this._fromSpot(s, st, gameView, p);
+          }
           if (s.off) {
-            const d = s.off.length(), step = Math.min(d, EASE * Math.max(0, t - (s.t ?? t)));
+            // (one already on their way to the steps: the offset closed by the time they get there, running if need be)
+            const d = s.off.length(), v = Math.max(EASE, Math.min(RUSH, d / EASE_T), Math.min(SPRINT, d / this._due(a, game)));
+            const step = Math.min(d, v * Math.max(0, t - (s.t ?? t)));
             if (d - step < 0.05) s.off = null;
             else {
               s.off.multiplyScalar((d - step) / d);
               extra = step;
               p.add(s.off);
               heading = Math.atan2(s.off.z, -s.off.x); // (walking towards the queue: against the offset)
-              motion = 'Walk';
+              motion = v > RUN_V ? 'Run' : 'Walk';
             }
           }
           const yaw = heading ?? level.yaw + (a.heading ?? 0); // (the world's, as an object's rotation about the up)
@@ -103,7 +117,7 @@ export class PassengerView {
         r.n = s.n; r.shirt = s.shirt;
         const e = r.m.elements;
         r.x = e[12]; r.y = e[13]; r.z = e[14];
-        const phase = motion === 'Walk' ? ((a.distanceMetres ?? 0) + s.walked) / ((16 / 15) * fit.x) : motion === 'Idle' ? t * 0.25 + (s.n % 97) * 0.13
+        const phase = motion === 'Walk' || motion === 'Run' ? ((a.distanceMetres ?? 0) + s.walked) / ((motion === 'Run' ? 2.15 : 16 / 15) * fit.x) : motion === 'Idle' ? t * 0.25 + (s.n % 97) * 0.13
           : motion === 'Sit' ? 0 : a.animationPhase ?? 0;
         r.pax = { motion, phase, blend: a.poseBlend ?? null, legPose: on ? a.legPose ?? null : null, seated: motion === 'Sit' && !a.poseBlend, car: k };
         recs.push(r);
@@ -154,17 +168,28 @@ export class PassengerView {
     s.t = g.clock;
   }
 
-  // an alighter let go, from where they stepped out: along our track (its s, the lateral, their height over the track's profile)
-  // to the nearer end of the stop's platform (src/game.js platformEnds) in a lane off its edge; without a platform near, on the
+  // an alighter let go, two steps out of their door: along our track (its s, the lateral, their height over the track's profile)
+  // to the nearer end of the stop's platform (src/game.js platformEnds) in its lane (src/platformRules.js stopWalk: on the platform,
+  // behind those waiting at the doors; at a Vienna-type stop across the car lane and along the sidewalk past it), and gone there
+  // (the maintainer, 2026-11-29: "they should keep walking within the platform or sidewalk area"); without the stop near, on the
   // way they faced for a few seconds
   _ghost(s, t) {
     const g = { key: s.key, p: s.lastOut.p, yaw: s.lastOut.yaw, n: s.n, shirt: s.shirt, t0: t, t, walked: s.walked, along: null };
-    const game = this.game, route = game.route, st = game.stops[game.nextStop], q = route.nearest(g.p.x, -g.p.z);
-    if (!q || q.d > 8 || !st?.arrived) return g;
-    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), dir = hi - q.s < q.s - lo ? 1 : -1;
+    const game = this.game, route = game.route, q = route.nearest(g.p.x, -g.p.z);
+    if (!q || q.d > 8) return g;
+    // (the stop ahead, or the one just left: one let go after the tram has gone on)
+    const st = [game.stops[game.nextStop], game.stops[game.nextStop - 1]].find((x) => {
+      if (!x?.arrived || !x.walk) return false;
+      const [lo, hi] = game.platformEnds(x);
+      return q.s > lo - 15 && q.s < hi + 15;
+    });
+    if (!st) return g;
+    const o = route.at(q.s), [lo, hi] = game.platformEnds(st), dir = hi - q.s < q.s - lo ? 1 : -1, w = st.walk;
+    const end = w.vienna ? (dir > 0 ? Math.max(hi + OFF_PAST, q.s + 2 * OFF_MIN) : Math.min(lo - OFF_PAST, q.s - 2 * OFF_MIN))
+      : dir > 0 ? Math.max(hi - OFF_SHORT, q.s + OFF_MIN) : Math.min(lo + OFF_SHORT, q.s - OFF_MIN);
     g.along = {
-      s: q.s, lat: -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), dir, lane: -(OFF_LANE + (s.n % 5) * 0.08),
-      end: dir > 0 ? Math.max(hi, q.s) + OFF_PAST : Math.min(lo, q.s) - OFF_PAST, dy: g.p.y - game.profile.height(q.s),
+      s: q.s, lat: -o.hy * (g.p.x - o.x) + o.hx * (-g.p.z - o.y), dir, lane: -(w.lane + ((s.n % 5) - 2) * OFF_SPREAD),
+      end, dy: g.p.y - game.profile.height(q.s), side: w.vienna ? OFF_CROSS : OFF_SIDE,
     };
     return g;
   }
@@ -182,8 +207,8 @@ export class PassengerView {
     if (t - g.t0 > OFF_MAX || (a.dir > 0 ? a.s >= a.end : a.s <= a.end)) return false;
     if (dt === 0) return true;
     const game = this.game, route = game.route, step = OFF_V * dt;
-    // (to their lane from either side: the core lets them go up to about 6 m off the track, where they cleared the door)
-    const side = Math.max(-step * 0.8, Math.min(step * 0.8, a.lat - a.lane)), ds = a.dir * Math.sqrt(step * step - side * side);
+    // (to their lane from either side: the core lets them go 3.1 m right of the cars' middle, two steps out of the door)
+    const side = Math.max(-step * a.side, Math.min(step * a.side, a.lat - a.lane)), ds = a.dir * Math.sqrt(step * step - side * side);
     const h = route.heading(a.s, 3);
     a.lat -= side; a.s += ds; g.walked += step;
     const o = route.offset(a.s, a.lat);
@@ -196,14 +221,37 @@ export class PassengerView {
     return true;
   }
 
-  // the nearest crowd place of the stop not yet taken: the boarder walks from there (its offset from p, in the world)
+  // s until a boarder on their way reaches the steps (src/passengers/boarding-state.js planBoard: their walks at 0.95 m/s, then the
+  // door; the doors still to open, src/game.js: the rest of their opening, 2 s if not yet asked); Infinity for one still waiting
+  _due(a, game) {
+    if (!a.actions) return Infinity;
+    let d = 0, x = a.x, z = a.z, i = a.actionIndex;
+    for (; i < a.actions.length && a.actions[i].type === 'walk'; i++) { const w = a.actions[i]; d += Math.hypot(w.x - x, w.z - z); x = w.x; z = w.z; }
+    const door = a.actions[i]?.type === 'door' && game.doorState !== 'open' ? (game.doorState === 'opening' ? game.doorTimer : 2) : 0;
+    return Math.max(0.1, d / 0.95 + door - 0.1);
+  }
+
+  // (#249) one of the stop's crowd boarding from their own place in it (src/game.js _boardCrowd: the core walks them from there):
+  // that place empty from now, their look its person's
+  _ownSpot(s, st, gameView, k) {
+    const q = gameView?.crowdSpots?.(st)?.[k];
+    if (!q) return;
+    let used = this.used.get(st);
+    if (!used) { used = new Set(); this.used.set(st, used); }
+    used.add(k);
+    s.spot = { ...q, stop: st, i: k };
+  }
+
+  // the nearest crowd place of the stop not yet taken: the boarder walks from there (its offset from p, in the world); at the
+  // stop a run starts at, they are at the doors already (the run's first drawn frame)
   _fromSpot(s, st, gameView, p) {
     const spots = gameView?.crowdSpots?.(st);
     if (!spots?.length) return;
     let used = this.used.get(st);
     if (!used) { used = new Set(); this.used.set(st, used); }
+    // (not the places of those boarding from them: src/game.js _boardCrowd gives the first st.boarders their own)
     let best = -1, bd = Infinity;
-    for (let i = 0; i < spots.length; i++) {
+    for (let i = Math.min(st.boarders ?? 0, spots.length); i < spots.length; i++) {
       if (used.has(i)) continue;
       const d = (spots[i].x - p.x) ** 2 + (spots[i].z - p.z) ** 2;
       if (d < bd) { bd = d; best = i; }
@@ -212,6 +260,7 @@ export class PassengerView {
     used.add(best);
     const q = spots[best];
     s.spot = { ...q, stop: st, i: best };
+    if (st.i === this.game.opts?.startStop) return;
     s.off = new THREE.Vector3(q.x - p.x, q.y - p.y, q.z - p.z);
     s.t = this.game.clock;
   }

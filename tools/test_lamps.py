@@ -23,6 +23,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 # a car's lamps lit by function (the colours as built, not dimmed: src/t3simple.js setLamps)
 LIT = """(car) => {
@@ -108,7 +109,7 @@ def main():
             page.goto(f"{base}/?line={args.line}", timeout=300000)
             page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.evaluate("document.getElementById('optAuto').checked = false")
-            page.select_option("#optModel", "t3simple")
+            menu_ui.select(page, "#optModel", "t3simple")
             page.evaluate("document.getElementById('btnStart').click()")
             page.wait_for_function("window.game && window.tramModel && window.traffic && window.game.lamps", timeout=60000)
             page.wait_for_timeout(1500)

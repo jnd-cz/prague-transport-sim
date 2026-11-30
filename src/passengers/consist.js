@@ -11,6 +11,8 @@
 // - above the places shown, up to the car's declared capacity (the crush load), passengers are counted only: they climb the steps
 //   like the others and join the count at their head, and leave first, from the doorways, through the doors in turn.
 // - (2026-11-26) those alighting at a stop get ready as the tram comes near it: to their doors' doorway places (ready).
+// - (2026-11-29) those boarding wait beside their door, in rows along the platform as deep as it allows (ASIDE, waitDepth), and
+//   step in front of it when their turn comes: the doorway is kept for those getting off, who go straight out of it.
 // - (2026-11-26, Dveře I: only the first car's front door, by the driver; those waiting walk to it and get on there, those to alight
 //   leave through it) with the front door alone open, everyone bound for another door goes to it: onlyDoor, gather.
 // A passenger is aboard from the head of the entry steps in to their foot out (a.aboard): the counts change there, which is where
@@ -25,13 +27,23 @@ export const RESEAT_SPEED = 0.8; // m/s: a slow walk to a seat inside
 // READY_GAP s at READY_SPEED (a walk in a moving tram, as RESEAT_SPEED): src/game.js. The distance as the maintainer asked it measured
 // (2026-11-26: how far out they set off with the tram coming at 50 km/h and braking on the highest step): getting ready takes at most about 10 s (two cars, 38 % alighting, the most the game draws: 8.2-9.9 s at 100 aboard,
 // less below and above, where the doorways are full); the set braking on step 5 from 50 km/h covers 69-84 m in its last 10 s
-// and 97-112 m in its last 12 s (empty to full). 120 m: those 12 s at the hardest braking; with the autopilot (lines 17 and 22,
-// 69 stops) the tram stood 15.9 s after at the soonest, everyone at the doors after 8.1 s at most.
-export const READY_DIST = 120;
+// and 97-112 m in its last 12 s (empty to full). It was 120 m: those 12 s at the hardest braking; with the autopilot (lines 17 and 22,
+// 69 stops) the tram stood 15.9 s after at the soonest, everyone at the doors after 8.1 s at most. 100 m since the maintainer's
+// word of 2026-11-29 ("the passengers getting ready to get off to go to the doors at 100 meters before the stop"; #249).
+export const READY_DIST = 100;
 export const READY_SPEED = 0.8;
 export const READY_GAP = 0.8;
 const RESEAT_EVERY = 1; // s between the looks for free seats
 const RESEAT_TRIES = 3; // ways looked for a look and a car (cabin-navigation.js: about a millisecond each)
+// (2026-11-29) where those boarding wait (src/passengers/boarding-state.js aside, in the cars' frame: z m right of the car's middle,
+// x along it): rows 0.57, 1.17 and 1.77 m out from the platform's edge (1.33 m), no deeper than the stop allows (waitDepth); the
+// nearest 0.95 m from the door's middle (its leaves 0.73 m, those getting off 0.34 m either side of it, 0.28 m each of their
+// width), then every 0.6 m (the body outline's 0.56 m); 1.95 m along at most beside a door with none of the car's own beyond; each
+// in turn steps to 2.0 m out in front of their stream, then up to the steps; from where they stood at the stop (src/game.js) and
+// on to the door's front at a brisk 1.3 m/s (the lab's queue moves up at 0.85, as they do within 0.7 m of their place; the lab's
+// boarders walk to the steps at 0.95: at a stop where our tram stood 35 m short of the sign, behind another, those waiting by the
+// sign walked up to 30 m back to it)
+const ASIDE = { rows: [1.9, 2.5, 3.1], first: 0.95, step: 0.6, cap: 1.95, front: 2.0, approach: 1.3 };
 
 // layout: the cabin; cars; crush: a car's declared capacity (src/tram.js T3.crushCapacity); rand: the game's seeded stream for the
 // passengers (src/random.js)
@@ -52,7 +64,7 @@ export function createConsist(layout, { cars, crush, rand }) {
   for (let k = 0; k < cars; k++) {
     const car = { k, counted: 0, flight: 0 };
     car.c = createBoardingController(layout, {
-      vehicleId: `car${k + 1}`, exitPace: GAME_PACE, prepareStops: false, keepEvents: false, navigator,
+      vehicleId: `car${k + 1}`, exitPace: GAME_PACE, prepareStops: false, keepEvents: false, navigator, aside: ASIDE,
       // (a boarder with no place left: counted, if nobody is still to leave the car and its count has room)
       overflow: () => { if (outgoing(car) > 0 || car.counted + car.flight >= extra) return false; car.flight++; return true; },
       onEvent: (type, a) => {
@@ -83,14 +95,19 @@ export function createConsist(layout, { cars, crush, rand }) {
   let only = null;
 
   // the boarders not yet given a car go to the one with the most room (the fewest coming, then the front first); one who walked or
-  // ran in while the tram stood to the door they came to (src/game.js _spawnWalker); with one door open, to it
+  // ran in while the tram stood to the door they came to (src/game.js _spawnWalker); one of the stop's crowd to the door the game
+  // chose near them (soft: to the car with the most room if theirs has none), from where they stand (x, z in their car's frame,
+  // the cars' middles `pitch` apart: in another car's frame, moved by it); with one door open, to it
   function assign() {
+    const most = () => set.filter((c) => room(c) > 0).sort((x, y) => room(y) - room(x) || incoming(x) - incoming(y) || x.k - y.k)[0];
     for (let i = 0; i < platform.length;) {
       const b = platform[i];
-      const car = only ? (room(set[only.car]) > 0 ? set[only.car] : null) : b.car != null ? (room(set[b.car]) > 0 ? set[b.car] : null)
-        : set.filter((c) => room(c) > 0).sort((x, y) => room(y) - room(x) || incoming(x) - incoming(y) || x.k - y.k)[0];
+      const car = only ? (room(set[only.car]) > 0 ? set[only.car] : null) : b.car != null ? (room(set[b.car]) > 0 ? set[b.car] : b.soft ? most() : null)
+        : most();
       if (!car) { i++; continue; }
-      car.c.enqueue(1, null, only ? only.door : b.door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null, who: b.who } });
+      const door = only ? only.door : car.k === b.car ? b.door : null;
+      const at = b.x != null ? { x: b.x - (car.k - b.car) * b.pitch, z: b.z } : null;
+      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, spot: b.spot ?? null, ...at } });
       platform.splice(i, 1);
     }
   }
@@ -106,7 +123,7 @@ export function createConsist(layout, { cars, crush, rand }) {
       if (car === to) continue;
       for (const a of car.c.abandon()) {
         if (a.counted) car.flight--;
-        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, from: a.id,
+        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, from: a.id, spot: a.spot ?? null,
           x: a.x - (car.k - to.k) * only.spacing, y: a.y, z: a.z, heading: a.heading, distanceMetres: a.distanceMetres } });
       }
     }
@@ -133,9 +150,10 @@ export function createConsist(layout, { cars, crush, rand }) {
     },
     // n boarders of a stop (tag) on the platform; car and door for one who came while the tram stood there (walking or running), and who
     // they were (src/game.js: their figure walks on as the boarder, src/passengerView.js; queued at once, so that it does in the
-    // same step)
-    board(n, tag, { car = null, door = null, who = null } = {}) {
-      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, stands: stands() });
+    // same step); for one of the stop's crowd (#249) the door near them (soft), where they stand (x, z in that car's frame; pitch: m
+    // between the cars' middles) and their place in the crowd (spot: src/platformRules.js crowdPlaces, the figure drawn there)
+    board(n, tag, { car = null, door = null, who = null, soft = false, x = null, z = null, spot = null, pitch = 0 } = {}) {
+      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, soft, x, z, spot, pitch, stands: stands() });
       if (who) assign();
     },
     // n of those aboard and not yet leaving alight: the nearest to a door in the whole set by walking, the counted ones first
@@ -174,6 +192,9 @@ export function createConsist(layout, { cars, crush, rand }) {
     outside(tag) { return set.flatMap((car) => car.c.outside((a) => a.tag === tag)); },
     // boarders waiting on the platform with no room in any car they can get into and nobody left to alight there
     get full() { return platform.length > 0 && (only ? [set[only.car]] : set).every((c) => room(c) <= 0 && outgoing(c) === 0); },
+    // (#249, 2026-11-29) those boarding wait no deeper than z m right of the cars' middle (the stop's platform, src/platformRules.js
+    // stopWalk): its rows that fit, the first always
+    waitDepth(z) { for (const car of set) car.c.waitDepth(z); },
     // (#249, Dveře I) the first car's door `door` alone open (the others shut; spacing: m between the cars' middles), or with null all
     // of them: those bound for the others go to it (gather), from now until all open
     onlyDoor(door, spacing = 0) { only = door ? { car: 0, door, spacing } : null; },

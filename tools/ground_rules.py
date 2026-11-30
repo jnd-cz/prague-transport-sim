@@ -26,7 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The tools a place's build runs (ground_mesh.build and what it imports at build time): a change to one is a ground
 # rule's, tried on places (tools/tiers.py).
 TOOLS = ("tools/ground_mesh.py", "tools/ground_partition.py", "tools/bed_surface.py", "tools/wall_lines.py",
-         "tools/covers.py", "tools/ties.py", "tools/ipr_dtm.py", "tools/ipr_pits.py")
+         "tools/covers.py", "tools/ties.py", "tools/ipr_dtm.py", "tools/ipr_pits.py", "tools/street_profile.py")
+# (street_profile.py builds the street surface the ground reads from data/lineN.streets.*: its rules show on a place
+# built with its squares, `streets` below, ground_place.py --streets)
 
 # (name: a place of groundPlaces, or {line, at} for one that is not; the kind of defect it showed, #812)
 LOCALITY = {
@@ -51,7 +53,7 @@ RULES = {
                    "vysehrad-tunnel-mouths"],
     },
     "walls": {
-        "what": "walls: the survey's lines, faces and strips, a wall's sides and its foot and top (#697, #765, #770, #786)",
+        "what": "walls: the survey's lines, faces and strips, a wall's sides and its foot and top (#653, #697, #765, #770, #786)",
         "code": ["wall_lines.*", "ground_mesh.hold_at_walls", "ground_mesh.wall_areas", "ground_mesh.outline_edges",
                  "ground_mesh.turning", "ground_mesh.out_of", "ground_mesh.own_side", "ground_mesh._sides",
                  "ground_mesh.across_outline", "ground_mesh.wall_width", "ground_mesh.two_sided", "ground_mesh.wall_like",
@@ -63,7 +65,7 @@ RULES = {
                    "wall-end-in-a-path", "sidewalk-under-a-road-wall", "sidewalk-on-a-quay-wall", "branik-platform-ramps",
                    "cerny-kun-platform-wall", "modranska-skola-ramp", "na-vapence-garage-ramp", "modrany-viaduct-ramps",
                    "garden-beds", "zizkov-wall-at-the-kerb", "motol-wall-at-the-kerb", "wall-above-a-lower-walkway",
-                   "hlavni-nadrazi-under-the-magistrala", "motol-bridge-parapets"],
+                   "hlavni-nadrazi-under-the-magistrala", "motol-bridge-parapets", "road-at-a-walls-foot"],
     },
     "kerbs": {
         "what": "kerbs: raised edges, lowered kerbs, belts, parking bays (#606, #638, #800)",
@@ -87,11 +89,11 @@ RULES = {
                    "zizkov-depot-paving", "rasinovo-quay", "belohorska-grass-track"],
     },
     "stairs": {
-        "what": "flights of stairs and ramps: their steps, sides and ends (#447, #653, #786)",
+        "what": "flights of stairs and ramps: their steps, sides and ends, and a road beside a stair well (#447, #653, #786)",
         "code": ["ground_mesh.flight", "ground_mesh.climbs", "ground_mesh.StairsHeights", "ground_mesh.stairs_sides",
-                 "ground_mesh.STAIRS*", "ground_mesh.survey_edges", "ground_mesh.RISER*"],
+                 "ground_mesh.STAIRS*", "ground_mesh.survey_edges", "ground_mesh.RISER*", "ground_mesh.stairs_edges"],
         "places": ["stairs-reversed-ramp", "stairs-beside-a-building", "stairs-not-there", "stairs-belvedere-wall",
-                   "stairs-dobeska", "krejcarek-ramp", "branik-platform-ramps"],
+                   "stairs-dobeska", "krejcarek-ramp", "branik-platform-ramps", "road-at-a-stair-well"],
     },
     "platforms": {
         "what": "platforms: level along the track, their walls and kerbs (#776, #786)",
@@ -108,7 +110,7 @@ RULES = {
                  "ground_mesh.BRIDGE_NEAR", "ground_mesh.MOUTH_FIT"],
         "places": ["hlavni-nadrazi-under-the-magistrala", "vysehrad-tunnel-mouths", "street-over-an-underpass",
                    "krejcarek-abutment", "modrany-viaduct-ramps", "slanska-street-under-a-bridge",
-                   "narodni-divadlo-bridgehead", "motol-bridge-parapets"],
+                   "narodni-divadlo-bridgehead", "motol-bridge-parapets", "stairs-well-beside-a-cover"],
     },
     "plots": {
         "what": "plots, lawns, yards and beds in a sidewalk: their heights, terraces, pits and thin strips, a lawn at a raised edge (#638, #663, #696, #738, #764, #770)",
@@ -126,6 +128,21 @@ RULES = {
         "places": ["marianske-hradby-median", "marianske-hradby-upper-track", "belohorska-median", "vinohradska-parking-bay",
                    "repy-parking-kerb", "vystaviste-flush-parking", "belohorska-plain-kerb", "krejcarek-ramp",
                    "stairs-beside-a-building"],
+    },
+    "walkways": {
+        "what": "the street surface's sidewalks at a wall or stairs: each walkway level to the wall at its own level, a "
+                "ramp's floor between walls (#653); tried on places with the street surface's squares built (--streets)",
+        "code": ["street_profile.sidewalks", "street_profile.walkway_level", "street_profile.TrustedWalks",
+                 "street_profile.lod2_plan", "street_profile.WallLevels", "street_profile.wall_edges",
+                 "street_profile.context", "street_profile.square_heights", "street_profile.rebuilt",
+                 "street_profile.WALK_*", "street_profile.TRUST_OFF", "street_profile.HOLD_OFF", "street_profile.WALL_*",
+                 "ground_mesh.Streets", "ground_mesh.STREETS"],
+        "streets": True,
+        "places": ["quay-walkway-at-a-walls-foot", "walkway-on-a-quay-wall-top", "sidewalk-under-a-track-wall",
+                   "kerb-level-walkway-at-a-wall", "footpath-beside-a-garden-stair", "ramp-down-to-an-underpass",
+                   "walkway-under-a-slab", "rasinovo-quay", "sidewalk-on-a-quay-wall", "sidewalk-under-a-road-wall",
+                   "wall-above-a-lower-walkway", "krejcarek-ramp", "branik-platform-ramps", "modranska-skola-ramp",
+                   "vysehrad-wall-over-the-ramp"],
     },
     "lidar-pits": {
         "what": "IPR's pits under the survey's streets, filled from their rim in every reader of the raster (#867)",
@@ -179,6 +196,11 @@ def places_of(rules):
     for r in rules:
         out += [p for p in RULES[r]["places"] if p not in out]
     return out
+
+
+def with_streets(rules):
+    """Whether a rule among these is the street surface's: its places built with their street squares (--streets)."""
+    return any(RULES[r].get("streets") for r in rules)
 
 
 def git(*args, root=ROOT):

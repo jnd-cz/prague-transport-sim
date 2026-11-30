@@ -928,5 +928,40 @@ class Kept(unittest.TestCase):
                              (y.runs, y.held, y.steps, y.review, y.dropped, y.apart))
 
 
+
+class GraphHeights(unittest.TestCase):
+    """The city's track graph's heights (data/city.heights.json, #715): every edge read as a line's path is."""
+
+    def test_every_edge_every_2_m_from_its_first_node(self):
+        import json
+        import tempfile
+        c = chain([(0.0, 0.0), (200.0, 0.0)], lambda s: 200 + 0.01 * s)
+        quiet(lh.assemble, [c])
+        lookup = lh.Lookup([c])
+        # (three edges: along the chain from x = 0 to 100, along it from x = 150 back to 100, and one 50 m off it)
+        g = {"build": "0badc0de", "nodes": {"xy": [0, 0, 100000, 0, 150000, 0, 0, 50000, 60000, 50000], "kind": ["end"] * 5},
+             "edges": {"a": [0, 1, 3], "b": [1, 2, 4], "xy": [[0, 0, 100000, 0], [150000, 0, -50000, 0], [0, 50000, 60000, 0]]}}
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
+            src.write_text(json.dumps(g), encoding="utf-8")
+            out = quiet(lh.write_graph_heights, lookup, src, dst)
+            back = json.loads(dst.read_text(encoding="utf-8"))
+        self.assertEqual(back["graph"], "0badc0de")
+        self.assertEqual(back["step"], lh.OUT_STEP)
+        z0, z1, z2 = back["z"]
+        self.assertEqual(len(z0), 51)
+        self.assertTrue(all(abs(z - (200000 + 10 * 2 * k)) <= 1 for k, z in enumerate(z0)), z0[:5])
+        self.assertTrue(all(abs(z - (201500 - 10 * 2 * k)) <= 1 for k, z in enumerate(z1)), z1[:5])  # (from x = 150 down)
+        self.assertTrue(all(z is None for z in z2))
+        self.assertEqual(back["src"][2], [[0.0, 60.0, "surface"]])
+        self.assertEqual(out["z"], back["z"])
+
+    def test_no_graph_no_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(quiet(lh.write_graph_heights, None, Path(d) / "none.json", Path(d) / "out.json"))
+            self.assertFalse((Path(d) / "out.json").exists())
+
+
 if __name__ == '__main__':
     unittest.main()

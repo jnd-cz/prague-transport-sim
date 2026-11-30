@@ -504,8 +504,9 @@ export class DtmSurface {
 // value (rank or level) and a class. The cells' triangle numbers lie in one Int32Array (`ids`), cell
 // k's from start[k] to start[k + 1]. (It was 10 m cells, each entry a new [p, q, r, value, class]
 // array: 4.8 M of them on line 17, ~250 MB, and ~100 triangles tested per lookup; now ~20.)
-// `covered` keeps the 10 m cells: callers ask whether the survey is about at all.
-const TRI_CELL = 3, COVER_CELL = 10;
+// (Only the decks' index is one since #510; whether the survey is about at all is the ground file's lookup's `covered`, its own
+// 10 m cells, src/groundWorker.js: the 10 m cover set this kept went unread, #707.)
+const TRI_CELL = 3;
 class TriIndex {
   constructor() {
     this.tris = [];
@@ -514,7 +515,6 @@ class TriIndex {
     this.classes = [];
     this.classId = new Map();
     this.box = []; // per triangle its cells' range ix0, ix1, iy0, iy1, while building
-    this.cover = new Set(); // 10 m keys with a triangle
   }
 
   add(t, val, c) {
@@ -526,7 +526,6 @@ class TriIndex {
     const ax = t[0][0], ay = t[0][1], bx = t[1][0], by = t[1][1], cx = t[2][0], cy = t[2][1];
     const x0 = Math.min(ax, bx, cx), x1 = Math.max(ax, bx, cx), y0 = Math.min(ay, by, cy), y1 = Math.max(ay, by, cy);
     this.box.push(Math.floor(x0 / TRI_CELL), Math.floor(x1 / TRI_CELL), Math.floor(y0 / TRI_CELL), Math.floor(y1 / TRI_CELL));
-    for (let ix = Math.floor(x0 / COVER_CELL); ix <= Math.floor(x1 / COVER_CELL); ix++) for (let iy = Math.floor(y0 / COVER_CELL); iy <= Math.floor(y1 / COVER_CELL); iy++) this.cover.add(ix * 100003 + iy);
   }
 
   // after the last add: the compact form. The cells' triangles are counted and placed on a grid over all
@@ -582,8 +581,6 @@ class TriIndex {
 
   // the cell number at (x, y), or -1
   at(x, y) { return this.cells.get(Math.floor(x / TRI_CELL) * 100003 + Math.floor(y / TRI_CELL)) ?? -1; }
-
-  covered(x, y) { return this.cover.has(Math.floor(x / COVER_CELL) * 100003 + Math.floor(y / COVER_CELL)); }
 
   classOf(id) { return this.classes[this.cls[id]]; }
 }

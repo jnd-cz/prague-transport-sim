@@ -2,7 +2,8 @@
 """Help in the game's menu (#330): python -P -E tools/test_help.py [--line 37] [--shots DIR]
 The real game on a phone and a desktop page, Czech and English: the entry opens the player's guide in the
 language of the setting, the language can change while it is open, nothing runs off the side, Esc and the
-button close it. The renderer alone runs without data; the game's part skips without data/."""
+button close it; What's new opens the changelog of the same language in the same panel (#931). The renderer and
+the changelogs alone run without data; the game's part skips without data/."""
 import argparse
 import faulthandler
 import functools
@@ -17,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE, SHOTS = "37", None
@@ -33,6 +35,13 @@ def nested_items(readme):
     text = open(os.path.join(ROOT, readme), encoding="utf-8").read()
     part = text.split("<!-- help -->", 1)[1].split("<!-- /help -->", 1)[0]
     return sum(1 for x in part.split("\n") if re.match(r"^ +- ", x))
+
+
+def releases(changelog):
+    """The changelog's release headings (`## alpha-N (date)`) between its markers, newest first."""
+    text = open(os.path.join(ROOT, changelog), encoding="utf-8").read()
+    part = text.split("<!-- help -->", 1)[1].split("<!-- /help -->", 1)[0]
+    return [x[3:] for x in part.split("\n") if x.startswith("## ")]
 
 
 SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 800), False)}
@@ -81,6 +90,25 @@ class Help(unittest.TestCase):
         self.assertNotIn("---", md)
         page.close()
 
+    def test_changelogs(self):
+        # (one release list in both languages, newest first, alpha-1 the oldest; each renders with no Markdown left, #931)
+        cs, en = [[r.split(" ")[0] for r in releases(f)] for f in ("CHANGELOG.md", "CHANGELOG.en.md")]
+        self.assertEqual(cs, en)
+        self.assertEqual(cs[-1], "alpha-1")
+        self.assertEqual(cs, sorted(cs, key=lambda r: -int(r.split("-")[1])))
+        page = self.browser.new_page()
+        page.goto(f"{self.url}/CHANGELOG.md")
+        for name in ("CHANGELOG.md", "CHANGELOG.en.md"):
+            r = page.evaluate("""async (f) => {
+              const { renderMarkdown, helpPart } = await import('/src/help.js');
+              const d = document.createElement('div');
+              d.innerHTML = renderMarkdown(helpPart(await (await fetch('/' + f)).text()));
+              return { heads: [...d.querySelectorAll('h2')].map((h) => h.textContent.split(' ')[0]), raw: /<!--|\\*\\*|^##/m.test(d.textContent) };
+            }""", name)
+            self.assertEqual(r["heads"], cs, name)
+            self.assertFalse(r["raw"], f"{name}: Markdown left in the text")
+        page.close()
+
     @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", f"line{LINE}.json")), "needs data/: snapshot.py data-fetch")
     def test_in_the_game(self):
         for name, ((w, h), touch) in SIZES.items():
@@ -122,6 +150,20 @@ class Help(unittest.TestCase):
                 page.click("#btnHelpClose")
                 self.assertFalse(page.is_visible("#helpPanel"))
                 self.assertTrue(page.is_visible("#menu"))
+                # What's new (#931): the same panel with the changelog of the player's language, the newest release first
+                head = "w => document.querySelector('#helpBody h2')?.textContent === w"
+                page.evaluate("import('/src/i18n.js').then((m) => m.setLang('cs'))")
+                page.wait_for_function("() => document.querySelector('#btnNews').textContent === 'Co je nového'", timeout=15000)
+                menu_ui.click(page, "#btnNews")
+                page.wait_for_function(head, arg=releases("CHANGELOG.md")[0], timeout=15000)  # (its date the Czech way)
+                page.evaluate("import('/src/i18n.js').then((m) => m.setLang('en'))")
+                page.wait_for_function(head, arg=releases("CHANGELOG.en.md")[0], timeout=15000)
+                self.assertNotIn(WORDS["en"][0], page.inner_text("#helpBody"))
+                page.keyboard.press("Escape")
+                page.click("#btnHelp")  # (and Help is the guide again)
+                page.wait_for_function("w => document.querySelector('#helpBody').textContent.includes(w)", arg=WORDS["en"][0], timeout=15000)
+                page.click("#btnHelpClose")
+                self.assertEqual(page.url, f"{self.url}/index.html?line={LINE}")  # (the link's own target not followed)
                 self.assertEqual(errors, [])
                 ctx.close()
 

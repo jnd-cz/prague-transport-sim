@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -465,6 +465,39 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   underside 1.2 m apart, and Libeň's railway areas lie about 1 m under the top: a piece keeps its offset from the top,
   the nearest face flipped between the two.
   The rails, not our track profile, check the decks: `line_heights.py` runs after `dtm.py` and reads its sidecar.
+- **The contact wire comes down under a low structure** (#71, `src/wire.js`, the lint `wireUnderStructures`). What of the
+  bridge models stands within 1.0 m of a drawn track's axis from 3.6 m over its rails is over the collector; the wire
+  passes 0.15 m under the lowest of it, never lower than 3.9 m (the T3's collector reaches down to 3.89 m,
+  `assets/t3h/rig.json`), and rises back at 1 in 250 (Yarra Trams' CE-019-ST-0032, 4.11.4: at most 1 in 5 x the speed in
+  km/h, at 50 km/h). Every wire within reach on the same level comes down with it (the maintainer, #71: at Výtoň "the
+  whole overhead network gets noticeably low"). The collectors follow the wire, the span wires and poles are left out
+  under a structure, and the trams' space cut out of a model ends at the wire, so a low bridge is whole. A structure
+  lower than a collector reaches is no evidence of a low wire: the wire stays, the model is cut for the collector,
+  and the lint lists the place.
+- **A bridge model too low over a track has its underside lifted to the clearance** (#71, `src/wire.js` `CLEARANCE`,
+  `src/buildings.js` `LIFT_FROM`; the maintainer, #71: the rule of the survey's decks at Divadelní, #445, for the
+  models). The models are coarse blocks (20 to 70 triangles a bridge) from photogrammetry of 2001-2008 with a nominal
+  depth, and streets under them were rebuilt since. A model that leaves less than the clearance posted for the way
+  under it, 0.1 m and the wire's gap (0.15 m) comes up to that, as far as 0.3 m of slab stay under its own top there;
+  the wire then passes under what is left, 0.1 m or more over the sign's height. A sign under tram wires shows
+  noticeably less than the wires' height, so that no vehicle comes near them (the maintainer, #71); by how much is
+  not recorded, so 0.1 m is the least and the posted number a lower bound. The clearance is one for a structure: the highest OSM `maxheight` among the car roads and tram
+  tracks within 20 m of its points over the tracks (the line's `headroom`, `tools/headroom.py` in the build's
+  `clearances` step: numeric values of ways not on a bridge and not under the ground), else the legal 4.2 m, for a
+  track as for a road. The highest, because a sign says the structures on its way are no lower, and OSM tags whole
+  ways: U Výstaviště carries its 3.2 m past the bridge in Dukelských hrdinů, whose own tagged way (4.3 m) ends 5 m
+  before the bridge's face, 13 m from the first point over a track. A sign lower than a collector reaches (3.1 m under Výtoň's bridge, 3.2 m in U
+  Výstaviště: streets under low wires) asks for the lowest wire and its gap, 4.05 m.
+  The corners lifted are the model's from 3.0 m over the rails within 12 m of a lifted point over a track; a corner
+  of the model's top stays, so stairs and ramps keep their surface. The lint lists the places as `lifts`.
+  The survey's own slabs over a track are thinned to the wire as one piece, sides with them (their thickness is ours).
+  Within 6 m of a low point the wire keeps its height, not its height over the rails (a street that comes down to a
+  bridge). **The models' undersides are nominal and the models old:** Mosty 3D is photogrammetry of 2001-2008, and its
+  slabs run 0.5-1.0 m under a measured top (Výtoň's railway bridge: top 5.3 m, underside 4.3 m over the rails). The two
+  bridges after Výstaviště on line 17 stand over track heights of 2023 (numeric DI, the archive's records of 2023 and the
+  lidar agree): the one at s 16900-17000 was rebuilt since (its model: top 4.7 m, underside 4.14 m over today's rails),
+  under the one at s 17400-17450 the street may have been lowered (the maintainer, #71). OSM's `maxheight` under them:
+  4.3 and 3.2 m; under Výtoň's 3.1 m.
 - **A bridge's outline in the survey (class `deck`) is no surface** (#13, `src/groundDraw.js` `buildDtm`, the lint
   `outlineOverStreets`). It is one coarse area under everything the bridge carries, with heights only along its edges
   (the parapet's or the kerb's), and the page laid it with an offset of its own. Drawn as a slab like the streets on
@@ -842,7 +875,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     percentile), plain kerbs;
   - the road's surface follows IPR, whose raster spreads a wall's face over 1-1.5 m: the ramp rose 0.76 m in its last
     metre before the door's wall and the road behind the wall fell 1.6 m towards it. A road's corner within 1.5 m of
-    a survey wall area up to 1 m across (101-231 a line, 7.5-22 km of outline), or of a kerb edge that is a wall's
+    a survey wall area up to 2.5 m across (`WALL_WIDE`, since #653; up to 1 m in #779: 101-231 a line, 7.5-22 km of
+    outline), or of a kerb edge that is a wall's
     top, takes the road's own surface 1.5 m out, carried on at its grade there (`ground_mesh.off_the_smear`), unless
     that surface lies 1 m or more off IPR there (under a deck the street surface has the deck's level). The
     raster is not asked whether it steps across the wall: read 2.5 m past a wall's end beside another wall it showed
@@ -900,6 +934,87 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   Two of them close a road under them until #449 (U Kina's service road, Simbirská and Turkmenská), as Divadelní
   is closed under Národní; all 8 are kept rather than covering only footways and the tram's streets (maintainer,
   PR #873). Národní's largest step along the street 5.11 → 0.07 m.
+- **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's
+  outline carries its top along the foot too, and so does a street's outline where it runs along the top's line
+  (Hořejší nábřeží, line 9 (-1029, -533): the street at the foot, 187.5 m; both outlines 193.8 m), so a street
+  corner judged against the outline's height counted wrongly where it lay at the foot. `tools/bench/street_at_walls.py`
+  judges each against its own street 0.5 m in and its own outline's height: off both by over 0.3 m on line 9 121,
+  17 345, 22 107, 23 101, 37 32 of 4,940-16,406 corners on such outlines. Krejcárek's ramp (the issue's case) has
+  none. The count cannot see a step a street's own outline heights make between its corners (it takes a corner at
+  its own outline's height as right), so a rule is judged on places' sections, not on it alone. What was off:
+  - *A deck's edge took a stair well's rim*: #824's 1.5 m round any level-1 area reached round a cover over a
+    passage and put the rim of the stairs' well beside it on the raster's well, line 37 (9264.8, 957.8), 3.4 m down;
+    a corner on a level-0 stairs' outline is under no edge, the stairs' rules hold it (`ground_mesh.under_decks`).
+    Place `stairs-well-beside-a-cover`: the largest step along the rim 2.33 → 0.31 m. The edge stays round every
+    other level-1 area: kept to a survey `deck`'s alone, the portals of passages under covers stood 2.4-3.7 m over
+    their floors (Národní divadlo, line 9 (-623.0, -570.9), 190.9 m over 188.25; U Kina, line 17 (-2510, -9057)),
+    where the street surface runs smoothly from the cover down to the floor. Of the walls and structures rules' 25
+    places 22 are the same as main's build; at Letná (276.8, 796.0) and above Mánes's bridgehead (-567.5, -49.7) a
+    stairs' foot no longer drops into the raster 1.9-5 m under the stairs.
+  - *A road at the foot of a wall over 1 m across*: of the count's road corners over their road, 144 stood at walls
+    1-2.5 m across (90 on line 17, 27 on each of 22 and 23) and 2 at walls up to 1 m, the only ones `off_the_smear` read;
+    the raster smears a wall's face whatever its thickness. It reads every wall up to `WALL_WIDE` now. Along wall
+    1997 under Vyšehrad's rock, line 17 (-594.7, -2879.0), 67 → 0 corners off (place `road-at-a-walls-foot`: off the
+    chord square to the foot 1.09 → 0.01 m, steep faces 8.7 → 0 m²); along wall 857, line 23 (-2197.4, 767.0), 26 → 0,
+    the road level at 251.7 m to the foot where it had risen 3.1 m in 0.5 m. Of the walls and structures rules'
+    places 22 of 25 are the same; at lattice-cell, wall-end-in-a-path and vysehrad-tunnel-mouths only road corners
+    at such walls moved (up to 3.35 m); the locality set is 8 of 8 the same.
+  - Tried and not taken: a corner on a wall's or stairs' outline at its own area's outline height where its street
+    2 m in (past the smear) agrees within 0.3 m (`own_side` reads 0.75 m out, inside a tall wall's smear). The count
+    fell (line 22 (-2197, 767) 20 → 0, line 17 (-1666, -9080) 13 → 0), but the sections along those two roads grew
+    worse (largest step 0.87 → 1.57 m, 0.69 → 1.14 m) and points moved at 26 of the walls and structures rules' 27
+    places, up to 6 m: a street's outline along a wall mixes the foot's heights and the top's.
+  - Left: a sidewalk the survey draws down a quay wall's face as a sliver, its edge sloping from the top to the foot
+    (Palackého most, line 17 (-725.3, -1255.0), sidewalk 843 from 194.84 to 188.48 m over 4.8 m): its corners take
+    the smeared street surface, a ledge 0.2 m wide at 190.7 m between two steps (12 corners of the count in strips
+    under 0.5 m wide, 4 places); a sidewalk at the foot of a wall over 1 m across: `own_side` reads its surface
+    0.75 m out, still in the smear (Vyšehrad, line 17 (-576.1, -2318.0), wall 1097: 219.44 → 218.51 m, the ground
+    217.70 m 0.5 m in; 129 corners on line 17); a wall's end whose edge climbs from the foot to the top in 0.5 m,
+    the street past it sharing an outline with the one on the top (Smíchov, line 9 (-1035.2, -459.0), wall 325, up
+    to 6 m); stair wells to underpasses (line 37 (9260, 966)) and the sidewalk round them (line 9 (-1035, -455)).
+  - *A road beside a stair well* (2026-11-28): of the count's 271 corners off at stairs on batch E's ground, 37 were
+    road or tram corners (lines 9, 17, 37) and 234 sidewalk corners. IPR's raster smears a well over the road's last
+    1.5 m as it smears a wall's face. `off_the_smear` reads a stairs outline's edges where IPR 0.5 m inside lies 0.7 m
+    or more under IPR 1.5 m outside (`stairs_edges`: 512-2,482 m a line, 9-18 % of the stairs' outlines), and leaves a
+    corner whose road out there is steeper than `ROAD_GRADE` (`steep=False`). Built by the branch's tools: stairs 7778,
+    line 17 (-1665.6, -9080.4), 13 → 4 road corners off (worst 1.67 → 1.46 m; place `road-at-a-stair-well`: off the
+    chord square to the rim 1.6 → 0.04 m); stairs 5763, line 9 (-3699, -1334), 10 → 2 (0.62 → 0.56 m). Tram corners
+    on such a rim keep the tram's level: under the Modřany viaduct, line 17 (-2524.7, -9048.3), 196.05 → 196.53 m (IPR
+    196.42 m on the tram); over the passage at line 37 (9285, 917), whose bridge the ground model leaves out, 235.67 →
+    238.6 m. Every edge of the stairs read, roads on slopes beside flights moved wrongly: a corner at a flight's foot,
+    line 9 (-2813.07, -1401.87), 222.47 m where IPR reads 222.95 m (place `stairs-beside-a-building` failed); a parking
+    area on a bank, line 22 (1857.9, -2311.0), 1.86 m. The 32 places of the walls, stairs and structures rules' sections
+    are as before, the locality set 8 of 8 the same.
+  - Left at stairs: the sidewalks' corners. The street surface holds them (`street_profile.sidewalks`), and a sidewalk
+    round a well whose outline carries the steps' heights wedges down to them (the review's stairs cards). Reading
+    their surface past the smear too (`off_the_smear` after `own_side`) moved them both ways: line 22 (-1350, 83)
+    15 → 19 corners off, line 37's well worst 1.5 → 3.2 m.
+  - *The street surface's hold at a wall* (`tools/sidewalk_walls_review.py`, 2026-11-28): of the sidewalk edges on
+    walls, stairs and strips that are a wall's face, where the sidewalk runs 2 m in, those whose own height and the
+    wall's top and foot near them all lie over 1 m off IPR 1.5 m in: line 9 616 of 6,602 m, 17 1,668 of 13,542, 22 660
+    of 6,909, 23 382 of 4,724, 37 172 of 3,332. 1.8 km lie all over IPR, 0.8 km all under it, 16 m with IPR between
+    the foot and the top. The longest is Rašínovo nábřeží's quay, lines 9 and 17 (-761.3, -1655.5), wall 2104: 222 m
+    at 192.9 m over IPR's 188.0 m. At Vyšehrad (wall 1097, 102 m at 220.9 m over 214.4 m) the lidar is right: a path
+    runs at the wall's foot and a walkway on its top (maintainer, #899). Which is right elsewhere waits for the review
+    (`reports/review/sidewalk-walls-N.json`, 15 stretches by kind), before a rule overrules the survey there.
+  - *The review's answers* (data/truth.json `sidewalkWallsReview`, read against IPR's orthophoto and a profile across
+    each wall, 2026-11-28): at 12 of the 15 the walkway runs level to an upright wall, at the foot or on the top, or a
+    ramp or stairs go down between walls to an underpass, and IPR clear of the wall's smear is that walkway. Under a
+    building's concrete slab on line 9 (-8590.7, -1268.9) the survey is right and IPR reads 1.4 m over it. The review's
+    pins carry the right heights, but review mode draws them on the built ground, the wedge being asked about.
+  - *The walkway's own level at a wall* (`street_profile.walkway_level`): going in from the wall, the first IPR reading
+    whose half metre on lies within 0.1 m; where every survey height at the edge lies 1 m or more off it, the walkway
+    lies at it from the wall to where it was read. Only on a sidewalk whose outline away from walls lies on IPR (its
+    median within 0.3 m) and not under IPR's LOD2 building (`TrustedWalks`). Built on places with their street
+    squares (`ground_place.py --streets`), the cards' sections: the quay 0.72 → 0.01 m off its chord, a walkway on a
+    quay wall's top 0.17 → 0.00, the sidewalk under a track wall 0.30 → 0.07, a garden footpath at a wall 0.60 → 0.02,
+    a ramp's floor 4.8 m over IPR → on it; the walkway under the slab as before. The walls, stairs and structures
+    rules' places, their street squares built: every section as before, steep faces at sidewalk-on-a-quay-wall 52.7 →
+    2.9 m². What it was not: at 0.5 m instead of 1 m an edge along Braník's upper ramp, 0.4-0.8 m off the survey,
+    switched between the two and stepped 0.7 m; the two ends of the half metre alone matched across the bottom of a
+    V by line 37's stair well (a 2 m step along its rim); held at the edge alone, a footpath under a 5.6 m wall dipped
+    0.3 m into the smear 1.5-2 m in; OSM's footprint stops 1.2 m short of the slab; a sidewalk's outline points near
+    the reading did not tell the slab from a ramp, whose outline carries the top's level 0.6-1 m off IPR.
 - **A paved strip is a wall for the sidewalk beside it** (#786, measured 2026-11-21). The survey has many a
   retaining wall and parapet as a paved area 0.2-0.5 m across and nothing else: no wall area, no `Zeď` line. What
   kept a sidewalk off IPR's smear at a wall (#653: the cells along a wall held at its level, a street corner on its
@@ -1130,6 +1245,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   The survey also has 65 km of `Terénní_hrana` (the tops and feet of slopes) on line 17, not read by the ground, and
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
+
+### Placed objects: the feature layer (#14)
+
+- **One record per object** in `data/lineN.features.json` (`tools/features.py`, `src/features.js`): the fields and
+  the reasons are in `docs/decisions/2026-11-28-feature-layer.md`.
+- **The archive survey's points** (`DTMP_CUR_TMISZNAK_B`, state 2024-06-30) carry an object number, kept as the id
+  (`dtmp:<number>`): of 76,142 objects along lines 9, 17, 22, 23 and 37, 11,775 lie along more than one line and
+  have one id on each. They have no height and no heading.
+- **One shaft is often recorded twice,** under two networks' codes: of a ground cover's kind, one record per 0.3 m
+  each way is kept (304-658 dropped a line).
+- **A grate has no heading in the survey:** it takes the nearest carriageway segment's. 317-652 grates a line have
+  no carriageway within the 20 m cells around them (courtyards, parks, squares) and lie unturned.
+- **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
+  taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
+- **OSM's benches** mostly have no `direction` (676 of 19,640 in Prague's extract, 52 along the five lines). Facing
+  the nearest footway or carriageway within 15 m gives 36 of those 52 within 30° of their tag and turns 5 away from
+  it; why the rest miss is not measured. 8-23 % of a line's benches have no way within reach (the line's roads
+  cover only its streets) and stay unturned.
 
 ### Street design: ČSN 73 6110 (2006, amendment Z1 2010)
 
@@ -1516,7 +1649,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   aboard from the head of the entry steps in to their foot out; the counts, the score and `st.waiting` / `st.alight` change
   there, and the autopilot closes the doors once the last one is across. How many alight is drawn as before (`alightFrac`);
   who alights is the nearest to a door by walking (the maintainer's rule), the counted ones (above the 105, up to the crush load of
-  160) first, from the doorways. The waiting queue at the doors of the car with the most room, two streams a door, those
+  160) first, from the doorways. Those waiting go to a door near where they stand and wait beside it (below, *Beside the
+  doors*; before 2026-11-29 the queue formed in front of the doors of the car with the most room), two streams a door, those
   alighting first at each door. About one boarder in five wishes to stand though seats are free (`STAND_SHARE`, from the
   passengers' own seeded stream: the rules' and the traffic's draws are as they were); a seat freed by a door whose exchange is
   over goes to the nearest standing passenger who wants to sit, at 0.8 m/s round the others, also while driving. Doors closed
@@ -1535,7 +1669,7 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   those alighting stood up when the doors opened: on line 17 (seed 1) a door's last alighter was out 5.7 s after the doors
   opened (median 5.7), and its boarders went up from 5.3 s; a door where nobody alighted boarded at once, so in 48 of 133
   boardings the car's other doors still had alighters walking to them (a door's own boarders never began before its
-  alighters were out). Now, 120 m before a stop the tram drives towards (`READY_DIST`, moving), the alighters are chosen as
+  alighters were out). Now, 100 m (120 m until 2026-11-29, below) before a stop the tram drives towards (`READY_DIST`, moving), the alighters are chosen as
   arrival would choose them (`consist.ready`; the same ones alight there) and go to free doorway places of the doors they will
   leave by, one a door every 0.8 s at 0.8 m/s, round the others; from a seat they stand up first. A doorway place is its
   door's, so they go out through it and first; boarders at that door wait for them. Those with no free doorway place or no way
@@ -1554,6 +1688,37 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   call comes 140 m before it (`_runController`), so at a stop before a junction it comes on arrival and the cross street's
   8 s and change-over can outlast a shorter exchange (held at signals: line 9 seed 1 178 → 233 s, seed 2 126 → 180 s, line 17
   seed 4 31 → 72 s; so more brake applies and pedal changes). Ready turned off, the branch repeats main's run exactly.
+  100 m since 2026-11-29 (the maintainer: "to go to the doors at 100 meters before the stop"): with the autopilot on every
+  stop of lines 17 and 22 (seed 1, 70 readied) the tram stood 9.2 s after it at the soonest (medians 18.9 and 18.2 s), getting
+  ready took 10.1 s at most (medians 5.3 and 5.7 s), everyone at least 7.2 s before the tram stood; nobody still on the way.
+- **Beside the doors, out straight, along the platform** (#249; the maintainer, 2026-11-29: those getting off went too far,
+  "often going to the road", and came back; "they should keep walking within the platform or sidewalk area, cross the road
+  only when getting off at vienna/street level type of stop"; those boarding "come to the doors as soon as the tram stops and
+  stand aside the door, making room for passengers getting off first"; those getting off "go straight out for couple steps").
+  A stop's band (`stop.band`, `src/platformRules.js` stopOf, m right of the track): our OSM platform from its inner edge to the
+  survey's outer one, a Vienna-type stop's sidewalk 2 m from its kerb, a stand-in's 1.5-4.1 m, else 1.5-3.9 m (the survey's
+  platform; OSM's narrowest width); `stopWalk` gives the lane those off walk along (on the platform 1.4-2.2 m in from its inner
+  edge and 0.55 m short of the outer; 0.9 m past a Vienna-type kerb) and the deepest row of those waiting (0.35 m short of the
+  outer edge and 0.45 m short of the lane; on a Vienna-type stop's road 0.5 m short of the kerb). The stop's crowd stands in
+  the band (`crowdPlaces`, the same draws: it stood 2.4-4 m off the track at every stop, on the road at a Vienna-type one and
+  past a narrow platform's edge). When the tram stands, each of them boarding goes to the door nearest where they stand, or the
+  next where its queue is longer (`_boardCrowd`, `DOOR_PICK`: 1/1.3 s a metre against 1.5 s a person bound for it before them;
+  before, the car with the most room, and the figure ran up to 19 m from its place to a door it did not choose and jumped onto
+  the steps), from that place at 1.3 m/s, to their side of it (`sideChannel`), and waits beside it (`ASIDE`): rows 0.57, 1.17
+  and 1.77 m from the platform's edge as deep as the band allows, from 0.95 m beside the door's middle every 0.6 m, at most
+  halfway to the car's next door, facing the door; in turn each steps in front of their stream, 2.0 m out, and up. Those off go
+  straight out of the door (`GAME_PACE.out`: to 2.72 m from the car's middle, the egress the boarders wait for, as many planner
+  steps as the lab's sidestep, then 3.1 m), then along the lane to the platform's nearer end, gone there; at a Vienna-type stop
+  across the car lane and along the sidewalk 2 m past it. Measured with the autopilot (seed 7, 31 stops of lines 9, 17, 22, 23
+  and 37 sampled every 0.2 s), main → branch: boarders standing within 0.75 m of a door's middle 11-531 samples a stop → 0;
+  the alighters' farthest point up to 2.3 m past the platform's outer edge → at least 0.39 m inside it, all of them walking back
+  over 0.5 m → none; at Vienna-type stops (Orionka, Vinohradská vodárna) they end on the sidewalk (5.6 and 4.8 m off the track)
+  where none reached it before; a boarder's jump onto the steps up to 19 m → 0.16 m; the exchange (arrival to the last one
+  across) 0.6 s longer on average (-4.2 to +4.3 s): longer where a boarder walks from their place (one waiting at Chmelnice:
+  3.3 → 7.6 s), shorter where one now goes to a door with nobody getting off (Ohrada, Palmovka 8.7-8.8 → 4.6 s). They walk to
+  the door's front at 1.3 m/s, as to their place (the lab's boarders walk to the steps at 0.95 m/s): the every-line compare
+  found an exchange of 47.6 s at Černý kůň (line 17 seed 2), where our tram stood 34.6 m short of the sign behind another
+  and the 23 waiting by the sign walked 8-32 m back to it; 38.3 s at 1.3 m/s (on main 13 s: their figures jumped there).
 - **The first stop and those waiting for other lines** (#249, maintainer). A run from the line's first stop, its
   terminus, starts empty and nobody alights there; from any other stop it starts with 10-35
   aboard by the time of day, as before. Where the run continues as its next line (line 9 as 10 at Nákladové nádraží
@@ -1573,7 +1738,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   on lines 9, 17, 22 and 37, 24-60 on 23), as a Poisson stream from a seeded stream of their own (`comeRand`, seed ^ 0x249c),
   so the passengers', the rules' and the traffic's draws stay. Each walks in at 1.2-1.5 m/s from the platform's back or front
   end (`platformEnds`: the OSM platform, else the crowd's 26 m behind the stop point to 2 m past it) to the door nearest that
-  end, along the edge (1.9-2.3 m right of the track; the crowd stands 2.4-4 m off it). At an open door they join its queue.
+  end, along the edge (1.9-2.3 m right of the track; at a Vienna-type stop along its sidewalk, 0.6-1.0 m past the kerb; the
+  crowd stands in the stop's band, above, *Beside the doors*). At an open door they join its queue.
   One who sees that a walk would not reach the door 2 s before the departure time (the tram past it: now) but a run at 3.4-4
   m/s would by 8 s after it runs (the maintainer: runners are those who see the tram and have time to catch it, not ones
   appearing out of nowhere); the late runners drawn per stop (C14, 0-3 at
@@ -1586,9 +1752,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   their look (`look`, the figure's person number; `model`, the box figure's shirt) into the passenger core: the core's boarder
   carries `who`, queued at once (`board`), and its figure
   (`src/passengerView.js`) has their key, number and shirt and walks on from where they stood. Before, the boarder was a new
-  person at the queue (a number from the car and its index, a shirt by it). Those who alight walk from where the core lets them
-  go (clear of the door, up to about 6 m off the track) to a lane 2.3-2.6 m off it and along it to the platform's nearer end and
-  1.5 m past it, and go (drawn only; before, 3 s on the way they faced).
+  person at the queue (a number from the car and its index, a shirt by it). Those who alight walk off along the platform
+  (above; before 2026-11-29 from about 6 m off the track back to a lane 2.3-2.6 m off it, to 1.5 m past the platform's end).
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE
@@ -1776,7 +1941,9 @@ Review these when realism matters; most move into the build in M2.
 - **Contacts** at switch − 22 m (real positions unknown), worked by the pantograph, moved out of stop
   zones and signal queues; all switches manual on purpose (driver skill).
 - **Catenary poles** march out past tracks and carriageway to the kerb; a building within 5.5 m gets a
-  wall rosette, else bracket arms.
+  wall rosette, else bracket arms. The build stands them (`tools/catenary.py`, the feature layer's `catenary_pole`
+  and `wall_rosette`, `rule:placement`, #14): on lines 9, 17, 22, 23 and 37 its 5,202 supports are the page's own
+  to the float. The page still runs the rule for `route.kerbAt`, where the signals and signs mount.
 - **Tram streets**: a road within 2.6 m of a track over 60 % of its length is widened 3.2 m per track.
 - **Cars' curve speeds** (`src/traffic.js` Path.curveSpeeds): 2.5 m/s² sideways on the circle through each lane point
   and its neighbours, 1 m apart. A few millimetres of noise reads as a curve there. The lanes' points rounded to the cm

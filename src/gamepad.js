@@ -7,7 +7,8 @@
 // dead-man pedal counts as held (src/main.js: a button held all shift tires the hand). Its mapping is in README.md.
 
 // standard-layout button index → [key, code]; every one is held: keydown on press, keyup on release
-const BUTTONS = {
+// (exported: the menu's Controls tab draws the pad from it, src/menu.js)
+export const BUTTONS = {
   0: ['d', 'KeyD'],          // A / ✕: doors
   1: ['b', 'KeyB'],          // B / ○: bell
   2: ['a', 'KeyA'],          // X / □: sand
@@ -25,7 +26,8 @@ const BUTTONS = {
 };
 // held W / S repeat as a held key does: after 0.4 s, every 0.15 s
 const REPEAT = new Set([12, 13]), DELAY = 0.4, EVERY = 0.15;
-const LT = 6, RT = 7, STEPS = 5;
+export const LT = 6, RT = 7;
+const STEPS = 5;
 // a trigger's step: step n from (n - 1) / 5 + 0.06 of its travel, back below n - 1 only under (n - 1) / 5 + 0.01, so a
 // trigger held at a step's edge doesn't flicker between two
 export function trigStep(v, cur) {

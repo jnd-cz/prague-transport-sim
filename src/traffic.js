@@ -171,6 +171,9 @@ const BODY_L = 7.0, BODY_W = 1.25;
 // the car the give-way audit measures every way with (tools/bench/giveway.js: 4.4 x 1.8 m, as every car before #250);
 // a car in the traffic is its type's size (c.half, c.halfW)
 const REF_HALF = 2.2, REF_HALFW = 0.9;
+// a way out of the band this long and back in it meets the track again: room for a car to stand clear between (two car
+// halves and the yield gaps, as the places with no room between them crossed as one, _wayCrossings), a place of its own
+const SPLIT = 2 * REF_HALF + 2 * YIELD_GAP;
 // a car whose box comes nearer a passing body than this holds the tram up (side by side they would touch)
 const SIDE_BY_SIDE = 0.1;
 
@@ -359,6 +362,7 @@ export class Traffic {
     for (const L of N.lanes) {
       const r = this.roads[L.road], k = L.road, dir = L.dir, path = new Path(pts(L.p)), trim = Math.min(5, r.path.length * 0.2);
       const lane = { id: this.laneList.length, road: r, k, dir, sel: L.sel, trim, path, from: r.ends[dir > 0 ? 0 : 1], to: r.ends[dir > 0 ? 1 : 0] };
+      path.hf = r.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
       this.laneList.push(lane);
       r.lanes.push(lane);
       for (const q of path.p) {
@@ -440,6 +444,7 @@ export class Traffic {
         const t = Math.max(0, Math.min(1, ((x - p0.x) * (p1.x - p0.x) + (y - p0.y) * (p1.y - p0.y)) / (d * d)));
         return ha(x, y) * (1 - t) + hb(x, y) * t;
       };
+      c.path.hf = c.hf;
     }
     this.connectors.set(key, c);
     return c;
@@ -795,7 +800,11 @@ export class Traffic {
         if (ob && (gap === null || ob.gap < gap)) { gap = ob.gap; vLead = ob.v; gapFor = ob.car || ob.tram || ob.walker || (ob.what === 'our tram' ? tram : null); }
         c.xing = xs.find((x) => x.rt === this.route) || null; // (our track's: the checks read it)
         for (const x of xs) {
-          if (c.z !== undefined && x.sOurs !== null && Math.abs(c.z - this.ground.profile.height(x.sOurs)) > LEVEL_APART) continue;
+          // (not a place on another level, as the way's height where it comes nearest the track tells, not the car's height
+          // now: line 9 s 11848, seed 1, a car on a lane at grade across our track read 8.7 m above it 20 m before, the
+          // surface there taking the magistrála's viaduct over it, and drove into our tram's side at 11 m/s, #602)
+          const zw = x.zWay ?? c.z, sl = x.zWay !== null && x.zWay !== undefined ? x.sLevel : x.sOurs;
+          if (zw !== undefined && sl !== null && Math.abs(zw - this.ground.profile.height(sl)) > LEVEL_APART) continue;
           const ours = x.rt === this.route, { dC, sx } = x, v = c.vNow ?? 0, front = dC - c.half;
           // where it waits: its front YIELD_GAP before the first track of the group, or before this one when already past that
           const gFront = x.g.dC - c.half, wait = gFront > 0 ? gFront : front;
@@ -998,8 +1007,15 @@ export class Traffic {
     this.game.carsCrossing = crossing;
     // (a car standing on our track in front of our standing tram, its queue ending at a car that waits for a standing
     // tram, ours or an oncoming one, is a circle through a tram: _tramCircles, #154, #259)
+    // (and only where the two meet: the car's box against our tram's cars, #602)
+    let tb = null;
+    const meets = (c) => {
+      tb ||= tramBoxes(tram.s, tram.cars || 1, (q) => { const a = this.route.at(q); return [a.x, a.y, 0, 0]; });
+      const p = c.path.at(c.s), box = { x: p.x, y: p.y, hx: p.hx, hy: p.hy, l: c.half, w: c.halfW };
+      return tb.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < 0);
+    };
     for (const x of crossing) {
-      if (!x.onTrack || x.car.hitTram || x.s < tram.s - 1 || x.s > tram.s + 0.5 || tram.v < 0.3) continue;
+      if (!x.onTrack || x.car.hitTram || x.s < tram.s - 1 || x.s > tram.s + 0.5 || tram.v < 0.3 || !meets(x.car)) continue;
       x.car.hitTram = true;
       this.game._collision(tx('obj.crossingCar'));
     }
@@ -1076,7 +1092,9 @@ export class Traffic {
   // track's s on each part of the route it comes near (addSpan); railsLen the metres within RAILS of it, rsx the track's s
   // where it first comes within RAILS (null: never); rt that route, sOurs our route's position at sIn (for the heights;
   // null where the opposite track runs apart from ours); the least distance to the centre, the side of it the path is on
-  // first and last (+1 left, -1 right) and how often it changed sides. Every approach at any angle: what it is, the way it
+  // first and last (+1 left, -1 right) and how often it changed sides; zAt the path's point nearest the track and sLevel
+  // our route's position there (null where the opposite track runs apart from ours), for its level (the way's height there,
+  // read when it is used: the ground's surface comes with its tiles). Every approach at any angle: what it is, the way it
   // is part of tells (_wayCrossings). Not where our track passes over the path on a bridge.
   _trackCrossings(path) {
     if (path._xings) return path._xings;
@@ -1088,13 +1106,20 @@ export class Traffic {
         const p = path.at(s), n = rt.nearest(p.x, p.y);
         if (n && n.d < NEAR) {
           const q = rt.at(n.s), side = Math.sign(q.hx * (p.y - q.y) - q.hy * (p.x - q.x)) || 1;
+          const ours = () => { const o = rt === this.route ? n : this.route.nearest(p.x, p.y); return o && o.d < 10 ? o.s : null; };
+          // (back in the band after SPLIT m and more out of it, near the track all the while: a place of its own, with its
+          // own entry. Line 17 s 20609-20705, lane 1477 then the turn to 1651: on the rails with the trams, out beside them
+          // for 50 m, and onto the rails again; taken as one place, held where it first turned in, a car past that turned
+          // back onto the rails 10 m ahead of our tram, seed 15, #602)
+          if (cur && n.d < BAND && cur.bIn !== null && s - cur.bOut >= SPLIT) { cur.sOut = s; cur.endsIn = false; cur = null; }
           if (!cur) {
-            const o = rt === this.route ? n : this.route.nearest(p.x, p.y), sOurs = o && o.d < 10 ? o.s : null;
-            cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: n.d,
-              sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, skip: sOurs !== null && this.ground.profile.overBridge(sOurs) };
+            const sOurs = ours();
+            cur = { sIn: s, sOut: path.length, sx: n.s, sxOut: n.s, bIn: null, bOut: null, bsx: null, bsxOut: null, rsx: null, spans: [], railsLen: 0, rt, sOurs, minD: Infinity,
+              zAt: null, sLevel: null, sides: [side, side], flips: 0, startsIn: s === 0, endsIn: true, path, skip: sOurs !== null && this.ground.profile.overBridge(sOurs) };
             out.push(cur);
           }
           if (n.d > 0.05) { if (side !== cur.sides[1]) cur.flips++; cur.sides[1] = side; }
+          if (n.d < cur.minD) { cur.zAt = [p.x, p.y]; cur.sLevel = ours(); }
           cur.minD = Math.min(cur.minD, n.d);
           cur.sxOut = n.s;
           addSpan(cur.spans, n.s, n.d < BAND, s, Math.min(path.length, s + 1));
@@ -1148,7 +1173,10 @@ export class Traffic {
     seq.forEach(([path, off], k) => {
       for (const st of this._trackCrossings(path)) {
         const prev = xs.findLast((o) => o.rt === st.rt);
-        let x = prev && prev.endsIn && st.startsIn && Math.abs(prev.dNearOut - (off + st.sIn)) < 0.01 ? prev : null;
+        // (not where the way was out of the band SPLIT m and more before it comes back into it: a place of its own, as within
+        // one path, _trackCrossings)
+        const apart = prev && prev.dBandOut !== null && st.bIn !== null && off + st.bIn - prev.dBandOut >= SPLIT;
+        let x = prev && prev.endsIn && st.startsIn && !apart && Math.abs(prev.dNearOut - (off + st.sIn)) < 0.01 ? prev : null;
         if (x) {
           x.flips += st.flips + (x.sides[1] !== st.sides[0] ? 1 : 0);
           x.sides = [x.sides[0], st.sides[1]]; x.minD = Math.min(x.minD, st.minD); x.parts.push(st);
@@ -1173,6 +1201,9 @@ export class Traffic {
       x.sx = band ? x.sxBand : x.sxNear; x.sxOut = band ? x.sxBandOut : x.sxNearOut;
       if (band) x.k = x.kBand;
       if (x.dC >= ahead || x.dOut + car.half < 0) continue; // (beyond 45 m; or left behind)
+      // (its level: the way's height where it comes nearest the track, now, and our route's position there)
+      const lv = x.parts.reduce((a, b) => (b.minD < a.minD ? b : a));
+      x.zWay = lv.zAt && lv.path.hf ? lv.path.hf(lv.zAt[0], lv.zAt[1]) : null; x.sLevel = lv.sLevel;
       const reach = () => x.parts.some((st) => this._stretchReach(st, car.half, car.halfW) < 0);
       x.kind = !band ? (reach() ? 'reach' : null) : x.railsLen >= RAILS_RUN ? 'rails'
         : (!x.endsIn && x.sides[0] !== x.sides[1]) || x.flips > 0 || x.minD < CROSSES ? 'cross' : reach() ? 'reach' : null;
@@ -1358,8 +1389,11 @@ export class Traffic {
     // (something whose centre is behind the car can never be in its way: a car beside the front of
     // a tram waited for it while the tram waited for the car)
     // (nor something on another level: the bridge above, the road below)
+    // (nor a car behind it on its own path, however near: one 0.95 m behind on the same lane, the two inside each other
+    // after a merge, was in its way here and it in that one's; the circle let the one behind go, which the one ahead on
+    // its own path still held, and our tram stood behind the two for good, line 17 s 18762, seed 13, #602)
     const near = obstacles.filter((o) => Math.abs(o.x - p0.x) < 50 && Math.abs(o.y - p0.y) < 50 && (o.x - p0.x) * p0.hx + (o.y - p0.y) * p0.hy > -1
-      && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART));
+      && !(o.z !== undefined && c.z !== undefined && Math.abs(o.z - c.z) > LEVEL_APART) && !(o.car && o.car.path === c.path && o.car.s < c.s));
     if (!near.length) return null;
     for (let d = 2; d <= 40; d += 2) {
       let q = null;

@@ -16,7 +16,7 @@ same with the figures and with ?boxpeople (nothing drawn feeds back into the run
 starts with nobody aboard and nobody to alight there, and nobody waits for other lines at a stop of our line only (#249).
 At the next stop, the departure 12 s off, one walking in from the platform's front end and one from its back end who runs (a walk
 would not make it) are each one figure from the platform into the car (the same key, look and shirt in every drawn step, none
-missing, no jump); the doors closed on four at them and opened again, they wait at the doors and get on, 15 points off each
+missing, no jump); meanwhile no passenger drawn jumps, and those outside the cars stay inside the stop's band (#249); the doors closed on four at them and opened again, they wait at the doors and get on, 15 points off each
 once; with the doors shut the switch iron opens the front door alone by itself, the driver goes out and back and it shuts; six
 queued at the shut doors of both cars walk to the front door alone, each one figure, and get on there with one walking in, nobody
 into the second car, that door alone drawn open, then Dveře II opens all; then the departure time come, one running 25 m from
@@ -172,9 +172,26 @@ SCENE = """async () => {
   const tracks = who.map(() => []);
   const actorOf = (r) => { for (const c of g.pax.cars) for (const a of c.c.actors.values()) if (a.who === r) return a; return null; };
   const aboard = who.map(() => null);
+  // (#249, 2026-11-29) every passenger drawn meanwhile: no jump between two drawn steps (onto the entry steps too), and those
+  // outside the cars inside the stop's band (m right of the track, src/platformRules.js stop.band: its outer edge)
+  const lat = (x, z) => { const q = g.route.nearest(x, -z); if (!q || q.d > 12) return null; const o = g.route.at(q.s); return o.hy * (x - o.x) - o.hx * (-z - o.y); };
+  const paxSeen = new Map(), pax = { jump: 0, key: null, past: -Infinity, outside: 0 };
+  const watch = () => {
+    const now = new Set();
+    for (const r of people.recs) {
+      if (!r.pax) continue;
+      const q = paxSeen.get(r.key);
+      now.add(r.key);
+      if (q) { const j = Math.hypot(r.x - q.x, r.y - q.y, r.z - q.z); if (j > pax.jump) { pax.jump = j; pax.key = String(r.key.look ?? r.key).slice(0, 24); } }
+      paxSeen.set(r.key, { x: r.x, y: r.y, z: r.z });
+      const l = r.parent ? null : lat(r.x, r.z);
+      if (l !== null) { pax.past = Math.max(pax.past, l - st.band[1]); pax.outside++; }
+    }
+    for (const k of [...paxSeen.keys()]) if (!now.has(k)) paxSeen.delete(k); // (one who went out of sight, inside: a new look)
+  };
   step(); draw(); st.sched = g.clock + 60; // (once they chose to walk or to run, the departure later: time for both to settle)
   for (let t = 0; t < 80 && aboard.some((x) => x === null || g.clock - x < 3); t += dt) {
-    step(); draw();
+    step(); draw(); watch();
     who.forEach((r, i) => {
       const rec = people.recs.find((x) => x.key === r), a = actorOf(r);
       if (a?.aboard && aboard[i] === null) aboard[i] = g.clock;
@@ -195,6 +212,7 @@ SCENE = """async () => {
     }
     out.who.push({ ...start[i], ran: r.ran, seen: first >= 0, gaps, looks: [...looks], jump: +jump.toFixed(3), boxThenPax: box && pax, aboard: aboard[i] !== null });
   });
+  out.pax = { jump: +pax.jump.toFixed(3), key: pax.key, past: +pax.past.toFixed(2), outside: pax.outside, band: st.band.map((x) => +x.toFixed(2)), vienna: st.vienna };
   // the doors closed on four at them, opened and at once closed again, then opened: they wait at the doors, cost 15 each once,
   // and all get on (maintainer, #249); the tram held by the input of a standing step, the autopilot not asked meanwhile
   g.pax.board(4, st.i); st.waiting += 4;
@@ -393,6 +411,13 @@ def main():
                         # (the departure 12 s off: from the front end a walk; from the back end, 30-40 m, a run)
                         want[f"{name}: {'ran' if w['ran'] else 'walked'} from the {'back' if i else 'front'} end"] = w["ran"] == (i == 1)
                         fails += [f"scene: {k}" for k, ok in want.items() if not ok]
+                    px = sc["pax"]
+                    want = {
+                        f"the passengers drawn at {sc['stop']}: no jump between drawn steps ({px['jump']} m, {px['key']})": px["jump"] < 0.6,
+                        f"those outside the cars inside the stop's band {px['band']} ({px['past']} m past its outer edge at most, "
+                        f"{px['outside']} looks)": px["outside"] > 0 and px["past"] <= 0,
+                    }
+                    fails += [f"scene: {k}" for k, ok in want.items() if not ok]
                     sh = sc["shut"]
                     want = {
                         f"the doors closed on {sh['out0']} at them: they wait there ({sh['closed']})":

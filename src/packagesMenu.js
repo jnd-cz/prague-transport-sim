@@ -6,14 +6,15 @@
 // to the host's submit.php (tools/submit.php; tools/serve.py locally) with the check's report; tools/submissions.py
 // reviews them.
 import { t, getLang, onLangChange } from './i18n.js';
-import { state, install, installUrl, readZip, setEnabled, remove, newerAt, canInstall, catalogue, dryCheck, fetchEntries, packageRules, withinCaps } from './packages.js';
+import { state, install, installUrl, installCatalogued, catalogueEntry, readZip, setEnabled, remove, newerAt, canInstall, catalogue, dryCheck, fetchEntries, packageRules, withinCaps } from './packages.js';
 import { localUrl } from './localFiles.js';
 
 const el = (tag, { dataset, ...props } = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); Object.assign(e.dataset, dataset); e.append(...kids.filter((k) => k != null)); return e; };
 const name = (m) => m?.names?.[getLang()] || m?.names?.en || m?.id || '?';
 
 export function initPackages({ onChange }) {
-  const panel = document.getElementById('pkgPanel'), body = document.getElementById('pkgBody');
+  // (the menu's Vehicles and add-ons tab, #896: drawn when the tab opens)
+  const body = document.getElementById('pkgBody'), tab = document.getElementById('btnVehicles');
   let last = [], busy = false;
   const sub = { report: [], msg: null, busy: false, contact: '', note: '', host: false, licence: false, url: '' };
   const changed = () => { onChange(); render(); };
@@ -33,8 +34,13 @@ export function initPackages({ onChange }) {
       toggle.onchange = () => run(async () => { await setEnabled(s.id, toggle.checked); return []; });
       const del = el('button', { textContent: t('pkg.remove'), className: 'pkgBtn' });
       del.onclick = () => { if (confirm(t('pkg.removeAsk', { name: name(m) }))) run(async () => { await remove(s.id); return []; }); };
-      const upd = /^https?:/.test(s.source || '') ? el('button', { textContent: t('pkg.update'), className: 'pkgBtn' }) : null;
-      if (upd) upd.onclick = () => run(async () => { const v = await newerAt(s.id); return v ? installUrl(s.source) : [{ id: s.id, names: m.names, ok: true, problems: [], warnings: [t('pkg.newest')] }]; });
+      // (one from the catalogue updates to the version its entry names now, as reviewed: #713)
+      const upd = s.pin || /^https?:/.test(s.source || '') ? el('button', { textContent: t('pkg.update'), className: 'pkgBtn' }) : null;
+      if (upd) upd.onclick = () => run(async () => {
+        const v = await newerAt(s.id);
+        if (!v) return [{ id: s.id, names: m.names, ok: true, problems: [], warnings: [t('pkg.newest')] }];
+        return s.pin ? installCatalogued(await catalogueEntry(s.id)) : installUrl(s.source);
+      });
       const thumb = m.thumbnail && s.enabled && s.ok ? el('img', { src: localUrl(`packages/${s.id}/${m.thumbnail}`), className: 'pkgThumb', alt: '' }) : null;
       return el('div', { className: 'pkgRow' + (s.ok ? '' : ' bad'), dataset: { id: s.id } }, thumb,
         el('div', { className: 'pkgMain' },
@@ -63,7 +69,7 @@ export function initPackages({ onChange }) {
       `${r.ok ? '✓' : '✕'} ${name({ names: r.names, id: r.id })}: ${r.ok ? t(r.replaced ? 'pkg.updated' : 'pkg.installed', { v: r.replaced }) : t('pkg.refused')}`,
       ...[...(r.problems || []), ...(r.warnings || [])].map((p) => el('div', { className: 'dim', textContent: p }))));
     body.replaceChildren(...[
-      el('h2', { textContent: t('pkg.title') }),
+      el('h3', { textContent: t('pkg.title') }),
       el('p', { className: 'dim', textContent: t('pkg.about') }),
       ...(canInstall() ? [
         el('div', { className: 'pkgInstall' }, el('label', {}, t('pkg.fromZip'), ' ', file), el('label', {}, t('pkg.fromFolder'), ' ', folder)),
@@ -81,7 +87,7 @@ export function initPackages({ onChange }) {
       if (!box) return;
       box.replaceChildren(...(c.length ? c.map((x) => {
         const b = el('button', { textContent: state.has(x.id) ? t('pkg.have') : t('pkg.install'), className: 'pkgBtn', disabled: state.has(x.id) || !canInstall() });
-        b.onclick = () => run(() => installUrl(x.url));
+        b.onclick = () => run(() => installCatalogued(x));
         return el('div', { className: 'pkgRow' }, el('div', { className: 'pkgMain' }, el('b', { textContent: name(x) }), ` · ${x.author || ''} · ${x.licence || ''} · `,
           x.home ? el('a', { href: x.home, target: '_blank', rel: 'noopener', textContent: new URL(x.home).host }) : null), b);
       }) : [el('p', { className: 'dim', textContent: t('pkg.catalogueEmpty') })]));
@@ -132,8 +138,18 @@ export function initPackages({ onChange }) {
     };
     const report = sub.report.map((r) => el('div', { className: r.ok ? 'pkgOk' : 'pkgProblem' }, `${r.ok ? '✓' : '✕'} ${name({ names: r.names, id: r.id })}`,
       ...[...(r.problems || []), ...(r.warnings || [])].map((p) => el('div', { className: 'dim', textContent: p }))));
+    // how to begin: the contributor guide in the player's language and the rules for agents, on GitHub so that the
+    // links work from any site the game is served from (#896)
+    const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
+    const guide = `${REPO}/blob/main/docs/${getLang() === 'cs' ? 'vehicles.cs.md' : 'vehicles.md'}`;
     return el('div', { id: 'subForm' },
       el('h3', { textContent: t('sub.title') }),
+      el('div', { id: 'subStart' },
+        el('p', { textContent: t('sub.start') }),
+        el('ul', {},
+          el('li', {}, link(guide, t('sub.guide'))),
+          el('li', {}, link(`${REPO}/blob/main/AGENTS.md`, t('sub.agents'))),
+          el('li', {}, link(`${REPO}/blob/main/src/packageRules.json`, t('sub.rules'))))),
       el('p', { className: 'dim', textContent: t('sub.about') }),
       el('div', { className: 'pkgInstall' }, el('label', {}, t('sub.zip'), ' ', zip), el('label', {}, t('sub.url')), url),
       el('div', { className: 'pkgInstall' }, contact),
@@ -145,10 +161,17 @@ export function initPackages({ onChange }) {
         sub.msg ? el('div', { className: sub.msg.ok ? 'pkgOk' : 'pkgProblem', textContent: sub.msg.text, dataset: sub.msg.id ? { id: sub.msg.id } : {} }) : null));
   }
 
-  const close = () => panel.classList.add('hidden');
-  document.getElementById('btnVehicles').addEventListener('click', () => { last = []; render(); panel.classList.remove('hidden'); panel.firstElementChild.scrollTop = 0; });
-  document.getElementById('btnPkgClose').addEventListener('click', close);
-  panel.addEventListener('click', (e) => { if (e.target === panel) close(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.classList.contains('hidden')) close(); });
-  onLangChange(() => { if (!panel.classList.contains('hidden')) render(); });
+  // (the tab opened, src/menu.js's "open" event: a fresh page, the last report and a picked file gone)
+  tab.addEventListener('open', () => { last = []; render(); });
+  // the Data tab's "Remove all add-ons": each installed package as its own Remove does it, after one question
+  const clear = document.getElementById('btnClearPkgs');
+  const count = () => { clear.textContent = t('data.clear', { n: state.size }); document.getElementById('clearRow').hidden = !state.size; };
+  document.getElementById('tabData').addEventListener('open', count);
+  clear.addEventListener('click', () => {
+    if (!state.size || !confirm(t('data.clearAsk', { n: state.size }))) return;
+    run(async () => { for (const id of [...state.keys()]) await remove(id); return []; }).then(count);
+  });
+  onLangChange(() => { if (tab.getAttribute('aria-selected') === 'true') render(); });
 }
+
+const REPO = 'https://github.com/jnd-cz/prague-transport-sim';

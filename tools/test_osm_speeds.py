@@ -84,5 +84,49 @@ class Facts(unittest.TestCase):
         self.assertEqual(O.corrections(truth)[412908226]["maxspeed"], 65)
 
 
+
+class Graph(unittest.TestCase):
+    """The city's track graph's speeds (data/city.speeds.json, #715): each edge's runs, and the way trams run."""
+
+    def test_speeds_and_the_way_trams_run_on_each_edge(self):
+        # (a test frame: a way's points are (lat, lon) = (y, x) in metres)
+        xy = lambda lats, lons: (list(lons), list(lats))  # noqa: E731
+        geo = lambda pts: [{"lat": y, "lon": x} for x, y in pts]  # noqa: E731
+        # edges: 0 from x = 0 to 100 along y = 0; 1 from (100, 0) back to (0, 0) along y = 4; 2 along y = 50, no way
+        g = {"build": "0badc0de", "edges": {"a": [0, 2, 4], "b": [1, 3, 5],
+                                           "xy": [[0, 0, 100000, 0], [100000, 4000, -100000, 0], [0, 50000, 100000, 0]]}}
+        ways = [{"id": 1, "geometry": geo([(0, 0), (60, 0)]), "tags": {"maxspeed": "50", "oneway": "yes"}},
+                {"id": 2, "geometry": geo([(60, 0), (100, 0)]), "tags": {"maxspeed": "60", "oneway": "yes"}},
+                {"id": 3, "geometry": geo([(0, 4), (100, 4)]), "tags": {"oneway": "yes"}},
+                {"id": 4, "geometry": geo([(50, -20), (50, 20)]), "tags": {"maxspeed": "15", "oneway": "-1"}}]  # (crossing them)
+        v, d, facts, by_way = O.graph_speeds(g, ways, xy, {2: FIX})
+        self.assertEqual(v[0], [[0.0, 60.0, 50], [60.0, 100.0, 65]])  # (way 2's correction holds over its 60)
+        self.assertEqual(v[1], [[0.0, 100.0, 0]])  # (way 3 posts nothing)
+        self.assertEqual(v[2], [[0.0, 100.0, 0]])
+        # (edge 0 runs with its ways; edge 1 runs from x = 100 to 0 against way 3, drawn from 0 to 100; the crossing
+        # way 4 votes for neither)
+        self.assertEqual(d, [1, -1, 0])
+        self.assertEqual([(f["way"], f["now"], f["fact"]) for f in facts], [(2, 60, 65)])  # (the one fact met, its state stated)
+        self.assertNotIn(4, by_way)
+
+    def test_a_run_ends_at_the_node_where_the_speed_changes_not_at_a_sample(self):
+        # (the maintainer, #715, 2026-11-30: the 5 m samples rounded the change by up to 2.5 m) ways 1 and 2 meet at
+        # x = 62.3, between the samples at 60 and 65; way 5 ends at x = 37.4 with no way after it on edge 1
+        xy = lambda lats, lons: (list(lons), list(lats))  # noqa: E731
+        geo = lambda pts: [{"lat": y, "lon": x} for x, y in pts]  # noqa: E731
+        g = {"build": "0badc0de", "edges": {"a": [0, 2], "b": [1, 3], "xy": [[0, 0, 100000, 0], [0, 50000, 100000, 0]]}}
+        ways = [{"id": 1, "geometry": geo([(0, 0.5), (62.3, 0.5)]), "tags": {"maxspeed": "50"}},
+                {"id": 2, "geometry": geo([(62.3, 0.5), (100, 0.5)]), "tags": {"maxspeed": "40"}},
+                {"id": 3, "geometry": geo([(100, 0.5), (130, 0.5)]), "tags": {"maxspeed": "40"}},
+                {"id": 5, "geometry": geo([(0, 50), (37.4, 50)]), "tags": {"maxspeed": "30"}}]
+        v, _, _, _ = O.graph_speeds(g, ways, xy, {})
+        self.assertEqual(v[0], [[0.0, 62.3, 50], [62.3, 100.0, 40]])
+        self.assertEqual(v[1], [[0.0, 37.4, 30], [37.4, 100.0, 0]])
+        # (two ways of one speed meeting are one run)
+        ways[1]["tags"]["maxspeed"] = "50"
+        v, _, _, _ = O.graph_speeds(g, ways, xy, {})
+        self.assertEqual(v[0], [[0.0, 100.0, 50]])
+
+
 if __name__ == "__main__":
     unittest.main()

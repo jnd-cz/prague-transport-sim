@@ -834,6 +834,29 @@ class Platforms(unittest.TestCase):
         self.assertEqual([round(g.area, 1) for g in got], [6.0])
 
 
+class StreetsBuiltHere(unittest.TestCase):
+    def test_squares_built_in_this_process_take_the_files_place(self):
+        # (ground_place.py --streets: a square of the street surface built by the tools at hand is read instead of the
+        # line's file, here a line without one, #653)
+        import street_profile as sp
+        n = int(round(300.0 / sp.SW_CELL))
+        zw = np.full((n, n), np.nan)
+        zw[0:10, 0:10] = 200.0   # (rows from the square's north-west corner)
+
+        def none(ln, root=None):
+            raise OSError("no file")
+        keep = sp.read_streets
+        sp.read_streets = none
+        try:
+            self.assertTrue(np.isnan(gm.Streets("99").at("sidewalk", np.array([2.0]), np.array([298.0])))[0])
+            gm.STREETS["99"] = {(0, 0): (0.0, 300.0, np.full((n, n), np.nan), zw)}
+            z = gm.Streets("99").at("sidewalk", np.array([2.0]), np.array([298.0]))
+        finally:
+            sp.read_streets = keep
+            gm.STREETS.clear()
+        self.assertAlmostEqual(float(z[0]), 200.0)
+
+
 class BesideAThinWall(unittest.TestCase):
     def test_a_road_beside_a_thin_wall_keeps_its_surface_from_past_the_smear(self):
         # (#779: a wall 0.3 m across along y = 0..0.3, a ramp at 258 m south of it and a road at 261 m north; the
@@ -859,6 +882,53 @@ class BesideAThinWall(unittest.TestCase):
         # (the surface out there 5 m over the lidar, a deck's level: left; on the lidar: taken)
         self.assertFalse(gm.off_the_smear(walls, x, y, x, ty, smeared(x, y), lambda px, py: smeared(px, py) + 5.0, smeared)[1].any())
         self.assertEqual(gm.off_the_smear(walls, x, y, x, ty, smeared(x, y), smeared, smeared)[1].sum(), 4)
+
+    def test_a_road_beside_a_thicker_wall_keeps_its_surface_too(self):
+        # (#653: a wall 2 m across along y = 0..2, its foot on the road at 187.2 m south of it, the road's surface
+        # smeared up the face within 1.5 m; read beside walls up to WALL_WIDE, the corner on the foot takes the road's
+        # own level; an area 4 m across, a battered face (2.9 m by wall_width), is not read)
+        D = {"areas": [{"c": "wall", "l": 0, "r": [[0, 0, 187.3], [10, 0, 187.3], [10, 2, 193.3], [0, 2, 193.3]]},
+                       {"c": "wall", "l": 0, "r": [[0, 20, 187.3], [10, 20, 187.3], [10, 24, 193.3], [0, 24, 193.3]]}]}
+        self.assertEqual((len(gm.thin_walls(D)), len(gm.thin_walls(D, gm.WALL_WIDE))), (0, 4))
+
+        def smeared(px, py):
+            return 187.2 + 1.2 * np.clip(1 + np.asarray(py, float) / 1.5, 0, 1)
+        x, y, ty = np.array([5.0]), np.array([0.0]), np.array([-0.2])
+        z, held = gm.off_the_smear(gm.thin_walls(D, gm.WALL_WIDE), x, y, x, ty, smeared(x, y), smeared, smeared)
+        self.assertEqual(held.tolist(), [True])
+        self.assertAlmostEqual(float(z[0]), 187.2, places=6)
+        x, y, ty = np.array([5.0]), np.array([20.0]), np.array([19.8])
+        self.assertFalse(gm.off_the_smear(gm.thin_walls(D, gm.WALL_WIDE), x, y, x, ty, smeared(x, y - 20), smeared, smeared)[1].any())
+
+    def test_a_road_beside_a_stair_well_keeps_its_surface_too(self):
+        # (#653: stairs 2 m wide along y = 0..2 in a well down to 208.4 m, their side on the road at 212.1 m south of
+        # them; the road's surface smeared down into the well within 1.5 m. The well's rim is read as a wall's: the
+        # corners on the rim and 0.5 m out take the road's own level. A flight at y = 30..32 with the ground level
+        # across its outline is not read, nor are level-1 stairs)
+        D = {"areas": [{"c": "stairs", "l": 0, "r": [[0, 0, 212.1], [10, 0, 212.1], [10, 2, 208.4], [0, 2, 208.4]]},
+                       {"c": "stairs", "l": 1, "r": [[0, 20, 212.1], [10, 20, 212.1], [10, 22, 208.4], [0, 22, 208.4]]},
+                       {"c": "stairs", "l": 0, "r": [[0, 30, 212.1], [10, 30, 212.1], [10, 32, 212.4], [0, 32, 212.4]]},
+                       {"c": "road", "l": 0, "r": [[0, -6, 212.1], [10, -6, 212.1], [10, 0, 212.1], [0, 0, 212.1]]}]}
+
+        def lidar(px, py):
+            px, py = np.asarray(px, float), np.asarray(py, float)
+            return np.where((px > 0) & (px < 10) & (py > 0) & (py < 2), 208.4, 212.1)
+        self.assertEqual(sorted(gm.stairs_edges(D, lidar)[:, :, 1].min(1).tolist()), [0, 0, 0, 2])
+
+        def smeared(px, py):
+            return 212.1 - 2.5 * np.clip(1 + np.asarray(py, float) / 1.5, 0, 1)
+        x, y, ty = np.array([5.0, 5.0]), np.array([0.0, -0.5]), np.array([-0.2, -0.7])
+        z, held = gm.off_the_smear(gm.stairs_edges(D, lidar), x, y, x, ty, smeared(x, y), smeared, smeared, steep=False)
+        self.assertEqual(held.tolist(), [True, True])
+        np.testing.assert_allclose(z, [212.1, 212.1], atol=1e-6)
+        # (a road falling 0.5 m in 1 m out there, a bank's: left, where a wall's reading runs level from 1.5 m out)
+        def bank(px, py):
+            return smeared(px, py) + 0.5 * np.minimum(np.asarray(py, float) + 1.5, 0)
+        args = (gm.stairs_edges(D, lidar), x, y, x, ty, bank(x, y), bank, bank)
+        self.assertEqual((gm.off_the_smear(*args)[1].tolist(), gm.off_the_smear(*args, steep=False)[1].tolist()),
+                         ([True, True], [False, False]))
+        # (a flight standing over the ground beside it is no well: not read)
+        self.assertEqual(len(gm.stairs_edges(D, lambda px, py: 424.2 - lidar(px, py))), 0)
 
     def test_a_sidewalks_edge_over_a_sunk_road_is_such_a_wall(self):
         # (a sidewalk north of y = 0 surveyed at 200.4 m, its kerb edge along a ramp falling east from 200.3 m: the
@@ -1072,9 +1142,17 @@ class UnderADeck(unittest.TestCase):
         D = {"areas": [sq("deck", 0, 1), sq("road", 20, 2), sq("roof", 40, 1), sq("road", 60, 0)]}
         x, y = np.array([5.0, 25.0, 45.0, 65.0, 15.0, 11.0]), np.full(6, 5.0)
         got = gm.under_decks(D, shapely.box(-10, -10, 80, 20), x, y)
-        # (and under its edge, DECK_EDGE: the Slánská deck's south-west corner, 0.5 m outside its outline)
+        # (and under a deck's edge, DECK_EDGE: the Slánská deck's south-west corner, 0.5 m outside its outline)
         self.assertEqual(got.tolist(), [True, True, False, False, False, True])
         self.assertFalse(gm.under_decks(D, shapely.box(30, -10, 80, 20), x[2:], y[2:]).any())
+        # (and round a level-1 street; but a point on a stairs' outline there is under no edge: the rim of the stairs'
+        # well beside a cover over a passage, line 37 (9264.8, 957.8), #653. Under the street it is under it)
+        px, py = np.array([19.0, 31.0]), np.full(2, 5.0)
+        self.assertEqual(gm.under_decks(D, shapely.box(-10, -10, 80, 20), px, py).tolist(), [True, True])
+        D["areas"].append({"c": "stairs", "l": 0, "r": [[31, 2, 1.0], [34, 2, 1.0], [34, 8, 1.0], [31, 8, 1.0]]})
+        self.assertEqual(gm.under_decks(D, shapely.box(-10, -10, 80, 20), px, py).tolist(), [True, False])
+        D["areas"][-1]["r"] = [[29, 2, 1.0], [34, 2, 1.0], [34, 8, 1.0], [29, 8, 1.0]]
+        self.assertTrue(gm.under_decks(D, shapely.box(-10, -10, 80, 20), np.array([29.0]), np.array([5.0])).all())
 
     def test_the_trams_area_under_a_cover_lies_at_the_rails(self):
         # (#788: in a tunnel of the route, off the rock: a corner of the tram's area 4 m over the rails beside it at

@@ -14,7 +14,8 @@ The test site's access protection is the web host's (Plesk: Password-Protected D
 the URL is checked to answer 401 without a login.
 A "public" target (the closed alpha, #350) has no login: no review tools go up (review.php, reviews.html, overview.html,
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
-version testers name), and after a deploy the URL is checked to serve the page and none of the review tools.
+version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931), and after a deploy the
+URL is checked to serve the page and none of the review tools.
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
 and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
@@ -137,10 +138,10 @@ def checks(allow_dirty, public=False):
 
 
 def data_matches(root=ROOT):
-    """Whether data/ holds what data/MANIFEST.json names: snapshot.py status's differences, none. (Read from its
-    printed line, "data: 10 differences" held "0 differences" and passed, #891.)"""
+    """Verify the required build files. The upload selects its data from the same manifest (#917)."""
     import snapshot  # (here, not at the top: it reconfigures stdout when imported)
-    return os.path.exists(os.path.join(root, "data", "MANIFEST.json")) and not snapshot.data_diff(root)
+    return (os.path.exists(os.path.join(root, "data", "MANIFEST.json"))
+            and all(kind == "new" for kind, _ in snapshot.data_diff(root)))
 
 
 def packed(rel):
@@ -162,10 +163,32 @@ def tag(commit):
     return ", ".join(git("tag", "--points-at", commit).split())
 
 
+CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")  # (what changed in each release, for its testers; the menu shows it, #931)
+
+
+def unlisted(tags, root=ROOT):
+    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags."""
+    want = {t.strip() for t in tags.split(",") if t.strip()}
+    out = []
+    for name in CHANGELOGS:
+        path = os.path.join(root, name)
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if not want & {line[3:].split(" ")[0] for line in text.splitlines() if line.startswith("## ")}:
+            out.append(name)
+    return out
+
+
 def site(commit, reports=False, github=True, public=False):
     """{path: bytes or a local file path} of everything that goes up (github: the review index asks it for the
     issues' titles and the PRs' questions). A public target has no review tools and is not indexed."""
-    rels = [r for r in files() if not (public and r.startswith(REVIEW_TOOLS))]
+    from snapshot import DATA_KEEP
+
+    with open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8") as fh:
+        man = json.load(fh)
+    data_paths = {f"data/{name}" for name in (man["files"].keys() | DATA_KEEP)}
+    # The deploy checkout is reused. data-fetch can leave files retired by a previous manifest on disk.
+    rels = [r for r in files() if (not r.startswith("data/") or r in data_paths)
+            and not (public and r.startswith(REVIEW_TOOLS))]
     out = {rel: os.path.join(ROOT, rel) for rel in rels if not packed(rel)}
     out.update(pack([rel for rel in rels if packed(rel)]))
     if reports:
@@ -173,8 +196,6 @@ def site(commit, reports=False, github=True, public=False):
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if f.endswith(".json"):
                 out[f"reports/headless/{f}"] = os.path.join(d, f)
-    with open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8") as fh:
-        man = json.load(fh)
     version = {"commit": commit, "subject": git("log", "-1", "--format=%s", commit),
                "data": {k: man[k] for k in ("snapshot", "built_at_commit", "published", "note") if k in man},
                "deployed": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -514,6 +535,9 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     if public and not tag(commit) and not args.dry_run:
         raise SystemExit(f"{commit[:7]} has no tag: a public target gets only a tagged commit "
                          "(git tag alpha-N, git push origin alpha-N), the version its testers name")
+    if public and tag(commit) and unlisted(tag(commit)) and not args.dry_run:
+        raise SystemExit(f"{tag(commit)} has no section in {', '.join(unlisted(tag(commit)))}: write what changed for "
+                         "its testers first (`## alpha-N (date)`, both languages, #931)")
     local = site(commit, args.reports, public=public)
     hashes = {r: digest(v) for r, v in local.items()}
     ftp = Host(connect, cfg, password(cfg))

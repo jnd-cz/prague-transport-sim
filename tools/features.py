@@ -1,0 +1,661 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The feature layer (#14): every placed object of a line as one record, data/lineN.features.json.
+
+    python -P -E tools/features.py --line 17                 # the line's file, from the snapshot and the built survey
+    python -P -E tools/features.py --line 17 --geojson OUT   # the records as GeoJSON (EPSG:5514), for a review; no game input
+
+A record: `id` (the source's own, the same on every line that sees the object), `kind`, `x`, `y` (the city frame, m),
+`heading` (compass degrees, clockwise from north, the way the object's front, its model's +Z, faces) with `headingFrom`
+(what decided it), `mount` (ground, wall), `source` (a level of tools/sources.py's furniture chain), and what the
+kind's source knows beside (a shelter's footprint and stop). A height only where the source has one: the game stands
+the rest on its ground. The model is the kind's (src/features.js); a record names a `variant` only where it differs.
+
+The file holds the records in groups, one per kind, source and mount, column by column (`records()` gives them
+back): a line has some 20,000 of them. Sources, in the furniture chain's order (tools/sources.py): the maintainer's
+facts (data/truth.json `features`: a record moved, turned, dropped or given its model by its id, or an object the
+sources lack), the archive survey's points (raw/dtmpoints, fetched by tools/dtm_points.py), the surveyed shelter
+footprints (data/lineN.dtm.json, tools/zps_shelters.py) and holes in its sidewalks, its railings along stop platforms
+(raw/dtm's KR packages, as IPR's railing modules), OSM's nodes of the kinds the survey does not record (benches, waste
+baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract), and what stands by the
+game's rules: the catenary's poles and wall rosettes (tools/catenary.py, which reads data/lineN.geo.json's retaining
+walls). The design: docs/decisions/2026-11-28-feature-layer.md.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I leaves it out)
+import sources  # noqa: E402
+from atomic import replacing  # noqa: E402
+from geo import ORIGIN, ROOT  # noqa: E402
+
+VERSION = 1
+
+# the archive survey's point codes (DTMP ctmtp_kod) we keep, and the kind each is
+DTMP = {
+    605250: 'signal', 605251: 'signal_on_building', 605161: 'light_signal',
+    605240: 'stop_sign', 605241: 'stop_sign_on_building',
+    606010: 'pole', 706010: 'pole_low_voltage', 606021: 'lattice_mast',
+    606560: 'light_on_pole', 606570: 'decorative_light_on_pole', 606561: 'light_on_building',
+    605270: 'traffic_sign', 605280: 'warning_beacon', 606780: 'clock',
+    # street detail (ground covers and small furniture)
+    106200: 'manhole', 406081: 'manhole', 306081: 'manhole', 506081: 'manhole', 606081: 'manhole', 706081: 'manhole', 206081: 'manhole', 106081: 'manhole',
+    106300: 'gutter_inlet', 406130: 'hydrant_cap', 406120: 'hydrant', 406140: 'valve_cap', 306140: 'valve_cap',
+    736750: 'phone_booth', 606650: 'transformer', 408170: 'fountain',
+}
+WALL = {'signal_on_building', 'stop_sign_on_building', 'light_on_building'}  # (the survey's "on a building" codes)
+# one shaft is often recorded twice, under two networks' codes: one cover per MERGE m (each way) of a kind
+MERGED = {'manhole', 'gutter_inlet', 'hydrant_cap', 'hydrant', 'valve_cap'}
+MERGE = 0.3
+STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
+CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
+# (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
+# headings came one way, else a column too)
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also')
+
+# OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
+# tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
+OSM_KINDS = ('bench', 'waste_basket', 'bicycle_parking', 'post_box', 'bollard', 'advertising_column')
+
+
+def osm_kind(t):
+    a = t.get('amenity')
+    if a in ('bench', 'waste_basket', 'bicycle_parking', 'post_box'):
+        return a
+    if t.get('barrier') == 'bollard':
+        return 'bollard'
+    if t.get('advertising') == 'column':
+        return 'advertising_column'
+    return None
+
+
+# (kinds whose front faces the nearest way when OSM gives no direction; a bicycle parking's stands stand at right angles
+# to it, src/furniture.js)
+FACING = {'bench', 'waste_basket', 'post_box', 'bicycle_parking'}
+REACH = 15.0  # m: a way further than this turns nothing
+POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split()
+
+
+def direction(v):
+    """OSM's `direction` as compass degrees: a number, or a point of the compass (N, NNE …); None for the rest
+    (forward, backward, ranges)."""
+    if v is None:
+        return None
+    v = v.strip().upper()
+    if v in POINTS:
+        return POINTS.index(v) * 22.5
+    try:
+        return float(v) % 360
+    except ValueError:
+        return None
+
+
+def osm_points(nodes, to_xy, inside):
+    """OSM's nodes (osm_local.nodes) as records: the kinds osm_kind names, inside(lat, lon) the line's corridor. A
+    `direction` the node has is its heading; `support` a wall or a pole is its mount; a bench without a backrest and a
+    bicycle parking's type are the variant, its capacity kept."""
+    out = []
+    for el in nodes:
+        t = el.get('tags', {})
+        kind = osm_kind(t)
+        if not kind or not inside(el['lat'], el['lon']):
+            continue
+        x, y = to_xy(el['lat'], el['lon'])
+        sup = t.get('support')
+        o = {'id': f"osm:node/{el['id']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2), 'source': 'osm',
+             'mount': 'wall' if sup == 'wall' else 'pole' if sup in ('pole', 'street_lamp', 'lamp') else 'ground'}
+        if (h := direction(t.get('direction'))) is not None:
+            o['heading'], o['headingFrom'] = round(h, 1), 'osm'
+        if kind == 'bench' and t.get('backrest') == 'no':
+            o['variant'] = 'backless'
+        if kind == 'bicycle_parking':
+            if t.get('bicycle_parking'):
+                o['variant'] = t['bicycle_parking']
+            if (t.get('capacity') or '').isdigit():
+                o['capacity'] = int(t['capacity'])
+        out.append(o)
+    return out
+
+
+def facing_ways(recs, roads, kinds=FACING, reach=REACH):
+    """The heading of the kinds that face a way, where nothing gave one: towards the nearest point of a footway or a
+    carriageway (line.json's roads) within `reach` (in place)."""
+    grid = {}
+    for r in roads:
+        for a, b in zip(r['p'], r['p'][1:]):
+            grid.setdefault((math.floor((a[0] + b[0]) / 2 / CELL), math.floor((a[1] + b[1]) / 2 / CELL)), []).append((a, b))
+    for o in recs:
+        if o['kind'] not in kinds or o.get('heading') is not None:
+            continue
+        best = None
+        for gx in (-1, 0, 1):
+            for gy in (-1, 0, 1):
+                for a, b in grid.get((math.floor(o['x'] / CELL) + gx, math.floor(o['y'] / CELL) + gy), ()):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((o['x'] - a[0]) * dx + (o['y'] - a[1]) * dy) / (dx * dx + dy * dy or 1e-9)))
+                    px, py = a[0] + dx * t, a[1] + dy * t
+                    d = math.hypot(px - o['x'], py - o['y'])
+                    if d > 0.05 and d <= reach and (best is None or d < best[0]):
+                        best = (d, px, py)
+        if best:
+            o['heading'] = round(math.degrees(math.atan2(best[1] - o['x'], best[2] - o['y'])) % 360, 1)
+            o['headingFrom'] = 'way'
+    return recs
+
+
+# A fact over the layer (data/truth.json `features` `facts`): `id` a record's (its place where the source gave it
+# recorded in `was`), or `truth:<name>` for an object the sources lack (with `kind`, `x`, `y`); what it sets: `x`, `y`
+# (moved), `heading` (turned), `drop` (the source's record is not there), `variant` (its model), `bench` (a shelter's
+# bench where its model has one: `compact`, src/shelters.js compactBench), and its `source`.
+NEAR = 0.5  # m: the source gives the fact's place (matches)
+SAME = 0.05  # m: the source's place is what it was when the fact was recorded
+TURN = 5.0  # degrees: the source gives the fact's heading
+SEEN = 2.0  # m: an object the sources lacked is there now, of its kind
+CORRIDOR = 60.0  # m: a fact belongs to a line whose path passes this near its place
+
+
+def _turn(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def near_paths(paths, r=CORRIDOR):
+    """A function (x, y) -> whether a point lies within r of the polylines."""
+    grid = {}
+    for p in paths:
+        for a, b in zip(p, p[1:]):
+            for gx in range(math.floor(min(a[0], b[0]) / r), math.floor(max(a[0], b[0]) / r) + 1):
+                for gy in range(math.floor(min(a[1], b[1]) / r), math.floor(max(a[1], b[1]) / r) + 1):
+                    grid.setdefault((gx, gy), []).append((a, b))
+
+    def near(x, y):
+        for gx in (-1, 0, 1):
+            for gy in (-1, 0, 1):
+                for a, b in grid.get((math.floor(x / r) + gx, math.floor(y / r) + gy), ()):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1e-9)))
+                    if math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) <= r:
+                        return True
+        return False
+    return near
+
+
+def apply_facts(recs, facts, near):
+    """The facts whose place lies near(x, y) the line, over the records: (the records, each fact's state, as
+    tools/sources.py fact_state says it: holds, matches, changed). A record a fact touched names what it set (`fixed`)."""
+    by = {o['id']: o for o in recs}
+    dropped, added, states = set(), [], []
+    for f in facts:
+        was = f.get('was') or {}
+        at = (f['x'], f['y']) if 'kind' in f else (was.get('x'), was.get('y'))
+        if at[0] is None or not near(*at):
+            continue
+        o, parts = by.get(f['id']), []
+        if 'kind' in f:  # (an object the sources lack: matches once a source has one of its kind there)
+            there = any(p['kind'] == f['kind'] and math.dist((p['x'], p['y']), at) < SEEN for p in recs)
+            parts.append('matches' if there else 'holds')
+            o = {'id': f['id'], 'kind': f['kind'], 'x': f['x'], 'y': f['y'], 'mount': f.get('mount', 'ground'), 'source': 'truth'}
+            for c in ('heading', 'variant', 'bench', 'z', 'length', 'width', 'stop', 'capacity'):
+                if c in f:
+                    o[c] = f[c]
+            if 'heading' in f:
+                o['headingFrom'] = 'truth'
+            o['fixed'] = 'added'
+            added.append(o)
+        elif o is None:
+            parts.append('matches' if f.get('drop') else 'changed')  # (gone from the source: dropped there too, or moved)
+        else:
+            src = math.dist((o['x'], o['y']), at)
+            fixed = []
+            if f.get('drop'):
+                parts.append('holds' if src < SAME else 'changed')
+                dropped.add(o['id'])
+                fixed.append('drop')
+            if 'x' in f:
+                parts.append(sources.fact_state((f['x'], f['y']), at, (o['x'], o['y']),
+                                                same=lambda a, b: math.dist(a, b) < NEAR, unchanged=lambda a, b: math.dist(a, b) < SAME))
+                o['x'], o['y'] = f['x'], f['y']
+                fixed.append('place')
+            elif src >= SAME:
+                parts.append('changed')  # (the fact's record moved in the source since it was recorded)
+            if 'heading' in f:
+                parts.append(sources.fact_state(f['heading'], was.get('heading'), o.get('heading'),
+                                                same=lambda a, b: _turn(a, b) < TURN, unchanged=lambda a, b: _turn(a, b) < 0.5))
+                o['heading'], o['headingFrom'] = f['heading'], 'truth'
+                fixed.append('heading')
+            for c in ('variant', 'bench'):  # (its model, and a shelter's bench where the model has one: `compact`)
+                if c in f:
+                    parts.append('matches' if o.get(c) == f[c] else 'holds')
+                    o[c] = f[c]
+                    fixed.append(c)
+            o['fixed'] = ','.join(fixed)
+        state = 'changed' if 'changed' in parts else 'matches' if parts and all(p == 'matches' for p in parts) else 'holds'
+        states.append({'id': f['id'], 'state': state})
+    return [o for o in recs if o['id'] not in dropped] + added, states
+
+
+def path_boxes(path):
+    """The line in pieces of ~800 m, each to be asked for as its bounding box (the archive survey's query,
+    tools/dtm_points.py, and OSM's corridor here)."""
+    boxes, cur, acc = [], [path[0]], 0.0
+    for a, b in zip(path, path[1:]):
+        acc += math.dist(a[:2], b[:2])
+        cur.append(b)
+        if acc > 800:
+            boxes.append(cur)
+            cur, acc = [b], 0.0
+    if len(cur) > 1:
+        boxes.append(cur)
+    return boxes
+
+
+def survey_points(raw, to_xy):
+    """The archive survey's points as records. raw: raw/dtmpoints/lineN.json; to_xy(lat, lon) -> the city frame."""
+    out = []
+    for f in raw['features']:
+        kind = DTMP.get(f['attributes']['ctmtp_kod'])
+        if not kind or 'geometry' not in f:
+            continue
+        x, y = to_xy(f['geometry']['y'], f['geometry']['x'])
+        out.append({'id': f"dtmp:{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
+                    'mount': 'wall' if kind in WALL else 'ground', 'source': 'dtmpoints'})
+    return out
+
+
+def merge(recs, kinds=MERGED, r=MERGE):
+    """(kept, dropped count): of a kind in `kinds`, one record per r m each way, the first by (x, y)."""
+    kept, cells, dropped = [], {}, 0
+    for o in sorted(recs, key=lambda o: (o['kind'], o['x'], o['y'], o['id'])):
+        if o['kind'] not in kinds:
+            kept.append(o)
+            continue
+        i, j = math.floor(o['x'] / r), math.floor(o['y'] / r)
+        near = (p for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in cells.get((o['kind'], i + di, j + dj), ()))
+        if any(abs(p['x'] - o['x']) < r and abs(p['y'] - o['y']) < r for p in near):
+            dropped += 1
+            continue
+        cells.setdefault((o['kind'], i, j), []).append(o)
+        kept.append(o)
+    return kept, dropped
+
+
+def street_bearing(roads):
+    """A function (x, y) -> the compass bearing (degrees) of the nearest carriageway segment, None where none is near.
+    roads: line.json's (`p` polyline, `c` a carriageway, `f` a footway)."""
+    grid = {}
+    for r in roads:
+        if not r.get('c') or r.get('f'):
+            continue
+        for a, b in zip(r['p'], r['p'][1:]):
+            grid.setdefault((math.floor((a[0] + b[0]) / 2 / CELL), math.floor((a[1] + b[1]) / 2 / CELL)), []).append((a, b))
+
+    def bearing(x, y):
+        best = None
+        for gx in (-1, 0, 1):
+            for gy in (-1, 0, 1):
+                for a, b in grid.get((math.floor(x / CELL) + gx, math.floor(y / CELL) + gy), ()):
+                    dx, dy = b[0] - a[0], b[1] - a[1]
+                    t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy or 1e-9)))
+                    d = math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)
+                    if best is None or d < best[0]:
+                        best = (d, math.degrees(math.atan2(dx, dy)) % 360)
+        return None if best is None else round(best[1], 1)
+    return bearing
+
+
+def along_streets(recs, roads, kinds=STREET):
+    """The heading of the kinds that lie along a street: the nearest carriageway segment's (in place)."""
+    bearing = street_bearing(roads)
+    for o in recs:
+        if o['kind'] in kinds and (b := bearing(o['x'], o['y'])) is not None:
+            o['heading'], o['headingFrom'] = b, 'street'
+    return recs
+
+
+def shelters(footprints, tracks):
+    """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces the nearer track: of the two
+    ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y])."""
+    pts = [p for t in tracks for p in t]
+    out = []
+    for s in footprints:
+        along = math.radians(s['bearing'])  # (the long side, from the x axis)
+        nx, ny = -math.sin(along), math.cos(along)
+        if pts:
+            px, py = min(pts, key=lambda p: (p[0] - s['x']) ** 2 + (p[1] - s['y']) ** 2)[:2]
+            if (px - s['x']) * nx + (py - s['y']) * ny < 0:
+                nx, ny = -nx, -ny
+        e, n = round((s['x'] + ORIGIN[0]) / 2) * 2, round((s['y'] + ORIGIN[1]) / 2) * 2  # (S-JTSK, to 2 m: no source ID)
+        out.append({'id': f'shelter:zps:{e},{n}', 'kind': 'shelter', 'x': s['x'], 'y': s['y'],
+                    'heading': round(math.degrees(math.atan2(nx, ny)) % 360, 1), 'headingFrom': 'footprint',
+                    'mount': 'ground', 'source': 'zps', 'z': s['z'], 'length': s['length'], 'width': s['width'],
+                    'stop': (s.get('stop') or {}).get('id')})
+    return out
+
+
+# A shelter's hole in the survey's sidewalks, squares and islands (tools/zps_shelters.py takes only the platforms'): IPR's
+# single shelter is 4.04 x 1.86 m, its double 7.08 m long (src/shelters.js), and the survey's holes come 3.7-4.3 and
+# 7.5-8.2 m long, 1.2-2.0 m wide. Taken where OSM has a stop within HOLE_STOP or a shelter within HOLE_SHELTER: of such
+# holes along the five lines 66 % of the singles and 91 % of the doubles are, of the other holes 2.5-12 x 0.8-3 m 11 %
+# (#889, 2026-11-29).
+HOLE_AREAS = ('sidewalk', 'paved', 'island')
+SINGLE, DOUBLE, HOLE_WIDTH = (3.7, 4.3), (7.5, 8.2), (1.2, 2.0)
+HOLE_STOP, HOLE_SHELTER = 30.0, 15.0  # m
+HOLE_NAMED, HOLE_NAMED_STOP = 15.0, 25.0  # m: a platform's outline this near, else its stop point, names the shelter's stop
+
+
+def _near(points, cell=50.0):
+    """A function (x, y, r) -> whether one of the points lies within r (r <= cell)."""
+    grid = {}
+    for p in points:
+        grid.setdefault((math.floor(p[0] / cell), math.floor(p[1] / cell)), []).append(p)
+    return lambda x, y, r: any(math.dist(p, (x, y)) <= r for gx in (-1, 0, 1) for gy in (-1, 0, 1)
+                               for p in grid.get((math.floor(x / cell) + gx, math.floor(y / cell) + gy), ()))
+
+
+def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
+    """(records, a count of the holes passed over): the shelter-sized holes of the survey's `areas` (dtm.json, rings of
+    [x, y, z]) where OSM has a stop (`stops`, [x, y]) or a shelter (`osm_shelters`) near. The front faces the nearest of
+    `faces` (polylines: the tracks, the carriageways); `platforms` (line.json's) name the stop."""
+    from shapely.geometry import LineString, Point, Polygon
+    from zps_shelters import _rect
+    near_stop, near_shelter = _near(stops), _near(osm_shelters)
+    pts = [p for f in faces for p in f]
+    # (a platform OSM draws as a line, as Vozovna Žižkov's, has its stop point named from further)
+    named = [((Polygon(p['p']) if len(p['p']) > 2 else LineString(p['p'])) if len(p.get('p') or ()) > 1 else None,
+              Point(p['stop']) if p.get('stop') else None, p['id']) for p in platforms if p.get('id')]
+    out, skipped = [], 0
+    for a in areas:
+        if a['c'] not in HOLE_AREAS:
+            continue
+        for h in a.get('h', ()):
+            if len(h) < 4:
+                continue
+            poly = Polygon([(p[0], p[1]) for p in h])
+            if not poly.is_valid:
+                continue
+            ln, wd, brg = _rect(poly)
+            if not ((SINGLE[0] <= ln <= SINGLE[1] or DOUBLE[0] <= ln <= DOUBLE[1]) and HOLE_WIDTH[0] <= wd <= HOLE_WIDTH[1]):
+                continue
+            c = poly.centroid
+            if not (near_stop(c.x, c.y, HOLE_STOP) or near_shelter(c.x, c.y, HOLE_SHELTER)):
+                skipped += 1
+                continue
+            zs = [p[2] for p in h if len(p) > 2 and p[2] is not None]
+            stop = min(((poly.distance(g) if g is not None and poly.distance(g) < HOLE_NAMED else
+                         poly.distance(q) if q is not None and poly.distance(q) < HOLE_NAMED_STOP else 1e9, i) for g, q, i in named),
+                       default=(1e9, None))
+            out.append({'x': round(c.x, 2), 'y': round(c.y, 2), 'length': round(ln, 2), 'width': round(wd, 2), 'bearing': round(brg, 1),
+                        'z': round(sum(zs) / len(zs), 2) if zs else None, 'stop': {'id': stop[1]} if stop[0] < 1e9 else None})
+    return shelters(out, [pts]) if pts else shelters(out, []), skipped
+
+
+# The survey's railings (ZPS KR `Zábradlí`, 3D lines) along a stop's platform (within RAIL_ALONG m of one of its
+# `platform` areas; maintainer, #928: stop platforms only for now): IPR's railing modules, the straight two-bar with glass
+# Z.6 (2 m) along each run and the Z.2 (1 m) where at least 1 m is left (maintainer, #928), flush, so that none
+# overlaps: what is left under 1 m stays open at the run's free end, and railings whose ends meet (within RAIL_JOIN m:
+# 88 ends of the five lines' platform railings touch, 13 more are 0.2-0.5 m apart, the next over 0.5 m) are one railing
+# (maintainer, #928). Measured on
+# lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track, 449 and 1,079 m of them along a
+# platform or island; OSM has 2.5 and 3.3 km of railing-like barriers there (#889, 2026-11-29). Modules on the five
+# lines (9, 17, 22, 23, 37), platforms only: 551, 394, 617, 179, 135. The rest (an island's, an embankment's, a
+# stair's, a bridge's) is not drawn yet.
+RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 1.0  # (m: the modules' lengths)
+RAIL_MODELS = ('railing-glass', 'railing-glass-short')  # (Z.6, Z.2: the default where nothing names the make)
+RAIL_AREAS = ('platform',)
+RAIL_JOIN = 0.5
+RAIL_SLACK = 0.05  # m: a module may reach this far past its run's end (the survey's own precision)
+
+
+RAIL_TURN = 15.0  # degrees: a railing's line turning more at a vertex starts a new run of modules there
+
+
+def _chains(lines):
+    """The railings joined where their ends meet (within RAIL_JOIN m), the closest ends first: [(ID, [(x, y) ...])],
+    a joined railing's ID its lines' in order, joined by '+'."""
+    out = [(str(fid), [(p[0], p[1]) for p in loc]) for fid, loc in lines]
+    while True:
+        best = None
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                for ei in (0, -1):
+                    for ej in (0, -1):
+                        d = math.dist(out[i][1][ei], out[j][1][ej])
+                        if d < RAIL_JOIN and (best is None or d < best[0]):
+                            best = (d, i, j, ei, ej)
+        if best is None:
+            return out
+        d, i, j, ei, ej = best
+        (ia, a), (ib, b) = out[i], out[j]
+        a = a[::-1] if ei == 0 else a  # (a ends where b starts)
+        b = b[::-1] if ej == -1 else b
+        out[i] = (f'{ia}+{ib}', a + (b[1:] if d < 0.01 else b))
+        del out[j]
+
+
+def _runs(pts):
+    """The pieces of a polyline between its vertices where it turns more than RAIL_TURN."""
+    out, cur = [], [pts[0]]
+    for i in range(1, len(pts)):
+        cur.append(pts[i])
+        if i < len(pts) - 1:
+            a, b, c = pts[i - 1], pts[i], pts[i + 1]
+            h1, h2 = math.atan2(b[1] - a[1], b[0] - a[0]), math.atan2(c[1] - b[1], c[0] - b[0])
+            if abs((math.degrees(h2 - h1) + 180) % 360 - 180) > RAIL_TURN:
+                out.append(cur)
+                cur = [pts[i]]
+    out.append(cur)
+    return [r for r in out if len(r) > 1]
+
+
+def _along(run, cum, d):
+    """The point d m along a run (cum: its vertices' distances)."""
+    for i in range(1, len(run)):
+        if cum[i] >= d or i == len(run) - 1:
+            t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) or 1.0)
+            return run[i - 1][0] + (run[i][0] - run[i - 1][0]) * t, run[i - 1][1] + (run[i][1] - run[i - 1][1]) * t
+    return run[-1]
+
+
+def railing_modules(lines, areas, tracks):
+    """The railing records: `lines` the survey's railings ([(ID, [(x, y, z) ...])], the city frame), `areas` dtm.json's,
+    `tracks` polylines; a module's front faces the nearest track."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.strtree import STRtree
+    polys = [Polygon([(p[0], p[1]) for p in a['r']]) for a in areas if a['c'] in RAIL_AREAS and len(a['r']) > 2]
+    polys = [g if g.is_valid else g.buffer(0) for g in polys]
+    if not polys:
+        return []
+    tree = STRtree(polys)
+    pts = [p for t in tracks for p in t]
+    out = []
+    near = [(fid, loc) for fid, loc in lines
+            if any(polys[i].distance(ls) < RAIL_ALONG for ls in [LineString([(p[0], p[1]) for p in loc])]
+                   for i in tree.query(ls.buffer(RAIL_ALONG)))]
+    for fid, loc in _chains(near):
+        k = 0
+        runs = _runs(loc)
+        for r, run in enumerate(runs):
+            if r == 0 and len(runs) > 1:  # (the first of several runs from its corner back: what is left at the free end)
+                run = run[::-1]
+            cum = [0.0]
+            for u, v in zip(run, run[1:]):
+                cum.append(cum[-1] + math.dist(u, v))
+            L, at, mods = cum[-1], 0.0, []
+            while L - at >= RAIL_LONG - RAIL_SLACK:
+                mods.append((at, at + RAIL_LONG, RAIL_MODELS[0]))
+                at += RAIL_LONG
+            if L - at >= RAIL_SHORT - RAIL_SLACK:
+                mods.append((at, at + RAIL_SHORT, RAIL_MODELS[1]))
+            for d0, d1, model in mods:
+                (x0, y0), (x1, y1) = _along(run, cum, d0), _along(run, cum, d1)
+                x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                ln = math.hypot(x1 - x0, y1 - y0) or 1.0
+                nx, ny = -(y1 - y0) / ln, (x1 - x0) / ln
+                if pts:
+                    px, py = min(pts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)[:2]
+                    if (px - x) * nx + (py - y) * ny < 0:
+                        nx, ny = -nx, -ny
+                out.append({'id': f'railing:zps:{fid}:{k}', 'kind': 'railing', 'x': round(x, 2), 'y': round(y, 2),
+                            'heading': round(math.degrees(math.atan2(nx, ny)) % 360, 1), 'headingFrom': 'track',
+                            'mount': 'ground', 'source': 'zps', 'variant': model})
+                k += 1
+    return out
+
+
+def survey_railings(line_id, root, line):
+    """The survey's railings (ZPS KR `Zábradlí`) within 40 m cells around the line's tracks: [(ID, [(x, y, z) ...])]."""
+    import gpkg
+    from dtm_packages import DTM, HOLD, select_packages
+    from geo import Frame
+    if line_id not in DTM or line_id in HOLD:
+        return []
+    F = Frame()
+    cells = {(int(p[0] // 40) + dx, int(p[1] // 40) + dy) for t in line['tracks'] for p in t['p'] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    keep, out, seen = gpkg.near(cells, 40, (F.E0, F.N0)), [], set()
+    for package in select_packages(root, districts=DTM[line_id]):
+        for t in gpkg.layers(package.kr):
+            if not t.endswith('_Zábradlí'):
+                continue
+            for f in gpkg.features(package.kr, t, keep=keep):
+                g = f['geom']
+                if not g or f.get('ID') in seen:  # (a line on a district border is in both districts' packages)
+                    continue
+                seen.add(f.get('ID'))
+                for n, pts in enumerate([g[1]] if g[0] == 'LineString' else [p[1] for p in g[1]]):
+                    out.append((f.get('ID') if n == 0 else f"{f.get('ID')}.{n}", [(x - F.E0, y - F.N0, z) for x, y, *z in pts]))
+    return out
+
+
+def pack(recs):
+    """The records as groups (kind, source, mount), each column by column, sorted: the file's `groups`."""
+    groups = {}
+    for o in sorted(recs, key=lambda o: (o['kind'], o['source'], o['mount'], o['x'], o['y'], o['id'])):
+        groups.setdefault((o['kind'], o['source'], o['mount']), []).append(o)
+    out = []
+    for (kind, source, mount), rs in groups.items():
+        g = {'kind': kind, 'source': source, 'mount': mount, 'id': [o['id'] for o in rs],
+             'xy': [v for o in rs for v in (o['x'], o['y'])]}
+        froms = {o['headingFrom'] for o in rs if o.get('heading') is not None}
+        if len(froms) == 1:
+            g['headingFrom'] = froms.pop()
+        elif froms:
+            g['headingFrom'] = [o.get('headingFrom') if o.get('heading') is not None else None for o in rs]
+        for c in COLUMNS:
+            if any(o.get(c) is not None for o in rs):
+                g[c] = [o.get(c) for o in rs]
+        out.append(g)
+    return out
+
+
+def records(groups):
+    """The file's groups back as records."""
+    out = []
+    for g in groups:
+        for i, fid in enumerate(g['id']):
+            o = {'id': fid, 'kind': g['kind'], 'x': g['xy'][2 * i], 'y': g['xy'][2 * i + 1], 'mount': g['mount'], 'source': g['source']}
+            for c in COLUMNS:
+                if c in g and g[c][i] is not None:
+                    o[c] = g[c][i]
+            if 'heading' in o:
+                o['headingFrom'] = g['headingFrom'][i] if isinstance(g['headingFrom'], list) else g['headingFrom']
+            out.append(o)
+    return out
+
+
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ()), railings=(), supports=()):
+    """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
+    raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
+    inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
+    each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings), the
+    catenary's supports by the game's rule (tools/catenary.py records)."""
+    pts, dropped = merge(survey_points(raw, to_xy))
+    along_streets(pts, line['roads'])
+    paths = [line['path'], line.get('pathBack') or []]
+    shel = shelters((dtm or {}).get('shelters', ()), paths)
+    faces = [t['p'] for t in line.get('tracks', [])] + [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')]
+    holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
+    have = {o['id'] for o in shel}
+    shel += [o for o in holes if o['id'] not in have]
+    shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])])
+    street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
+    recs, states = apply_facts(pts + shel + street + list(supports), facts, near_paths(paths))
+    ids = [o['id'] for o in recs]
+    if len(set(ids)) != len(ids):
+        raise ValueError('two features with one id')
+    counts = [sum(o['source'] == s for o in recs) for s in sources.LAYERS['furniture']]
+    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed}, counts, states
+
+
+def geojson(recs, line):
+    """The records as a GeoJSON collection in S-JTSK (EPSG:5514), as data/lineN.built.geojson is."""
+    return {'type': 'FeatureCollection', 'crs': {'type': 'name', 'properties': {'name': 'urn:ogc:def:crs:EPSG::5514'}},
+            'properties': {'line': str(line), 'origin': list(ORIGIN)},
+            'features': [{'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(o['x'] + ORIGIN[0], 2), round(o['y'] + ORIGIN[1], 2)]},
+                          'properties': {k: v for k, v in o.items() if k not in ('x', 'y')} | {'type': o['kind']}} for o in recs]}
+
+
+def transit(frame):
+    """OSM's stops (bus stops, platforms, stop positions, tram stops) and public transport shelters (nodes, and ways'
+    middles), [x, y] each: what confirms a shelter's hole in the survey's sidewalks (hole_shelters)."""
+    import osm_local
+    stop = lambda t: t.get('highway') == 'bus_stop' or t.get('public_transport') in ('platform', 'stop_position') or t.get('railway') == 'tram_stop'  # noqa: E731
+    shelter = lambda t: t.get('amenity') == 'shelter' and t.get('shelter_type') in (None, 'public_transport')  # noqa: E731
+    stops = [frame.xy(n['lat'], n['lon']) for n in osm_local.nodes(stop)]
+    sh = [frame.xy(n['lat'], n['lon']) for n in osm_local.nodes(lambda t: shelter(t) or (t.get('shelter') == 'yes' and stop(t)))]
+    ways = osm_local.ways(shelter)
+    at = osm_local.node_coords([i for w in ways for i in w['nodes']]) if ways else {}
+    for w in ways:
+        xy = [frame.xy(*at[i]) for i in w['nodes'] if i in at]
+        if xy:
+            sh.append((sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))
+    return stops, sh
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--line', default='17')
+    ap.add_argument('--geojson', help='write the records as GeoJSON here instead of the line\'s file')
+    ap.add_argument('--root', default=ROOT, help=argparse.SUPPRESS)
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    from geo import Frame
+    data = lambda name: os.path.join(a.root, 'data', f'line{a.line}.{name}')  # noqa: E731
+    line = json.load(open(data('json'), encoding='utf-8'))
+    raw = json.load(open(os.path.join(a.root, 'raw', 'dtmpoints', f'line{a.line}.json'), encoding='utf-8'))
+    dtm = json.load(open(data('dtm.json'), encoding='utf-8')) if os.path.exists(data('dtm.json')) else None
+    truth = json.load(open(os.path.join(a.root, 'data', 'truth.json'), encoding='utf-8'))
+    import osm_local
+    if not osm_local.available():
+        raise SystemExit('no raw/osm/praha.osm.pbf: run python -I tools/snapshot.py fetch')
+    frame = Frame()
+    # (OSM's corridor: the archive survey's, boxes of ~800 m of the route and 60 m around them, tools/dtm_points.py)
+    boxes = [frame.bbox(pts, 60) for pts in path_boxes(line['path'])]
+    inside = lambda lat, lon: any(s <= lat <= n and w <= lon <= e for s, w, n, e in boxes)  # noqa: E731
+    osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
+    gp = data('geo.json')
+    walls = json.load(open(gp, encoding='utf-8')).get('walls', []) if os.path.exists(gp) else []
+    import catenary
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
+                                       survey_railings(a.line, a.root, line) if dtm else (), catenary.records(line, walls))
+    if a.geojson:
+        with replacing(a.geojson, 'w', encoding='utf-8') as fh:
+            json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))
+        print(f"line {a.line}: {sum(counts)} features -> {a.geojson}")
+        return
+    out['fetched'] = raw['fetched']
+    out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', counts, checks={'merged': out['merged']})},
+                                      facts={'features': states})
+    out['attribution'] = sources.attribution(out['provenance'])
+    with replacing(data('features.json'), 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
+    counts = {}
+    for g in out['groups']:
+        counts[g['kind']] = counts.get(g['kind'], 0) + len(g['id'])
+    print(f"line {a.line}: " + ', '.join(f'{v} {k}' for k, v in sorted(counts.items(), key=lambda kv: -kv[1]))
+          + f"; {out['merged']} merged; {out['holesPassed']} shelter-sized holes with no stop by them; facts: " + (', '.join(f"{s['id']} {s['state']}" for s in states) or 'none')
+          + f" -> data/line{a.line}.features.json")
+
+
+if __name__ == '__main__':
+    main()

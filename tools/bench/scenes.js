@@ -52,8 +52,9 @@ function network(roads, walks) {
 }
 
 // A scene's traffic: { roads, walks, track (our tram's polyline), back (the opposite track's, its trams' way), tram: { s,
-// v }, seed }. Returns the Traffic; its game stub is T.game (T.game.hits: the collisions the rules report).
-export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1 } = {}) {
+// v }, seed, surface (the ground's height at x, y: 0 without) }. Returns the Traffic; its game stub is T.game (T.game.hits:
+// the collisions the rules report).
+export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0 } = {}) {
   const N = network(roads, walks);
   const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1));
   const hits = [];
@@ -63,7 +64,7 @@ export function build({ roads = [], walks = [], track = null, back = null, tram 
     data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] } }, clock: 0, nextStop: 0, hits,
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
-  const ground = { surface: () => 0, way: () => () => 0, profile: { height: () => 0, overBridge: () => false } };
+  const ground = { surface, way: () => () => 0, profile: { height: () => 0, overBridge: () => false } };
   const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [] }, route, ground, game, rng(seed));
   T.index = new Map(); // (no spawning: the scene's cars and walkers only)
   T.spawnTimer = Infinity;
@@ -296,6 +297,53 @@ export const SCENES = {
       if (crossedAt === null && p && car.lane.k === 1 && p.y + car.half < -1.5) crossedAt = r1(clock); // (its rear off the far rail)
       if (tailPast === null && tr.s - tr.length > 160 + 2.5) tailPast = r1(clock); // (route s 160: x 60)
     }, report: () => ({ yielded, tramVMin: r1(vMin), crossedAt, tailPast }) };
+  },
+
+  // A lane with our trams on the rails (y 0) for 20 m, out beside them at y -3 for 40 m, and onto the rails again at x 80; a
+  // car on the part beside them at 6 m/s, our tram 54 m behind it at 10 m/s. The car waits before it turns back onto the
+  // rails, and goes after the tram (#602, line 17 s 20705, lane 1477 and the turn to 1651: taken as one place, held where
+  // it first turned in, a car past that turned back onto the rails 10 m ahead of our tram). Reports when it is back on the
+  // rails, and when the tram's tail is past x 85.
+  backOnRails() {
+    const T = build({ roads: [{ p: [[0, 0], [20, 0], [30, -3], [70, -3], [80, 0], [250, 0]], o: 1 }], track: [[-100, 0], [300, 0]], tram: { s: 90, v: 10 } });
+    const car = addCar(T, { road: 0, dir: 1, s: 0, vNow: 6, v: 6, id: 1 });
+    car.s = 46; // (x 44, beside the rails)
+    let vMin = 10, merged = null, tailPast = null;
+    return { T, t: 30, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram, p = car.active && car.path.at(car.s);
+      vMin = Math.min(vMin, tr.v);
+      if (merged === null && p && p.x > 80 && Math.abs(p.y) < 1) merged = r1(clock);
+      if (tailPast === null && tr.s - tr.length > 185) tailPast = r1(clock); // (route s 185: x 85)
+    }, report: () => ({ merged, tailPast, tramVMin: r1(vMin) }) };
+  },
+
+  // Two cars inside each other on one lane, the one ahead 0.95 m on (two let into the lane at once): the one ahead goes on
+  // and the other after it (#602, line 17 s 18762, seed 13: each had the other in its way, and our tram stood behind the two
+  // for good). Reports how far each went in 10 s.
+  overlapOnLane() {
+    const T = build({ roads: [{ p: [[0, 0], [300, 0]], o: 1 }] });
+    const B = addCar(T, { road: 0, dir: 1, s: 10, v: 10, vNow: 0, id: 2 });
+    const A = addCar(T, { road: 0, dir: 1, s: 10.95, v: 10, vNow: 0, id: 1 });
+    return { T, t: 10, report: () => ({ a: r1(A.s - 10.95), b: r1(B.s - 10) }) };
+  },
+
+  // A one-way street south over our track at x 0, its surface 8.7 m up until 6 m before the track's centre and at the
+  // track's height from there (the ground under a viaduct taking the deck's height); a car on it 30 m off at 10 m/s, our
+  // tram 30 m off at 10 m/s. The car's way meets the track at grade: it waits for the tram there (#602, line 9 s 11848,
+  // seed 1: the car read as on another level until it was at the track, and drove into our tram's side at 11 m/s).
+  levelAtPlace() {
+    const T = build({ roads: [{ p: [[0, 40], [0, -40]], o: 1 }], track: [[-150, 0], [150, 0]], tram: { s: 120, v: 10 },
+      surface: (x, y) => (y > 6 ? 8.7 : 0) });
+    const car = addCar(T, { road: 0, dir: 1, s: 0, vNow: 10, v: 10, id: 1 });
+    car.s = car.path.at(0).y - 30; // (its middle at y 30)
+    let yielded = false, crossedAt = null, tailPast = null;
+    return { T, t: 20, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram;
+      if (car.yielding) yielded = true;
+      const p = car.active && car.path.at(car.s);
+      if (crossedAt === null && p && p.y + car.half < -1.5) crossedAt = r1(clock); // (its rear off the far rail)
+      if (tailPast === null && tr.s - tr.length > 150 + 2.5) tailPast = r1(clock); // (route s 150: x 0)
+    }, report: () => ({ yielded, crossedAt, tailPast }) };
   },
 
   // A one-way street south over our track (along x at y 0) into a junction 14 m past it, a queue standing 20 m on beyond it
