@@ -136,6 +136,25 @@ class Ends(unittest.TestCase):
         self.assertEqual((a["turn"], b["turn"]), ([None, "triangle"], ["triangle", None]))
 
 
+class Anchor(unittest.TestCase):
+    """A route's start on its first platform's track (the maintainer, #940: Depo Hostivař's B on the middle ring, where
+    the shape was matched onto the outer one)."""
+
+    def test_a_start_moves_to_the_platforms_track_and_rejoins_the_route(self):
+        from shapely.geometry import LineString
+        # edges 0 (the far track) and 1 (the platform's, 5 m beside it) run into one switch at (100, 0), on along edge 2
+        lines = [LineString([(0, 0), (100, 0)]), LineString([(0, 5), (90, 5), (100, 0)]), LineString([(100, 0), (150, 0)])]
+        lengths = [x.length for x in lines]
+        passes = R.passes_of({"passes": [0, 1, 2, 0, 1, 1, 2, 0]})
+        edges = [[0, 1, 10.0, 100.0], [2, 1, 0.0, 50.0]]
+        got = R.anchor_ends(edges, (10.0, 5.3), None, lines, lengths, passes, [0, 0, 0])
+        self.assertEqual([p[:3] for p in got], [[1, 1, 10.0], [2, 1, 0.0]])
+        self.assertAlmostEqual(got[0][3], lengths[1], places=1)
+        self.assertEqual(got[1][3], 50.0)
+        # (a platform beside the route's own track leaves it as it is)
+        self.assertEqual(R.anchor_ends(edges, (10.0, 1.0), None, lines, lengths, passes, [0, 0, 0]), edges)
+
+
 class Repair(unittest.TestCase):
     """A break mended by the graph's shortest way between points outside the junction (the maintainer's rule, #715)."""
 

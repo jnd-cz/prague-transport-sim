@@ -482,6 +482,96 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
     return ok
 
 
+STOP_TRACK = 3.5   # m: a platform's own track lies this near its GTFS position (Depo Hostivař's A, B and C: 2.1-2.4 m)
+ANCHOR_JOIN = 300.0  # m along the route where a start (end) moved to its platform's track rejoins it
+
+
+def _heading(lines, piece, at_start):
+    """The unit heading of a route piece at its start (or end), along the way it runs."""
+    from shapely.geometry import Point  # noqa: F401
+    e, d, t0, t1 = piece
+    ln = lines[e]
+    t = t0 if at_start else t1
+    a, b = ln.interpolate(max(0.0, t - 1.0)), ln.interpolate(min(ln.length, t + 1.0))
+    vx, vy = (b.x - a.x) * d, (b.y - a.y) * d
+    n = math.hypot(vx, vy) or 1.0
+    return vx / n, vy / n
+
+
+def anchor_ends(edges, first, last, lines, lengths, passes, oneway, tree=None):
+    """The route's edges with its start (end) on the track nearest its first (last) stop's platform, where the matcher
+    put it on a parallel one: the maintainer, #940, by the platforms' letters, which say where each trip starts and ends
+    in a loop of several tracks (Depo Hostivař: line 19 ends at C on the inner ring and leaves from B on the middle one,
+    where the shape was matched onto the outer, A's). `first`, `last`: the platforms' points (city frame) or None. A
+    start moves where a track running the route's way lies within STOP_TRACK of the platform, not the route's own, and
+    the graph's shortest way from there joins the route within ANCHOR_JOIN; an end so to the platform's track."""
+    from shapely.geometry import Point
+    import shapely
+    if not edges:
+        return edges
+    tree = tree or shapely.STRtree(lines)
+
+    def own(p, e):
+        return lines[e].distance(p) <= STOP_TRACK
+
+    def candidates(p, heading):
+        out = []
+        for c in tree.query(p.buffer(STOP_TRACK)):
+            c = int(c)
+            if lines[c].distance(p) > STOP_TRACK:
+                continue
+            u = lines[c].project(p)
+            a, b = lines[c].interpolate(max(0.0, u - 1.0)), lines[c].interpolate(min(lines[c].length, u + 1.0))
+            dot = (b.x - a.x) * heading[0] + (b.y - a.y) * heading[1]
+            d = 1 if dot > 0 else -1
+            if oneway[c] and oneway[c] != d:
+                continue
+            out.append((lines[c].distance(p), c, d, u))
+        return sorted(out)
+    if first is not None:
+        p = Point(first)
+        e0 = edges[0][0]
+        if not own(p, e0):
+            best = None
+            for _, c, d, u in candidates(p, _heading(lines, edges[0], True)):
+                acc = 0.0
+                for k, (f, fd, t0, t1) in enumerate(edges):
+                    if acc > ANCHOR_JOIN:
+                        break
+                    w = shortest_way(lengths, passes, oneway, c, d, u, f, fd, t0, ANCHOR_JOIN)
+                    if w and (best is None or w[0] + acc < best[0]):
+                        best = (w[0] + acc, k, [list(q) for q in w[1]])
+                    acc += abs(t1 - t0)
+                if best:
+                    break   # (the platform's nearest track that joins)
+            if best:   # (the way's last piece runs on the route's piece k up to where k starts: one piece)
+                _, k, way = best
+                edges = [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in way[:-1]] + \
+                        [[edges[k][0], edges[k][1], round(way[-1][2], 2), edges[k][3]]] + [list(q) for q in edges[k + 1:]]
+    if last is not None:
+        p = Point(last)
+        en = edges[-1][0]
+        if not own(p, en):
+            best = None
+            for _, c, d, u in candidates(p, _heading(lines, edges[-1], False)):
+                acc = 0.0
+                for k in range(len(edges) - 1, -1, -1):
+                    f, fd, t0, t1 = edges[k]
+                    if acc > ANCHOR_JOIN:
+                        break
+                    w = shortest_way(lengths, passes, oneway, f, fd, t1, c, d, u, ANCHOR_JOIN)
+                    if w and (best is None or w[0] + acc < best[0]):
+                        best = (w[0] + acc, k, [list(q) for q in w[1]])
+                    acc += abs(t1 - t0)
+                if best:
+                    break
+            if best:   # (the way's first piece runs on from where the route's piece k ends: one piece)
+                _, k, way = best
+                edges = [list(q) for q in edges[:k]] + [[edges[k][0], edges[k][1], edges[k][2], round(way[0][3], 2)]] + \
+                        [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in way[1:]]
+    return edges
+
+
 def passes_of(g):
     out = defaultdict(set)
     p = g["passes"]
@@ -558,6 +648,8 @@ def main():
     passes = passes_of(g)
     glines = [LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
     lengths = [x.length for x in glines]
+    import shapely
+    tree = shapely.STRtree(glines)
     mended_total = 0
     order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
     if args.limit:
@@ -571,6 +663,11 @@ def main():
         t1 = time.time()
         edges, off, line, length = route_of(net, to_graph, xy, matcher)
         edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
+        ends_at = [F.xy(*stops[sh["stops"][k]]) if sh["stops"] and sh["stops"][k] in stops else None for k in (0, -1)]
+        moved = anchor_ends(edges, *[(float(q[0]), float(q[1])) if q is not None else None for q in ends_at], glines, lengths,
+                            passes, sp["dir"], tree)
+        if moved != edges:
+            edges, mended = moved, mended + 1
         if mended:
             line = [p for piece in edges for p in _piece_points(glines, piece)]
             length = LineString(line).length
