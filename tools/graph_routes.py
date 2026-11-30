@@ -418,14 +418,22 @@ def from_depots(lengths, passes, oneway, depots, bound=DEPOT_REACH):
 
 
 def loop_tracks(truth=None):
-    """data/truth.json loopTracks: [{terminus, lines (set), points (city frame)}], where each line's trams rest in a
-    terminus loop of several tracks (the maintainer, #940)."""
+    """data/truth.json loopTracks as [{terminus, lines (set), points (city frame)}], one per track: where each line's
+    trams rest in a terminus loop of several tracks (the maintainer, #940). A track's regular and diverted lines rest
+    there alike (a diverted line ends at that terminus only while diverted); a line listed regular on one track and
+    diverted on another rests on its regular one."""
     from geo import Frame
     path = truth or os.path.join(ROOT, "data", "truth.json")
     facts = json.load(open(path, encoding="utf-8")).get("loopTracks", {}).get("places", [])
-    f = Frame()
-    return [{"terminus": x["terminus"], "lines": {str(v) for v in x["lines"]},
-             "points": [tuple(map(float, f.xy(la, lo))) for la, lo in x["at"]]} for x in facts]
+    f, out = Frame(), []
+    for x in facts:
+        regular = {str(v) for t in x["tracks"] for v in t.get("lines", ())}
+        for t in x["tracks"]:
+            lines = {str(v) for v in t.get("lines", ())} | {str(v["line"]) for v in t.get("diverted", ())
+                                                            if str(v["line"]) not in regular}
+            out.append({"terminus": x["terminus"], "lines": lines,
+                        "points": [tuple(map(float, f.xy(la, lo))) for la, lo in t["at"]]})
+    return out
 
 
 def rest_way(lengths, passes, oneway, lines, tree, a, b, points, bound=TURN_BOUND):

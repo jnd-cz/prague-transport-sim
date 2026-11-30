@@ -142,6 +142,22 @@ class Ends(unittest.TestCase):
         self.assertEqual((a["turn"][1], b["turn"][0]), ("loop", "loop"))
         self.assertAlmostEqual(a["turnM"][1], 10 + lengths[2] + 10, places=1)   # (round the bowed one, where it rests)
 
+    def test_a_loops_tracks_with_their_regular_and_diverted_lines(self):
+        # (data/truth.json loopTracks, the maintainer, #940: Spojovací's outer track line 9's, diverted 37's; a line regular
+        # on one track and diverted on another rests on its regular one)
+        import json
+        import tempfile
+        fact = {"loopTracks": {"approach": 60, "places": [{"terminus": "Spojovací", "tracks": [
+            {"name": "outer", "at": [[50.0917978, 14.500113]], "lines": ["9"], "diverted": [{"line": "37", "since": "2026-11"}]},
+            {"name": "inner", "at": [[50.0915257, 14.5000698]], "lines": ["1"], "diverted": [{"line": "31"}, {"line": "9"}]}]}]}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "truth.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(fact, fh)
+            got = R.loop_tracks(path)
+        self.assertEqual([(x["terminus"], sorted(x["lines"])) for x in got], [("Spojovací", ["37", "9"]), ("Spojovací", ["1", "31"])])
+        self.assertEqual(len(got[0]["points"]), 1)
+
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
         # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting
         # stop's track beyond C (5), both ending dead. In along 0 and 1 to the stop near B, on into the tail, back over B-C
