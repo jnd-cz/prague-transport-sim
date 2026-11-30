@@ -27,6 +27,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import helper
 from atomic import replacing
+import importlib.metadata
+try:  # (as numpy.testing does on import: a distribution looked up lists every folder of sys.path, tools/ too, #947)
+    importlib.metadata.distribution("no-such-distribution-947")
+except importlib.metadata.PackageNotFoundError:
+    pass
 src = open(os.path.join(ROOT, "raw", "in.txt"), encoding="utf-8").read()
 extra = os.path.exists(os.path.join(ROOT, "raw", "extra.txt"))
 cells = sorted(os.listdir(os.path.join(ROOT, "raw", "cells")))
@@ -186,9 +191,24 @@ class StepCacheTest(unittest.TestCase):
         self.write("raw/cells/2.bin", "2")
         self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.data()["cells"], ["1.bin", "2.bin"])
-        self.write("tools/other.py", "")  # (a new tool beside the steps: the import system's listing is no input)
+        # (a new tool beside the steps: the import system's listing is no input, nor a distribution's lookup, #947)
+        self.write("tools/other.py", "")
         self.write("raw/cells/3.bin.4711.part", "")  # (another step's write in flight)
         self.assertEqual(self.build(), ["skip", "skip"])
+
+    def test_a_record_from_before_947_holds_beside_a_new_tool(self):
+        """A record made before #947 holds a listing of its tool's folder (a distribution's lookup): a new file there
+        is no reason to run it again; a record made since, listing tools/ itself, is held to it."""
+        self.build()
+        name = rebuild.CACHE.name("line9", "a.py", ["--line", "9"])
+        rec = rebuild.CACHE.records(name)[0]
+        self.assertEqual(rec["listed"], stepcache.LISTED)
+        env = rebuild.step_env("line")
+        old = {**rec, "listings": {**rec["listings"], "tools": "another listing"}}
+        del old["listed"]
+        self.assertIsNone(rebuild.CACHE.why(old, env=env))
+        self.assertEqual(rebuild.CACHE.why({**old, "listed": stepcache.LISTED}, env=env), "the files in tools/")
+        self.assertEqual(rebuild.CACHE.why({**old, "listings": {"raw/cells": "another"}}, env=env), "the files in raw/cells/")
 
     def test_lost_output_put_back(self):
         self.build()
@@ -211,7 +231,8 @@ class StepCacheTest(unittest.TestCase):
         name = rebuild.CACHE.name("line9", "a.py", ["--line", "9"])
         rec = rebuild.CACHE.records(name)[0]
         self.assertEqual(set(rec["modules"]), {"tools/a.py", "tools/helper.py", "tools/atomic.py"})
-        self.assertEqual(set(rec["inputs"]), {"raw/in.txt", "raw/extra.txt"})
+        # (not the folders probed: tools/, by the distribution's lookup)
+        self.assertEqual({r for r, s in rec["inputs"].items() if s != "dir"}, {"raw/in.txt", "raw/extra.txt"})
         self.assertIsNone(rec["inputs"]["raw/extra.txt"])  # (probed, not there)
         self.assertEqual(set(rec["listings"]), {"raw/cells"})
         self.assertEqual(set(rec["outputs"]), {"data/x.json"})  # (not atomic's temporary file)
