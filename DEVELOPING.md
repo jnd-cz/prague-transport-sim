@@ -198,7 +198,7 @@ them. A line without an OSM route
 relation (a substitute line such as 37) is built like a run, from its GTFS shapes (`--gtfs` forces
 it). Built lines: 9, 17, 22, 23, 37.
 
-The steps after `build_line` (`tools/rebuild.py` runs them in this order; its docstring is the one
+The city's steps, once before the lines (none reads a line's file; a line may take its route from `graph_routes`, #715), then the steps after each line's `build_line` (`tools/rebuild.py` runs them in this order; its docstring is the one
 list). Each also runs alone, as `python -P -E tools/<step>.py --line N` (the line-17 tools take the line
 as a plain argument, `dtm` also the district packages: `rebuild.py` shows the exact arguments; `-P -E`:
 pyosmium, pyproj, shapely, numpy, SciPy, Pillow, brotli and pydelatin 0.4.0 live in the user site packages;
@@ -209,12 +209,13 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 
 | step | writes | what |
 |---|---|---|
+| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
+| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speed every 5 m from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
+| `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them, the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
+| `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
+| `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves |
-| `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them, the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
-| `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
-| `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
-| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speed every 5 m from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
@@ -223,7 +224,6 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `placement` | `lineN.json`, `lineN.built.geojson` | where each signal stands and where the front stops beside a hung one, by the game's rules with the rule that decided (`signals`; `signalsRaw` as `build_line` found them), where each platform is drawn, and the stop types from the survey's areas (`vienna`: so after `dtm`, #701). The compiled world for review (docs/architecture.md §10.4). The game logs where its own rules disagree (`game.placementDiffs`, #22). From here on a line with surveyed streets needs its `lineN.dtm.json`: a step that reads it and finds none stops `rebuild.py` (`tools/step_inputs.py`) |
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
 | `features` | `lineN.features.json` | the feature layer (#14): every placed object as a record with its source's id, kind, place, heading and mount; now the archive survey's points (raw answers fetched by `dtm_points.py --refresh`) and the surveyed shelter footprints (`docs/decisions/2026-11-28-feature-layer.md`; `--geojson OUT` writes them for a review) |
-| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
 | `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |

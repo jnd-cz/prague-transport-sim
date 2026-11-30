@@ -450,6 +450,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from atomic import replacing
 NAME, READS, WRITES, FRESH = {name!r}, {reads!r}, {writes!r}, {fresh!r}
+if "--graph" in sys.argv:  # (a tool's graph mode writes the city's file, before any line's: tools/rebuild.py city)
+    WRITES, FRESH = "data/city." + NAME + ".json", True
 seen = {{}}
 for r in READS:
     p = os.path.join(ROOT, r)
@@ -506,9 +508,9 @@ class ChainTest(unittest.TestCase):
     write = StepCacheTest.write
 
     def chain(self):
-        """The line's three phases as rebuild.main runs them: their summaries."""
+        """The city's steps and the line's three phases as rebuild.main runs them: their summaries."""
         with contextlib.redirect_stdout(io.StringIO()):
-            return [rebuild.rebuild("9"), rebuild.heights(["9"]), rebuild.ground(["9"])]
+            return [rebuild.city(), rebuild.rebuild("9"), rebuild.heights(["9"]), rebuild.ground(["9"])]
 
     def files(self):
         d = os.path.join(self.root, "data")
@@ -523,7 +525,8 @@ class ChainTest(unittest.TestCase):
                                                             "line9.network.json", "line9.ground.json"})
         built = self.files()
         again = self.chain()
-        self.assertEqual([r.rsplit(", ", 1)[1] for r in again], ["all 12 steps skipped", "all 10 steps skipped", "all 3 steps skipped"])
+        self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
+                         ["all 5 steps skipped", "all 12 steps skipped", "all 5 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -531,12 +534,12 @@ class ChainTest(unittest.TestCase):
         self.chain()
         self.mesh = "k2"
         r = self.chain()
-        self.assertTrue(r[2].endswith("ran ground_mesh; 2 skipped"), r)  # (the same ground: the network and the ID stand)
+        self.assertTrue(r[3].endswith("ran ground_mesh; 2 skipped"), r)  # (the same ground: the network and the ID stand)
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[1].endswith("ran street_profile; 9 skipped"), r)
-        self.assertTrue(r[2].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
+        self.assertTrue(r[2].endswith("ran street_profile; 4 skipped"), r)
+        self.assertTrue(r[3].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
     def test_a_line_file_changed_stamps_every_file_again(self):
