@@ -1023,7 +1023,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     flight, maintainer, 2026-11-23). Of the level-0 stairs off IPR (a fifth of their inside 1 m or more off): line 9
     155 of 652 areas, 17 96 of 525, 22 118 of 675, 23 28 of 222, 37 35 of 282; flights at one level (80 % of the
     outline within 0.5 m of its median, IPR a plane falling 1.5 m or more within 0.35 m), the lines merged, 39 under
-    2 m across (359 m²) and 33 wider (879 m²). Which is right waits for the review (`reports/review/stairs-levels-N.json`).
+    2 m across (359 m²) and 33 wider (879 m²). The review's 13 answers (`stairsLevelsReview`, 2026-11-29): 10 as IPR
+    has them, 4 of them 1-1.5 m across, 3 unsure (private grounds), none at the survey's level. `level_flight` takes
+    IPR's flight there; one 6 m long and 2 m across or more down IPR's profile with its landings (stairs 7675: two
+    flights and a landing at 278.8 m, which a plane cut by 0.3 m). The 1 m raster shows a landing 1.5 m long as some
+    2.5 m at a sixth of the flight's grade, and line 9's stairs 5615 (#447's reversed ramp) has two such stretches.
+    Built on the places: the five cards' flights 5.5-19.8 m off IPR → nowhere, 111 of 112 sections, locality 8 of 8.
 - **A paved strip is a wall for the sidewalk beside it** (#786, measured 2026-11-21). The survey has many a
   retaining wall and parapet as a paved area 0.2-0.5 m across and nothing else: no wall area, no `Zeď` line. What
   kept a sidewalk off IPR's smear at a wall (#653: the cells along a wall held at its level, a street corner on its
