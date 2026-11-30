@@ -287,6 +287,13 @@ stray 0.39 m from their chord (0.15 allowed) on the data of 2026-11-19. To see a
 where a panorama stands, `tools/shot.py --view review --at X,Y --yaw H --pitch P --dist D` with the target `D` m
 ahead of the camera along `H`; a compass heading is 7.8° more in the local frame.
 
+**A place from above, for a question about its tracks** (#715, #940): `python -P -E tools/place_picture.py --stop
+"Sídliště Řepy" --lines 9,10` draws IPR's orthophoto with the city graph's edges numbered, arrows the way trams run, the
+lines' route edges coloured, and every platform labelled with what uses it; `--osm` adds OSM's tram ways and the nodes
+they share, `--at=X,Y --half M` another place. The picture goes to `reports/places/` (scratch). What a terminus's trips
+do, `python -P -E -X utf8 tools/trip_ends.py 9,17` (each line's first and last stops with their platforms and depot
+markers) and `--stop NAME` (its trips by hour, with their service days and dates).
+
 ## Deploy
 
 The game is static files: `index.html`, `src/`, `assets/`, `data/`. Three.js comes from jsDelivr and
