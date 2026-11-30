@@ -12,6 +12,9 @@ import { toLatLon } from './geo.js';
 import { t } from './i18n.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0;
+// (#942) the doors are passable from this far open (0..1): those at the steps go up, those in the doorway down, before the leaves are
+// quite there (the maintainer, 2026-11-30)
+const DOOR_PASSABLE = 0.8;
 const FRONT_ONLY = [{ Front: true }]; // (the passengers' doors with Dveře I: the first car's front door alone, src/passengers/consist.js)
 const STOP_AHEAD = 6;          // without a stop sign in the data: the front stops this far past the GTFS point
 // Without a platform (_stopZone): any front position this far either side of the sign counts.
@@ -52,6 +55,9 @@ export const fmtDev = (d) => {
 // the drawn span); one runs once a walk would not reach the door RUN_IF s before the departure time but a run would RUN_HOPE s after
 // it; WAITED_FOR points each one running for the tram the driver waited for who got on
 const WALK_V = [1.2, 0.3], RUN_V = [3.4, 0.6], RUN_IF = 2, RUN_HOPE = 8, WAITED_FOR = 5;
+// (#942) one walking or running in joins their door from where they are once this near it along the platform (m) with the doors
+// passable, and goes on at their own pace: with nobody at the door straight to the step foot (src/passengers/boarding-state.js)
+const JOIN_D = 2.5;
 // (#249) those waiting at the stop pick a door by the walk to it (s a metre) and the people bound for it before them (s each:
 // about a person's way up the steps, src/passengers/boarding-state.js): the nearest, or the next one where its queue is longer
 const DOOR_PICK = [1 / 1.3, 1.5];
@@ -858,12 +864,24 @@ export class Game {
   get frontDoorOpenness() { return this.frontAhead ? 1 : this.doorOpenness; }
   get otherDoorsOpenness() { return this.frontOnly ? 0 : this.doorOpenness; }
 
-  // the doors the passengers may cross now (src/passengers/consist.js update), the tram standing at the stop (at): all (true), none,
-  // or with the front door alone per car its doors
+  // the doors the passengers may cross now (src/passengers/consist.js update), the tram standing at the stop (at): open: all (true),
+  // none, or with the front door alone per car its doors; passable from DOOR_PASSABLE open (#942); opening: likewise the doors on
+  // their way open and not yet passable (those alighting walk to the landing meanwhile)
   _paxDoors(at) {
-    if (!at) return false;
-    if (this.doorState === 'open') return this.frontOnly ? FRONT_ONLY : true;
-    return this.frontAhead ? FRONT_ONLY : false;
+    if (!at) return { open: false, opening: false };
+    if (this.doorState === 'open' || (this.doorState === 'opening' && this.doorOpenness >= DOOR_PASSABLE)) return { open: this.frontOnly ? FRONT_ONLY : true, opening: false };
+    return { open: this.frontAhead ? FRONT_ONLY : false, opening: this.doorState === 'opening' ? (this.frontOnly ? FRONT_ONLY : true) : false };
+  }
+  // (#942) the stop's exchange done as far as the doors are concerned: served, and the doorway clear (everyone boarding past the
+  // leaves' line, everyone alighting past it outward; src/passengers/consist.js clear). The doors may close (the autopilot, the
+  // ready lamp); those on the steps finish while they do. Before, once the last one was on the floor (st.waiting and st.alight 0)
+  doorwayClear(st) {
+    return !!st && st.served && (this.pax ? this.pax.clear(st.i) : st.waiting === 0 && st.alight === 0);
+  }
+  // may one on the platform pass car k's door `id` now (#942: a walker joins their door's queue then)
+  _doorPassable(k, id) {
+    const o = this._paxDoors(true).open;
+    return o === true || !!(o && o[k]?.[id]);
   }
 
   // ------------------------------------------------------------------ input
@@ -926,7 +944,7 @@ export class Game {
     // #249)
     const st = this.stops[this.nextStop];
     if (st && st.arrived && st.waiting > 0 && this._atStop(st)) {
-      const shut = this.pax.outside(st.i).filter((a) => !a.shutOn);
+      const shut = this.pax.shutOn(st.i).filter((a) => !a.shutOn); // (#942: those not yet past the leaves' line)
       for (const a of shut) a.shutOn = true;
       if (shut.length) this.penalty('leftBehind', shut.length * 15, t('msg.closedOn', { n: shut.length }));
     }
@@ -1011,17 +1029,17 @@ export class Game {
   }
 
   // one coming to the stop (_comeTo): in from the platform's back or front end, at a walk, to the door nearest that end (with the
-  // front door alone open, to it), along the platform's edge (the stop crowd stands further from it). With the doors open they join
-  // its queue and board. Each with a look of their own (look: src/people.js's person number; model: the box figure's shirt), kept
-  // into the tram (the passenger core's boarder is `who` them, src/passengerView.js). (from: 'back' or 'front' for the tests,
-  // tools/test_people.py; drawn the same)
+  // front door alone open, to it), along the stop's walking lane (src/platformRules.js stopWalk: behind those waiting at the doors, where
+  // those off walk too; #942, before along the edge through the first waiting row). With the doors passable they join its queue from
+  // where they are, JOIN_D before it (_updateRunners). Each with a look of their own (look: src/people.js's person number; model: the
+  // box figure's shirt), kept into the tram (the passenger core's boarder is `who` them, src/passengerView.js). (from: 'back' or
+  // 'front' for the tests, tools/test_people.py; drawn the same)
   _spawnWalker(st, from = null) {
     const r = this.comeRand, [lo, hi] = this.platformEnds(st), u = r();
     const s = (from ? from === 'back' : u < 0.5) ? lo - 1 : hi + 1;
     const [car, door] = this.frontOnly ? [0, 'Front'] : this._nearestDoor(s);
     const look = (r() * 4294967296) >>> 0;
-    // (along the platform's edge; at a Vienna-type stop along the sidewalk by its kerb, src/platformRules.js stopWalk: one draw either way)
-    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: st.vienna ? -(st.walk.lane - 0.3 + r() * 0.4) : -1.9 - r() * 0.4, v: WALK_V[0] + r() * WALK_V[1],
+    this.runners.push({ walk: true, st, car, door, look, model: look % 10, s, lat: -(st.walk.lane - 0.2 + r() * 0.4), v: WALK_V[0] + r() * WALK_V[1],
       vRun: RUN_V[0] + r() * RUN_V[1], ran: false, target: this.doorS(car, door), state: 'walk' });
   }
 
@@ -1097,14 +1115,16 @@ export class Game {
         }
         const step = (r.ran && r.state === 'walk' ? r.vRun : r.v) * dt;
         r.s += Math.sign(d) * Math.min(Math.abs(d), step);
-        if (r.ran && r.state === 'walk') r.lat += ((r.st.vienna ? -(r.st.walk.lane - 0.4) : -1.9) - r.lat) * Math.min(1, dt * 0.8); // (towards the edge by the door)
-        if (Math.abs(d) <= step && r.state === 'walk') r.state = 'door';
+        // (#942: near their door with it passable they join from where they are; else on to it, and wait there for the doors)
+        if (r.state === 'walk' && here && r.st === now && Math.abs(d) <= JOIN_D && this._doorPassable(r.car, r.door)) r.state = 'join';
+        else if (Math.abs(d) <= step && r.state === 'walk') r.state = 'door';
       }
-      if (r.state === 'door' || r.state === 'walk') {
-        const open = this.doorState === 'open' || this.doorState === 'opening';
-        if (r.state === 'door' && open && this._atStop(r.st) && tr.v < 0.05) { // (at their door they join its queue)
+      if (r.state === 'door' || r.state === 'walk' || r.state === 'join') {
+        if ((r.state === 'door' || r.state === 'join') && this._doorPassable(r.car, r.door) && this._atStop(r.st) && tr.v < 0.05) { // (at their door they join its queue)
           r.st.waiting++;
-          this.pax.board(1, r.st.i, { car: r.car, door: r.door, who: r });
+          // (where they stand, in their car's frame: x along it from its middle, z right of it; at their own pace, a runner at their run)
+          const mid = tr.s - (tr.length / tr.cars) * (r.car + 0.5);
+          this.pax.board(1, r.st.i, { car: r.car, door: r.door, who: r, x: r.s - mid, z: -r.lat, approach: r.ran ? r.vRun : r.v });
           r.state = 'aboard';
           this.came.aboard++;
           (r.st.came ||= [0, 0])[0]++;
@@ -1227,7 +1247,8 @@ export class Game {
     // the passengers (#249): through the doors only while they are open with the tram standing at the stop (one on the steps
     // finishes the way); inside, the freed seats taken also while it drives. A crossing is the head of the entry steps in, their
     // foot out: the counts change there, and the autopilot waits for the last one (with Dveře I, the front door's alone)
-    for (const x of this.pax.update(dt, this._paxDoors(at))) {
+    const doors = this._paxDoors(at);
+    for (const x of this.pax.update(dt, doors.open, doors.opening)) {
       this.score += 1;
       if (x.dir === 'in') this.stops[x.tag].waiting--;
       else if (st?.alight > 0) st.alight--;

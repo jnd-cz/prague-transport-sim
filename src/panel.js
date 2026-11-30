@@ -679,7 +679,7 @@ export class Panel {
     knob('vypinac', CAM[1]); knob('prepos', CAM[1]); knob('osvetl', DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
     knob('havar', OFF); knob('couv', OFF); knob('zarivky', PRESEL);
     // the helper lamps (the game's)
-    const ready = st && st.served && st.waiting === 0 && st.alight === 0 && game.clock >= st.sched - 5;
+    const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;
     const help = { speed: game.overspeed, doors: game.doorState !== 'closed', current: tram.drawing, ready,
       slip: (tram.slip || tram.slide) && Math.floor(now / 150) % 2, track: tram.trackBrake, sand: tram.sanding,
       deadman: game.deadmanWarn && Math.floor(now / 250) % 2 };

@@ -17,6 +17,10 @@
 // #249 (2026-11-29): aside (those waiting stand beside their door, in rows along the platform no deeper than waitDepth, and step
 // in front of it only once their turn comes; one coming from where they stood waits on their side of it, walking there and on
 // to the door's front at the option's approach; the lab's queue out in front of the door without it).
+// #942 (2026-11-30), with aside: a door's boarders admitted once its last alighter's foot is off the steps (outsideAt, not the
+// egress), each walking straight to the step foot at their own approach speed (a.approach: a runner's run); atDoor (boarders not yet
+// past the leaves' line, the lowest step's inner edge: those the doors would close on) and leaving (alighters not yet past it
+// outward), for closing once the doorway is clear; doorsOpening passed to the exit flow (alighters walk to the landing meanwhile).
 import {createPassengerCore,doorIsOpen} from './passenger-core.js';
 import {createExitFlow} from './exit-flow.js';
 import {planExitDoors} from './exit-routing.js';
@@ -114,11 +118,14 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
    const d=doors.find(d=>d.id===plan.assignment.get(a.id));a.doorId=d.id;core.requestAlighting(a,'exit queue');a.motion=a.seatId?'Sit':'Idle';n++;
   }if(exitFlow.pending.length===0)waitForEntries=[...actors.values()].some(a=>a.actions&&!a.exiting);exitFlow.schedule(selected);message=`${n} passengers requested to alight; two-stream route reservations, door clearance places first.`;return n+late;}
  const walk=(x,y,z)=>({type:'walk',x,y,z});
+ // (#942, aside: from where they wait straight to the step foot, at their own approach speed; the lab's: out in front of the door, then in)
+ const toSteps=(a,c)=>aside?[{...walk(c.x,c.door.platformY,1.58),speed:a.approach??aside.approach}]:[walk(c.x,c.door.platformY,2.45),walk(c.x,c.door.platformY,1.58)];
+ const stairsIndex=a=>a.actions?a.actions.findIndex(x=>x.type==='stairs'):-1;
  function planBoard(a,c){
   // (#249: a counted passenger climbs the steps like the others and joins the count at their head)
-  if(a.counted){a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
+  if(a.counted){a.actions=[...toSteps(a,c),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),{type:'clear-entry'},{type:'counted'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);return;}
   const p=place(a),approach=a.seatId?{x:p.anchor.x+p.forward.x*.23,z:Math.sign(p.anchor.z)*.45}:{x:p.x,z:p.z};
-  a.actions=[(aside?{...walk(c.x,c.door.platformY,aside.front),speed:aside.approach}:walk(c.x,c.door.platformY,2.45)),walk(c.x,c.door.platformY,1.58),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
+  a.actions=[...toSteps(a,c),{type:'door'},{type:'stairs',down:false},walk(innerX(c),layout.floorY,.37),walk(innerX(c),layout.floorY,.04),{type:'clear-entry'},walk(approach.x,layout.floorY,.04),walk(approach.x,layout.floorY,approach.z),{type:'turn',heading:p.heading},a.seatId?{type:'sit',seat:p}:{type:'stand'}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;core.startBoarding(a,'approach');record('board-admitted',a);
  }
  function advance(a){a.actionIndex++;a.actionTime=0;a.actionStart=null;}
  function entrySample(c,t){
@@ -144,17 +151,18 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
    return Math.hypot(b.x+t*dx-target.x,b.z+t*dz-target.z)<.45;
   });
  }
- function tick(dt,doorsOpen){
-  if(exitFlow.preparing){exitFlow.prepare(2);if(prepareStops)return;}time+=dt;const currentEntries=[...actors.values()].some(a=>a.actions&&!a.exiting);if(!currentEntries)waitForEntries=false;exitFlow.update(waitForEntries?0:dt,doorsOpen);
+ function tick(dt,doorsOpen,doorsOpening){
+  if(exitFlow.preparing){exitFlow.prepare(2);if(prepareStops)return;}time+=dt;const currentEntries=[...actors.values()].some(a=>a.actions&&!a.exiting);if(!currentEntries)waitForEntries=false;exitFlow.update(waitForEntries?0:dt,doorsOpen,doorsOpening);
   startReady();
-  const outbound=d=>[...actors.values()].some(a=>a.doorId===d&&(a.stage==='exit queue'||a.toAlight||a.alightOnArrive||a.exiting&&a.egressClearAt==null));
+  // (#942, aside: a door is the boarders' once its last alighter's foot is off the steps; the lab waits for the egress 2.72 m out)
+  const outbound=d=>[...actors.values()].some(a=>a.doorId===d&&(a.stage==='exit queue'||a.toAlight||a.alightOnArrive||a.exiting&&(aside?a.outsideAt==null:a.egressClearAt==null)));
   for(const c of channels){const back=entryActors(c).sort((a,b)=>b.z-a.z)[0];if(!outbound(c.door.id)&&c.queue.length&&time>=c.next&&(!back||back.z<=2.45-entryGap)){
    const a=c.queue[0];if(!a.seatId&&!a.standingId&&!a.counted)reservePlace(a,c);
    if(!a.seatId&&!a.standingId&&!a.counted&&overflow?.(a))a.counted=true;
    const doorway=a.doorBufferId&&doorwayMovementNearby(a);if((a.seatId||a.standingId||a.counted)&&!doorway){c.queue.shift();c.next=time+.9;planBoard(a,c);}
   }}
   // (#249 aside: to the i-th place beside the door; there, turned towards the door)
-  for(const c of channels)c.queue.forEach((a,i)=>{const at=aside?asideAt(c,i):null,activeBack=at?null:entryActors(c).sort((a,b)=>b.z-a.z)[0],preceding=at?null:i?c.queue[i-1]:activeBack,targetZ=at?at.z:Math.max(2.45+i*.8,preceding?preceding.z+.8:0),targetX=at?at.x:c.x,dx=targetX-a.x,dz=targetZ-a.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*(at&&d>.7?aside.approach:.85));if(d>.001){a.x+=dx/d*move;a.z+=dz/d*move;a.heading=angle(a.heading,Math.atan2(-dz,dx),Math.min(1,dt*8));}else if(at)a.heading=angle(a.heading,Math.atan2(a.z-1.45,c.x-a.x),Math.min(1,dt*3));a.distanceMetres+=move;a.speedMps=dt?move/dt:0;a.motion=move>.00001?'Walk':'Idle';});
+  for(const c of channels)c.queue.forEach((a,i)=>{const at=aside?asideAt(c,i):null,activeBack=at?null:entryActors(c).sort((a,b)=>b.z-a.z)[0],preceding=at?null:i?c.queue[i-1]:activeBack,targetZ=at?at.z:Math.max(2.45+i*.8,preceding?preceding.z+.8:0),targetX=at?at.x:c.x,dx=targetX-a.x,dz=targetZ-a.z,d=Math.hypot(dx,dz),move=Math.min(d,dt*(at&&d>.7?a.approach??aside.approach:.85));if(d>.001){a.x+=dx/d*move;a.z+=dz/d*move;a.heading=angle(a.heading,Math.atan2(-dz,dx),Math.min(1,dt*8));}else if(at)a.heading=angle(a.heading,Math.atan2(a.z-1.45,c.x-a.x),Math.min(1,dt*3));a.distanceMetres+=move;a.speedMps=dt?move/dt:0;a.motion=move>.00001?'Walk':'Idle';});
   const moving=[...actors.values()].sort((a,b)=>Number(!!b.exiting)-Number(!!a.exiting)||(a.exiting?Math.abs(a.x-(channels.find(c=>c.id===a.channel)?.x??0))-Math.abs(b.x-(channels.find(c=>c.id===b.channel)?.x??0)):a.index-b.index));
   for(const a of moving){
    const action=a.actions?.[a.actionIndex];if(!action)continue;const c=channels.find(c=>c.id===a.channel),open=doorIsOpen(doorsOpen,c.door.id);
@@ -236,7 +244,14 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  }
  // (#249: the boarders not yet on the entry steps for whom test(a) holds leave the queues and the controller, their places given back:
  // the doors closed on them, or the car is full. They are returned)
- function outside(test=()=>true){return [...actors.values()].filter(a=>!a.aboard&&!a.exiting&&(a.stage==='queue'||a.actions&&(a.actionIndex<3||a.actionIndex===3&&!a.actionTime))&&test(a));}
+ function outside(test=()=>true){return [...actors.values()].filter(a=>{if(a.aboard||a.exiting||!test(a))return false;if(a.stage==='queue')return true;const si=stairsIndex(a);return si>=0&&(a.actionIndex<si||a.actionIndex===si&&!a.actionTime);});}
+ // (#942) the leaves' line: a boarder has cleared the door area past the lowest step's inner edge (z under leavesIn), an alighter
+ // past the platform's edge (z over leavesOut); the maintainer (2026-11-30): the doors may start closing once the door area is
+ // clear, not the steps (on a low-floor car they are on the saloon floor at once). atDoor: the boarders of test not yet past it
+ // (outside, and those on the steps above it); leaving: the alighters not yet past it outward
+ const leavesIn=d=>d.entryLevels?.[0]?.zMin??.85,leavesOut=d=>d.platformEdgeZ??1.33;
+ function atDoor(test=()=>true){return [...actors.values()].filter(a=>{if(a.aboard||a.exiting||!test(a))return false;if(a.stage==='queue')return true;const si=stairsIndex(a);if(si<0)return false;const c=channels.find(c=>c.id===a.channel);return a.actionIndex<si||a.actionIndex===si&&a.z>leavesIn(c.door);});}
+ function leaving(){return [...actors.values()].filter(a=>(a.exiting||a.stage==='exit queue'||a.alightOnArrive)&&a.z<leavesOut(doors.find(d=>d.id===a.doorId)??doors[0]));}
  function abandon(test=()=>true){const gone=outside(test);
   for(const a of gone){core.releasePlace(a);for(const c of channels){const i=c.queue.indexOf(a);if(i>=0)c.queue.splice(i,1);}actors.delete(a.id);}return gone;}
  // (#249, Dveře I: the front door alone) those of test(a) bound for another door than doorId and not yet through theirs go to it:
@@ -250,7 +265,8 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
   return n+out.length;}
  // (#249: nothing moving, queued or planned: a step only counts the time)
  const idle=()=>!exitFlow.preparing&&channels.every(c=>!c.queue.length)&&![...actors.values()].some(a=>a.actions||a.exiting||a.yielding||a.stage==='exit queue'||a.readyAt!=null);
- return {setExitPolicy(value){if(!['balanced','boarding'].includes(value))throw new Error('Unknown exit policy');exitPolicy=value;},layout,ledger,standingLedger,actors,channels,events,enqueue,preload,alight,seatAboard,reseat,ready,abandon,outside,redirect,doorDistance,quietDoor,waitDepth(z){if(z!==depth){depth=z;asideCache.clear();}},get time(){return time;},get active(){return [...actors.values()].find(a=>a.actions||a.exiting||a.yielding)||null;},get message(){return message;},
- update(dt,{doorsOpen=true}={}){if(!Number.isFinite(dt)||dt<0)throw new Error('Non-negative finite dt required');if(dt===0){tick(0,doorsOpen);return;}if(!prepareStops&&idle()){time+=dt;return;}for(let left=dt;left>1e-8;left-=.025)tick(Math.min(left,.025),doorsOpen);},
+ return {setExitPolicy(value){if(!['balanced','boarding'].includes(value))throw new Error('Unknown exit policy');exitPolicy=value;},layout,ledger,standingLedger,actors,channels,events,enqueue,preload,alight,seatAboard,reseat,ready,abandon,outside,atDoor,leaving,redirect,doorDistance,quietDoor,waitDepth(z){if(z!==depth){depth=z;asideCache.clear();}},get time(){return time;},get active(){return [...actors.values()].find(a=>a.actions||a.exiting||a.yielding)||null;},get message(){return message;},
+ // (doorsOpening, #942: the doors on their way open, not yet passable: the alighters walk to the landing and wait there)
+ update(dt,{doorsOpen=true,doorsOpening=false}={}){if(!Number.isFinite(dt)||dt<0)throw new Error('Non-negative finite dt required');if(dt===0){tick(0,doorsOpen,doorsOpening);return;}if(!prepareStops&&idle()){time+=dt;return;}for(let left=dt;left>1e-8;left-=.025)tick(Math.min(left,.025),doorsOpen,doorsOpening);},
  snapshot(){const active=[...actors.values()].filter(a=>a.actions||a.exiting||a.yielding),st=standingLedger.snapshot();return {waitingAvoidance:exitFlow.diagnostics,planningExits:exitFlow.preparing,scheduledExits:exitFlow.pending.length,exitPolicy,exitPlan,vehicleId,simulationTime:time,boarded,lastBoardDoorAt,lastExitDoorAt,lastExitRouteAt,...ledger.snapshot(),standing:st.seated,standingReserved:st.reserved,studyStandingPlaces:st.mappedSeats,queued:channels.reduce((n,c)=>n+c.queue.length,0),waitingForPlace:[...actors.values()].filter(a=>a.stage==='queue'&&!a.seatId&&!a.standingId).length,exited,active:active[0]?{id:active[0].id,stage:active[0].stage,seatId:active[0].seatId}:null,moving:active.length,doorStreams:channels.map(c=>({id:c.id,queued:c.queue.length,alighted:c.alighted,entry:c.entry??entryActors(c)[0]?.id??null,climbing:entryActors(c).filter(a=>a.legPose).length,descending:[...actors.values()].filter(a=>a.channel===c.id&&a.exiting&&a.legPose).length,direction:[...actors.values()].some(a=>a.doorId===c.door.id&&(a.stage==='exit queue'||a.exiting&&a.egressClearAt==null))?'out':'in'})),message};}};
 }
