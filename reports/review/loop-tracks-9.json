@@ -1,0 +1,129 @@
+{
+ "schema": 1,
+ "issue": 715,
+ "line": "9",
+ "graph": "0ffcad51",
+ "title": "Terminus loops: on which track each line's trams rest",
+ "findings": [
+  {
+   "id": "Kotlářka|7",
+   "kind": "loop track",
+   "terminus": "Kotlářka",
+   "route": "7",
+   "x": -4360.25,
+   "y": -1368.38,
+   "marks": [
+    {
+     "x": -4400.46,
+     "y": -1358.51,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 241
+    },
+    {
+     "x": -4399.68,
+     "y": -1355.53,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 244
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 7 at Kotlářka: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Sídliště Řepy|10",
+   "kind": "loop track",
+   "terminus": "Sídliště Řepy",
+   "route": "10",
+   "x": -9074.44,
+   "y": -1204.41,
+   "marks": [
+    {
+     "x": -9126.04,
+     "y": -1218.2,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 3
+    },
+    {
+     "x": -9121.58,
+     "y": -1245.33,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 0
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 10 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Sídliště Řepy|98",
+   "kind": "loop track",
+   "terminus": "Sídliště Řepy",
+   "route": "98",
+   "x": -9074.44,
+   "y": -1204.41,
+   "marks": [
+    {
+     "x": -9126.04,
+     "y": -1218.2,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 3
+    },
+    {
+     "x": -9121.58,
+     "y": -1245.33,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 0
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 98 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Želivského|91",
+   "kind": "loop track",
+   "terminus": "Želivského",
+   "route": "91",
+   "x": 3616.35,
+   "y": -1509.35,
+   "marks": [
+    {
+     "x": 3089.53,
+     "y": -1500.84,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 1582
+    },
+    {
+     "x": 3057.46,
+     "y": -1502.41,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 1581
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 91 at Želivského: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  }
+ ]
+}

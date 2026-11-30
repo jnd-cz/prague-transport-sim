@@ -1,0 +1,99 @@
+{
+ "schema": 1,
+ "issue": 715,
+ "line": "22",
+ "graph": "0ffcad51",
+ "title": "Terminus loops: on which track each line's trams rest",
+ "findings": [
+  {
+   "id": "Vypich|22",
+   "kind": "loop track",
+   "terminus": "Vypich",
+   "route": "22",
+   "x": -5408.16,
+   "y": -115.54,
+   "marks": [
+    {
+     "x": -5520.06,
+     "y": -66.89,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 190
+    },
+    {
+     "x": -5518.79,
+     "y": -100.46,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 188
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 22 at Vypich: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: outer (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Zahradní Město|22",
+   "kind": "loop track",
+   "terminus": "Zahradní Město",
+   "route": "22",
+   "x": 5598.87,
+   "y": -3773.87,
+   "marks": [
+    {
+     "x": 5662.63,
+     "y": -3696.45,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 2019
+    },
+    {
+     "x": 5690.7,
+     "y": -3711.16,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 2018
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 22 at Zahradní Město: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  },
+  {
+   "id": "Zahradní Město|99",
+   "kind": "loop track",
+   "terminus": "Zahradní Město",
+   "route": "99",
+   "x": 5598.87,
+   "y": -3773.87,
+   "marks": [
+    {
+     "x": 5662.63,
+     "y": -3696.45,
+     "label": "outer",
+     "color": "#e8452c",
+     "edge": 2019
+    },
+    {
+     "x": 5690.7,
+     "y": -3711.16,
+     "label": "inner",
+     "color": "#2c7be8",
+     "edge": 2018
+    }
+   ],
+   "options": [
+    "outer",
+    "inner",
+    "unsure"
+   ],
+   "info": "Line 99 at Zahradní Město: on which track do its trams rest between arriving and leaving again? Marked on the map. Our guess: inner (the shortest way round). Write \"diverted\" in the note for a diversion's line."
+  }
+ ]
+}
