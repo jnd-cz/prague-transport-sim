@@ -71,26 +71,79 @@ def gtfs():
     return out, {k: [(la, lo) for _, la, lo in sorted(v)] for k, v in pts.items()}, stops
 
 
-def network_on_graph(g):
-    """DI's network (di_network.load_network) with its edges' lines as the graph draws them, and the map from its edges
-    to the graph's: {edge: (graph edge, flipped)}. The graph numbers its nodes by their places and its edges by their
-    nodes (tools/track_graph.py; no two edges share a pair of nodes), so the map follows from the nodes alone."""
-    from shapely.geometry import LineString
-    import di_network
-    net = di_network.load_network()
+def edge_map(net, g):
+    """{network edge: (graph edge, flipped)}. The graph numbers its nodes by their places and its edges by their nodes
+    (tools/track_graph.py; no two edges share a pair of nodes), so the map follows from the nodes alone. A KeyError: the
+    graph is of another network."""
     mm = lambda v: int(round(v * 1000))  # noqa: E731
     used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b")})
     num = {n: i for i, n in enumerate(sorted(used, key=lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]), n)))}
     index = {(a, b): i for i, (a, b) in enumerate(zip(g["edges"]["a"], g["edges"]["b"]))}
-    to_graph = {}
+    out = {}
     for e, ed in net.edges.items():
         a, b = num[ed["a"]], num[ed["b"]]
-        i = index[(min(a, b), max(a, b))]
-        flip = a > b
+        out[e] = (index[(min(a, b), max(a, b))], a > b)
+    return out
+
+
+def network_on_graph(g):
+    """DI's network (di_network.load_network) with its edges' lines as the graph draws them, and the map from its edges
+    to the graph's (edge_map)."""
+    from shapely.geometry import LineString
+    import di_network
+    net = di_network.load_network()
+    to_graph = edge_map(net, g)
+    for e, (i, flip) in to_graph.items():
         pts = track_graph.edge_points(g, i)
-        ed["line"] = LineString(pts[::-1] if flip else pts)
-        to_graph[e] = (i, flip)
+        net.edges[e]["line"] = LineString(pts[::-1] if flip else pts)
     return net, to_graph
+
+
+def on_network(edges, net, g, to_graph):
+    """A route's edges as the graph numbers them ([[graph edge, dir, from, to], ...], metres along the graph's drawn edge
+    from its first node) as pieces over DI's network [(edge, dir, t0, t1)], t along the network's own line as
+    di_network.Match gives them: scaled by the two lines' lengths, as di_network.Drawn.piece scales the other way."""
+    from shapely.geometry import LineString
+    back = {i: (e, flip) for e, (i, flip) in to_graph.items()}
+    out = []
+    for i, d, a, b in edges:
+        e, flip = back[i]
+        L = net.edges[e]["line"].length
+        f = L / (LineString(track_graph.edge_points(g, i)).length or 1.0)
+        a, b = a * f, b * f
+        if flip:
+            d, a, b = -d, L - a, L - b
+        out.append((e, d, a, b))
+    return out
+
+
+def joined(routes, g, oneway, bound=2000.0):
+    """The routes of several shapes run one after another (a vehicle's run: line 9 continuing as line 10) as one list
+    of edges: each next one from where the graph's shortest way reaches its start from the last one's end (a turning
+    loop between them). None where the graph has no way within `bound` m."""
+    lengths = [edge_length(g, i) for i in range(len(g["edges"]["a"]))]
+    passes = passes_of(g)
+    out = [list(p) for p in routes[0]]
+    for nxt in routes[1:]:
+        e, d, _, t = out[-1]
+        f, fd, u, _ = nxt[0]
+        if f == e and fd == d and (u - t) * d >= -1.0:
+            out[-1][3] = nxt[0][3]
+            out += [list(p) for p in nxt[1:]]
+            continue
+        w = shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound)
+        if w is None:
+            return None
+        way = w[1]
+        out[-1][3] = way[0][3]
+        out += [list(p) for p in way[1:-1]]
+        out += [[f, fd, way[-1][2], nxt[0][3]]] + [list(p) for p in nxt[1:]]
+    return out
+
+
+def edge_length(g, i):
+    from shapely.geometry import LineString
+    return LineString(track_graph.edge_points(g, i)).length
 
 
 AT_NODE = 0.05  # m: a piece reaching this near its edge's end ends at the node

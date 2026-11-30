@@ -39,6 +39,48 @@ class Breaks(unittest.TestCase):
         self.assertEqual(R.breaks(LENGTHS, self.passes, [[0, 1, 0.0, 99.97], [1, 1, 0.03, 50.0]]), [])
 
 
+class OnNetwork(unittest.TestCase):
+    """A route over the graph read back as pieces over DI's network (#715 step 2: a line's build takes its route so)."""
+
+    def graph(self):
+        from shapely.geometry import LineString
+        from types import SimpleNamespace
+        # two network edges: 7 runs west from (100, 0) to (0, 0) (the graph turns it round: its nodes by place), 8 from
+        # (100, 0) north; DI's lines 2 % longer than the graph's drawn ones
+        nodes = {"p": {"xy": (100.0, 0.0)}, "q": {"xy": (0.0, 0.0)}, "r": {"xy": (100.0, 50.0)}}
+        net = SimpleNamespace(nodes=nodes, edges={
+            7: {"a": "p", "b": "q", "line": LineString([(100, 0), (50, 0.5), (0, 0)])},
+            8: {"a": "p", "b": "r", "line": LineString([(100, 0), (100, 51)])}})
+        # the graph: nodes q 0, p 1, r 2; edge 0 = q-p (network 7 turned round), edge 1 = p-r (network 8)
+        g = {"edges": {"a": [0, 1], "b": [1, 2], "xy": [[0, 0, 100000, 0], [100000, 0, 0, 50000]]}, "passes": [0, 1, 1, 0]}
+        return net, g
+
+    def test_the_graph_numbers_the_network_edges_by_their_nodes(self):
+        net, g = self.graph()
+        self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+
+    def test_pieces_turned_and_scaled_to_the_network_lines(self):
+        net, g = self.graph()
+        # east along graph edge 0 from 20 to 100 m, then north along edge 1 to 25 m
+        got = R.on_network([[0, 1, 20.0, 100.0], [1, 1, 0.0, 25.0]], net, g, R.edge_map(net, g))
+        L7 = net.edges[7]["line"].length
+        f7 = L7 / 100.0
+        self.assertEqual([p[:2] for p in got], [(7, -1), (8, 1)])
+        self.assertAlmostEqual(got[0][2], L7 - 20.0 * f7, places=6)
+        self.assertAlmostEqual(got[0][3], 0.0, places=6)
+        self.assertAlmostEqual(got[1][3], 25.0 * 51 / 50, places=6)
+
+    def test_a_run_joins_its_routes_by_the_way_between(self):
+        net, g = self.graph()
+        # the first route ends 90 m along edge 0, the next starts 10 m along edge 1: the way between is edge 0's last 10 m
+        got = R.joined([[[0, 1, 0.0, 90.0]], [[1, 1, 10.0, 50.0]]], g, [0, 0])
+        self.assertEqual(got, [[0, 1, 0.0, 100.0], [1, 1, 0.0, 50.0]])
+        # on the same edge onward: one piece
+        self.assertEqual(R.joined([[[0, 1, 0.0, 40.0]], [[0, 1, 40.5, 90.0]]], g, [0, 0]), [[0, 1, 0.0, 90.0]])
+        # against the way trams run on edge 1: no way
+        self.assertIsNone(R.joined([[[0, 1, 0.0, 90.0]], [[1, 1, 10.0, 50.0]]], g, [0, -1]))
+
+
 class Repair(unittest.TestCase):
     """A break mended by the graph's shortest way between points outside the junction (the maintainer's rule, #715)."""
 
