@@ -185,6 +185,10 @@ network is there without being downloaded whole.
 **A fact holds wherever its place is, on whichever line reaches it.** The line it was asked on may be recorded,
 never used to drop it. The 47 facts dropped on other lines today are re-keyed by their places; `groundPlaces`
 names the tile to build, not a line. A fact over a source keeps recording what the source said (DATA.md).
+Done (#715 step 3): `trackStyles` (12) and `grassReview` (8) hold on every line passing their place (#941);
+`trackHeights.reviewAnswers` (27) on every line passing their decision's place, its structure's OSM way, its survey
+records or the stops at its ends, with `lines` recording where each was asked (the evidence the same on the five lines
+today; 7 answer places no height held for review now, and wait for their decisions to come back).
 
 ## 5. The other modes fit the same model; building them stays in their milestones
 
