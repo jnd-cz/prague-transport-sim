@@ -38,6 +38,10 @@ import threading
 import time
 
 FORMAT = 1
+# (whose listings of a folder are no input of a step: the import system's and importlib.metadata's of sys.path; a
+# record made since says so, "listed": LISTED, and one from before does not hold its tool's folder against a new file, #947)
+LISTERS = (["_frozen_importlib_external"], ["importlib", "_bootstrap_external"], ["importlib", "metadata"], ["importlib_metadata"])
+LISTED = 2
 KEEP = 4  # records kept per step: a branch switched back finds its own, and so do the checkouts that share a cache
 DIR_ENV = "TRAMSTEP_CACHE"  # the cache's folder where it is not the checkout's own: Cache sets it, the tracers read it
 # (the threads of numpy's BLAS: its sums are split by them, so results differ in the last bits with their number)
@@ -395,8 +399,9 @@ class _Tracer:
         elif event in ("os.remove", "os.rmdir"):
             self.seen(a[0], "remove")
         elif event in ("os.listdir", "os.scandir"):
-            # (not the import system's own listings of sys.path: a new tool beside them changes no step)
-            if sys._getframe(1).f_globals.get("__name__") not in ("_frozen_importlib_external", "importlib._bootstrap_external"):
+            # (not the import system's own listings of sys.path, nor a distribution looked up there, as numpy.testing
+            # does on import, #947: a new tool beside them changes no step; a package's version is in the record)
+            if (sys._getframe(1).f_globals.get("__name__") or "").split(".")[:2] not in LISTERS:
                 self.seen(a[0] if a[0] is not None else ".", "list")
 
     def install(self):
@@ -549,7 +554,7 @@ def trace(root, record, tool, args):
                 and s["keys"] and s["opens"] and s["opens"] == s["parses"]:
             secs[r] = s["keys"]
             inputs[r] = sections_key(s["keys"])
-    rec = {"format": FORMAT, "tool": tools, "args": args, "python": sys.version.split()[0],
+    rec = {"format": FORMAT, "listed": LISTED, "tool": tools, "args": args, "python": sys.version.split()[0],
            "env": env, "packages": versions(sorted(pkgs)), "modules": modules,
            "inputs": inputs, **({"sections": secs} if secs else {}),
            "listings": {r: (None if names is None else
@@ -681,6 +686,8 @@ class Cache:
             if cur != h and not (r in out and cur == out[r]):
                 return f"{r} {'not there' if cur is None else 'there' if h is None else 'changed'}"
         for r, h in rec["listings"].items():
+            if rec.get("listed", 1) < 2 and r == str(rec.get("tool")).rsplit("/", 1)[0]:
+                continue  # (a record from before #947: its tool's folder listed by a distribution's lookup, no input)
             drop = [o.rsplit("/", 1)[-1] for o in out if o.rsplit("/", 1)[0] == r]
             if listing(self.root, r, drop) != h:
                 return f"the files in {r}/"
