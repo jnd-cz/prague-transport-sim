@@ -213,7 +213,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | step | writes | what |
 |---|---|---|
 | `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
-| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speed every 5 m from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
+| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them, the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
@@ -286,6 +286,13 @@ written file alone, in seconds: the quay's section slopes for 10 m of its 30 (2.
 stray 0.39 m from their chord (0.15 allowed) on the data of 2026-11-19. To see a place as the game draws it from
 where a panorama stands, `tools/shot.py --view review --at X,Y --yaw H --pitch P --dist D` with the target `D` m
 ahead of the camera along `H`; a compass heading is 7.8° more in the local frame.
+
+**A place from above, for a question about its tracks** (#715, #940): `python -P -E tools/place_picture.py --stop
+"Sídliště Řepy" --lines 9,10` draws IPR's orthophoto with the city graph's edges numbered, arrows the way trams run, the
+lines' route edges coloured, and every platform labelled with what uses it; `--osm` adds OSM's tram ways and the nodes
+they share, `--at=X,Y --half M` another place. The picture goes to `reports/places/` (scratch). What a terminus's trips
+do, `python -P -E -X utf8 tools/trip_ends.py 9,17` (each line's first and last stops with their platforms and depot
+markers) and `--stop NAME` (its trips by hour, with their service days and dates).
 
 ## Deploy
 
