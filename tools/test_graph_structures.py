@@ -39,8 +39,9 @@ class Structures(unittest.TestCase):
 
     def test_bridge_and_tunnel_runs_along_each_edge_from_its_first_node(self):
         self.assertEqual(self.out["bridges"][0], [[40.0, 100.0]])
-        # (edge 1 runs from x = 200: the bridge from 130 to 100; at x = 130, where it meets the tunnel, the sample is one's)
-        self.assertEqual(self.out["bridges"][1], [[71.0, 100.0]])
+        # (edge 1 runs from x = 200: the bridge from 130 to 100; at x = 130, where it meets the tunnel, the sample is one's,
+        # and both runs end at the node there, 70 m along the edge: #715, the line's spans end at the nodes)
+        self.assertEqual(self.out["bridges"][1], [[70.0, 100.0]])
         self.assertEqual(self.out["tunnels"][0], [])
         self.assertEqual(self.out["tunnels"][1], [[30.0, 70.0]])
 
@@ -56,6 +57,10 @@ class Structures(unittest.TestCase):
     def test_short_runs_left_out(self):
         short = G.build(GRAPH, [way(6, [(10, 0), (15, 0)], bridge="yes")], [], xy)
         self.assertEqual(short["bridges"][0], [])
+        # (but not one reaching its edge's end, where the bridge may go on along the next edge: a line joins them and
+        # drops a short one whole, #715)
+        end = G.build(GRAPH, [way(6, [(96, 0), (100, 0)], bridge="yes")], [], xy)
+        self.assertEqual(end["bridges"][0], [[96.0, 100.0]])
 
 
 if __name__ == "__main__":

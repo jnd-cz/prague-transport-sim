@@ -37,6 +37,10 @@ class Lists(unittest.TestCase):
         by_edge = {0: [[90.0, 100.0]], 1: [[70.0, 80.0]]}
         self.assertEqual(E.intervals(PIECES, by_edge), [[90.0, 110.2]])
         self.assertEqual(E.intervals(PIECES, {0: [[10.0, 12.0]], 1: []}, min_len=3.0), [])
+        # (a piece against its edge: the edge's stretches come in falling s, each its own; line 17's Modřany bridges)
+        back = [[5, -1, 100.0, 0.0, 0.0, 100.0]]
+        self.assertEqual(E.intervals(back, {5: [[10.0, 20.0], [40.0, 50.0], [70.0, 80.0]]}),
+                         [[20.0, 30.0], [50.0, 60.0], [80.0, 90.0]])
 
 
 if __name__ == "__main__":

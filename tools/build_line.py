@@ -935,6 +935,17 @@ def main():
         graph_route = {"graph": g_city["build"],
                        "path": graph_routes.to_graph_pieces(route_m.pieces, route_ends, net, g_city, to_g),
                        "pathBack": graph_routes.to_graph_pieces(back_m.pieces, back_ends, net, g_city, to_g) if back_m else []}
+        # (the bridges and tunnels read along the route from the city graph's structures, which end at OSM's nodes:
+        # the same as the OSM route's own within 0.1 m on four lines; on line 17 up to 1.0 m nearer the nodes, where the
+        # route's node positions scaled to the fitted path drifted 0.06 m a km, tools/bench/edge_lists.py)
+        city_st = os.path.join(ROOT, "data", "city.structures.json")
+        if os.path.exists(city_st):
+            import edge_lists
+            st = json.load(open(city_st, encoding="utf-8"))
+            if st["graph"] == g_city["build"]:
+                bridges = edge_lists.intervals(graph_route["path"], st["bridges"], 8)
+                tunnels = edge_lists.intervals(graph_route["path"], st["tunnels"], 3)
+                print(f"route bridges from the city graph: {bridges}  tunnels: {tunnels}")
     print(f"opposite route: {len(path_back)} nodes")
 
     # ---------------- crossings and signals

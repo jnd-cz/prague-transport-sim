@@ -69,15 +69,27 @@ def curvature(pieces, curv_by_edge, n):
             out.append(0)
             continue
         vals = curv_by_edge[hit[0]]
-        out.append(vals[min(len(vals) - 1, max(0, int(round(hit[1]))))] if vals else 0)
+        if not vals:
+            out.append(0)
+            continue
+        # (between the edge's metres, interpolated: at a curve's entry the radius changes up to a tenth a metre, and the
+        # nearest metre's value was 2-7 % off the line's there)
+        t = min(max(hit[1], 0.0), len(vals) - 1.0)
+        i = min(int(t), len(vals) - 2) if len(vals) > 1 else 0
+        w = t - i if len(vals) > 1 else 0.0
+        out.append(round(vals[i] * (1 - w) + vals[min(i + 1, len(vals) - 1)] * w))
     return out
+
+
+JOIN = 2.5  # m: two stretches this near are one (the graph reads its structures every metre, and where two OSM ways of
+           # one tunnel meet at a node a sample or two reads neither: line 17's tunnel at s 9,646 came in two, 2 m apart)
 
 
 def intervals(pieces, by_edge, min_len=0.0):
     """[[s0, s1], ...] where the route runs an edge's stretch [[from, to], ...] (metres from its first node), joined
-    where they meet (within 1 m), those longer than min_len."""
-    out = []
-    for e, d, t0, t1, s0, s1 in sorted(pieces, key=lambda p: p[4]):
+    where they meet (within JOIN m), those longer than min_len."""
+    spans = []
+    for e, d, t0, t1, s0, s1 in pieces:
         lo, hi = min(t0, t1), max(t0, t1)
         for f, to in ((x[0], x[1]) for x in by_edge[e]):
             a, b = max(f, lo), min(to, hi)
@@ -85,9 +97,11 @@ def intervals(pieces, by_edge, min_len=0.0):
                 continue
             # (the stretch's ends as route positions, in the piece's direction)
             ua, ub = (a - t0) / ((t1 - t0) or 1e-9), (b - t0) / ((t1 - t0) or 1e-9)
-            sa, sb = sorted((s0 + (s1 - s0) * ua, s0 + (s1 - s0) * ub))
-            if out and sa - out[-1][1] <= 1.0:
-                out[-1][1] = max(out[-1][1], sb)
-            else:
-                out.append([sa, sb])
+            spans.append(sorted((s0 + (s1 - s0) * ua, s0 + (s1 - s0) * ub)))
+    out = []
+    for sa, sb in sorted(spans):   # (a piece against its edge gives its stretches in falling s: joined in order)
+        if out and sa - out[-1][1] <= JOIN:
+            out[-1][1] = max(out[-1][1], sb)
+        else:
+            out.append([sa, sb])
     return [[round(a, 1), round(b, 1)] for a, b in out if b - a > min_len]
