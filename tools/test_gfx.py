@@ -25,6 +25,7 @@ from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 from shot import site  # noqa: E402
 from test_perf import BLACK  # noqa: E402
 
@@ -116,7 +117,7 @@ def pages(context, url, line, fails):
     if s["snowless"] != s["weathered"]:
         fails.append(f"dry again: the snow's code in {s['weathered'] - s['snowless']} of {s['weathered']} weathered materials")
     # the render scale: at once, and kept
-    page.select_option("#optScale", "0.5")
+    menu_ui.select(page, "#optScale", "0.5")
     s = page.evaluate(STATE)
     if s["buffer"] != [640, 360] or s["scale"] != 0.5:
         fails.append(f"the menu's scale 50 %: {s}")
@@ -135,9 +136,9 @@ def pages(context, url, line, fails):
         fails.append(f"?gfx=pr1 with the menu's scale at 50 %: {s}")
     # the antialiasing: the page loads again without it
     menu(page, at)
-    page.select_option("#optScale", "auto")
+    menu_ui.select(page, "#optScale", "auto")
     with page.expect_navigation(timeout=180000):
-        page.uncheck("#optAA")
+        menu_ui.uncheck(page, "#optAA")
     page.wait_for_function("!document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world",
                            timeout=180000)
     s = page.evaluate(STATE)
@@ -147,7 +148,7 @@ def pages(context, url, line, fails):
     # no shorter for it, so the step is taken back and the scale stays
     page.evaluate(BLACK)  # (under SLOW's wait, so that it reads back right after the page's frame)
     page.evaluate(SLOW)
-    page.check("#optAuto")
+    menu_ui.check(page, "#optAuto")
     page.click("#btnStart")
     try:
         page.wait_for_function("window.renderer.getContext().drawingBufferWidth === 960", timeout=60000)

@@ -240,6 +240,25 @@ tmavé sklo je hra.
 
 ### Volby v menu
 
+Menu se otevře na kartě **Jízda** (linka, zastávka, odkud začít, a spoj); Zahájit směnu a Nápověda zůstávají dole
+a jazyk nahoře, ať je otevřená kterákoli karta. Ostatní karty drží nastavení, uložená v tomto zařízení:
+
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
+  teplota.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu a Referenční test.
+- **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
+- **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
+- **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
+  dotyková tlačítka.
+- **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí
+  nastavení (jazyk a linka zůstanou).
+- **O hře:** verze, autoři a licence, co je nového, zdrojový kód.
+
+Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvuk a data platí hned, volby samotné směny
+(linka, tramvaj, počasí…) jsou zašedlé do další směny a Zpět do směny (nebo Esc) do ní vrátí.
+
+Podrobně:
+
 - Automatické výhybky (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů); přehled výkonu
   (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
   úseku, [Testování](#testování)).
@@ -264,12 +283,13 @@ tmavé sklo je hra.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Nahrávky se
   načítají u předchozí zastávky. Hlášení je slyšet i v kabině.
-- Vozidla…: balíčky od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
+- Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
   složky nebo z adresy, i celý komplet v jednom archivu. Hra každý před nabídnutím zkontroluje (soubory, licenci,
   rozměry modelu a jeho náročnost); odmítnutý ukáže s důvody. Instalované zůstávají jen v tomto prohlížeči a jdou
   vypnout nebo odebrat; nová tramvaj se objeví v menu Model tramvaje. Dole je seznam přihlášených balíčků a
   formulář, kterým autor svůj balíček (soubor .zip nebo jeho adresu) pošle projektu k posouzení; hra ho napřed
-  zkontroluje a pošle jen takový, který projde.
+  zkontroluje a pošle jen takový, který projde. Formulář začíná tím, jak začít: odkazy na průvodce pro
+  přispěvatele, pravidla pro přispěvatele a AI agenty (AGENTS.md) a pravidla balíčků.
 
 ### Na telefonu nebo tabletu
 
@@ -332,7 +352,7 @@ autopilotu.
 
 ## Jazyk
 
-Rozhraní i tato nápověda jsou česky nebo anglicky (Nastavení → Jazyk v menu; prohlížeč si volbu pamatuje).
+Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; prohlížeč si volbu pamatuje).
 
 ## Testování
 

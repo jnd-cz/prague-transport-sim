@@ -39,6 +39,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feedback  # noqa: E402
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 import serve  # noqa: E402
 
 
@@ -142,7 +143,7 @@ def switch(page, url, lines, times, address=False):
                 if address:
                     page.goto(f"{base}?line={ln}", timeout=180000)  # (as pasted into the address bar)
                 else:
-                    page.select_option("#selLine", ln)  # (a navigation: the page loads the other line's world)
+                    menu_ui.select(page, "#selLine", ln)  # (a navigation: the page loads the other line's world)
                 page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
                 page.wait_for_timeout(3000)
                 w.step(f"round {r + 1}: line {ln} loaded")
@@ -187,7 +188,7 @@ def canvas(page):
 
 def perf_test(page, timeout):
     page.evaluate("delete window.perfTestResult")  # (the last run's)
-    page.click("#btnPerfTest")
+    menu_ui.click(page, "#btnPerfTest")
     page.wait_for_function("window.perfTestResult", timeout=timeout)
     return page.evaluate("window.perfTestResult")
 
@@ -303,7 +304,7 @@ def main():
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
             page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
-            page.click("#btnPerfRef")
+            menu_ui.click(page, "#btnPerfRef")
             page.wait_for_function("window.perfTestResult", timeout=240000)
             ref = page.evaluate("window.perfTestResult")
             ref_title = page.text_content("#resultsCard h1")
