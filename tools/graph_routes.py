@@ -14,6 +14,12 @@ A route: `route` (the line's number), `route_id`, `direction`, `shape`, `trips` 
 [[edge, dir, from, to], ...] in order (`dir` 1 from the edge's first node to its second, -1 back; `from`, `to` in metres
 along the edge from its first node), `off` [[x, y, metres], ...] (where it left the network, and how far it ran off),
 `length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
+`turn` [start, end] (a covered route): how a tram turns there between this route and another meeting it at that stop's
+name (`ends`; the maintainer, #937, #940): "loop", going on never reversing (round the nearest loop back, `turnM` the
+metres); "depot", a pull-in (pull-out) run on into (out of) a depot near it, which turns the tram (`turnM` the metres); "triangle",
+backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
+reversing); "single", a single track's end left driving the other way (Libuš, Pankrác: a bidirectional tram only); null
+where no route meets it there.
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
 "no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
 has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
@@ -43,9 +49,16 @@ GAP = 50.0  # m: a route off the network for a piece this long has no track ther
            # pieces of 4-20 m at 100 places, where a shape runs 4-7 m beside the tracks along the street or to a stop's pole
 
 
+PULL_IN, PULL_OUT = "8", "7"   # PID's `trip_operation_type` in stop_times.txt: 8 zátah, the stops after a trip leaves its
+                               # regular route for the depot (the apps' "zatahující spoj", *7); 7 výjezd, the stops before it
+                               # joins it from the depot; 1 regular; 9 and 10 runs off the route or to another line
+                               # (pid.cz/o-systemu/opendata, the maintainer on #940)
+
+
 def gtfs():
-    """The tram routes' shapes: {shape_id: {route_id, route, direction, trips, stops (the most common pattern)}},
-    every shape's points, every stop's place (lat, lon)."""
+    """The tram routes' shapes: {shape_id: {route_id, route, direction, trips, stops (the most common pattern),
+    pullIn, pullOut (the share of its trips ending in a pull-in to a depot, starting in a pull-out from one)}}, every
+    shape's points, every stop's place (lat, lon)."""
     z = zipfile.ZipFile(GTFS)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))  # noqa: E731
     routes = {r["route_id"]: r for r in rd("routes.txt") if r["route_type"] == "0"}
@@ -53,16 +66,19 @@ def gtfs():
     pattern = defaultdict(list)
     for r in rd("stop_times.txt"):
         if r["trip_id"] in trips:
-            pattern[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"]))
+            pattern[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"], r.get("trip_operation_type", "")))
     by_shape = defaultdict(list)
     for tid, t in trips.items():
         by_shape[t["shape_id"]].append(tid)
     out = {}
     for sid, tids in by_shape.items():
         t0 = trips[tids[0]]
-        pats = Counter(tuple(s for _, s in sorted(pattern[t])) for t in tids)
+        rows = [sorted(pattern[t]) for t in tids]
+        pats = Counter(tuple(s for _, s, _ in r) for r in rows)
         out[sid] = {"route_id": t0["route_id"], "route": routes[t0["route_id"]]["route_short_name"],
-                    "direction": int(t0["direction_id"] or 0), "trips": len(tids), "stops": list(pats.most_common(1)[0][0])}
+                    "direction": int(t0["direction_id"] or 0), "trips": len(tids), "stops": list(pats.most_common(1)[0][0]),
+                    "pullIn": round(sum(r[-1][2] == PULL_IN for r in rows) / len(rows), 2),
+                    "pullOut": round(sum(r[0][2] == PULL_OUT for r in rows) / len(rows), 2)}
     pts = defaultdict(list)
     for r in rd("shapes.txt"):
         if r["shape_id"] in out:
@@ -238,6 +254,396 @@ def repair(edges, shape, lines, lengths, passes, oneway):
     return edges, mended
 
 
+TURN_BOUND = 5000.0  # m: the way on from a route's end to the next route's start, round the nearest loop back: a
+                     # variant ending at a stop with no loop near it runs on to one (diverted to Plzeňka, the trams turn
+                     # at Smíchovské nádraží; Dvorce: the maintainer, #940)
+JOIN_WITHIN = 300.0  # m of the next route's start where the tram may join it: a loop's two tracks between the same
+                     # switches, the arriving shape matched onto the outer, the departing one onto the inner (Bílá Hora:
+                     # the tram joins it 42 m on, at the switch out)
+LEAVE_WITHIN = 50.0  # m before a route's end where the tram may take the other way at a switch: the arriving shape matched
+                     # onto the wrong leg of the last switch (Výstaviště: onto the westbound track into the Planetárium
+                     # stub, 3 m past the switch where the loop's track leaves; the maintainer, #940: a regular loop)
+FORWARD = 300.0      # m a tram runs on from a route's end before it may stop and back
+BACK = 250.0         # m it backs: out of a single track's end, or into a triangle's starting stop (Zvonařka)
+NEAR_LOOP = 1500.0   # m: a way round this short is the terminus's own loop; longer, a depot nearer than it turns the tram
+DEPOT_REACH = 2000.0  # m from a pull-in's end into a depot's tracks (from them to a pull-out's start), for `turnM`: the run
+                      # goes on into the depot, which has a loop or another way to turn of its own, and needs no terminus
+                      # outside (the maintainer, #940)
+REST_NEAR = 4.0      # m: a resting place's track (data/truth.json loopTracks) lies this near its point
+PAIR_NEAR = 500.0     # m between an end and a start of any line that meet where neither name nor line pairs them
+KINDS = ("loop", "depot", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
+
+
+def stop_names():
+    """{GTFS stop ID: its name}."""
+    with zipfile.ZipFile(GTFS) as z:
+        return {r["stop_id"]: r["stop_name"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), encoding="utf-8-sig"))}
+
+
+def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+    """The metres a tram runs, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
+    ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way (0), or over
+    the passes, from a's end or from a switch it passed within LEAVE_WITHIN m before it; None where it cannot."""
+    e, d, _, t = a[-1]
+    froms, back = [(e, d, t)], abs(t - a[-1][2])
+    for x, xd, x0, x1 in reversed(a[:-1]):   # (the ends of a's pieces before its last, the nearest first)
+        if back > LEAVE_WITHIN:
+            break
+        froms.append((x, xd, x1))
+        back += abs(x1 - x0)
+    acc, best = 0.0, None   # (the shortest of the ways onto b's pieces: the first one found ran 3.3 km round the streets
+    for f, fd, u, u1 in b:  # at Depo Hostivař, onto b's start, where one of 400 m joined it 91 m on)
+        if acc > JOIN_WITHIN:
+            break
+        if f == e and fd == d and (u - t) * d >= -1.0:
+            return max(0.0, (u - t) * d)
+        if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
+            return 0.0
+        for x, xd, tx in froms:
+            w = shortest_way(lengths, passes, oneway, x, xd, tx, f, fd, u, bound if best is None else min(bound, best))
+            if w is not None and (best is None or w[0] < best):
+                best = w[0]
+        acc += abs(u1 - u)
+    return best
+
+
+def backed(lengths, passes, oneway, a, b, facing):
+    """Whether a tram from route a's end, running on at most FORWARD m (the way trams run) and then backing at most BACK m
+    (a backing move against the way trams run too), comes to route b's start moving b's way (`facing` 1: it then drives on
+    with its back first, a single track's end, for a bidirectional tram only) or against it (-1: it backs into the starting
+    stop and drives off forward, a triangle)."""
+    e, d, _, t = a[-1]
+    f, fd, u, _ = b[0]
+    m = fd * facing
+    free = [0] * len(lengths)
+    stops = [(e, d, t)]   # (where it may stop to back: a's end, and each edge's far end it reaches)
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, 1 if d > 0 else 0)], set()
+    import heapq
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in seen or dist > FORWARD:
+            continue
+        seen.add((x, end))
+        stops.append((x, 1 if end == 1 else -1, lengths[x] if end == 1 else 0.0))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if not (oneway[y] and oneway[y] != yd):
+                heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    for x, xd, tx in stops:
+        if x == f and -xd == m and (u - tx) * m >= -1.0:
+            return True
+        if shortest_way(lengths, passes, free, x, -xd, tx, f, m, u, BACK) is not None:
+            return True
+    return False
+
+
+def turn_of(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+    """How a tram turns from route a's end onto route b: ("loop", metres), ("triangle", None), ("single", None) or None."""
+    m = way_on(lengths, passes, oneway, a, b, bound)
+    if m is not None:
+        return "loop", m
+    for kind, facing in (("triangle", -1), ("single", 1)):
+        if backed(lengths, passes, oneway, a, b, facing):
+            return kind, None
+    return None
+
+
+def depot_edges(g, yards, near=3.0, share=0.5):
+    """The graph's edges that are a depot's tracks: over `share` of their length within `near` m of `yards` (OSM's tram
+    ways with service=yard, city frame lines)."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    if not yards:
+        return set()
+    zone = unary_union([y.buffer(near) for y in yards])
+    out = set()
+    for i in range(len(g["edges"]["a"])):
+        line = LineString(track_graph.edge_points(g, i))
+        if line.length > 0 and line.intersection(zone).length >= share * line.length:
+            out.add(i)
+    return out
+
+
+def osm_yards():
+    """OSM's tram ways with service=yard (the depots' tracks), as city frame lines."""
+    from shapely.geometry import LineString
+    from geo import Frame
+    import osm_local
+    f, out = Frame(), []
+    for w in osm_local.ways(lambda t: t.get("railway") == "tram" and t.get("service") == "yard"):
+        x, y = f.xy([q["lat"] for q in w["geometry"]], [q["lon"] for q in w["geometry"]])
+        out.append(LineString(list(zip(map(float, x), map(float, y)))))
+    return out
+
+
+def to_depot(lengths, passes, oneway, depots, e, d, t, bound=DEPOT_REACH):
+    """The metres from t m along edge e running in direction d, never reversing, into a depot's track, or None."""
+    import heapq
+    if e in depots:
+        return 0.0
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, 1 if d > 0 else 0)], set()
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in seen or dist > bound:
+            continue
+        seen.add((x, end))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if oneway[y] and oneway[y] != yd:
+                continue
+            if y in depots:
+                return dist
+            heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    return None
+
+
+def from_depots(lengths, passes, oneway, depots, bound=DEPOT_REACH):
+    """{(edge, end): metres}: how far a tram runs out of the depots' tracks, never reversing, to enter each edge at that
+    end (its far end, where the next edge begins), within `bound`."""
+    import heapq
+    heap, best = [], {}
+    for x in depots:
+        for end in (0, 1):
+            heapq.heappush(heap, (0.0, x, end))
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in best or dist > bound:
+            continue
+        best[(x, end)] = dist
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if not (oneway[y] and oneway[y] != yd):
+                heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    return best
+
+
+def loop_tracks(truth=None):
+    """data/truth.json loopTracks: [{terminus, lines (set), points (city frame)}], where each line's trams rest in a
+    terminus loop of several tracks (the maintainer, #940)."""
+    from geo import Frame
+    path = truth or os.path.join(ROOT, "data", "truth.json")
+    facts = json.load(open(path, encoding="utf-8")).get("loopTracks", {}).get("places", [])
+    f = Frame()
+    return [{"terminus": x["terminus"], "lines": {str(v) for v in x["lines"]},
+             "points": [tuple(map(float, f.xy(la, lo))) for la, lo in x["at"]]} for x in facts]
+
+
+def rest_way(lengths, passes, oneway, lines, tree, a, b, points, bound=TURN_BOUND):
+    """The metres from route a's end to route b round a resting place: onto a track within REST_NEAR of one of `points`
+    the way trams run there, and on from it onto b (way_on); the shortest, or None."""
+    from shapely.geometry import Point
+    e, d, _, t = a[-1]
+    best = None
+    for q in points:
+        p = Point(q)
+        for c in tree.query(p.buffer(REST_NEAR)):
+            c = int(c)
+            if lines[c].distance(p) > REST_NEAR:
+                continue
+            u = lines[c].project(p)
+            for cd in ((oneway[c],) if oneway[c] else (1, -1)):
+                if c == e and cd == d and (u - t) * d >= -1.0:
+                    m1 = max(0.0, (u - t) * d)
+                else:
+                    w = shortest_way(lengths, passes, oneway, e, d, t, c, cd, u, bound)
+                    if w is None:
+                        continue
+                    m1 = w[0]
+                m2 = way_on(lengths, passes, oneway, [[c, cd, u, u]], b, bound)
+                if m2 is not None and (best is None or m1 + m2 < best):
+                    best = m1 + m2
+    return best
+
+
+def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), places=None, rests=(), lines=None):
+    """Each covered route's `turn` [start, end] (the module's docstring) and, for a loop, `turnM` [start, end]: the
+    metres round. Routes meet at a stop by its name (the arrival and departure platforms of a terminus have different
+    IDs); an end no route meets so meets the same line's routes the other way, and one still without a way any route
+    ending (starting) within PAIR_NEAR m of it (`places`: {stop ID: (x, y)}), after the depots; of the ways two routes
+    meet the best counts (KINDS, the shorter loop). The timetable's pull-ins and pull-outs turn in the depot (`depots`:
+    its tracks' edges); so does an end with no other way within DEPOT_REACH of one (Vinice: the first trips of the
+    morning start there unmarked, the run from the depot ending before the first stop)."""
+    ok = [r for r in routes if r["status"] == "covered" and r["edges"] and r["stops"]]
+    last = lambda r: names.get(r["stops"][-1][0])  # noqa: E731
+    first = lambda r: names.get(r["stops"][0][0])  # noqa: E731
+    for r in ok:
+        r["turn"], r["turnM"] = [None, None], [None, None]
+    rank = lambda k, m: (KINDS.index(k[0]) if k else 9, m if m is not None else 0)  # noqa: E731
+
+    def better(r, i, got):
+        if got and rank(got, got[1]) < rank((r["turn"][i],) if r["turn"][i] else None, r["turnM"][i]):
+            r["turn"][i], r["turnM"][i] = got[0], (round(got[1], 1) if got[1] is not None else None)
+    def meet(pairs):
+        for a, b in pairs:
+            got = turn_of(lengths, passes, oneway, a["edges"], b["edges"], bound)
+            better(a, 1, got)
+            better(b, 0, got)
+    meet((a, b) for a in ok for b in ok if a is not b and last(a) is not None and last(a) == first(b))
+    # (where no route meets an end at that stop's name, the same line's routes the other way: the trams go on round the
+    # nearest loop back, to a start of another name; line 17 arrives at Sídliště Modřany and leaves from Levského)
+    alone = lambda r, i: not any(o is not r and (last(o) == first(r) if i == 0 else first(o) == last(r)) for o in ok)  # noqa: E731
+    meet((a, b) for a in ok if alone(a, 1) for b in ok
+         if b is not a and b.get("route") == a.get("route") and b.get("direction") != a.get("direction"))
+    meet((a, b) for b in ok if alone(b, 0) for a in ok
+         if a is not b and a.get("route") == b.get("route") and a.get("direction") != b.get("direction"))
+    # (a pull-in ends in a depot and a pull-out starts in one, as the timetable marks them (PULL_IN, PULL_OUT): the depot
+    # turns the tram; `turnM` the metres into it (out of it) where its tracks are known, within DEPOT_REACH)
+    out = from_depots(lengths, passes, oneway, depots) if depots else {}
+    for r in ok:
+        for i in (0, 1):
+            marked = r.get("pullIn" if i == 1 else "pullOut", 0) >= 0.5
+            if not marked and (r["turn"][i] is not None or not depots):
+                continue
+            if marked:
+                r["turn"][i], r["turnM"][i] = "depot", None
+            if depots:
+                if i == 1:
+                    e, d, _, t = r["edges"][-1]
+                    m = to_depot(lengths, passes, oneway, depots, e, d, t)
+                else:
+                    f, fd, u, _ = r["edges"][0]
+                    if f in depots:
+                        m = 0.0
+                    else:   # (out of a depot's track to the node f is run from, then along f to the start)
+                        k = 0 if fd > 0 else 1
+                        m = min((out[p] for p in passes.get((f, k), ()) if p in out), default=None)
+                        m = None if m is None else m + (u if fd > 0 else lengths[f] - u)
+                if m is not None and m <= DEPOT_REACH:
+                    r["turn"][i], r["turnM"][i] = "depot", round(m, 1)
+    # (a line's trams rest in a loop of several tracks where data/truth.json loopTracks says: the way round between its
+    # arrival and its next departure there passes the resting track, longer than the shortest or not)
+    if rests and lines is not None:
+        import shapely
+        tree = shapely.STRtree(lines)
+        for f in rests:
+            arr = [a for a in ok if last(a) == f["terminus"] and str(a.get("route")) in f["lines"]]
+            dep = [b for b in ok if first(b) == f["terminus"] and str(b.get("route")) in f["lines"]]
+            got = {}
+            for a in arr:
+                for b in dep:
+                    m = rest_way(lengths, passes, oneway, lines, tree, a["edges"], b["edges"], f["points"], bound)
+                    if m is not None:
+                        for r, i in ((a, 1), (b, 0)):
+                            got[(id(r), i)] = (r, i, min(m, got.get((id(r), i), (r, i, m))[2]))
+            for r, i, m in got.values():
+                r["turn"][i], r["turnM"][i] = "loop", round(m, 1)
+    # (an end still without a way, and no depot near: any route ending (starting) near it, of any line: a block loop's two
+    # stops, Kobylisy and Březiněveská 300 m on)
+    if places:
+        near = lambda s, t: s in places and t in places and math.dist(places[s], places[t]) <= PAIR_NEAR  # noqa: E731
+        meet((a, b) for a in ok if a["turn"][1] is None for b in ok
+             if b is not a and near(a["stops"][-1][0], b["stops"][0][0]))
+        meet((a, b) for b in ok if b["turn"][0] is None for a in ok
+             if a is not b and near(a["stops"][-1][0], b["stops"][0][0]))
+    return ok
+
+
+STOP_TRACK = 3.5   # m: a platform's own track lies this near its GTFS position (Depo Hostivař's A, B and C: 2.1-2.4 m)
+RIGHT_REACH = 5.0  # m: a track with the platform on its right, in the way the tram runs, this far (a single-direction tram
+                   # has its doors on the right; Sídliště Řepy's C lies 1.6 m left of one track and 4.2 m right of its own,
+                   # the departure platforms side by side facing one way: the maintainer, #940)
+ANCHOR_JOIN = 300.0  # m along the route where a start (end) moved to its platform's track rejoins it
+
+
+def _heading(lines, piece, at_start):
+    """The unit heading of a route piece at its start (or end), along the way it runs."""
+    from shapely.geometry import Point  # noqa: F401
+    e, d, t0, t1 = piece
+    ln = lines[e]
+    t = t0 if at_start else t1
+    a, b = ln.interpolate(max(0.0, t - 1.0)), ln.interpolate(min(ln.length, t + 1.0))
+    vx, vy = (b.x - a.x) * d, (b.y - a.y) * d
+    n = math.hypot(vx, vy) or 1.0
+    return vx / n, vy / n
+
+
+def anchor_ends(edges, first, last, lines, lengths, passes, oneway, tree=None):
+    """The route's edges with its start (end) on the track nearest its first (last) stop's platform, where the matcher
+    put it on a parallel one: the maintainer, #940, by the platforms' letters, which say where each trip starts and ends
+    in a loop of several tracks (Depo Hostivař: line 19 ends at C on the inner ring and leaves from B on the middle one,
+    where the shape was matched onto the outer, A's). `first`, `last`: the platforms' points (city frame) or None. The
+    platform's track is the nearest running the route's way with the platform on its right within RIGHT_REACH, else the
+    nearest within STOP_TRACK; where it is not the route's own, the start moves there and the graph's shortest way from
+    there joins the route within ANCHOR_JOIN; an end so to the platform's track."""
+    from shapely.geometry import Point
+    import shapely
+    if not edges:
+        return edges
+    tree = tree or shapely.STRtree(lines)
+
+    def candidates(p, heading):
+        """[(0 on the right | 1 on the left, metres, edge, dir, at)] the platform's tracks, the best first."""
+        out = []
+        for c in tree.query(p.buffer(RIGHT_REACH)):
+            c = int(c)
+            dist = lines[c].distance(p)
+            if dist > RIGHT_REACH:
+                continue
+            u = lines[c].project(p)
+            a, b = lines[c].interpolate(max(0.0, u - 1.0)), lines[c].interpolate(min(lines[c].length, u + 1.0))
+            dot = (b.x - a.x) * heading[0] + (b.y - a.y) * heading[1]
+            d = 1 if dot > 0 else -1
+            if oneway[c] and oneway[c] != d:
+                continue
+            vx, vy = (b.x - a.x) * d, (b.y - a.y) * d
+            right = (p.x - a.x) * vy - (p.y - a.y) * vx > 0
+            if not right and dist > STOP_TRACK:
+                continue
+            out.append((0 if right else 1, dist, c, d, u))
+        return sorted(out)
+
+    def better_than_own(cs, e):
+        """The candidates ranked before the route's own track e (all of them where e is not one)."""
+        out = []
+        for x in cs:
+            if x[2] == e:
+                break
+            out.append(x)
+        return out
+    if first is not None:
+        p = Point(first)
+        cs = better_than_own(candidates(p, _heading(lines, edges[0], True)), edges[0][0])
+        if cs:
+            best = None
+            for _, _, c, d, u in cs:
+                acc = 0.0
+                for k, (f, fd, t0, t1) in enumerate(edges):
+                    if acc > ANCHOR_JOIN:
+                        break
+                    w = shortest_way(lengths, passes, oneway, c, d, u, f, fd, t0, ANCHOR_JOIN)
+                    if w and (best is None or w[0] + acc < best[0]):
+                        best = (w[0] + acc, k, [list(q) for q in w[1]])
+                    acc += abs(t1 - t0)
+                if best:
+                    break   # (the platform's nearest track that joins)
+            if best:   # (the way's last piece runs on the route's piece k up to where k starts: one piece)
+                _, k, way = best
+                edges = [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in way[:-1]] + \
+                        [[edges[k][0], edges[k][1], round(way[-1][2], 2), edges[k][3]]] + [list(q) for q in edges[k + 1:]]
+    if last is not None:
+        p = Point(last)
+        cs = better_than_own(candidates(p, _heading(lines, edges[-1], False)), edges[-1][0])
+        if cs:
+            best = None
+            for _, _, c, d, u in cs:
+                acc = 0.0
+                for k in range(len(edges) - 1, -1, -1):
+                    f, fd, t0, t1 = edges[k]
+                    if acc > ANCHOR_JOIN:
+                        break
+                    w = shortest_way(lengths, passes, oneway, f, fd, t1, c, d, u, ANCHOR_JOIN)
+                    if w and (best is None or w[0] + acc < best[0]):
+                        best = (w[0] + acc, k, [list(q) for q in w[1]])
+                    acc += abs(t1 - t0)
+                if best:
+                    break
+            if best:   # (the way's first piece runs on from where the route's piece k ends: one piece)
+                _, k, way = best
+                edges = [list(q) for q in edges[:k]] + [[edges[k][0], edges[k][1], edges[k][2], round(way[0][3], 2)]] + \
+                        [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in way[1:]]
+    return edges
+
+
 def passes_of(g):
     out = defaultdict(set)
     p = g["passes"]
@@ -314,6 +720,8 @@ def main():
     passes = passes_of(g)
     glines = [LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
     lengths = [x.length for x in glines]
+    import shapely
+    tree = shapely.STRtree(glines)
     mended_total = 0
     order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
     if args.limit:
@@ -327,6 +735,11 @@ def main():
         t1 = time.time()
         edges, off, line, length = route_of(net, to_graph, xy, matcher)
         edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
+        ends_at = [F.xy(*stops[sh["stops"][k]]) if sh["stops"] and sh["stops"][k] in stops else None for k in (0, -1)]
+        moved = anchor_ends(edges, *[(float(q[0]), float(q[1])) if q is not None else None for q in ends_at], glines, lengths,
+                            passes, sp["dir"], tree)
+        if moved != edges:
+            edges, mended = moved, mended + 1
         if mended:
             line = [p for piece in edges for p in _piece_points(glines, piece)]
             length = LineString(line).length
@@ -346,11 +759,20 @@ def main():
         if cut:
             q = LineString(track_graph.edge_points(g, cut[0][1])).interpolate(edges[cut[0][0]][3])
         out.append({"route": sh["route"], "route_id": sh["route_id"], "direction": sh["direction"], "shape": sid, "trips": sh["trips"],
+                    "pullIn": sh["pullIn"], "pullOut": sh["pullOut"],
                     "edges": edges, "off": off, "length": round(length, 1), "stops": st,
                     "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
               f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+    names = stop_names()
+    xs = {k: F.xy(*v) for k, v in stops.items()}
+    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()),
+         places={k: (float(x), float(y)) for k, (x, y) in xs.items()}, rests=loop_tracks(), lines=glines)
+    for kind in KINDS[1:] + (None,):
+        at = sorted({names.get(s, s) for r in out if r.get("turn") for k, s in ((0, r["stops"][0][0]), (1, r["stops"][-1][0]))
+                     if r["turn"][k] == kind})
+        print(f"route ends turning by {kind or 'no way'}: {len(at)} stops{': ' + ', '.join(at[:30]) if kind else ''}")
     res = {"format": 1, "graph": g["build"], "routes": out}
     res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
     res["attribution"] = sources.attribution(res["provenance"])
