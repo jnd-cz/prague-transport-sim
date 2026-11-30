@@ -63,5 +63,36 @@ class Cant(unittest.TestCase):
         self.assertEqual(len(curv["path"]), len(curv["pathBack"]))
 
 
+
+class GraphCurvature(unittest.TestCase):
+    """The curvature of the city's track graph (data/city.curvature.json, #715): every metre of every edge, reading on
+    near a node into the edge it passes into most nearly straight."""
+
+    def graph(self, arc_r):
+        # edge 0: 100 m straight along x to the node at (100, 0); edge 1: a 90° arc of radius arc_r on from there;
+        # edge 2: a straight leg from the same node at 45° (the switch's other way, less straight on than the arc's start)
+        arc = [(100 + arc_r * math.sin(a), arc_r - arc_r * math.cos(a)) for a in [math.pi / 2 * k / 60 for k in range(61)]]
+        leg = [(100 + k * math.cos(math.pi / 4), k * math.sin(math.pi / 4)) for k in range(0, 41, 2)]
+        flat = lambda pts: [round(pts[0][0] * 1000), round(pts[0][1] * 1000)] + [v for a, b in zip(pts, pts[1:]) for v in (  # noqa: E731
+            round(b[0] * 1000) - round(a[0] * 1000), round(b[1] * 1000) - round(a[1] * 1000))]
+        straight = [(float(x), 0.0) for x in range(0, 101, 10)]
+        return {"edges": {"a": [0, 1, 1], "b": [1, 2, 3], "xy": [flat(straight), flat(arc), flat(leg)]},
+                "passes": [0, 1, 1, 0, 0, 1, 2, 0]}
+
+    def test_every_metre_from_the_first_node(self):
+        c = C.graph_curvature(self.graph(100.0))
+        self.assertEqual(len(c[0]), 101)
+        self.assertEqual(c[0][50], 0)  # (straight, 50 m from the node)
+        mid = len(c[1]) // 2
+        self.assertAlmostEqual(C.K / c[1][mid], 100.0, delta=1.0)  # (the arc's own radius)
+
+    def test_near_a_node_the_heading_reads_on_into_the_straightest_pass(self):
+        c = C.graph_curvature(self.graph(100.0))
+        # (2 m before the node the 16 m reading reaches 6 m into the arc, the straighter way on, not into the 45° leg)
+        r = C.K / c[0][98]
+        self.assertGreater(r, 200.0)
+        self.assertLess(r, 2000.0)
+
+
 if __name__ == "__main__":
     unittest.main()

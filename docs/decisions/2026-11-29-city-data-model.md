@@ -216,11 +216,13 @@ written out, the 266 lines naming a per-line file).
 
 The order, each a PR with its checks:
 
-1. **The graph with its attributes, built once;** `lineN.json`'s lists at `s` derived from it, the same numbers
-   (`datadiff`). The graph's size is measured then; the five lines' lists at `s` are 4.7 MB today (18 % of their
-   25.7 MB of `lineN.json`).
-2. **Route files from the feed;** `lineN.json`'s route, stops and timetable derived from them; the page computes
-   `s` from the route. #32 and #34 build on it.
+1. **The graph with its attributes, built once,** each attribute proven against the lines' lists at `s` by a bench
+   (the edges read where each line lies). The graph's size is measured then; the five lines' lists at `s` are 4.7 MB
+   today (18 % of their 25.7 MB of `lineN.json`).
+2. **Route files from the feed;** `lineN.json`'s route, stops and timetable derived from them, and its lists at `s`
+   from the edges, the same numbers (`datadiff`); the page computes `s` from the route. #32 and #34 build on it.
+   (The lines take their lists from the edges here, when a line is a list of edges, not in step 1 through each
+   line's own path, which this would redo: the maintainer, PR #930, 2026-11-29.)
 3. **Facts by place** (§4).
 4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31).
 5. **The per-line files removed.**
