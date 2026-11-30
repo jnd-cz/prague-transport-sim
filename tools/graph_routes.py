@@ -269,6 +269,7 @@ NEAR_LOOP = 1500.0   # m: a way round this short is the terminus's own loop; lon
 DEPOT_REACH = 2000.0  # m from a pull-in's end into a depot's tracks (from them to a pull-out's start), for `turnM`: the run
                       # goes on into the depot, which has a loop or another way to turn of its own, and needs no terminus
                       # outside (the maintainer, #940)
+PAIR_NEAR = 500.0     # m between an end and a start of any line that meet where neither name nor line pairs them
 KINDS = ("loop", "depot", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
 
 
@@ -289,8 +290,8 @@ def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
             break
         froms.append((x, xd, x1))
         back += abs(x1 - x0)
-    acc = 0.0
-    for f, fd, u, u1 in b:
+    acc, best = 0.0, None   # (the shortest of the ways onto b's pieces: the first one found ran 3.3 km round the streets
+    for f, fd, u, u1 in b:  # at Depo Hostivař, onto b's start, where one of 400 m joined it 91 m on)
         if acc > JOIN_WITHIN:
             break
         if f == e and fd == d and (u - t) * d >= -1.0:
@@ -298,11 +299,11 @@ def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
         if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
             return 0.0
         for x, xd, tx in froms:
-            w = shortest_way(lengths, passes, oneway, x, xd, tx, f, fd, u, bound)
-            if w is not None:
-                return w[0]
+            w = shortest_way(lengths, passes, oneway, x, xd, tx, f, fd, u, bound if best is None else min(bound, best))
+            if w is not None and (best is None or w[0] < best):
+                best = w[0]
         acc += abs(u1 - u)
-    return None
+    return best
 
 
 def backed(lengths, passes, oneway, a, b, facing):
@@ -415,11 +416,14 @@ def from_depots(lengths, passes, oneway, depots, bound=DEPOT_REACH):
     return best
 
 
-def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
+def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), places=None):
     """Each covered route's `turn` [start, end] (the module's docstring) and, for a loop, `turnM` [start, end]: the
     metres round. Routes meet at a stop by its name (the arrival and departure platforms of a terminus have different
-    IDs), and an end no route meets so meets the same line's routes the other way; of the ways two routes meet the best
-    counts (KINDS, the shorter loop)."""
+    IDs); an end no route meets so meets the same line's routes the other way, and one still without a way any route
+    ending (starting) within PAIR_NEAR m of it (`places`: {stop ID: (x, y)}), after the depots; of the ways two routes
+    meet the best counts (KINDS, the shorter loop). The timetable's pull-ins and pull-outs turn in the depot (`depots`:
+    its tracks' edges); so does an end with no other way within DEPOT_REACH of one (Vinice: the first trips of the
+    morning start there unmarked, the run from the depot ending before the first stop)."""
     ok = [r for r in routes if r["status"] == "covered" and r["edges"] and r["stops"]]
     last = lambda r: names.get(r["stops"][-1][0])  # noqa: E731
     first = lambda r: names.get(r["stops"][0][0])  # noqa: E731
@@ -448,9 +452,11 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
     out = from_depots(lengths, passes, oneway, depots) if depots else {}
     for r in ok:
         for i in (0, 1):
-            if r.get("pullIn" if i == 1 else "pullOut", 0) < 0.5:
+            marked = r.get("pullIn" if i == 1 else "pullOut", 0) >= 0.5
+            if not marked and (r["turn"][i] is not None or not depots):
                 continue
-            r["turn"][i], r["turnM"][i] = "depot", None
+            if marked:
+                r["turn"][i], r["turnM"][i] = "depot", None
             if depots:
                 if i == 1:
                     e, d, _, t = r["edges"][-1]
@@ -464,7 +470,15 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
                         m = min((out[p] for p in passes.get((f, k), ()) if p in out), default=None)
                         m = None if m is None else m + (u if fd > 0 else lengths[f] - u)
                 if m is not None and m <= DEPOT_REACH:
-                    r["turnM"][i] = round(m, 1)
+                    r["turn"][i], r["turnM"][i] = "depot", round(m, 1)
+    # (an end still without a way, and no depot near: any route ending (starting) near it, of any line: a block loop's two
+    # stops, Kobylisy and Březiněveská 300 m on)
+    if places:
+        near = lambda s, t: s in places and t in places and math.dist(places[s], places[t]) <= PAIR_NEAR  # noqa: E731
+        meet((a, b) for a in ok if a["turn"][1] is None for b in ok
+             if b is not a and near(a["stops"][-1][0], b["stops"][0][0]))
+        meet((a, b) for b in ok if b["turn"][0] is None for a in ok
+             if a is not b and near(a["stops"][-1][0], b["stops"][0][0]))
     return ok
 
 
@@ -583,7 +597,9 @@ def main():
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
               f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
     names = stop_names()
-    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()))
+    xs = {k: F.xy(*v) for k, v in stops.items()}
+    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()),
+         places={k: (float(x), float(y)) for k, (x, y) in xs.items()})
     for kind in KINDS[1:] + (None,):
         at = sorted({names.get(s, s) for r in out if r.get("turn") for k, s in ((0, r["stops"][0][0]), (1, r["stops"][-1][0]))
                      if r["turn"][k] == kind})
