@@ -19,6 +19,10 @@ solver asks them where an answer holds or follows the radius: tools/height_answe
 A line's path, opposite path and drawn tracks take the heights of the chains they lie on every 2 m (`heights`,
 `heightSource`, a track's `zs`; `backOff` / `backZ` the opposite track beside the path); where none does (OSM or archive fill, a long hold) the value is null and the
 game keeps its surface-plus-style profile there (src/terrain.js Profile).
+
+The city's track graph (data/city.graph.json, tools/track_graph.py) takes them too, once for every edge: data/city.heights.json,
+the heights every 2 m from each edge's first node, in millimetres, with their sources, read as a line's are (#715, the city
+data model's §2: the attributes along the edges, docs/decisions/2026-11-29-city-data-model.md).
 """
 import argparse
 import bisect
@@ -1152,6 +1156,43 @@ def fill_gaps(pts, zs, srcs, surface, step=OUT_STEP):
     return filled
 
 
+GRAPH = ROOT / 'data' / 'city.graph.json'
+GRAPH_HEIGHTS = ROOT / 'data' / 'city.heights.json'
+
+
+def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
+    """The heights along every edge of the city's track graph, every OUT_STEP m from its first node (a), as a line's
+    path takes them (Lookup.along): `z` per edge in millimetres (null where no chain gives one), `src` per edge as
+    ranges [[s0, s1, source], ...]; `graph` the graph's build. None where the graph is not built."""
+    import sources
+    import track_graph
+    from atomic import replacing
+    if not graph.exists():
+        print(f'no {graph.name}: the graph\'s heights not written (tools/track_graph.py first)', flush=True)
+        return None
+    g = json.loads(graph.read_text(encoding='utf-8'))
+    zs_all, src_all, metres = [], [], Counter()
+    for i in range(len(g['edges']['a'])):
+        zs, srcs, _ = lookup.along(track_graph.edge_points(g, i))
+        zs_all.append([None if z is None else int(round(z * 1000)) for z in zs])
+        rs = ranges(srcs)
+        src_all.append(rs)
+        for a, b, v in rs:
+            metres[v] += b - a
+    out = {'format': 1, 'graph': g['build'], 'step': OUT_STEP, 'z': zs_all, 'src': src_all}
+    out['provenance'] = sources.stamp('line_heights.py', {
+        'z': sources.entry('heights', [round(metres[k]) for k in LEVELS], 'm (the graph\'s edges)')})
+    out['attribution'] = sources.attribution(out['provenance'])
+    with replacing(dst, 'w', encoding='utf-8') as f:
+        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+    nulls = sum(z is None for zs in zs_all for z in zs)
+    total = sum(metres.values()) or 1
+    print(f"the graph's heights ({g['build']}): {len(zs_all)} edges, {sum(len(z) for z in zs_all)} samples, "
+          f"{nulls} without a height; " + ', '.join(f'{k} {metres[k] / total:.1%}' for k in LEVELS if metres[k])
+          + f'; wrote {dst.name}', flush=True)
+    return out
+
+
 def write_line(line, lookup, chs):
     """The line's heights: path and pathBack every 2 m, each drawn track's `zs`, with provenance."""
     import sources
@@ -1421,6 +1462,8 @@ def main():
                                                'held_settled': [[round(float(v), 5) for v in F.ll(*xy)] + [rule, z] for xy, rule, z in ha.LIDAR_LOG],
                                                'dropped_by_answers': [[round(float(v), 5) for v in F.ll(*xy)]
                                                                       for c in chs for xy in c.dropped]}, 'lines': {}}
+    write_graph_heights(lookup)
+    took("the graph's heights")
     nulls = 0
     if len(args.lines) > 1:  # (each line's writing reads only the chains: side by side, ~30 s a line, #511)
         with _pool(len(args.lines), chs) as ex:

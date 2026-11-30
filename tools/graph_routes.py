@@ -1,0 +1,312 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The tram routes of the pinned timetable over the city's track graph (#715 step 2; docs/decisions/2026-11-29-city-data-model.md §2).
+
+    python -P -E tools/graph_routes.py              # data/city.routes.json
+    python -P -E tools/graph_routes.py --limit 5    # the first five shapes only (timing, trying)
+
+Every shape the timetable's tram trips run on (GTFS `shape_id`, day and night lines, regular and diverted: the
+game's time picks the trips, the record's "timetable's state") is a route: its points matched over the graph's
+edges as they are drawn (`di_network.Match`, the hidden Markov model each line's build matches its route with, here
+over data/city.graph.json's drawn edges, never against the way trams run on an edge: data/city.speeds.json), with
+pieces off the network where the graph has no track under the shape.
+
+A route: `route` (the line's number), `route_id`, `direction`, `shape`, `trips` (how many run on it), `edges`
+[[edge, dir, from, to], ...] in order (`dir` 1 from the edge's first node to its second, -1 back; `from`, `to` in metres
+along the edge from its first node), `off` [[x, y, metres], ...] (where it left the network, and how far it ran off),
+`length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
+Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
+"no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
+has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
+reason.
+"""
+import argparse
+import csv
+import io
+import json
+import math
+import os
+import sys
+import time
+import zipfile
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I / -P leave it out)
+from atomic import replacing  # noqa: E402
+import sources  # noqa: E402
+import track_graph  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GTFS = os.path.join(ROOT, "raw", "PID_GTFS.zip")
+OUT = os.path.join(ROOT, "data", "city.routes.json")
+GAP = 50.0  # m: a route off the network for a piece this long has no track there (DI's districts left out: Praha 15's
+           # 1.6 km at Hostivař, Slivenec's 330-370 m). Shorter pieces are the shape's drawing, not missing track: 2,328
+           # pieces of 4-20 m at 100 places, where a shape runs 4-7 m beside the tracks along the street or to a stop's pole
+
+
+def gtfs():
+    """The tram routes' shapes: {shape_id: {route_id, route, direction, trips, stops (the most common pattern)}},
+    every shape's points, every stop's place (lat, lon)."""
+    z = zipfile.ZipFile(GTFS)
+    rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))  # noqa: E731
+    routes = {r["route_id"]: r for r in rd("routes.txt") if r["route_type"] == "0"}
+    trips = {t["trip_id"]: t for t in rd("trips.txt") if t["route_id"] in routes}
+    pattern = defaultdict(list)
+    for r in rd("stop_times.txt"):
+        if r["trip_id"] in trips:
+            pattern[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"]))
+    by_shape = defaultdict(list)
+    for tid, t in trips.items():
+        by_shape[t["shape_id"]].append(tid)
+    out = {}
+    for sid, tids in by_shape.items():
+        t0 = trips[tids[0]]
+        pats = Counter(tuple(s for _, s in sorted(pattern[t])) for t in tids)
+        out[sid] = {"route_id": t0["route_id"], "route": routes[t0["route_id"]]["route_short_name"],
+                    "direction": int(t0["direction_id"] or 0), "trips": len(tids), "stops": list(pats.most_common(1)[0][0])}
+    pts = defaultdict(list)
+    for r in rd("shapes.txt"):
+        if r["shape_id"] in out:
+            pts[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lat"]), float(r["shape_pt_lon"])))
+    stops = {r["stop_id"]: (float(r["stop_lat"]), float(r["stop_lon"])) for r in rd("stops.txt") if r["stop_lat"]}
+    return out, {k: [(la, lo) for _, la, lo in sorted(v)] for k, v in pts.items()}, stops
+
+
+def network_on_graph(g):
+    """DI's network (di_network.load_network) with its edges' lines as the graph draws them, and the map from its edges
+    to the graph's: {edge: (graph edge, flipped)}. The graph numbers its nodes by their places and its edges by their
+    nodes (tools/track_graph.py; no two edges share a pair of nodes), so the map follows from the nodes alone."""
+    from shapely.geometry import LineString
+    import di_network
+    net = di_network.load_network()
+    mm = lambda v: int(round(v * 1000))  # noqa: E731
+    used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b")})
+    num = {n: i for i, n in enumerate(sorted(used, key=lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]), n)))}
+    index = {(a, b): i for i, (a, b) in enumerate(zip(g["edges"]["a"], g["edges"]["b"]))}
+    to_graph = {}
+    for e, ed in net.edges.items():
+        a, b = num[ed["a"]], num[ed["b"]]
+        i = index[(min(a, b), max(a, b))]
+        flip = a > b
+        pts = track_graph.edge_points(g, i)
+        ed["line"] = LineString(pts[::-1] if flip else pts)
+        to_graph[e] = (i, flip)
+    return net, to_graph
+
+
+AT_NODE = 0.05  # m: a piece reaching this near its edge's end ends at the node
+
+
+def breaks(lengths, passes, edges):
+    """[(index of the piece, its edge, the next piece's edge)] where the next piece does not continue the last: on the
+    same edge, or at the node the last left by through a pass. `lengths`: each graph edge's length; `passes`:
+    {(edge, end): {(edge, end), ...}}."""
+    out = []
+    for k, ((e, d, t0, t1), (f, d2, u0, u1)) in enumerate(zip(edges, edges[1:])):
+        if f == e and abs(u0 - t1) < 1.0:
+            continue
+        end = 1 if t1 >= lengths[e] - AT_NODE else 0 if t1 <= AT_NODE else None
+        start = 0 if u0 <= AT_NODE else 1 if u0 >= lengths[f] - AT_NODE else None
+        if end is not None and start is not None and (f, start) in passes.get((e, end), ()):
+            continue
+        out.append((k, e, f))
+    return out
+
+
+REPAIR = (150.0, 300.0, 500.0)  # m before and after a break where the way round it starts and ends, tried in turn
+REPAIR_FIT = 0.05, 15.0         # the way may differ from the shape between the same points by this share, at least this
+
+
+def shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound):
+    """The shortest way over the passes from t m along edge e running in direction d (1 from its first node) to u m
+    along f running in fd, never against the way trams run (`oneway` per graph edge): (metres, [[edge, dir, from, to], ...])
+    or None within `bound` m."""
+    import heapq
+    end0 = 1 if d > 0 else 0
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, end0, ((e, d, t, lengths[e] if d > 0 else 0.0),))], set()
+    while heap:
+        dist, x, end, trail = heapq.heappop(heap)
+        if (x, end) in seen or dist > bound:
+            continue
+        seen.add((x, end))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if oneway[y] and oneway[y] != yd:
+                continue
+            if y == f and yd == fd:
+                return dist + (u if fd > 0 else lengths[f] - u), [list(p) for p in trail] + [[f, fd, 0.0 if fd > 0 else lengths[f], u]]
+            heapq.heappush(heap, (dist + lengths[y], y, 1 - yend, trail + ((y, yd, 0.0 if yd > 0 else lengths[y], lengths[y] if yd > 0 else 0.0),)))
+    return None
+
+
+def _at(edges, s):
+    acc = 0.0
+    for k, (e, d, t0, t1) in enumerate(edges):
+        run = abs(t1 - t0)
+        if acc + run >= s:
+            return k, t0 + (s - acc) * (1 if t1 >= t0 else -1)
+        acc += run
+    return len(edges) - 1, edges[-1][3]
+
+
+def repair(edges, shape, lines, lengths, passes, oneway):
+    """A route's breaks mended where the graph has the way (the maintainer's rule from the OSM tracks at Strossmayerovo
+    náměstí, #715: match the shortest way between points outside the junction): from REPAIR m before a break to REPAIR m
+    after it, the graph's shortest way, if as long as the shape between the same points within REPAIR_FIT. A shape drawn
+    along the straight track while the turning one runs beside it (Chotkova, 170 m), or 8 m off the outer track through
+    a junction (Štefánikův most), left the matcher off the network. Returns the mended edges and how many were mended."""
+    mended = 0
+    for _ in range(20):
+        cut = breaks(lengths, passes, edges)
+        if not cut:
+            break
+        k = cut[0][0]
+        s_gap = sum(abs(p[3] - p[2]) for p in edges[:k + 1])
+        total = sum(abs(p[3] - p[2]) for p in edges)
+        done = False
+        for reach in REPAIR:
+            kb, tb = _at(edges, max(0.0, s_gap - reach))
+            ka, ta = _at(edges, min(total, s_gap + reach))
+            if kb > k or ka <= k:
+                continue
+            pb, pa = lines[edges[kb][0]].interpolate(tb), lines[edges[ka][0]].interpolate(ta)
+            want = abs(shape.project(pa) - shape.project(pb))
+            w = shortest_way(lengths, passes, oneway, edges[kb][0], edges[kb][1], tb, edges[ka][0], edges[ka][1], ta,
+                             want * (1 + REPAIR_FIT[0]) + REPAIR_FIT[1])
+            if w and abs(w[0] - want) <= max(REPAIR_FIT[1], REPAIR_FIT[0] * want):
+                way = [[e, d, round(a, 2), round(b, 2)] for e, d, a, b in w[1]]
+                edges = edges[:kb] + [[edges[kb][0], edges[kb][1], edges[kb][2], way[0][3]]] + way[1:-1] +                     [[edges[ka][0], edges[ka][1], way[-1][2], edges[ka][3]]] + edges[ka + 1:]
+                mended += 1
+                done = True
+                break
+        if not done:
+            break
+    return edges, mended
+
+
+def passes_of(g):
+    out = defaultdict(set)
+    p = g["passes"]
+    for k in range(0, len(p), 4):
+        out[(p[k], p[k + 1])].add((p[k + 2], p[k + 3]))
+        out[(p[k + 2], p[k + 3])].add((p[k], p[k + 1]))
+    return out
+
+
+def _piece_points(lines, piece):
+    from shapely.ops import substring
+    e, d, t0, t1 = piece
+    seg = substring(lines[e], min(t0, t1), max(t0, t1))
+    c = list(seg.coords) if seg.geom_type == "LineString" else [seg.coords[0]]
+    return c[::-1] if t0 > t1 else c
+
+
+def one_way_match(oneway):
+    """di_network.Match that never runs an edge against the way trams run on it (`oneway`: {network edge: 1 along its
+    line, -1 against it, 0 both}). A GTFS shape wanders across the street: matched freely it crossed from one track of
+    a double track to the other through 5 m off the network, mid-street (line 1, edges 1373 and 1374); build_line
+    avoids that by matching the shape onto OSM's one-way tracks first."""
+    import di_network
+
+    class OneWay(di_network.Match):
+        def _candidates(self, samples, heads):
+            out = super()._candidates(samples, heads)
+            return [{k: v for k, v in c.items() if not oneway.get(k[0]) or k[1] == oneway[k[0]]} for c in out]
+    return OneWay
+
+
+def route_of(net, to_graph, pts, matcher=None):
+    """A shape's points (city frame) matched over the network: (edges as the graph numbers them, off pieces, the
+    matched line, its length)."""
+    import di_network
+    m = (matcher or di_network.Match)(net, pts)
+    edges, off = [], []
+    for p in m.pieces:
+        if p[0] == "off":
+            ln = sum(math.dist(a, b) for a, b in zip(p[1], p[1][1:]))
+            off.append([round(p[1][0][0], 1), round(p[1][0][1], 1), round(ln, 1)])
+            continue
+        e, d, t0, t1 = p
+        i, flip = to_graph[e]
+        L = net.edges[e]["line"].length
+        if flip:
+            d, t0, t1 = -d, L - t0, L - t1
+        edges.append([i, 1 if d > 0 else -1, round(t0, 2), round(t1, 2)])
+    return edges, off, m.points, m.length
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int)
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    from shapely.geometry import LineString, Point
+    from geo import Frame
+    F = Frame()
+    graph = os.path.join(ROOT, "data", "city.graph.json")
+    if not os.path.exists(graph):
+        sys.exit("no data/city.graph.json: tools/track_graph.py first")
+    g = json.load(open(graph, encoding="utf-8"))
+    t0 = time.time()
+    shapes, pts, stops = gtfs()
+    net, to_graph = network_on_graph(g)
+    # (the way trams run on each edge, data/city.speeds.json, in the network's own direction of each edge)
+    sp = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))
+    if sp["graph"] != g["build"]:
+        sys.exit("data/city.speeds.json is of another graph: tools/osm_speeds.py --graph first")
+    matcher = one_way_match({e: (-sp["dir"][i] if flip else sp["dir"][i]) for e, (i, flip) in to_graph.items()})
+    print(f"{len(shapes)} shapes of {len({s['route_id'] for s in shapes.values()})} tram routes; the network on the graph "
+          f"{g['build']} ({time.time() - t0:.0f} s)", flush=True)
+    passes = passes_of(g)
+    glines = [LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
+    lengths = [x.length for x in glines]
+    mended_total = 0
+    order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
+    if args.limit:
+        order = order[:args.limit]
+    out = []
+    for k, sid in enumerate(order):
+        sh = shapes[sid]
+        xs, ys = F.xy([p[0] for p in pts[sid]], [p[1] for p in pts[sid]])
+        xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
+        xy = [p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5]
+        t1 = time.time()
+        edges, off, line, length = route_of(net, to_graph, xy, matcher)
+        edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
+        if mended:
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+            mended_total += mended
+        rl = LineString(line) if len(line) > 1 else None
+        st = []
+        for sid_ in sh["stops"]:
+            if sid_ not in stops or rl is None:
+                st.append([sid_, None, None])
+                continue
+            x, y = F.xy(*stops[sid_])
+            q = Point(float(x), float(y))
+            st.append([sid_, round(rl.project(q), 1), round(rl.distance(q), 1)])
+        off_m = sum(o[2] for o in off)
+        gap = max(off, key=lambda o: o[2]) if off else None
+        cut = breaks(lengths, passes, edges)
+        if cut:
+            q = LineString(track_graph.edge_points(g, cut[0][1])).interpolate(edges[cut[0][0]][3])
+        out.append({"route": sh["route"], "route_id": sh["route_id"], "direction": sh["direction"], "shape": sid, "trips": sh["trips"],
+                    "edges": edges, "off": off, "length": round(length, 1), "stops": st,
+                    "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
+                               else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
+        print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
+              f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+    res = {"format": 1, "graph": g["build"], "routes": out}
+    res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
+    res["attribution"] = sources.attribution(res["provenance"])
+    with replacing(OUT, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, ensure_ascii=False, separators=(",", ":"))
+    covered = [r for r in out if r["status"] == "covered"]
+    print(f"{mended_total} breaks mended by the graph's shortest way between points outside the junction")
+    print(f"{len(covered)} of {len(out)} shapes covered; {len({r['route'] for r in covered})} lines with a covered shape; "
+          f"{time.time() - t0:.0f} s; wrote {os.path.relpath(OUT, ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
