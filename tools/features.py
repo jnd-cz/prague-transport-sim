@@ -53,7 +53,7 @@ STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat')
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also')
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.

@@ -350,6 +350,34 @@ class Matching(unittest.TestCase):
         self.assertAlmostEqual(m.node_s[1], 40, delta=0.5)
 
 
+class Routing(unittest.TestCase):
+    """A route given by its pieces (#715 step 2: a line's route from the timetable's route over the city graph)."""
+
+    def test_pieces_give_the_line_its_length_and_edges(self):
+        net = net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], turnout(50))
+        m = dn.Match(net, [(0, 0.4), (50, 0.4), (120, 0.4)])
+        r = dn.Routed(net, m.pieces)
+        self.assertEqual(r.pieces, m.pieces)
+        self.assertEqual(r.edges, m.edges)
+        self.assertAlmostEqual(r.length, m.length, places=6)
+        self.assertAlmostEqual(line_y(net, r, 100), 0, places=6)
+        self.assertEqual(r.off, [])
+
+    def test_two_pieces_on_one_edge_within_a_metre_are_one(self):
+        net = net_of([(0, 0), (100, 0)])
+        (e,) = net.edges
+        r = dn.Routed(net, [(e, 1, 0.0, 40.0), (e, 1, 40.4, 100.0)])
+        self.assertEqual(r.pieces, [(e, 1, 0.0, 100.0)])
+
+    def test_points_passed_twice_lie_where_the_route_reaches_them_in_turn(self):
+        # out along the edge and back: the point at x = 30 lies at 30 m on the way out, at 170 m on the way back
+        net = net_of([(0, 0), (100, 0)])
+        (e,) = net.edges
+        r = dn.Routed(net, [(e, 1, 0.0, 100.0), (e, -1, 100.0, 0.0)], [(30, 0.3), (90, 0.3), (60, 0.3), (30, 0.3)])
+        for got, want in zip(r.node_s, [30, 90, 140, 170]):
+            self.assertAlmostEqual(got, want, delta=0.5)
+
+
 class Drawing(unittest.TestCase):
     def test_a_stretch_loses_its_2_mm_segment(self):
         # Národní divadlo, #514: a stretch's end node and its first sample 2 mm apart, read by lint as a 6.8 deg corner

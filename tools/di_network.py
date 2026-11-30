@@ -1711,6 +1711,50 @@ def _clean(pts, gap=0.1):
     return out
 
 
+class Routed:
+    """A route given by its pieces over the network, [(edge, dir, t0, t1)] in order (dir 1 along the edge's line, t
+    along it), with what a line's build reads of a Match: `pieces`, `edges`, `points`, `length`, `off` (none), `report`,
+    and `node_s`, where each of `pts` lies along it (each from where the last lay on: a route passing a place twice).
+    #715 step 2: a line's route taken from the timetable's route over the city graph (tools/graph_routes.py), not
+    matched over the network again."""
+
+    def __init__(self, net, pieces, pts=()):
+        self.net, self.cost, self.off = net, 0.0, []
+        merged = []
+        for e, dr, t0, t1 in pieces:
+            # (a route's next piece on the same edge and way: one piece; the graph's routes join such pieces within 1 m)
+            if merged and merged[-1][:2] == (e, dr) and abs(merged[-1][3] - t0) < 1.0:
+                merged[-1] = (e, dr, merged[-1][2], t1)
+            else:
+                merged.append((e, dr, t0, t1))
+        self.pieces = [p for p in merged if abs(p[3] - p[2]) > 1e-6 or len(merged) == 1]
+        self.edges = {p[0] for p in self.pieces}
+        self.length = sum(abs(p[3] - p[2]) for p in self.pieces)
+        out = []
+        for e, dr, t0, t1 in self.pieces:
+            line = net.edges[e]['line']
+            seg = [(q.x, q.y) for q in [line.interpolate(t0)]] + \
+                  [c[:2] for c, cs in zip(line.coords, _acc(line)) if min(t0, t1) < cs < max(t0, t1)][::(1 if dr > 0 else -1)] + \
+                  [(q.x, q.y) for q in [line.interpolate(t1)]]
+            for q in seg:
+                if not out or math.dist(out[-1], q) > 0.01:
+                    out.append(q)
+        self.points = out
+        line = LineString(out) if len(out) > 1 else None
+        self.node_s, s = [], 0.0
+        for k, p in enumerate(pts):
+            if line is None:
+                self.node_s.append(0.0)
+                continue
+            reach = 50.0 + 3 * (math.dist(p, pts[k - 1]) if k else 0.0)
+            part = substring(line, max(0.0, s - 2.0), min(line.length, s + reach))
+            got = max(0.0, s - 2.0) + part.project(Point(p)) if part.length > 0 else s
+            s = max(s, got) if k else got
+            self.node_s.append(s)
+        self.report = {'pieces': len(self.pieces), 'edges': len(self.edges), 'off_m': 0.0,
+                       'length_m': round(self.length, 1), 'from': 'route'}
+
+
 class Drawn:
     """The edges a line draws, fitted as smooth curves (tools/track_curve.py `Network`, #204).
     pts[e]: the fitted points of edge e from its node a to b."""

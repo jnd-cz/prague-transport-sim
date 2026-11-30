@@ -103,7 +103,10 @@ direction where the sources differ.**
 - On an edge, as intervals or samples along it (from, to, value): the rails' heights (every 2 m, once per edge, not
   once per line passing), cant, styles, speed limits, structures (bridges, tunnels, decks, underpasses), clearances,
   the wire's height. Per direction where a source says so: OSM's speeds differ by direction between Krejcárek and
-  Ohrada (65 and 60 km/h, 2026-11-07-speed-limits-and-signs.md).
+  Ohrada (65 and 60 km/h, 2026-11-07-speed-limits-and-signs.md). The posted speeds are intervals whose ends are the
+  OSM nodes where `maxspeed` changes, projected onto the edge, not 5 m samples, which round the change to ±2.5 m (the
+  maintainer, #715, 2026-11-30). Where the speed sign itself hangs, on the span wire between two of DTM's poles or more
+  freely, is later tuning (#732).
 - What stands on the track (signals, stop signs, switches, crossings, platforms' edges) as (edge, offset,
   direction), from their places (§1).
 - A junction (#33) is a record of the graph: its tram signals, the lanes' and crossings' heads, its detectors, and
@@ -120,6 +123,11 @@ are two routes (#34).
   one, by the page for the others, with one matcher (a module both run, as #37's core). A feed's shapes are optional
   in GTFS, so the matcher takes the shape where there is one and the stops' order over the graph where not. A route
   the graph does not cover is listed with its reason (#715).
+- **A line's variants are its routes:** a line has several (lines 17 and 22 alternate termini during the day, beside
+  the depot runs), and the player chooses one from the timetable. A route whose terminus is a single track with no
+  way to turn (Libuš) is offered only for a bidirectional tram: a single-direction tram may ride one run there but
+  cannot turn back to go on (the maintainer, #937, 2026-11-30). A built line starts and ends where its route does,
+  the first and last stop of the trips it drives.
 - **Free ride:** any track and any switch the player sets, the whole graph, terminus loops included, and on from a
   finished run into the next shift's (as in SimT). So nothing on the track is placed for one line: what stands on an
   edge is placed for the edge in both directions, and the tiles stream around wherever the tram is, not along a

@@ -381,14 +381,18 @@ def side_of(pl, rt, proj):
 
 
 TIE = 0.001  # (m: two paths this close to a platform run over the same track, `assign`)
+NEAR = 12.0  # m: a platform is drawn along a path this near it on average (`place_platform`)
 
 
 def assign(pl, R, RB):
-    """The path a platform is drawn along, (route, projections, mean distance, tied) or None: the nearer of the two, the
-    back path where they tie within TIE, `tied` the other path's (route, projections) then, else None. Two paths that
-    tie run over the same track the same way, and the platform serves both (the maintainer, #419: platforms
-    belong to the track, as the city network will place them, docs/architecture.md). On line 9's round trip both run so
-    from Řepy to Motol: nine platforms there were 1e-13 m apart, and float noise had given each to one path only."""
+    """The path a platform is drawn along, (route, projections, mean distance, tied) or None: of the two within NEAR m
+    those with it on their doors' side (the right), the nearer, else the nearer of the two; the back path where they tie
+    within TIE, `tied` the other path's (route, projections) then, else None. Two paths that tie run over the same track
+    the same way, and the platform serves both (the maintainer, #419: platforms belong to the track, as the city network
+    will place them, docs/architecture.md). On line 9's round trip both run so from Řepy to Motol: nine platforms there
+    were 1e-13 m apart, and float noise had given each to one path only. The doors' side settles side by side tracks run
+    the same way (#715): at Sídliště Řepy the route ends on line 10's arrival track at B and the back path leaves on line
+    9's at L, whose island lies between the two, 0.4 m from the route and 3.4 m from its own track."""
     cands = []
     for rt in [R] + ([RB] if RB else []):
         proj = [rt.nearest(x, y) for x, y in (q[:2] for q in pl['p'])]
@@ -399,7 +403,8 @@ def assign(pl, R, RB):
         return None
     if len(cands) == 2 and abs(cands[0][2] - cands[1][2]) <= TIE:
         return (*cands[1], cands[0][:2])   # (the back path draws it, the route is served too)
-    return (*min(cands, key=lambda c: c[2]), None)
+    doors = [c for c in cands if c[2] <= NEAR and side_of(pl, c[0], c[1]) < 0]
+    return (*min(doors or cands, key=lambda c: c[2]), None)
 
 
 def ours(pl, R):
@@ -427,7 +432,7 @@ def place_platform(pl, R, RB):
     'also' (where the other path ties: [{'path', 's0', 's1', 'side', 'far'}] along it, the platform not drawn again)},
     or {'path': None} where it is not drawn (farther, shorter than 8 m or longer than 120 m)."""
     best = assign(pl, R, RB)
-    if best is None or best[2] > 12:
+    if best is None or best[2] > NEAR:
         return {'path': None}
     rt, proj, _, tied = best
     at = along(pl, rt, proj, R)
