@@ -80,7 +80,9 @@ class Graph(unittest.TestCase):
         self.assertEqual(track_graph.build_id(g2), track_graph.build_id(self.g))
 
     def test_written_and_read_back(self):
-        with tempfile.TemporaryDirectory() as d:
+        from unittest import mock
+        # (the sources' dates come from raw/, which CI has not: DI's from raw/dtm-di/provenance.json)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(track_graph.sources, "dated", lambda sid, root=None: "state"):
             path = os.path.join(d, "city.graph.json")
             g, _ = track_graph.write(self.net, path)
             with open(path, encoding="utf-8") as fh:
