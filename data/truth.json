@@ -6570,7 +6570,7 @@
    "issue": 447,
    "what": "a flight 4.5 m wide rising 6 m over 17 m, foot to the south (survey area 5615 of line 9 on main e79f44c): its long sides rise 236.0 -> 241.9 m, but the foot's edge runs at 242.3 m, the top's height, after a jump of 6.5 m within 0.4 m: a wall's top. Triangulated, the foot is tipped up into a reversed ramp, 34 m² steeper than 1:1",
    "said": "one flight, or flights in a straight line with landings; note: there's kind of reversed ramp now",
-   "source": "the user's answer in the stairs review (reports/review/stairs-9.json, data/truth.json stairsReview), 2026-11-22, #447",
+   "source": "the user's answer in the stairs review (reports/review/stairs-9.json, data/truth.json stairsReview), 2026-11-22, #447; the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found its steps and landings in IPR's Atlas (2026-11-30)",
    "sections": [
     {
      "name": "up the flight's middle, foot to top",
@@ -6583,9 +6583,42 @@
       -1472.4
      ],
      "expect": {
-      "off the chord m": 0.3
+      "largest step m": 0.3,
+      "rise m at least": 5.0
      },
-     "why": "one even flight from 236 to 242 m; the foot's edge at 242.3 m is a wall's top (StairsHeights)"
+     "why": "three flights from 236 to 242 m with two landings 1.9 m long (the survey's step lines: 8, 8 and 16 steps; the maintainer, IPR's Atlas, 2026-11-30); the foot's edge at 242.3 m is a wall's top (StairsHeights)"
+    },
+    {
+     "name": "stairs 5615 across the first landing, its two step lines low to high",
+     "from": [
+      -4107.45,
+      -1459.0
+     ],
+     "to": [
+      -4107.49,
+      -1460.94
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.95 m long between the step lines, level to its last step (237.58 m), then one step up (237.76 m)"
+    },
+    {
+     "name": "stairs 5615 across the second landing, its two step lines low to high",
+     "from": [
+      -4107.57,
+      -1464.17
+     ],
+     "to": [
+      -4107.62,
+      -1466.08
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.92 m long between the step lines, level to its last step (239.13 m), then one step up (239.30 m)"
     }
    ]
   },
@@ -7341,6 +7374,212 @@
       "largest step m": 0.3
      },
      "why": "two flights as IPR has them, 280.7 -> 279.0 m, a landing at 278.8 m, 278.6 -> 276.9 m (the maintainer: the lidar shows two flights, 2026-11-30): batch G drew them at the outline's one level, off IPR on 9 m of the 10 m; a plane cut the landing by 0.3 m"
+    },
+    {
+     "name": "stairs 7675 across the landing, its two step lines low to high",
+     "from": [
+      -407.96,
+      -9169.52
+     ],
+     "to": [
+      -405.84,
+      -9170.24
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 2.24 m long between the step lines, level to its last step (278.82 m), then one step up (278.68 m)"
+    }
+   ]
+  },
+  "sidliste-modrany-underpass-stairs": {
+   "line": "17",
+   "at": [
+    -412.0,
+    -9162.0
+   ],
+   "reach": 30,
+   "issue": 653,
+   "what": "the three stairs down to the underpass at Sídliště Modřany, line 17 (50.00530, 14.43308): 7667, 7675 and 7676, each two flights and a landing on the survey's step lines (20, 30, 28 of them, 0.30-0.42 m apart, landings 1.5-2.25 m); batch G drew 7667 and 7676 on their outlines' heights, 7675 flat at the top",
+   "source": "the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found the underpasses' steps and landings in IPR's Atlas (2026-11-30)",
+   "sections": [
+    {
+     "name": "stairs 7667 up the flights from the foot's first step to the top's last",
+     "from": [
+      -407.82,
+      -9140.15
+     ],
+     "to": [
+      -416.01,
+      -9136.84
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.3,
+      "off the lidar m": 1.8
+     },
+     "why": "stairs 7667 north of the ramp: the survey's step lines, 275.93 -> 278.86 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7667 across the landing, its two step lines low to high",
+     "from": [
+      -411.03,
+      -9138.85
+     ],
+     "to": [
+      -412.42,
+      -9138.29
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.50 m long between the step lines, level to its last step (277.32 m), then one step up (277.47 m)"
+    },
+    {
+     "name": "stairs 7676 up the flights from the foot's first step to the top's last",
+     "from": [
+      -418.63,
+      -9184.54
+     ],
+     "to": [
+      -409.29,
+      -9187.85
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.9,
+      "off the lidar m": 2.0
+     },
+     "why": "stairs 7676 south of the ramp: the survey's step lines, 277.16 -> 280.73 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7676 across the landing, its two step lines low to high",
+     "from": [
+      -415.29,
+      -9185.72
+     ],
+     "to": [
+      -413.18,
+      -9186.47
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 2.25 m long between the step lines, level to its last step (278.88 m), then one step up (278.75 m)"
+    }
+   ]
+  },
+  "modranska-rokle-underpass-stairs": {
+   "line": "17",
+   "at": [
+    -647.0,
+    -9005.0
+   ],
+   "reach": 35,
+   "issue": 653,
+   "what": "the stairs down to the underpass at Modřanská rokle, line 17 (50.00640, 14.42940): 7666 (covered: IPR reads the cover over it, level at 263-264 m), 7678 and 7786, each two flights and a landing on the survey's step lines (30, 27, 20 of them, landings 1.1-1.75 m). The maintainer answered 7666's card unsure ('both ramp and stairs', sidewalkWallsReview)",
+   "source": "the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found the underpasses' steps and landings in IPR's Atlas (2026-11-30)",
+   "sections": [
+    {
+     "name": "stairs 7666 up the flights from the foot's first step to the top's last",
+     "from": [
+      -635.5,
+      -8980.46
+     ],
+     "to": [
+      -643.26,
+      -8975.13
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.6
+     },
+     "why": "stairs 7666 under the cover: the survey's step lines, 259.22 -> 262.53 m from IPR's flight (IPR reads the cover here, level at 263.3-264.0 m: the outline's ends); batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7666 across the landing, its two step lines low to high",
+     "from": [
+      -638.92,
+      -8978.11
+     ],
+     "to": [
+      -639.85,
+      -8977.47
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.12 m long between the step lines, level to its last step (260.82 m), then one step up (260.93 m)"
+    },
+    {
+     "name": "stairs 7678 up the flights from the foot's first step to the top's last",
+     "from": [
+      -658.7,
+      -9028.54
+     ],
+     "to": [
+      -651.35,
+      -9034.34
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 3.3,
+      "off the lidar m": 1.9
+     },
+     "why": "stairs 7678 west: the survey's step lines, 259.54 -> 263.68 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7678 across the landing, its two step lines low to high",
+     "from": [
+      -655.82,
+      -9030.82
+     ],
+     "to": [
+      -654.44,
+      -9031.9
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.75 m long between the step lines, level to its last step (261.45 m), then one step up (261.61 m)"
+    },
+    {
+     "name": "stairs 7786 up the flights from the foot's first step to the top's last",
+     "from": [
+      -651.2,
+      -9003.01
+     ],
+     "to": [
+      -656.98,
+      -8999.02
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 1.6,
+      "off the lidar m": 1.4
+     },
+     "why": "stairs 7786 east: the survey's step lines, 260.09 -> 262.13 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7786 across the landing, its two step lines low to high",
+     "from": [
+      -653.21,
+      -9001.62
+     ],
+     "to": [
+      -654.44,
+      -9000.77
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.50 m long between the step lines, level to its last step (261.06 m), then one step up (260.95 m)"
     }
    ]
   },

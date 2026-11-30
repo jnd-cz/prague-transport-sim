@@ -123,9 +123,10 @@ def flight(a):
     return x0, y0, coef
 
 
-class LidarFlight:
-    """A flight's surface down its fall line as IPR has it (StairsHeights.level_flight): heights z at distances t along
-    the unit direction u (uphill) from (cx, cy), level across it, constant past its ends."""
+class FlightProfile:
+    """A flight's surface down its fall line: heights z at distances t (rising) along the unit direction u from
+    (cx, cy), level across it, constant past its ends. As IPR has it (StairsHeights.level_flight), or on the survey's
+    steps (StairsHeights.stepped)."""
 
     def __init__(self, cx, cy, u, t, z):
         self.cx, self.cy, self.u, self.t, self.z = cx, cy, u, np.asarray(t, float), np.asarray(z, float)
@@ -136,8 +137,8 @@ class LidarFlight:
 
 
 def flight_at(f, x, y):
-    """Heights of points on a flight: flight()'s plane (x0, y0, (gx, gy, z0)), or a LidarFlight."""
-    if isinstance(f, LidarFlight):
+    """Heights of points on a flight: flight()'s plane (x0, y0, (gx, gy, z0)), or a FlightProfile."""
+    if isinstance(f, FlightProfile):
         return f.at(x, y)
     x0, y0, (gx, gy, z0) = f
     return z0 + gx * (np.asarray(x, float) - x0) + gy * (np.asarray(y, float) - y0)
@@ -163,6 +164,43 @@ def rising(v, w=None):
             m1, w1, n1 = blocks.pop()
             blocks.append([(m1 * w1 + m2 * w2) / (w1 + w2), w1 + w2, n1 + n2])
     return np.concatenate([np.full(n, m) for m, _, n in blocks]) if blocks else v
+
+
+def profile_lines(f, g):
+    """Lines across a stairs area g at its FlightProfile's knots where the slope changes (a landing's edges, the flight's
+    ends; None when none crosses it). The mesh takes only the stairs' outline, so its faces spanned a landing from one
+    flight to the next: line 9's 5615 rose 0.55 and 0.38 m across its two level landings (#653)."""
+    t, z = f.t, f.z
+    if len(t) < 2:
+        return None
+    s = np.diff(z) / np.maximum(np.diff(t), 1e-9)
+    keep = np.r_[True, np.abs(np.diff(s)) > 1e-4, True]
+    x0, y0, x1, y1 = g.bounds
+    L = np.hypot(x1 - x0, y1 - y0) + 1.0
+    nx, ny = -f.u[1], f.u[0]
+    segs = [((f.cx + f.u[0] * v - nx * L, f.cy + f.u[1] * v - ny * L), (f.cx + f.u[0] * v + nx * L, f.cy + f.u[1] * v + ny * L))
+            for v in t[keep].tolist()]
+    return shapely.intersection(shapely.MultiLineString(segs), g)
+
+
+def stairs_flight(a, stairs):
+    """A stairs area's flight and the area as its surface takes it: (a, f, level). f is the lidar's flight for stairs at
+    one level (StairsHeights.level_flight; level True), else flight()'s plane of its outline, or of its outline on the
+    stairs' heights (StairsHeights.outline; the area then on them); on the survey's steps where it has them
+    (StairsHeights.stepped). None where none."""
+    own = a
+    f = stairs.level_flight(a) if stairs is not None and a.get("l", 0) == 0 else None
+    level = f is not None
+    if f is None:
+        f = flight(a)
+        if f is None and stairs is not None:
+            r = stairs.outline(a)
+            if r is not None:
+                a = {**a, "r": r}
+                f = flight(a)
+    if stairs is not None and own.get("l", 0) == 0:
+        f = stairs.stepped(own, f)   # (on the survey's steps, where it has them)
+    return a, f, level
 
 
 RISER = 1.0  # m: an outline rising this much between two points RISER_RUN apart or nearer climbs a wall
@@ -192,7 +230,24 @@ STAIRS_OFF = 0.75    # m: an outline point this far off the lidar inside the sta
 STAIRS_INSET = 0.5   # m: how far inside the stairs the lidar is read for an outline point
 STAIRS_ON = 0.05     # m: an outline edge whose middle lies this near a survey line lies on it
 STAIRS_EDGES = {"Hranice_budovy": "other", "Hranice_stavby": "other", "Zeď": "other", "Hranice_zdi": "other",
-                "Hranice_schodiště": "stairs"}  # (the survey's line kinds a stairs outline shares: another feature's, its own)
+                "Hranice_schodiště": "stairs",   # (the survey's line kinds a stairs outline shares: another feature's, its own)
+                "Vnitřní_členění_budov_a_staveb": "step"}   # (and its steps' edges inside it: zps_source.STEPS, stepped)
+STEP_IN = 0.2      # m: a step line within this of a stairs area's outline lies in it (zps_source.STEPS_IN)
+STEP_ACROSS = 0.6  # of the longest step line in the stairs: a line this long crosses the flight, a step's edge
+STEP_MIN = 0.8     # m: and at least this long (the short lines are the cheeks' and the landings' pieces)
+STEP_TURN = 15.0   # degrees: a step line turned more than this from the longest is another flight's
+STEPS_LEAST = 3    # step lines: fewer say nothing of the flight
+STEP_LANDING = 2.0  # times the flight's step (the median spacing): a gap this wide or wider is a landing
+STEP_RISE = 0.3    # m: a flight rising less than this between its first and last step line is left as it is
+STEP_SAME = 0.1    # m down the fall line: step lines nearer than this are one edge (no tread is so short)
+# (a stepped flight holds against a height it was not made from, steps_hold. On the five lines 978 stairs areas have
+# step lines; of the 794 IPR sees uncovered, the even-rise profile lay within 0.5 m of IPR (90th percentile) on 525,
+# over 1 m off on 136 (flights in several directions in one area, lines that are no steps): where the stairs had a plane
+# before, the profile was nearer IPR on 18 of 369 and farther on 51; 0.3 m kept 393. Of the 184 under a cover or
+# unseen, 139 lie within 0.5 m of their outline's points. Kept: 664; every place's stairs among them, 5615, the
+# underpasses' 7667, 7675, 7676, 7678, 7786 (0.48) and the covered 7666 (0.16 off its outline); not 1962 (2.3), #653)
+STEP_OFF = 0.5     # m: the 90th percentile of |dz| a stepped flight keeps to
+STEP_COVER = 1.0   # m: IPR this far over the flight (its median) reads a cover, and the outline judges
 # (a stairs outline at one level over a flight IPR sees: StairsHeights.level_flight, #653; tools/stairs_levels_review.py
 # picked the maintainer's cards by the same numbers)
 LEVEL_NEAR = 0.5   # m: an outline point this near the outline's median lies at its level
@@ -200,11 +255,33 @@ LEVEL_ONE = 0.8    # of the outline's points at its level: the outline lies at o
 LEVEL_FALL = 1.5   # m: IPR's plane inside falling this much across the stairs is a flight
 LEVEL_RMS = 0.35   # m: IPR inside lies this near its plane (a flight, not a landing beside a drop)
 LEVEL_INSET, LEVEL_GRID = 0.3, 0.5   # m in from the outline where IPR is read, and how often
-LEVEL_APART = 0.15   # m: a corner the flight lies this far off its outline's level stands apart from the ground beside (a kerb)
+LEVEL_APART = 0.15   # m: a stairs corner on its own flight this far off another corner at its point stands apart (a kerb)
 LEVEL_LONG = 6.0   # m down the fall line inside: a flight this long can hold a landing IPR shows
 LEVEL_WIDE = 2.0   # m across: a narrower flight's landing the 1 m raster does not resolve (maintainer, 2026-11-23)
 LEVEL_BIN = 0.5    # m down the fall line between IPR's medians of a long flight
 LEVEL_TOL = 0.1    # m: a long flight's profile down its fall line kept to its knees within this (a plain flight: a line)
+FLIGHT_APART = 2   # the weld's group of the stairs' corners on their own flight (weld's `apart`; 1: the walls')
+
+
+def flight_apart(cx, cy, zc, own):
+    """Which of the corners `own` (indices: the stairs' on their own flight) stand apart: another corner at its point,
+    not one of them, lies LEVEL_APART or more off it. A bool per corner."""
+    out = np.zeros(len(cx), bool)
+    if not len(own):
+        return out
+    key = np.round(cx * Q).astype(np.int64) * 10_000_000_000 + np.round(cy * Q).astype(np.int64)
+    _, inv = np.unique(key, return_inverse=True)
+    mine = np.zeros(len(cx), bool)
+    mine[own] = True
+    lo, hi = np.full(inv.max() + 1, np.inf), np.full(inv.max() + 1, -np.inf)
+    o = np.flatnonzero(~mine & np.isfinite(zc))
+    np.minimum.at(lo, inv[o], zc[o])
+    np.maximum.at(hi, inv[o], zc[o])
+    li, hi_ = lo[inv[own]], hi[inv[own]]
+    with np.errstate(invalid="ignore"):
+        off = np.isfinite(li) & (np.maximum(np.abs(zc[own] - li), np.abs(zc[own] - hi_)) >= LEVEL_APART)
+    out[own[off]] = True
+    return out
 
 
 def width(g):
@@ -276,6 +353,12 @@ class StairsHeights:
         self.lidar = lidar
         self.seen = seen if seen is not None else lidar   # (the raster level_flight reads: covers over passages cut out)
         self.roofs = roofs   # (IPR's LOD2 buildings in plan, an STRtree: street_profile.lod2_plan; level_flight)
+        steps = [p for k, p in lines if k == "step"]
+        lines = [(k, p) for k, p in lines if k != "step"]
+        self.steps = [shapely.LineString(p[:, :2]) for p in steps if len(p) >= 2]
+        self.step_tree = shapely.STRtree(self.steps) if self.steps else None
+        self.stepped_areas = 0   # (stepped(): the build's log)
+        self.step_kept = {}   # (stepped()'s answer, by the area)
         self.kind = [k for k, p in lines for _ in range(len(p) - 1)]
         segs = [shapely.LineString(p[j:j + 2, :2]) for _, p in lines for j in range(len(p) - 1)]
         self.tree = shapely.STRtree(segs) if segs else None
@@ -285,6 +368,98 @@ class StairsHeights:
         self.areas = self.points = self.levels = 0  # (what it changed: the build's log)
         self.kept = {}  # (an area's answer, by the area: the stairs' sides ask before the surface does, stairs_sides)
         self.planes = {}  # (level_flight's answer, by the area)
+
+    def stepped(self, a, f):
+        """A level-0 stairs area's flight on the survey's steps (zps_source.STEPS): where STEPS_LEAST or more step lines
+        cross it (STEP_ACROSS of the longest, STEP_MIN, within STEP_TURN of its direction), a FlightProfile rising evenly
+        from step line to step line, each flight at its own grade, and level across a landing (a gap of STEP_LANDING
+        steps or more) up to its last step. The step lines have no heights of their own (height class 5): the heights
+        at the first and last of them are the flight f's (flight_at: IPR's for stairs at one level, level_flight; the
+        outline's plane), or without f the outline's points within two steps of each. f itself (or None) where the steps
+        say nothing. The 1 m raster smears a landing: line 9's stairs 5615 (#447's reversed ramp) has landings of
+        1.9 m between flights of 16, 8 and 8 steps (the maintainer, from IPR's Atlas, 2026-11-30); IPR showed them as
+        2.5 m at a sixth of the grade. By Modřanská rokle the covered stairs 7666 (line 17 (-639, -8978)) have 30
+        steps and a landing of 1.1 m where IPR reads the cover, level at 264 m."""
+        k = id(a)
+        if k not in self.step_kept:   # (the stairs' sides ask before the surface does, as outline())
+            p = self._stepped(a, f)
+            self.step_kept[k] = (a, p if isinstance(p, FlightProfile) else None)
+            self.stepped_areas += isinstance(p, FlightProfile)
+        p = self.step_kept[k][1]
+        return p if p is not None else f
+
+    def _stepped(self, a, f):
+        if self.step_tree is None or a.get("l", 0) != 0 or len(a.get("r") or []) < 3 or any(q[2] is None for q in a["r"]):
+            return f
+        g = shapely.Polygon([q[:2] for q in a["r"]])
+        g = g if g.is_valid else shapely.make_valid(g)
+        k = self.step_tree.query(g.buffer(STEP_IN), predicate="contains")
+        ls = [self.steps[j] for j in k]
+        if len(ls) < STEPS_LEAST:
+            return f
+        top = max(ls, key=lambda s: s.length)
+        d = np.subtract(top.coords[-1], top.coords[0])
+        d = d / np.hypot(*d)
+
+        def turn(s):
+            e = np.subtract(s.coords[-1], s.coords[0])
+            return np.degrees(np.arccos(min(1.0, abs(float(e @ d)) / max(np.hypot(*e), 1e-9))))
+        ls = [s for s in ls if s.length >= max(STEP_MIN, STEP_ACROSS * top.length) and turn(s) <= STEP_TURN]
+        if len(ls) < STEPS_LEAST:
+            return f
+        u = np.array([-d[1], d[0]])
+        c = np.array(g.centroid.coords[0])
+        mids = np.array([s.interpolate(0.5, normalized=True).coords[0] for s in ls])
+        t = (mids - c) @ u
+        o = np.argsort(t)
+        t, mids, ls = t[o], mids[o], [ls[j] for j in o]
+        # (lines within STEP_SAME of each other down the fall line are one step's edge drawn twice: Dobeška's stairs
+        # 1962, line 17 (-1206, -4797), has five pairs 0.02-0.04 m apart)
+        first = np.r_[True, np.diff(t) >= STEP_SAME]
+        grp = np.cumsum(first) - 1
+        t = np.array([t[grp == j].mean() for j in range(grp[-1] + 1)])
+        mids = np.array([mids[grp == j].mean(0) for j in range(grp[-1] + 1)])
+        ls = [ls[j] for j in np.flatnonzero(first)]
+        if len(t) < STEPS_LEAST:
+            return f
+        if f is None:   # (IPR's flight where it falls along the steps: 7667 and 7678 by line 17's underpasses)
+            lp = self.lidar_plane(g)
+            if lp is not None and abs(float(np.dot(np.array(lp[2][:2]) / np.hypot(*lp[2][:2]), u))) >= np.cos(np.radians(STEP_TURN)):
+                f = lp
+        if f is not None:
+            z0, z1 = (float(v) for v in flight_at(f, mids[[0, -1], 0], mids[[0, -1], 1]))
+        else:
+            gaps = np.diff(t)
+            step = float(np.median(gaps))
+            P = np.array([q[:3] for q in a["r"]], float)
+            ends = []
+            for j in (0, -1):
+                near = shapely.distance(ls[j], shapely.points(P[:, :2])) <= 2 * step
+                ends.append(float(np.median(P[near, 2])) if near.any() else np.nan)
+            z0, z1 = ends
+        if not (np.isfinite(z0) and np.isfinite(z1)) or abs(z1 - z0) < STEP_RISE:
+            return f
+        gaps = np.diff(t)
+        step = float(np.median(gaps))
+        rise = (z1 - z0) / (len(t) - 1)
+        T, Z = [t[0]], [z0]
+        for j in range(1, len(t)):
+            if gaps[j - 1] >= STEP_LANDING * step:   # (level from the last step to a step before the next flight)
+                T.append(t[j] - step)
+                Z.append(Z[-1])
+            T.append(t[j])
+            Z.append(z0 + rise * j)
+        if f is not None:
+            # (past the first and last step line, f's own heights down the axis: the lower 13 m of 1962 has no step
+            # lines, and level at its first line's 229.2 m it stood 2.6 m over its foot)
+            s = (np.array([q[:2] for q in a["r"]], float) - c) @ u
+            for v, k in ((float(s.min()), 0), (float(s.max()), len(T))):
+                if (v < T[0] - STEP_IN) if k == 0 else (v > T[-1] + STEP_IN):
+                    q = c + u * v
+                    T.insert(k, v)
+                    Z.insert(k, float(flight_at(f, q[:1], q[1:])[0]))
+        p = FlightProfile(float(c[0]), float(c[1]), (float(u[0]), float(u[1])), T, Z)
+        return p if self.steps_hold(a, g, p) else f
 
     def level_flight(self, a):
         """The lidar's plane of a stairs area whose outline lies at one level (LEVEL_ONE of its points within LEVEL_NEAR
@@ -302,14 +477,9 @@ class StairsHeights:
             self.planes[k] = (a, self._level_flight(a))
         return self.planes[k][1]
 
-    def _level_flight(self, a):
-        if len(a.get("r") or []) < 3 or any(q[2] is None for q in a["r"]):
-            return None
-        rz = np.array([q[2] for q in a["r"]], float)
-        if (np.abs(rz - np.median(rz)) <= LEVEL_NEAR).mean() < LEVEL_ONE:
-            return None
-        g = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h", []) if len(h) >= 3])
-        g = g if g.is_valid else shapely.make_valid(g)
+    def lidar_inside(self, g):
+        """IPR inside a stairs area's polygon g, LEVEL_INSET in, every LEVEL_GRID: (x, y, z), or None under a level-1
+        survey area or an IPR LOD2 building, or with fewer than 4 points (the covers over passages cut out: seen)."""
         inner = g.buffer(-LEVEL_INSET)
         if inner.is_empty:
             return None
@@ -323,15 +493,53 @@ class StairsHeights:
         x, y = X[m], Y[m]
         z = np.asarray(self.seen(x, y), float)
         ok = np.isfinite(z)
-        if ok.sum() < 4:
+        return (x[ok], y[ok], z[ok]) if ok.sum() >= 4 else None
+
+    def steps_hold(self, a, g, p):
+        """Whether a stepped flight p holds against a height it was not made from: where IPR sees the stairs (lidar_inside,
+        its median under STEP_COVER over p), IPR's within STEP_OFF of p at the 90th percentile; where it reads a cover
+        or sees nothing, the outline's points (the survey's own heights) within STEP_OFF of p."""
+        s = self.lidar_inside(g)
+        if s is not None:
+            d = s[2] - np.asarray(flight_at(p, s[0], s[1]), float)
+            if np.median(d) < STEP_COVER:
+                return bool(np.percentile(np.abs(d), 90) <= STEP_OFF)
+        R = np.array([q[:3] for q in a["r"]], float)
+        return bool(np.percentile(np.abs(R[:, 2] - flight_at(p, R[:, 0], R[:, 1])), 90) <= STEP_OFF)
+
+    def lidar_fit(self, g):
+        """IPR inside a stairs area's polygon g (LEVEL_INSET in, every LEVEL_GRID) and its plane where it falls as a
+        flight (LEVEL_FALL or more, within LEVEL_RMS), not under a level-1 survey area or an IPR LOD2 building:
+        (cx, cy, coef, x, y, z), or None."""
+        s = self.lidar_inside(g)
+        if s is None:
             return None
-        x, y, z = x[ok], y[ok], z[ok]
+        x, y, z = s
         cx, cy = float(x.mean()), float(y.mean())
         A = np.column_stack([x - cx, y - cy, np.ones(len(x))])
         coef, _, rank, _ = np.linalg.lstsq(A, z, rcond=None)
         fit = A @ coef
         if rank < 3 or np.ptp(fit) < LEVEL_FALL or np.sqrt(np.mean((z - fit) ** 2)) > LEVEL_RMS:
             return None
+        return cx, cy, coef, x, y, z
+
+    def lidar_plane(self, g):
+        """IPR's plane inside a stairs area where it falls as a flight (lidar_fit): (cx, cy, coef) as flight()'s, or None."""
+        lf = self.lidar_fit(g)
+        return None if lf is None else lf[:3]
+
+    def _level_flight(self, a):
+        if len(a.get("r") or []) < 3 or any(q[2] is None for q in a["r"]):
+            return None
+        rz = np.array([q[2] for q in a["r"]], float)
+        if (np.abs(rz - np.median(rz)) <= LEVEL_NEAR).mean() < LEVEL_ONE:
+            return None
+        g = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h", []) if len(h) >= 3])
+        g = g if g.is_valid else shapely.make_valid(g)
+        lf = self.lidar_fit(g)
+        if lf is None:
+            return None
+        cx, cy, coef, x, y, z = lf
         self.levels += 1
         # (a long and wide flight down its fall line as IPR has it: two flights and the landing between them, as by
         # line 17's ramp, stairs 7675, 1.5 m level at 278.8 m between 280.7 and 276.9 m, which the plane cut through by
@@ -350,7 +558,7 @@ class StairsHeights:
         # 2030 one line; the raster shows a landing 1.5 m long as 2.5 m at a sixth of the flight's grade)
         p = shapely.get_coordinates(shapely.LineString(np.column_stack([tm, zm])).simplify(LEVEL_TOL)) if len(tm) > 1 \
             else np.column_stack([tm, zm])
-        return LidarFlight(cx, cy, u, p[:, 0], p[:, 1])
+        return FlightProfile(cx, cy, u, p[:, 0], p[:, 1])
 
     def outline(self, a):
         """The area's outline [[x, y, z]] with the points that are not the stairs' at the stairs' heights; None where
@@ -457,10 +665,14 @@ def stairs_sides(ln, D, stairs, box=None, root=ROOT):
         a = areas[i]
         f = stairs.level_flight(a) if stairs is not None else None
         f = f if f is not None else flight(a)
-        if f is not None:
+        r = stairs.outline(a) if stairs is not None and f is None else None
+        # (on the survey's steps where it has them, as the surface: SurveySurface)
+        s = stairs.stepped(a, f if f is not None or r is None else flight({**a, "r": r})) if stairs is not None else None
+        if isinstance(s, FlightProfile):
+            P = np.array(on_plane(a["r"], s), float)
+        elif f is not None:
             P = np.array(on_plane(a["r"], f), float)
         else:
-            r = stairs.outline(a) if stairs is not None else None
             P = np.array(r if r is not None else [q[:3] for q in a["r"]], float)
         P = np.vstack([P, P[:1]])
         x, y = P[:, 0], P[:, 1]
@@ -813,17 +1025,13 @@ class SurveySurface:
                     a = {**a, "r": r, "h": [h for h, _ in hs]}
                     self.bends += nb + sum(m for _, m in hs)
             if a["c"] == "stairs":
-                f = stairs.level_flight(a) if stairs is not None and a.get("l", 0) == 0 else None
-                if f is not None:   # (its outline on the lidar's plane too, so its triangles are the plane's)
-                    self.levels[i] = [q[:3] for q in a["r"]]
+                own = a
+                a, f, level = stairs_flight(a, stairs)
+                if level or isinstance(f, FlightProfile):
+                    # (its outline on the flight too, so its triangles are the flight's; its own kept for its corners
+                    # that stand apart from the ground beside, LEVEL_APART)
+                    self.levels[i] = [q[:3] for q in own["r"]]
                     a = {**a, "r": on_plane(a["r"], f), "h": [on_plane(h, f) for h in a.get("h", [])]}
-                else:
-                    f = flight(a)
-                if f is None and stairs is not None:
-                    r = stairs.outline(a)
-                    if r is not None:
-                        a = {**a, "r": r}
-                        f = flight(a)
                 if f is not None:
                     self.flights[i] = f
             if any(q[2] is None for q in a["r"]):
@@ -2437,8 +2645,9 @@ def weld(cx, cy, zc, prio, kind, label=None, zown=None, held=None, apart=None, k
       244.59 m, took the top strip's 248.03 m: a spike on the ledge every 2 m of wall (#770). Of any rank: the lawn
       beside the wing wall at the Vyšehrad tunnel's north mouth (line 17 (-724.65, -2546.51), a paved strip 0.86 m
       across climbing to 197.88 m), held at 193.68 m, climbed the wall to its top, a cone 4 m tall by the road (#771).
-    - corners `apart` (a wall area's, lifted to its top on its foot's outline: wall_face) are welded among themselves
-      only, and the others at their point without them: the wall's face stands on the ground at its foot.
+    - corners `apart` (a group number, 0 for none: 1 a wall area's, lifted to its top on its foot's outline, wall_face;
+      FLIGHT_APART a stairs' on its own flight, flight_apart) are welded with their group only, and the others at their
+      point without them: the wall's face stands on the ground at its foot.
     - a road's corner at a raised tram belt's edge (`kerbs`, belt_kerbs) keeps its own as at any kerb.
     - a lidar corner under a raised top corner (a lawn or a yard on the lidar at a sidewalk's or a platform's edge) is
       no kerb: within MEET_STEP of it it takes the edge's height, and its face rises to the lawn's own ground from
@@ -2450,7 +2659,7 @@ def weld(cx, cy, zc, prio, kind, label=None, zown=None, held=None, apart=None, k
     `label`: what gave each corner its height (default `kind`), for the report and the lidar's rule."""
     key = np.round(cx * Q).astype(np.int64) * 10_000_000_000 + np.round(cy * Q).astype(np.int64)
     if apart is not None:
-        key = key * 2 + apart
+        key = key * (FLIGHT_APART + 1) + np.asarray(apart, np.int64)
     uk, inv = np.unique(key, return_inverse=True)
     top_p = np.full(len(uk), np.inf)
     np.minimum.at(top_p, inv, prio)
@@ -2627,6 +2836,11 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             g = lattice(q["g"], WALL_LATTICE)
             if g is not None and not g.is_empty:
                 lines.append(g)
+        elif q["c"] == "stairs":  # (a flight's landings and ends across it: profile_lines, #653)
+            f = stairs_flight(D["areas"][q["area"]], stairs)[1]
+            g = profile_lines(f, q["g"]) if isinstance(f, FlightProfile) else None
+            if g is not None and not g.is_empty:
+                lines.append(g)
     for k, q in enumerate(pieces["bed"]):
         lines.append(q["g"].boundary)
         owners.append(("bed", k, q["g"]))
@@ -2746,7 +2960,8 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     from track_styles import RANK
     surface = SurveySurface(D, [pieces["survey"][owners[o][1]]["area"] for o in owner if owners[o][0] == "survey"], stairs, lidar_raw)
     log(f"  stairs: {stairs.areas} on their own heights ({stairs.points} outline points moved, StairsHeights), "
-        f"{stairs.levels} at one level on the lidar's flight (level_flight); "
+        f"{stairs.levels} at one level on the lidar's flight (level_flight), {stairs.stepped_areas} on the survey's "
+        f"steps (stepped); "
         f"{surface.bends} long outline edges follow the lidar's shape (bent)")
     # terrain: the parent triangle's plane
     m = corner_cls == "terrain"
@@ -3057,31 +3272,25 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             on_side = sv_m[st_c[np.unique(qi)]]
             c_lift[on_side] = True
             n_sides = len(on_side)
-    # (and a stairs' corner the lidar's flight takes LEVEL_APART or more off its outline's one level (level_flight, #653):
-    # the ground beside keeps that level, an upright face between them. Welded, the strips beside line 17's stairs 7675
-    # by the ramp, drawn as the walls' faces, held its sides at the top's 280.6 m over the flight's 277-280 m; apart at
-    # STAIRS_OFF, the corners of its top 1.8 m still welded, a step of 0.45 m down the flight)
-    n_level = 0
-    for a in surface.levels:
-        k = np.flatnonzero(sa == a)
-        if not len(k):
-            continue
-        ring = shapely.LineString(surface.levels[a] + surface.levels[a][:1])
-        pts = shapely.points(cx[sv_m[k]], cy[sv_m[k]])
-        zo = shapely.get_coordinates(shapely.line_interpolate_point(ring, shapely.line_locate_point(ring, pts)), include_z=True)[:, 2]
-        off = (shapely.distance(ring, pts) <= WALL_ON) & (np.abs(zc[sv_m[k]] - zo) >= LEVEL_APART)
-        c_lift[sv_m[k[off]]] = True
-        n_level += int(off.sum())
-    log(f"  {n_sides:,} stairs corners on their sides' stretches stand apart, {n_level:,} of stairs on the lidar's flight")
-    zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), c_lift & (kind != "bed"),
-                               belt & (kind != "bed"))
+    # (and a stairs' corner on its own flight (the lidar's for stairs at one level, level_flight; the survey's steps,
+    # stepped; #653) stands apart where another corner at its point is LEVEL_APART or more off it: the ground beside keeps
+    # its own level, an upright face between them (flight_apart). Welded, the strips beside line 17's stairs 7675 by the
+    # ramp, drawn as the walls' faces, held its sides at the top's 280.6 m over the flight's 277-280 m. In a group of
+    # their own in the weld (FLIGHT_APART): line 17's stairs 7676 into the Sídliště Modřany underpass, on its steps at
+    # 277.2 m at its foot, shared its sides' corners with the paved strips beside, which stand apart at the street's
+    # 280.1 m, and welded among them it took theirs, 3 m over its foot)
+    c_flight = flight_apart(cx, cy, zc, sv_m[np.isin(sa, list(surface.levels))])
+    log(f"  {n_sides:,} stairs corners on their sides' stretches stand apart, {int(c_flight.sum()):,} of stairs on their "
+        f"own flight")
+    groups = np.where(kind != "bed", np.where(c_flight, FLIGHT_APART, c_lift.astype(np.int64)), 0)
+    zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), groups, belt & (kind != "bed"))
     # (what the weld moved at a lawn's or a lidar yard's edge fades into it: meet_lidar, #770; then the weld again)
     c_area = np.full(len(cx), -1, np.int64)
     c_area[sv_m] = sa
     zc, n_faded = meet_lidar(cx, cy, zc, zf, label == "lidar", c_area, at_wall)
     if n_faded:
         met = steps["ties"]["lidar corners met a raised edge"]
-        zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), c_lift & (kind != "bed"),
+        zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), groups,
                                    belt & (kind != "bed"))
         steps["ties"]["lidar corners met a raised edge"] = met  # (the first weld's: the second finds them met)
     steps["ties"]["lidar corners faded to their edge"] = n_faded
