@@ -70,10 +70,13 @@ tram's; AI trams are dealt one (`src/vehicles.js` `liveryOf`). `tools/test_vehic
 | `share` | the part of AI sets of those types that wear it, 0 to 1 (default 0: only our tram's, or a number's in the fleet's `liveries`) |
 
 Every slot it leaves out keeps the vehicle's own. A livery naming a slot or a type its vehicle lacks is left out with
-the slot's name (`livery x left out: texture slot roof: t3h has no such slot`). The game ships none yet, so the menu
-row stays hidden: only the default liveries for now, more variety possible later (maintainer, 2026-11-13);
-`tools/test_liveries.py` serves two samples of its own, a texture and a colour on the hybrid and
-the built-in car's three colours.
+the slot's name (`livery x left out: texture slot roof: t3h has no such slot`).
+The built-in T3 1.1 adds two optional texture slots. `body` replaces its full painted atlas, including the alpha
+cutouts at the wheels and under the ends. `lights` uses the same UVs for emission, with black where the body is
+unlit. The top 80% of the image wraps from the middle of the door side towards the front, then around the far side
+and rear. The optional painted colours `bumper` and `coupler` tint the metal fittings. Height there runs from 3.06 m at the top to 0.30 m at the bottom. The last 20% paints the roof.
+Prague Advent supplies both maps. Fleet numbers, route plates and working signal lamps are drawn separately.
+
 
 ## Sound packs
 
