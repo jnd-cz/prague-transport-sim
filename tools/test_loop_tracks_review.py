@@ -67,6 +67,15 @@ class Pairs(unittest.TestCase):
                           ("Kotlářka", "Kotlářka", "9"): (290, 300)})
 
 
+class PlainFrame:
+    """A stand-in for geo.Frame without raw/'s grid (CI): x, y to lat, lon as y, x."""
+    def xy(self, la, lo):
+        return lo, la
+
+    def ll(self, x, y):
+        return y, x
+
+
 class Import(unittest.TestCase):
     def card(self):
         return {"id": "Spojovací|30", "terminus": "Spojovací", "route": "30", "options": ["outer", "middle", "inner", "unsure"],
@@ -74,8 +83,7 @@ class Import(unittest.TestCase):
                           {"x": 5645.0, "y": -307.0, "label": "inner"}]}
 
     def test_an_answer_puts_the_line_on_its_track_and_off_the_others(self):
-        from geo import Frame
-        f = Frame()
+        f = PlainFrame()   # (the real frame needs raw/'s grid, which CI has not)
         la, lo = map(float, f.ll(5652.0, -278.0))
         truth = {"loopTracks": {"places": [{"terminus": "Spojovací", "tracks": [
             {"name": "outer", "at": [[la, lo]], "lines": ["30", "9"]}], "source": "x"}]}}

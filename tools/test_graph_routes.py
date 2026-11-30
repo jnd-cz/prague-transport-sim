@@ -84,6 +84,15 @@ class OnNetwork(unittest.TestCase):
         self.assertIsNone(R.joined([[[0, 1, 0.0, 90.0]], [[1, 1, 10.0, 50.0]]], g, [0, -1]))
 
 
+class PlainFrame:
+    """A stand-in for geo.Frame without raw/'s grid (CI): lat, lon to x, y as lon, lat."""
+    def xy(self, la, lo):
+        return lo, la
+
+    def ll(self, x, y):
+        return y, x
+
+
 class Ends(unittest.TestCase):
     """Whether a single-direction tram turns at a route's end (the maintainer, #937: a single track with no way to turn,
     as at Libuš, is for a bidirectional tram only)."""
@@ -183,7 +192,10 @@ class Ends(unittest.TestCase):
             path = os.path.join(d, "truth.json")
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(fact, fh)
-            got = R.loop_tracks(path)
+            # (a stand-in for the city frame: the real one needs raw/'s grid, which CI has not)
+            from unittest import mock
+            with mock.patch("geo.Frame", PlainFrame):
+                got = R.loop_tracks(path)
         self.assertEqual([(x["terminus"], sorted(x["lines"])) for x in got], [("Spojovací", ["37", "9"]), ("Spojovací", ["1", "31"])])
         self.assertEqual(got[0]["arrive"], "Spojovací")   # (the stop they arrive at, the same unless the fact names another)
         self.assertEqual(len(got[0]["points"]), 1)
