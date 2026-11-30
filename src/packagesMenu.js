@@ -163,6 +163,14 @@ export function initPackages({ onChange }) {
 
   // (the tab opened, src/menu.js's "open" event: a fresh page, the last report and a picked file gone)
   tab.addEventListener('open', () => { last = []; render(); });
+  // the Data tab's "Remove all add-ons": each installed package as its own Remove does it, after one question
+  const clear = document.getElementById('btnClearPkgs');
+  const count = () => { clear.textContent = t('data.clear', { n: state.size }); clear.hidden = !state.size; };
+  document.getElementById('tabData').addEventListener('open', count);
+  clear.addEventListener('click', () => {
+    if (!state.size || !confirm(t('data.clearAsk', { n: state.size }))) return;
+    run(async () => { for (const id of [...state.keys()]) await remove(id); return []; }).then(count);
+  });
   onLangChange(() => { if (tab.getAttribute('aria-selected') === 'true') render(); });
 }
 

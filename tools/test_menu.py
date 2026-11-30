@@ -116,6 +116,7 @@ class Menu(unittest.TestCase):
         page.select_option("#optWeather", "snow")
         page.check("#optAuto")
         page.click("#tabData")
+        self.assertFalse(page.is_visible("#btnClearPkgs"), "no add-ons installed: nothing to remove")
         self.assertEqual(page.input_value("#optPerfSend"), "ask")
         page.select_option("#optPerfSend", "never")
         self.assertEqual(page.evaluate("localStorage.getItem('tram.perfSend')"), "never")
@@ -149,6 +150,9 @@ class Menu(unittest.TestCase):
         self.assertEqual(page.locator("#padView svg text").count(), 15, "the pad drawn with its buttons")
         pad = page.eval_on_selector_all("#padView .keys > *", "xs => xs.map((x) => x.textContent)")
         self.assertEqual(pad[pad.index("A") + 1], "doors", "each button with what its key does")
+        touch = page.eval_on_selector_all("#touchView .keys > *", "xs => xs.map((x) => x.textContent)")
+        self.assertEqual(len(touch), 2 * 14, "the touch buttons of src/touch.js, each with what it does")
+        self.assertNotIn("–", touch[1::2], "every touch button's key has an action")
         # the doors on J instead of D: the list and the game both follow
         page.evaluate("import('/src/keys.js').then((k) => { k.KEYS.doors = ['j']; })")
         page.click("#tabAbout")

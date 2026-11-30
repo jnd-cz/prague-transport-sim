@@ -12,6 +12,7 @@
 import { t, onLangChange } from './i18n.js';
 import { ROWS, rowKeys, actionOf } from './keys.js';
 import { BUTTONS, LT, RT } from './gamepad.js';
+import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
@@ -152,6 +153,14 @@ export function initMenu({ audio }) {
     const pic = document.createElement('div');
     pic.innerHTML = PAD_SVG; // (our own markup: no text from a package or a player in it)
     $('padView').replaceChildren(pic, list);
+    // the touch buttons (src/touch.js's tables): each label with what its key does
+    const touch = Object.assign(document.createElement('div'), { className: 'keys' });
+    for (const [key, label] of [...MAIN, ...SIDE]) {
+      const name = label.startsWith('tb.') ? t(label) : label;
+      touch.append(Object.assign(document.createElement('kbd'), { textContent: name }),
+        Object.assign(document.createElement('span'), { textContent: t(`pad.${key === 'Shift' ? 'deadman' : actionOf(key) ?? 'none'}`) }));
+    }
+    $('touchView').replaceChildren(touch);
   }
 
   // ---------------------------------------------------------------- over a paused shift
