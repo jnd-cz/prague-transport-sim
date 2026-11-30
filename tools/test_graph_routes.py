@@ -105,6 +105,19 @@ class Ends(unittest.TestCase):
         self.assertEqual(stub_in["turn"], [None, "single"])
         self.assertEqual(stub_out["turn"], ["single", None])
 
+    def test_a_run_near_a_depot_turns_in_it(self):
+        # (the maintainer, #940: a pull-in near a depot goes on into it, which turns the tram; no terminus outside needed)
+        # edge 3 is a depot's track: the run into it and the run out of it turn there, not by backing out of a single track
+        lengths = [100.0, 150.0, 100.0, 50.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 1, 1, 2, 0, 2, 1, 3, 0]})
+        names = {"h3": "H3", "h4": "H4", "u1": "U", "u2": "U"}
+        r = lambda st, edges: {"status": "covered", "edges": edges, "stops": [[st[0], 0, 0], [st[1], 0, 0]]}  # noqa: E731
+        pull_in = r(("h3", "u1"), [[1, 1, 100.0, 150.0], [2, 1, 0.0, 90.0]])   # (ends 10 m before the depot's track)
+        pull_out = r(("u2", "h4"), [[2, -1, 95.0, 0.0]])                        # (starts 5 m before it, running away)
+        R.ends([pull_in, pull_out], names, lengths, passes, [0, 0, 0, 0], depots={3})
+        self.assertEqual((pull_in["turn"][1], pull_in["turnM"][1]), ("depot", 10.0))
+        self.assertEqual(pull_out["turn"][0], "depot")
+
     def test_a_triangle_turns_by_backing_into_the_starting_stop(self):
         # (Zvonařka) the stem (edge 0) to switch A; the legs A-B (1), B-C (2), C-A (3); a tail beyond B (4) and the starting
         # stop's track beyond C (5), both ending dead. In along 0 and 1 to the stop near B, on into the tail, back over B-C

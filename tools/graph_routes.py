@@ -16,7 +16,8 @@ along the edge from its first node), `off` [[x, y, metres], ...] (where it left 
 `length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
 `turn` [start, end] (a covered route): how a tram turns there between this route and another meeting it at that stop's
 name (`ends`; the maintainer, #937, #940): "loop", going on never reversing (round the nearest loop back, `turnM` the
-metres); "triangle", backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
+metres); "depot", a pull-in (pull-out) run on into (out of) a depot near it, which turns the tram (`turnM` the metres); "triangle",
+backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
 reversing); "single", a single track's end left driving the other way (Libuš, Pankrác: a bidirectional tram only); null
 where no route meets it there.
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
@@ -249,9 +250,17 @@ TURN_BOUND = 5000.0  # m: the way on from a route's end to the next route's star
 JOIN_WITHIN = 300.0  # m of the next route's start where the tram may join it: a loop's two tracks between the same
                      # switches, the arriving shape matched onto the outer, the departing one onto the inner (Bílá Hora:
                      # the tram joins it 42 m on, at the switch out)
+LEAVE_WITHIN = 50.0  # m before a route's end where the tram may take the other way at a switch: the arriving shape matched
+                     # onto the wrong leg of the last switch (Výstaviště: onto the westbound track into the Planetárium
+                     # stub, 3 m past the switch where the loop's track leaves; the maintainer, #940: a regular loop)
 FORWARD = 300.0      # m a tram runs on from a route's end before it may stop and back
 BACK = 250.0         # m it backs: out of a single track's end, or into a triangle's starting stop (Zvonařka)
-KINDS = ("loop", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
+NEAR_LOOP = 1500.0   # m: a way round this short is the terminus's own loop; longer, a depot nearer than it turns the tram
+DEPOT_REACH = 2000.0  # m from a route's end into a depot's tracks (from them to a route's start): a pull-in (pull-out) run
+                      # near a depot goes on into it, which has a loop or another way to turn of its own, and needs no
+                      # terminus outside (the maintainer, #940; GTFS marks no pull-in: `exceptional` is on 386 of 574
+                      # shapes, every variant, and 11,890 of 16,252 tram trips have no `block_id`)
+KINDS = ("loop", "depot", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
 
 
 def stop_names():
@@ -263,8 +272,14 @@ def stop_names():
 def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
     """The metres a tram runs, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
     ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way (0), or over
-    the passes; None where it cannot."""
+    the passes, from a's end or from a switch it passed within LEAVE_WITHIN m before it; None where it cannot."""
     e, d, _, t = a[-1]
+    froms, back = [(e, d, t)], abs(t - a[-1][2])
+    for x, xd, x0, x1 in reversed(a[:-1]):   # (the ends of a's pieces before its last, the nearest first)
+        if back > LEAVE_WITHIN:
+            break
+        froms.append((x, xd, x1))
+        back += abs(x1 - x0)
     acc = 0.0
     for f, fd, u, u1 in b:
         if acc > JOIN_WITHIN:
@@ -273,9 +288,10 @@ def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
             return max(0.0, (u - t) * d)
         if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
             return 0.0
-        w = shortest_way(lengths, passes, oneway, e, d, t, f, fd, u, bound)
-        if w is not None:
-            return w[0]
+        for x, xd, tx in froms:
+            w = shortest_way(lengths, passes, oneway, x, xd, tx, f, fd, u, bound)
+            if w is not None:
+                return w[0]
         acc += abs(u1 - u)
     return None
 
@@ -321,7 +337,76 @@ def turn_of(lengths, passes, oneway, a, b, bound=TURN_BOUND):
     return None
 
 
-def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND):
+def depot_edges(g, yards, near=3.0, share=0.5):
+    """The graph's edges that are a depot's tracks: over `share` of their length within `near` m of `yards` (OSM's tram
+    ways with service=yard, city frame lines)."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    if not yards:
+        return set()
+    zone = unary_union([y.buffer(near) for y in yards])
+    out = set()
+    for i in range(len(g["edges"]["a"])):
+        line = LineString(track_graph.edge_points(g, i))
+        if line.length > 0 and line.intersection(zone).length >= share * line.length:
+            out.add(i)
+    return out
+
+
+def osm_yards():
+    """OSM's tram ways with service=yard (the depots' tracks), as city frame lines."""
+    from shapely.geometry import LineString
+    from geo import Frame
+    import osm_local
+    f, out = Frame(), []
+    for w in osm_local.ways(lambda t: t.get("railway") == "tram" and t.get("service") == "yard"):
+        x, y = f.xy([q["lat"] for q in w["geometry"]], [q["lon"] for q in w["geometry"]])
+        out.append(LineString(list(zip(map(float, x), map(float, y)))))
+    return out
+
+
+def to_depot(lengths, passes, oneway, depots, e, d, t, bound=DEPOT_REACH):
+    """The metres from t m along edge e running in direction d, never reversing, into a depot's track, or None."""
+    import heapq
+    if e in depots:
+        return 0.0
+    heap, seen = [((lengths[e] - t) if d > 0 else t, e, 1 if d > 0 else 0)], set()
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in seen or dist > bound:
+            continue
+        seen.add((x, end))
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if oneway[y] and oneway[y] != yd:
+                continue
+            if y in depots:
+                return dist
+            heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    return None
+
+
+def from_depots(lengths, passes, oneway, depots, bound=DEPOT_REACH):
+    """{(edge, end): metres}: how far a tram runs out of the depots' tracks, never reversing, to enter each edge at that
+    end (its far end, where the next edge begins), within `bound`."""
+    import heapq
+    heap, best = [], {}
+    for x in depots:
+        for end in (0, 1):
+            heapq.heappush(heap, (0.0, x, end))
+    while heap:
+        dist, x, end = heapq.heappop(heap)
+        if (x, end) in best or dist > bound:
+            continue
+        best[(x, end)] = dist
+        for (y, yend) in passes.get((x, end), ()):
+            yd = 1 if yend == 0 else -1
+            if not (oneway[y] and oneway[y] != yd):
+                heapq.heappush(heap, (dist + lengths[y], y, 1 - yend))
+    return best
+
+
+def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=()):
     """Each covered route's `turn` [start, end] (the module's docstring) and, for a loop, `turnM` [start, end]: the
     metres round. Routes meet at a stop by its name (the arrival and departure platforms of a terminus have different
     IDs), and an end no route meets so meets the same line's routes the other way; of the ways two routes meet the best
@@ -349,6 +434,26 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND):
          if b is not a and b.get("route") == a.get("route") and b.get("direction") != a.get("direction"))
     meet((a, b) for b in ok if alone(b, 0) for a in ok
          if a is not b and a.get("route") == b.get("route") and a.get("direction") != b.get("direction"))
+    # (a pull-in or pull-out near a depot turns in it: where no loop of the terminus's own turns the tram, NEAR_LOOP)
+    if depots:
+        out = from_depots(lengths, passes, oneway, depots)
+        for r in ok:
+            for i in (0, 1):
+                if r["turn"][i] == "loop" and r["turnM"][i] is not None and r["turnM"][i] <= NEAR_LOOP:
+                    continue
+                if i == 1:
+                    e, d, _, t = r["edges"][-1]
+                    m = to_depot(lengths, passes, oneway, depots, e, d, t)
+                else:
+                    f, fd, u, _ = r["edges"][0]
+                    if f in depots:
+                        m = 0.0
+                    else:   # (out of a depot's track to the node f is run from, then along f to the start)
+                        k = 0 if fd > 0 else 1
+                        m = min((out[p] for p in passes.get((f, k), ()) if p in out), default=None)
+                        m = None if m is None else m + (u if fd > 0 else lengths[f] - u)
+                if m is not None and m <= DEPOT_REACH:
+                    r["turn"][i], r["turnM"][i] = "depot", round(m, 1)
     return ok
 
 
@@ -466,7 +571,7 @@ def main():
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
               f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
     names = stop_names()
-    ends(out, names, lengths, passes, sp["dir"])
+    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()))
     for kind in KINDS[1:] + (None,):
         at = sorted({names.get(s, s) for r in out if r.get("turn") for k, s in ((0, r["stops"][0][0]), (1, r["stops"][-1][0]))
                      if r["turn"][k] == kind})
