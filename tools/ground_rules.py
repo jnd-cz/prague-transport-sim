@@ -91,9 +91,12 @@ RULES = {
     "stairs": {
         "what": "flights of stairs and ramps: their steps, sides and ends, and a road beside a stair well (#447, #653, #786)",
         "code": ["ground_mesh.flight", "ground_mesh.climbs", "ground_mesh.StairsHeights", "ground_mesh.stairs_sides",
-                 "ground_mesh.STAIRS*", "ground_mesh.survey_edges", "ground_mesh.RISER*", "ground_mesh.stairs_edges"],
+                 "ground_mesh.STAIRS*", "ground_mesh.survey_edges", "ground_mesh.RISER*", "ground_mesh.stairs_edges",
+                 "ground_mesh.LEVEL_*", "ground_mesh.on_plane"],
         "places": ["stairs-reversed-ramp", "stairs-beside-a-building", "stairs-not-there", "stairs-belvedere-wall",
-                   "stairs-dobeska", "krejcarek-ramp", "branik-platform-ramps", "road-at-a-stair-well"],
+                   "stairs-dobeska", "krejcarek-ramp", "branik-platform-ramps", "road-at-a-stair-well",
+                   "stairs-at-the-top-level-by-a-ramp", "narrow-stairs-at-the-top-level", "wide-stairs-at-the-top-level",
+                   "wide-stairs-at-the-foot-level", "narrow-stairs-at-the-foot-level"],
     },
     "platforms": {
         "what": "platforms: level along the track, their walls and kerbs (#776, #786)",

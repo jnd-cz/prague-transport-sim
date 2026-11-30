@@ -32,7 +32,8 @@
   "groundPlaces": "tools/ground_place.py: the places a ground change is built and measured at (#757)",
   "openTrackReview": "tools/track_styles.py (open_answers: the style between the two points); tools/open_track.py (no card again)",
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
-  "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it"
+  "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
+  "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it"
  },
  "t3PhotoModel": [
   {
@@ -7314,6 +7315,155 @@
     }
    ]
   },
+  "stairs-at-the-top-level-by-a-ramp": {
+   "line": "17",
+   "at": [
+    -407.1,
+    -9170.1
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "stairs 2.5 m across down beside a ramp to an underpass on line 17 (50.00519, 14.43314), survey area 7675 on batch G: its outline at the sidewalk's 280.5-280.7 m on 58 of 60 points, IPR's flight 280.7 -> 276.9 m; drawn flat, a 3 m drop at its foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.00519-14.43314 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -402.3,
+      -9172.1
+     ],
+     "to": [
+      -411.8,
+      -9168.1
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "largest step m": 0.3
+     },
+     "why": "two flights as IPR has them, 280.7 -> 279.0 m, a landing at 278.8 m, 278.6 -> 276.9 m (the maintainer: the lidar shows two flights, 2026-11-30): batch G drew them at the outline's one level, off IPR on 9 m of the 10 m; a plane cut the landing by 0.3 m"
+    }
+   ]
+  },
+  "narrow-stairs-at-the-top-level": {
+   "line": "17",
+   "at": [
+    -761.6,
+    -2205.2
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "a flight 1 m across on line 17 (50.06679, 14.41498), its outline at the top's 192.4 m, IPR's flight 191.8 -> 189.0 m; drawn flat (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.06679-14.41498 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -761.4,
+      -2208.0
+     ],
+     "to": [
+      -761.9,
+      -2202.5
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "wide-stairs-at-the-top-level": {
+   "line": "22",
+   "at": [
+    -2255.1,
+    641.2
+   ],
+   "reach": 16,
+   "issue": 653,
+   "what": "stairs 3.5 m across on lines 22 and 23 (50.09031, 14.38888), 85 % of their outline at 270.6 m, IPR's flight 270.3 -> 265.3 m over 20 m; drawn off IPR on 19.8 m of the 20.5 m down them (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.09031-14.38888 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -2265.3,
+      640.7
+     ],
+     "to": [
+      -2244.8,
+      641.7
+     ],
+     "expect": {
+      "off the lidar m": 2.1,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "wide-stairs-at-the-foot-level": {
+   "line": "9",
+   "at": [
+    911.0,
+    -1469.5
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "stairs 6.5 m across on lines 9 and 22 (50.07541, 14.43673), their outline at the foot's 244.5 m, IPR's flight 246.9 -> 244.4 m; drawn flat at the foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.07541-14.43673 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      913.8,
+      -1465.3
+     ],
+     "to": [
+      908.3,
+      -1473.8
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "narrow-stairs-at-the-foot-level": {
+   "line": "9",
+   "at": [
+    -7503.8,
+    -1496.9
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "a flight 1.5 m across on line 9 (50.06479, 14.32034), its outline at the foot's 311.9 m, IPR's flight 315.2 -> 311.7 m over 12 m; drawn flat at the foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.06479-14.32034 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -7503.5,
+      -1502.9
+     ],
+     "to": [
+      -7504.0,
+      -1490.9
+     ],
+     "expect": {
+      "off the lidar m": 1.2,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
   "walkway-under-a-slab": {
    "line": "9",
    "at": [
@@ -8125,6 +8275,225 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   }
+  ]
+ },
+ "stairsLevelsReview": {
+  "note": "The user's answers to the review of stairs at one level in the survey (reports/review/stairs-levels-N.json, tools/stairs_levels_review.py, #653): how stairs run whose survey outline lies at one level where IPR's lidar inside them falls as a flight. `place` is a point inside the stairs (lat, lon); `survey` the outline's level, `top` and `foot` the lidar plane's highest and lowest heights inside them the card showed (m), `wide` their width (m); `level` is lidar, survey, covered, not stairs, or unsure (which no rule reads).",
+  "answers": [
+   {
+    "id": "stairs-level-50.00448-14.41872",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0044767,
+     14.4187185
+    ],
+    "survey": 215.35,
+    "top": 214.96,
+    "foot": 211.28,
+    "wide": 2.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.00519-14.43314",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0051927,
+     14.4331401
+    ],
+    "survey": 280.67,
+    "top": 280.69,
+    "foot": 276.87,
+    "wide": 2.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06310-14.31550",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0630952,
+     14.3155045
+    ],
+    "survey": 324.67,
+    "top": 327.18,
+    "foot": 325.54,
+    "wide": 1.5,
+    "level": "unsure",
+    "note": "very likely yes because of terrain slope but can't see due to house's private area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06479-14.32034",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0647933,
+     14.3203388
+    ],
+    "survey": 311.86,
+    "top": 315.15,
+    "foot": 311.65,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06509-14.32551",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0650921,
+     14.325511
+    ],
+    "survey": 299.96,
+    "top": 302.62,
+    "foot": 300.39,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06679-14.41498",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0667928,
+     14.4149823
+    ],
+    "survey": 192.38,
+    "top": 191.76,
+    "foot": 188.95,
+    "wide": 1.0,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.07316-14.41464",
+    "lines": [
+     "9",
+     "17"
+    ],
+    "place": [
+     50.0731632,
+     14.4146423
+    ],
+    "survey": 198.12,
+    "top": 199.09,
+    "foot": 193.74,
+    "wide": 6.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.07541-14.43673",
+    "lines": [
+     "9",
+     "22"
+    ],
+    "place": [
+     50.0754063,
+     14.4367287
+    ],
+    "survey": 244.45,
+    "top": 246.94,
+    "foot": 244.43,
+    "wide": 6.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.08426-14.37590",
+    "lines": [
+     "22"
+    ],
+    "place": [
+     50.0842592,
+     14.3759038
+    ],
+    "survey": 312.95,
+    "top": 312.21,
+    "foot": 309.45,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-22.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.09031-14.38888",
+    "lines": [
+     "22",
+     "23"
+    ],
+    "place": [
+     50.0903125,
+     14.3888795
+    ],
+    "survey": 270.58,
+    "top": 270.27,
+    "foot": 265.33,
+    "wide": 3.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-22.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.09165-14.41937",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0916523,
+     14.4193701
+    ],
+    "survey": 191.68,
+    "top": 188.78,
+    "foot": 186.81,
+    "wide": 2.0,
+    "level": "unsure",
+    "note": "hard to see, inside hotel's area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.10393-14.47293",
+    "lines": [
+     "37"
+    ],
+    "place": [
+     50.1039261,
+     14.4729304
+    ],
+    "survey": 188.62,
+    "top": 187.76,
+    "foot": 186.07,
+    "wide": 1.5,
+    "level": "unsure",
+    "note": "can't see, house private area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-37.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.10715-14.54778",
+    "lines": [
+     "37"
+    ],
+    "place": [
+     50.1071524,
+     14.5477769
+    ],
+    "survey": 239.37,
+    "top": 239.8,
+    "foot": 235.44,
+    "wide": 3.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-37.json), 2026-11-29 (#653)"
    }
   ]
  }

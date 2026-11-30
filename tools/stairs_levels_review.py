@@ -42,16 +42,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing  # noqa: E402
 from geo import Frame  # noqa: E402
 
+import ground_mesh as gm  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 LINES = "9,17,22,23,37"
-INSET = 0.3     # m in from the outline: the inside read (a stairs' side wall and the raster's smear of it lie outside)
-GRID = 0.5      # m between the points read inside
+# (a flight at one level as the build's rule reads it: ground_mesh.StairsHeights.level_flight and its LEVEL_*)
+INSET, GRID = gm.LEVEL_INSET, gm.LEVEL_GRID   # m in from the outline where the lidar is read, and how often
+LEVEL, ONE = gm.LEVEL_NEAR, gm.LEVEL_ONE   # m of the median, and the share of the outline's points within it
+FALL, RMS = gm.LEVEL_FALL, gm.LEVEL_RMS   # m: the lidar plane's fall, and how near the lidar lies to it
 OFF = 1.0       # m: a point of the drawn ground this far off the lidar is off it
 SHARE = 0.2     # of the inside off the lidar: the stairs are drawn off it
-LEVEL = 0.5     # m: an outline point this near the outline's median lies at its level
-ONE = 0.8       # of the outline's points at its level: the outline lies at one level
-FALL = 1.5      # m: a lidar plane falling this much across the stairs is a flight (a storey's stairs rise 2.5-3.5 m)
-RMS = 0.35      # m: the lidar inside lies this near its plane (a flight, not a landing beside a drop)
 NARROW = 2.0    # m: a flight narrower than this the 1 m raster may not see (maintainer, 2026-11-23)
 PER_GROUP = 6   # the cards of each width group
 SAME = 0.5      # m: two lines' areas whose inside points lie this near are one place
@@ -85,12 +85,7 @@ def polygon(a):
     return g if g.is_valid else g.buffer(0)
 
 
-def width(g):
-    """Twice the depth of the outline's deepest inside point, every 0.25 m (0 where 0.25 m in is outside)."""
-    w = 0.0
-    while not g.buffer(-(w / 2 + 0.25) + 1e-6).is_empty and w < 20:
-        w += 0.5
-    return w
+width = gm.width   # (twice the depth of the outline's deepest inside point, every 0.25 m)
 
 
 def inside(g):
