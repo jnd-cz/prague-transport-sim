@@ -214,7 +214,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them, the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
-| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speed every 5 m from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
+| `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
 | `osm_signals` | `lineN.signals.json` | line 17 only, until the placement rules (#22): OSM traffic signals |
 | `osm_validate` | `lineN.validate.json` | every line: a check of the line against OSM |
