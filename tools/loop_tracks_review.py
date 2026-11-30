@@ -172,7 +172,7 @@ def write_sets(lines_):
             path.unlink(missing_ok=True)
             print(f"line {ln}: no card")
             continue
-        with replacing(ROOT / "reports" / "review" / f"loop-tracks-{ln}.json", "w", encoding="utf-8") as fh:
+        with replacing(path, "w", encoding="utf-8", newline="\n") as fh:   # (LF on every system, as the repository keeps it)
             json.dump({"schema": 1, "issue": ISSUE, "line": ln, "graph": g["build"],
                        "title": "Terminus loops: on which track each line's trams rest", "findings": found},
                       fh, ensure_ascii=False, indent=1)
