@@ -13,7 +13,9 @@ the close pole; a single anchor over 9 m out carries nothing. The arithmetic is 
 
 Each record: `kind` `catenary_pole` or `wall_rosette`, `x`, `y`, `mount` (`ground`, `wall`), `source` `rule:placement`,
 and the span it carries: `span` (its route position, m), `side` (+1 left of the line's direction, -1 right) and `lat`
-(m off the route). Its `id` is the kind and its place to 0.1 m in S-JTSK: the rule has no source identity.
+(m off the route). Its `id` is the kind and its place to 0.1 m in S-JTSK: the rule has no source identity. A support
+that carries further spans (two spans anchored at one place, as line 9's route over the city graph has at three) is one
+record, the others in `also` [[span, side, lat], ...].
 """
 import json
 import math
@@ -245,12 +247,17 @@ class Rule:
 
 def records(line, walls=()):
     """The supports as the feature layer's records."""
-    out = []
+    out, at = [], {}
     for s, side, (wall, lat, x, y) in Rule(line, walls).supports():
         kind = 'wall_rosette' if wall else 'catenary_pole'
         e, n = round(x + ORIGIN[0], 1), round(y + ORIGIN[1], 1)
-        out.append({'id': f'{kind}:rule:{e},{n}', 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
-                    'source': 'rule:placement', 'span': round(s, 2), 'side': side, 'lat': round(lat, 3)})
+        fid = f'{kind}:rule:{e},{n}'
+        if fid in at:   # (one support at one place: it carries this span too)
+            at[fid].setdefault('also', []).append([round(s, 2), side, round(lat, 3)])
+            continue
+        at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
+                   'source': 'rule:placement', 'span': round(s, 2), 'side': side, 'lat': round(lat, 3)}
+        out.append(at[fid])
     return out
 
 
