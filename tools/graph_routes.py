@@ -271,6 +271,9 @@ DEPOT_REACH = 2000.0  # m from a pull-in's end into a depot's tracks (from them 
                       # outside (the maintainer, #940)
 REST_NEAR = 4.0      # m: a resting place's track (data/truth.json loopTracks) lies this near its point
 PAIR_NEAR = 500.0     # m between an end and a start of any line that meet where neither name nor line pairs them
+PAIR_SHARE = 0.5      # a line turning at a stop on its regular route arrives and leaves again about as often: the fewer
+                      # trips at least this share of the more (Kobylisy 214 in, Březiněveská 208 out; Starý Hloubětín's
+                      # 32 pull-outs of line 12 against its 2 trips into Vozovna Hloubětín)
 KINDS = ("loop", "depot", "triangle", "single")  # (the better first: what a single-direction tram can do, then what it cannot)
 
 
@@ -471,7 +474,8 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
     ending (starting) within PAIR_NEAR m of it (`places`: {stop ID: (x, y)}), after the depots; of the ways two routes
     meet the best counts (KINDS, the shorter loop). The timetable's pull-ins and pull-outs turn in the depot (`depots`:
     its tracks' edges); so does an end with no other way within DEPOT_REACH of one (Vinice: the first trips of the
-    morning start there unmarked, the run from the depot ending before the first stop)."""
+    morning start there unmarked, the run from the depot ending before the first stop), and an unmarked one within
+    DEPOT_REACH at a stop its line passes on its regular route and never turns at (`pulled`)."""
     ok = [r for r in routes if r["status"] == "covered" and r["edges"] and r["stops"]]
     last = lambda r: names.get(r["stops"][-1][0])  # noqa: E731
     first = lambda r: names.get(r["stops"][0][0])  # noqa: E731
@@ -498,10 +502,40 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
     # (a pull-in ends in a depot and a pull-out starts in one, as the timetable marks them (PULL_IN, PULL_OUT): the depot
     # turns the tram; `turnM` the metres into it (out of it) where its tracks are known, within DEPOT_REACH)
     out = from_depots(lengths, passes, oneway, depots) if depots else {}
+    passed = {}   # (each line's stops on its regular route: those its routes pass, neither first nor last, but for the runs
+    for r in ok:  # into and out of depots, which pass a block loop's stops: Kobylisy B on the way into Vozovna Kobylisy)
+        if r.get("pullIn", 0) < 0.5 and r.get("pullOut", 0) < 0.5:
+            passed.setdefault(r.get("route"), set()).update(s[0] for s in r["stops"][1:-1])
+
+    tally = {}    # ((line, direction, stop ID, 0 start or 1 end): the unmarked trips starting or ending there)
+    for r in ok:
+        for i in (0, 1):
+            if r.get("pullIn" if i else "pullOut", 0) < 0.5:
+                k = (r.get("route"), r.get("direction"), r["stops"][-1 if i else 0][0], i)
+                tally[k] = tally.get(k, 0) + r.get("trips", 1)
+
+    def pulled(r, i):
+        # (the timetable leaves a pull-out unmarked where its first stop lies on the line's regular route, and a pull-in
+        # where its last does: the maintainer, #940, line 12's and 37's first trips from Starý Hloubětín B out of Vozovna
+        # Hloubětín. A line that turns there leaves again the other way from a stop of that name or one within PAIR_NEAR m
+        # about as often (PAIR_SHARE): line 17 at Vozovna Kobylisy, and at Kobylisy, round the block to Březiněveská;
+        # line 9 at Vozovna Motol round the depot's tracks to Hotel Golf, the terminus of a diversion on 31 Oct and
+        # 1 Nov 2026, the maintainer, #940)
+        s = r["stops"][-1 if i else 0][0]
+        if s not in passed.get(r.get("route"), ()):
+            return False
+        mine = tally.get((r.get("route"), r.get("direction"), s, i), 0)
+        for (ln, d, t, j), n in tally.items():
+            if ln != r.get("route") or d == r.get("direction") or j == i:
+                continue
+            if (names.get(t) == names.get(s) or places and s in places and t in places
+                    and math.dist(places[s], places[t]) <= PAIR_NEAR) and min(n, mine) >= PAIR_SHARE * max(n, mine):
+                return False
+        return True
     for r in ok:
         for i in (0, 1):
             marked = r.get("pullIn" if i == 1 else "pullOut", 0) >= 0.5
-            if not marked and (r["turn"][i] is not None or not depots):
+            if not marked and (r["turn"][i] is not None or not depots) and not (depots and pulled(r, i)):
                 continue
             if marked:
                 r["turn"][i], r["turnM"][i] = "depot", None
