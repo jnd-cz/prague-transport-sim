@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE, SHOTS = "37", None
@@ -153,7 +154,7 @@ class Help(unittest.TestCase):
                 head = "w => document.querySelector('#helpBody h2')?.textContent === w"
                 page.evaluate("import('/src/i18n.js').then((m) => m.setLang('cs'))")
                 page.wait_for_function("() => document.querySelector('#btnNews').textContent === 'Co je nového'", timeout=15000)
-                page.click("#btnNews")
+                menu_ui.click(page, "#btnNews")
                 page.wait_for_function(head, arg=releases("CHANGELOG.md")[0], timeout=15000)  # (its date the Czech way)
                 page.evaluate("import('/src/i18n.js').then((m) => m.setLang('en'))")
                 page.wait_for_function(head, arg=releases("CHANGELOG.en.md")[0], timeout=15000)

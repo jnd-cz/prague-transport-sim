@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The game's menu in tabs (#896): python -P -E tools/test_menu.py [--line 37] [--shots DIR]
+The real game at phone and desktop size: it opens on Drive with Start visible, every tab shows its panel and every
+control of the old single card is in its tab, the tabs work by keyboard, nothing runs off the side. The kept
+settings survive a reload and Reset clears them; the performance summary's ask / always / never is the Data tab's.
+The Controls tab lists the keys from src/keys.js, the table the game reads: a key changed there changes the list
+and what the key does in a shift. The pause panel's Settings opens the tabs over the paused shift with the shift's
+own choices disabled and the drawing's applied, and Back returns to it. Submit links to the contributor guide.
+--shots saves each tab at each size (the PR's pictures)."""
+import argparse
+import faulthandler
+import functools
+import http.server
+import os
+import sys
+import threading
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LINE, SHOTS = "37", None
+SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
+TABS = ["drive", "gameplay", "graphics", "audio", "vehicles", "controls", "data", "about"]
+# where the old card's controls went (the issue's table), and the buttons
+WHERE = {"drive": ["selLine", "selStop", "selTrip"],
+         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optWeather", "optTemp"],
+         "graphics": ["optScale", "optAA", "optPerf", "btnPerfTest", "btnPerfRef"],
+         "audio": ["optVolume", "optMute", "optAnnouncementVoice", "optAnnouncementDistance", "optAnnouncementVolume"],
+         "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "pkgBody"],
+         "controls": ["optControls", "keyList", "padView"],
+         "data": ["optKeep", "optPerfSend", "btnReset"],
+         "about": ["attrib", "btnNews"]}
+MENU = "!document.getElementById('menu').classList.contains('hidden')"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", f"line{LINE}.json")), "needs data/: snapshot.py data-fetch")
+class Menu(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        faulthandler.dump_traceback_later(900, exit=True)
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_address[1]}/index.html?line={LINE}"
+        cls.pw = sync_playwright().start()
+        cls.browser = gpu.launch(cls.pw)[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+
+    def open(self, size="desktop", lang="en"):
+        (w, h), touch = SIZES[size]
+        ctx = self.browser.new_context(viewport={"width": w, "height": h}, is_mobile=touch, has_touch=touch,
+                                       locale="cs-CZ" if lang == "cs" else "en-GB")
+        page = ctx.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())  # (Reset asks first)
+        page.goto(self.url)
+        page.wait_for_function(MENU, timeout=240000)
+        self.addCleanup(ctx.close)
+        return page
+
+    def test_tabs_at_each_size(self):
+        for size, ((w, h), _) in SIZES.items():
+            with self.subTest(size=size):
+                page = self.open(size)
+                self.assertEqual(page.evaluate("menu.tab"), "drive", "the menu opens on Drive")
+                for tab in TABS:
+                    page.click(f"#menuTabs [data-tab={tab}]")
+                    r = page.evaluate("""(tab) => {
+                      const p = document.querySelector(`[data-panel=${tab}]`), card = document.getElementById('menuCard').getBoundingClientRect();
+                      const start = document.getElementById('btnStart').getBoundingClientRect();
+                      return { shown: !p.hidden, others: [...document.querySelectorAll('[role=tabpanel]')].filter((x) => !x.hidden).length,
+                               selected: document.querySelector(`[data-tab=${tab}]`).getAttribute('aria-selected'),
+                               wide: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight,
+                               cardIn: card.bottom <= innerHeight + 0.5 && card.top >= -0.5, startIn: start.bottom <= innerHeight && start.top >= 0 && start.width > 0 };
+                    }""", tab)
+                    self.assertEqual((r["shown"], r["others"], r["selected"]), (True, 1, "true"), tab)
+                    self.assertLessEqual(r["wide"], 0, f"{size} {tab}: sideways scroll")
+                    self.assertLessEqual(r["tall"], 0, f"{size} {tab}: the page scrolls")
+                    self.assertTrue(r["cardIn"] and r["startIn"], f"{size} {tab}: the card or Start out of the window ({r})")
+                    for el in WHERE[tab]:
+                        self.assertEqual(page.evaluate("(id) => document.getElementById(id)?.closest('[role=tabpanel]')?.dataset.panel", el), tab, el)
+                    if SHOTS:
+                        os.makedirs(SHOTS, exist_ok=True)
+                        page.screenshot(path=os.path.join(SHOTS, f"menu-{size}-{tab}.png"))
+                self.assertEqual(page.errors, [])
+
+    def test_keyboard_and_address(self):
+        page = self.open()
+        page.focus("#tabDrive")
+        page.keyboard.press("ArrowRight")
+        self.assertEqual(page.evaluate("[menu.tab, document.activeElement.id]"), ["gameplay", "tabGameplay"])
+        page.keyboard.press("End")
+        self.assertEqual(page.evaluate("menu.tab"), "about")
+        page.keyboard.press("ArrowRight")
+        self.assertEqual(page.evaluate("menu.tab"), "drive", "round to the first")
+        page.evaluate("location.hash = '#settings/controls'")
+        page.wait_for_function("menu.tab === 'controls'", timeout=5000)
+
+    def test_kept_settings_and_reset(self):
+        page = self.open()
+        page.click("#tabGameplay")
+        page.select_option("#optWeather", "snow")
+        page.check("#optAuto")
+        page.click("#tabData")
+        self.assertEqual(page.input_value("#optPerfSend"), "ask")
+        page.select_option("#optPerfSend", "never")
+        self.assertEqual(page.evaluate("localStorage.getItem('tram.perfSend')"), "never")
+        page.evaluate("localStorage.setItem('tram.fleet', JSON.stringify({ t3: '6102' }))")  # (an old key stays its own)
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual((page.input_value("#optWeather"), page.is_checked("#optAuto")), ("snow", True), "kept over a reload")
+        page.click("#tabData")
+        self.assertEqual(page.input_value("#optPerfSend"), "never")
+        page.select_option("#optPerfSend", "ask")
+        self.assertIsNone(page.evaluate("localStorage.getItem('tram.perfSend')"), "ask: no key, as before #896")
+        # not kept: the next change is not stored
+        page.uncheck("#optKeep")
+        page.click("#tabGameplay")
+        page.select_option("#optWeather", "rain")
+        self.assertNotIn("rain", page.evaluate("localStorage.getItem('tram.settings')"))
+        page.click("#tabData")
+        page.check("#optKeep")
+        page.click("#btnReset")
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual((page.input_value("#optWeather"), page.is_checked("#optAuto")), ("dry", False), "the defaults after Reset")
+        self.assertIsNone(page.evaluate("localStorage.getItem('tram.fleet')"), "Reset clears the old keys too")
+        self.assertEqual(page.errors, [])
+
+    def test_the_key_table_drives_the_list_and_the_game(self):
+        page = self.open()
+        page.click("#tabControls")
+        rows = page.eval_on_selector_all("#keyList kbd", "ks => ks.map((k) => k.textContent)")
+        self.assertIn("W / ↑", rows)
+        self.assertIn("P / Esc", rows)
+        self.assertEqual(page.locator("#padView svg text").count(), 15, "the pad drawn with its buttons")
+        pad = page.eval_on_selector_all("#padView .keys > *", "xs => xs.map((x) => x.textContent)")
+        self.assertEqual(pad[pad.index("A") + 1], "doors", "each button with what its key does")
+        # the doors on J instead of D: the list and the game both follow
+        page.evaluate("import('/src/keys.js').then((k) => { k.KEYS.doors = ['j']; })")
+        page.click("#tabAbout")
+        page.click("#tabControls")
+        rows = page.eval_on_selector_all("#keyList kbd", "ks => ks.map((k) => k.textContent)")
+        self.assertIn("J", rows)
+        page.click("#tabDrive")
+        page.select_option("#selTrip", index=0)
+        page.click("#btnStart")
+        page.wait_for_function("window.game && !document.body.classList.contains('loading') && document.body.classList.contains('shift')", timeout=120000)
+        was = page.evaluate("game.doorState")
+        page.keyboard.press("d")
+        page.wait_for_timeout(300)
+        self.assertEqual(page.evaluate("game.doorState"), was, "D is no door key any more")
+        page.keyboard.press("j")
+        page.wait_for_function("(was) => game.doorState !== was", arg=was, timeout=5000)
+        self.assertEqual(page.errors, [])
+
+    def test_settings_over_a_paused_shift(self):
+        page = self.open()
+        page.select_option("#selTrip", index=0)
+        page.click("#btnStart")
+        page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=120000)
+        page.keyboard.press("p")
+        page.wait_for_selector("#btnSettings:visible", timeout=5000)
+        page.click("#btnSettings")
+        r = page.evaluate("""() => ({ midshift: document.getElementById('menu').classList.contains('midshift'), tab: menu.tab,
+            weather: document.getElementById('optWeather').disabled, line: document.getElementById('selLine').disabled,
+            scale: document.getElementById('optScale').disabled, start: getComputedStyle(document.getElementById('btnStart')).display,
+            back: getComputedStyle(document.getElementById('btnBack')).display === 'none' ? 'hidden' : 'shown' })""")
+        self.assertEqual(r, {"midshift": True, "tab": "graphics", "weather": True, "line": True, "scale": False, "start": "none", "back": "shown"})
+        page.select_option("#optScale", "0.75")
+        self.assertIn("0.75", page.evaluate("localStorage.getItem('tram.gfx')"), "the drawing's change applies mid-shift")
+        page.keyboard.press("Escape")
+        page.wait_for_function("document.getElementById('menu').classList.contains('hidden')", timeout=5000)
+        self.assertTrue(page.evaluate("game.paused"), "Back leaves the shift paused")
+        page.wait_for_selector("#pausePanel.show", timeout=5000)
+        self.assertFalse(page.evaluate("document.getElementById('optWeather').disabled"), "enabled again after Back")
+        page.click("#btnSettings")
+        page.click("#btnBack")
+        page.wait_for_function("document.getElementById('menu').classList.contains('hidden')", timeout=5000)
+        self.assertEqual(page.errors, [])
+
+    def test_submit_links_to_the_guide(self):
+        for lang, guide in (("en", "docs/vehicles.md"), ("cs", "docs/vehicles.cs.md")):
+            with self.subTest(lang=lang):
+                page = self.open(lang=lang)
+                page.click("#btnVehicles")
+                links = page.eval_on_selector_all("#subStart a", "as => as.map((a) => a.href)")
+                self.assertTrue(any(x.endswith(guide) for x in links), links)
+                self.assertTrue(any(x.endswith("/AGENTS.md") for x in links), links)
+                self.assertTrue(page.is_visible("#subStart"))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--line", default=LINE)
+    ap.add_argument("--shots")
+    a, rest = ap.parse_known_args()
+    LINE, SHOTS = a.line, a.shots
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    unittest.main(argv=[sys.argv[0], *rest], verbosity=2)
