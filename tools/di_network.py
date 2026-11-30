@@ -12,6 +12,10 @@ tags).
 - record ends that meet (within JOIN): a fork, a crossing drawn as four records, a track end;
 - a chain's lone end on another chain's middle (within ATTACH): a branch the provider did not split the through
   track for (Palackého náměstí); where the branch first runs on the track as a copy, it joins where it leaves;
+- two records overlapping in line, each end on the other's middle (OVERLAP_JOIN): one track, joined halfway along the
+  overlap (#934: DI enters a track's next record a few metres back over the last one's end, Spořilov, Smíchov, Kobylisy);
+- ends meeting on another chain's middle, one of them leaving in line with it: a branch (#934: north of Vítězné
+  náměstí the straight branch starts where three records end, on the curving track);
 - an interlaced branch (`Source.interlaced`, Čechův most, Ohrada) joins the through track at its tip;
 - two chains crossing inside both (a diamond crossing drawn through).
 
@@ -42,6 +46,15 @@ import sources  # noqa: E402  (fact_state, #670)
 
 JOIN = di_tracks.JOIN    # m: record ends this near meet
 ATTACH = 0.5             # m: a lone chain end this near another chain's middle joins it there
+OVERLAP_JOIN = 20.0, 0.08, 0.20  # m: two records overlapping in line by up to this (Kobylisy: 15 m), each end on the
+                           # other's middle and lying within the second of each other along the overlap, are one track (DI's
+                           # re-entries differ from the old records by up to 8.8 cm; an interlaced track runs 9-17 cm beside
+                           # its partner and stays two); within the third where the two were entered on different dates: a
+                           # track surveyed again over an old record (Spořilov under the railway bridge: 2026-06-05 over
+                           # 2025-01-30's incomplete data, the new track 17.6 cm off the old one at its end)
+MEET_ON = 0.05, 5.0      # m: ends meeting this near another chain's middle, and this far from its ends, are a branch of it
+                         # (the straight branch north of Vítězné náměstí: 0.8 cm; at 0.2-0.43 m, 45 places, they were records of a
+                         # track running beside it; nearer its end the track runs on past the fork: _folded_stubs, Kobylisy)
 END_CLEAR = 0.5          # m: a split point this near a chain's end is that end
 TIP_MATCH = 1.0          # m: a switch whose fork lies this near the point the maintainer's tip gives it is at that point
                          # already (as the maintainer's placed stop signs, #670: within 1 m is a match; DI's fork at
@@ -146,8 +159,94 @@ class Network:
         ctree = shapely.STRtree(chains)
         inter = [(it['tip'], it) for it in getattr(src, 'interlaced', [])]
         joined = set()
+        tip_of = {t: i for i, t in enumerate(tips)}
+        self.joined_at = []  # (what: overlap or meeting, where, the overlap's length or the meeting's distance from the track)
+
+        def on_middle(xy, j):
+            """How far along chain j a point lies, if within ATTACH of its middle (END_CLEAR from either end), else None."""
+            if chains[j].distance(Point(xy)) > ATTACH:
+                return None
+            sj = chains[j].project(Point(xy))
+            return sj if END_CLEAR < sj < chains[j].length - END_CLEAR else None
+
+        def entered(c, xy):
+            """When the record of chain c nearest the point xy was entered (DI's DatumVkladu), or ''."""
+            r = min((r for r in recs[c] if isinstance(r, dict) and len(r.get('coords') or ()) > 1),
+                    key=lambda r: LineString([q[:2] for q in r['coords']]).distance(Point(xy)), default=None)
+            return ((r or {}).get('attrs') or {}).get('DatumVkladu') or ''
+
+        def in_line(c, sc, j, sj):
+            a, b = _unit(self._dir(chains[c], sc)), _unit(self._dir(chains[j], sj))
+            return abs(a[0] * b[0] + a[1] * b[1]) >= math.cos(math.radians(TURN))
+
+        def end_to(c, e, i, n):
+            """Chain c's end e (tip i) goes to node n."""
+            cuts[c][:] = [(s0, n if (s0 == (0.0 if e == 0 else chains[c].length) and nd == end_node[i]) else nd, f)
+                          for s0, nd, f in cuts[c]]
+        # 2a. two records overlapping in line, each end on the other's middle: one track, joined halfway along the overlap
+        # (as a copy each was trimmed back to where the other begins, and neither branch was joined: the other's end lay
+        # within END_CLEAR of it, so a gap the length of the overlap stood where DI drew the track twice)
         for i, (c, e) in enumerate(tips):
-            if len(members[root(i)]) != 1:
+            if i in joined or len(members[root(i)]) != 1:
+                continue
+            xy = txy[i]
+            for j in ctree.query(Point(xy).buffer(ATTACH)):
+                j = int(j)
+                sj = on_middle(xy, j) if j != c else None
+                if sj is None:
+                    continue
+                for e2 in (0, 1):
+                    i2 = tip_of[(j, e2)]
+                    if i2 in joined or len(members[root(i2)]) != 1:
+                        continue
+                    sc = on_middle(txy[i2], c)
+                    if sc is None or math.dist(xy, txy[i2]) > OVERLAP_JOIN[0] or not in_line(c, sc, j, sj):
+                        continue
+                    # (the two lie on each other along the overlap: a re-entry, not an interlaced pair)
+                    a0, a1 = sorted((sc, 0.0 if e == 0 else chains[c].length))
+                    k = max(2, int((a1 - a0) / 0.5))
+                    gap = max(chains[j].distance(chains[c].interpolate(a0 + (a1 - a0) * q / k)) for q in range(k + 1))
+                    if gap > (OVERLAP_JOIN[2] if entered(c, xy) != entered(j, txy[i2]) else OVERLAP_JOIN[1]):
+                        continue
+                    # (each end lies inside the other record: c's end ahead of j's end e2 along the track, both ways)
+                    if (sc < chains[c].length / 2) != (e == 0) or (sj < chains[j].length / 2) != (e2 == 0):
+                        continue
+                    m = ((xy[0] + txy[i2][0]) / 2, (xy[1] + txy[i2][1]) / 2)
+                    n = self._node(m, 'joint')
+                    cuts[c].append((chains[c].project(Point(m)), None, f'trim{e}'))
+                    cuts[j].append((chains[j].project(Point(m)), None, f'trim{e2}'))
+                    end_to(c, e, i, n)
+                    end_to(j, e2, i2, n)
+                    joined |= {i, i2}
+                    self.report['overlaps joined'] += 1
+                    self.joined_at.append(('overlap', m, round(math.dist(xy, txy[i2]), 1)))
+                    break
+                if i in joined:
+                    break
+        # 2b. ends meeting on another chain's middle, one of them leaving in line with it: the meeting is a branch of that
+        # track (only a lone end was joined so: the straight branch north of Vítězné náměstí starts where three records end)
+        for g, ms in members.items():
+            if len(ms) < 2 or any(i in joined for i in ms):
+                continue
+            xy = txy[ms[0]]
+            own = {tips[i][0] for i in ms}
+            for j in ctree.query(Point(xy).buffer(ATTACH)):
+                j = int(j)
+                if j in own:
+                    continue
+                sj = on_middle(xy, j)
+                if sj is None or chains[j].distance(Point(xy)) > MEET_ON[0] or min(sj, chains[j].length - sj) < MEET_ON[1]:
+                    continue
+                if not any(in_line(tips[i][0], 0.5 if tips[i][1] == 0 else chains[tips[i][0]].length - 0.5, j, sj) for i in ms):
+                    continue
+                n = end_node[ms[0]]
+                cuts[j].append((sj, n, None))
+                joined |= set(ms)
+                self.report['meetings joined as branches'] += 1
+                self.joined_at.append(('meeting', xy, round(chains[j].distance(Point(xy)), 3)))
+                break
+        for i, (c, e) in enumerate(tips):
+            if i in joined or len(members[root(i)]) != 1:
                 continue
             xy = txy[i]
             best = None
