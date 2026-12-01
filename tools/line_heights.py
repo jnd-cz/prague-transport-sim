@@ -55,7 +55,7 @@ JOIN = 0.5      # m: a chain's end this near another chain meets it
 SWITCH, BEHIND, DIAMOND = 15.0, 3.0, 5.0  # m: the switch radius from a fork into the turnout (and this far behind it)
                                           # on both tracks, and either side of a crossing (a 20 m zone around every pin
                                           # held a 430 m sag at Nádraží Holešovice to 1000 m, the curve 3 m under it)
-SHARE, SHARE_STEP, SHARE_REACH = 0.4, 30.0, 30.0  # m: a track leaving or joining another shares its rails, and its
+SHARE, SHARE_STEP, SHARE_REACH = 0.4, 10.0, 30.0  # m: a track leaving or joining another shares its rails, and its
                                                   # height, while their centres lie this near (`alongside`, #971);
                                                   # pinned at the stretch's far end and every so far back from it, at
                                                   # most this far from the fork. Measured on the city's 1,018 pairs of
@@ -64,6 +64,10 @@ SHARE, SHARE_STEP, SHARE_REACH = 0.4, 30.0, 30.0  # m: a track leaving or joinin
                                                   # fork 198, 0, 21; the far end alone 22, 3, 29; every 3 m 19, 6, 31;
                                                   # every 2 m 18, 9, 38: pins a few metres apart ask for a curve a
                                                   # little under the floor (381-470 m) and send the place to review
+TOUCH, NEAR_TOUCH = 0.1, 10.0  # m: tracks this near within their length touch, where they do not meet this near (`junctions`)
+SHARE_TOL = 0.007  # m: a height pinned beside a fork, within this (the fork's own point: PIN_TOL); pins metres apart held
+                   # to PIN_TOL asked for curves a little under the floor and sent the places to review
+OWN = 20.0      # m: a chain's end lying on the chain itself this far along it and more meets it there (`own_meet`)
 NEAR_PIN = 1.5  # m: a bin this near a pinned point gives way to it
 BAND = 0.10     # m: the curve stays within this of the staged heights; within it a place is solved, else it goes back
                 # to review for its root cause (maintainer, 2026-11-03)
@@ -359,9 +363,14 @@ def junctions(chs):
             meets = [(int(j), chs[j].line.project(pt)) for j in tree.query(pt.buffer(JOIN))
                      if int(j) != i and chs[j].line.distance(pt) <= JOIN]
             through = [(j, t) for j, t in meets if JOIN < t < chs[j].length - JOIN]
+            own = own_meet(c, t_end)
             if through:
+                # (the nearest is the track it leaves; an end within JOIN of two through tracks lies on both: I. P.
+                # Pavlova, where one of them ends 4.7 m on, and the two were 11 cm apart beside the end, #971)
                 j, t = min(through, key=lambda m: chs[m[0]].line.distance(pt))
-                diverge.append({'end': (i, t_end), 'through': (j, t), 'xy': p})
+                diverge.append({'end': (i, t_end), 'through': (j, t), 'xy': p, 'others': [m for m in through if m[0] != j]})
+            elif own is not None:
+                diverge.append({'end': (i, t_end), 'through': (i, own), 'xy': p, 'others': []})
             elif meets:
                 key = frozenset([(i, round(t_end, 3))] + [(j, round(t, 3)) for j, t in meets])
                 if key not in seen:
@@ -380,22 +389,84 @@ def junctions(chs):
                 ti, tj = c.line.project(g), chs[j].line.project(g)
                 if min(ti, c.length - ti, tj, chs[j].length - tj) > JOIN:
                     crossings.append({'members': [(i, ti), (j, tj)], 'xy': (g.x, g.y)})
+    # tracks that touch within their length and do not cross (two curves back to back in a scissors, drawn a millimetre
+    # apart): one point of both where they are nearest, as a crossing is, unless they meet within NEAR_TOUCH of it
+    # already (Chotkovy sady: 5.6 cm apart there, #971). The shorter of the two is walked, every metre
+    met = defaultdict(list)
+    for d in diverge:
+        for j, t in [d['through']] + list(d.get('others', ())):
+            met[d['end'][0], j].append(d['end'][1])
+            met[j, d['end'][0]].append(t)
+    for g in clusters + crossings:
+        for a in g['members']:
+            for b in g['members']:
+                if a[0] != b[0]:
+                    met[a[0], b[0]].append(a[1])
+    walked = {}
+    for i, c in enumerate(chs):
+        for j in tree.query(c.line, predicate='dwithin', distance=TOUCH):
+            j = int(j)
+            if j == i or (c.length, i) > (chs[j].length, j):
+                continue
+            if i not in walked:
+                ts = np.arange(JOIN + .5, c.length - JOIN, 1.0)
+                walked[i] = ts, shapely.line_interpolate_point(c.line, ts)
+            ts, pts = walked[i]
+            if not len(ts):
+                continue
+            dist = shapely.distance(pts, chs[j].line)
+            k = 0
+            while k < len(ts):
+                if dist[k] > TOUCH:
+                    k += 1
+                    continue
+                e = k
+                while e + 1 < len(ts) and dist[e + 1] <= TOUCH:
+                    e += 1
+                m = k + int(np.argmin(dist[k:e + 1]))
+                ti, tj = float(ts[m]), chs[j].line.project(pts[m])
+                if min(tj, chs[j].length - tj) > JOIN and all(abs(ti - t) > NEAR_TOUCH for t in met[i, j]):
+                    crossings.append({'members': [(i, ti), (j, tj)], 'xy': (shapely.get_x(pts[m]), shapely.get_y(pts[m]))})
+                k = e + 1
     return diverge, clusters, crossings
 
 
-def alongside(c, t_end, other):
-    """[(t on chain c, t on `other`)] where c, from its end at t_end, runs within SHARE of `other` away from that
-    chain's ends: the stretch where a turnout's two tracks share their rails. Its far end (to the metre), and every
-    SHARE_STEP m back from it towards the fork, the fork's own point not among them."""
-    inward = 1 if t_end < c.length / 2 else -1
+def own_part(c, t_end):
+    """(the chain without the OWN m at its end t_end, where that part starts along the chain): what a chain's end is
+    held against where it meets its own track (a loop closing on itself)."""
+    from shapely.ops import substring
+    return (substring(c.line, OWN, c.length), OWN) if t_end < c.length / 2 else (substring(c.line, 0, c.length - OWN), 0.0)
+
+
+def own_meet(c, t_end):
+    """Where a chain's end lies on the chain itself (within JOIN, OWN m and more along it from that end): the distance
+    along it, or None. A loop's track closing on itself has no other chain to be pinned to there (Výstaviště, Nádraží
+    Braník: the fork stood 6-7 cm apart, #971)."""
+    if c.length < 3 * OWN:
+        return None
+    part, at = own_part(c, t_end)
+    pt = Point(c.xy[0] if t_end < c.length / 2 else c.xy[-1])
+    if part.distance(pt) > JOIN:
+        return None
+    t = part.project(pt) + at
+    return t if JOIN < t < c.length - JOIN else None
+
+
+def alongside(c, t0, other, way=None):
+    """[(t on chain c, t on `other`)] where c, from t0 on (its end there, into the chain; or `way` +1 / -1 from a
+    point within it), runs within SHARE of `other` away from that chain's ends: the stretch where a turnout's two
+    tracks share their rails. Its far end (to the metre), and every SHARE_STEP m back from it towards the fork, the
+    fork's own point not among them. `other` may be c itself, the end's last OWN m apart."""
+    inward = way or (1 if t0 < c.length / 2 else -1)
+    line, at = own_part(c, t0) if other is c else (other.line, 0.0)
     far = []
     for k in range(1, int(SHARE_REACH) + 1):
-        t = t_end + inward * k
+        t = t0 + inward * k
         if not 0 <= t <= c.length:
             break
         p = c.line.interpolate(t)
-        u = other.line.project(p)
-        if not JOIN < u < other.length - JOIN or other.line.distance(p) > SHARE:
+        u = line.project(p) + at
+        if not JOIN < u < other.length - JOIN or line.distance(p) > SHARE:
             break
         far.append((t, u))
     step = max(1, int(round(SHARE_STEP)))
@@ -446,10 +517,12 @@ def runs_of(c, pins):
             groups[-1].append((t, z))
         else:
             groups.append([(t, z)])
+    soft = getattr(c, 'soft', ())  # (the pins beside a fork, assemble: held to SHARE_TOL)
+    is_soft = [all(any(abs(t - u) < 1e-6 for u in soft) for t, _ in g) for g in groups]
     pins = {sum(t for t, _ in g) / len(g): sum(z for _, z in g) / len(g) for g in groups}
     series = [dict(x) for x in c.bins if all(abs(x['s'] - t) > NEAR_PIN for t in pins)]
     series += [{'s': t, 'z': z, 'w': 1.0, 'src': None, 'pin': True, 'kind': None, 'terrain': None, 'flags': [],
-                'xy': None} for t, z in pins.items()]
+                'xy': None, **({'soft': True} if sf else {})} for (t, z), sf in zip(pins.items(), is_soft)]
     series.sort(key=lambda x: x['s'])
     runs, cut = held_runs(series)
     c.held = [{'s0': h[0]['s'], 's1': h[-1]['s'], 'flags': sorted({f for x in h for f in x['flags']}),
@@ -505,7 +578,7 @@ def solve_run(c, run, r):
     out = [g for g in groups if not any(run[i].get('ground') for i in g) and (len(g) <= LONE or steep(g))]
     dropped = {i for g in out for i in g}
     zone = lambda si: any(a <= si <= b for a, b in c.switch)
-    tol = [PIN_TOL if x.get('pin') else None if (not x['w'] or i in dropped) else GROUND_BAND if x.get('ground') is True
+    tol = [(SHARE_TOL if x.get('soft') else PIN_TOL) if x.get('pin') else None if (not x['w'] or i in dropped) else GROUND_BAND if x.get('ground') is True
            else JUNCTION_BAND if zone(x['s']) else BAND for i, x in enumerate(run)]
     weight = [0.0 if i in dropped else w for i, w in enumerate(weight)]
     # (where an answer drops the heights between a junction's switches, they go: the tracks meet on the curve around them,
@@ -815,7 +888,11 @@ def assemble(chs):
     for d in diverge:
         (i, ti), (j, tj) = d['end'], d['through']
         meets[i].append((ti, j, tj, 'fork'))
-        meets[j].append((tj, i, ti, 'fork'))
+        if j != i:  # (an end on its own chain takes that chain's height there, not the other way too)
+            meets[j].append((tj, i, ti, 'fork'))
+        for j2, t2 in d.get('others', ()):
+            meets[i].append((ti, j2, t2, 'fork'))
+            meets[j2].append((t2, i, ti, 'fork'))
         # (the turnout: from the fork into the diverging track on both, the way the diverging track leaves)
         c, through = chs[i], chs[j]
         inward = 1 if ti == 0 else -1
@@ -847,13 +924,17 @@ def assemble(chs):
     for i in range(len(chs)):
         for ti, j, tj, kind in list(meets[i]):
             key = frozenset(((i, round(ti, 1)), (j, round(tj, 1))))
-            if kind == 'cross' or key in seen or min(ti, chs[i].length - ti) > JOIN:
+            at_end = min(ti, chs[i].length - ti) <= JOIN
+            if key in seen or not (at_end or kind == 'cross'):
                 continue
             seen.add(key)
-            for t, u in alongside(chs[i], ti, chs[j]):
-                meets[i].append((t, j, u, 'beside'))
-                meets[j].append((u, i, t, 'beside'))
-                beside += 1
+            # (two tracks crossing at a shallow angle, a turnout into each other: together on both sides of the point)
+            for way in ((None,) if at_end else (1, -1)):
+                for t, u in alongside(chs[i], ti, chs[j], way):
+                    meets[i].append((t, j, u, 'beside'))
+                    if j != i:
+                        meets[j].append((u, i, t, 'beside'))
+                    beside += 1
     print(f'  {beside} points where a track runs within {SHARE} m of the one it leaves or joins', flush=True)
     pinned, used, apart, t0 = 0, [], {}, time.time()
     order = sorted(range(len(chs)), key=lambda i: -chs[i].length)
@@ -879,14 +960,17 @@ def assemble(chs):
                 if zi is not None:  # (one track over the other, or one of them wrong there: listed)
                     gone.append(((min(i, j), max(i, j), round(ti), round(tj)), (abs(zi - zj), c.line.interpolate(ti))))
                 continue
-            cands.append((ti, kind in ('ends', 'near'), -chs[j].length, zj, j, tj))
+            cands.append((ti, kind in ('ends', 'near'), -chs[j].length, zj, j, tj, kind == 'beside'))
         # (several at one spot: a fork's or crossing's own point first, then the longer track; at a fork on a 4 %
         # grade the end of a third track 0.5 m off gave 4 cm more)
-        pins, mine = {}, []
-        for x in sorted(cands, key=lambda x: (x[1], x[2])):
+        pins, mine, soft = {}, [], set()
+        for x in sorted(cands, key=lambda x: (x[6], x[1], x[2])):
             if all(abs(x[0] - t) > PIN_MERGE for t in pins):
                 pins[x[0]] = x[3]
                 mine.append((i, x[0], x[4], x[5]))
+                if x[6]:
+                    soft.add(x[0])
+        c.soft = soft
         return pins, mine, gone
 
     got, done = {}, [0]
@@ -923,6 +1007,13 @@ def assemble(chs):
             return p
         return None
 
+    # (a chain's end on the chain itself took the height that had before its pins: once more where that has moved)
+    own = [i for i in order if any(u[2] == i for u in by_chain[i])]
+    for _ in range(3 if own else 0):
+        before = met[0]
+        in_turn(chs, own, {i: set() for i in own}, meet, r, pool, kept)
+        if met[0] == before:
+            break
     gaps = []
     for _ in range(MEET_ROUNDS):
         gap = 0.0
@@ -936,7 +1027,7 @@ def assemble(chs):
         if not gap:
             break
         # (a chain's pins come from the chains it is pinned to, before it in the order: it waits for them this round)
-        in_turn(chs, order, {i: {u[2] for u in by_chain[i]} for i in order}, meet, r, pool, kept)
+        in_turn(chs, order, {i: {u[2] for u in by_chain[i] if u[2] != i} for i in order}, meet, r, pool, kept)
     if pool is not None:
         pool.shutdown()
     met = met[0]

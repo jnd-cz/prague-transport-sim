@@ -63,6 +63,40 @@ class Assembly(unittest.TestCase):
         # a track that crosses the fork's point and goes its own way shares nothing with it
         self.assertEqual(lh.alongside(chain([(100, 0), (100, 80)], lambda s: 101.0), 0.0, through), [])
 
+    def test_tracks_crossing_at_a_shallow_angle_share_their_height_on_both_sides(self):
+        # 5 % across each other: within 0.4 m for 8 m either side of the point, the second track's data 0.2 m higher
+        a = chain([(0, 0), (200, 0)], lambda s: 100.0)
+        b = chain([(0, -5), (200, 5)], lambda s: 100.2)
+        t = b.line.project(lh.Point(100, 0))
+        self.assertEqual([round(x - t) for x, _ in lh.alongside(b, t, a, 1)], [8])
+        self.assertEqual([round(x - t) for x, _ in lh.alongside(b, t, a, -1)], [-8])
+        quiet(lh.assemble, [a, b])
+        for d in (-8, -4, 0, 4, 8):
+            self.assertLess(abs(b.z_at(t + d)[0] - a.z_at(a.line.project(b.line.interpolate(t + d)))[0]), .01)
+
+    def test_a_loop_closing_on_its_own_track_takes_its_height_there(self):
+        # out along y 0, round and back onto the track at x 50, heading the same way; its data 0.35 m higher by then
+        xy = ([(0, 0), (100, 0)] + arc(100, 30, 30, -math.pi / 2, math.pi / 2)[1:] + [(50, 60)]
+              + arc(50, 30, 30, math.pi / 2, 3 * math.pi / 2)[1:])
+        c = chain(xy, lambda s: 100.0 + max(0.0, s - 250) * .004)
+        self.assertAlmostEqual(lh.own_meet(c, c.length), 50.0, places=1)
+        self.assertIsNone(lh.own_meet(c, 0.0))
+        self.assertEqual([(round(c.length - t), round(u)) for t, u in lh.alongside(c, c.length, c)], [(4, 46)])
+        quiet(lh.assemble, [c])
+        self.assertLess(abs(c.z_at(c.length)[0] - c.z_at(50.0)[0]), .01)
+        self.assertLess(abs(c.z_at(c.length - 4)[0] - c.z_at(46.0)[0]), .01)
+
+    def test_an_end_on_two_through_tracks_meets_both(self):
+        # a second track runs 0.2 m beside the first and ends 4 m past the fork: the end lies on both
+        a = chain([(0, 0), (300, 0)], lambda s: 100.0)
+        b = chain([(0, .2), (104, .2)], lambda s: 100.1)
+        leg = chain([(100, .1)] + arc(100, 50.1, 50, -math.pi / 2, 0)[1:], lambda s: 100.2)
+        d, = [x for x in lh.junctions([a, b, leg])[0] if x['end'] == (2, 0.0)]
+        self.assertEqual(sorted([d['through'][0]] + [j for j, _ in d['others']]), [0, 1])
+        quiet(lh.assemble, [a, b, leg])
+        self.assertLess(abs(leg.z_at(0)[0] - a.z_at(100)[0]), .01)
+        self.assertLess(abs(leg.z_at(0)[0] - b.z_at(100)[0]), .01)
+
     def test_crossing_at_grade_shares_one_height(self):
         a = chain([(0, 0), (200, 0)], lambda s: 100.0)
         b = chain([(100, -100), (100, 100)], lambda s: 100.06)
