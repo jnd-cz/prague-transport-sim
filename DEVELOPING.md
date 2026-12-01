@@ -281,7 +281,10 @@ per tile from its slice of that:
   (`tools/platform_match.py`) or none, and its stop point; a stop left over takes its own track's platform that it
   stands along (`shares`: a terminus's arrival and departure stops; `across`: a loop's second track).
   A platform served in both directions (a place of `data/truth.json` `platformsBothWays`) gets the other direction's
-  point at its rear end.
+  point at its rear end. The maintainer's answers (`tools/city_stops_review.py`, #967) add a platform OSM lacks
+  (`cityPlatforms`, by its two ends or its front and T3 cars, beside OSM's) and bind a stop whose timetable point is
+  wrong at its place (`stopPlaces`: Hercovka B, which takes its platform: 620 on a platform, 14 with none); `--flags`
+  names the stops they settle as known.
   2026-12-01: 677 platforms (676 on the doors' side), 766 stop points (63 placed, 657 the survey's, 40 OSM's, 6 by
   rule, 2 of them the other direction's); 634 stops, 619 on a platform (1 sharing one, 1 across its track), 628 with a stop point, 20 with the survey's
   sign over 5 m from their reference. `--check` compares each built line's `platforms` (352 of 353 the same: Královka
@@ -834,6 +837,14 @@ metres per line and kind; `--table` alone, `--list N` each kind's longest stretc
 rest between arriving and leaving again, a card a line at a terminus in the line's world, its tracks marked (#940;
 `python -P -E tools/loop_tracks_review.py`, from `data/city.routes.json`); `--import` takes the answers into
 `data/truth.json` `loopTracks`, a note saying "diverted" (or "odklon") recording the line as diverted on that track.
+`?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
+are (a card off line 17's world shows the orthophoto, **Layers**, and its marks): the stops with no OSM platform, their
+type and platform (a platform's two ends placed on the map, or a street-level stop's length in T3 cars), and the stop
+points no source settles, a card each where the stop's point lies over 5 m from its reference and a sample by rule
+where there is no survey sign (#729). A card is keyed by the stop's ID (`python -P -E tools/city_stops_review.py`, after
+the city's platforms are built: The city's steps); `--import` takes the answers from every line's file into `data/truth.json` `stopSigns` (by
+place), `cityPlatforms` and `stopPlaces` (#967). An answer in a card's `place_options` places one point or two (`px2`,
+`py2`).
 `?line=17&review=reports/review/track-sources-17.json` lists where the track is not from DI and where DI and
 OSM disagree on a switch (#20, `tools/track_sources.py`); "matches reality" recorded in `data/truth.json`
 (`trackSources.reviewAnswers`) takes a finding off the list, anything else goes in a note.

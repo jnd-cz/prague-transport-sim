@@ -34,7 +34,11 @@ FILE = {"options": ["right", "wrong"],
                                        # (#310: its own answers, one of them a point placed on the map)
                                        {"x": 90.0, "y": 0.0, "kind": "here", "mag": 2, "info": "90 m east", "pick": True,
                                         "options": ["the source", "my own mark: place it on the map", "unsure"],
-                                        "place_option": "my own mark: place it on the map"}]}}}
+                                        "place_option": "my own mark: place it on the map"},
+                                       # (#967: an answer of two points placed on the map, a platform's two ends)
+                                       {"x": 120.0, "y": 0.0, "kind": "here", "mag": 1, "info": "120 m east", "pick": True,
+                                        "options": ["a platform: place its two ends", "unsure"],
+                                        "place_options": {"a platform: place its two ends": 2}}]}}}
 HEIGHT = {'findings':[{'kind':'trackheight','id':'bridge-test','x':0,'y':0,'mag':10,'status':'review',
     'info':'test bridge','decision':{'span_ids':['span-test'],'structure':{'kind':'bridge'}},
     'options':['archive profile ok','follows survey surface','other level (deck / under)','unsure'],
@@ -299,6 +303,25 @@ def main():
             todo["answered"] = page.evaluate(seen)
             page.evaluate("() => { const R = window.review; R.todo = false; R._fill(); }")
             r["todo"] = todo
+            # two points placed for one answer (#967): the answer's button, then 5 m west and 5 m east of the pin
+            two = page.evaluate("""() => {
+              const R = window.review, i = R.list.findIndex((f) => f.info === '120 m east'), f = R.list[i];
+              R.select(i);
+              R.T.x = f.x; R.T.y = f.y; R.yaw = 0; R.pitch = 1.4; R.dist = 40; R._render(); R.camera.updateMatrixWorld();
+              const r = R.canvas.getBoundingClientRect(), at = (dx) => { const v = R.camera.position.clone().set(f.x + dx, f.z, -f.y).project(R.camera);
+                return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+              return { place: !!R.$('rvCard').querySelector('button[data-place]'), a: at(-5), b: at(5) };
+            }""")
+            page.click("#rvCard button[data-v='0']")
+            page.mouse.click(*two["a"])
+            two["between"] = page.evaluate("() => ({ placing: !!window.review.placing, text: window.review.$('rvPlaced')?.textContent || '' })")
+            page.mouse.click(*two["b"])
+            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            got = json.load(open(saved, encoding="utf-8"))
+            rec = next((v for v in got.get("items", {}).values() if v.get("info") == "120 m east"), {})
+            two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
+                       marks=page.evaluate("window.review.hl.children.length"))
+            r["two"] = two
             page.route('**/height-findings.json',lambda q:q.fulfill(status=200,content_type='application/json',body=json.dumps(HEIGHT_COMPACT)))
             page.route('**/test-spans.json',lambda q:q.fulfill(status=200,content_type='application/json',body=HEIGHT_BYTES))
             with open(os.path.join(tmp, 'line22.json'), 'w', encoding='utf-8') as out:
@@ -448,7 +471,12 @@ def main():
         fails.append(f"a mark or the answer placed on the map (want px ≈ 65, py ≈ 0): {p}")
     if p["after"]["px"] != p["px"] or p["after"]["v"] in (None, "placed on the map"):
         fails.append(f"an answer after placing keeps the placed point: {p}")
-    if (r["back"]["rec"] or {}).get("v") != "wrong" or not r["back"]["count"].startswith("1 / 4"):
+    w = r["two"]
+    pts = [v if v is not None else 1e9 for v in w["pts"]]
+    if (w["place"] or not w["between"]["placing"] or "one end" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
+            or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
+        fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
+    if (r["back"]["rec"] or {}).get("v") != "wrong" or not r["back"]["count"].startswith("1 / 5"):
         fails.append(f"after a reload without local storage: {r['back']}")
     if r['height']['count'] != 2 or not all(r['height'][k] for k in ('svg','marker','reverse','conflict')):
         fails.append(f"track height finding/profile/hover missing: {r['height']}")

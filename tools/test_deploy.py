@@ -273,7 +273,7 @@ class DeployTest(unittest.TestCase):
         """A deploy to the alpha target from HEAD, as if tagged `tags`; the site's files include the review tools."""
         cfg = json.load(open(deploy.CONFIG))
         json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
-        some = [*SOME, "reviews.html", "reports/review/stop-signs-17.json"]
+        some = [*SOME, "reviews.html", "reports/review/track-heights.json"]
         with mock.patch.object(deploy, "files", lambda: iter(some)), mock.patch.object(deploy, "tag", lambda c: tags), \
                 mock.patch.object(deploy, "checks", lambda dirty, public=False: deploy.git("rev-parse", "HEAD")):
             return self.run_deploy_target("alpha", *args)
@@ -298,7 +298,7 @@ class DeployTest(unittest.TestCase):
     def test_public_target_has_no_review_tools_and_is_not_indexed(self):
         self.alpha()
         on = {os.path.relpath(os.path.join(b, f), self.server).replace(os.sep, "/") for b, _, fs in os.walk(self.server) for f in fs}
-        for p in ("review.php", "reviews.html", "reviews/.htaccess", "reports/review/stop-signs-17.json", "reports/review/index.json"):
+        for p in ("review.php", "reviews.html", "reviews/.htaccess", "reports/review/track-heights.json", "reports/review/index.json"):
             self.assertNotIn(p, on)
         for p in ("index.html", "feedback.php", "feedback/.htaccess", "submit.php", "submissions/.htaccess", "robots.txt", "version.json"):
             self.assertIn(p, on)

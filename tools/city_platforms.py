@@ -27,10 +27,17 @@ compares with each line's `platforms`.
 **The stop points** (tools/stop_points.py): the world's file lists them (`points`: where a tram's front stops, from
 the maintainer's placed signs, the survey's, OSM's stop positions and a rule) and each platform those along it; the
 service's file gives each stop its point (`point`, with `ref` and `far`).
+
+**The maintainer's word** (data/truth.json, from tools/city_stops_review.py's review, #967): a platform OSM lacks
+(`cityPlatforms`) is a platform of the world beside OSM's (`given`: the stop it was asked for; `type`), so a stop binds
+to it as to OSM's; a stop whose timetable point is wrong (`stopPlaces`, `misplaced`) is bound at its place, the
+timetable's point kept as `feed`. Each says where it may no longer be needed: OSM drew the platform since, or the
+timetable moved the stop.
 """
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -54,8 +61,13 @@ REAR = 5.0         # m before a platform's rear end that a stop sharing it may s
 BOTH_NEAR = 3.0    # m: a place of data/truth.json `platformsBothWays` this near a platform names it
 # (what tools/platforms.py writes of a platform; tools/placement.py adds where a line draws it: path, side, s0, s1 ...)
 FIELDS = ("p", "area", "w", "shelter", "name", "code", "stop", "lines", "id", "twin", "unused", "gtfs", "fb")
-# a platform's fields in the world's file
-WORLD = ("p", "area", "w", "shelter", "name", "way", "edge", "side", "known", "points")
+# a platform's fields in the world's file (`given`, `type`: one the maintainer gave, data/truth.json cityPlatforms)
+WORLD = ("p", "area", "w", "shelter", "name", "way", "edge", "side", "known", "points", "given", "type")
+CAR = 15.2         # m: a T3 over its couplers (src/tram.js), what a platform given by its cars is long a car
+POLE_OFF = 2.5     # m right of its track: a platform given by its front and cars (the median of the survey's 700 sign
+                   # poles beside the city's tracks, 1.5-6.6 m, 2026-12-02)
+GIVEN_NEAR = 4.0   # m: an OSM platform this near both ends of a given one is that platform (the fact may go)
+FEED_MOVED = 1.0   # m: a stopPlaces fact whose timetable point the timetable has moved since is said
 
 
 def is_platform(t):
@@ -115,6 +127,64 @@ def world(platforms, beside):
             p["edge"], p["known"] = beside.edge[id(rt)][0], int(beside.edge[id(rt)][1])
             p["side"] = b[0]
     return platforms
+
+
+def given_platforms(facts, T):
+    """The platforms the maintainer gave (data/truth.json `cityPlatforms`), as OSM's are read, with `given` (the stop's
+    ID they were asked for) and `type` ("platform", "street"): by their two ends (`ends`), or by the front end on the
+    track and `cars` T3s back from it the way trams run there, POLE_OFF m right of the track. A front by no track is
+    said."""
+    import stop_points
+    out = []
+    for f in facts:
+        if f.get("ends"):
+            p = [[round(float(a), 2), round(float(b), 2)] for a, b in f["ends"]]
+        else:
+            hit = stop_points.on_track(T, *f["front"], stop_points.TRUTH_SIDE)
+            if not hit:
+                print(f"  ! data/truth.json cityPlatforms: {f.get('stop')} {f.get('code', '')}: its front {f['front']} lies by no track")
+                continue
+            e, s, _, _ = hit
+            rt, L = T.path(e)[0], f["cars"] * CAR
+            n = max(1, math.ceil(L / 5.0))   # (a point every 5 m or less: the track may curve)
+            p = []
+            for k in range(n + 1):
+                qx, qy, hx, hy = rt.at(max(0.0, s - L + k * L / n))
+                p.append([round(qx + hy * POLE_OFF, 2), round(qy - hx * POLE_OFF, 2)])
+        out.append({"p": p, "area": 0, "w": 0, "shelter": 0, "name": f.get("stop", ""), "way": None,
+                    "given": f["id"], "type": f.get("type", "platform")})
+    return out
+
+
+def given_drawn(given, osm, near=GIVEN_NEAR):
+    """[(the given platform, OSM's way)] where OSM draws a platform within `near` m of both its ends now: the fact may go
+    (a fact over a source states whether it is still needed, DATA.md)."""
+    out = []
+    for g in given:
+        ends = (g["p"][0], g["p"][-1])
+        w = next((o["way"] for o in osm if all(pm.dist(q, o["p"], o.get("area")) <= near for q in ends)), None)
+        if w is not None:
+            out.append((g, w))
+    return out
+
+
+def placed_stops(stops, facts, moved=FEED_MOVED):
+    """The timetable's stops with the maintainer's word on them (data/truth.json `stopPlaces`, by the stop's ID): one
+    `misplaced` takes its place `at` as its point (`q`), the timetable's kept as `feed`. A fact whose stop the timetable
+    has no more, or whose point it moved over `moved` m since (`feed` as recorded), is said."""
+    by = {f["id"]: f for f in facts}
+    for s in stops:
+        f = by.pop(s["id"], None)
+        if f is None:
+            continue
+        if f.get("feed") and math.dist(f["feed"], s["q"]) > moved:
+            print(f"  ! data/truth.json stopPlaces: {s['name']} {s['code']} ({s['id']}): the timetable's point moved "
+                  f"{math.dist(f['feed'], s['q']):.1f} m since the fact: look again")
+        if f.get("kind") == "misplaced" and f.get("at"):
+            s["feed"], s["q"] = s["q"], [round(float(v), 2) for v in f["at"]]
+    for f in by.values():
+        print(f"  ! data/truth.json stopPlaces: {f.get('stop')} {f.get('code', '')} ({f['id']}) is not a tram stop of the timetable")
+    return stops
 
 
 def gtfs_stops(rd, active, xy, tracks, near=STOP_NEAR):
@@ -276,16 +346,21 @@ def build(root=ROOT):
     F = Frame()
     T = track_paths.Tracks(g, sp["dir"])
     beside = Beside(T)
-    platforms = world(osm_platforms(osm_local.ways(is_platform), F.xy, T.lines), beside)
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        truth = json.load(f)
+    osm = osm_platforms(osm_local.ways(is_platform), F.xy, T.lines)
+    given = given_platforms(truth.get("cityPlatforms", {}).get("platforms", []), T)
+    for p, w in given_drawn(given, osm):
+        print(f"  data/truth.json cityPlatforms: OSM's way {w} draws {p['name']}'s platform ({p['given']}) now: the fact may go")
+    platforms = world(osm + given, beside)
     rd, active = gtfs_open()
-    bound, twin, unused = bind(platforms, gtfs_stops(rd, active, F.xy, T.lines), beside)
+    stops = placed_stops(gtfs_stops(rd, active, F.xy, T.lines), truth.get("stopPlaces", {}).get("stops", []))
+    bound, twin, unused = bind(platforms, stops, beside)
     # the stop points (tools/stop_points.py): the world's from the placed signs, the survey's and OSM's stop positions;
     # then each stop's
     import city_signs
     import stop_points
     from stop_signs_review import stop_positions
-    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
-        truth = json.load(f)
     placed = [(s["x"], s["y"]) for s in truth.get("stopSigns", {}).get("signs", [])]
     survey = city_signs.load_signs(F)[1] if os.path.exists(city_signs.OUT) else []
     if not survey:
@@ -350,13 +425,20 @@ def main():
     if args.flags:
         from geo import Frame
         F = Frame()
-        print("stops with no platform:")
+        with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+            truth = json.load(f)
+        # (the maintainer's word on a stop, data/truth.json stopPlaces: what a review card of it says or leaves out)
+        known = {f["id"]: f["kind"] for f in truth.get("stopPlaces", {}).get("stops", [])}
+        given = sum(1 for s in bound if s["platform"] is not None and platforms[s["platform"]].get("given"))
+        print(f"stops with no platform ({sum(1 for s in none if s['id'] in known)} known; {given} stops on a platform the "
+              f"maintainer gave, {sum(1 for s in bound if 'feed' in s)} bound at the maintainer's place):")
         for s in sorted(none, key=lambda s: (s["name"], s["code"])):
             lat, lon = (float(v) for v in F.ll(*s["q"]))
-            print(f"  {s['name']} {s['code']} ({s['id']}; lines {', '.join(s['lines'])}) {lat:.6f}, {lon:.6f}")
+            print(f"  {s['name']} {s['code']} ({s['id']}; lines {', '.join(s['lines'])}) {lat:.6f}, {lon:.6f}"
+                  + (f"; known: {known[s['id']]}" if s["id"] in known else ""))
         print("stops with no stop point:")
         for s in sorted((s for s in bound if s.get("point") is None), key=lambda s: (s["name"], s["code"])):
-            print(f"  {s['name']} {s['code']}")
+            print(f"  {s['name']} {s['code']}" + (f"; known: {known[s['id']]}" if s["id"] in known else ""))
         print(f"the survey's sign over {stop_points.ASK:.0f} m from the stop's reference:")
         for s in sorted((s for s in bound if "far" in s), key=lambda s: -s["far"]):
             lat, lon = (float(v) for v in F.ll(*points[s["point"]]["on"]))

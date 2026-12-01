@@ -2,6 +2,8 @@
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
+  "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
+  "stopPlaces": "tools/city_platforms.py: a misplaced stop bound at its place, the known ones named by --flags; tools/city_stops_review.py: no card where it settles a stop, the maintainer's word on the card where not; --import writes it (#967)",
   "t3PhotoModel": "reference: user appearance requirements for src/t3photo.js (#437); not simulation or world-build inputs",
   "contactorSound": "reference: user listening observations for src/audio.js and src/tr37.js, #590",
   "stops": "tools/lint.js stopFacts scores the stop detector (src/game.js _vienna); tools/announcements.py reads directional roadway stops",
@@ -24,7 +26,7 @@
   "operation": "src/speedRules.js reads the speeds over switches and crossings, max-speed, small-radius-speed, restriction-past, trojska-descent, loop-speed, stop-pass-speed and curve-lateral-acceleration; src/speedSigns.js (signFacts) reads dangerous-gradients and the speed-switches with an OSM node's lat, lon; the rest is reference: #211 (stop speeds, the lists) and #221 (the T3SUCS traction) are to read it",
   "substations": "src/electric.js Feeding, through src/main.js and src/game.js (#351): the wire's feeds; tools/substations.py writes it",
   "features": "tools/features.py: a placed object's place, heading, drop or model over its source's, or an object the sources lack, keyed by the feature layer's id (#14)",
-  "stopSigns": "tools/build_line.py: each stop's sign, the point the tram front stops at (#258); tools/stop_signs_review.py --import writes it",
+  "stopSigns": "tools/build_line.py: a line's stop's sign by the stop and its next (or previous) one, the point the tram front stops at (#258); tools/stop_points.py: every sign by its place, the city's stop points (#715); tools/city_stops_review.py --import writes the city's, by place (#967)",
   "surveyGround": "tools/dtm.py (tools/zps_ground.py judge): an answered place decides whether the survey's ground-level area there keeps its heights or moves to IPR's lidar (#446); tools/survey_ground_answers.py writes it",
   "crossLevelReview": "tools/cross_level.py (level where answered so; an answered place gets no card)",
   "trackSurfaceReview": "tools/surface_review.py (an answered place gets no card); tools/track_styles.py's setts (#574) once it reads them",
@@ -8846,6 +8848,96 @@
     ],
     "what": "Hlavní nádraží, the stub track south of the regular stops: the platform of OSM's way 1132729380",
     "source": "maintainer, #965 (2026-12-01): as the platform beside it"
+   }
+  ]
+ },
+ "cityPlatforms": {
+  "note": "Platforms OSM lacks, as the maintainer gave them in the review of the city's stops with no platform (tools/city_stops_review.py, #967); tools/city_platforms.py reads each as a platform of the world beside OSM's. By place: `ends` its two ends, or `front` (the point on the track the stretch counts back from) and `cars` T3s back along the track the way trams run (15.2 m a car, src/tram.js); x, y in the city frame (tools/geo.py). `type`: platform (raised), or street (boarding from the road, the sign on the sidewalk: stopTypes). `id`, `stop`, `code`: the timetable's stop it was asked for, a label (the platform is the world's); `feed`: that stop's timetable point then; `osm`: what OSM had there.",
+  "platforms": []
+ },
+ "stopPlaces": {
+  "note": "The timetable's tram stops as the maintainer knows them where the data cannot tell, by the timetable's stop ID (the service's key: docs/decisions/2026-12-01-world-and-service.md, decision 5). `misplaced`: the timetable's point is wrong and the stop stands at `at` (x, y in the city frame, tools/geo.py), where tools/city_platforms.py binds it; `not built`: no platform yet; `osm`: OSM's platform is misdrawn and corrected there; `new` (built, not in OSM yet), `street` (on the road, no platform) and `diversion` only say so on the stop's review card (tools/city_stops_review.py). `feed`: the timetable's point when the fact was recorded, so a timetable that moves the stop is told apart.",
+  "stops": [
+   {
+    "id": "U139Z2P",
+    "stop": "Hercovka",
+    "code": "B",
+    "kind": "misplaced",
+    "at": [
+     2770.48,
+     3498.47
+    ],
+    "feed": [
+     2688.84,
+     3519.67
+    ],
+    "source": "maintainer, #258 (2026-11-05): \"Hercovka on gtfs mapy pid looks indeed wrong\"; the stop stands at the sign placed in that review (data/truth.json stopSigns: Hercovka towards Ke Stírce), 85 m on"
+   },
+   {
+    "id": "U337Z13P",
+    "stop": "Lihovar",
+    "code": "C",
+    "kind": "new",
+    "feed": [
+     -1358.02,
+     -3976.94
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: \"Lihovar C and D are new and not in OSM yet\""
+   },
+   {
+    "id": "U337Z12P",
+    "stop": "Lihovar",
+    "code": "D",
+    "kind": "new",
+    "feed": [
+     -1314.66,
+     -3990.66
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: \"Lihovar C and D are new and not in OSM yet\""
+   },
+   {
+    "id": "U449Z5P",
+    "stop": "Nádraží Braník",
+    "code": "D",
+    "kind": "osm",
+    "feed": [
+     -1970.51,
+     -6267.4
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: its platform is misdrawn in OSM, away from its sign; the maintainer corrects it in OSM, and the next extract binds it"
+   },
+   {
+    "id": "U703Z8P",
+    "stop": "Staroměstská",
+    "code": "G",
+    "kind": "diversion",
+    "feed": [
+     -487.41,
+     273.24
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
+   },
+   {
+    "id": "U703Z7P",
+    "stop": "Staroměstská",
+    "code": "H",
+    "kind": "diversion",
+    "feed": [
+     -510.44,
+     297.41
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
+   },
+   {
+    "id": "U807Z7P",
+    "stop": "Ústřední dílny DP",
+    "code": "G",
+    "kind": "street",
+    "feed": [
+     7722.98,
+     -2484.9
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: G stands on the road 15 m before B's platform, which it does not share"
    }
   ]
  }
