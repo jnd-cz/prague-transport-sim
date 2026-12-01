@@ -128,7 +128,7 @@ export const sha256 = async (bytes) => hex(await crypto.subtle.digest('SHA-256',
 
 // ---- the check (the record's section 7): { problems, warnings }; a package with problems is refused, one with
 // warnings is offered with them
-export function manifestProblems(p, r) {
+export function manifestProblems(p, r, source = null) {
   const bad = [], warn = [];
   const need = (ok, why) => { if (!ok) bad.push(why); };
   need(p && typeof p === 'object', 'package.json is not an object');
@@ -142,7 +142,10 @@ export function manifestProblems(p, r) {
   need(['cs', 'en'].every((l) => typeof p.names?.[l] === 'string' && p.names[l].trim()), 'names in cs and en');
   if (!p.description?.cs || !p.description?.en) warn.push('no description in cs and en');
   const lic = p.licence || {};
-  need(r.licences.includes(lic.spdx), `licence ${lic.spdx} is none of the redistributable ones (${r.licences.join(', ')})`);
+  const privateLivery = p.kind === 'livery' && lic.spdx === 'LicenseRef-Private' && lic.commercial === false;
+  const fromDisk = source === 'file' || source === 'folder';
+  if (privateLivery) need(fromDisk, 'personal-use liveries can only be installed from a local ZIP or folder');
+  else need(r.licences.includes(lic.spdx), `licence ${lic.spdx} is none of the redistributable ones (${r.licences.join(', ')})`);
   need(Array.isArray(lic.authors) && lic.authors.length, 'licence without authors');
   need(typeof lic.credit === 'string' && lic.credit.trim(), 'licence without a credit line');
   if (lic.commercial === false || /-NC-/.test(lic.spdx ?? '')) warn.push('non-commercial licence');
@@ -224,7 +227,10 @@ async function contentProblems(p, files, r) {
       try { im = await createImageBitmap(new Blob([b])); } catch { bad.push(`file ${f.path}: not an image this browser reads`); continue; }
       const w = im.width, h = im.height;
       im.close();
-      if (Math.max(w, h) > r.image.maxSide) bad.push(`image ${f.path} is ${w} x ${h} px, over ${r.image.maxSide} px a side`);
+      const texture = p.kind === 'livery' && f.path !== p.thumbnail && Object.values(p.textures || {}).includes(f.path);
+      const side = texture ? r.image.liveryMaxSide : r.image.maxSide;
+      if (Math.max(w, h) > side) bad.push(`image ${f.path} is ${w} x ${h} px, over ${side} px a side`);
+      else if (texture && w * h > r.image.liveryMaxPixels) bad.push(`texture ${f.path} exceeds ${r.image.liveryMaxPixels} pixels`);
       else if (p.kind === 'livery' && f.path !== p.thumbnail && !(pow2(w) && pow2(h))) bad.push(`image ${f.path} is ${w} x ${h} px: a livery's textures have power-of-two sides`);
     } else if (cls === 'sound') {
       let secs = null;
@@ -297,10 +303,10 @@ async function kindProblems(p, r, stored) {
 
 // the whole check of one package (its files in memory): its manifest, files, at an install what they hold (`fresh`;
 // not when an installed one is read back at a start), then its kind
-export async function checkPackage(pkg, stored = null, fresh = true) {
+export async function checkPackage(pkg, stored = null, fresh = true, source = null) {
   const r = await packageRules();
   if (pkg.error) return { problems: [pkg.error], warnings: [] };
-  const m = manifestProblems(pkg.manifest, r);
+  const m = manifestProblems(pkg.manifest, r, source);
   if (m.problems.length) return m;
   const f = await fileProblems(pkg.manifest, pkg.files, r);
   if (fresh && !f.problems.length) f.problems.push(...await contentProblems(pkg.manifest, pkg.files, r));
@@ -371,7 +377,7 @@ export async function loadInstalled() {
   for (const pkg of read) {
     const at = index.packages[pkg.id];
     if (!at.enabled) { state.set(pkg.id, { id: pkg.id, manifest: pkg.manifest, ...at, ok: true, problems: [], warnings: [] }); continue; }
-    const c = await checkPackage(pkg, at.fit, false);
+    const c = await checkPackage(pkg, at.fit, false, at.source);
     state.set(pkg.id, { id: pkg.id, manifest: pkg.manifest, ...at, ok: !c.problems.length, ...c });
     if (!c.problems.length) registerPackage(pkg.manifest);
   }
@@ -407,7 +413,7 @@ export async function install(entries, source, pins = null) {
     if (pinned) { reports.push({ id, names: pkg.manifest?.names, ok: false, problems: [pinned], warnings: [] }); continue; }
     if (old && old.manifest?.version === pkg.manifest?.version) { reports.push({ id, names: pkg.manifest.names, ok: false, problems: [`version ${old.manifest.version} is installed already`], warnings: [] }); continue; }
     if (old) { unregisterPackage(id); forget(old.manifest); }
-    const c = await checkPackage(pkg);
+    const c = await checkPackage(pkg, null, true, pins ? null : source);
     if (c.problems.length) {
       if (old) await restore(id);   // (the version installed stays)
       reports.push({ id, names: pkg.manifest?.names, ok: false, ...c });
@@ -433,7 +439,7 @@ async function restore(id) {
   const dir = await (await home()).getDirectoryHandle(id), files = new Map([['package.json', await readFile(dir, 'package.json')]]);
   const manifest = JSON.parse(new TextDecoder().decode(files.get('package.json')));
   for (const f of manifest.files) files.set(f.path, await readFile(dir, f.path));
-  const c = await checkPackage({ manifest, files }, index.packages[id].fit, false);
+  const c = await checkPackage({ manifest, files }, index.packages[id].fit, false, index.packages[id].source);
   if (!c.problems.length) registerPackage(manifest);
 }
 
@@ -459,7 +465,10 @@ export async function fetchEntries(url) {
   return entries;
 }
 // installed from an address (only on the player's click; the hashes checked)
-export const installUrl = async (url) => install(await fetchEntries(url), url);
+export async function installUrl(url) {
+  const href = new URL(url, location.href).href;
+  return install(await fetchEntries(href), href);
+}
 
 // the packages in a set of files checked as an install checks them, and nothing kept: the game as it was after (a
 // package of the same id installed here is taken out for the check and put back). For a submission (#580): one report
@@ -505,7 +514,7 @@ export async function setEnabled(id, on) {
   else {
     const dir = await (await home()).getDirectoryHandle(id), files = new Map([['package.json', await readFile(dir, 'package.json')]]);
     for (const f of s.manifest.files) { try { files.set(f.path, await readFile(dir, f.path)); } catch { /* the check lists it */ } }
-    const c = await checkPackage({ manifest: s.manifest, files }, index.packages[id].fit, false);
+    const c = await checkPackage({ manifest: s.manifest, files }, s.fit, false, s.source);
     Object.assign(s, { enabled: true, ok: !c.problems.length, ...c });
     if (!c.problems.length) registerPackage(s.manifest);
   }
