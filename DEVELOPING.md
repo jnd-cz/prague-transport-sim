@@ -274,14 +274,20 @@ per tile from its slice of that:
   files (docs/decisions/2026-12-01-world-and-service.md). `data/city.platforms.json`: OSM's tram platforms beside a
   track of the graph, each with its track's edge and its side of the way trams run there, read without a timetable;
   the track is an edge continued both ways by its straightest passes (`tools/track_paths.py`), and of the tracks a
-  platform lies beside, one whose doors' side it is on comes first. `data/city.stops.json`: the pinned timetable's
-  tram stops, each with its platform by a line's rules (`tools/platform_match.py`) or none; a stop left over takes
-  its own track's platform that it stands along (`shares`: a terminus's arrival and departure stops; `across`: a
-  loop's second track). 677 platforms (676 on the doors' side), 634 stops, 620 on a platform (2 sharing one, 1 across
-  its track), in 25 s. `--check` compares each built line's `platforms` (352 of 353 the same: Královka H shares G's
-  platform on the inner loop track, where line 23's build gave it OSM's platform between the other two tracks);
-  `--flags` lists the 14 stops with no platform, those sharing or across, and the 11 platforms whose OSM name is not
-  the timetable's (9 by spelling, 2 by a suffix).
+  platform lies beside, one whose doors' side it is on comes first. Its `points` are the stop points
+  (`tools/stop_points.py`): where a tram's front stops, from the maintainer's placed signs, the survey's
+  (`raw/dtmpoints/city.signs.json`), OSM's stop positions and a rule at a platform's front end; a platform lists those
+  along it. `data/city.stops.json`: the pinned timetable's tram stops, each with its platform by a line's rules
+  (`tools/platform_match.py`) or none, and its stop point; a stop left over takes its own track's platform that it
+  stands along (`shares`: a terminus's arrival and departure stops; `across`: a loop's second track).
+  A platform served in both directions (a place of `data/truth.json` `platformsBothWays`) gets the other direction's
+  point at its rear end.
+  2026-12-01: 677 platforms (676 on the doors' side), 766 stop points (63 placed, 657 the survey's, 40 OSM's, 6 by
+  rule, 2 of them the other direction's); 634 stops, 619 on a platform (1 sharing one, 1 across its track), 628 with a stop point, 20 with the survey's
+  sign over 5 m from their reference. `--check` compares each built line's `platforms` (352 of 353 the same: Královka
+  H shares G's platform on the inner loop track) and stop signs (170 of 174 the same point, 4 within 0.8 m: the
+  survey's other layer's copy of the sign); `--flags` lists the 15 stops with no platform, the 6 with no stop point,
+  the far signs, and the 11 platforms whose OSM name is not the timetable's (9 by spelling, 2 by a suffix).
 - `python -P -E tools/dtm.py --city` writes `data/city.dtm.json`: the survey round every track at once, the city in
   a line's place (`city_place`: the graph's edges as points every 2 m, OSM's green by `tools/city_osm.py`, the city's
   platforms, the districts `raw/dtm/` holds of those the network needs). 69,079 areas, 67 MB, 6 min; run alone it

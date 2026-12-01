@@ -52,7 +52,12 @@ The world stays as built, and a timetable can be played as long as its lines fit
    the platform a stop binds to; "the feed's point plus a fixed distance" goes. A stop point that moves when a source
    is refreshed is flagged.
    - A platform served in both directions has a stop point for each, the other direction's at the platform's far end
-     by default (now Pankrác, Libuš and Hlavní nádraží, the last not a regular stop).
+     by default. Which platforms they are is a fact by place (`data/truth.json` `platformsBothWays`), not read from the
+     track: now the two at the end of the stub track south of Hlavní nádraží's regular stops, in a timetable only
+     during a diversion. Pankrác and Libuš, first named with them, have a platform for each direction (at Pankrác the
+     single track to turn on lies behind the platforms; at Libuš a platform on either side of the track), and the three
+     stops of the closed track round Libeňský most (Maniny, Libeňský most, Palmovka's west leg) are one direction's
+     each, though their track has no one way tagged (the maintainer, #965, 2026-12-01, on the pictures of the places).
 5. **A platform is keyed by its place,** with its sources' identifiers beside it (OSM's way, the survey's area);
    the feed's stop ID is the service's key, bound to the platform. (The city data model §1 had "stop, platform:
    GTFS stop ID".)

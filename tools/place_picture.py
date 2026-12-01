@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A picture of a place for review (#715, #940): IPR Praha's orthophoto with the city track graph's edges (numbered,
 arrows the way trams run, optionally coloured by the lines that run them), OSM's tram ways with the nodes they share,
-and the timetable's platforms labelled with what uses them (the tram routes arriving or leaving there, the buses).
+OSM's tram platforms (yellow, outlined: what tools/city_platforms.py binds the stops to), the stop signs (the survey's
+where raw/dtmpoints/city.signs.json is there, the maintainer's placed ones) and the timetable's stops labelled with
+what uses them (the tram routes arriving or leaving there, the buses).
 
     python -P -E tools/place_picture.py --stop "Sídliště Řepy" --lines 9,10        # centred on the stop's platforms
     python -P -E tools/place_picture.py --at=-2935,105 --half 110 --osm --name Královka
@@ -31,6 +33,7 @@ W = 1300           # px: the picture's side
 PALETTE = [(230, 40, 40), (40, 120, 255), (0, 170, 80), (230, 150, 0), (170, 60, 230), (0, 190, 200), (230, 50, 160),
            (120, 120, 30)]
 LINE_COLOURS = [(215, 30, 120), (20, 110, 230), (0, 150, 70), (220, 120, 0), (120, 60, 200)]
+PLATFORM, SIGN, PLACED = (255, 225, 0), (225, 30, 30), (0, 160, 60)   # OSM's platforms; the survey's signs; the placed ones
 
 
 def to_px(x0, y0, half, w=W):
@@ -144,6 +147,22 @@ def main():
     lines = [x for x in (a.lines or "").split(",") if x]
     routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
     legend = []
+    n_platforms = 0
+    if not a.no_platforms:   # (OSM's tram platforms under the tracks: what the stops are bound to, tools/city_platforms.py)
+        import osm_local
+        import platform_match
+        for w in osm_local.ways(lambda t: t.get("public_transport") == "platform" or t.get("railway") == "platform",
+                                bbox=tuple(float(v) for v in F.bbox([(x0 - a.half, y0 - a.half), (x0 + a.half, y0 + a.half)]))):
+            if len(w.get("geometry") or []) < 2 or not platform_match.tram_platform(w.get("tags", {})):
+                continue
+            xs, ys = F.xy([q["lat"] for q in w["geometry"]], [q["lon"] for q in w["geometry"]])
+            pts = [P(float(x), float(y)) for x, y in zip(xs, ys)]
+            if len(pts) > 3 and w["geometry"][0] == w["geometry"][-1]:
+                d.polygon(pts, fill=PLATFORM + (90,))
+            else:
+                d.line(pts, fill=PLATFORM + (170,), width=9)
+            d.line(pts, fill=(0, 0, 0, 255), width=2)
+            n_platforms += 1
     if not a.no_edges:
         g = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
         oneway = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))["dir"]
@@ -193,6 +212,22 @@ def main():
             m = pts[len(pts) // 2]
             d.text((m[0] + 4, m[1] + 4), f"w{w['id']}" + (f" {w['tags']['maxspeed']}" if w["tags"].get("maxspeed") else ""),
                    fill=col, font=font, stroke_width=3, stroke_fill=(255, 255, 255))
+    n_signs = 0
+    if not a.no_platforms:   # (the stop signs: the survey's, where it was fetched, and the maintainer's placed ones)
+        sp = os.path.join(ROOT, "raw", "dtmpoints", "city.signs.json")
+        marks = []
+        if os.path.exists(sp):
+            with open(sp, encoding="utf-8") as fh:
+                raw = json.load(fh)["signs"]
+            xs, ys = F.xy([q["lat"] for q in raw], [q["lon"] for q in raw])
+            marks += [(float(x), float(y), SIGN) for x, y in zip(xs, ys)]
+        with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as fh:
+            marks += [(q["x"], q["y"], PLACED) for q in json.load(fh).get("stopSigns", {}).get("signs", [])]
+        for x, y, col in marks:
+            q = P(x, y)
+            if 0 <= q[0] <= W and 0 <= q[1] <= W:
+                d.polygon([(q[0], q[1] - 8), (q[0] + 8, q[1]), (q[0], q[1] + 8), (q[0] - 8, q[1])], fill=col + (255,), outline=(255, 255, 255))
+                n_signs += 1
     if not a.no_platforms:
         names = {s["id"]: s["name"] for s in stops}
         uses = platform_uses(routes, names, set(lines))
@@ -225,7 +260,9 @@ def main():
     parts = (["the graph's edges numbered, arrows the way trams run" + (f" (coloured: {keys}, their routes' edges)" if keys
                                                                           else "")]
              + (["OSM's ways (w<id> maxspeed), rings where they share a node"] if a.osm else [])
-             + ["platforms by their letters", "north up", "orthophoto IPR Praha 2026, CC BY 4.0"])
+             + (["OSM's tram platforms in yellow, outlined"] if n_platforms else [])
+             + (["stop signs as diamonds: the survey's red, the maintainer's placed ones green"] if n_signs else [])
+             + ["the timetable's stops by their letters", "north up", "orthophoto IPR Praha 2026, CC BY 4.0"])
     rows = [""]
     for p in parts:   # (the caption wrapped to the picture's width)
         t = f"{rows[-1]}; {p}" if rows[-1] else p
