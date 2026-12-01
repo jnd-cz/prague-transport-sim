@@ -77,6 +77,12 @@ class Board(unittest.TestCase):
         self.assertEqual(board.questions("## What changes\n- a\n"), [])
         self.assertEqual(board.questions(None), [])
 
+    def test_feedback_line(self):  # (#911)
+        self.assertEqual(board.feedback_line({}), "")
+        self.assertEqual(board.feedback_line({"resolved": 4, "dismissed": 1}), "")  # (nothing to handle)
+        self.assertEqual(board.feedback_line({"new": 3, "filed": 5, "fixed": 2, "resolved": 9}),
+                         "Feedback (this machine's copy; feedback.py --sync, --open): 3 new, 5 filed, 2 fixed awaiting a look")
+
     def test_kind(self):
         self.assertEqual([board.kind(f) for f in ("README.md", "src/game.js", "tools/bench/u3.js", "tools/lint.js",
                                                   "reports/review/stop-signs-9.json", "data/truth.json",

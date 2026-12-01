@@ -7,7 +7,8 @@ things are done, and why a rule exists, is in the files it points to:
 | file | holds |
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | the order of work (the current order: #731) |
-| [DEVELOPING.md](DEVELOPING.md) | build, checks, baselines, heavy jobs, deploy, dev tools; *Working rules in detail* at its end |
+| [DEVELOPING.md](DEVELOPING.md) | build, checks, baselines, heavy jobs, deploy, dev tools; *Working rules in detail* at its end; its contents list every section, each readable alone |
+| [tools/INDEX.md](tools/INDEX.md) | every tool in a line: how it runs, what it does, the section that tells more (generated: `python -I tools/tools_index.py` after adding a tool or a heading; `test_tools_index.py` holds it) |
 | [DATA.md](DATA.md) | snapshots, the data store, refreshing sources |
 | [docs/knowledge.md](docs/knowledge.md) | data quirks and why the heuristics exist: its index, then the sections of what you touch |
 | [docs/architecture.md](docs/architecture.md), [docs/decisions/](docs/decisions/) | the target design and the decisions taken |
