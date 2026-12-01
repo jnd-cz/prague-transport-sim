@@ -142,6 +142,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_graph.py` (-P -E): The city's track graph as a built file (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §1, §2, §6).
 - `track_heights.py` (-P -E): Height priority for #20: numeric DI, matched archive, surveyed deck + truth fact (#106).
 - `track_loops.py` (-P -E): Turning loops on DI's track network, found by rule, for the loop speed (D 1/2 § 25.4 e; data/truth.json operation
+- `track_marks.py` (-P -E): A mark between two points on the track, as stretches of the city's graph (#715;
 - `track_moves.py` (-I): What a track rebuild moved (#20): route-keyed layers of two builds of a line, compared by position.
 - `track_paths.py` (-P -E): The track round an edge of the city's graph as a path in the direction trams run (#715; · DEVELOPING.md › The city's steps
 - `track_profile.py` (-P -E): Vertical track profile: the smallest change to the selected rail heights that keeps every chang… · DEVELOPING.md › The step cache
@@ -204,6 +205,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `street_scatter.py` (-P -E): The scatter of the street outlines' heights along straight kerbs, the survey's against IPR's lidar (#470).
 - `stuck.js` (page): Dev check helpers (not part of the game) for the benches that drive a whole line (u3, redruns): when
 - `style_borders.py` (-P -E): The borders between the bed's styles in the ground file, and how ragged they are (#676).
+- `styles_facts.py` (-P -E): The lines' track style sections as data/truth.json's facts give them now, against those in each built file
 - `surfaces.js` (page): The surveyed street surfaces as drawn (#21): waves along the street, seams between neighbouring
 - `survey_ground.py` (-P -E): The street survey's ground-level areas against IPR's lidar and the surveyed rails, as built (#446). · DEVELOPING.md › Review mode
 - `terrain_city.py` (-P -E): The whole city's terrain as one greedy mesh: what it costs (#276). Waits its turn among the heavy jobs.

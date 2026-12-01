@@ -4,14 +4,15 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
 
     python -P -E tools/track_styles.py --line 22     # writes `styles` into data/line22.json
 
-- **The maintainer's marks** (data/truth.json `trackStyles`, by stops so they hold in any frame), on every line that passes
-  their place, whichever line asked (#715 step 3): a mark by stops between the closest stops of its `from` and `to` names,
-  each pass either way with its `via` stops between, never on into the junctions beyond them (the maintainer,
-  2026-11-30); a mark with `between` runs between its two ends, each a lat, lon point (the route position nearest it)
-  or a stop name (that stop nearest the point end). A mark for one track (`track`: ours or back) names it by the
-  asking line's direction and keeps to that line.
-- **The grassed-track list** (data/truth.json `grassTrack`, prazsketramvaje.cz): every line passing both stops of a
-  stretch takes it, each time it passes them (an out-and-back line twice). Where the maintainer's marks cover the track they
+- **The maintainer's marks** (data/truth.json `trackStyles`), each between two points on the track (`between`: lat,
+  lon; docs/decisions/2026-12-01-world-and-service.md): the way between them over the city's graph on both tracks of a
+  double track (tools/track_marks.py), and a line takes the part of it its route shares, whichever line asked. A mark
+  with `track` is the one track its points lie on. The stops a mark was first given by (`from`, `to`, `via`) stay as
+  its words and are not read: a line without a route over the graph (a test's) falls back on them, each pass between
+  the closest stops of the two names, and on the older `track` (ours or back, by the asking line's direction).
+- **The grassed-track list** (data/truth.json `grassTrack`, prazsketramvaje.cz): a stretch between its two points,
+  as a mark (its stops' places when it was converted; the list's own stop names are kept beside them); one whose
+  stops' names the timetable no longer has keeps its names only, and holds where a line still has stops so named. Where the maintainer's marks cover the track they
   win, and what is left of a stretch stays if MIN_GRASS long.
 - **The survey's grass track:** a `green` area under the track axis (the survey's ground-level area at the route,
   data/lineN.dtm.json) for MIN_GRASS metres and more, read every SAMPLE m, runs less than JOIN m apart one section.
@@ -628,6 +629,53 @@ def setts_junctions(secs, data, truth):
     return out
 
 
+_CITY = {}  # (the city's tracks by the graph's build, once a process)
+
+
+def city_tracks(build, root=ROOT):
+    """(tools/track_paths.py Tracks, its passes) of the city's graph of this build; None without its files or of
+    another build (a line built against another graph has other edge numbers)."""
+    if build not in _CITY:
+        _CITY[build] = None
+        gp, sp = root / "data" / "city.graph.json", root / "data" / "city.speeds.json"
+        if build and gp.exists() and sp.exists():
+            g = json.loads(gp.read_text(encoding="utf-8"))
+            if g.get("build") == build:
+                import track_marks
+                import track_paths
+                T = track_paths.Tracks(g, json.loads(sp.read_text(encoding="utf-8"))["dir"])
+                _CITY[build] = (T, track_marks.passes_of(T))
+    return _CITY[build]
+
+
+def mark_places(data, t, track="ours"):
+    """The route positions [(s0, s1)] of a fact between two points on the track (`between`: lat, lon each), on this
+    line's track `track`: the part of the way between the points over the city's graph that the line's route shares
+    (tools/track_marks.py; docs/decisions/2026-12-01-world-and-service.md, decisions 1-3). The fact holds on both
+    tracks of a double track, the other direction's at the same route positions; with `track` it is the one track its
+    points lie on: this line's own where its route runs it, the other direction's (at the points' places along the
+    route) where its opposite route does. None where the fact has no two points or the line no route over the city's
+    graph: the caller's older rule then."""
+    ends, route = t.get("between"), data.get("route") or {}
+    if not ends or any(isinstance(e, str) for e in ends) or not route.get("path"):
+        return None
+    city = city_tracks(route.get("graph"))
+    if city is None:
+        return None
+    import track_marks
+    T, P = city
+    pts = [tuple(map(float, Frame().xy(*e))) for e in ends]
+    one = "track" in t
+    mark = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH)
+    ours = [tuple(x) for x in track_marks.on_route(route["path"], mark)]
+    if not one or track == "ours":
+        return ours
+    if ours or not track_marks.on_route(route.get("pathBack") or [], mark):
+        return []
+    path = LineString([p[:2] for p in data["path"]])
+    return [tuple(sorted(round(float(path.project(Point(p))), 1) for p in pts))]
+
+
 def spans(data, truth, survey, opens=(), track="ours"):
     """The style sections from end to end, before the holes. A mark with a `track` (ours, back) is that track's only
     (#584)."""
@@ -635,6 +683,13 @@ def spans(data, truth, survey, opens=(), track="ours"):
     for mark, t in enumerate(truth.get("trackStyles", [])):
         # (a mark holds wherever its place is, on whichever line passes it; one for a track names it by the asking line's
         # direction, so it keeps to that line: #715 step 3)
+        places = mark_places(data, t, track)
+        if places is not None:   # (two points on the track: the part of the way between them this line's route shares)
+            user += [{"s0": s0, "s1": s1, "style": t["style"], "source": "user", "mark": mark,
+                      **({"track": t["track"]} if "track" in t else {})} for s0, s1 in places]
+            continue
+        # (the older keys, where a line has no route over the city's graph: a mark for a track by the asking line's
+        # direction, kept to that line; ends by the line's stops)
         if t.get("track", track) != track or ("track" in t and str(t["line"]) != str(data["line"])):
             continue
         places = []
@@ -668,7 +723,8 @@ def spans(data, truth, survey, opens=(), track="ours"):
     for k, t in enumerate(truth.get("grassTrack", {}).get("stretches", [])):
         if "from" not in t or t.get("removed"):
             continue
-        for s0, s1 in passes(data["stops"], t["from"], t["to"]):
+        places = mark_places(data, t)
+        for s0, s1 in passes(data["stops"], t["from"], t["to"]) if places is None else places:
             listed += [{"s0": a, "s1": b, "style": "grass", "source": "list", "stretch": k}
                        for a, b in minus(s0, s1, user) if b - a >= MIN_GRASS]
     facts, found = user + listed, []

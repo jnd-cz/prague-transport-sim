@@ -78,6 +78,38 @@ class Styles(unittest.TestCase):
         self.assertEqual(T.sections(DATA, {"trackStyles": [{"line": "x", "between": far, "style": "grass"}]}, None), [])
 
     @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
+    def test_a_mark_between_two_points_is_the_part_of_the_track_between_them_a_route_shares(self):
+        # (docs/decisions/2026-12-01-world-and-service.md: a line with a route over the city's graph)
+        from test_track_paths import graph
+        import track_marks
+        import track_paths
+        tracks = track_paths.Tracks(graph([[(0, 0), (600, 0)], [(0, 3), (600, 3)]], []), [1, -1])   # a double track
+        T._CITY["g1"] = (tracks, track_marks.passes_of(tracks))
+        self.addCleanup(T._CITY.pop, "g1")
+        ll = lambda *pts: [list(map(float, T.Frame().ll(x, y))) for x, y in pts]  # noqa: E731
+        line = {"line": "x", "path": [[0, 0], [600, 0]], "stops": [],
+                "route": {"graph": "g1", "path": [[0, 1, 0.0, 600.0, 0.0, 600.0]], "pathBack": [[1, -1, 600.0, 0.0, 0.0, 600.0]]}}
+        both = {"line": "y", "between": ll((180.0, -2.0), (420.0, 3.0)), "style": "grass"}
+        self.assertEqual(T.mark_places(line, both), [(180.0, 420.0)])
+        self.assertEqual(T.mark_places(line, both, "back"), [(180.0, 420.0)])       # (both tracks, at the same positions)
+        # a line that joins the track at x 400 takes the 20 m of the mark it shares, whichever line asked
+        joins = {**line, "path": [[400, 0], [600, 0]], "route": {"graph": "g1", "path": [[0, 1, 400.0, 600.0, 0.0, 200.0]]}}
+        self.assertEqual(T.mark_places(joins, both), [(0.0, 20.0)])
+        # a mark for one track is the track its points lie on: here the other direction's
+        one = {"line": "y", "between": ll((180.0, 3.0), (420.0, 3.0)), "style": "grass", "track": "one"}
+        self.assertEqual((T.mark_places(line, one), T.mark_places(line, one, "back")), ([], [(180.0, 420.0)]))
+        own = {"line": "y", "between": ll((180.0, 0.0), (420.0, 0.0)), "style": "grass", "track": "one"}
+        self.assertEqual((T.mark_places(line, own), T.mark_places(line, own, "back")), ([(180.0, 420.0)], []))
+        secs = T.sections(line, {"trackStyles": [both, one]}, None, track="back")
+        self.assertEqual([(round(x["s0"]), round(x["s1"]), x["style"], x.get("track")) for x in secs], [(180, 420, "grass", "one")])
+        # without a route over that graph: the older rule
+        self.assertIsNone(T.mark_places({**line, "route": {"graph": "other", "path": line["route"]["path"]}}, both))
+        self.assertIsNone(T.mark_places(DATA, both))
+        # the list's stretches by their points too
+        listed = {"trackStyles": [], "grassTrack": {"stretches": [{"from": "Gone", "to": "Renamed", "between": both["between"]}]}}
+        self.assertEqual([(x["s0"], x["s1"], x["source"]) for x in T.sections(line, listed, None)], [(180.0, 420.0, "list")])
+
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_grass_answer_holds_on_every_line_passing_its_points(self):
         # (#715 step 3: the card asked on line y; its points lie on line x's route)
         ll = [list(map(float, T.Frame().ll(x, y))) for x, y in ((420.0, 3.0), (180.0, -2.0))]

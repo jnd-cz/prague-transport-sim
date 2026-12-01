@@ -750,6 +750,7 @@
    "line": "22",
    "from": "Pohořelec",
    "to": "Brusnice",
+   "between": [[50.0876942, 14.3882305], [50.0930008, 14.3917261]],
    "style": "grass",
    "extent": "mostly",
    "source": "user 2026-10-29"
@@ -758,6 +759,7 @@
    "line": "22",
    "from": "Brusnice",
    "to": "Pražský hrad",
+   "between": [[50.0930008, 14.3917261], [50.0933433, 14.3979762]],
    "style": "grass",
    "extent": "mostly",
    "source": "user 2026-10-29"
@@ -766,6 +768,7 @@
    "line": "22",
    "from": "Újezd",
    "to": "Národní třída",
+   "between": [[50.0816764, 14.4044644], [50.0811628, 14.4196241]],
    "via": [
     "Národní divadlo"
    ],
@@ -777,6 +780,7 @@
    "line": "22",
    "from": "Karlovo náměstí",
    "to": "I. P. Pavlova",
+   "between": [[50.0764731, 14.4192986], [50.075425, 14.4316907]],
    "via": [
     "Štěpánská"
    ],
@@ -796,7 +800,7 @@
   {
    "line": "37",
    "to": "Podkovářská",
-   "between": [[50.1021863, 14.5062906], "Podkovářská"],
+   "between": [[50.1021863, 14.5062906], [50.1029874, 14.5143701]],
    "style": "grass",
    "extent": "from the point to the stop",
    "source": "user 2026-11-12, #479: \"Another green span is on line 37 between 50.1021863N, 14.5062906E and podkovářská stop.\""
@@ -817,8 +821,8 @@
   },
   {
    "line": "22",
-   "between": [[50.0839577, 14.3700293], [50.0839329, 14.3705729]],
-   "track": "back",
+   "between": [[50.0839848, 14.3700323], [50.08396, 14.3705757]],
+   "track": "one",
    "style": "grass",
    "extent": "the other direction's track along Drinopol's platform A (U103Z1P) and 3 m past its ends (line 22 s 3570-3609 in the 2026-11-14 build); our track beside the platform stays paved",
    "source": "user 2026-11-13, #584, with a street photo: \"I found also special case of one track paved and another grassy (second picture), like at Drinopol which makes it more complicated\"; which track is which from the ČÚZK orthophoto (2026-11-14): the track beside platform A paved, the other in grass; why, the user 2026-11-14, #584: \"It's the only place like this that I saw so far and now it's clear why: it's also bus stop, usually for replacement bus, so the asphalt has to run from the road and back.\""
@@ -826,7 +830,7 @@
   {
    "line": "22",
    "between": [[50.0839241, 14.3715501], [50.0839601, 14.372078]],
-   "track": "ours",
+   "track": "one",
    "style": "grass",
    "extent": "our track along Drinopol's platform B (U103Z2P) and 3 m past its ends (line 22 s 3679-3717 in the 2026-11-14 build); the other direction's track beside the platform stays paved",
    "source": "user 2026-11-14, #584, with a Street View picture of platform B: \"Other platform is similar. It's the only place like this that I saw so far and now it's clear why: it's also bus stop, usually for replacement bus, so the asphalt has to run from the road and back.\""
@@ -844,38 +848,38 @@
   "document": "prazsketramvaje.cz: Zatravněný svršek tramvajové tratě",
   "url": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041490",
   "read": "2026-11-12",
-  "note": "DP Praha's grassed track by the year it was laid, from stop to stop; found by the user (#479, 2026-11-12). A '?' in the article marks only an unknown year (the user, 2026-11-12: \"The article has question mark only because the year of construction if the grass cover is unknown\"): `yearKnown` false. Stop names as our data spells them (the article: 'Pražský Hrad', 'Obora Hvěda'). Every line passing both stops takes the stretch between them; the user's trackStyles marks win where they overlap (tools/track_styles.py).",
+  "note": "DP Praha's grassed track by the year it was laid, from stop to stop; found by the user (#479, 2026-11-12). A '?' in the article marks only an unknown year (the user, 2026-11-12: \"The article has question mark only because the year of construction if the grass cover is unknown\"): `yearKnown` false. Stop names as our data spells them (the article: 'Pražský Hrad', 'Obora Hvěda'). Each stretch holds between its two points (`between`: lat, lon, the stops' places on the track when the list was converted, 2026-12-02; docs/decisions/2026-12-01-world-and-service.md), on both tracks, on whichever line's route shares the track; the stop names are the article's words and are no longer read where there are points. Six stretches name a stop the timetable no longer has (Černokostelecká, Špejchar, Podbaba, Harfa, Na Padesátém, Octárna) and wait for their places. The user's trackStyles marks win where they overlap (tools/track_styles.py).",
   "stretches": [
-   {"from": "Brusnice", "to": "Pražský hrad", "year": 1995},
-   {"from": "Pohořelec", "to": "Brusnice", "year": 2000},
+   {"from": "Brusnice", "to": "Pražský hrad", "between": [[50.0930008, 14.3917261], [50.0933433, 14.3979762]], "year": 1995},
+   {"from": "Pohořelec", "to": "Brusnice", "between": [[50.0876942, 14.3882305], [50.0930008, 14.3917261]], "year": 2000},
    {"from": "Prašný most", "to": "Hradčanská", "year": 2002, "removed": 2009},
    {"from": "Černokostelecká", "to": "Vinice", "year": 2002},
-   {"from": "Nádraží Libeň", "to": "Balabenka", "year": 2004},
+   {"from": "Nádraží Libeň", "to": "Balabenka", "between": [[50.1043694, 14.4818539], [50.1019288, 14.502657]], "year": 2004},
    {"from": "Sídliště Barrandov", "to": "Hlubočepy", "year": 2004, "removed": 2020, "note": "watering added 2006; removed 2020 except a short piece around Chaplinovo náměstí"},
-   {"from": "Balabenka", "to": "Poliklinika Vysočany", "year": 2005},
+   {"from": "Balabenka", "to": "Poliklinika Vysočany", "between": [[50.1047357, 14.4828204], [50.1089559, 14.4948792]], "year": 2005},
    {"from": "Hradčanská", "to": "Špejchar", "year": 2010},
-   {"from": "Sídliště Řepy", "to": "Slánská", "year": 2010},
+   {"from": "Sídliště Řepy", "to": "Slánská", "between": [[50.0652106, 14.2988712], [50.0644868, 14.3094028]], "year": 2010},
    {"from": "Vítězné náměstí", "to": "Podbaba", "year": 2011},
-   {"from": "Sparta", "to": "Korunovační", "year": 2012},
+   {"from": "Sparta", "to": "Korunovační", "between": [[50.0989427, 14.4161476], [50.0995557, 14.4201806]], "year": 2012},
    {"from": "Harfa", "to": "Podkovářská", "year": 2013, "yearKnown": false},
-   {"from": "Prašný most", "to": "Hradčanská", "year": 2013},
-   {"from": "Nad Džbánem", "to": "Červený Vrch", "year": 2013, "yearKnown": false},
-   {"from": "Červený Vrch", "to": "Thákurova", "year": 2013, "yearKnown": false},
+   {"from": "Prašný most", "to": "Hradčanská", "between": [[50.0948684, 14.3958781], [50.0973191, 14.4048634]], "year": 2013},
+   {"from": "Nad Džbánem", "to": "Červený Vrch", "between": [[50.0940817, 14.3372094], [50.0968017, 14.3523204]], "year": 2013, "yearKnown": false},
+   {"from": "Červený Vrch", "to": "Thákurova", "between": [[50.0968017, 14.3523204], [50.1001013, 14.3858904]], "year": 2013, "yearKnown": false},
    {"from": "Na Padesátém", "to": "Průběžná", "year": 2014, "yearKnown": false},
-   {"from": "Průběžná", "to": "Kubánské náměstí", "year": 2014, "yearKnown": false},
-   {"from": "Malý Břevnov", "to": "Obora Hvězda", "year": 2014, "yearKnown": false},
-   {"from": "Břevnovský klášter", "to": "Malovanka", "year": 2014, "yearKnown": false},
+   {"from": "Průběžná", "to": "Kubánské náměstí", "between": [[50.0707421, 14.4768535], [50.0716124, 14.4865606]], "year": 2014, "yearKnown": false},
+   {"from": "Malý Břevnov", "to": "Obora Hvězda", "between": [[50.0760162, 14.3318296], [50.0782909, 14.3415527]], "year": 2014, "yearKnown": false},
+   {"from": "Břevnovský klášter", "to": "Malovanka", "between": [[50.0832018, 14.3590029], [50.0856132, 14.3824968]], "year": 2014, "yearKnown": false},
    {"from": "Sídliště Petřiny", "to": "Octárna", "year": 2015, "yearKnown": false},
-   {"from": "Kubánské náměstí", "to": "Koh-i-noor", "year": 2015, "yearKnown": false},
-   {"from": "Koh-i-noor", "to": "Otakarova", "year": 2015, "yearKnown": false},
-   {"from": "Invalidovna", "to": "Urxova", "year": 2016, "yearKnown": false},
-   {"from": "Flora", "to": "Želivského", "year": 2018},
-   {"from": "Špitálská", "to": "Nový Hloubětín", "year": 2018},
-   {"from": "Strašnická", "to": "Průběžná", "year": 2020},
+   {"from": "Kubánské náměstí", "to": "Koh-i-noor", "between": [[50.0677119, 14.4622452], [50.0707421, 14.4768535]], "year": 2015, "yearKnown": false},
+   {"from": "Koh-i-noor", "to": "Otakarova", "between": [[50.0675634, 14.4614181], [50.0654748, 14.4401154]], "year": 2015, "yearKnown": false},
+   {"from": "Invalidovna", "to": "Urxova", "between": [[50.0975833, 14.4643468], [50.0951992, 14.4565373]], "year": 2016, "yearKnown": false},
+   {"from": "Flora", "to": "Želivského", "between": [[50.0783323, 14.4706542], [50.0778909, 14.4615197]], "year": 2018},
+   {"from": "Špitálská", "to": "Nový Hloubětín", "between": [[50.1109223, 14.505422], [50.1092911, 14.5281059]], "year": 2018},
+   {"from": "Strašnická", "to": "Průběžná", "between": [[50.0730364, 14.491045], [50.0716124, 14.4865607]], "year": 2020},
    {"at": "Depo Hostivař", "year": 2022},
-   {"from": "Náměstí Olgy Scheinpflugové", "to": "Sídliště Barrandov", "year": 2022},
-   {"from": "Libuš", "to": "Sídliště Libuš", "year": 2023},
-   {"from": "Ciolkovského", "to": "Vlastina", "year": 2023, "yearKnown": false}
+   {"from": "Náměstí Olgy Scheinpflugové", "to": "Sídliště Barrandov", "between": [[50.0304534, 14.3620674], [50.0315073, 14.3687244]], "year": 2022},
+   {"from": "Libuš", "to": "Sídliště Libuš", "between": [[50.00867, 14.455789], [50.0059313, 14.4541563]], "year": 2023},
+   {"from": "Ciolkovského", "to": "Vlastina", "between": [[50.0878591, 14.3066875], [50.0911899, 14.3165318]], "year": 2023, "yearKnown": false}
   ]
  },
  "trackSources": {

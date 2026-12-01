@@ -122,5 +122,9 @@ maintainer, 2026-12-01: accept within 5 m; a place that looks off is reported an
    `tools/dtm_points.py` fetches a line's; the maintainer, 2026-12-01: yes), the stop points per platform and
    direction, their review by rule.
 3. `trackStyles` and `grassTrack` converted to points (1-3), proven by the five lines' styles staying as they are.
+   Done 2026-12-02: a mark is the way between its two points over the graph (`tools/track_marks.py`), and a line takes
+   the part its route shares. The six marks by stops and 21 of the list's 27 live stretches have their points; six
+   stretches name a stop the timetable no longer has. The asking lines' sections are the same; lines 9, 22 and 23
+   move where they share a marked track that their own stops did not name (`tools/bench/styles_facts.py`).
 4. The track styles and the other track facts on every edge (#715 step 4, stage B), read from the marks by place.
 5. Marking exact pieces quickly (1): the rules' division offered as pieces, the orthophoto's first pass.
