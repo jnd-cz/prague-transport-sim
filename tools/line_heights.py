@@ -55,6 +55,15 @@ JOIN = 0.5      # m: a chain's end this near another chain meets it
 SWITCH, BEHIND, DIAMOND = 15.0, 3.0, 5.0  # m: the switch radius from a fork into the turnout (and this far behind it)
                                           # on both tracks, and either side of a crossing (a 20 m zone around every pin
                                           # held a 430 m sag at Nádraží Holešovice to 1000 m, the curve 3 m under it)
+SHARE, SHARE_STEP, SHARE_REACH = 0.4, 30.0, 30.0  # m: a track leaving or joining another shares its rails, and its
+                                                  # height, while their centres lie this near (`alongside`, #971);
+                                                  # pinned at the stretch's far end and every so far back from it, at
+                                                  # most this far from the fork. Measured on the city's 1,018 pairs of
+                                                  # legs (tools/bench/switch_legs.py; pairs over 2 cm apart, the radius
+                                                  # review's places, the review places at junctions): no pins beside the
+                                                  # fork 198, 0, 21; the far end alone 22, 3, 29; every 3 m 19, 6, 31;
+                                                  # every 2 m 18, 9, 38: pins a few metres apart ask for a curve a
+                                                  # little under the floor (381-470 m) and send the place to review
 NEAR_PIN = 1.5  # m: a bin this near a pinned point gives way to it
 BAND = 0.10     # m: the curve stays within this of the staged heights; within it a place is solved, else it goes back
                 # to review for its root cause (maintainer, 2026-11-03)
@@ -372,6 +381,25 @@ def junctions(chs):
                 if min(ti, c.length - ti, tj, chs[j].length - tj) > JOIN:
                     crossings.append({'members': [(i, ti), (j, tj)], 'xy': (g.x, g.y)})
     return diverge, clusters, crossings
+
+
+def alongside(c, t_end, other):
+    """[(t on chain c, t on `other`)] where c, from its end at t_end, runs within SHARE of `other` away from that
+    chain's ends: the stretch where a turnout's two tracks share their rails. Its far end (to the metre), and every
+    SHARE_STEP m back from it towards the fork, the fork's own point not among them."""
+    inward = 1 if t_end < c.length / 2 else -1
+    far = []
+    for k in range(1, int(SHARE_REACH) + 1):
+        t = t_end + inward * k
+        if not 0 <= t <= c.length:
+            break
+        p = c.line.interpolate(t)
+        u = other.line.project(p)
+        if not JOIN < u < other.length - JOIN or other.line.distance(p) > SHARE:
+            break
+        far.append((t, u))
+    step = max(1, int(round(SHARE_STEP)))
+    return [far[k] for k in range(len(far) - 1, 0, -step)][::-1] if len(far) > 1 else []
 
 
 def held_runs(series):
@@ -812,6 +840,21 @@ def assemble(chs):
                 if j1 != j2 and not any(m[1] == j2 and abs(m[0] - u1) <= NEAR_MEET for m in meets[j1]):
                     meets[j1].append((u1, j2, u2, 'near'))
                     meets[j2].append((u2, j1, u1, 'near'))
+    # a turnout's two tracks share their rails for its first metres: one height all along them, not at the fork alone
+    # (each leg carried its own chain's curve from the fork on: of the city graph's 1,070 pairs of legs 216 stood over
+    # 2 cm apart while their centres ran within 0.4 m of each other, the largest 41 cm, #971)
+    beside, seen = 0, set()
+    for i in range(len(chs)):
+        for ti, j, tj, kind in list(meets[i]):
+            key = frozenset(((i, round(ti, 1)), (j, round(tj, 1))))
+            if kind == 'cross' or key in seen or min(ti, chs[i].length - ti) > JOIN:
+                continue
+            seen.add(key)
+            for t, u in alongside(chs[i], ti, chs[j]):
+                meets[i].append((t, j, u, 'beside'))
+                meets[j].append((u, i, t, 'beside'))
+                beside += 1
+    print(f'  {beside} points where a track runs within {SHARE} m of the one it leaves or joins', flush=True)
     pinned, used, apart, t0 = 0, [], {}, time.time()
     order = sorted(range(len(chs)), key=lambda i: -chs[i].length)
     pool = _pool(len(order), chs) if len(order) >= POOL else None

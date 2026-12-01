@@ -46,6 +46,23 @@ class Assembly(unittest.TestCase):
         self.assertLess(abs(branch.z_at(0)[0] - through.z_at(100)[0]), .01)
         self.assertEqual(summary['over_1cm'], 0)
 
+    def test_a_turnouts_tracks_share_one_height_while_they_share_their_rails(self):
+        # the turnout's own data 0.2 m higher: pinned at the fork alone it stood 11 cm over the through track 6 m on,
+        # where the two centres are 0.36 m apart and the rails still common
+        through = chain([(0, 0), (300, 0)], lambda s: 100 + .01 * s)
+        branch = chain([(100, 0)] + arc(100, 50, 50, -math.pi / 2, 0)[1:], lambda s: 101.2 + .01 * s)
+        self.assertEqual([round(t) for t, _ in lh.alongside(branch, 0.0, through)], [6])
+        with mock.patch.object(lh, 'SHARE_STEP', 2.0):
+            self.assertEqual([round(t) for t, _ in lh.alongside(branch, 0.0, through)], [2, 4, 6])
+        quiet(lh.assemble, [through, branch])
+        for s in (2, 4, 6):
+            u = through.line.project(branch.line.interpolate(s))
+            self.assertLess(abs(branch.z_at(s)[0] - through.z_at(u)[0]), .01)
+        # (and it comes away to its own heights)
+        self.assertLess(abs(branch.z_at(70)[0] - 101.9), lh.BAND + .02)
+        # a track that crosses the fork's point and goes its own way shares nothing with it
+        self.assertEqual(lh.alongside(chain([(100, 0), (100, 80)], lambda s: 101.0), 0.0, through), [])
+
     def test_crossing_at_grade_shares_one_height(self):
         a = chain([(0, 0), (200, 0)], lambda s: 100.0)
         b = chain([(100, -100), (100, 100)], lambda s: 100.06)
