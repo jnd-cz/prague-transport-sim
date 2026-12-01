@@ -66,7 +66,7 @@ MEASURE = r"""async () => {
     aspect: [t3, m, t3m].map((s) => { const i = rbOf(s).map.image; return i.width / i.height; }) };
   // #600: the T3M's rear number on its green display, lit as its front's, swapped with the line; the others' a navy-on-white
   // card. The mirror camera at the mirror's glass: the car's own parts within 1.5 m in its view (src/mirror.js: 30 degrees,
-  // 150 x 190; src/main.js mirrorTurn), against the body's front where it stood
+  // 150 x 190; src/cameras.js mirrorTurn), against the body's front where it stood
   const rearOf = (s) => s.userData.mats.rearMat, rm0 = rearOf(t3m).map;
   const greens = (mat) => { const i = mat.map.image, d = i.getContext('2d').getImageData(0, 0, i.width, i.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 1] > 200 && d[k] < 200 && d[k + 2] < 150) n++; return n; };
   out.rear = { mCorner: px(rearOf(t3m), 1, 1), t3Corner: px(rearOf(t3), 1, 1), mGreen: greens(rearOf(t3m)), t3Green: greens(rearOf(t3)),

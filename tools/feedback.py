@@ -499,7 +499,7 @@ def perf_table(got):
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
-    the resolution and of the full-resolution windows between them (src/main.js, PT_WAIT and PT_WIN)."""
+    the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN)."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None

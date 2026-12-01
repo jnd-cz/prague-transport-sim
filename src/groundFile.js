@@ -9,7 +9,7 @@
 // (later).
 // `?keepgeo` and `?bot` keep every tile, lookup and meshes: the checks read the whole line.
 // The lookup (GroundTiles.lookup) is one index of the drawn triangles that cars, walkers, stops, kerbs, the camera and
-// the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/main.js useGroundLookup).
+// the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/terrain.js useGroundLookup).
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
