@@ -240,7 +240,15 @@ The order, each a PR with its checks:
    8 m of a node the graph reads on into the straightest pass and a route into its own next edge, so a route reads its
    curvature near a node from its own geometry.
 3. **Facts by place** (§4).
-4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31).
+4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31). The tiles are those within
+   1,200 m of a track of the graph, the lines' ground reach (`tools/city_tiles.py`; the maintainer, #715, 2026-12-01:
+   the reach stays until the far ground comes from the build, #30). Measured 2026-12-01: 866 tiles (292 hold track)
+   over the graph's 347 km, against the five lines' 561 distinct tiles (854 listed), every one of them among the 866.
+   The network needs 20 survey districts; 17 are in the snapshot (Slivenec, Praha 15 and Štěrboholy come with the
+   whole network's build). In stages, a PR each: the tile list (this); the track facts the ground reads on every edge
+   (lift and style, decks and ramps, cross level, tunnels, the city's platforms); a tile's inputs from the city (the
+   tile and its ring) and its ground, for the lines' 561 tiles against the lines' copies; the page fetching tile
+   files, the five lines on the city's ground; the whole network; objects, streets and network pieces per tile.
 5. **The per-line files removed.**
 
 ## Questions for the maintainer
