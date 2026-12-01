@@ -73,7 +73,8 @@ export class PassengerView {
         // the car-local pose (the figure faces +X, as the cabin's frame; scaled to the cabin's fit, as the lab drew them)
         this._q.setFromAxisAngle(UP, a.heading ?? 0);
         const local = new THREE.Matrix4().compose(this._p.set(a.x, a.y, a.z), this._q, this._s.set(fit.x, fit.y, fit.z));
-        let motion = a.motion || 'Idle', heading = null, extra = 0;
+        // (#942: one the core moves faster than a walk, a runner to the steps, runs)
+        let motion = a.motion === 'Walk' && (a.speedMps ?? 0) > RUN_V ? 'Run' : a.motion || 'Idle', heading = null, extra = 0;
         if (on) {
           r.parent = node; r.local = local; r.shown = shown;
           r.m.multiplyMatrices(node.matrixWorld, local).multiply(TURN_BACK);

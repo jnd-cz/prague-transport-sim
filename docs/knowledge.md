@@ -1647,7 +1647,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   is open floor, by the maintainer too: the lab took the cab's control panel by its box for a fixture there, and the front door
   keeps both its streams both ways), and the game's counts are theirs. A passenger is
   aboard from the head of the entry steps in to their foot out; the counts, the score and `st.waiting` / `st.alight` change
-  there, and the autopilot closes the doors once the last one is across. How many alight is drawn as before (`alightFrac`);
+  there; the autopilot closes the doors once the doorway is clear (#942, below *No dead time at the doors*; until 2026-11-30 once
+  the last one was across). How many alight is drawn as before (`alightFrac`);
   who alights is the nearest to a door by walking (the maintainer's rule), the counted ones (above the 105, up to the crush load of
   160) first, from the doorways. Those waiting go to a door near where they stand and wait beside it (below, *Beside the
   doors*; before 2026-11-29 the queue formed in front of the doors of the car with the most room), two streams a door, those
@@ -1738,8 +1739,10 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   on lines 9, 17, 22 and 37, 24-60 on 23), as a Poisson stream from a seeded stream of their own (`comeRand`, seed ^ 0x249c),
   so the passengers', the rules' and the traffic's draws stay. Each walks in at 1.2-1.5 m/s from the platform's back or front
   end (`platformEnds`: the OSM platform, else the crowd's 26 m behind the stop point to 2 m past it) to the door nearest that
-  end, along the edge (1.9-2.3 m right of the track; at a Vienna-type stop along its sidewalk, 0.6-1.0 m past the kerb; the
-  crowd stands in the stop's band, above, *Beside the doors*). At an open door they join its queue.
+  end, along the stop's walking lane (`stopWalk` `lane` ± 0.2 m, behind the rows of those waiting, where those off walk; at a
+  Vienna-type stop along its sidewalk; #942, until 2026-11-30 along the edge, 1.9-2.3 m right of the track, through the first
+  waiting row). Once within 2.5 m of their door along the platform with its doors passable (`JOIN_D`) they join its queue from
+  where they are (below, *No dead time at the doors*); with the doors shut they walk on to the door and wait there.
   One who sees that a walk would not reach the door 2 s before the departure time (the tram past it: now) but a run at 3.4-4
   m/s would by 8 s after it runs (the maintainer: runners are those who see the tram and have time to catch it, not ones
   appearing out of nowhere); the late runners drawn per stop (C14, 0-3 at
@@ -1754,6 +1757,37 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   (`src/passengerView.js`) has their key, number and shirt and walks on from where they stood. Before, the boarder was a new
   person at the queue (a number from the car and its index, a shirt by it). Those who alight walk off along the platform
   (above; before 2026-11-29 from about 6 m off the track back to a lane 2.3-2.6 m off it, to 1.5 m past the platform's end).
+- **No dead time at the doors** (#942; the maintainer, 2026-11-30). Measured before on autopilot runs of lines 17 and 22 (seed 1;
+  every crossing timed, each open door classified every step: busy, free, or idle with people still to cross): the first alighter's
+  foot off the steps 2.4 s after the doors were open (median at 144 doors: the exit flow's clock ran only with them fully open, the
+  2.2 s down the steps after a 0.2 s walk to the landing); at a door with both flows the first boarder's head of the steps 4.4 s after
+  the last alighter's foot off (84 and 112 doors, all 4.3-4.5 s: 0.73 s to the egress point 2.72 m out, 0.74 s from the aside place
+  to the door's front, 0.44 s to the step foot, 2.56 s up); the doors closing once the last boarder was on the floor; a door
+  needed stood idle 22-23 % of that time (boarders approaching 34-38 %, waiting for the egress 29-30 %, alighters walking inside
+  24-30 %). A walker reached exactly their door's middle along the edge and was queued without a position, so the core put them
+  at the first aside place 0.95 m to the side: the drawn figure walked on the spot for 0.47 s (0.18 m/s under a Walk striding
+  1.2 m, the heading swinging 90° to 188° and back), then caught up at 1.6 m/s. Now (`src/passengers/boarding-state.js`, with
+  `aside`): a door's boarders are admitted once its last alighter's foot is off the steps (`outbound`: `outsideAt`; the lab's
+  scenarios keep the egress) and walk from where they wait straight to the step foot (`toSteps`, at `a.approach` or the aside
+  option's 1.3 m/s); the doors are passable from 80 % open (`src/game.js` `DOOR_PASSABLE`, `_paxDoors`), and while they open
+  (`doorsOpening`, `consist.js` `update`) the exit flow's clock runs until one would step onto the stairs (`exit-flow.js`
+  `update`), so those in the doorway places stand at the landing when the leaves are there; the doors may start closing once the
+  doorway is clear (`consist.js` `clear`, `src/game.js` `doorwayClear`: every boarder past the leaves' line, the lowest step's
+  inner edge, `entryLevels[0].zMin` 0.85 m from the car's middle, every alighter past the platform's edge outward; the
+  autopilot, the HUD's and the panel's ready lamp; those on the steps finish while the doors close; closing on someone not yet
+  past the line costs as before, `shutOn`; the counts stay at the head of the steps and the foot; on a low-floor car they would
+  be on the saloon floor at once, the maintainer); one walking or running in joins from where they stand (`_updateRunners`: x
+  along the car, z right of it, into the queue) at their own pace (`approach`: a runner's run, drawn running over 2.2 m/s,
+  `src/passengerView.js`), with nobody at the door straight to the step foot, else to the next aside place as the crowd does.
+  Measured after, the same runs (the branch's traffic diverges from the earlier departures): the first alighter out 2.0 / 1.9 s
+  after the doors open; the hand-over median 3.1 s on both lines (the climb's 2.56 s and a 0.53 m diagonal); the first boarder's
+  head of the steps 4.4 / 4.3 s after open (5.6 / 5.3); closing starts 1.8 / 2.4 s sooner; the standing per stop 16.1 → 14.4 s
+  and 17.0 → 14.5 s (36 and 38 stops; 580 → 534 s and 647 → 564 s in all); the departures' mean delay 148 → 128 s and 132 → 78
+  s; a needed door idle 17 % and 12 % of its time (line 17's rest at Pobřežní cesta, where the tram stood away from the crowd
+  and 18 walked up to it: the crowd walking in as the tram comes is not done). A walker joins 2.4 m before the door, the core
+  creates them where they stand (the drawn offset 0.06 m), and the figure walks one straight diagonal at its own 1.45 m/s to the
+  step foot, heading constant, the drawn speed the core's. `tools/test_consist.py`: the ready exchange's first boarder in at
+  5.5 s after the doors open (6.7 before).
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE

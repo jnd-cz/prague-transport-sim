@@ -96,8 +96,10 @@ export class Autopilot {
       if (atStop && !st.served && g.doorState === 'closed') g.toggleDoors();
       // (the front door alone open, Dveře I, as the driver left it: all of them, so that everyone can get off; #249)
       else if (atStop && g.frontOnly && g.doorState === 'open') g.toggleDoors();
-      // (and nobody is still running for it)
-      if (atStop && st.served && st.waiting === 0 && st.alight === 0 && !g.runnersFor?.(st) && g.doorState === 'open' && g.clock >= st.sched) g.toggleDoors();
+      // (once the doorway is clear, #942: everyone boarding past the leaves' line, everyone alighting past it outward, those on the
+      // steps finishing while the doors close; before, once the last one was on the floor; and nobody is still running for it)
+      const clear = g.doorwayClear ? g.doorwayClear(st) : st.served && st.waiting === 0 && st.alight === 0; // (tools/test_drives.py's stand-in game)
+      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && g.clock >= st.sched) g.toggleDoors();
     }
 
     // target speed: line speed, upcoming restrictions, then everything we must stop for

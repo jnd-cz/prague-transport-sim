@@ -52,7 +52,7 @@ export class Hud {
     this.panel.update(game, opts);
     const st = game.stops[game.nextStop];
     const sw = game.nextSwitch();
-    const ready = st && st.served && st.waiting === 0 && st.alight === 0 && game.clock >= st.sched - 5;
+    const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;
 
     // top bar
     if (st) {

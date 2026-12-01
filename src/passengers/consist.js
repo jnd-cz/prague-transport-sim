@@ -15,6 +15,11 @@
 //   step in front of it when their turn comes: the doorway is kept for those getting off, who go straight out of it.
 // - (2026-11-26, Dveře I: only the first car's front door, by the driver; those waiting walk to it and get on there, those to alight
 //   leave through it) with the front door alone open, everyone bound for another door goes to it: onlyDoor, gather.
+// - (2026-11-30, #942) no dead time at the doors: a door's boarders step up once its last alighter's foot is off the steps, straight
+//   from where they wait; the doors are passable from 80 % open (src/game.js DOOR_PASSABLE) and those alighting walk to the landing
+//   while the leaves open; the doors may start closing once the doorway is clear (clear: everyone past the leaves' line, not the
+//   steps; on a low-floor car they would be on the saloon floor at once); one who walked or ran in joins from where they are at
+//   their own pace (approach), a runner at their run.
 // A passenger is aboard from the head of the entry steps in to their foot out (a.aboard): the counts change there, which is where
 // the game's crossings are (update's list) and what the autopilot waits for.
 import { createBoardingController } from './boarding-state.js';
@@ -107,7 +112,7 @@ export function createConsist(layout, { cars, crush, rand }) {
       if (!car) { i++; continue; }
       const door = only ? only.door : car.k === b.car ? b.door : null;
       const at = b.x != null ? { x: b.x - (car.k - b.car) * b.pitch, z: b.z } : null;
-      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, spot: b.spot ?? null, ...at } });
+      car.c.enqueue(1, null, door, { waitForPlace: true, extra: { tag: b.tag, stands: b.stands, runner: b.car != null && !b.soft, who: b.who, spot: b.spot ?? null, approach: b.approach ?? undefined, ...at } });
       platform.splice(i, 1);
     }
   }
@@ -123,7 +128,7 @@ export function createConsist(layout, { cars, crush, rand }) {
       if (car === to) continue;
       for (const a of car.c.abandon()) {
         if (a.counted) car.flight--;
-        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, from: a.id, spot: a.spot ?? null,
+        to.c.enqueue(1, null, only.door, { waitForPlace: true, extra: { tag: a.tag, stands: a.stands, runner: a.runner, who: a.who, from: a.id, spot: a.spot ?? null, approach: a.approach,
           x: a.x - (car.k - to.k) * only.spacing, y: a.y, z: a.z, heading: a.heading, distanceMetres: a.distanceMetres } });
       }
     }
@@ -152,8 +157,9 @@ export function createConsist(layout, { cars, crush, rand }) {
     // they were (src/game.js: their figure walks on as the boarder, src/passengerView.js; queued at once, so that it does in the
     // same step); for one of the stop's crowd (#249) the door near them (soft), where they stand (x, z in that car's frame; pitch: m
     // between the cars' middles) and their place in the crowd (spot: src/platformRules.js crowdPlaces, the figure drawn there)
-    board(n, tag, { car = null, door = null, who = null, soft = false, x = null, z = null, spot = null, pitch = 0 } = {}) {
-      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, soft, x, z, spot, pitch, stands: stands() });
+    // (#942: approach, m/s: one who walked or ran in goes on to the steps at their own pace, a runner at their run)
+    board(n, tag, { car = null, door = null, who = null, soft = false, x = null, z = null, spot = null, pitch = 0, approach = null } = {}) {
+      for (let i = 0; i < n; i++) platform.push({ tag, car, door, who, soft, x, z, spot, pitch, approach, stands: stands() });
       if (who) assign();
     },
     // n of those aboard and not yet leaving alight: the nearest to a door in the whole set by walking, the counted ones first
@@ -205,14 +211,22 @@ export function createConsist(layout, { cars, crush, rand }) {
       for (let i = platform.length - 1; i >= 0; i--) if (platform[i].tag === tag) { platform.splice(i, 1); n++; }
       return n;
     },
+    // (#942) the boarders of a stop not yet past the leaves' line (queued, approaching, or on the steps above the lowest step's inner
+    // edge): those the doors would close on; the passengers
+    shutOn(tag) { return set.flatMap((car) => car.c.atDoor((a) => a.tag === tag)); },
+    // (#942) the doorway clear of a stop's exchange: nobody of the stop still to board or not yet past the leaves' line, nobody
+    // alighting not yet past it outward (the maintainer, 2026-11-30: the doors may start closing then; those past the line finish
+    // their way while they close)
+    clear(tag) { return !platform.some((b) => b.tag === tag) && set.every((car) => car.c.atDoor((a) => a.tag === tag).length === 0 && car.c.leaving().length === 0); },
     // a step of dt s; open: the doors are open with the tram standing at the stop (new crossings only then): true, false, or per car
-    // its doors' ({ Front: true }: that one alone; a car left out: none). The crossings in it:
+    // its doors' ({ Front: true }: that one alone; a car left out: none); opening (#942): likewise, the doors on their way open and
+    // not yet passable (the alighters walk to the landing and wait). The crossings in it:
     // [{ dir: 'in' | 'out', tag, car, lane (the door's stream, as 'Front:1') }]
-    update(dt, open) {
+    update(dt, open, opening = false) {
       crossings.length = 0;
       if (only) gather();
       assign();
-      for (const car of set) car.c.update(dt, { doorsOpen: typeof open === 'boolean' ? open : open[car.k] ?? false });
+      for (const car of set) car.c.update(dt, { doorsOpen: typeof open === 'boolean' ? open : open[car.k] ?? false, doorsOpening: typeof opening === 'boolean' ? opening : opening[car.k] ?? false });
       if ((reseatT += dt) >= RESEAT_EVERY) {
         reseatT = 0;
         for (const car of set) car.c.reseat({ speed: RESEAT_SPEED, tries: RESEAT_TRIES });
