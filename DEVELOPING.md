@@ -282,6 +282,11 @@ per tile from its slice of that:
   areas are the same to the centimetre, none is missing; of those that differ 95-100 % lie within 3 m of an area the
   line's own run lacked (of the same ones 2-4 %): the kerbs, the decks and the outlines read an area's neighbours,
   and a line's corridor ends 80 m from its route.
+- `python -P -E tools/city_signs.py` counts the survey's stop signs round every track against OSM's stop positions and
+  the timetable's points, by the five lines' rule (`--fetch` asks IPR's archived map for them, 345 tiles and 17 min at a
+  request a second: `raw/dtmpoints/city.signs.json`, a snapshot input; `--list N` names the stops without a sign and
+  the farthest). 2026-12-01: 1,121 signs, 573 of the timetable's 633 tram stops with one (90.5 %); of those, 199 lie
+  over 2 m along the track from OSM's position (else the timetable's point), 66 over 5 m.
 
 ### The city terrain
 
