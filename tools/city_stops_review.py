@@ -198,6 +198,8 @@ def platform_card(st, at, known):
     return {"kind": KIND["platforms"], "id": st["id"], "title": f"{st['name']} {st['code']}", "x": st["q"][0], "y": st["q"][1], "stop": st["name"],
             "code": st["code"], "lines": st["lines"], "status": "review", "mag": 1, "pick": True, "marks": marks,
             "options": opts, "place_options": {o: n for o, n in PLACES.items() if o in opts}, "front": rounded(front),
+            # (a page before #967 reads one answer that places a point, `place_option`)
+            **({"place_option": MISPLACED} if MISPLACED in opts else {}),
             "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): the timetable's stop has no "
                     f"OSM platform beside its track.{said} {'What kind of stop is it? ' if len(ask) > 1 else ''}"
                     f"{' '.join(ask)} (The nearest OSM platform is not shown: it is often the other direction's.)"}
@@ -233,7 +235,7 @@ def point_card(st, at, cls, members):
     return {"kind": KIND["points"], "id": st["id"], "title": f"{st['name']} {st['code']}", "x": pin[0], "y": pin[1],
             "stop": st["name"], "code": st["code"],
             "lines": st["lines"], "class": cls, "status": "review", "mag": st.get("far", 1), "pick": True, "marks": marks,
-            "options": [*pts, OWN, UNSURE], "place_options": {OWN: 1}, "points": pts, "feed": st["q"],
+            "options": [*pts, OWN, UNSURE], "place_options": {OWN: 1}, "place_option": OWN, "points": pts, "feed": st["q"],
             "pinFrom": p["src"] if p else "gtfs", **({"osm_node": node} if node else {}),
             "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): {why} Pick the point that "
                     f"is right, or place your own mark."}

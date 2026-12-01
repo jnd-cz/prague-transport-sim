@@ -45,11 +45,13 @@ class Cards(unittest.TestCase):
         # the stop with no platform: pinned at the timetable's point, every answer, the white front for its cars
         self.assertEqual([(c["id"], c["kind"], c["x"], c["y"], c["options"]) for c in a], [("N", R.KIND["platforms"], 380.0, -1.5, R.EVERY)])
         self.assertEqual(a[0]["place_options"], {R.PLATFORM2: 2, R.STREET2: 2, R.MISPLACED: 1})
+        self.assertEqual(a[0]["place_option"], R.MISPLACED)   # (what a page before #967 reads: one point)
         self.assertEqual(a[0]["front"], [380.0, 0.0])
         # the points: the far one, and the OSM class (two stops) by a sample of SAMPLE
         self.assertEqual(sorted((c["id"], c["class"]) for c in b), [("A", "far"), ("B", "osm"), ("D", "osm")])
         far = next(c for c in b if c["id"] == "A")
         self.assertEqual(far["options"], [R.SIGN, R.OSM, R.GTFS, R.FRONT, R.OWN, R.UNSURE])
+        self.assertEqual((far["place_options"], far["place_option"]), ({R.OWN: 1}, R.OWN))
         self.assertEqual((far["points"][R.SIGN], far["points"][R.OSM], far["points"][R.GTFS], far["osm_node"]),
                          ([150.0, -2.5], [158.5, 0.0], [158.0, 0.0], 76))
         self.assertEqual({c["class"]: c["cards"] for c in classes}, {"far": 1, "none": 0, "osm": 2, "rule": 0})
