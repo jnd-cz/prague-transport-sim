@@ -125,7 +125,9 @@ maintainer, 2026-12-01: accept within 5 m; a place that looks off is reported an
    points (the 20 far a card each, the 34 with OSM's stop position by a sample of 10), keyed by the stop's ID; the
    answers go to `stopSigns` by place, a platform OSM lacks to `cityPlatforms` (a platform of the world beside OSM's)
    and a stop whose timetable point is wrong to `stopPlaces` (the service's, by the stop's ID: Hercovka B now). The
-   maintainer's earlier answers (#965) are on the cards or settle them.
+   maintainer's earlier answers (#965) are on the cards or settle them. The stop points answered 2026-12-01: 30
+   signs placed or confirmed, each its stop's point; the own marks at the ten sampled stops lie 0.4-3.8 m along the
+   track from OSM's stop position, so the other 24 keep OSM's by the rule.
 3. `trackStyles` and `grassTrack` converted to points (1-3), proven by the five lines' styles staying as they are.
    Done 2026-12-02: a mark is the way between its two points over the graph (`tools/track_marks.py`), and a line takes
    the part its route shares. The six marks by stops and the list's 27 live stretches have their points; six

@@ -284,7 +284,9 @@ per tile from its slice of that:
   point at its rear end. The maintainer's answers (`tools/city_stops_review.py`, #967) add a platform OSM lacks
   (`cityPlatforms`, by its two ends or its front and T3 cars, beside OSM's) and bind a stop whose timetable point is
   wrong at its place (`stopPlaces`: Hercovka B, which takes its platform: 620 on a platform, 14 with none); `--flags`
-  names the stops they settle as known.
+  names the stops they settle as known. A sign placed for a stop (`stopSigns` with its `id`) is that stop's point.
+  With the maintainer's 30 stop-point answers (2026-12-01): 93 placed points; the stops' points 93 placed, 511 the
+  survey's, 24 OSM's (the rule the sample confirmed), 6 with none; none over 5 m from its reference.
   2026-12-01: 677 platforms (676 on the doors' side), 766 stop points (63 placed, 657 the survey's, 40 OSM's, 6 by
   rule, 2 of them the other direction's); 634 stops, 619 on a platform (1 sharing one, 1 across its track), 628 with a stop point, 20 with the survey's
   sign over 5 m from their reference. `--check` compares each built line's `platforms` (352 of 353 the same: Královka
@@ -843,7 +845,8 @@ type and platform (a platform's two ends placed on the map, or a street-level st
 points no source settles, a card each where the stop's point lies over 5 m from its reference and a sample by rule
 where there is no survey sign (#729). A card is keyed by the stop's ID (`python -P -E tools/city_stops_review.py`, after
 the city's platforms are built: The city's steps); `--import` takes the answers from every line's file into `data/truth.json` `stopSigns` (by
-place), `cityPlatforms` and `stopPlaces` (#967). An answer in a card's `place_options` places one point or two (`px2`,
+place), `cityPlatforms` and `stopPlaces` (#967); a set with no card left goes (the stop points', all answered
+2026-12-01, the OSM class's sample keeping its rule). An answer in a card's `place_options` places one point or two (`px2`,
 `py2`).
 `?line=17&review=reports/review/track-sources-17.json` lists where the track is not from DI and where DI and
 OSM disagree on a switch (#20, `tools/track_sources.py`); "matches reality" recorded in `data/truth.json`

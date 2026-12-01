@@ -14,6 +14,8 @@ import city_stops_review as R  # noqa: E402
 import stop_points  # noqa: E402
 from test_city_platforms import plain, tracks, way  # noqa: E402
 
+OSM_AT = {"B": 239.5, "D": 309.5}   # (x of the OSM stop positions of city()'s two stops without a survey sign)
+
 
 def city(truth=None):
     """A small city: the eastward track at y 0 with three platforms right of it (a survey sign 8 m behind the first's
@@ -68,8 +70,12 @@ class Cards(unittest.TestCase):
             ok = {"stopSigns": {"signs": [{"id": first, "class": "osm", "how": R.HOW[R.OSM], "x": 0, "y": 0}]}}
             _, b, classes = R.cards(W, S, T, beside, ok, named)
             self.assertEqual(([c["id"] for c in b if c["class"] == "osm"], next(c for c in classes if c["class"] == "osm")["answered"]), ([], 1))
+            # an own mark within 5 m along of OSM's position keeps the rule (the first sample's, 2026-12-01: 0.4-3.8 m)
+            near = {"stopSigns": {"signs": [{"id": first, "class": "osm", "how": R.HOW[R.OWN], "x": OSM_AT[first] - 3.5, "y": -2.5}]}}
+            _, b, classes = R.cards(W, S, T, beside, near, named)
+            self.assertEqual(next(c for c in classes if c["class"] == "osm")["against"], 0)
             # against the rule: every stop of the class is asked
-            no = {"stopSigns": {"signs": [{"id": first, "class": "osm", "how": R.HOW[R.OWN], "x": 0, "y": 0}]}}
+            no = {"stopSigns": {"signs": [{"id": first, "class": "osm", "how": R.HOW[R.OWN], "x": OSM_AT[first] - 9.0, "y": -2.5}]}}
             _, b, classes = R.cards(W, S, T, beside, no, named)
             self.assertEqual([c["id"] for c in b if c["class"] == "osm"], [other])
             self.assertEqual(next(c for c in classes if c["class"] == "osm")["against"], 1)

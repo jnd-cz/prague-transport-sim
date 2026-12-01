@@ -372,7 +372,9 @@ def build(root=ROOT):
         nodes.append((x, y))
     both = both_ways(platforms, [f["at"] for f in truth.get("platformsBothWays", {}).get("places", [])])
     points = stop_points.world(T, platforms, beside, placed, survey, nodes, both)
-    stop_points.bind(T, platforms, bound, points, beside, named)
+    # (a sign the maintainer placed for a stop in the city's review, by its ID, #967)
+    placed_for = {s["id"]: (s["x"], s["y"]) for s in truth.get("stopSigns", {}).get("signs", []) if s.get("id")}
+    stop_points.bind(T, platforms, bound, points, beside, named, placed_for)
     return g, platforms, bound, twin, unused, points
 
 

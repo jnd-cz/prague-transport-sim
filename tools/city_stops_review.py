@@ -241,6 +241,22 @@ def point_card(st, at, cls, members):
                     f"is right, or place your own mark."}
 
 
+def keeps(f, cls, st, W, T, beside, named):
+    """Whether a sample's answer keeps its class's rule: it names the rule's point, or its point lies within
+    stop_points.ASK m of it along the stop's track (the maintainer's own marks beside OSM's stop position, 0.4-3.8 m
+    along it at all nine of the first sample, 2026-12-01: within the 5 m the survey's sign is taken without asking)."""
+    import stop_points as sp
+    if f["how"] == HOW[CONFIRMS[cls]]:
+        return True
+    at = sources_at(st, W, T, beside, named) if st else None
+    ref = at and (at["osm"][:2] if cls == "osm" and at["osm"] else at.get("rule") if cls == "rule" else None)
+    if not ref:
+        return False
+    rt = track(st, W, T, beside)[0]
+    s_f, s_r = rt.nearest(f["x"], f["y"])[0], rt.nearest(*ref)[0]
+    return s_f is not None and s_r is not None and abs(s_f - s_r) <= sp.ASK
+
+
 def sampled(stops):
     """The stops in a fixed order of their IDs' hashes: a sample that stays as it was when the timetable changes."""
     return sorted(stops, key=lambda s: hashlib.sha1(s["id"].encode()).hexdigest())
@@ -268,9 +284,10 @@ def cards(W, S, T, beside, truth, named):
         if cls and st["id"] not in answered:
             by[cls].append(st)
     classes = []
+    stops = {s["id"]: s for s in S["stops"]}
     for cls, members in by.items():
         done = [f for f in signs if f.get("class") == cls]
-        against = [f for f in done if cls in CONFIRMS and f["how"] != HOW[CONFIRMS[cls]]]
+        against = [f for f in done if cls in CONFIRMS and not keeps(f, cls, stops.get(f["id"]), W, T, beside, named)]
         ask = members if cls not in CONFIRMS or against else sampled(members)[:max(0, SAMPLE - len(done))]
         for st in ask:
             at = sources_at(st, W, T, beside, named)
