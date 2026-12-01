@@ -261,6 +261,12 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 The page computes no profile of its own (#480): it reads the built top of rail, the lift and the structures. Where each source comes from, how it is refreshed (the GTFS service date, the survey's district
 packages, DI, the terrain) and its licence: [DATA.md](DATA.md) and [NOTICE.md](NOTICE.md).
 
+**The city's tiles** (`python -P -E tools/city_tiles.py`, #715 step 4): every 500 m tile within 1,200 m of a track of
+the city's graph, the lines' ground reach, so the city's world covers the lines' worlds. It prints the count against
+what the lines' ground files list; `--list` each tile with its metres of track and the lines listing it,
+`--districts` the survey districts the network needs and whether `raw/dtm/` holds them. No step writes a tile from
+it yet: the tiles' builds come with step 4's later stages.
+
 ### The city terrain
 
 **The city terrain** (#428, the first step of #276's ground): `python -P -E tools/city_terrain.py` meshes IPR's
