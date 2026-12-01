@@ -1,0 +1,92 @@
+# The world and the service: physical things keyed by place, the timetable bound to them (#715)
+
+Status: **accepted** (the maintainer, #715, 2026-12-01: the seven decisions below, each answered). It amends
+[the city data model](2026-11-29-city-data-model.md) §1 (a platform's identity) and §4 (facts by place) and builds on
+its §2 (any line of a timetable) and "The timetable's state at the game's time".
+
+## Why
+
+Measured on main `c750bfe`, 2026-12-01. The city's world is built once (#715 step 4), and parts of it still read the
+pinned timetable, so a stop renamed or moved in a later feed would change the world or drop a fact:
+
+| what | keyed by |
+|---|---|
+| the maintainer's track style marks (`trackStyles`, 12) | the asking line on all; stop names (`from`, `to`, `via`) on 6; two points on 8 |
+| the grassed-track list (`grassTrack`, 30 stretches) | stop names, as its source publishes them |
+| the maintainer's stop signs (`stopSigns`, 64) | a point, found through the stop's name and the next or previous stop of a line |
+| stop types (`stops`, 26) | a stop's name and a direction by a neighbouring stop |
+| a stop's point (where the front stops) | the feed's stop position, replaced where a sign is found near it |
+| a platform's name, code, lines and `unused` | the service date |
+| a platform's side of the track and its front end | a route's direction of travel (in `tools/city_platforms.py` too, #958) |
+
+## Decided
+
+**Two layers.** The **world** is what stands: tracks, platforms, sign poles, shelters, track styles, heights. It is
+built without reading a timetable and keyed by place (the city data model §1). The **service** is a timetable: stops
+with their names, codes and lines, routes, trips. It is bound to the world by position, by the build for the pinned
+feed and by the page for any other, with no build step between a new feed and a drive.
+
+**Where this leads** (the maintainer, 2026-12-01): the page loads the current timetable, offers its lines assembled
+on the fly and cached for the day; the player picks a line, then one of its route variants, then a trip by its time.
+The world stays as built, and a timetable can be played as long as its lines fit the built network.
+
+1. **A track style is a mark between two points on the track**, in the city frame, with points between them where
+   the way along the graph is not the only one. The stretch is the track between them.
+   - Today a mark covers a long stretch and rules change the style inside it (at junctions, crossings, platforms).
+     The list is to become fine: one mark, one style, its ends the style's real borders, so that nothing is guessed,
+     down to the short ballast pieces between grass and paving that the lidar cannot mark. The maintainer refines it
+     over time.
+   - So a mark says which it is: a stretch the rules still cut (`extent` as now: what the six converted marks are),
+     or an exact piece laid as marked. The rules stay for track no exact mark covers.
+2. **A mark holds on both tracks** of a double track unless it names one: each track within reach of its points
+   (to be measured on the present marks; about 8 m). The few exceptions are marked per track, by a point on that
+   track and its direction of travel, not by a line's `ours` and `back`.
+3. **The grassed-track list is converted to points** the same way; each stretch keeps its source's stop names and
+   year beside them (a fact over a source records what the source said, DATA.md).
+4. **A stop's point is the sign's, a fact of the world,** for every platform of the city: the maintainer's placed
+   sign, else the survey's sign point, else a rule at the platform's front end. The feed's stop position only chooses
+   the platform a stop binds to; "the feed's point plus a fixed distance" goes. A stop point that moves when a source
+   is refreshed is flagged.
+   - A platform served in both directions has a stop point for each, the other direction's at the platform's far end
+     by default (now Pankrác, Libuš and Hlavní nádraží, the last not a regular stop).
+5. **A platform is keyed by its place,** with its sources' identifiers beside it (OSM's way, the survey's area);
+   the feed's stop ID is the service's key, bound to the platform. (The city data model §1 had "stop, platform:
+   GTFS stop ID".)
+6. **The world keeps OSM's name of a platform as a label** for tools and review; a sign's plate shows the service's
+   name and lines at the game's time, and stays blank where no service stops (today's `unused`). Where OSM's name
+   and the feed's differ, the place is flagged: one of them is out of date or wrong.
+7. **A platform's side and front end come from the way trams run on its track** (OSM's, in `data/city.speeds.json`),
+   not from a route. On track run both ways the stop points decide (4).
+
+Also: **a stop of the feed with no platform in OSM is flagged for review,** not silently given a point of its own.
+
+Terminus loop tracks (`loopTracks`: which line rests where) are operation and stay with the service.
+
+## What is flagged, and how many now
+
+| flag | now (the pinned feed, `tools/city_platforms.py`) |
+|---|---|
+| a tram stop of the feed with no OSM platform | 16: Hercovka B; Hládkov C; Lazarská C, D; Lihovar C, D; Líbeznická A, B; Nádraží Braník D; Náměstí Bratří Synků D; Orionka A; Pražské Jezulátko A; Staroměstská G, H; Vysočanská A; Ústřední dílny DP G |
+| OSM's platform name is not the feed's | 11 platforms of 7 names: Ke stírce / Ke Stírce, Okroulická / Okrouhlická, U kříže / U Kříže, Vitězné náměstí / Vítězné náměstí, Divadlo Pod Palmovkou / Divadlo pod Palmovkou, Museum / Muzeum, Palackého náměstí (nábřeží) / Palackého náměstí; 390 OSM platforms with a stop carry no name |
+| a stop point moved by a source refresh | counted from the first city-wide build of the signs |
+
+The stop signs of the whole city will bring review cards as the five lines' did (#258: 64 placed); they are asked
+by rule and sample (#729), not one card a sign.
+
+## Files
+
+- `data/city.platforms.json` holds what stands: outline, width, shelter, OSM's name and way, the track edge and side
+  it lies beside, its stop points by direction with each one's source.
+- A binding of the pinned feed's stops to the platforms (stop ID, name, code, lines, the platform's place), written
+  by the build and made by the page for another feed with the same module.
+- `data/truth.json`: `trackStyles` and `grassTrack` by points; `stopSigns` and `stops` (the stop types) by the
+  platform's place, each keeping the words it was given in.
+
+## Order
+
+1. The platforms as the world's (7, 5, 6), the feed's stops bound in a step of their own, and the two flags' review
+   sets. `tools/city_platforms.py` and its `--check` against the five lines.
+2. The stop signs city-wide (4): the survey's sign points for every track (a new fetch into a snapshot, as
+   `tools/dtm_points.py` fetches a line's), the stop points per platform and direction, their review by rule.
+3. `trackStyles` and `grassTrack` converted to points (1-3), proven by the five lines' styles staying as they are.
+4. The track styles and the other track facts on every edge (#715 step 4, stage B), read from the marks by place.

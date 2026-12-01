@@ -3,7 +3,8 @@
 Status: **accepted** with the maintainer's answers to its four questions (PR #929, 2026-11-29), listed at the end.
 What it decides is built by #715 (one tram world per tile), #32 (vehicles on (edge, offset)), #34 (both directions),
 #33 (one controller per junction) and #35 (line ends and depots); this record says what they build on, not how each
-is built.
+is built. Amended 2026-12-01 by [the world and the service](2026-12-01-world-and-service.md): a platform is keyed by its
+place, the feed's stop ID bound to it, and the facts given by stops become facts by points.
 
 ## Why
 
@@ -67,7 +68,8 @@ A track edge gets no ID across builds because none would hold:
 | a place on the track | its point `at: [x, y, z]`, to the millimetre (below) | (edge, offset, direction): bound at build by projection |
 | track edge, node | none | numbers in a fixed order (by the start's coordinates), each edge with DI's record IDs |
 | switch | its tip's point | the node |
-| stop, platform | GTFS stop ID (`U1006Z1P`), as now | |
+| platform | its place, with OSM's way and the survey's area beside it (2026-12-01; was the GTFS stop ID) | (edge, side) |
+| stop (the service's) | GTFS stop ID (`U1006Z1P`), bound to a platform by position | |
 | signal, stop post, pole | its source's ID (OSM node, survey point), else the rule and its place (`rule:placement`, 2026-11-28) | (edge, offset, direction) |
 | road, lane, footway | OSM way and node IDs | the lane or walk number |
 | building | Mosty 3D's and IPR's model IDs (`geoportal.py` reads them and drops them: it will write them), OSM way | |
