@@ -4,9 +4,9 @@ The pinned source snapshots, newest first: what each one added to the one before
 its `<id>.json` (written by `python -I tools/snapshot.py publish`); `CURRENT` names the one builds read.
 How to publish, fetch and verify one: [DATA.md](../DATA.md).
 
-An id is the publishing date; a later snapshot the same day adds a letter, from `a` again on each date (`2026-12-02`,
-`2026-12-02a`, `2026-12-02b`), whatever it holds (maintainer, #963). Ids before 2026-12-02 started their letters at `b`,
-and reference-only ones at `r`.
+An id is the publishing date and a letter: the day's first snapshot `a`, the next ones `b`, `c` …, from `a` again on
+each date and whatever they hold (`2026-12-02a`, `2026-12-02b`; maintainer, #963). `publish` refuses an id without
+the letter. Ids before 2026-12-02 had none on a day's first snapshot, then `b`, and reference-only ones `r`.
 
 | id | note |
 |---|---|

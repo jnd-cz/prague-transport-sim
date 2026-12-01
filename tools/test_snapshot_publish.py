@@ -21,11 +21,12 @@ class NoStore:
 
 class Publish(unittest.TestCase):
     def test_dates_are_ids(self):
-        for sid in ("2026-11-09", "2026-11-09r", "2026-10-30"):
+        for sid in ("2026-12-02a", "2026-12-02b", "2026-11-09r"):
             self.assertTrue(snapshot.SNAPSHOT_ID.fullmatch(sid), sid)
 
     def test_other_words_are_refused_before_the_store(self):
-        for sid in ("--help", "-h", "latest", "2026-11-9", "2026-11-09rr", "2026-11-09 "):
+        # a bare date too: a new id carries its letter, the day's first a (#963)
+        for sid in ("--help", "-h", "latest", "2026-11-9", "2026-11-09rr", "2026-11-09 ", "2026-12-02"):
             with self.assertRaises(SystemExit, msg=sid) as e:
                 snapshot.publish(NoStore(), sid, "")
             self.assertIn("snapshot id", str(e.exception))
