@@ -21,7 +21,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478).
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wall rosettes as the
-- `city_platforms.py` (-P -E): The city's tram platforms (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2-§3): every tram platform
+- `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
+- `city_platforms.py` (-P -E): The city's tram platforms (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2-§3):… · DEVELOPING.md › The city's steps
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).
@@ -92,7 +93,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto with th… · DEVELOPING.md › Which places a ground change runs
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
-- `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram platforms, which
+- `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
 - `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its t… · AGENTS.md › Branch, PR, merge
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
@@ -164,6 +165,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 
 - `batch.html` (page): Bench Batch · DEVELOPING.md › Page checks and tests
 - `city_area.py` (-P -E): The city's lidar area by distance from its tram tracks (#276: to scale terrain_mesh.py's line 17 to Prague).
+- `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py --cit… · DEVELOPING.md › The city's steps
 - `contactors.js` (page): Run by tools/test_sounds.py: real TR37 transitions, recorded before the audio frame (#590).
 - `crossingSlab.js` (page): Rendered pedestrian surfaces above rail heads, grouped in 20 m route sections (#146).
 - `decks.py` (-P -E): The survey's decks against the structures that carry them, as built (#445). · DEVELOPING.md › Review mode

@@ -10,6 +10,7 @@ are documented in docs/decisions/2026-10-27-track-source.md. This tool imports Z
 
 Usage:  python tools/dtm.py --line 22 raw/dtm/<district OPL dir> raw/dtm/<district KR dir> ...
         (pass the unzipped *_ZPS_OPL.gpkg and *_ZPS_KR.gpkg folders of every district on the line)
+        python -P -E tools/dtm.py --city     # round every track of the city's graph, once: data/city.dtm.json (#715)
 Writes data/lineN.dtm.json: {"attribution", "areas": [{"c": class, "l": level, "r": [[x,y,z]...], "h": [holes],
 "k": kerb edges (raised areas)}], "shelters": [shelter footprints filled in the platforms]}; kerbs: tools/kerbs.py;
 shelters: tools/zps_shelters.py
@@ -29,28 +30,83 @@ from dtm_packages import DTM, select_packages  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def build(LINE, SOURCES=(), root=ROOT):
+CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (#715 step 4)
+CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's path has them (at 10 m a track crossing a
+# corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
+
+
+def city_place(root=ROOT):
+    """The city in a line's place (#715 step 4): what build() reads of data/lineN.json, for every track of the city's
+    graph at once. `path`: the graph's edges as points every CITY_STEP m (the corridor's cells and the OSM boxes are
+    taken round them); `green` and `platforms`: the city's (tools/city_osm.py, data/city.platforms.json); `districts`:
+    those the network needs that raw/dtm/ holds, and `missing` those it does not; no `terrain`: where IPR has no
+    ground the city reads DMR 5G itself."""
+    import glob
+
+    import numpy as np
+    import city_osm
+    from dtm_di import districts
+    from dtm_packages import CORRIDOR, NAME
+    import track_graph
+
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as fh:
+        g = json.load(fh)
+    pts = []
+    for i in range(len(g["edges"]["a"])):
+        p = np.asarray(track_graph.edge_points(g, i), float)[:, :2]
+        d = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        s = np.arange(0.0, d[-1] + CITY_STEP, CITY_STEP).clip(max=d[-1])
+        pts += np.column_stack([np.interp(s, d, p[:, 0]), np.interp(s, d, p[:, 1])]).round(2).tolist()
+    with open(os.path.join(root, "data", "city.platforms.json"), encoding="utf-8") as fh:
+        plats = json.load(fh)
+    if plats["graph"] != g["build"]:
+        sys.exit(f"data/city.platforms.json is of graph {plats['graph']}, the graph is {g['build']}: tools/city_platforms.py first")
+    have = {m.group(1) for p in glob.glob(os.path.join(root, "raw", "dtm", "**", "*"), recursive=True)
+            for m in [NAME.search(os.path.basename(p))] if m}
+    need = [d["code"] for d in districts(tuple(int(k) for k in DTM), CORRIDOR, network=True)]
+    return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
+            "platforms": plats["platforms"], "districts": [c for c in need if c in have],
+            "missing": [c for c in need if c not in have]}
+
+
+def build(LINE, SOURCES=(), root=ROOT, place=None):
     """The survey's areas along line LINE (its data/lineN.json under `root`) from the packages SOURCES (the unzipped
     OPL and KR folders; none: the snapshot's, dtm_packages.select_packages), with their heights, kerbs, decks and
     shelters: written to data/lineN.dtm.json under `root` and returned. The steps in order, each printing what it
-    did; a survey layer neither a class nor left out on purpose stops it (zps_layers.classify)."""
+    did; a survey layer neither a class nor left out on purpose stops it (zps_layers.classify).
+    With `place` (city_place) the city stands in the line's place: the survey round every track of the graph, once,
+    written to data/city.dtm.json; it writes no review set (the lines' sets hold their places until the lines go)."""
     # area classes by the DTM object type code at the start of the layer name; a layer neither a class nor left out on
     # purpose stops the build (tools/zps_layers.py, #703)
     import zps_layers  # noqa: E402
 
-    with open(os.path.join(root, "data", f"line{LINE}.json"), encoding="utf-8") as fh:
-        line = json.load(fh)
+    if place is not None:
+        line = place
+    else:
+        with open(os.path.join(root, "data", f"line{LINE}.json"), encoding="utf-8") as fh:
+            line = json.load(fh)
     from geo import Frame  # noqa: E402
     F = Frame()  # the city frame: the one conversion (tools/geo.py)
 
     # lidar ground (DMR 5G grid of the line): a ground-level street corner far below it is a mislabelled
     # underground line (e.g. a floor 20 m under Náměstí Míru tagged as level 0)
-    _T = line["terrain"]
+    _T = line.get("terrain") or {"data": "", "base": 0.0, "scale": 1.0}  # (the city has no grid: DMR 5G itself, below)
     _raw = __import__("array").array("h", __import__("base64").b64decode(_T["data"]))
     LIDAR = [_T["base"] + v * _T["scale"] for v in _raw]
+    n_older = 0  # (the city: how often DMR 5G stood in where IPR has no ground)
+    import dmr5g  # noqa: E402
+    _dem = dmr5g.Tiles(directory=os.path.join(root, "raw", "dem"))
 
 
     def lidar(x, y):
+        if not LIDAR:
+            nonlocal n_older
+            n_older += 1
+            import numpy as _np
+            v = float(_dem.sample(_np.asarray([x + F.E0]), _np.asarray([y + F.N0]))[0])
+            if not math.isfinite(v):
+                sys.exit(f"the survey at ({x:.1f}, {y:.1f}): neither IPR nor DMR 5G has ground there")
+            return v
         fx, fy = (x - _T["x0"]) / _T["dx"], (y - _T["y0"]) / _T["dy"]
         ix = min(max(int(math.floor(fx)), 0), _T["nx"] - 2)
         iy = min(max(int(math.floor(fy)), 0), _T["ny"] - 2)
@@ -93,7 +149,10 @@ def build(LINE, SOURCES=(), root=ROOT):
     zgrid = defaultdict(list)
     wall_lines = []  # the survey's walls and terrain edges (tools/kerbs.py: an edge along one is not a kerb)
     WALLS = ("Hranice_zdi", "Zeď", "Terénní_hrana")
-    packages = select_packages(root, sources=SOURCES) if SOURCES else select_packages(root, districts=DTM[LINE])
+    packages = (select_packages(root, sources=SOURCES) if SOURCES
+                else select_packages(root, districts=line["districts"] if place is not None else DTM[LINE]))
+    if place is not None and place.get("missing"):
+        print(f"districts the network needs that raw/dtm/ does not hold: {', '.join(place['missing'])}: no survey there")
 
 
     def read_lines(keep):
@@ -366,7 +425,6 @@ def build(LINE, SOURCES=(), root=ROOT):
 
     # the survey's ground level against the lidar: an area steadily off IPR moves where the rails or DMR 5G confirm IPR,
     # stays where they confirm the survey, and waits for the maintainer's review where neither does (tools/zps_ground.py, #446)
-    import dmr5g  # noqa: E402
     import zps_decks  # noqa: E402
     _truth_path = os.path.join(root, "data", "truth.json")
     _facts = json.load(open(_truth_path, encoding="utf-8")) if os.path.exists(_truth_path) else {}
@@ -383,9 +441,6 @@ def build(LINE, SOURCES=(), root=ROOT):
         pass
     if not _osm_cover:
         print("survey ground: no OSM covers read (no extract, or no pyosmium): only the survey's upper levels cover")
-    _dem = dmr5g.Tiles(directory=os.path.join(root, "raw", "dem"))
-
-
     def _older(E, N):
         try:
             return _dem.sample(E, N)
@@ -410,13 +465,16 @@ def build(LINE, SOURCES=(), root=ROOT):
     ground_facts = [{"id": sources.fact_id("surveyGround", f), "state": _ground_states[k][0], "verdict": f["verdict"],
                      "sources": _ground_states[k][1], "by": _ground_states[k][2]} if k in _ground_states else
                     {"id": sources.fact_id("surveyGround", f), "state": "changed", "verdict": f["verdict"], "sources": None}
-                    for k, f in enumerate(_ground_facts) if k in _ground_states or str(f.get("line")) == str(LINE)]
+                    for k, f in enumerate(_ground_facts)
+                    if k in _ground_states or place is not None or str(f.get("line")) == str(LINE)]
     ground_moved = zps_ground.apply(areas, ground_verdicts)
     ground_report = zps_ground.summary(ground_verdicts, ground_moved)
     print("survey ground:", ground_report["areas"], ground_report["m2"], f"{ground_moved} vertices moved")
     _review = zps_ground.review_set(LINE, ground_verdicts)
     _review_path = os.path.join(root, "reports", "review", f"survey-ground-{LINE}.json")
-    if _review:
+    if place is not None:
+        print(f"survey ground: {len((_review or {}).get('findings', []))} areas held for review (no set written for the city)")
+    elif _review:
         with replacing(_review_path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(_review, fh, ensure_ascii=False, indent=1)
     elif os.path.exists(_review_path):
@@ -543,7 +601,10 @@ def build(LINE, SOURCES=(), root=ROOT):
         "areas[c=wall]": sources.single("walls", "zps", nc(lambda c: c == "wall"))},
         facts={"surveyGround": ground_facts})
     out["attribution"] = sources.attribution(out["provenance"])
-    dst = os.path.join(root, "data", f"line{LINE}.dtm.json")
+    if place is not None:
+        out["graph"] = place["graph"]
+        print(f"DMR 5G stood in for IPR at {n_older} outline points")
+    dst = os.path.join(root, "data", "city.dtm.json" if place is not None else f"line{LINE}.dtm.json")
     with replacing(dst, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {dst} ({os.path.getsize(dst) / 1e6:.2f} MB)")
@@ -555,6 +616,10 @@ def main(argv=None):
     line = argv[argv.index("--line") + 1] if "--line" in argv else "22"
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import heavy
+    if "--city" in argv:  # (every track of the city's graph at once, ~5 min, #715 step 4)
+        heavy.turn("dtm city")
+        build(CITY, place=city_place())
+        return
     heavy.turn(f"dtm {line}")  # (a heavy job run alone, ~60 s; under rebuild.py in its turn, #536)
     build(line, [a for a in argv if a not in ("--line", line)])
 
