@@ -533,6 +533,20 @@ def cut(secs, hs):
     return merged
 
 
+def answer_places(data, a, path):
+    """The route positions [(s0, s1)] of an answered card's place (`between`: its two points): the part of the track
+    between them this line's route shares (`mark_places`), so an answer holds on every line and every track's edge that
+    passes a part of its place; on a line without a route over the city's graph, between the points' places on its
+    path where both lie within 15 m of it."""
+    places = mark_places(data, a)
+    if places is not None:
+        return places
+    pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
+    if any(path.distance(p) > 15 for p in pts):
+        return []
+    return [tuple(sorted(path.project(p) for p in pts))]
+
+
 def reviewed(data, truth):
     """The maintainer's answers to the OSM grass review (truth.json `grassReview`, tools/grass_review.py): grass between
     the card's two points on every line it lists."""
@@ -541,11 +555,7 @@ def reviewed(data, truth):
     for a in truth.get("grassReview", {}).get("answers", []):
         if a.get("answer") != "grass":   # (on every line passing its points, whichever line's card asked: #715 step 3)
             continue
-        pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
-        if any(path.distance(p) > 15 for p in pts):
-            continue
-        s0, s1 = sorted(path.project(p) for p in pts)
-        out.append({"s0": s0, "s1": s1, "style": "grass", "source": "review", "card": a["id"]})
+        out += [{"s0": s0, "s1": s1, "style": "grass", "source": "review", "card": a["id"]} for s0, s1 in answer_places(data, a, path)]
     return out
 
 
@@ -594,11 +604,7 @@ def surface_places(data, truth):
     for a in truth.get("trackSurfaceReview", {}).get("answers", []):
         if a.get("answer") not in SURFACE_STYLE:
             continue
-        pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
-        if any(path.distance(p) > 15 for p in pts):
-            continue
-        s0, s1 = sorted(path.project(p) for p in pts)
-        out.append((s0, s1, a["what"], SURFACE_STYLE[a["answer"]], a["id"]))
+        out += [(s0, s1, a["what"], SURFACE_STYLE[a["answer"]], a["id"]) for s0, s1 in answer_places(data, a, path)]
     return out
 
 
@@ -768,11 +774,7 @@ def open_answers(data, truth):
     path = LineString([p[:2] for p in data["path"]])
     out = []
     for a in truth.get("openTrackReview", {}).get("answers", []):
-        pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
-        if any(path.distance(p) > 15 for p in pts):
-            continue
-        s0, s1 = sorted(path.project(p) for p in pts)
-        out.append({"s0": s0, "s1": s1, "style": a["answer"], "source": "review", "card": a["id"]})
+        out += [{"s0": s0, "s1": s1, "style": a["answer"], "source": "review", "card": a["id"]} for s0, s1 in answer_places(data, a, path)]
     return out
 
 

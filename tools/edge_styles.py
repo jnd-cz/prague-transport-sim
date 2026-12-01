@@ -15,7 +15,8 @@ metres along the track: a platform's hole, a junction's pad, a run of grass join
 - the other tracks round it, its facing switches from the graph's passes, its bridges and tunnels
   (data/city.structures.json),
 - the city's survey (data/city.dtm.json) and the facts (data/truth.json).
-The sections on the edge itself are kept: [[from, to, style, source], ...] in metres from its first node.
+The sections on the edge itself are kept: [[from, to, style, source], ...] in metres from its first node; and the
+rails' height over the bed by them (`lift`, every 2 m of the edge, in mm: a line's `lift` along its route).
 """
 import argparse
 import glob
@@ -42,6 +43,7 @@ NEAR = 40.0          # m round a path: the roads, tracks and platforms a rule ca
 CROSS, LEVEL = 8.0, 4.0   # m from the path: OSM's crossing nodes on it, a road's level crossing (tools/build_line.py)
 CROSS_APART = 25.0   # m: a crossing nearer the one before is the same place (tools/build_line.py)
 SWITCH_GAP = 3.0     # m: two forks this near are one place (tools/di_network.py)
+SIGN_PAST = 10.0     # m past a platform's front end that its stop point may stand, for its hole in the grass
 
 
 class City:
@@ -116,8 +118,11 @@ def as_line(city, e):
         if pl.get("edge") in on:   # (a platform of this track: its own extent, to its stop point, as a line's stop has it)
             b = pm.beside([q[:2] for q in pl["p"]], rt)
             if b:
+                # (its stop point where that stands just past its front end; a sign farther on in its window is another's:
+                # Staré Strašnice's platform took one 40 m on, and its hole in the grass with it)
                 ahead = [rt.nearest(*city.points[i]["on"])[0] for i in pl.get("points", ()) if not city.points[i].get("back")]
-                stops.append({"name": "", "s": b[2], "p0": b[1], "p1": max([b[2]] + [s for s in ahead if s is not None])})
+                stops.append({"name": "", "s": b[2], "p0": b[1],
+                              "p1": max([b[2]] + [s for s in ahead if s is not None and s <= b[2] + SIGN_PAST])})
     switches, at = [], 0.0
     for (x, d, *_), (y, dy, *_) in zip(pieces, pieces[1:]):
         at += T.length[x]
@@ -134,21 +139,56 @@ def as_line(city, e):
     return data, own, dr
 
 
-def edge_sections(city, e, opens=True):
-    """Edge e's style sections: [[from, to, style, source], ...] in metres from its first node, by from."""
+def edge_sections(city, e, opens=True, lift=False):
+    """Edge e's style sections: [[from, to, style, source], ...] in metres from its first node, by from. With `lift`,
+    (the sections, the rails' height over the bed every LIFT_STEP m from its first node, in mm, or None where it is
+    nowhere over the bed): a style's offset blends in inside its section's ends (tools/track_styles.py `lift`), and a
+    section's ends can lie on the next edge, so it is read off the whole path's sections."""
     data, (s0, s1), dr = as_line(city, e)
     found = ()
     if opens:
         import open_track
         found = open_track.found(data)
+    secs = TS.sections(data, city.truth, city.survey, found)
     out = []
-    for x in TS.sections(data, city.truth, city.survey, found):
+    for x in secs:
         a, b = max(x["s0"], s0), min(x["s1"], s1)
         if b - a <= 0.05:
             continue
         lo, hi = (a - s0, b - s0) if dr > 0 else (s1 - b, s1 - a)
         out.append([round(lo, 1), round(hi, 1), x["style"], x["source"]])
-    return sorted(out)
+    if not lift:
+        return sorted(out)
+    off = TS.offsets(city.truth)
+    n = int((s1 - s0) / TS.LIFT_STEP) + 2
+    v = [round(TS.lift(secs, off, (s0 + min(k * TS.LIFT_STEP, s1 - s0)) if dr > 0 else (s1 - min(k * TS.LIFT_STEP, s1 - s0))) * 1000)
+         for k in range(n)]
+    return sorted(out), (v if any(v) else None)
+
+
+def lift_at(v, t):
+    """An edge's lift (mm, every LIFT_STEP m) at t metres from its first node, in metres."""
+    if not v:
+        return 0.0
+    f = max(0.0, min(len(v) - 1.001, t / TS.LIFT_STEP))
+    i = int(f)
+    return (v[i] * (1 - (f - i)) + v[i + 1] * (f - i)) / 1000
+
+
+def check_lift(lifts, line, mine, off):
+    """A line's lift by its sections `mine` against the edges', every LIFT_STEP m of its route: (samples, those within
+    a millimetre, the largest difference in metres and its route position)."""
+    along = edge_lists.Along(line["route"]["path"])
+    n = int(line["route"]["path"][-1][5] / TS.LIFT_STEP)
+    same, worst = 0, (0.0, None)
+    for k in range(n + 1):
+        s = k * TS.LIFT_STEP
+        hit = along.at(s)
+        d = abs(TS.lift(mine, off, s) - (lift_at(lifts[hit[0]], hit[1]) if hit else 0.0))
+        same += d <= 0.001
+        if d > worst[0]:
+            worst = (d, s)
+    return n + 1, same, worst
 
 
 def style_at(secs, t):
@@ -199,9 +239,9 @@ def main():
     if args.check and args.lines:
         todo = sorted({x[0] for L in lines.values() for x in L["route"]["path"]})
     print(f"the city read in {time.time() - t0:.0f} s; {len(todo)} edges")
-    styles = [[] for _ in range(n)]
+    styles, lifts = [[] for _ in range(n)], [None] * n
     for k, e in enumerate(todo):
-        styles[e] = edge_sections(city, e)
+        styles[e], lifts[e] = edge_sections(city, e, lift=True)
         if (k + 1) % 200 == 0:
             print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
     by = {}
@@ -211,6 +251,7 @@ def main():
     print(f"the tracks' styles ({city.build}): " + ", ".join(f"{k} {v / 1000:.1f} km" for k, v in sorted(by.items()))
           + f"; {time.time() - t0:.0f} s")
     if args.check:
+        lifted = []
         print("| line | metres | the same | differ | by (the line's, the edges') |\n|---|---|---|---|---|")
         for ln, L in lines.items():
             if L["route"]["graph"] != city.build:
@@ -221,13 +262,17 @@ def main():
             with open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8") as f:
                 mine = TS.sections(L, city.truth, TS.Survey(json.load(f)), open_track.found(L))
             same, differ, runs = check(styles, L, mine)
+            lifted.append((ln, *check_lift(lifts, L, mine, TS.offsets(city.truth))))
             total = same + sum(differ.values())
             what = ", ".join(f"{a or 'panels'} / {b or 'panels'} {v}" for (a, b), v in sorted(differ.items(), key=lambda kv: -kv[1]))
             print(f"| {ln} | {total} | {same} ({100 * same / max(1, total):.1f} %) | {total - same} | {what} |")
             for s0, s1, a, b in sorted(runs, key=lambda r: r[0] - r[1])[:args.list]:
                 print(f"    s {s0:.0f}-{s1:.0f} ({s1 - s0 + 1:.0f} m): the line's {a or 'panels'}, the edges' {b or 'panels'}")
+        print("| line | lift samples | within 1 mm | the largest difference |\n|---|---|---|---|")
+        for ln, total, same, (d, at) in lifted:
+            print(f"| {ln} | {total} | {same} ({100 * same / max(1, total):.1f} %) | {d * 1000:.0f} mm" + (f" at s {at:.0f}" if at is not None else "") + " |")
         return 0
-    doc = {"format": FORMAT, "graph": city.build, "styles": styles}
+    doc = {"format": FORMAT, "graph": city.build, "styles": styles, "lift": {"step": TS.LIFT_STEP, "unit": 0.001, "v": lifts}}
     doc["provenance"] = sources.stamp("edge_styles.py", {"styles": sources.single("tracks", "di", sum(1 for s in styles if s), "edges")})
     doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:
