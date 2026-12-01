@@ -33,7 +33,7 @@ export class Grid {
 }
 
 // The terrain of a line: the coarse grid over everything (10 x 15 m, build_line.py). Near the route the prebuilt ground
-// answers (src/groundFile.js, main.js useGroundLookup, #509); this grid is the far plane's level and the ground past the
+// answers (src/groundFile.js, useGroundLookup below, #509); this grid is the far plane's level and the ground past the
 // ground file's box. (The fine blocks, tools/fine_terrain.py, and the lowering under the tracks and the streets went
 // with the layers the ground file replaced, #510.)
 export class Terrain extends Grid {
@@ -289,7 +289,7 @@ export class Profile {
 // invented here too, where the grid rose over 1.5 m beside the track: up to 21.5 m at the Vyšehrad tunnel's mouths.
 // The ground file has the survey's and Geoportál's walls, tools/wall_lines.py, and they went, #765.)
 export function rockTunnels(T, route, profile) {
-  // (the grid itself, not T.height: the ground file's lookup answers that near the route, main.js useGroundLookup)
+  // (the grid itself, not T.height: the ground file's lookup answers that near the route, useGroundLookup below)
   const grid = new Grid(T.x0, T.y0, T.dx, T.dy, T.nx, T.ny, T.h);
   return (profile.tunnels || []).filter(([a, b]) => {
     let acc = 0, n = 0;
@@ -305,7 +305,7 @@ export function rockTunnels(T, route, profile) {
 // where an area covers the point (roads and tram areas win over the rest), else null.
 // `covered(x, y)` tells whether the DTM describes the street there at all.
 // drawn DTM surfaces stand this much above their surveyed height (no z-fighting between classes)
-import { ROAD_BELOW, resampleHeights } from './heights.js';
+import { ROAD_BELOW, BED_BELOW, resampleHeights } from './heights.js';
 
 export const DTM_LIFT = { road: 0.03, parking: 0.03, cycle: 0.035, tram: 0.035, sidewalk: 0.05, island: 0.05, median: 0.05, platform: 0.06, paved: 0.04, stairs: 0.05, green: 0.02, rail: 0.02, water: 0.01 };
 // level 1+ surfaces that carry traffic: what cars and walkers on a bridge stand on
@@ -623,8 +623,8 @@ export function makeGround(route, terrain, profile, dtm = null) {
       }
       return terrain.height(x, y);
     },
-    // (surface(x, y), the top of the street as drawn at ground level, where cars and walkers stand: src/main.js
-    // useGroundLookup gives it, from the ground file's lookup)
+    // (surface(x, y), the top of the street as drawn at ground level, where cars and walkers stand:
+    // useGroundLookup below gives it, from the ground file's lookup)
     // top of a bridge surface as drawn (a surveyed deck nearest to `ref`, else the deck of our
     // route's bridge), or null
     deckSurface(x, y, ref = null) {
@@ -724,4 +724,23 @@ export function makeGround(route, terrain, profile, dtm = null) {
       return this.at(o.x, o.y);
     },
   };
+}
+
+// The prebuilt ground's lookup answers the ground's height reads (#509): the survey's (DtmSurface's lookup) and the
+// terrain's, so ground.at is the drawn ground, but at a track: next to our tracks it keeps the track's surface level that
+// the OSM road ribbons meet the rail heads at (src/heights.js ROAD_BELOW), and at another track's bed off the survey it
+// is the same, from the file's bed (BED_BELOW under that level): main lowered the terrain under every track for this,
+// and the file's bed under a ribbon put it 0.11 m over the rail heads (line 37: 31 -> 55 places). Cars and walkers
+// (ground.surface) stand on the survey as drawn (the file's is not lifted: no DTM_LIFT), else on an OSM ribbon's top as
+// before. The terrain grid's and the layers' answers where the file has no ground (past its box).
+export function useGroundLookup(ground, lk) {
+  const at = ground.at.bind(ground), th = ground.terrain.height.bind(ground.terrain);
+  ground.lookup = lk;
+  ground.terrain.height = (x, y) => lk.height(x, y) ?? th(x, y);
+  ground.at = (x, y, deck = false) => {
+    const zb = deck ? null : lk.bedOffSurvey(x, y);
+    return zb !== null ? zb + BED_BELOW - ROAD_BELOW : at(x, y, deck);
+  };
+  ground.surface = (x, y) => { const t = ground.dtm?.surfaceAt(x, y); return t ? t.z : ground.at(x, y) + 0.12; };
+  ground.later = (x, y, fn) => lk.g.later(x, y, fn); // (once (x, y)'s tile holds its lookup: src/groundFile.js)
 }

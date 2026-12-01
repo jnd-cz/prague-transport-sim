@@ -17,7 +17,7 @@ import { volume } from './audio.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
-export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/main.js offerPerf)
+export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/perfTest.js offerPerf)
 // what Reset clears: this store and the keys of the settings that keep themselves (the line and the language stay)
 const RESET = [STORE, PERF_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
   'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume'];

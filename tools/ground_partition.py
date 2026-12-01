@@ -60,7 +60,7 @@ SLIVER = 1e-4  # m²: pieces smaller than this are left out (float noise of the 
 GRID = 1e-3  # m: the pieces' vertices on this grid, the ground file's (ground_mesh.Q)
 TILE = 500.0  # m: the terrain is cut in squares this size side by side (threads; the world's tiles are geo.TILE)
 GAUGE = 0.72  # m: a rail from the axis (track_beds.GAUGE)
-# (the line's ground reaches this far from its route and tracks: the fog ends at 950 m (src/main.js), nothing farther is
+# (the line's ground reaches this far from its route and tracks: the fog ends at 950 m (src/weather.js SKY), nothing farther is
 # seen. Option 1 of #509, the maintainer's pick for the shortest way to tile streaming: the crop, lines 17 and 22
 # keeping 63 % of their triangles)
 CORRIDOR = 1200.0  # m

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Landmarks past the fog (#610): the small things far away are hidden, the largest buildings on higher ground kept, so
 // that they are seen as landmarks, as in the real city (maintainer, #610).
-// The camera draws to the fog's end (src/main.js applyWeather); a landmark is drawn beyond it, in a lighter haze that
+// The camera draws to the fog's end (src/weather.js Sky.apply); a landmark is drawn beyond it, in a lighter haze that
 // ends LANDMARK_STRETCH times farther. Its own meshes in the world (src/buildings.js buildLod2) take that haze near the
 // camera, and a copy of its triangles is drawn first, in a pass of its own from just inside the far plane to the
 // haze's end; the world is then drawn over it. A hill in front of a landmark past the fog's end is drawn in the sky's

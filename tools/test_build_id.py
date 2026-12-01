@@ -76,9 +76,12 @@ class BuildId(unittest.TestCase):
         self.assertEqual(len(off), 5)
 
     def test_the_files_are_those_the_page_loads(self):
-        """FILES and src/main.js's `built` (the files the page loaded, src/buildId.js checkBuild) name the same ones."""
-        with open(os.path.join(os.path.dirname(TOOLS), "src", "main.js"), encoding="utf-8") as f:
-            page = f.read()
+        """FILES and the page's `built` (the files it loaded, src/buildId.js checkBuild) name the same ones: the line's
+        files' in src/lineFiles.js, the ground file's in src/main.js."""
+        page = ""
+        for name in ("lineFiles.js", "main.js"):
+            with open(os.path.join(os.path.dirname(TOOLS), "src", name), encoding="utf-8") as f:
+                page += f.read()
         self.assertIn("const built = { [`line${lineId}.json`]: data };", page)  # (the line file: its CRC-32 is the ID)
         self.assertEqual(set(re.findall(r"built\[`line\$\{lineId\}\.([a-z.]+)`\]", page)), set(build_id.FILES))
 

@@ -412,3 +412,27 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   };
   return group;
 }
+
+// The whole world to the GPU in the page's loading step 'gpu' (one frame drawing everything, culling off:
+// buffers and shaders), not piecemeal as it comes into view (the first frame after the loading screen
+// took seconds). Its geometry is static: once a buffer is on the GPU the JS copy is dropped (line 17:
+// ~660 MB of the heap). Kept with ?bot (the street bot reads the meshes) and ?keepgeo (dev tools
+// reading window.world's geometry, tools/lint.js: pass it there; keepGeometry, src/main.js). The cost: a lost WebGL
+// context cannot be restored without reloading the page.
+export function uploadWorld(world, renderer, scene, camera, keepGeometry) {
+  const culled = [];
+  world.traverse((o) => {
+    const g = o.geometry;
+    if (!g) return;
+    if (!keepGeometry && !g.userData.release) {
+      g.userData.release = true;
+      if (!g.boundingSphere) g.computeBoundingSphere(); // (culling reads it; it cannot be computed later)
+      const free = function () { this.array = null; };
+      for (const a of Object.values(g.attributes)) a.onUpload(free);
+      g.index?.onUpload(free);
+    }
+    if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  renderer.render(scene, camera);
+  for (const o of culled) o.frustumCulled = true;
+}
