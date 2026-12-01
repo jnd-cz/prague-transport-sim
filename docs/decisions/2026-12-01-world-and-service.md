@@ -38,6 +38,10 @@ The world stays as built, and a timetable can be played as long as its lines fit
      over time.
    - So a mark says which it is: a stretch the rules still cut (`extent` as now: what the six converted marks are),
      or an exact piece laid as marked. The rules stay for track no exact mark covers.
+   - There will be many exact pieces in the city, so marking one must be quick: a start pin, an end pin and a style,
+     in place on the map. The first division is the rules' own (a marked stretch cut at junctions, pedestrian crossings
+     and road crossings), offered as pieces to confirm or move; a first pass over the orthophoto can propose the
+     styles (the maintainer, 2026-12-01). How the pieces are marked is its own piece of work, after the conversion.
 2. **A mark holds on both tracks** of a double track unless it names one: each track within reach of its points
    (to be measured on the present marks; about 8 m). The few exceptions are marked per track, by a point on that
    track and its direction of travel, not by a line's `ours` and `back`.
@@ -54,11 +58,20 @@ The world stays as built, and a timetable can be played as long as its lines fit
    GTFS stop ID".)
 6. **The world keeps OSM's name of a platform as a label** for tools and review; a sign's plate shows the service's
    name and lines at the game's time, and stays blank where no service stops (today's `unused`). Where OSM's name
-   and the feed's differ, the place is flagged: one of them is out of date or wrong.
+   and the feed's differ, the place is flagged, by kind (the maintainer, 2026-12-01):
+   - in spelling or capitals only (Okroulická / Okrouhlická, U kříže / U Kříže): the same name, a good match, listed
+     and not asked;
+   - by a suffix (Palackého náměstí (nábřeží)): the longer name labels the shelter, the stop sign shows the basic one;
+   - otherwise: asked, one of the two is out of date or wrong.
 7. **A platform's side and front end come from the way trams run on its track** (OSM's, in `data/city.speeds.json`),
    not from a route. On track run both ways the stop points decide (4).
 
 Also: **a stop of the feed with no platform in OSM is flagged for review,** not silently given a point of its own.
+The 16 of the pinned feed are of several kinds (the maintainer, 2026-12-01): the feed's stop in the wrong place
+(Hercovka), a stop new or missing in OSM (Lihovar), and a street-level stop with no platform, its sign on the
+sidewalk. The nearest OSM platform is often the other direction's or another stop's, so it is no hint. A card asks
+for the stop's type and for the platform: its two ends as pins on the map, or a default length for one to four T3
+cars.
 
 Terminus loop tracks (`loopTracks`: which line rests where) are operation and stay with the service.
 
@@ -71,7 +84,9 @@ Terminus loop tracks (`loopTracks`: which line rests where) are operation and st
 | a stop point moved by a source refresh | counted from the first city-wide build of the signs |
 
 The stop signs of the whole city will bring review cards as the five lines' did (#258: 64 placed); they are asked
-by rule and sample (#729), not one card a sign.
+by rule and sample (#729), not one card a sign. Most places should have the survey's sign; the count that matters is
+how many signs lie over 2 m from OSM's stop position or the feed's point (the five lines' rule,
+`tools/stop_signs_review.py`; the maintainer, 2026-12-01), measured when the city's signs are fetched.
 
 ## Files
 
@@ -87,6 +102,8 @@ by rule and sample (#729), not one card a sign.
 1. The platforms as the world's (7, 5, 6), the feed's stops bound in a step of their own, and the two flags' review
    sets. `tools/city_platforms.py` and its `--check` against the five lines.
 2. The stop signs city-wide (4): the survey's sign points for every track (a new fetch into a snapshot, as
-   `tools/dtm_points.py` fetches a line's), the stop points per platform and direction, their review by rule.
+   `tools/dtm_points.py` fetches a line's; the maintainer, 2026-12-01: yes), the stop points per platform and
+   direction, their review by rule.
 3. `trackStyles` and `grassTrack` converted to points (1-3), proven by the five lines' styles staying as they are.
 4. The track styles and the other track facts on every edge (#715 step 4, stage B), read from the marks by place.
+5. Marking exact pieces quickly (1): the rules' division offered as pieces, the orthophoto's first pass.
