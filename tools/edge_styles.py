@@ -164,7 +164,7 @@ def edge_sections(city, e, opens=True):
 def lifts_of(city, styles):
     """Every edge's lift from the edges' sections (tools/edge_lift.py `field`), in mm every LIFT_STEP m."""
     ed = city.g["edges"]
-    return edge_lift.field(ed["a"], ed["b"], city.T.length, styles, TS.offsets(city.truth))
+    return edge_lift.field(ed["a"], ed["b"], city.T.length, styles, TS.offsets(city.truth), city.g["passes"])
 
 
 def lift_at(v, t, length=None):

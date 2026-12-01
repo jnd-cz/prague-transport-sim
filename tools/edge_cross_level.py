@@ -5,6 +5,7 @@ docs/decisions/2026-11-29-city-data-model.md §2): a line's `crossLevel` along i
     python -P -E tools/edge_cross_level.py              # data/city.crosslevel.json
     python -P -E tools/edge_cross_level.py --check      # against each built line's `crossLevel`, read along its route
     python -P -E tools/edge_cross_level.py --check --written --list 6   # the written file's, each line's 6 largest
+    python -P -E tools/edge_cross_level.py --written    # the written file's values as read, joined again
 
 The rule is tools/cross_level.py's, unchanged (`build`: where paved double track tilts with its street, from IPR's
 plane across both tracks, the survey's and the two tracks' own tops of rail, at junctions and in curves, anchored
@@ -16,8 +17,17 @@ where a surveyed track crosses). Each edge is given to it as a line of its own, 
   line's opposite route),
 - its styles and spans (data/city.styles.json, data/city.decks.json), the tracks crossing it with their heights,
 - IPR's terrain, the city's survey and the maintainer's answers.
-Kept: the edge's own stretch, every STEP m from its first node, in 0.01 mm, + = the left rail lower as the edge is
-drawn (a route running it the other way reads the other sign).
+Kept: the edge's own stretch, every STEP m from its first node (the last sample at its end), in 0.01 mm, + = the left
+rail lower as the edge is drawn (a route running it the other way reads the other sign).
+
+**One value where edges meet** (`join`). Read edge by edge, two edges a tram passes between gave their shared node
+two values at 214 of the graph's 2,799 passes (over 2 mm; 85 over 10 mm, the largest 63): a tilted junction's track
+and a leg leaving it that has no track beside it (level by the rule), a stretch that met the rule's limit on one
+edge's path and not on the next one's. The rails would roll at once there. So the edges a tram passes between at a
+node take one value there, the median of theirs (two tilted and a level leg: the tilt; one tilted into two level
+ones: level), and each edge keeps within the rule's ramp from it (CANT_MAX per 30 m, tools/cross_level.py `anchor`):
+the leg leaves with the junction's tilt and comes level over some metres. Tracks that only cross at a node share
+nothing: one's cross level is the other's grade. `asRead` keeps each edge's values before that.
 
 A line's and the edges' differ where (DEVELOPING.md has the numbers):
 - the line has no route of its own beside it (another line's track, a loop): the line stays level, the pair tilts;
@@ -38,6 +48,7 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
+from cant import CANT_MAX  # noqa: E402
 import cross_level as CL  # noqa: E402
 import edge_lists  # noqa: E402
 import edge_styles  # noqa: E402
@@ -49,6 +60,7 @@ OUT = os.path.join(ROOT, "data", "city.crosslevel.json")
 FORMAT = 1
 NEAR = 30.0   # m round a path: the tracks crossing it and the survey's street areas the rule can read
 PAST = 0.25   # m along the path past an edge's end: beyond it the edge is no longer beside the point
+SLOPE = CANT_MAX / 30   # m of cross level a metre of track: the rule's ramps (tools/cross_level.py)
 
 
 class City(edge_styles.City):
@@ -188,16 +200,112 @@ def edge_cross_level(city, e):
     return out if any(out) else None
 
 
-def level_at(v, t, step=CL.STEP):
-    """An edge's cross level (0.01 mm, every STEP m) at t metres from its first node, in metres."""
+def level_at(v, t, step=CL.STEP, length=None):
+    """An edge's cross level (0.01 mm, every STEP m, the last sample at its end `length`) at t metres from its first
+    node, in metres."""
     if not v:
         return 0.0
     f = max(0.0, min(len(v) - 1.0, t / step))
     i = min(int(f), max(0, len(v) - 2))
-    return (v[i] * (1 - (f - i)) + v[min(i + 1, len(v) - 1)] * (f - i)) * 1e-5
+    j = min(i + 1, len(v) - 1)
+    w = f - i if length is None or j < len(v) - 1 else min(1.0, max(0.0, (t - i * step) / max(1e-9, length - i * step)))
+    return (v[i] * (1 - w) + v[j] * w) * 1e-5
 
 
-def check(levels, line, key="path"):
+def groups(passes):
+    """The edge ends a tram passes between at each node: [{(edge, end): side}], side +1 or -1, the two ends of a pass
+    on opposite sides (a switch's stem on one, its legs on the other; a crossing's two tracks are two groups). The
+    graph's passes, flat: edge, end, edge, end. Ends that pass each to each other (no one way through) make none."""
+    link = {}
+    for k in range(0, len(passes), 4):
+        p, q = tuple(passes[k:k + 2]), tuple(passes[k + 2:k + 4])
+        link.setdefault(p, set()).add(q)
+        link.setdefault(q, set()).add(p)
+    seen, out = set(), []
+    for start in sorted(link):
+        if start in seen:
+            continue
+        side, todo, ok = {start: 1}, [start], True
+        while todo:
+            p = todo.pop()
+            for q in sorted(link[p]):
+                if q not in side:
+                    side[q] = -side[p]
+                    todo.append(q)
+                elif side[q] == side[p]:
+                    ok = False
+        seen |= set(side)
+        if ok:
+            out.append(side)
+    return out
+
+
+def _leaving(v, end):
+    """An edge's value at its end as a tram leaving the node along the edge reads it (0.01 mm)."""
+    return 0.0 if not v else (float(v[0]) if end == 0 else -float(v[-1]))
+
+
+def join(levels, length, passes, slope=SLOPE, step=CL.STEP):
+    """The edges' cross level with one value at every node for the edges a tram passes between there: the median of
+    theirs, each edge kept within the ramp of `slope` from it (the module's text)."""
+    d = slope * 1e5
+    mids, of = [], {}   # each group's value in its own frame; (edge, end) -> (group, its sign as the edge is drawn)
+    for side in groups(passes):
+        # (in one frame: a tram running through reads the same value on both sides)
+        vals = sorted(sd * _leaving(levels[e], end) for (e, end), sd in side.items())
+        m = len(vals)
+        mids.append(vals[m // 2] if m % 2 else (vals[m // 2 - 1] + vals[m // 2]) / 2)
+        for (e, end), sd in side.items():
+            of[(e, end)] = (len(mids) - 1, sd * (1 if end == 0 else -1))
+    # an edge too short for the ramp between its two nodes' values: the two give way to each other, half each, until
+    # every edge can ramp from one to the other (3.6 m of track between two switches whose values differ by 29 mm)
+    short = [e for e in range(len(levels)) if (e, 0) in of and (e, 1) in of]
+    for _ in range(50):
+        moved = False
+        for e in short:
+            (g0, f0), (g1, f1) = of[(e, 0)], of[(e, 1)]
+            over = abs(f0 * mids[g0] - f1 * mids[g1]) - d * length[e]
+            if over > 1 and g0 != g1:
+                give = math.copysign(over / 2, f0 * mids[g0] - f1 * mids[g1])
+                mids[g0] -= give * f0
+                mids[g1] += give * f1
+                moved = True
+        if not moved:
+            break
+    target = {k: f * mids[g] for k, (g, f) in of.items()}
+    out = []
+    for e, v in enumerate(levels):
+        g0, g1 = target.get((e, 0)), target.get((e, 1))
+        if not v and not g0 and not g1:
+            out.append(v)
+            continue
+        v = list(v) if v else [0] * (int(length[e] / step) + 2)
+        for k in range(len(v)):
+            t = min(k * step, length[e])
+            lo, hi = -math.inf, math.inf
+            if g0 is not None:
+                lo, hi = max(lo, g0 - d * t), min(hi, g0 + d * t)
+            if g1 is not None:
+                lo, hi = max(lo, g1 - d * (length[e] - t)), min(hi, g1 + d * (length[e] - t))
+            # (should the two nodes' values still lie farther apart than the edge can ramp: half-way)
+            v[k] = int(round((lo + hi) / 2 if lo > hi else min(max(v[k], lo), hi)))
+        out.append(v if any(v) else None)
+    return out
+
+
+def steps(levels, passes, limit=0.002):
+    """The passes where the two edges' cross level at their node differs by over `limit` m: [(metres, edge, end, edge,
+    end)], the largest first."""
+    out = []
+    for k in range(0, len(passes), 4):
+        a, ea, b, eb = passes[k:k + 4]
+        d = abs(_leaving(levels[a], ea) + _leaving(levels[b], eb)) * 1e-5
+        if d > limit:
+            out.append((d, a, ea, b, eb))
+    return sorted(out, reverse=True)
+
+
+def check(levels, line, key="path", length=None):
     """A built line's cross level against the edges' along its route (`key`: path, or pathBack with its route):
     {samples, same: within 2 mm, tilted: those the line tilts 2 mm and more, tilted_same, worst: (metres, s), and, for
     the path, alone: the samples where the line has no opposite route beside it, alone_tilt: of them those an edge
@@ -213,7 +321,7 @@ def check(levels, line, key="path"):
         hit = along.at(k * CL.STEP)
         if not hit:
             continue
-        a, b = v * 1e-5, level_at(levels[hit[0]], hit[1]) * hit[2]
+        a, b = v * 1e-5, level_at(levels[hit[0]], hit[1], length=length and length[hit[0]]) * hit[2]
         d = abs(a - b)
         r["same"] += d <= 0.002
         if abs(a) >= 0.002:
@@ -229,7 +337,7 @@ def check(levels, line, key="path"):
     return r
 
 
-def runs(levels, line, key="path"):
+def runs(levels, line, key="path", length=None):
     """The stretches of a line's route where its cross level and the edges' differ by over 2 mm, the largest first:
     [(s0, s1, the largest difference in metres, the line's there, the edges' there, the line alone there)]."""
     mine = line["crossLevel"].get(key) or []
@@ -238,7 +346,7 @@ def runs(levels, line, key="path"):
     out, cur = [], None
     for k, v in enumerate(mine):
         hit = along.at(k * CL.STEP)
-        a, b = v * 1e-5, (level_at(levels[hit[0]], hit[1]) * hit[2] if hit else 0.0)
+        a, b = v * 1e-5, (level_at(levels[hit[0]], hit[1], length=length and length[hit[0]]) * hit[2] if hit else 0.0)
         d = abs(a - b)
         if d <= 0.002:
             cur = None
@@ -255,7 +363,7 @@ def runs(levels, line, key="path"):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--written", action="store_true", help="with --check: the levels of data/city.crosslevel.json, not worked out again")
+    ap.add_argument("--written", action="store_true", help="the values data/city.crosslevel.json has as read, not worked out again (joined again)")
     ap.add_argument("--list", type=int, default=0, help="with --check: each line's N largest differing stretches")
     ap.add_argument("--check", action="store_true", help="compare with each built line's crossLevel along its route; write nothing")
     ap.add_argument("--lines", help="with --check: these lines only, and only the edges their routes run")
@@ -272,23 +380,33 @@ def main():
             with open(p, encoding="utf-8") as f:
                 lines[m.group(1)] = json.load(f)
     todo = range(n)
+    P = city.g["passes"]
     if args.check and args.lines:
-        todo = sorted({x[0] for L in lines.values() for key in ("path", "pathBack") for x in L["route"].get(key) or []})
+        todo = {x[0] for L in lines.values() for key in ("path", "pathBack") for x in L["route"].get(key) or []}
+        # (with the edges a tram passes onto from them: a node's value is theirs too)
+        todo = sorted(todo | {P[k + j] for k in range(0, len(P), 4) for j in (0, 2) if P[k] in todo or P[k + 2] in todo})
     print(f"the city read in {time.time() - t0:.0f} s; {len(todo)} edges")
     levels = [None] * n
-    if args.check and args.written:
+    if args.written:
         with open(OUT, encoding="utf-8") as f:
             doc = json.load(f)
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: write it first")
-        levels, todo = doc["crossLevel"], ()
+        levels, todo = doc.get("asRead") or doc["crossLevel"], ()
     for k, e in enumerate(todo):
         levels[e] = edge_cross_level(city, e)
         if (k + 1) % 200 == 0:
             print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
+    read, length = levels, city.T.length
+    levels = join(read, length, P)
     tilted = sum(sum(1 for x in v if abs(x) >= 200) for v in levels if v) * CL.STEP / 1000
     print(f"the tracks' cross level ({city.build}): {sum(1 for v in levels if v)} edges tilt, {tilted:.1f} km by 2 mm and more; "
           f"{time.time() - t0:.0f} s")
+    was, now = steps(read, P), steps(levels, P)
+    print(f"where a tram passes from one edge onto another ({len(P) // 4} passes) the two differed by over 2 mm at {len(was)} as read "
+          f"(the largest {was[0][0] * 1000:.0f} mm), at {len(now)} joined" if was else "no pass where the two edges differ")
+    for d, a, ea, b, eb in now[:args.list]:
+        print(f"   {d * 1000:.0f} mm: edge {a} ({length[a]:.1f} m) end {ea} - edge {b} ({length[b]:.1f} m) end {eb}")
     if args.check:
         print("| line | route | samples | within 2 mm | where the line tilts 2 mm and more: within 2 mm | the largest difference | "
               "the line alone there (no opposite route): samples, of them an edge tilts | the largest where the line has its pair |\n"
@@ -297,7 +415,7 @@ def main():
             for key in ("path", "pathBack"):
                 if not L["route"].get(key) or not L["crossLevel"].get(key):
                     continue
-                r = check(levels, L, key)
+                r = check(levels, L, key, length)
                 at = lambda w: f"{w[0] * 1000:.0f} mm" + (f" at s {w[1]:.0f}" if w[1] is not None else "")  # noqa: E731
                 print(f"| {ln} | {'ours' if key == 'path' else 'the other way'} | {r['samples']} | {r['same']} "
                       f"({100 * r['same'] / max(1, r['samples']):.1f} %) | {r['tilted_same']} of {r['tilted']} | {at(r['worst'])} | "
@@ -306,14 +424,14 @@ def main():
             for key in ("path", "pathBack"):
                 if not L["route"].get(key) or not L["crossLevel"].get(key):
                     continue
-                rs = runs(levels, L, key)
+                rs = runs(levels, L, key, length)
                 print(f"line {ln} {'ours' if key == 'path' else 'the other way'}: {len(rs)} stretches differ, "
                       f"{sum(r[1] - r[0] + CL.STEP for r in rs):.0f} m")
                 for s0, s1, d, a, b, alone in rs[:args.list]:
                     print(f"   s {s0:.0f}-{s1:.0f}: {d * 1000:.0f} mm (the line {a * 1000:+.0f}, the edges {b * 1000:+.0f})"
                           + (", the line alone there" if alone else ""))
         return 0
-    doc = {"format": FORMAT, "graph": city.build, "step": CL.STEP, "unit": 1e-5, "crossLevel": levels}
+    doc = {"format": FORMAT, "graph": city.build, "step": CL.STEP, "unit": 1e-5, "crossLevel": levels, "asRead": read}
     doc["provenance"] = sources.stamp("edge_cross_level.py", {"crossLevel": sources.single("terrain", "ipr-dtm", sum(1 for v in levels if v), "edges")})
     doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:

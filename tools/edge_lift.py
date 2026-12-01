@@ -12,15 +12,21 @@ So the same rule by place: a stretch of track with a lifted bed is a region of t
 offset, joined through the nodes they meet at), and the lift at a point is the offset blended by its distance along
 the tracks to the nearest end of the region, by any track, over RAMP or the region's half-length (the farthest any
 of its points lies from an end), whichever is shorter. On plain track that is the line's rule to the millimetre, and
-it has one value at every node, so the bed steps nowhere. A region ends where its style does on an edge, and at a node
-where a track meeting there is not lifted (a paved leg leaving grassed track at a switch, a paved track crossing
-it: the bed comes up to the rails at the node for every track there, as a line's rule brings it up before a section's
-end; were the through track's bed kept, it would step by the whole offset along the leg: 24 passes). Not at a track's
-dead end.
+it has one value at every node, so the bed steps nowhere.
+
+Where a region ends:
+- where its style does on an edge;
+- at a node where the lifted track does not go on: no tram passes there from one lifted edge onto another (ballast
+  track running into a paved junction). The bed comes up to the rails inside the lifted edge, as a line's does;
+- not at a track's dead end, and not at a node the lifted track runs through while another track there is not lifted
+  (a paved leg leaving ballast track at a switch, a paved track crossing it). There the through track keeps its bed,
+  and the other track's first RAMP m lie in it: the node's lift tapers along them (`spill`). Brought up to the rails
+  at the node instead, the through track's bed rose by its whole offset at every such switch (six places on lines 9
+  and 17); kept on the through track alone, it stepped by the offset along the leg (24 passes).
 
 A line's own lift differs from it where the line's rule dips between two sections of one style that touch (a
 review's answer beside the lidar's run: the bed came up to the rails and went down again over 30 m with nothing
-there on the ground), and at the switches above, where a line running the through track knew nothing of the leg.
+there on the ground), and where its route takes such a leg (the line's bed came up before the switch).
 """
 import heapq
 
@@ -28,6 +34,13 @@ from track_styles import LIFT_STEP, RAMP
 
 TOUCH = 0.15   # m: a section's end this near an edge's end reaches its node (the sections are written to 0.1 m)
 JOIN = 0.05    # m: two sections of one offset this near on an edge are one stretch
+INF = float("inf")
+
+
+def blend(x):
+    """A ramp's share of the offset at x of its length (tools/track_styles.py `lift`)."""
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
 
 
 def stretches(secs, length, off, d):
@@ -52,18 +65,50 @@ def _find(root, v):
     return v
 
 
-def field(a, b, length, styles, off, step=LIFT_STEP, ramp=RAMP):
-    """The lift of every edge, every `step` m from its first node, in mm (None where an edge is lifted nowhere).
-    a, b: each edge's nodes; length: its metres; styles: its sections; off: {style: metres}."""
+def _nearest(start, link, reach=INF):
+    """{vertex: its distance from the nearest of `start` ({vertex: distance}) over `link` ({vertex: [(vertex, metres)]}),
+    up to `reach`}."""
+    dist = dict(start)
+    heap = [(dv, k, v) for k, (v, dv) in enumerate(dist.items())]
+    heapq.heapify(heap)
+    count = len(heap)
+    while heap:
+        dv, _, v = heapq.heappop(heap)
+        if dv > dist.get(v, INF):
+            continue
+        for u, w in link.get(v, ()):
+            if dv + w < dist.get(u, INF) and dv + w <= reach:
+                dist[u] = dv + w
+                count += 1
+                heapq.heappush(heap, (dv + w, count, u))
+    return dist
+
+
+def field(a, b, length, styles, off, passes=None, step=LIFT_STEP, ramp=RAMP):
+    """The lift of every edge, every `step` m from its first node (the last sample at its end), in mm; None where an
+    edge is lifted nowhere. a, b: each edge's nodes; length: its metres; styles: its sections; off: {style: metres};
+    passes: the graph's, flat (edge, end, edge, end: where a tram runs from one edge onto another), or None: between
+    any two edges at a node."""
     n = len(a)
-    deg = {}
+    deg, by = {}, {}
     for e in range(n):
         for node in (a[e], b[e]):
             deg[node] = deg.get(node, 0) + 1
+        by.setdefault(a[e], []).append((b[e], length[e]))
+        by.setdefault(b[e], []).append((a[e], length[e]))
+    run_on = None
+    if passes is not None:
+        run_on = {frozenset((tuple(passes[k:k + 2]), tuple(passes[k + 2:k + 4]))) for k in range(0, len(passes), 4)}
     out = [None] * n
+
+    def put(e, k, mm):
+        if out[e] is None:
+            out[e] = [0] * (int(length[e] / step) + 2)
+        out[e][k] = max(out[e][k], mm)
+
     for d in sorted({v for v in off.values() if v}):
         runs = [stretches(styles[e], length[e], off, d) for e in range(n)]
-        # which stretches reach each node
+        # the stretches that reach each node, and the nodes the lifted track runs through
         at = {}
         for e in range(n):
             for i, (lo, hi) in enumerate(runs[e]):
@@ -71,37 +116,34 @@ def field(a, b, length, styles, off, step=LIFT_STEP, ramp=RAMP):
                     at.setdefault(a[e], []).append((e, i, 0))
                 if hi >= length[e] - TOUCH:
                     at.setdefault(b[e], []).append((e, i, 1))
-        # a stretch's end is a vertex: the node's where every track meeting there is lifted, else its own; its distance
-        # to the region's nearest end is 0 where the region ends there
-        vert, dist = {}, {}
+        through = set()
+        for node, ends in at.items():
+            if len(ends) < 2:
+                continue
+            pairs = [(e, end) for e, _, end in ends]
+            if len(ends) == deg[node] or run_on is None or any(
+                    frozenset((p, q)) in run_on for k, p in enumerate(pairs) for q in pairs[k + 1:]):
+                through.add(node)
+        # a stretch's end is a vertex: the node's where the lifted track runs through it, else its own; its distance to
+        # the region's nearest end is 0 where the region ends there
+        vert, ends_at = {}, {}
         for e in range(n):
             for i, (lo, hi) in enumerate(runs[e]):
                 for end, node in ((0, a[e]), (1, b[e])):
                     reaches = (lo <= TOUCH) if end == 0 else (hi >= length[e] - TOUCH)
-                    if reaches and deg[node] > 1 and len(at[node]) == deg[node]:
+                    if reaches and node in through:
                         vert[(e, i, end)] = ("n", node)
                     else:
                         vert[(e, i, end)] = ("e", e, i, end)
-                        if not reaches or deg[node] > 1:   # (its style ends on the edge, or a track at the node is not lifted)
-                            dist[("e", e, i, end)] = 0.0
+                        if not reaches or deg[node] > 1:   # (its style ends on the edge, or the lifted track does not go on)
+                            ends_at[("e", e, i, end)] = 0.0
         link = {}
         for e in range(n):
             for i, (lo, hi) in enumerate(runs[e]):
                 u, v = vert[(e, i, 0)], vert[(e, i, 1)]
                 link.setdefault(u, []).append((v, hi - lo))
                 link.setdefault(v, []).append((u, hi - lo))
-        heap = [(0.0, k, v) for k, v in enumerate(dist)]
-        heapq.heapify(heap)
-        count = len(heap)
-        while heap:
-            dv, _, v = heapq.heappop(heap)
-            if dv > dist.get(v, float("inf")):
-                continue
-            for u, w in link.get(v, ()):
-                if dv + w < dist.get(u, float("inf")):
-                    dist[u] = dv + w
-                    count += 1
-                    heapq.heappush(heap, (dv + w, count, u))
+        dist = _nearest(ends_at, link)
         # the regions (the stretches joined through their vertices) and each one's half-length
         root = {}
         for e in range(n):
@@ -110,24 +152,39 @@ def field(a, b, length, styles, off, step=LIFT_STEP, ramp=RAMP):
         half = {}
         for e in range(n):
             for i, (lo, hi) in enumerate(runs[e]):
-                d0, d1 = (dist.get(vert[(e, i, k)], float("inf")) for k in (0, 1))
-                far = (d0 + d1 + hi - lo) / 2 if max(d0, d1) < float("inf") else min(d0, d1) + hi - lo
+                d0, d1 = (dist.get(vert[(e, i, k)], INF) for k in (0, 1))
+                far = (d0 + d1 + hi - lo) / 2 if max(d0, d1) < INF else min(d0, d1) + hi - lo
                 r = _find(root, vert[(e, i, 0)])
                 half[r] = max(half.get(r, 0.0), far)
+
+        def share(v, more=0.0, dist=dist, half=half, root=root):
+            """The offset's share at `more` m from the vertex v, on from the region's nearest end."""
+            near, r = dist.get(v, INF) + more, min(ramp, half[_find(root, v)])
+            return 1.0 if near == INF or r <= 0 else min(1.0, near / r)
         for e in range(n):
-            if not runs[e]:
-                continue
-            v = out[e] or [0] * (int(length[e] / step) + 2)
-            for k in range(len(v)):
+            for k in range(int(length[e] / step) + 2 if runs[e] else 0):
                 t = min(k * step, length[e])
                 for i, (lo, hi) in enumerate(runs[e]):
-                    if not lo <= t <= hi:
-                        continue
-                    near = min(dist.get(vert[(e, i, 0)], float("inf")) + t - lo, dist.get(vert[(e, i, 1)], float("inf")) + hi - t)
-                    r = min(ramp, half[_find(root, vert[(e, i, 0)])])
-                    x = 1.0 if near == float("inf") or r <= 0 else min(1.0, near / r)
-                    v[k] = max(v[k], round(d * x * x * (3 - 2 * x) * 1000))
-            out[e] = v
+                    if lo <= t <= hi:
+                        put(e, k, round(d * blend(min(share(vert[(e, i, 0)], t - lo), share(vert[(e, i, 1)], hi - t))) * 1000))
+        # `spill`: a node the lifted track runs through beside a track that is not lifted: its lift tapers along
+        # every track from it, over `ramp` m
+        for node in sorted(through):
+            if len(at[node]) == deg[node]:
+                continue
+            top = d * blend(share(("n", node)))
+            if top <= 0:
+                continue
+            reach = _nearest({node: 0.0}, by, ramp)
+            for e in range(n):
+                da, db = reach.get(a[e], INF), reach.get(b[e], INF)
+                if min(da, db) >= ramp:
+                    continue
+                for k in range(int(length[e] / step) + 2):
+                    t = min(k * step, length[e])
+                    away = min(da + t, db + length[e] - t)
+                    if away < ramp:
+                        put(e, k, round(top * blend(1 - away / ramp) * 1000))
     return [v if v and any(v) else None for v in out]
 
 
@@ -142,7 +199,7 @@ def around(a, b, length, edges, reach=2 * RAMP):
     todo = [(0.0, node) for e in seen for node in (a[e], b[e])]
     while todo:
         dv, node = todo.pop()
-        if dv >= best.get(node, float("inf")) or dv > reach:
+        if dv >= best.get(node, INF) or dv > reach:
             continue
         best[node] = dv
         for e in by[node]:

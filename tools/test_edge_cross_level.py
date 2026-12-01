@@ -75,5 +75,48 @@ class Levels(unittest.TestCase):
                          [(8.0, 8.0, 0.021, 0.02, -0.001, False), (14.0, 14.0, 0.005, 0.005, 0.0, True)])
 
 
+class Join(unittest.TestCase):
+    """One value where a tram passes from one edge onto another. Edges of 20 m: 12 samples, the ramp 6.67 mm a sample."""
+
+    def test_a_leg_leaves_a_tilted_junction_with_its_tilt(self):
+        # the stem (0) and the through track (1) tilt 27 mm, the leg (2) has no track beside it and reads level
+        read = [[2700] * 12, [2700] * 12, None]
+        passes = [0, 1, 1, 0, 0, 1, 2, 0]
+        self.assertEqual([(round(d, 3), a, b) for d, a, _, b, _ in X.steps(read, passes)], [(0.027, 0, 2)])
+        got = X.join(read, [20.0] * 3, passes)
+        self.assertEqual(got[:2], read[:2])
+        self.assertEqual(got[2], [2700, 2033, 1367, 700, 33, 0, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(X.steps(got, passes), [])
+
+    def test_an_edge_drawn_towards_the_node_reads_the_other_sign(self):
+        # the through track drawn against the stem: the same tilt is -27 mm as it is drawn, and nothing changes
+        read = [[2700] * 12, [-2700] * 12]
+        self.assertEqual(X.steps(read, [0, 1, 1, 1]), [])
+        self.assertEqual(X.join(read, [20.0] * 2, [0, 1, 1, 1]), read)
+        # and a leg drawn towards the node takes the junction's tilt with its own sign, at its end
+        got = X.join(read + [None], [20.0] * 3, [0, 1, 1, 1, 0, 1, 2, 1])
+        self.assertEqual(got[2][-5:], [-700, -1367, -2033, -2700, -2700])
+
+    def test_two_edges_that_disagree_meet_half_way(self):
+        read = [[6000] * 12, None]
+        got = X.join(read, [20.0] * 2, [0, 1, 1, 0])
+        self.assertEqual(got[0], [6000] * 6 + [5667, 5000, 4333, 3667, 3000, 3000])
+        self.assertEqual(got[1], [3000, 2333, 1667, 1000, 333, 0, 0, 0, 0, 0, 0, 0])
+
+    def test_tracks_that_only_cross_share_nothing(self):
+        # a tilted track (0, 1) and a level one (2, 3) through one node: one's cross level is the other's grade
+        passes = [0, 1, 1, 0, 2, 1, 3, 0]
+        read = [[2700] * 12, [2700] * 12, None, None]
+        self.assertEqual(len(X.groups(passes)), 2)
+        self.assertEqual(X.join(read, [20.0] * 4, passes), read)
+
+    def test_a_short_edge_between_two_switches(self):
+        # 4 m of track between a level node and one that would take 15 mm: it can ramp 13.3 mm, the two nodes give way
+        passes = [0, 1, 1, 0, 1, 1, 2, 0]
+        got = X.join([None, None, [3000] * 12], [20.0, 4.0, 20.0], passes)
+        self.assertEqual(got[1], [83, 750, 1417, 1417])
+        self.assertEqual((got[0][-3:], got[2][:3], X.steps(got, passes)), ([0, 83, 83], [1417, 2083, 2750], []))
+
+
 if __name__ == "__main__":
     unittest.main()

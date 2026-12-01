@@ -133,4 +133,10 @@ maintainer, 2026-12-01: accept within 5 m; a place that looks off is reported an
    rebuilt with the batch of the track facts on every edge (the maintainer, #966, 2026-12-02: a detail, folded with
    the later steps).
 4. The track styles and the other track facts on every edge (#715 step 4, stage B), read from the marks by place.
+   Done 2026-12-01 (the tools and their numbers against the five lines: DEVELOPING.md, The track facts on every
+   edge): styles, structures and cross level by the lines' rules, each edge read as a line of its own. Two of them
+   are fields of the graph, not each edge's own reading, because a place is reached by several routes and each gave
+   its own answer: the rails' lift over the bed (it stepped at 46 passes between edges) and the cross level (at 214).
+   A line with no route of its own beside it had no cross level on double track (line 9 on 15.6 km); an edge reads
+   every track.
 5. Marking exact pieces quickly (1): the rules' division offered as pieces, the orthophoto's first pass.

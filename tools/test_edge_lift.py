@@ -62,13 +62,33 @@ class Field(unittest.TestCase):
         v0, v1 = L.field([0, 1], [1, 2], [60.0, 60.0], [[[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "embedded", ""]]], OFF)
         self.assertEqual((v0[30], v0[27], v0[20], v0[0], v1), (0, mm(6 / 15), 170, 170, None))
 
-    def test_a_paved_leg_at_a_switch_brings_the_bed_up_for_every_track_there(self):
-        # a paved leg (2) leaves ballast track (0, 1) at node 1: the bed comes up to the rails at the node on both, so
-        # that it steps on none of the three (kept on the through track, it stepped by 170 mm along the leg)
-        v0, v1, v2 = L.field([0, 1, 1], [1, 2, 3], [60.0, 60.0, 60.0],
-                             [[[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "embedded", ""]]], OFF)
-        self.assertEqual((v0[30], v1[0], v2), (0, 0, None))
-        self.assertEqual((v0[27], v1[3], v0[20], v1[10]), (mm(6 / 15), mm(6 / 15), 170, 170))
+    def test_a_paved_leg_at_a_switch_lies_in_the_through_tracks_bed(self):
+        # a paved leg (2) leaves ballast track (0, 1) at node 1: the through track keeps its bed, and the node's lift
+        # tapers along the leg over 15 m, so that the bed steps on none of the three
+        styles = [[[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "embedded", ""]]]
+        v0, v1, v2 = L.field([0, 1, 1], [1, 2, 3], [60.0, 60.0, 60.0], styles, OFF, passes=[0, 1, 1, 0, 0, 1, 2, 0])
+        self.assertEqual((v0[30], v1[0], v2[0]), (170, 170, 170))
+        self.assertEqual((v2[3], v2[7], v2[8], v0[20], v1[10]), (mm(9 / 15), mm(1 / 15), 0, 170, 170))
+
+    def test_two_lifted_legs_into_a_paved_stem_end_at_the_switch(self):
+        # legs 0 and 1 (ballast) run into the paved stem 2 at node 1: no tram passes from one leg onto the other, so the
+        # lifted track does not go on there and the bed comes up to the rails inside each leg, as a line's does
+        styles = [[[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "ballast", ""]], [[0.0, 60.0, "embedded", ""]]]
+        v0, v1, v2 = L.field([0, 5, 1], [1, 1, 3], [60.0, 60.0, 60.0], styles, OFF, passes=[0, 1, 2, 0, 1, 1, 2, 0])
+        self.assertEqual((v0[30], v1[30], v0[27], v1[20], v2), (0, 0, mm(6 / 15), 170, None))
+        # with no passes given, any two edges at a node count as passed between
+        v0, v1, v2 = L.field([0, 5, 1], [1, 1, 3], [60.0, 60.0, 60.0], styles, OFF)
+        self.assertEqual((v0[30], v1[30], v2[0]), (170, 170, 170))
+
+    def test_a_paved_crossover_between_two_ballast_tracks(self):
+        # two ballast tracks (edges 0-1 through node 1, edges 2-3 through node 4) and 20 m of unstyled crossover (4)
+        # from node 1 to node 4: it lies in the two tracks' beds, the lift tapering from both of its ends
+        bal = [[0.0, 60.0, "ballast", ""]]
+        v = L.field([0, 1, 3, 4, 1], [1, 2, 4, 5, 4], [60.0, 60.0, 60.0, 60.0, 20.0], [bal, bal, bal, bal, []], OFF,
+                    passes=[0, 1, 1, 0, 2, 1, 3, 0, 0, 1, 4, 0, 4, 1, 3, 0])
+        self.assertEqual(v[4], [170, mm(13 / 15), mm(11 / 15), mm(9 / 15), mm(7 / 15), mm(5 / 15),
+                                mm(7 / 15), mm(9 / 15), mm(11 / 15), mm(13 / 15), 170, 170])
+        self.assertEqual((v[0][30], v[1][0], v[2][30], v[3][0], v[0][25]), (170,) * 5)
 
     def test_a_short_bed_between_two_switches_blends_over_half_its_length(self):
         # 8 m of grass on a leg between two nodes where paved track goes on, 4 m of it on each of two edges
