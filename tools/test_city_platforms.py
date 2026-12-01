@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The city's platforms (tools/city_platforms.py, #715 step 4): python -P -E tools/test_city_platforms.py"""
+"""The city's platforms and the stops bound to them (tools/city_platforms.py, #715 step 4):
+python -P -E tools/test_city_platforms.py"""
 import json
 import os
 import sys
 import tempfile
 import unittest
 
-import shapely
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import city_platforms as C  # noqa: E402
-from placement import Route  # noqa: E402
+from test_track_paths import graph  # noqa: E402
+import track_paths  # noqa: E402
 
 
 def plain(lat, lon):
@@ -18,54 +18,94 @@ def plain(lat, lon):
     return lat, lon
 
 
-def way(pts, **tags):
-    return {"tags": {"railway": "platform", **tags}, "geometry": [{"lat": x, "lon": y} for x, y in pts]}
+def way(pts, wid=1, **tags):
+    return {"id": wid, "tags": {"railway": "platform", **tags}, "geometry": [{"lat": x, "lon": y} for x, y in pts]}
 
 
-# two tracks 3 m apart, east and back west, y 0 and y 3; a route along each in its direction
-EAST, WEST = [(0.0, 0.0), (400.0, 0.0)], [(400.0, 3.0), (0.0, 3.0)]
-ROUTES = [(shapely.LineString(p), Route(p)) for p in (EAST, WEST)]
-TRACKS = [shapely.LineString(EAST), shapely.LineString(WEST)]
+def tracks(run=(1, -1)):
+    """Two tracks 3 m apart: edge 0 at y 0 run eastwards, edge 1 at y 3 drawn eastwards and run westwards."""
+    return track_paths.Tracks(graph([[(0, 0), (400, 0)], [(0, 3), (400, 3)]], []), list(run))
 
 
 class Platforms(unittest.TestCase):
-    def test_the_routes_that_cover_every_track_run(self):
-        routes = [{"shape": "b", "status": "covered", "edges": [[1, 1, 0, 9], [2, 1, 0, 9]]},
-                  {"shape": "a", "status": "covered", "edges": [[1, 1, 0, 9], [2, 1, 0, 9], [3, 1, 0, 9]]},
-                  {"shape": "c", "status": "covered", "edges": [[2, -1, 9, 0]]},      # the same edge the other way
-                  {"shape": "d", "status": "covered", "edges": [[3, 1, 0, 9]]},       # nothing a and c have not
-                  {"shape": "e", "status": "no track", "edges": [[7, 1, 0, 9]]}]
-        self.assertEqual(C.covering(routes), ["a", "c"])
-        self.assertEqual(C.covering([]), [])
-
-    def test_a_routes_points_over_its_pieces(self):
-        lines = [shapely.LineString([(0, 0), (10, 0)]), shapely.LineString([(20, 0), (10, 0)])]
-        # edge 0 from its 2 m to its end, then edge 1 against its line from its end to its 4 m
-        self.assertEqual(C.route_points(lines, [[0, 1, 2.0, 10.0], [1, -1, 10.0, 4.0]]), [(2.0, 0.0), (10.0, 0.0), (16.0, 0.0)])
-
     def test_osm_platforms_beside_a_track(self):
-        ways = [way([(100, -3), (160, -3)], shelter="yes", width="2,5 m"),      # beside the east track
-                way([(100, 40), (160, 40)]),                                      # 37 m off any track
-                way([(200, -3), (260, -3)], subway="yes"),                        # a metro platform
-                way([(300, -2), (360, -2), (360, -5), (300, -5), (300, -2)])]     # an area
-        out = C.osm_platforms(ways, plain, TRACKS)
-        self.assertEqual([(p["p"][0], p["area"], p["w"], p["shelter"]) for p in out],
-                         [([100.0, -3.0], 0, 2.5, 1), ([300.0, -2.0], 1, 0, 0)])
+        T = tracks()
+        ways = [way([(100, -3), (160, -3)], 11, shelter="yes", width="2,5 m", name="Stop"),   # beside the east track
+                way([(100, 40), (160, 40)], 12),                                               # 37 m off any track
+                way([(200, -3), (260, -3)], 13, subway="yes"),                                 # a metro platform
+                way([(300, -2), (360, -2), (360, -5), (300, -5), (300, -2)], 14)]              # an area
+        out = C.osm_platforms(ways, plain, T.lines)
+        self.assertEqual([(p["p"][0], p["area"], p["w"], p["shelter"], p["name"], p["way"]) for p in out],
+                         [([100.0, -3.0], 0, 2.5, 1, "Stop", 11), ([300.0, -2.0], 1, 0, 0, "", 14)])
         self.assertEqual(len(out[1]["p"]), 4)   # (an area's ring, its closing point dropped)
 
-    def test_each_stop_on_the_platform_of_its_side_and_the_rest_marked(self):
-        osm = C.osm_platforms([way([(100, -3), (160, -3)]),          # right of the east track
-                               way([(100, 6), (160, 6)]),            # right of the west track
-                               way([(162, -3), (170, -3)]),          # another OSM way of the first platform
-                               way([(300, -3), (340, -3)])],         # no stop there
-                              plain, TRACKS)
+    def test_a_platform_is_its_tracks_by_the_doors_side(self):
+        T = tracks()
+        osm = C.osm_platforms([way([(100, -3), (160, -3)], 1),      # right of the eastward track
+                               way([(100, 6), (160, 6)], 2),         # right of the westward one
+                               way([(100, 1.2), (160, 1.2)], 3)],    # between them, nearer the eastward track, on its left
+                              plain, T.lines)
+        out = C.world(osm, C.Beside(T))
+        # (the island lies left of both tracks' ways: the nearest)
+        self.assertEqual([(p["edge"], p["side"], p["known"]) for p in out], [(0, -1, 1), (1, -1, 1), (0, 1, 1)])
+        # between two tracks run the same way it is the platform of the one it is right of, though the other is nearer
+        island = C.world(C.osm_platforms([way([(100, 1.2), (160, 1.2)], 3)], plain, T.lines), C.Beside(tracks(run=(1, 1))))
+        self.assertEqual((island[0]["edge"], island[0]["side"]), (1, -1))
+        # where the way trams run is not known, the nearest track, as drawn
+        unknown = C.world(C.osm_platforms([way([(100, 1.2), (160, 1.2)], 3)], plain, T.lines), C.Beside(tracks(run=(0, 0))))
+        self.assertEqual((unknown[0]["edge"], unknown[0]["side"], unknown[0]["known"]), (0, 1, 0))
+
+    def test_the_timetables_stops_bound_to_the_platforms(self):
+        T = tracks()
+        beside = C.Beside(T)
+        platforms = C.world(C.osm_platforms([way([(100, -3), (160, -3)], 1),          # right of the eastward track
+                                             way([(100, 6), (160, 6)], 2),             # right of the westward one
+                                             way([(162, -3), (170, -3)], 3),           # another OSM way of the first
+                                             way([(300, -3), (340, -3)], 4)],          # no stop there
+                                            plain, T.lines), beside)
         stops = [{"id": "A", "name": "Stop", "code": "A", "q": [158.0, -1.5], "lines": ["9"]},
                  {"id": "B", "name": "Stop", "code": "B", "q": [102.0, 4.5], "lines": ["9"]},
                  {"id": "C", "name": "Far", "code": "A", "q": [390.0, -1.5], "lines": ["9"]}]   # no platform within reach
-        out = C.platforms(osm, stops, ROUTES)
+        bound, twin, unused = C.bind(platforms, stops, beside)
+        self.assertEqual(([s["platform"] for s in bound], twin, unused), ([0, 1, None], [2], [3]))
+        self.assertNotIn("stop", platforms[0])   # (the world's platforms carry nothing of the timetable)
+        out = C.joined(platforms, bound, twin, unused)
         self.assertEqual([(p.get("id"), p.get("twin", 0), p.get("unused", 0), p["fb"]) for p in out],
                          [("A", 0, 0, 0), ("B", 0, 0, 0), (None, 1, 0, 0), (None, 0, 1, 0), ("C", 0, 0, 1)])
-        self.assertEqual(out[4]["p"], [[390.0, -1.5]])   # (PID's point stands for the platform OSM has not)
+        self.assertEqual(out[4]["p"], [[390.0, -1.5]])   # (the stop's point stands for the platform OSM has not)
+        none, names = C.flags(platforms, bound)
+        self.assertEqual(([s["id"] for s in none], names), (["C"], []))
+
+    def test_a_stop_left_over_takes_its_own_tracks_platform(self):
+        # (the maintainer, #962: a terminus's arrival and departure stops along one platform; a loop's second track,
+        # whose passengers step onto the track's surface beside the common platform)
+        T = track_paths.Tracks(graph([[(0, 0), (400, 0)], [(0, 3), (400, 3)]], []), [1, 1])   # two tracks run eastwards
+        beside = C.Beside(T)
+        platforms = C.world(C.osm_platforms([way([(100, -3), (190, -3)], 1)], plain, T.lines), beside)   # right of track 0
+        stops = [{"id": "G", "name": "End", "code": "G", "q": [188.0, -1.5], "lines": ["23"]},   # at the platform's front
+                 {"id": "H", "name": "End", "code": "H", "q": [130.0, -1.5], "lines": ["23"]},   # along it, behind
+                 {"id": "X", "name": "End", "code": "X", "q": [150.0, 4.5], "lines": ["13"]}]    # by the second track
+        bound, twin, unused = C.bind(platforms, stops, beside)
+        self.assertEqual([(s["platform"], s.get("shares", 0), s.get("across", 0)) for s in bound], [(0, 0, 0), (0, 1, 0), (None, 0, 0)])
+        # (X stands by the second track: the first track's platform is not its own track's)
+        out = C.joined(platforms, bound, twin, unused)
+        self.assertEqual([(p.get("id"), p["fb"]) for p in out], [("G", 0), ("H", 1), ("X", 1)])
+        # a stop on the far side of its own track from the only platform there
+        island = C.world(C.osm_platforms([way([(100, 1.5), (190, 1.5)], 2)], plain, T.lines), beside)   # right of track 1
+        far = [{"id": "D", "name": "Loop", "code": "D", "q": [150.0, 6.0], "lines": ["13"]}]             # left of track 1
+        bound, _, unused = C.bind(island, far, beside)
+        self.assertEqual((island[0]["edge"], bound[0]["platform"], bound[0].get("across"), bound[0].get("shares"), unused), (1, 0, 1, None, []))
+        self.assertEqual(C.joined(island, bound)[0]["id"], "D")   # (the platform's only stop: its own)
+
+    def test_how_osms_name_stands_to_the_timetables(self):
+        self.assertIsNone(C.name_kind("", "Muzeum"))
+        self.assertIsNone(C.name_kind("Muzeum", "Muzeum"))
+        for osm, feed in (("Ke stírce", "Ke Stírce"), ("Okroulická", "Okrouhlická"), ("Museum", "Muzeum"),
+                          ("Vitězné náměstí", "Vítězné náměstí"), ("Divadlo Pod Palmovkou", "Divadlo pod Palmovkou")):
+            self.assertEqual(C.name_kind(osm, feed), "spelling", osm)
+        self.assertEqual(C.name_kind("Palackého náměstí (nábřeží)", "Palackého náměstí"), "suffix")
+        self.assertEqual(C.name_kind("Anděl", "Na Knížecí"), "other")
+        self.assertEqual(C.name_kind("Flora", "Florenc"), "other")   # (two letters apart: another name)
 
     def test_a_lines_platforms_against_the_citys(self):
         city = [{"p": [[0, 0], [9, 0]], "area": 0, "w": 0, "shelter": 0, "name": "A", "id": "1", "code": "A", "fb": 0},
@@ -82,6 +122,23 @@ class Platforms(unittest.TestCase):
             (ln, total, same, differ, missing), = C.lines_check(city, root)
         self.assertEqual((ln, total, same, missing), ("9", 3, 1, ["C"]))
         self.assertEqual(differ, [("B", "B", {"id": (None, "2"), "unused": (1, None)})])
+
+    def test_the_two_files_read_back_as_a_lines_records(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            world = [{"p": [[0, 0], [9, 0]], "area": 0, "w": 0, "shelter": 1, "name": "Osm", "way": 5, "edge": 0, "side": -1, "known": 1}]
+            stops = [{"id": "1", "name": "Feed", "code": "A", "q": [8, 1], "lines": ["9"], "platform": 0}]
+            for name, doc in (("city.platforms.json", {"format": C.FORMAT, "graph": "g1", "platforms": world}),
+                              ("city.stops.json", {"format": 1, "graph": "g1", "stops": stops, "twin": [], "unused": []})):
+                with open(os.path.join(root, "data", name), "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+            built, out = C.load_joined(root)
+            self.assertEqual((built, out), ("g1", [{"p": [[0, 0], [9, 0]], "area": 0, "w": 0, "shelter": 1, "name": "Feed",
+                                                     "code": "A", "stop": [8, 1], "lines": ["9"], "id": "1", "fb": 0}]))
+            with open(os.path.join(root, "data", "city.stops.json"), "w", encoding="utf-8") as f:
+                json.dump({"format": 1, "graph": "g2", "stops": stops, "twin": [], "unused": []}, f)
+            with self.assertRaises(SystemExit):
+                C.load_joined(root)   # (the stops of another graph's build)
 
 
 if __name__ == "__main__":

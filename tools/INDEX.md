@@ -22,7 +22,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478).
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wall rosettes as the
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
-- `city_platforms.py` (-P -E): The city's tram platforms (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2-§3):… · DEVELOPING.md › The city's steps
+- `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · DEVELOPING.md › The city's steps
+- `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service.md, d… · DEVELOPING.md › The city's steps
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).
@@ -72,7 +73,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometry (#106). · DEVELOPING.md › Heavy jobs
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867).
-- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › The city's steps
+- `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests
@@ -141,6 +142,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_heights.py` (-P -E): Height priority for #20: numeric DI, matched archive, surveyed deck + truth fact (#106).
 - `track_loops.py` (-P -E): Turning loops on DI's track network, found by rule, for the loop speed (D 1/2 § 25.4 e; data/truth.json operation
 - `track_moves.py` (-I): What a track rebuild moved (#20): route-keyed layers of two builds of a line, compared by position.
+- `track_paths.py` (-P -E): The track round an edge of the city's graph as a path in the direction trams run (#715; · DEVELOPING.md › The city's steps
 - `track_profile.py` (-P -E): Vertical track profile: the smallest change to the selected rail heights that keeps every chang… · DEVELOPING.md › The step cache
 - `track_sources.py` (-P -E): Where a line's track did not come from DI (#20, #237). · DEVELOPING.md › Review mode
 - `track_span_evidence.py` (-P -E): Explicitly reviewed structure profiles; no proposal is applied automatically (#106). · DEVELOPING.md › Review mode
@@ -153,7 +155,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
-- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they p… · DEVELOPING.md › The city's steps
+- `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.

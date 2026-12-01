@@ -73,13 +73,21 @@ sidewalk. The nearest OSM platform is often the other direction's or another sto
 for the stop's type and for the platform: its two ends as pins on the map, or a default length for one to four T3
 cars.
 
+**A platform may hold more than one stop** (the maintainer, #962, 2026-12-01), so a stop left over by "one stop
+a platform" takes the platform of its own track that it stands along:
+- a terminus's arrival and departure stops stand along one platform (Královka H and G on the inner loop track; line
+  23's build had paired H with OSM's platform between the other two tracks, 11.5 m from its track);
+- a loop's final platform is common to both its tracks, and the farther track lets its passengers off onto the
+  track's surface beside it (Olšanské hřbitovy D): that stop stands across its track from the platform.
+The other direction's platform is never taken so: its track is not the stop's.
+
 Terminus loop tracks (`loopTracks`: which line rests where) are operation and stay with the service.
 
 ## What is flagged, and how many now
 
 | flag | now (the pinned feed, `tools/city_platforms.py`) |
 |---|---|
-| a tram stop of the feed with no OSM platform | 16: Hercovka B; Hládkov C; Lazarská C, D; Lihovar C, D; Líbeznická A, B; Nádraží Braník D; Náměstí Bratří Synků D; Orionka A; Pražské Jezulátko A; Staroměstská G, H; Vysočanská A; Ústřední dílny DP G |
+| a tram stop of the feed with no OSM platform | 14 (16 beside the routes, #958): Hercovka B; Hládkov C; Lazarská C, D; Lihovar C, D; Líbeznická A, B; Náměstí Bratří Synků D; Orionka A; Pražské Jezulátko A; Staroměstská G, H; Vysočanská A. Nádraží Braník D has its platform by its own track; Ústřední dílny DP G shares B's |
 | OSM's platform name is not the feed's | 11 platforms of 7 names: Ke stírce / Ke Stírce, Okroulická / Okrouhlická, U kříže / U Kříže, Vitězné náměstí / Vítězné náměstí, Divadlo Pod Palmovkou / Divadlo pod Palmovkou, Museum / Muzeum, Palackého náměstí (nábřeží) / Palackého náměstí; 390 OSM platforms with a stop carry no name |
 | a stop point moved by a source refresh | counted from the first city-wide build of the signs |
 
