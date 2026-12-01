@@ -173,6 +173,37 @@ anti-slip; no regeneration. The ČKD manual in Russian "with thyristor control" 
 a TV1 one, is the T6B5's UB26P (its file `T3MSU_EO_UB26P_-_1986`; below, T6A5), so no TV1 manual is known [S file
 name]. Missing: the pedal-to-set-point map, the step count, the per-bogie limits, the ED fade-out speed [?].
 
+**Where a TV1 schematic is (#963).** None is online: patents, Czech and foreign journals, theses and the forums were
+searched on 2026-12-01 [?]. Three 1980 articles by its designers list schematics, in print only (not in the NDK, MZK
+or the Czech Digital Library; the NTK probably holds them [E]) [S, the Czech article bibliography]:
+- J. Ryant, A. First, "Regulační a silové obvody tyristorového pulsního měniče pro modernizaci tramvají typu T3",
+  *Elektrotechnický obzor* 69 (1980) no. 4, pp. 215–219, 5 schematics;
+- A. First, "Modernizace tyristorové výzbroje TV1 a její návrh na tramvajové vozy", *EO* 69 (1980) no. 7, pp. 406–411,
+  7 schematics, 4 graphs, 2 tables;
+- J. Ryant, "Regulační obvody tyristorového pulsního měniče pro modernizaci tramvají typu T3", *Elektrotechnik* 35
+  (1980) no. 2, pp. 50–53, 8 schematics.
+
+The circuit principle of the TV1's time is in ČKD's patents, held as the pages DEPATISnet serves (none names the TV1, so
+the match is [D]):
+- `raw/reference/patents/DE2115998C3/` (A. First, CS application 1970): driving and resistance braking with one chopper
+  and two contactors; the motor a series motor in drive and self-excited in braking; the current held between a
+  maximum and a minimum by switching the chopper, braking to almost standstill whatever the line voltage;
+- `raw/reference/patents/GB1361301A/` (J. Jarolím, 1971): a main and a commutating thyristor with the commutating
+  capacitor; a potentiometer sets the current; a hysteresis unit fires the main thyristor until the current reaches
+  the set-point; a comparator caps the current at what the capacitor's charge can still commutate; transistor-level
+  regulator drawings;
+- `raw/reference/patents/DE2506649A1/` (P. Holub, 1974): the control set of interleaved two-phase choppers; its Fig. 5
+  gives the switching frequency against the control voltage as a parabola, highest mid-range.
+
+For the sound [D]: under hysteresis control the chopping frequency is about f ≈ D(1−D)·U / (L·ΔI) (D the duty), so it
+rises from tens of hertz at the start to a ceiling near mid-duty and falls towards full conduction, as Krupička's
+25–400 Hz and Holub's Fig. 5 say. A magnetic-pickup recording of T3M 8080 (YouTube, "tratoi", 2026,
+https://www.youtube.com/watch?v=Yr-_eJywHCs) is described by its uploader as current hysteresis control with the
+frequency clamped near 435 Hz and the current read every 0.333 ms [S]. Liberec's 2012 release on 8106 recalls the 1993
+tests' 20 % energy saving and the car's "singing" tones when starting and braking
+(`raw/reference/other/kraj-lbc-2012-t3m-8106.pdf`) [S]. About ten T3M2-DVC still ran in October 2026, two pairs
+regularly [S, a video description]: their sound can still be recorded, not for long [D].
+
 **KT8D5: the maker's manual is held.** `raw/reference/ckd-kt8d5/` holds ČKD's UA22P documentation: 33 chapters in
 `casti/` (61 files, chapter 24's regulator GC23P in 29 parts) and 10 diagrams in `schemata/`, ČKD's typescript scanned
 in March 2008 [S file metadata]. None has a text layer, so they are read as images [D]. The parts that carry the driving
@@ -414,6 +445,17 @@ Not in the NDK by title: Vandas 1969 (*Učebnice řidiče tramvaje a trolejbusu*
   accelerator, the TE 022, the GA drawing, the power circuit (`Tatra_T3SU_E40.jpg`).
 - villamosok.hu (the T5C5, Miskolc's KT8D5, Szeged's T6A2 with TV 14D, a TV Progress relative); BKV's other notes at
   https://villamosoktatas.hu/jvt/elmelet/tipus/; Cegelec's 2006 reference list (Wayback, 27 pp.); Kocourek 2015.
+- ČKD's Czech author certificates of 1975–86 by the same chopper team (e.g. CS179174B1, CS192847B1, CS198506B1,
+  CS256788B1): full texts only at ÚPV (isdv.upv.gov.cz), behind a reCAPTCHA per PDF; a person can open them [S].
+- O. Caletka's ("Oskar") material (#963). Held: the T3SU and KT8D5 sets, his talk slides and audio (`theses/
+  technika_tramvaji_darkblue.pdf`, `other/caletka-2007-tramvajove-vozy-ng.pdf`, `audio/avc-2007-*.mp3`), DPP's 15T
+  handbook of 2011 (`dpp/oskar-15t-2011.pdf`), a door-interlock fault recording and a T6A5 chopper tone imitation
+  (`audio/oskar-*`). His sets are also in the Wayback Machine under the host's old name shell.sh.cvut.cz (parts
+  2011–2024), and a third name, logout.sh.cvut.cz, serves the same tree [S]. Lost: `brzdenit3rp.mp3` (a T3R.P braking
+  without regeneration, Tram-fórum p74058, 2007) and the rest of his `zvuk-ukazky/` [?]. His talk 2 slides tell the
+  types apart by sound: the T3M's buzz, the analogue and the digital T3R.P's different whistle [S]. Tram-fórum p87675
+  (2008): a bound volume of the KT8D5's electrical equipment, about 10 cm thick, in the library of ČVUT's Faculty of
+  Transportation, for reading there [S].
 
 ### 9.6 The community
 
@@ -440,15 +482,18 @@ one public request on both forums, with an offer to scan on site, may find more 
 ## 11. What the maintainer can request
 
 1. **eltroll2.ru's T3SU page images** (§9.5), the brake table's only source; its four most useful scans are held.
-2. **Rides** with the accelerometer and a sound recorder: K2 7000 (or Bratislava's 317), a T3R.P, a T3R.PLF, a T3M, a
-   KT8D5R.N2P, the Škoda cars: they fix what no document gives.
-3. **One NDK registration** (§9.2): Jansa 1987, Linert/Fojtík/Mahel 2005, Mara 2001, *Železniční modelář* 1986 and 1988.
-4. **DPP** (training, archive): the T3R.P's position-to-current table, for the analogue (RDC) and the digital cars
+2. **Rides** with the accelerometer and a sound recorder: K2 7000 (or Bratislava's 317), a T3R.P (analogue and
+   digital), a T3R.PLF, a T3M while some still run, a KT8D5R.N2P, the Škoda cars: they fix what no document gives.
+3. **The TV1 articles** (§4): copies of *Elektrotechnický obzor* 1980 nos. 4 and 7 and *Elektrotechnik* 1980 no. 2,
+   about 17 pages, from the NTK: the only route found to a TV1 schematic.
+4. **One NDK registration** (§9.2): Jansa 1987 (and 1983 pp. 54–56, which name the TV1), Linert/Fojtík/Mahel 2005,
+   Mara 2001, *Železniční modelář* 1986 and 1988.
+5. **DPP** (training, archive): the T3R.P's position-to-current table, for the analogue (RDC) and the digital cars
    apart, the analogue cars' schematics, the T3M's set-points, K2 7000's UA 12 papers.
-5. **One public post** on k-report and Tram-fórum asking for driver handbooks (T3/TV1, KT8D5, T6A5) and K2 schematics.
-6. **BAHOZA**: the settings of the K2's electronic limiting relay.
-7. **SOA Praha**: one visit to NAD 2236 (open); a request to process NAD 1458's operating instructions.
-8. **Köhler's KT4 book**, when the KT4 comes up.
+6. **One public post** on k-report and Tram-fórum asking for driver handbooks (T3/TV1, KT8D5, T6A5) and K2 schematics.
+7. **BAHOZA**: the settings of the K2's electronic limiting relay.
+8. **SOA Praha**: one visit to NAD 2236 (open); a request to process NAD 1458's operating instructions.
+9. **Köhler's KT4 book**, when the KT4 comes up.
 
 ## 12. Build order
 
