@@ -7,7 +7,8 @@ docs/decisions/2026-12-01-world-and-service.md, decision 4), and the point each 
 **The world's points** (`world`): a stop point is a stop sign beside a track, on the doors' side of the way trams run
 there:
 - the maintainer's placed signs (data/truth.json `stopSigns`: their points; the stop names they were asked by are
-  not read), within TRUTH_SIDE m of a track;
+  not read), within TRUTH_SIDE m of a track, a platform's reach; on a track with no way of its own, on either side of
+  it (Libuš: one track, a platform on either side, #967);
 - the survey's signs (raw/dtmpoints/city.signs.json, tools/city_signs.py), within SIDE m of a track. Signs whose
   track points lie within SAME m are one point: a placed sign is the newer word on the survey's pole, and the survey's
   two layers hold most signs twice;
@@ -20,9 +21,11 @@ metres from the track's centre (negative: right of travel); a sign placed at a p
 own and takes the survey's beside it. And for a platform served in both directions (a
 place of data/truth.json `platformsBothWays`, tools/city_platforms.py) a second point for the other direction at its
 rear end (`back`: 1; the maintainer, #965, 2026-12-01).
-A platform lists the points along it (`points`), a terminus's arrival and departure signs both.
+A platform lists the points along it (`points`), a terminus's arrival and departure signs both, a sign's pole only on
+its doors' side.
 
-**A stop's point** (`bind`): of its platform's points (the placed ones first) the nearest along the track to its
+**A stop's point** (`bind`): a sign the maintainer placed for the stop in the city's review (`id`) is its point (#967).
+Else of its platform's points (the placed ones first) the nearest along the track to its
 reference: OSM's stop position of the stop's name on that track within NAMED m of the timetable's point, else, or
 where no point stands within ASK m of that, the timetable's point. Without a platform, of the signs on its own track
 within ALONG m. `far` records the metres when the survey's sign lies over ASK m from the reference: asked in review,
@@ -35,7 +38,10 @@ import shapely
 
 import platform_match as pm
 
-SIDE, TRUTH_SIDE = 6.0, 8.0   # m from a track: the survey's sign, the maintainer's placed one (tools/build_line.py)
+SIDE = 6.0                    # m from a track: the survey's sign (tools/build_line.py)
+# m: the maintainer's placed sign stands on its platform, and a platform lies within pm.SIDE of its track (a line's
+# build takes 8 m, tools/build_line.py, which left out Výtoň C's at 8.15 m, #967)
+TRUTH_SIDE = pm.SIDE
 SAME = 2.0                    # m: a survey sign this near a placed one is the same sign (tools/stop_signs_review.py MATCH)
 BACK = 5.0                    # m before a platform's rear end that its sign may stand
 END = 0.5                     # m inside a platform's front end: the rule's point
@@ -52,12 +58,15 @@ def lateral(rt, s, x, y):
     return hx * (y - qy) - hy * (x - qx)
 
 
-def on_track(T, x, y, reach):
+def on_track(T, x, y, reach, either=False):
     """(edge, s on its path, d, whether the place is a pole beside the track) of the track a sign at (x, y) belongs
     to, within `reach`; None with none. A point within ON_TRACK of a track's centre line is that track's stop point
     itself (OSM's stop position, a sign confirmed at such a pin: no pole there); else the track whose doors' side it
-    stands on, the nearest by the edge itself."""
-    centre = right = None
+    stands on, the nearest by the edge itself. `either` (the maintainer's placed signs): where no track has it on its
+    doors' side, also a track with no way of its own (T.run 0), the sign on its left: one track run both ways with a
+    platform on either side serves each from its own (Libuš C, #965, #967; `along` gives a platform the poles on its
+    side)."""
+    centre = right = left = None
     for e in T.near([(x, y)], reach):
         rt, _ = T.path(e)
         s, d = rt.nearest(x, y)
@@ -67,9 +76,12 @@ def on_track(T, x, y, reach):
         if d <= ON_TRACK:
             if centre is None or (own, e) < centre[:2]:
                 centre = (own, e, s, d, False)
-        elif lateral(rt, s, x, y) < 0 and (right is None or (own, e) < right[:2]):
-            right = (own, e, s, d, True)
-    hit = centre or right
+        elif lateral(rt, s, x, y) < 0:
+            if right is None or (own, e) < right[:2]:
+                right = (own, e, s, d, True)
+        elif either and not T.run[e] and (left is None or (own, e) < left[:2]):
+            left = (own, e, s, d, True)
+    hit = centre or right or left
     return hit and hit[1:]
 
 
@@ -81,7 +93,7 @@ def signs(T, truth, dtm):
     out = []
     for src, reach, places in (("truth", TRUTH_SIDE, truth), ("dtm", SIDE, dtm)):
         for x, y in places:
-            hit = on_track(T, x, y, reach)
+            hit = on_track(T, x, y, reach, either=src == "truth")
             if not hit:
                 continue
             e, s, d, pole = hit
@@ -96,11 +108,13 @@ def signs(T, truth, dtm):
 
 
 def along(rt, pts, own=OWN):
-    """[(s, index)] of the points whose track point lies on the path `rt` (within `own` of its centre line)."""
+    """[(s, index)] of the points whose track point lies on the path `rt` (within `own` of its centre line), a sign's
+    pole only on the path's doors' side: on one track run both ways the two directions' platforms and signs stand on
+    either side of it (Libuš: D's sign at its platform's front is the rear end of C's, across the track, #967)."""
     out = []
     for k, p in enumerate(pts):
         s, d = rt.nearest(*p["on"])
-        if s is not None and d <= own:
+        if s is not None and d <= own and not (p.get("at") and lateral(rt, s, *p["at"]) > 0):
             out.append((s, k))
     return out
 
@@ -156,23 +170,41 @@ def nearest_in(rt, x, y, lo, hi, step=1.0):
     return best
 
 
-def bind(T, platforms, bound, pts, beside, named):
-    """Each stop's point, in place: `point` (the index, or None), `ref` ("osm" | "gtfs"), `far` (metres, when over
-    ASK). `bound`: tools/city_platforms.py's stops with their platforms; `named`: {stop name: [OSM stop position (x, y)]}.
-    A stop with a platform takes the nearest of the platform's points within PLATFORM (`far` says how far); one
-    without takes a sign of its own track within ALONG of its reference."""
+def placed_point(pts, xy, near=SAME + ON_TRACK):
+    """The index of the point the maintainer's sign at `xy` made (its pole there, or its track point within ON_TRACK
+    of it; or the placed sign it was one with, within SAME), or None."""
+    best = min(((min(math.dist(p.get("at") or p["on"], xy), math.dist(p["on"], xy)), k)
+                for k, p in enumerate(pts) if p["src"] == "truth"), default=None)
+    return best[1] if best and best[0] <= near else None
+
+
+def bind(T, platforms, bound, pts, beside, named, placed_for=None):
+    """Each stop's point, in place: `point` (the index, or None), `ref` ("osm" | "gtfs", or "placed"), `far` (metres,
+    when over ASK). `bound`: tools/city_platforms.py's stops with their platforms; `named`: {stop name: [OSM stop
+    position (x, y)]}; `placed_for`: {stop ID: (x, y)} of the signs the maintainer placed for a stop (data/truth.json
+    stopSigns `id`, the city's review, #967).
+    A sign placed for the stop is its point, within PLATFORM of it: the maintainer's word where the platform's window
+    ends short (Lazarská A's 9.8 m behind the piece of its platform OSM drew) or lies on another track (Olšanské
+    hřbitovy D's, on its own track across the platform's). Else a stop with a platform takes the nearest of the
+    platform's points within PLATFORM (`far` says how far); one without takes a sign of its own track within ALONG of its
+    reference."""
     free = shapely.STRtree(shapely.points([p["on"] for p in pts])) if pts else None
     several = {}
     for st in bound:
         if st["platform"] is not None:
             several[st["platform"]] = several.get(st["platform"], 0) + 1
     for st in bound:
+        mine = (placed_for or {}).get(st["id"])
+        k = placed_point(pts, mine) if mine else None
+        if k is not None and math.dist(pts[k]["on"], st["q"]) <= PLATFORM:
+            st["point"], st["ref"] = k, "placed"
+            continue
         pl = platforms[st["platform"]] if st["platform"] is not None else None
         on = pm.nearest_path([q[:2] for q in pl["p"]], beside) if pl is not None else None
         if on:
             rt, (_, s0, s1, _) = on
-            lo, hi = s0 - BACK - ALONG, s1 + pm.AHEAD + ALONG
             cand = [k for k in pl.get("points", ()) if not pts[k].get("back")]
+            lo, hi = s0 - BACK - ALONG, s1 + pm.AHEAD + ALONG
             reach = PLATFORM
         else:
             near = T.near([st["q"]], 10.0)

@@ -52,6 +52,8 @@ const ORTHO_CREDIT = 'Ortofoto: IPR Praha (CC BY 4.0)';
 const TRACK_COLORS = { di: '#ff8c1a', osm: '#e040fb', dtmp: '#ffe14a', ortho: '#7cff6b' };
 const options = (f) => f.options || (f.kind === 'trackheight' ? OPTIONS.trackheight : f.src === 'kerbs' || f.kind.startsWith('kerb') ? OPTIONS.kerb : f.src === 'seams' ? OPTIONS.seam : OPTIONS.file);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// how many points an answer places on the map: one (#258), two (a platform's ends, #967), or none
+const placesOf = (f, o) => (o && f?.placeOptions?.[o]) || (o && o === f?.placeOption ? 1 : 0);
 
 // the kerb review list in the survey's provenance: wherever the stamp put it
 export function findKerbs(o) {
@@ -331,9 +333,10 @@ body.review #gl { touch-action: none }
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.go) this.select(Math.max(0, Math.min(this.list.length - 1, this.cur + +b.dataset.go)));
-      const opt = b.dataset.v ? options(this.list[this.cur])[+b.dataset.v] : null;
-      if (b.dataset.place || (opt && opt === this.list[this.cur]?.placeOption)) {
-        this.placing = this.list[this.cur]; b.classList.add('on'); b.textContent = 'Now click the map where it is';
+      const opt = b.dataset.v ? options(this.list[this.cur])[+b.dataset.v] : null, n = b.dataset.place ? 1 : placesOf(this.list[this.cur], opt);
+      if (n) {
+        this.placing = { f: this.list[this.cur], v: b.dataset.place ? null : opt, n, pts: [], b }; b.classList.add('on');
+        b.textContent = n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
         return;
       }
       if (b.dataset.copy) navigator.clipboard?.writeText(location.href).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Copy failed'; });
@@ -376,7 +379,7 @@ body.review #gl { touch-action: none }
       const w = this.where(f.x, f.y);
       const r = this._answer(f);
       const lines = f.kind === 'trackheight' ? ` · lines ${[...new Set(f.spans.map((s) => s.line))].sort((a, b) => a - b).join(', ')}` : '';
-      return `<div class="rvItem${r?.v ? ' done' : ''}" data-i="${i}"><span class="sw" style="background:${SRC_COLORS[f.src]}"></span><b>${f.kind}</b>${lines} · ${f.mag.toFixed(0)}${r?.v ? ` · <span class="vd">✓ ${esc(r.v)}</span>` : ''}<br>
+      return `<div class="rvItem${r?.v ? ' done' : ''}" data-i="${i}"><span class="sw" style="background:${SRC_COLORS[f.src]}"></span><b>${esc(f.kind)}</b>${f.title ? ` · ${esc(f.title)}` : ''}${lines} · ${f.mag.toFixed(0)}${r?.v ? ` · <span class="vd">✓ ${esc(r.v)}</span>` : ''}<br>
 <span class="dim">${w.street || w.stop || ''}${w.s !== null ? ` · s ${w.s} m` : ''}</span></div>`;
     }).join('') + (this.list.length > 400 ? `<div class="rvItem dim">… ${this.list.length - 400} more (narrow the filter)</div>` : '');
     this.cur = -1;
@@ -423,10 +426,10 @@ body.review #gl { touch-action: none }
     const w = this.where(f.x, f.y), L = this.links(f.x, f.y);
     const place = [w.street, w.stop && `${w.stop} ${w.ds >= 0 ? '+' : '−'}${Math.abs(w.ds)} m`].filter(Boolean).join(' · ');
     this.$('rvCard').innerHTML = `
-<div><span class="kind">${f.kind}</span> <span class="dim">(${f.src}, ${this.cur + 1} / ${this.list.length})</span></div>
-<div>${f.info}</div>
+<div><span class="kind">${esc(f.kind)}</span> <span class="dim">(${f.src}, ${this.cur + 1} / ${this.list.length})</span></div>
+<div>${esc(f.info)}</div>
 ${f.marks ? `<div class="dim">${f.marks.map((m) => `<span style="color:${esc(m.color || '#fff')}">●</span> ${esc(m.label || '')}`).join(' · ')}</div>` : ''}
-${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
+${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>
 <div class="dim">${place || '—'}<br>s ${w.s ?? '?'} m, ${w.d ?? '?'} m from the track · x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
 <div class="rvRow" style="padding:6px 0 0">${['Mapillary', 'Panoramax', 'Mapy.com', 'Street View'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k}</a>`).join('')}</div>
@@ -574,7 +577,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   _record(f, v, note, extra = null) {
     const w = this.where(f.x, f.y), old = this.verdicts.get(fid(f));
     if (this.todo) this.kept.add(fid(f));
-    const placed = extra || (v && old?.px !== undefined ? { px: old.px, py: old.py } : {});
+    const placed = extra || (v && old?.px !== undefined ? { px: old.px, py: old.py, ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}) } : {});
     this.verdicts.set(fid(f), { v, note, src: f.src, kind: f.kind, x: +f.x.toFixed(2), y: +f.y.toFixed(2), mag: +f.mag.toFixed(2),
       info: f.info, street: w.street, stop: w.stop, s: w.s, at: location.search.match(/at=([^&]*)/)?.[1], ...placed, ...(f.id ? { id: f.id } : {}),
       ...(f.kind === 'trackheight' ? { decision_id: f.id, span_ids: f.decision.span_ids, span_sha256: f.span_sha256 } : {}) });
@@ -631,19 +634,31 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // the selected finding: a ring on the ground and, for an area finding, the area's outline
   _placedText(f) {
     const r = this._answer(f);
-    return r?.px !== undefined ? `placed at x ${r.px}, y ${r.py} (${Math.hypot(r.px - f.x, r.py - f.y).toFixed(1)} m from the pin)` : '';
+    if (r?.px === undefined) return '';
+    return r.px2 !== undefined ? `placed at x ${r.px}, y ${r.py} and x ${r.px2}, y ${r.py2} (${Math.hypot(r.px2 - r.px, r.py2 - r.py).toFixed(1)} m apart)`
+      : `placed at x ${r.px}, y ${r.py} (${Math.hypot(r.px - f.x, r.py - f.y).toFixed(1)} m from the pin)`;
   }
 
-  // a click on the map while placing: the point on the ground under it, saved as the answer (#258)
+  // a click on the map while placing: the point on the ground under it, saved as the answer (#258); an answer of two
+  // points (a platform's two ends, #967) is saved at the second, as px, py and px2, py2
   _place(cx, cy) {
-    const f = this.placing, r = this.canvas.getBoundingClientRect();
-    this.placing = null;
+    const P = this.placing, f = P.f, r = this.canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     this.camera.updateMatrixWorld();
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
     const hit = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(f.z ?? 0)), hit)) { this._redraw(); return; }
-    this._record(f, f.placeOption || 'placed on the map', this.$('rvNote')?.value.trim() || '', { px: +hit.x.toFixed(2), py: +(-hit.z).toFixed(2) });
+    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(f.z ?? 0)), hit)) { this.placing = null; this._redraw(); return; }
+    P.pts.push([+hit.x.toFixed(2), +(-hit.z).toFixed(2)]);
+    if (P.pts.length < P.n) {
+      const t = this.$('rvPlaced');
+      P.b.textContent = 'Now click the other end';
+      if (t) t.textContent = `one end at x ${P.pts[0][0]}, y ${P.pts[0][1]}`;
+      return;
+    }
+    this.placing = null;
+    const [[px, py], second] = P.pts;
+    this._record(f, P.v || f.placeOption || 'placed on the map', this.$('rvNote')?.value.trim() || '',
+      { px, py, ...(second ? { px2: second[0], py2: second[1] } : {}) });
     this._redraw();
     this._highlight(f);
     this._render();
@@ -655,7 +670,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this.hl = new THREE.Group();
     // the finding's other points, and a point placed as its answer: a thin pin and a ring each
     const r0 = this._answer(f);
-    const marks = [...(f.marks || []), ...(r0?.px !== undefined ? [{ x: r0.px, y: r0.py, color: '#c070ff' }] : [])];
+    const marks = [...(f.marks || []), ...(r0?.px !== undefined ? [{ x: r0.px, y: r0.py, color: '#c070ff' }] : []),
+      ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: '#c070ff' }] : [])];
     for (const m of marks) {
       const z = this.ground.at(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6).translate(0, 2, 0), mat);
@@ -961,7 +977,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       if (e.target.closest?.('select, input, textarea')) return;
       const k = e.key.toLowerCase();
       const o = this.cur >= 0 && /^[1-9]$/.test(k) && options(this.list[this.cur])[+k - 1];
-      if (o && o === this.list[this.cur].placeOption) { this.$('rvCard').querySelector(`button[data-v="${+k - 1}"]`)?.click(); return; }
+      if (o && placesOf(this.list[this.cur], o)) { this.$('rvCard').querySelector(`button[data-v="${+k - 1}"]`)?.click(); return; }
       if (o) { this.verdict(o); return; }
       if (k === 'n') this.select(Math.min(this.list.length - 1, this.cur + 1));
       else if (k === 'b') this.select(Math.max(0, this.cur - 1));

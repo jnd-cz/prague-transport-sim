@@ -2,6 +2,8 @@
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
+  "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
+  "stopPlaces": "tools/city_platforms.py: a misplaced stop bound at its place, the known ones named by --flags; tools/city_stops_review.py: no card where it settles a stop, the maintainer's word on the card where not; --import writes it (#967)",
   "t3PhotoModel": "reference: user appearance requirements for src/t3photo.js (#437); not simulation or world-build inputs",
   "contactorSound": "reference: user listening observations for src/audio.js and src/tr37.js, #590",
   "stops": "tools/lint.js stopFacts scores the stop detector (src/game.js _vienna); tools/announcements.py reads directional roadway stops",
@@ -24,7 +26,7 @@
   "operation": "src/speedRules.js reads the speeds over switches and crossings, max-speed, small-radius-speed, restriction-past, trojska-descent, loop-speed, stop-pass-speed and curve-lateral-acceleration; src/speedSigns.js (signFacts) reads dangerous-gradients and the speed-switches with an OSM node's lat, lon; the rest is reference: #211 (stop speeds, the lists) and #221 (the T3SUCS traction) are to read it",
   "substations": "src/electric.js Feeding, through src/main.js and src/game.js (#351): the wire's feeds; tools/substations.py writes it",
   "features": "tools/features.py: a placed object's place, heading, drop or model over its source's, or an object the sources lack, keyed by the feature layer's id (#14)",
-  "stopSigns": "tools/build_line.py: each stop's sign, the point the tram front stops at (#258); tools/stop_signs_review.py --import writes it",
+  "stopSigns": "tools/build_line.py: a line's stop's sign by the stop and its next (or previous) one, the point the tram front stops at (#258); tools/stop_points.py: every sign by its place, the city's stop points (#715); tools/city_stops_review.py --import writes the city's, by place (#967)",
   "surveyGround": "tools/dtm.py (tools/zps_ground.py judge): an answered place decides whether the survey's ground-level area there keeps its heights or moves to IPR's lidar (#446); tools/survey_ground_answers.py writes it",
   "crossLevelReview": "tools/cross_level.py (level where answered so; an answered place gets no card)",
   "trackSurfaceReview": "tools/surface_review.py (an answered place gets no card); tools/track_styles.py's setts (#574) once it reads them",
@@ -3549,6 +3551,1244 @@
      772.17
     ],
     "pinFrom": "DTM"
+   },
+   {
+    "x": -344.88,
+    "y": -2053.17,
+    "how": "placed on the map",
+    "id": "U876Z2P",
+    "stop": "Albertov",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -345.22,
+     -2050.43
+    ],
+    "osm_node": 4716283375,
+    "pin": [
+     -338.74,
+     -2052.32
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -377.92,
+    "y": -1848.17,
+    "how": "the survey's sign",
+    "id": "U42Z1P",
+    "stop": "Botanická zahrada",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     -377.69,
+     -1842.2
+    ],
+    "osm_node": 4716283374,
+    "pin": [
+     -380.49,
+     -1848.66
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the survey's sign (red)"
+   },
+   {
+    "x": 3106.62,
+    "y": 4027.5,
+    "how": "placed on the map",
+    "id": "U718Z2P",
+    "stop": "Březiněveská",
+    "code": "B",
+    "class": "track",
+    "gtfs": [
+     3108.36,
+     4025.68
+    ],
+    "osm_node": 4096977777,
+    "pin": [
+     3104.43,
+     4025.71
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -8084.84,
+    "y": 1189.54,
+    "how": "placed on the map",
+    "id": "U61Z1P",
+    "stop": "Ciolkovského",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -8085.11,
+     1189.2
+    ],
+    "osm_node": 11282180224,
+    "pin": [
+     -8087.8,
+     1191.74
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -8120.57,
+    "y": 1181.11,
+    "how": "placed on the map",
+    "id": "U61Z2P",
+    "stop": "Ciolkovského",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -8120.23,
+     1180.83
+    ],
+    "osm_node": 11282180223,
+    "pin": [
+     -8117.42,
+     1179.05
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 6608.07,
+    "y": -2152.87,
+    "how": "placed on the map",
+    "id": "U1071Z8P",
+    "stop": "Depo Hostivař",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     6608.09,
+     -2153.23
+    ],
+    "osm_node": 9891762549,
+    "pin": [
+     6608.17,
+     -2151.0
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 6610.9,
+    "y": -2146.5,
+    "how": "placed on the map",
+    "id": "U1071Z9P",
+    "stop": "Depo Hostivař",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     6610.93,
+     -2147.22
+    ],
+    "osm_node": 9891762548,
+    "pin": [
+     6611.35,
+     -2144.76
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 6613.84,
+    "y": -2140.2,
+    "how": "placed on the map",
+    "id": "U1071Z10P",
+    "stop": "Depo Hostivař",
+    "code": "C",
+    "class": "osm",
+    "gtfs": [
+     6613.9,
+     -2140.78
+    ],
+    "osm_node": 9891762547,
+    "pin": [
+     6613.92,
+     -2138.23
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 6588.88,
+    "y": -1989.27,
+    "how": "placed on the map",
+    "id": "U1071Z11P",
+    "stop": "Depo Hostivař",
+    "code": "I",
+    "class": "osm",
+    "gtfs": [
+     6588.79,
+     -1990.09
+    ],
+    "osm_node": 3406725840,
+    "pin": [
+     6589.9,
+     -1992.41
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -6846.47,
+    "y": 1534.22,
+    "how": "placed on the map",
+    "id": "U85Z1P",
+    "stop": "Divoká Šárka",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -6846.37,
+     1534.04
+    ],
+    "osm_node": 11282180219,
+    "pin": [
+     -6843.79,
+     1536.73
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -6909.15,
+    "y": 1556.45,
+    "how": "placed on the map",
+    "id": "U85Z2P",
+    "stop": "Divoká Šárka",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -6907.58,
+     1556.25
+    ],
+    "osm_node": 11282180218,
+    "pin": [
+     -6910.2,
+     1553.58
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 505.9,
+    "y": 406.81,
+    "how": "the survey's sign",
+    "id": "U87Z1P",
+    "stop": "Dlouhá třída",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     505.76,
+     413.18
+    ],
+    "osm_node": 4693347239,
+    "pin": [
+     508.4,
+     406.85
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the survey's sign (red)"
+   },
+   {
+    "x": -8434.83,
+    "y": 1387.46,
+    "how": "placed on the map",
+    "id": "U554Z1P",
+    "stop": "Dědina",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -8434.79,
+     1387.44
+    ],
+    "osm_node": 11282180233,
+    "pin": [
+     -8434.48,
+     1392.72
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -8473.75,
+    "y": 1460.76,
+    "how": "placed on the map",
+    "id": "U554Z2P",
+    "stop": "Dědina",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -8473.94,
+     1460.16
+    ],
+    "osm_node": 11282180232,
+    "pin": [
+     -8474.72,
+     1457.31
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2268.71,
+    "y": 1522.48,
+    "how": "placed on the map",
+    "id": "U81Z1P",
+    "stop": "Dělnická",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     2266.14,
+     1516.97
+    ],
+    "osm_node": 293572389,
+    "pin": [
+     2275.05,
+     1522.36
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1796.9,
+    "y": 988.37,
+    "how": "placed on the map",
+    "id": "U595Z1P",
+    "stop": "Holešovická tržnice",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     1794.76,
+     984.64
+    ],
+    "osm_node": 293572387,
+    "pin": [
+     1780.1,
+     985.02
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1845.97,
+    "y": 965.94,
+    "how": "placed on the map",
+    "id": "U595Z2P",
+    "stop": "Holešovická tržnice",
+    "code": "B",
+    "class": "far",
+    "gtfs": [
+     1845.73,
+     966.09
+    ],
+    "osm_node": 4680424686,
+    "pin": [
+     1792.5,
+     979.03
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -5443.44,
+    "y": -6055.8,
+    "how": "placed on the map",
+    "id": "U2702Z2P",
+    "stop": "Holyně",
+    "code": "B",
+    "class": "far",
+    "gtfs": [
+     -5446.03,
+     -6057.06
+    ],
+    "osm_node": 9641421787,
+    "pin": [
+     -5417.75,
+     -6033.26
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2982.29,
+    "y": 3553.47,
+    "how": "placed on the map",
+    "id": "U249Z1P",
+    "stop": "Ke Stírce",
+    "code": "A",
+    "class": "track",
+    "gtfs": [
+     2982.34,
+     3553.5
+    ],
+    "osm_node": 4096977750,
+    "pin": [
+     2987.75,
+     3550.27
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3860.48,
+    "y": 298.05,
+    "how": "placed on the map",
+    "id": "U1074Z2P",
+    "stop": "Krejcárek",
+    "code": "B",
+    "class": "track",
+    "gtfs": [
+     3862.02,
+     299.57
+    ],
+    "osm_node": 31624631,
+    "pin": [
+     3861.89,
+     296.38
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -200.14,
+    "y": -890.23,
+    "how": "placed on the map",
+    "id": "U997Z1P",
+    "stop": "Lazarská",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     -222.74,
+     -882.3
+    ],
+    "osm_node": 4704961989,
+    "pin": [
+     -232.04,
+     -885.15
+    ],
+    "pinFrom": "rule",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1252.03,
+    "y": -9007.99,
+    "how": "placed on the map",
+    "id": "U533Z3P",
+    "stop": "Libuš",
+    "code": "C",
+    "class": "far",
+    "gtfs": [
+     1251.91,
+     -9007.61
+    ],
+    "osm_node": 10873968000,
+    "pin": [
+     1253.23,
+     -8974.13
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 7179.53,
+    "y": -2115.41,
+    "how": "placed on the map",
+    "id": "U358Z1P",
+    "stop": "Malešická továrna",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     7178.52,
+     -2116.24
+    ],
+    "osm_node": 3406725837,
+    "pin": [
+     7147.71,
+     -2110.93
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 810.97,
+    "y": -10.42,
+    "how": "placed on the map",
+    "id": "U480Z4P",
+    "stop": "Masarykovo nádraží",
+    "code": "D",
+    "class": "track",
+    "gtfs": [
+     811.48,
+     -10.44
+    ],
+    "osm_node": 4704922255,
+    "pin": [
+     808.82,
+     -10.19
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 618.04,
+    "y": -1076.11,
+    "how": "the platform's front end",
+    "id": "U400Z1P",
+    "stop": "Muzeum",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     659.96,
+     -1048.73
+    ],
+    "pin": [
+     617.91,
+     -1076.18
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the platform's front end (white)"
+   },
+   {
+    "x": 7565.84,
+    "y": -2276.03,
+    "how": "placed on the map",
+    "id": "U404Z1P",
+    "stop": "Na Homoli",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     7563.69,
+     -2275.32
+    ],
+    "osm_node": 3706146215,
+    "pin": [
+     7538.12,
+     -2259.59
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -1337.31,
+    "y": -1932.78,
+    "how": "placed on the map",
+    "id": "U1040Z5P",
+    "stop": "Na Knížecí",
+    "code": "J",
+    "class": "osm",
+    "gtfs": [
+     -1337.22,
+     -1932.23
+    ],
+    "osm_node": 414186549,
+    "pin": [
+     -1342.94,
+     -1937.94
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1488.96,
+    "y": 2337.05,
+    "how": "placed on the map",
+    "id": "U115Z2P",
+    "stop": "Nádraží Holešovice",
+    "code": "H",
+    "class": "track",
+    "gtfs": [
+     1489.17,
+     2331.92
+    ],
+    "osm_node": 4097081443,
+    "pin": [
+     1486.21,
+     2336.38
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -5064.79,
+    "y": 1666.03,
+    "how": "placed on the map",
+    "id": "U462Z1P",
+    "stop": "Nádraží Veleslavín",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     -5065.37,
+     1664.62
+    ],
+    "osm_node": 4685565554,
+    "pin": [
+     -5033.22,
+     1672.5
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3322.36,
+    "y": -822.24,
+    "how": "placed on the map",
+    "id": "U469Z3P",
+    "stop": "Nákladové nádraží Žižkov",
+    "code": "C",
+    "class": "far",
+    "gtfs": [
+     3314.94,
+     -818.6
+    ],
+    "osm_node": 4721019951,
+    "pin": [
+     3336.22,
+     -823.07
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1080.55,
+    "y": -2692.31,
+    "how": "placed on the map",
+    "id": "U482Z9P",
+    "stop": "Náměstí Bratří Synků",
+    "code": "F",
+    "class": "osm",
+    "gtfs": [
+     1081.01,
+     -2691.98
+    ],
+    "osm_node": 8805745455,
+    "pin": [
+     1077.06,
+     -2703.18
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3117.63,
+    "y": -1508.37,
+    "how": "placed on the map",
+    "id": "U515Z14P",
+    "stop": "Olšanské hřbitovy",
+    "code": "D",
+    "class": "osm",
+    "gtfs": [
+     3086.67,
+     -1497.36
+    ],
+    "osm_node": 1631808197,
+    "pin": [
+     3118.13,
+     -1502.46
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -635.4,
+    "y": -1497.92,
+    "how": "the survey's sign",
+    "id": "U237Z5P",
+    "stop": "Palackého náměstí",
+    "code": "L",
+    "class": "far",
+    "gtfs": [
+     -645.36,
+     -1498.63
+    ],
+    "osm_node": 246835730,
+    "pin": [
+     -635.36,
+     -1495.49
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the survey's sign (red)"
+   },
+   {
+    "x": 794.16,
+    "y": -4193.4,
+    "how": "placed on the map",
+    "id": "U385Z11P",
+    "stop": "Pankrác",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     794.15,
+     -4192.96
+    ],
+    "osm_node": 12478411866,
+    "pin": [
+     791.51,
+     -4192.44
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 799.46,
+    "y": -4226.97,
+    "how": "placed on the map",
+    "id": "U385Z12P",
+    "stop": "Pankrác",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     799.5,
+     -4227.15
+    ],
+    "osm_node": 8050080041,
+    "pin": [
+     800.27,
+     -4223.26
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2655.6,
+    "y": -3826.53,
+    "how": "placed on the map",
+    "id": "U550Z2P",
+    "stop": "Plynárna Michle",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     2651.45,
+     -3829.39
+    ],
+    "pin": [
+     2655.4,
+     -3820.66
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -5898.63,
+    "y": -6338.18,
+    "how": "placed on the map",
+    "id": "U2711Z1P",
+    "stop": "Slivenec",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -5898.54,
+     -6338.3
+    ],
+    "osm_node": 11259191665,
+    "pin": [
+     -5900.85,
+     -6338.4
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -5958.53,
+    "y": -6344.68,
+    "how": "placed on the map",
+    "id": "U2711Z2P",
+    "stop": "Slivenec",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -5958.51,
+     -6344.59
+    ],
+    "osm_node": 11259191666,
+    "pin": [
+     -5956.73,
+     -6345.92
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3265.81,
+    "y": 3863.09,
+    "how": "placed on the map",
+    "id": "U676Z2P",
+    "stop": "Střelničná",
+    "code": "B",
+    "class": "far",
+    "gtfs": [
+     3264.83,
+     3862.55
+    ],
+    "osm_node": 165937879,
+    "pin": [
+     3295.94,
+     3869.08
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 280.64,
+    "y": -2545.81,
+    "how": "the platform's front end",
+    "id": "U724Z2P",
+    "stop": "Svatoplukova",
+    "code": "B",
+    "class": "far",
+    "gtfs": [
+     278.66,
+     -2547.82
+    ],
+    "osm_node": 4716283380,
+    "pin": [
+     230.98,
+     -2539.91
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the platform's front end (white)"
+   },
+   {
+    "x": -7859.33,
+    "y": 1358.23,
+    "how": "placed on the map",
+    "id": "U661Z1P",
+    "stop": "Sídliště Na Dědině",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -7860.05,
+     1357.53
+    ],
+    "osm_node": 1138379762,
+    "pin": [
+     -7862.26,
+     1360.07
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -7895.07,
+    "y": 1349.51,
+    "how": "placed on the map",
+    "id": "U661Z2P",
+    "stop": "Sídliště Na Dědině",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -7895.78,
+     1348.36
+    ],
+    "osm_node": 11153208004,
+    "pin": [
+     -7892.31,
+     1347.05
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2300.47,
+    "y": 1651.61,
+    "how": "placed on the map",
+    "id": "U1122Z1P",
+    "stop": "U Průhonu",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     2300.17,
+     1654.42
+    ],
+    "osm_node": 293572391,
+    "pin": [
+     2292.97,
+     1652.08
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1038.31,
+    "y": 1525.32,
+    "how": "placed on the map",
+    "id": "U841Z1P",
+    "stop": "Veletržní palác",
+    "code": "A",
+    "class": "track",
+    "gtfs": [
+     1039.68,
+     1526.88
+    ],
+    "osm_node": 1024913035,
+    "pin": [
+     1040.36,
+     1526.06
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3989.72,
+    "y": -1618.7,
+    "how": "placed on the map",
+    "id": "U849Z1P",
+    "stop": "Vinohradské hřbitovy",
+    "code": "A",
+    "class": "far",
+    "gtfs": [
+     3990.13,
+     -1622.75
+    ],
+    "osm_node": 11537176668,
+    "pin": [
+     4036.67,
+     -1636.4
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 4051.41,
+    "y": -1647.47,
+    "how": "placed on the map",
+    "id": "U849Z2P",
+    "stop": "Vinohradské hřbitovy",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     4051.91,
+     -1645.35
+    ],
+    "osm_node": 339985955,
+    "pin": [
+     4050.18,
+     -1643.51
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -7370.22,
+    "y": 1451.21,
+    "how": "placed on the map",
+    "id": "U1046Z2P",
+    "stop": "Vlastina",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     -7370.12,
+     1451.32
+    ],
+    "osm_node": 11282180220,
+    "pin": [
+     -7368.04,
+     1448.45
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -7309.34,
+    "y": 1452.73,
+    "how": "placed on the map",
+    "id": "U1046Z1P",
+    "stop": "Vlastina",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     -7309.17,
+     1452.72
+    ],
+    "osm_node": 11282180221,
+    "pin": [
+     -7307.98,
+     1455.66
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2965.44,
+    "y": 4628.02,
+    "how": "placed on the map",
+    "id": "U864Z4P",
+    "stop": "Vozovna Kobylisy",
+    "code": "D",
+    "class": "osm",
+    "gtfs": [
+     2967.15,
+     4640.38
+    ],
+    "osm_node": 4097318435,
+    "pin": [
+     2963.25,
+     4627.52
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 2966.29,
+    "y": 4588.29,
+    "how": "placed on the map",
+    "id": "U864Z5P",
+    "stop": "Vozovna Kobylisy",
+    "code": "E",
+    "class": "track",
+    "gtfs": [
+     2965.41,
+     4586.17
+    ],
+    "osm_node": 4680784421,
+    "pin": [
+     2968.62,
+     4588.61
+    ],
+    "pinFrom": "truth",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 6177.22,
+    "y": 1832.05,
+    "how": "placed on the map",
+    "id": "U474Z2P",
+    "stop": "Vysočanská",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     6181.36,
+     1829.02
+    ],
+    "osm_node": 5859806085,
+    "pin": [
+     6174.52,
+     1834.61
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1005.6,
+    "y": 1772.62,
+    "how": "placed on the map",
+    "id": "U532Z1P",
+    "stop": "Výstaviště",
+    "code": "A",
+    "class": "track",
+    "gtfs": [
+     1008.48,
+     1773.21
+    ],
+    "osm_node": 310455013,
+    "pin": [
+     1009.09,
+     1772.38
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 955.19,
+    "y": 1747.37,
+    "how": "placed on the map",
+    "id": "U532Z3P",
+    "stop": "Výstaviště",
+    "code": "C",
+    "class": "far",
+    "gtfs": [
+     956.43,
+     1748.6
+    ],
+    "osm_node": 1631897248,
+    "pin": [
+     947.41,
+     1751.19
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 925.49,
+    "y": 1761.14,
+    "how": "placed on the map",
+    "id": "U532Z4P",
+    "stop": "Výstaviště",
+    "code": "D",
+    "class": "far",
+    "gtfs": [
+     920.83,
+     1761.69
+    ],
+    "osm_node": 1631808203,
+    "pin": [
+     895.8,
+     1781.56
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -668.98,
+    "y": -2123.53,
+    "how": "placed on the map",
+    "id": "U878Z3P",
+    "stop": "Výtoň",
+    "code": "C",
+    "class": "osm",
+    "gtfs": [
+     -668.9,
+     -2124.1
+    ],
+    "osm_node": 4973663978,
+    "pin": [
+     -667.59,
+     -2131.61
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": -641.69,
+    "y": -2139.72,
+    "how": "placed on the map",
+    "id": "U878Z4P",
+    "stop": "Výtoň",
+    "code": "D",
+    "class": "osm",
+    "gtfs": [
+     -641.57,
+     -2140.77
+    ],
+    "osm_node": 4973663980,
+    "pin": [
+     -646.23,
+     -2133.19
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 7700.93,
+    "y": -2487.89,
+    "how": "the survey's sign",
+    "id": "U807Z3P",
+    "stop": "Ústřední dílny DP",
+    "code": "C",
+    "class": "far",
+    "gtfs": [
+     7685.78,
+     -2479.06
+    ],
+    "osm_node": 1652793689,
+    "pin": [
+     7701.47,
+     -2485.06
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): the survey's sign (red)"
+   },
+   {
+    "x": 7689.3,
+    "y": -2506.05,
+    "how": "placed on the map",
+    "id": "U807Z8P",
+    "stop": "Ústřední dílny DP",
+    "code": "H",
+    "class": "far",
+    "gtfs": [
+     7687.35,
+     -2510.47
+    ],
+    "osm_node": 8309009853,
+    "pin": [
+     7655.89,
+     -2500.34
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1226.51,
+    "y": 716.09,
+    "how": "placed on the map",
+    "id": "U983Z1P",
+    "stop": "Štvanice",
+    "code": "A",
+    "class": "osm",
+    "gtfs": [
+     1226.04,
+     717.99
+    ],
+    "osm_node": 4806619504,
+    "pin": [
+     1229.11,
+     719.93
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 1239.69,
+    "y": 747.26,
+    "how": "placed on the map",
+    "id": "U983Z2P",
+    "stop": "Štvanice",
+    "code": "B",
+    "class": "osm",
+    "gtfs": [
+     1238.77,
+     745.43
+    ],
+    "osm_node": 4759103839,
+    "pin": [
+     1236.47,
+     744.82
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 4613.66,
+    "y": 3931.88,
+    "how": "placed on the map",
+    "id": "U740Z2P",
+    "stop": "Štěpničná",
+    "code": "B",
+    "class": "far",
+    "gtfs": [
+     4606.74,
+     3929.66
+    ],
+    "osm_node": 165937890,
+    "pin": [
+     4641.47,
+     3941.55
+    ],
+    "pinFrom": "dtm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
+   },
+   {
+    "x": 3520.69,
+    "y": -1339.6,
+    "how": "placed on the map",
+    "id": "U921Z12P",
+    "stop": "Želivského",
+    "code": "O",
+    "class": "osm",
+    "gtfs": [
+     3520.88,
+     -1341.86
+    ],
+    "osm_node": 8805754239,
+    "pin": [
+     3518.24,
+     -1342.23
+    ],
+    "pinFrom": "osm",
+    "source": "maintainer, review reports/review/city-stop-points.json, 2026-12-01 (#967): my own mark: place it on the map"
    }
   ]
  },
@@ -8846,6 +10086,96 @@
     ],
     "what": "Hlavní nádraží, the stub track south of the regular stops: the platform of OSM's way 1132729380",
     "source": "maintainer, #965 (2026-12-01): as the platform beside it"
+   }
+  ]
+ },
+ "cityPlatforms": {
+  "note": "Platforms OSM lacks, as the maintainer gave them in the review of the city's stops with no platform (tools/city_stops_review.py, #967); tools/city_platforms.py reads each as a platform of the world beside OSM's. By place: `ends` its two ends, or `front` (the point on the track the stretch counts back from) and `cars` T3s back along the track the way trams run (15.2 m a car, src/tram.js); x, y in the city frame (tools/geo.py). `type`: platform (raised), or street (boarding from the road, the sign on the sidewalk: stopTypes). `id`, `stop`, `code`: the timetable's stop it was asked for, a label (the platform is the world's); `feed`: that stop's timetable point then; `osm`: what OSM had there.",
+  "platforms": []
+ },
+ "stopPlaces": {
+  "note": "The timetable's tram stops as the maintainer knows them where the data cannot tell, by the timetable's stop ID (the service's key: docs/decisions/2026-12-01-world-and-service.md, decision 5). `misplaced`: the timetable's point is wrong and the stop stands at `at` (x, y in the city frame, tools/geo.py), where tools/city_platforms.py binds it; `not built`: no platform yet; `osm`: OSM's platform is misdrawn and corrected there; `new` (built, not in OSM yet), `street` (on the road, no platform) and `diversion` only say so on the stop's review card (tools/city_stops_review.py). `feed`: the timetable's point when the fact was recorded, so a timetable that moves the stop is told apart.",
+  "stops": [
+   {
+    "id": "U139Z2P",
+    "stop": "Hercovka",
+    "code": "B",
+    "kind": "misplaced",
+    "at": [
+     2770.48,
+     3498.47
+    ],
+    "feed": [
+     2688.84,
+     3519.67
+    ],
+    "source": "maintainer, #258 (2026-11-05): \"Hercovka on gtfs mapy pid looks indeed wrong\"; the stop stands at the sign placed in that review (data/truth.json stopSigns: Hercovka towards Ke Stírce), 85 m on"
+   },
+   {
+    "id": "U337Z13P",
+    "stop": "Lihovar",
+    "code": "C",
+    "kind": "new",
+    "feed": [
+     -1358.02,
+     -3976.94
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: \"Lihovar C and D are new and not in OSM yet\""
+   },
+   {
+    "id": "U337Z12P",
+    "stop": "Lihovar",
+    "code": "D",
+    "kind": "new",
+    "feed": [
+     -1314.66,
+     -3990.66
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: \"Lihovar C and D are new and not in OSM yet\""
+   },
+   {
+    "id": "U449Z5P",
+    "stop": "Nádraží Braník",
+    "code": "D",
+    "kind": "osm",
+    "feed": [
+     -1970.51,
+     -6267.4
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: its platform is misdrawn in OSM, away from its sign; the maintainer corrects it in OSM, and the next extract binds it"
+   },
+   {
+    "id": "U703Z8P",
+    "stop": "Staroměstská",
+    "code": "G",
+    "kind": "diversion",
+    "feed": [
+     -487.41,
+     273.24
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
+   },
+   {
+    "id": "U703Z7P",
+    "stop": "Staroměstská",
+    "code": "H",
+    "kind": "diversion",
+    "feed": [
+     -510.44,
+     297.41
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: Staroměstská A and B are the regular stops (lines 17 and 18); so G and H, of lines 17 and 93 here, are not (#967 takes them for a diversion's)"
+   },
+   {
+    "id": "U807Z7P",
+    "stop": "Ústřední dílny DP",
+    "code": "G",
+    "kind": "street",
+    "feed": [
+     7722.98,
+     -2484.9
+    ],
+    "source": "maintainer, #965 (2026-12-01), on the pictures of the places: G stands on the road 15 m before B's platform, which it does not share"
    }
   ]
  }
