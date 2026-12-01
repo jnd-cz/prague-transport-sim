@@ -42,6 +42,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
+- `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2):
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2):
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
