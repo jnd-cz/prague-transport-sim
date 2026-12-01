@@ -8,7 +8,7 @@ it states, the licence (a redistributable SPDX id, its LICENSE.txt, authors, sou
 ASSETS.md for its files, its fleet (types, ranges, sets), and that src/ names none of its files or its credit (the
 manifest is the one place), its livery slots (#529: a glTF vehicle's slots name materials its model has). Each livery
 the index lists (#529): its vehicle, the slots it paints among those the vehicle declares, its images WebP, PNG or JPEG
-with power-of-two sides up to 2048 px, its licence, its files' rows in ASSETS.md. Docs: docs/vehicles.md, "The
+with power-of-two sides within the livery texture budget, its licence, its files' rows in ASSETS.md. Docs: docs/vehicles.md, "The
 manifest" and "Liveries". Each sound pack (#528), a package or a vehicle's `sounds`: its events and loops among the
 game's (src/audio.js, read by tools/sound_lists.py), its files listed, present, WAV or MP3, a loop's reference. The
 licences, movements and file types come from src/packageRules.json, the rules the game checks an installed package by
@@ -176,8 +176,11 @@ def livery_problems(lv, lid, vehicles, files_on_disk=None, assets_md=""):
             kind, w, h = image_size(p)
             need(kind is not None, f"file {f['path']} is no WebP, PNG or JPEG")
             if kind:
-                side = RULES["image"]["maxSide"]  # (the game holds an installed livery to the same: src/packages.js contentProblems)
-                need(all(0 < x <= side and x & (x - 1) == 0 for x in (w, h)), f"image {f['path']} is {w} x {h} px, wants power-of-two sides up to {side}")
+                texture = f["path"] in (lv.get("textures") or {}).values() and f["path"] != lv.get("thumbnail")
+                side = RULES["image"]["liveryMaxSide" if texture else "maxSide"]
+                if texture:
+                    need(w * h <= RULES["image"]["liveryMaxPixels"], f"texture {f['path']} exceeds the pixel budget")
+                need(all(0 < x <= side and (f["path"] == lv.get("thumbnail") or x & (x - 1) == 0) for x in (w, h)), f"image {f['path']} is {w} x {h} px, wants power-of-two sides up to {side}")
             need(any(f["path"] in r for r in rows), f"file {f['path']} has no row in ASSETS.md")
     return bad
 
