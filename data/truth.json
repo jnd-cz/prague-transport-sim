@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "t3PhotoModel": "reference: user appearance requirements for src/t3photo.js (#437); not simulation or world-build inputs",
   "contactorSound": "reference: user listening observations for src/audio.js and src/tr37.js, #590",
   "stops": "tools/lint.js stopFacts scores the stop detector (src/game.js _vienna); tools/announcements.py reads directional roadway stops",
@@ -8820,6 +8821,27 @@
      }
     ],
     "source": "maintainer, #940 (2026-11-30): three tracks; the outer one usually line 9's, now diverted line 37's; the middle one line 11's, diverted 30's; the inner one 31's, a long-term diversion, where line 1 would rest with the tracks over Libeňský most open (closed, the bridge being rebuilt). The trams rest on their own track before the switch merges the three before the starting stop A. The tracks named on the orthophoto with the graph's edges (2004 outer, 2010 middle, 2009 inner, #940)"
+   }
+  ]
+ },
+ "platformsBothWays": {
+  "note": "Platforms a tram arrives at and leaves from by the same end of its track, so the front stops at either end: each gets a stop point for the other direction too, at its rear end by default (tools/stop_points.py; docs/decisions/2026-12-01-world-and-service.md, decision 4). By place: a point on the platform, x, y in the city frame (tools/geo.py).",
+  "places": [
+   {
+    "at": [
+     859.3,
+     -342.1
+    ],
+    "what": "Hlavní nádraží, the stub track south of the regular stops: the platform of OSM's way 1132729379",
+    "source": "maintainer, #965 (2026-12-01), on the picture of the place: the bidirectional stops are at the end of the stub track to the south; a tram arrives and departs at each, so they have two stop points. They are in the timetable only during a diversion; the regular Hlavní nádraží stops of line 9 and the others stay one-way"
+   },
+   {
+    "at": [
+     866.8,
+     -347.2
+    ],
+    "what": "Hlavní nádraží, the stub track south of the regular stops: the platform of OSM's way 1132729380",
+    "source": "maintainer, #965 (2026-12-01): as the platform beside it"
    }
   ]
  }

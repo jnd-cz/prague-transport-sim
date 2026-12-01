@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The city's platforms and the stops bound to them (tools/city_platforms.py, #715 step 4):
 python -P -E tools/test_city_platforms.py"""
+from contextlib import redirect_stdout
+import io
 import json
 import os
 import sys
@@ -99,6 +101,16 @@ class Platforms(unittest.TestCase):
         bound, _, unused = C.bind(island, far, beside)
         self.assertEqual((island[0]["edge"], bound[0]["platform"], bound[0].get("across"), bound[0].get("shares"), unused), (1, 0, 1, None, []))
         self.assertEqual(C.joined(island, bound)[0]["id"], "D")   # (the platform's only stop: its own)
+
+    def test_the_platforms_served_both_ways_are_a_facts_places(self):
+        T = tracks()
+        pl = C.world(C.osm_platforms([way([(100, -3), (160, -3)], 1), way([(300, -2), (360, -2), (360, -5), (300, -5), (300, -2)], 2)],
+                                     plain, T.lines), C.Beside(T))
+        self.assertEqual(C.both_ways(pl, [[330.0, -3.5], [130.0, -4.0]]), [0, 1])   # (inside the area; a metre off the line)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(C.both_ways(pl, [[200.0, -3.0]]), [])                   # 40 m from either: said, not guessed
+        self.assertIn("lies on no platform", out.getvalue())
 
     def test_how_osms_name_stands_to_the_timetables(self):
         self.assertIsNone(C.name_kind("", "Muzeum"))

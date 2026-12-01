@@ -51,6 +51,7 @@ FORMAT = 2
 STOP_NEAR = 10.0   # m: a PID tram stop this near a track is on it (tools/platforms.py)
 OWN_TRACK = 0.5    # m: a platform's track is a stop's own when the stop is no farther from it than from its nearest
 REAR = 5.0         # m before a platform's rear end that a stop sharing it may stand (tools/stop_points.py BACK)
+BOTH_NEAR = 3.0    # m: a place of data/truth.json `platformsBothWays` this near a platform names it
 # (what tools/platforms.py writes of a platform; tools/placement.py adds where a line draws it: path, side, s0, s1 ...)
 FIELDS = ("p", "area", "w", "shelter", "name", "code", "stop", "lines", "id", "twin", "unused", "gtfs", "fb")
 # a platform's fields in the world's file
@@ -243,6 +244,23 @@ def flags(platforms, bound):
     return [s for s in bound if s["platform"] is None], names
 
 
+def both_ways(platforms, places, near=BOTH_NEAR):
+    """The platforms served in both directions (indices): those a place of data/truth.json `platformsBothWays` lies on,
+    within `near`. Not read from the track: the closed track round Libeňský most has no one way tagged and its platforms
+    are each one direction's, and at Libuš and Pankrác each direction has its platform (the maintainer, #965,
+    2026-12-01). A place on no platform is said."""
+    shapes = [shapely.Polygon(p["p"]) if p["area"] and len(p["p"]) >= 3 else shapely.LineString(p["p"]) if len(p["p"]) > 1
+              else shapely.Point(p["p"][0]) for p in platforms]
+    out = []
+    for at in places:
+        d, j = min(((g.distance(shapely.Point(at[:2])), j) for j, g in enumerate(shapes)), default=(None, None))
+        if d is None or d > near:
+            print(f"  ! data/truth.json platformsBothWays: the place {at} lies on no platform (the nearest {d and round(d, 1)} m off)")
+        else:
+            out.append(j)
+    return sorted(set(out))
+
+
 def build(root=ROOT):
     """(the graph, the world's platforms, the stops bound, twin, unused, the world's stop points) from the graph, OSM's
     extract, the signs and the pinned timetable."""
@@ -267,7 +285,8 @@ def build(root=ROOT):
     import stop_points
     from stop_signs_review import stop_positions
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
-        placed = [(s["x"], s["y"]) for s in json.load(f).get("stopSigns", {}).get("signs", [])]
+        truth = json.load(f)
+    placed = [(s["x"], s["y"]) for s in truth.get("stopSigns", {}).get("signs", [])]
     survey = city_signs.load_signs(F)[1] if os.path.exists(city_signs.OUT) else []
     if not survey:
         print("no raw/dtmpoints/city.signs.json (tools/city_signs.py --fetch): the stop points without the survey's signs")
@@ -276,8 +295,7 @@ def build(root=ROOT):
         x, y = (float(v) for v in F.xy(lat, lon))
         named.setdefault(name, []).append((x, y))
         nodes.append((x, y))
-    # (track with no one way of its own is run both ways, or not tagged: its platforms get the other direction's point)
-    both = [j for j, p in enumerate(platforms) if "edge" in p and sp["dir"][p["edge"]] == 0]
+    both = both_ways(platforms, [f["at"] for f in truth.get("platformsBothWays", {}).get("places", [])])
     points = stop_points.world(T, platforms, beside, placed, survey, nodes, both)
     stop_points.bind(T, platforms, bound, points, beside, named)
     return g, platforms, bound, twin, unused, points

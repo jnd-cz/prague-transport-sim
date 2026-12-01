@@ -17,8 +17,9 @@ there:
 Each point: {on: the point of the track where the front stops, edge: the track's edge (this build's number), src:
 "truth" | "dtm" | "osm" | "rule"}, and where a source gives the pole beside the track, at: its place and off: its
 metres from the track's centre (negative: right of travel); a sign placed at a pin on the track has no pole of its
-own and takes the survey's beside it. And for a platform on track run both ways a
-second point for the other direction at its rear end (`back`: 1; the maintainer, #715, 2026-12-01).
+own and takes the survey's beside it. And for a platform served in both directions (a
+place of data/truth.json `platformsBothWays`, tools/city_platforms.py) a second point for the other direction at its
+rear end (`back`: 1; the maintainer, #965, 2026-12-01).
 A platform lists the points along it (`points`), a terminus's arrival and departure signs both.
 
 **A stop's point** (`bind`): of its platform's points (the placed ones first) the nearest along the track to its
