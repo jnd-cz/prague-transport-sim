@@ -1,8 +1,8 @@
 {
  "snapshot": "2026-11-30",
- "built_at_commit": "c475658",
- "published": "2026-11-30 19:42",
- "note": "#715 step 3 (#941): track style facts by place on every line; #946: the city's speeds as runs",
+ "built_at_commit": "3ac3d89",
+ "published": "2026-12-01 07:01",
+ "note": "#715 step 2: every line rebuilt with its route over the city graph; speeds, bridges and tunnels read from the graph's edges",
  "files": {
   "city.curvature.json": {
    "size": 2318121,
@@ -25,8 +25,8 @@
    "sha256": "c0823ece1fb8dd103445dcaddbb2b63184cc667002a5c72f2e603ef828682521"
   },
   "city.structures.json": {
-   "size": 60458,
-   "sha256": "264d75ed537277a704da94630cec7cc5cff9ed3e0e9acd2c91bd54bc3ab5eb20"
+   "size": 60790,
+   "sha256": "a923b9fa2db4eec7cf4e7ad9e32ee3fc8a067994bd5b9e033e6d500e89e523c5"
   },
   "ipr.fills.json": {
    "size": 399425,
@@ -42,35 +42,35 @@
   },
   "line17.dtm.json": {
    "size": 9237088,
-   "sha256": "3b7fb6b6e6251808651d33cc451e066d6b6bcbd68098a72032f83f4d9ad7cdaa"
+   "sha256": "35be6e2a9486b0c841a443f0268f9e4fb5fb74e8f39cceeb14e6f068f714214d"
   },
   "line17.features.json": {
    "size": 811935,
-   "sha256": "dfd2aa460fbadfe1fdfcfe1aa98403c7f3d2916d96dcfcfe8b267350cda01481"
+   "sha256": "92f2795a51ce8a80ee27045073d79532cf38ef267f55efd78441162858a96c95"
   },
   "line17.geo.json": {
    "size": 216907,
-   "sha256": "673ac31fb8dfff2963f8d3582dbbed0352069f6ee7171a3b35082f03bc7a11f5"
+   "sha256": "8d2fd7b470d4c712dd1dd07d26ec288c472b0be8a386016c56e4bf6840468259"
   },
   "line17.ground.bin": {
-   "size": 31201166,
-   "sha256": "e05b11f0693cb2e3cb23218128842f44f3346387956a6ed2a98eb602e56b569e"
+   "size": 31202454,
+   "sha256": "8bc76f7ad7e45a1f28c42aea5b0bd3092b5c4345feac10acac7fe2103becc975"
   },
   "line17.ground.json": {
    "size": 127834,
-   "sha256": "553e96ddaf9998094ad333f7b076e74f28564fef0dae1eb8ad5019896adc5876"
+   "sha256": "9038e7b456a2cf8d283fb9c476a696c42d881f58054a738a8d1c1d81e4d1ff6c"
   },
   "line17.json": {
-   "size": 6977199,
-   "sha256": "6b1871b152951c8089aaf70a6ea0ad354254d442c0cfeb6f18490ab6384e9f08"
+   "size": 6982309,
+   "sha256": "21f0c5b4e2db03206900e06ed3195a5654c29863c222986ee369cb04ba8823cc"
   },
   "line17.network.json": {
    "size": 9403014,
-   "sha256": "5967d3a974255eb2367687a9664f175818f8d87f5b294682c5cc8eeffc5b62f5"
+   "sha256": "6bab56e483bafa06a94194f7d93c3ae3f2f1075724aaca61f011f4e36467de60"
   },
   "line17.signals.json": {
    "size": 34266,
-   "sha256": "0aed3a23ed42719028fd02ce95cd92c69a2095eb3b69caadd0445d6ba165386e"
+   "sha256": "6b9c085555059d4cc3c0259dc0095793fb07fda093bc99ff063652210d1fc2d9"
   },
   "line17.streets.bin": {
    "size": 5467000,
@@ -98,15 +98,15 @@
   },
   "line22.dtm.json": {
    "size": 10199793,
-   "sha256": "0c8806801d8daa361438a5de31895622dd5e057621e134c89031367f2f28d214"
+   "sha256": "17dfdddedc77353ace0e1881294de3465ad3a11a7fd990a9bdcde9c1414aef33"
   },
   "line22.features.json": {
    "size": 882813,
-   "sha256": "54acdfa83f5452366ba39535f702c2dcb02223e6676a9eec858f97293f390f8a"
+   "sha256": "5cf1983b689ec2572840ab099a910c72bc2997010c33d73b36744f5298398119"
   },
   "line22.geo.json": {
    "size": 210638,
-   "sha256": "e177d569a560aecd2b034cae696f0122e56850c03484925ed5767245683600ef"
+   "sha256": "4b1b5b3663648cb94321c2d6d14659955d797acfd7b520b6551488bf6160f9a8"
   },
   "line22.ground.bin": {
    "size": 30841295,
@@ -114,15 +114,15 @@
   },
   "line22.ground.json": {
    "size": 103993,
-   "sha256": "a7c059589e1a62f15be52c80bd3fc95c8a52d19907c300c37b1c7c49d2482593"
+   "sha256": "5e7c95600004c1a0cb62e82db5dc6181efab7f04be7bac28d516701971989a0a"
   },
   "line22.json": {
-   "size": 7080998,
-   "sha256": "89b8768dac3db29123f67c8fcf8cb878675d63e2e602759489380bd764f4421c"
+   "size": 7086088,
+   "sha256": "44cdb49ad40e943fd7ef19184ae6c47c1d7c0632be2fc5cb42df6a32d7ed64bc"
   },
   "line22.network.json": {
    "size": 10040522,
-   "sha256": "7700d40f64910fd11526b59d54691658ac4cacca7a7fbd18448ebbb167b91f39"
+   "sha256": "759ab2e16afe880cb74cbeba5489443e528cc9dd988681b2ead68b1a0843f925"
   },
   "line22.streets.bin": {
    "size": 5664971,
@@ -150,15 +150,15 @@
   },
   "line23.dtm.json": {
    "size": 4602092,
-   "sha256": "6e3a7515af8d6ea10bf36c32c0792af850b4e7d3b7ffa94da76509db257300e0"
+   "sha256": "2c3dc7a122b375b5b3d1d2078480f7204bf855b1810fdb510b0cb79e958dc925"
   },
   "line23.features.json": {
    "size": 449918,
-   "sha256": "94e7cebc21cbfc5fbcafe5bc9a16b000fd624369566e992d439f46ae8f42efc5"
+   "sha256": "b8fb5b2c8abf7fae5a95eec133882c5218a12882bba59720ec697fd11e8b2e16"
   },
   "line23.geo.json": {
    "size": 83336,
-   "sha256": "9df61cde06ab830d22db39af9af6984c4052fdfefaac58e9ba751e7d2c348d61"
+   "sha256": "10565ec75b207e7934b0e486c2657e783f5fb40ea4789dca9fca7e63b189c1c1"
   },
   "line23.ground.bin": {
    "size": 14610396,
@@ -166,15 +166,15 @@
   },
   "line23.ground.json": {
    "size": 44104,
-   "sha256": "13106a77e56800963a24a25c97c528c38e9ec951634baac196d9d7c2a77acb2b"
+   "sha256": "a8e5c14a9a99420f1a52e7a08a1c6151b6859e79ab5104a561db59da3387ca60"
   },
   "line23.json": {
-   "size": 2719256,
-   "sha256": "271be91eb34ba9be044b18f315628629bd361eee891ded42d4988967bfe9ff72"
+   "size": 2722329,
+   "sha256": "2e0eb6131cc1fdfa9f37f7b0bb4d57cca4dc98608b8e73a87964407c5e11fc89"
   },
   "line23.network.json": {
    "size": 3963290,
-   "sha256": "4b13c303d56bc5efe6262c75410c5ef45be6c219702e85d3ce8ad1903c6627ae"
+   "sha256": "7b3596f10d29f54db4f795f97e7bd17e936987b7d37ccb307a561be50695e391"
   },
   "line23.streets.bin": {
    "size": 2540567,
@@ -202,15 +202,15 @@
   },
   "line37.dtm.json": {
    "size": 4862217,
-   "sha256": "a79d23e4a6532fab08b5df76c3ca9b84af05eee16dc8452b9e22342db432c45c"
+   "sha256": "638ef7dd56c070f936af9c4dba811d71be3b96cf596ce33fef0d3fa606b2a702"
   },
   "line37.features.json": {
    "size": 405025,
-   "sha256": "0b7cb28a04a370c7dc829fb18cd345f093792be0f825fdcd2bff69462ea190de"
+   "sha256": "9a22110c7082a506227ecaf6818e529434d6186021c0feefb2ec18d5df074b32"
   },
   "line37.geo.json": {
    "size": 175595,
-   "sha256": "891e88432da9534996b74628b35d8779ef52212ae84146688bcaa942d9fa43a7"
+   "sha256": "0ebcb7864380fbb968a0b327fa1cd33f4bdab6d29a40b8e48bc9f120950b189f"
   },
   "line37.ground.bin": {
    "size": 12784429,
@@ -218,15 +218,15 @@
   },
   "line37.ground.json": {
    "size": 51780,
-   "sha256": "858bcf504746715f05a01b9fac31ab2c6d391c132fddf6e86bb1663fc28500cf"
+   "sha256": "7b30df98c28f5683c2bdf08646a4f98a3c19461fe67ca255e7642f071b7bf526"
   },
   "line37.json": {
-   "size": 2550755,
-   "sha256": "e9c48f708ffe978010c08e01398652cc1ed49ab9ce5c2391920fee913e09e3ad"
+   "size": 2553500,
+   "sha256": "a51241d166efdea27e52b5dd283034b0aa34d3b093479debac808de3ffdba1bb"
   },
   "line37.network.json": {
    "size": 4083029,
-   "sha256": "efa1bdad8dc2c0bfa9059df0deb0112df374c5f1e05711eed23477b834c0c4d3"
+   "sha256": "43b704bbf85b4ea50283554d0d77d99be0971cf0cf25bb495a528f5bf8fa4dea"
   },
   "line37.streets.bin": {
    "size": 2688768,
@@ -254,31 +254,31 @@
   },
   "line9.dtm.json": {
    "size": 10334561,
-   "sha256": "df1bb13ed225fefcb5900403b94a07f94447a4946ae7084e9cf6b89bbd4d5345"
+   "sha256": "ff5c5da6535cbbcd1b4df65eef72721ac341caef8e2ee07ff9fd59f22f4c7774"
   },
   "line9.features.json": {
    "size": 1148998,
-   "sha256": "d8cc3e74b9ce444ed91a057feb85d1216f4b16042799a56f069fd682d40db54e"
+   "sha256": "b509e7c5f95b2f61ebba7f6745248e1595966733f8bf256996e790ee72f0b1ff"
   },
   "line9.geo.json": {
    "size": 276163,
-   "sha256": "8c81f0b9eba83b4e9ad19f6914a4ac72ff6c19c5eb4c321c118947a1f0f4b6e2"
+   "sha256": "860e4caf5a9f5611c4cd506092744f6742cd4aeb1624790372a77de3427fbd1e"
   },
   "line9.ground.bin": {
-   "size": 27655802,
-   "sha256": "addb26307f77233f1ecc53f9fcc70e1f9cbd33f6c2e947b5d0aa62fd50aa5fdf"
+   "size": 27655718,
+   "sha256": "78b130a18a3dd1c3c629cff0783e326c72b389d2ba178e42fc582c656c81de61"
   },
   "line9.ground.json": {
    "size": 88442,
-   "sha256": "a64d83225d0fa3c6743634e747ac6bd57371fda7c15374565a015839885e7dbb"
+   "sha256": "b09f20e107a63e4465a2303d55af0d1a5994ad115e7e0a4846d35b69971371aa"
   },
   "line9.json": {
-   "size": 6281224,
-   "sha256": "47273701650372e871ec5efadac9d1a284df44eb5e921f5e9f1b3ede00643b75"
+   "size": 6287721,
+   "sha256": "6d7e4bbc267d8dd22cb74046ea3f3ef219cd23d29583d441cf200537e4f893f6"
   },
   "line9.network.json": {
    "size": 10465711,
-   "sha256": "4e103cb857025d65b455488ee5c3475e926df55314a9e32aefb11ebd1b5681f0"
+   "sha256": "dd5d2c897dd517199bd0a8928cc761f74d9b608b57c331fff8b560120e1fc5cc"
   },
   "line9.streets.bin": {
    "size": 6349264,

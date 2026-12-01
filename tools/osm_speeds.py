@@ -323,8 +323,22 @@ def main():
     for f in facts:
         print(f"{f['id']}: {f['state']}, OSM {f['now'] or 'none'}; {by_way[f['way']]} samples at {f['fact']} km/h")
 
-    line["speed"] = {"step": STEP, "osm": osm, "dedicated": ded,
-                     "source": "OpenStreetMap railway=tram maxspeed (as shown by OpenRailwayMap)"}
+    # (#715 step 2: the posted speeds read along the line's route from the city graph's runs, which end at the OSM nodes
+    # where the speed changes, where the line has its route and the graph's speeds are of its graph; the dedicated track
+    # and the facts' places stay the line's own sampling: the graph has no roads beside its edges yet)
+    source = "OpenStreetMap railway=tram maxspeed (as shown by OpenRailwayMap)"
+    city = os.path.join(ROOT, "data", "city.speeds.json")
+    route = line.get("route")
+    if route and route.get("path") and os.path.exists(city):
+        sp = json.load(open(city, encoding="utf-8"))
+        if sp.get("format") == 2 and sp["graph"] == route["graph"]:
+            import edge_lists
+            own, osm = osm, edge_lists.speeds(route["path"], sp["runs"], len(osm), STEP)
+            moved = sum(1 for a, b in zip(own, osm) if a != b)
+            print(f"line {line_id}: speeds from the city graph's runs along the route; {moved} of {len(osm)} samples "
+                  f"differ from the line's own sampling")
+            source += ", read along the route from the city graph's runs (data/city.speeds.json)"
+    line["speed"] = {"step": STEP, "osm": osm, "dedicated": ded, "source": source}
     # (a sample without a posted speed is 0: the game's curvature and switch limits hold there)
     tagged = sum(1 for v in osm if v)
     line["provenance"] = sources.stamp("osm_speeds.py", {"speed": sources.entry(

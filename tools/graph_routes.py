@@ -135,6 +135,25 @@ def on_network(edges, net, g, to_graph):
     return out
 
 
+def to_graph_pieces(pieces, ends, net, g, to_graph):
+    """A route's pieces over DI's network [(edge, dir, t0, t1)] (or ('off', points)), with the route position where each
+    ends along the line's drawn path (di_network.Drawn.route), as the graph numbers them: [[graph edge, dir, from, to, s0,
+    s1], ...], metres along the graph's drawn edge from its first node and along the line's path (on_network's inverse;
+    #715 step 2: a line's lists at `s` read from the edges). A piece off the network is left out."""
+    out, s0 = [], 0.0
+    for p, s1 in zip(pieces, ends):
+        if p[0] != "off":
+            e, d, a, b = p
+            i, flip = to_graph[e]
+            L = net.edges[e]["line"].length or 1.0
+            f = edge_length(g, i) / L
+            if flip:
+                d, a, b = -d, L - a, L - b
+            out.append([i, 1 if d > 0 else -1, round(a * f, 3), round(b * f, 3), round(s0, 3), round(s1, 3)])
+        s0 = s1
+    return out
+
+
 def joined(routes, g, oneway, bound=2000.0):
     """The routes of several shapes run one after another (a vehicle's run: line 9 continuing as line 10) as one list
     of edges: each next one from where the graph's shortest way reaches its start from the last one's end (a turning
