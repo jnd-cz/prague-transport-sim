@@ -56,7 +56,20 @@ class Cards(unittest.TestCase):
         self.assertEqual((far["place_options"], far["place_option"]), ({R.OWN: 1}, R.OWN))
         self.assertEqual((far["points"][R.SIGN], far["points"][R.OSM], far["points"][R.GTFS], far["osm_node"]),
                          ([150.0, -2.5], [158.5, 0.0], [158.0, 0.0], 76))
-        self.assertEqual({c["class"]: c["cards"] for c in classes}, {"far": 1, "none": 0, "osm": 2, "rule": 0})
+        self.assertEqual({c["class"]: c["cards"] for c in classes}, {"far": 1, "none": 0, "osm": 2, "rule": 0, "track": 0})
+
+    def test_a_point_on_the_track_asks_for_the_signs_place(self):
+        # (#967: a five lines' answer at a pin on the track, a survey sign on the centre line: no place of the sign)
+        W, S, T, beside, named = city()
+        a = next(s for s in S["stops"] if s["id"] == "A")
+        W["points"][a["point"]] = {"on": [158.0, 0.0], "edge": 0, "src": "truth"}
+        del a["far"]
+        _, b, classes = R.cards(W, S, T, beside, {}, named)
+        card = next(c for c in b if c["id"] == "A")
+        self.assertEqual((card["class"], card["options"], card["marks"][0]["label"]), ("track", [R.OWN, R.UNSURE], "the point now, on the track"))
+        self.assertIn("Place the sign where it stands", card["info"])
+        f = R.facts_of("points", card, {"x": card["x"], "y": card["y"], "v": R.OWN, "px": 158.2, "py": -2.6, "t": 1})["stopSigns"][0]
+        self.assertEqual((f["x"], f["y"], f["class"], f["pinFrom"]), (158.2, -2.6, "track", "truth"))
 
     def test_a_class_by_rule_and_sample(self):
         W, S, T, beside, named = city()

@@ -22,7 +22,9 @@ data/truth.json `stopPlaces` is on its card, with only the answers left (KNOWN);
 - `none`: a stop on a platform with no point (one with no platform is the first set's);
 - `osm`, `rule`: no sign along the platform, so OSM's stop position, else the rule's point at the platform's front end:
   by rule and sample (#729), SAMPLE cards a class chosen by the stop's ID, the rest following the rule; one answer
-  against a class's rule asks every stop of the class, and so does the maintainer's word (ASK_ALL: the OSM class).
+  against a class's rule asks every stop of the class, and so does the maintainer's word (ASK_ALL: both classes);
+- `track`: a point on the track with no place of the sign beside it (a pin or the timetable's point answered in the
+  five lines' review, a survey sign within 1.5 m of the track's centre): every stop, the sign placed where it stands.
 A card offers the survey's sign, OSM's stop position, the timetable's point on the track and the platform's front
 end where it has them, and a mark placed on the map.
 
@@ -90,11 +92,15 @@ HOW = {SIGN: "the survey's sign", OSM: "OSM's stop position", GTFS: "the timetab
 RULES = {"far": "the survey's sign is taken up to 5 m from the stop's reference (the maintainer, 2026-12-01); farther, asked",
          "none": "no point along the stop's platform: asked",
          "osm": "no survey sign along the platform: OSM's stop position on its track is where the front stops",
-         "rule": "neither a survey sign nor OSM's stop position along the platform: the front stops 0.5 m inside its front end"}
+         "rule": "neither a survey sign nor OSM's stop position along the platform: the front stops 0.5 m inside its front end",
+         "track": "a point on the track with no sign's place beside it (a pin or the timetable's point answered in the five "
+                  "lines' review, a survey sign within 1.5 m of the track's centre): asked, the sign placed where it stands"}
 CONFIRMS = {"osm": OSM, "rule": FRONT}   # the answer that keeps a class's rule
-# classes asked stop by stop though their sample keeps the rule: OSM's stop positions (the maintainer, 2026-12-01, #967:
-# "let me show those 24 stops in reviews too", after own marks 0.4-3.8 m from OSM's at the ten sampled)
-ASK_ALL = {"osm"}
+# classes asked stop by stop though their sample keeps the rule: a point on the track, OSM's stop position or the rule's
+# (the maintainer, 2026-12-01, #967: "let me show those 24 stops in reviews too", after own marks 0.4-3.8 m from OSM's
+# at the ten sampled; OSM's and the timetable's points are on the track, the survey's sign has its place beside it, and
+# the sign is to be placed where it stands on the platform or the sidewalk)
+ASK_ALL = {"osm", "rule"}
 
 
 def rounded(p):
@@ -226,6 +232,12 @@ def point_card(st, at, cls, members):
         pts[FRONT] = at["rule"]
         marks.append({"x": at["rule"][0], "y": at["rule"][1], "label": "the platform's front end", "color": FRONT_C})
     pin = rounded(p["on"]) if p else at["gtfs"]
+    src_now = ("your answer in the five lines' review, at a pin on the track" if p and p["src"] == "truth"
+               else "the survey's sign, within 1.5 m of the track's centre")
+    if cls == "track":   # (no source to pick: the sign's place is what is asked)
+        pts = {}
+        marks.insert(0, {"x": pin[0], "y": pin[1], "label": "the point now, on the track",
+                         "color": PLACED_C if p["src"] == "truth" else SIGN_C})
     now = p and {"dtm": "the survey's sign (red)", "osm": "OSM's stop position (blue)",
                  "rule": "the rule's point at the platform's front end (white)"}.get(p["src"])
     why = {"far": f"its point, {now}, lies {st.get('far')} m along the track from "
@@ -234,14 +246,16 @@ def point_card(st, at, cls, members):
            "osm": f"no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the "
                   f"class's {members}; is that where the front stops?",
            "rule": f"neither a survey sign nor OSM's stop position along its platform, so the rule's point 0.5 m inside its "
-                   f"front end (white): one of a sample of the class's {members}; is that where the front stops?"}[cls]
+                   f"front end (white): one of a sample of the class's {members}; is that where the front stops?",
+           "track": f"its point lies on the track ({src_now}), with no place of the sign beside it. Place the sign where it "
+                    f"stands, on the platform or the sidewalk."}[cls]
     return {"kind": KIND["points"], "id": st["id"], "title": f"{st['name']} {st['code']}", "x": pin[0], "y": pin[1],
             "stop": st["name"], "code": st["code"],
             "lines": st["lines"], "class": cls, "status": "review", "mag": st.get("far", 1), "pick": True, "marks": marks,
             "options": [*pts, OWN, UNSURE], "place_options": {OWN: 1}, "place_option": OWN, "points": pts, "feed": st["q"],
             "pinFrom": p["src"] if p else "gtfs", **({"osm_node": node} if node else {}),
-            "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): {why} Pick the point that "
-                    f"is right, or place your own mark."}
+            "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): {why}"
+                    + ("" if cls == "track" else " Pick the point that is right, or place your own mark.")}
 
 
 def keeps(f, cls, st, W, T, beside, named):
@@ -271,7 +285,7 @@ def cards(W, S, T, beside, truth, named):
     given = {f["id"] for f in truth.get("cityPlatforms", {}).get("platforms", [])}
     signs = [f for f in truth.get("stopSigns", {}).get("signs", []) if f.get("id")]
     answered = {f["id"] for f in signs}
-    a, b, by = [], [], {"far": [], "none": [], "osm": [], "rule": []}
+    a, b, by = [], [], {"far": [], "none": [], "osm": [], "rule": [], "track": []}
     for st in S["stops"]:
         k = places.get(st["id"], {}).get("kind")
         if k and KNOWN.get(k, (None, None))[1] is None:
@@ -283,7 +297,8 @@ def cards(W, S, T, beside, truth, named):
                 a.append(platform_card(st, at, places.get(st["id"])))
             continue
         p = W["points"][st["point"]] if st.get("point") is not None else None
-        cls = "far" if "far" in st else "none" if p is None else p["src"] if p["src"] in ("osm", "rule") else None
+        cls = ("far" if "far" in st else "none" if p is None else p["src"] if p["src"] in ("osm", "rule")
+               else "track" if not p.get("at") else None)
         if cls and st["id"] not in answered:
             by[cls].append(st)
     classes = []

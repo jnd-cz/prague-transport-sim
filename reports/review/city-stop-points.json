@@ -25,9 +25,9 @@
    "class": "osm",
    "rule": "no survey sign along the platform: OSM's stop position on its track is where the front stops",
    "stops": 34,
-   "answered": 10,
-   "against": 0,
-   "cards": 24
+   "answered": 34,
+   "against": 1,
+   "cards": 0
   },
   {
    "class": "rule",
@@ -36,49 +36,60 @@
    "answered": 0,
    "against": 0,
    "cards": 0
+  },
+  {
+   "class": "track",
+   "rule": "a point on the track with no sign's place beside it (a pin or the timetable's point answered in the five lines' review, a survey sign within 1.5 m of the track's centre): asked, the sign placed where it stands",
+   "stops": 10,
+   "answered": 0,
+   "against": 0,
+   "cards": 10
   }
  ],
  "findings": [
   {
    "kind": "stop point",
-   "id": "U61Z2P",
-   "title": "Ciolkovského B",
-   "x": -8117.42,
-   "y": 1179.05,
-   "stop": "Ciolkovského",
-   "code": "B",
+   "id": "U115Z2P",
+   "title": "Nádraží Holešovice H",
+   "x": 1486.21,
+   "y": 2336.38,
+   "stop": "Nádraží Holešovice",
+   "code": "H",
    "lines": [
-    "20",
-    "26"
+    "17",
+    "93"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": -8117.42,
-     "y": 1179.05,
+     "x": 1486.21,
+     "y": 2336.38,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 1486.37,
+     "y": 2336.44,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": -8118.04,
-     "y": 1178.6,
+     "x": 1486.76,
+     "y": 2331.21,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": -8118.57,
-     "y": 1178.2,
+     "x": 1483.7,
+     "y": 2359.94,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -86,483 +97,62 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -8117.42,
-     1179.05
-    ],
-    "the timetable's point (orange)": [
-     -8118.04,
-     1178.6
-    ],
-    "the platform's front end (white)": [
-     -8118.57,
-     1178.2
-    ]
-   },
+   "points": {},
    "feed": [
-    -8120.23,
-    1180.83
+    1489.17,
+    2331.92
    ],
-   "pinFrom": "osm",
-   "osm_node": 11282180223,
-   "info": "Ciolkovského B (U61Z2P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 4097081443,
+   "info": "Nádraží Holešovice H (U115Z2P; lines 17, 93): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U81Z1P",
-   "title": "Dělnická A",
-   "x": 2275.05,
-   "y": 1522.36,
-   "stop": "Dělnická",
+   "id": "U249Z1P",
+   "title": "Ke Stírce A",
+   "x": 2987.75,
+   "y": 3550.27,
+   "stop": "Ke Stírce",
    "code": "A",
    "lines": [
-    "1",
-    "5",
-    "25"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 2275.05,
-     "y": 1522.36,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 2274.12,
-     "y": 1515.64,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 2275.04,
-     "y": 1522.28,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     2275.05,
-     1522.36
-    ],
-    "the timetable's point (orange)": [
-     2274.12,
-     1515.64
-    ],
-    "the platform's front end (white)": [
-     2275.04,
-     1522.28
-    ]
-   },
-   "feed": [
-    2266.14,
-    1516.97
-   ],
-   "pinFrom": "osm",
-   "osm_node": 293572389,
-   "info": "Dělnická A (U81Z1P; lines 1, 5, 25): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U85Z1P",
-   "title": "Divoká Šárka A",
-   "x": -6843.79,
-   "y": 1536.73,
-   "stop": "Divoká Šárka",
-   "code": "A",
-   "lines": [
-    "20",
-    "26"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -6843.79,
-     "y": 1536.73,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -6846.23,
-     "y": 1537.22,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -6844.89,
-     "y": 1536.95,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -6843.79,
-     1536.73
-    ],
-    "the timetable's point (orange)": [
-     -6846.23,
-     1537.22
-    ],
-    "the platform's front end (white)": [
-     -6844.89,
-     1536.95
-    ]
-   },
-   "feed": [
-    -6846.37,
-    1534.04
-   ],
-   "pinFrom": "osm",
-   "osm_node": 11282180219,
-   "info": "Divoká Šárka A (U85Z1P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U85Z2P",
-   "title": "Divoká Šárka B",
-   "x": -6910.2,
-   "y": 1553.58,
-   "stop": "Divoká Šárka",
-   "code": "B",
-   "lines": [
-    "20",
-    "26"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -6910.2,
-     "y": 1553.58,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -6907.9,
-     "y": 1553.12,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -6909.9,
-     "y": 1553.52,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -6910.2,
-     1553.58
-    ],
-    "the timetable's point (orange)": [
-     -6907.9,
-     1553.12
-    ],
-    "the platform's front end (white)": [
-     -6909.9,
-     1553.52
-    ]
-   },
-   "feed": [
-    -6907.58,
-    1556.25
-   ],
-   "pinFrom": "osm",
-   "osm_node": 11282180218,
-   "info": "Divoká Šárka B (U85Z2P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U385Z12P",
-   "title": "Pankrác B",
-   "x": 800.27,
-   "y": -4223.26,
-   "stop": "Pankrác",
-   "code": "B",
-   "lines": [
-    "19"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 800.27,
-     "y": -4223.26,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 801.53,
-     "y": -4226.45,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 801.49,
-     "y": -4226.34,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     800.27,
-     -4223.26
-    ],
-    "the timetable's point (orange)": [
-     801.53,
-     -4226.45
-    ],
-    "the platform's front end (white)": [
-     801.49,
-     -4226.34
-    ]
-   },
-   "feed": [
-    799.5,
-    -4227.15
-   ],
-   "pinFrom": "osm",
-   "osm_node": 8050080041,
-   "info": "Pankrác B (U385Z12P; lines 19): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U474Z2P",
-   "title": "Vysočanská B",
-   "x": 6174.52,
-   "y": 1834.61,
-   "stop": "Vysočanská",
-   "code": "B",
-   "lines": [
-    "12",
-    "31",
-    "92"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 6174.52,
-     "y": 1834.61,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 6182.0,
-     "y": 1833.81,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 6182.52,
-     "y": 1833.74,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     6174.52,
-     1834.61
-    ],
-    "the timetable's point (orange)": [
-     6182.0,
-     1833.81
-    ],
-    "the platform's front end (white)": [
-     6182.52,
-     1833.74
-    ]
-   },
-   "feed": [
-    6181.36,
-    1829.02
-   ],
-   "pinFrom": "osm",
-   "osm_node": 5859806085,
-   "info": "Vysočanská B (U474Z2P; lines 12, 31, 92): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U482Z9P",
-   "title": "Náměstí Bratří Synků F",
-   "x": 1077.06,
-   "y": -2703.18,
-   "stop": "Náměstí Bratří Synků",
-   "code": "F",
-   "lines": [
-    "19"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 1077.06,
-     "y": -2703.18,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 1078.46,
-     "y": -2691.8,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 1076.98,
-     "y": -2703.82,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     1077.06,
-     -2703.18
-    ],
-    "the timetable's point (orange)": [
-     1078.46,
-     -2691.8
-    ],
-    "the platform's front end (white)": [
-     1076.98,
-     -2703.82
-    ]
-   },
-   "feed": [
-    1081.01,
-    -2691.98
-   ],
-   "pinFrom": "osm",
-   "osm_node": 8805745455,
-   "info": "Náměstí Bratří Synků F (U482Z9P; lines 19): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U550Z2P",
-   "title": "Plynárna Michle B",
-   "x": 2655.4,
-   "y": -3820.66,
-   "stop": "Plynárna Michle",
-   "code": "B",
-   "lines": [
-    "11",
+    "3",
+    "17",
     "24",
-    "96"
+    "30",
+    "90",
+    "93"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": 2655.4,
-     "y": -3820.66,
+     "x": 2987.75,
+     "y": 3550.27,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 2987.68,
+     "y": 3551.16,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": 2651.3,
-     "y": -3820.89,
+     "x": 2988.02,
+     "y": 3550.73,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": 2655.41,
-     "y": -3820.66,
+     "x": 2985.1,
+     "y": 3545.83,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -570,357 +160,196 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     2655.4,
-     -3820.66
-    ],
-    "the timetable's point (orange)": [
-     2651.3,
-     -3820.89
-    ],
-    "the platform's front end (white)": [
-     2655.41,
-     -3820.66
-    ]
-   },
+   "points": {},
    "feed": [
-    2651.45,
-    -3829.39
+    2982.34,
+    3553.5
    ],
-   "pinFrom": "osm",
-   "info": "Plynárna Michle B (U550Z2P; lines 11, 24, 96): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 4096977750,
+   "info": "Ke Stírce A (U249Z1P; lines 3, 17, 24, 30, 90, 93): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U554Z1P",
-   "title": "Dědina A",
-   "x": -8434.48,
-   "y": 1392.72,
-   "stop": "Dědina",
-   "code": "A",
-   "lines": [
-    "20",
-    "26"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -8434.48,
-     "y": 1392.72,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -8432.09,
-     "y": 1389.3,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -8432.02,
-     "y": 1389.2,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -8434.48,
-     1392.72
-    ],
-    "the timetable's point (orange)": [
-     -8432.09,
-     1389.3
-    ],
-    "the platform's front end (white)": [
-     -8432.02,
-     1389.2
-    ]
-   },
-   "feed": [
-    -8434.79,
-    1387.44
-   ],
-   "pinFrom": "osm",
-   "osm_node": 11282180233,
-   "info": "Dědina A (U554Z1P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U661Z1P",
-   "title": "Sídliště Na Dědině A",
-   "x": -7862.26,
-   "y": 1360.07,
-   "stop": "Sídliště Na Dědině",
-   "code": "A",
-   "lines": [
-    "20",
-    "26"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -7862.26,
-     "y": 1360.07,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -7862.36,
-     "y": 1359.99,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -7862.62,
-     "y": 1359.8,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -7862.26,
-     1360.07
-    ],
-    "the timetable's point (orange)": [
-     -7862.36,
-     1359.99
-    ],
-    "the platform's front end (white)": [
-     -7862.62,
-     1359.8
-    ]
-   },
-   "feed": [
-    -7860.05,
-    1357.53
-   ],
-   "pinFrom": "osm",
-   "osm_node": 1138379762,
-   "info": "Sídliště Na Dědině A (U661Z1P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U661Z2P",
-   "title": "Sídliště Na Dědině B",
-   "x": -7892.31,
-   "y": 1347.05,
-   "stop": "Sídliště Na Dědině",
-   "code": "B",
-   "lines": [
-    "20",
-    "26"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -7892.31,
-     "y": 1347.05,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -7893.75,
-     "y": 1345.98,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -7891.94,
-     "y": 1347.33,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -7892.31,
-     1347.05
-    ],
-    "the timetable's point (orange)": [
-     -7893.75,
-     1345.98
-    ],
-    "the platform's front end (white)": [
-     -7891.94,
-     1347.33
-    ]
-   },
-   "feed": [
-    -7895.78,
-    1348.36
-   ],
-   "pinFrom": "osm",
-   "osm_node": 11153208004,
-   "info": "Sídliště Na Dědině B (U661Z2P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U849Z2P",
-   "title": "Vinohradské hřbitovy B",
-   "x": 4050.18,
-   "y": -1643.51,
-   "stop": "Vinohradské hřbitovy",
-   "code": "B",
-   "lines": [
-    "7",
-    "11",
-    "26",
-    "91",
-    "98"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 4050.18,
-     "y": -1643.51,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 4052.45,
-     "y": -1644.18,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 4052.57,
-     "y": -1644.21,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     4050.18,
-     -1643.51
-    ],
-    "the timetable's point (orange)": [
-     4052.45,
-     -1644.18
-    ],
-    "the platform's front end (white)": [
-     4052.57,
-     -1644.21
-    ]
-   },
-   "feed": [
-    4051.91,
-    -1645.35
-   ],
-   "pinFrom": "osm",
-   "osm_node": 339985955,
-   "info": "Vinohradské hřbitovy B (U849Z2P; lines 7, 11, 26, 91, 98): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U864Z4P",
-   "title": "Vozovna Kobylisy D",
-   "x": 2963.25,
-   "y": 4627.52,
-   "stop": "Vozovna Kobylisy",
+   "id": "U480Z4P",
+   "title": "Masarykovo nádraží D",
+   "x": 808.82,
+   "y": -10.19,
+   "stop": "Masarykovo nádraží",
    "code": "D",
    "lines": [
-    "1",
     "3",
     "5",
     "6",
     "7",
     "15",
+    "23",
+    "24",
+    "26",
+    "91",
+    "92",
+    "94",
+    "96"
+   ],
+   "class": "track",
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 808.82,
+     "y": -10.19,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 808.82,
+     "y": -11.33,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 808.79,
+     "y": -10.46,
+     "label": "the timetable's point (on the track)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 808.67,
+     "y": -11.82,
+     "label": "the platform's front end",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "my own mark: place it on the map",
+    "unsure"
+   ],
+   "place_options": {
+    "my own mark: place it on the map": 1
+   },
+   "place_option": "my own mark: place it on the map",
+   "points": {},
+   "feed": [
+    811.48,
+    -10.44
+   ],
+   "pinFrom": "truth",
+   "osm_node": 4704922255,
+   "info": "Masarykovo nádraží D (U480Z4P; lines 3, 5, 6, 7, 15, 23, 24, 26, 91, 92, 94, 96): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
+  },
+  {
+   "kind": "stop point",
+   "id": "U532Z1P",
+   "title": "Výstaviště A",
+   "x": 1009.09,
+   "y": 1772.38,
+   "stop": "Výstaviště",
+   "code": "A",
+   "lines": [
+    "1",
+    "6",
+    "17",
+    "25",
+    "93"
+   ],
+   "class": "track",
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 1009.09,
+     "y": 1772.38,
+     "label": "the point now, on the track",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 1009.09,
+     "y": 1772.38,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 1007.13,
+     "y": 1770.75,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 1009.16,
+     "y": 1772.44,
+     "label": "the timetable's point (on the track)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1006.88,
+     "y": 1770.73,
+     "label": "the platform's front end",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "my own mark: place it on the map",
+    "unsure"
+   ],
+   "place_options": {
+    "my own mark: place it on the map": 1
+   },
+   "place_option": "my own mark: place it on the map",
+   "points": {},
+   "feed": [
+    1008.48,
+    1773.21
+   ],
+   "pinFrom": "dtm",
+   "osm_node": 310455013,
+   "info": "Výstaviště A (U532Z1P; lines 1, 6, 17, 25, 93): its point lies on the track (the survey's sign, within 1.5 m of the track's centre), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
+  },
+  {
+   "kind": "stop point",
+   "id": "U718Z2P",
+   "title": "Březiněveská B",
+   "x": 3104.43,
+   "y": 4025.71,
+   "stop": "Březiněveská",
+   "code": "B",
+   "lines": [
     "17",
     "24",
-    "25",
-    "90",
-    "91",
-    "96",
-    "98"
+    "90"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": 2963.25,
-     "y": 4627.52,
+     "x": 3104.43,
+     "y": 4025.71,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3104.37,
+     "y": 4025.71,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": 2960.5,
-     "y": 4639.05,
+     "x": 3104.65,
+     "y": 4024.74,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": 2963.25,
-     "y": 4627.49,
+     "x": 3104.51,
+     "y": 4025.34,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -928,72 +357,119 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     2963.25,
-     4627.52
-    ],
-    "the timetable's point (orange)": [
-     2960.5,
-     4639.05
-    ],
-    "the platform's front end (white)": [
-     2963.25,
-     4627.49
-    ]
-   },
+   "points": {},
    "feed": [
-    2967.15,
-    4640.38
+    3108.36,
+    4025.68
    ],
-   "pinFrom": "osm",
-   "osm_node": 4097318435,
-   "info": "Vozovna Kobylisy D (U864Z4P; lines 1, 3, 5, 6, 7, 15, 17, 24, 25, 90, 91, 96, 98): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 4096977777,
+   "info": "Březiněveská B (U718Z2P; lines 17, 24, 90): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U876Z2P",
-   "title": "Albertov B",
-   "x": -338.74,
-   "y": -2052.32,
-   "stop": "Albertov",
-   "code": "B",
+   "id": "U841Z1P",
+   "title": "Veletržní palác A",
+   "x": 1040.36,
+   "y": 1526.06,
+   "stop": "Veletržní palác",
+   "code": "A",
    "lines": [
-    "2",
     "6",
-    "18",
+    "17",
+    "93"
+   ],
+   "class": "track",
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 1040.36,
+     "y": 1526.06,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 1040.51,
+     "y": 1526.07,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 1040.18,
+     "y": 1526.74,
+     "label": "the timetable's point (on the track)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1040.97,
+     "y": 1523.69,
+     "label": "the platform's front end",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "my own mark: place it on the map",
+    "unsure"
+   ],
+   "place_options": {
+    "my own mark: place it on the map": 1
+   },
+   "place_option": "my own mark: place it on the map",
+   "points": {},
+   "feed": [
+    1039.68,
+    1526.88
+   ],
+   "pinFrom": "truth",
+   "osm_node": 1024913035,
+   "info": "Veletržní palác A (U841Z1P; lines 6, 17, 93): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
+  },
+  {
+   "kind": "stop point",
+   "id": "U864Z5P",
+   "title": "Vozovna Kobylisy E",
+   "x": 2968.62,
+   "y": 4588.61,
+   "stop": "Vozovna Kobylisy",
+   "code": "E",
+   "lines": [
+    "17",
     "24",
-    "93",
-    "95"
+    "90"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": -338.74,
-     "y": -2052.32,
+     "x": 2968.62,
+     "y": 4588.61,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 2968.63,
+     "y": 4588.56,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": -339.5,
-     "y": -2049.25,
+     "x": 2968.96,
+     "y": 4587.26,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": -338.62,
-     "y": -2052.85,
+     "x": 2968.8,
+     "y": 4587.9,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -1001,280 +477,59 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -338.74,
-     -2052.32
-    ],
-    "the timetable's point (orange)": [
-     -339.5,
-     -2049.25
-    ],
-    "the platform's front end (white)": [
-     -338.62,
-     -2052.85
-    ]
-   },
+   "points": {},
    "feed": [
-    -345.22,
-    -2050.43
+    2965.41,
+    4586.17
    ],
-   "pinFrom": "osm",
-   "osm_node": 4716283375,
-   "info": "Albertov B (U876Z2P; lines 2, 6, 18, 24, 93, 95): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 4680784421,
+   "info": "Vozovna Kobylisy E (U864Z5P; lines 17, 24, 90): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U921Z12P",
-   "title": "Želivského O",
-   "x": 3518.24,
-   "y": -1342.23,
-   "stop": "Želivského",
-   "code": "O",
-   "lines": [
-    "10",
-    "26",
-    "95",
-    "98"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 3518.24,
-     "y": -1342.23,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 3518.19,
-     "y": -1341.77,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 3518.32,
-     "y": -1342.89,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     3518.24,
-     -1342.23
-    ],
-    "the timetable's point (orange)": [
-     3518.19,
-     -1341.77
-    ],
-    "the platform's front end (white)": [
-     3518.32,
-     -1342.89
-    ]
-   },
-   "feed": [
-    3520.88,
-    -1341.86
-   ],
-   "pinFrom": "osm",
-   "osm_node": 8805754239,
-   "info": "Želivského O (U921Z12P; lines 10, 26, 95, 98): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U983Z1P",
-   "title": "Štvanice A",
-   "x": 1229.11,
-   "y": 719.93,
-   "stop": "Štvanice",
-   "code": "A",
-   "lines": [
-    "5",
-    "12"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 1229.11,
-     "y": 719.93,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 1228.71,
-     "y": 717.63,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 1228.93,
-     "y": 718.91,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     1229.11,
-     719.93
-    ],
-    "the timetable's point (orange)": [
-     1228.71,
-     717.63
-    ],
-    "the platform's front end (white)": [
-     1228.93,
-     718.91
-    ]
-   },
-   "feed": [
-    1226.04,
-    717.99
-   ],
-   "pinFrom": "osm",
-   "osm_node": 4806619504,
-   "info": "Štvanice A (U983Z1P; lines 5, 12): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U1040Z5P",
-   "title": "Na Knížecí J",
-   "x": -1342.94,
-   "y": -1937.94,
-   "stop": "Na Knížecí",
-   "code": "J",
-   "lines": [
-    "5",
-    "12",
-    "15",
-    "20",
-    "94"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -1342.94,
-     "y": -1937.94,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -1344.04,
-     "y": -1935.67,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -1340.19,
-     "y": -1946.03,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -1342.94,
-     -1937.94
-    ],
-    "the timetable's point (orange)": [
-     -1344.04,
-     -1935.67
-    ],
-    "the platform's front end (white)": [
-     -1340.19,
-     -1946.03
-    ]
-   },
-   "feed": [
-    -1337.22,
-    -1932.23
-   ],
-   "pinFrom": "osm",
-   "osm_node": 414186549,
-   "info": "Na Knížecí J (U1040Z5P; lines 5, 12, 15, 20, 94): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U1046Z1P",
-   "title": "Vlastina B",
-   "x": -7307.98,
-   "y": 1455.66,
-   "stop": "Vlastina",
+   "id": "U1074Z2P",
+   "title": "Krejcárek B",
+   "x": 3861.89,
+   "y": 296.38,
+   "stop": "Krejcárek",
    "code": "B",
    "lines": [
-    "20",
-    "26"
+    "30",
+    "31",
+    "90"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": -7307.98,
-     "y": 1455.66,
+     "x": 3861.89,
+     "y": 296.38,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3862.0,
+     "y": 296.25,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": -7310.0,
-     "y": 1455.26,
+     "x": 3863.84,
+     "y": 297.66,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": -7310.37,
-     "y": 1455.18,
+     "x": 3861.72,
+     "y": 296.27,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -1282,68 +537,60 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -7307.98,
-     1455.66
-    ],
-    "the timetable's point (orange)": [
-     -7310.0,
-     1455.26
-    ],
-    "the platform's front end (white)": [
-     -7310.37,
-     1455.18
-    ]
-   },
+   "points": {},
    "feed": [
-    -7309.17,
-    1452.72
+    3862.02,
+    299.57
    ],
-   "pinFrom": "osm",
-   "osm_node": 11282180221,
-   "info": "Vlastina B (U1046Z1P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 31624631,
+   "info": "Krejcárek B (U1074Z2P; lines 30, 31, 90): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U1046Z2P",
-   "title": "Vlastina A",
-   "x": -7368.04,
-   "y": 1448.45,
-   "stop": "Vlastina",
+   "id": "U2731Z1P",
+   "title": "Hodkovičky A",
+   "x": -2380.09,
+   "y": -7409.57,
+   "stop": "Hodkovičky",
    "code": "A",
    "lines": [
+    "3",
+    "17",
     "20",
-    "26"
+    "92"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": -7368.04,
-     "y": 1448.45,
+     "x": -2380.09,
+     "y": -7409.57,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -2380.02,
+     "y": -7409.58,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": -7369.47,
-     "y": 1448.23,
+     "x": -2379.96,
+     "y": -7409.21,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": -7369.42,
-     "y": 1448.24,
+     "x": -2380.23,
+     "y": -7409.95,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -1351,136 +598,60 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -7368.04,
-     1448.45
-    ],
-    "the timetable's point (orange)": [
-     -7369.47,
-     1448.23
-    ],
-    "the platform's front end (white)": [
-     -7369.42,
-     1448.24
-    ]
-   },
+   "points": {},
    "feed": [
-    -7370.12,
-    1451.32
+    -2377.7,
+    -7409.98
    ],
-   "pinFrom": "osm",
-   "osm_node": 11282180220,
-   "info": "Vlastina A (U1046Z2P; lines 20, 26): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 13275534335,
+   "info": "Hodkovičky A (U2731Z1P; lines 3, 17, 20, 92): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   },
   {
    "kind": "stop point",
-   "id": "U1071Z8P",
-   "title": "Depo Hostivař A",
-   "x": 6608.17,
-   "y": -2151.0,
-   "stop": "Depo Hostivař",
-   "code": "A",
-   "lines": [
-    "11"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 6608.17,
-     "y": -2151.0,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 6609.3,
-     "y": -2151.52,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 6627.39,
-     "y": -2159.93,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     6608.17,
-     -2151.0
-    ],
-    "the timetable's point (orange)": [
-     6609.3,
-     -2151.52
-    ],
-    "the platform's front end (white)": [
-     6627.39,
-     -2159.93
-    ]
-   },
-   "feed": [
-    6608.09,
-    -2153.23
-   ],
-   "pinFrom": "osm",
-   "osm_node": 9891762549,
-   "info": "Depo Hostivař A (U1071Z8P; lines 11): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U1071Z9P",
-   "title": "Depo Hostivař B",
-   "x": 6611.35,
-   "y": -2144.76,
-   "stop": "Depo Hostivař",
+   "id": "U2731Z2P",
+   "title": "Hodkovičky B",
+   "x": -2380.61,
+   "y": -7398.36,
+   "stop": "Hodkovičky",
    "code": "B",
    "lines": [
-    "11",
-    "19"
+    "3",
+    "17",
+    "20",
+    "92"
    ],
-   "class": "osm",
+   "class": "track",
    "status": "review",
    "mag": 1,
    "pick": true,
    "marks": [
     {
-     "x": 6611.35,
-     "y": -2144.76,
+     "x": -2380.61,
+     "y": -7398.36,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -2380.52,
+     "y": -7398.4,
      "label": "OSM's stop position",
      "color": "#3e9dff"
     },
     {
-     "x": 6611.65,
-     "y": -2144.9,
+     "x": -2380.35,
+     "y": -7397.63,
      "label": "the timetable's point (on the track)",
      "color": "#ff9e31"
     },
     {
-     "x": 6611.92,
-     "y": -2145.03,
+     "x": -2380.46,
+     "y": -7397.94,
      "label": "the platform's front end",
      "color": "#ffffff"
     }
    ],
    "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
     "my own mark: place it on the map",
     "unsure"
    ],
@@ -1488,235 +659,14 @@
     "my own mark: place it on the map": 1
    },
    "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     6611.35,
-     -2144.76
-    ],
-    "the timetable's point (orange)": [
-     6611.65,
-     -2144.9
-    ],
-    "the platform's front end (white)": [
-     6611.92,
-     -2145.03
-    ]
-   },
+   "points": {},
    "feed": [
-    6610.93,
-    -2147.22
+    -2382.39,
+    -7397.32
    ],
-   "pinFrom": "osm",
-   "osm_node": 9891762548,
-   "info": "Depo Hostivař B (U1071Z9P; lines 11, 19): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U1071Z10P",
-   "title": "Depo Hostivař C",
-   "x": 6613.92,
-   "y": -2138.23,
-   "stop": "Depo Hostivař",
-   "code": "C",
-   "lines": [
-    "19"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 6613.92,
-     "y": -2138.23,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 6614.72,
-     "y": -2138.6,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 6614.94,
-     "y": -2138.7,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     6613.92,
-     -2138.23
-    ],
-    "the timetable's point (orange)": [
-     6614.72,
-     -2138.6
-    ],
-    "the platform's front end (white)": [
-     6614.94,
-     -2138.7
-    ]
-   },
-   "feed": [
-    6613.9,
-    -2140.78
-   ],
-   "pinFrom": "osm",
-   "osm_node": 9891762547,
-   "info": "Depo Hostivař C (U1071Z10P; lines 19): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U1071Z11P",
-   "title": "Depo Hostivař I",
-   "x": 6589.9,
-   "y": -1992.41,
-   "stop": "Depo Hostivař",
-   "code": "I",
-   "lines": [
-    "11",
-    "19",
-    "95"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": 6589.9,
-     "y": -1992.41,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 6588.62,
-     "y": -1992.14,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": 6588.42,
-     "y": -1992.1,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     6589.9,
-     -1992.41
-    ],
-    "the timetable's point (orange)": [
-     6588.62,
-     -1992.14
-    ],
-    "the platform's front end (white)": [
-     6588.42,
-     -1992.1
-    ]
-   },
-   "feed": [
-    6588.79,
-    -1990.09
-   ],
-   "pinFrom": "osm",
-   "osm_node": 3406725840,
-   "info": "Depo Hostivař I (U1071Z11P; lines 11, 19, 95): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
-  },
-  {
-   "kind": "stop point",
-   "id": "U2711Z2P",
-   "title": "Slivenec B",
-   "x": -5956.73,
-   "y": -6345.92,
-   "stop": "Slivenec",
-   "code": "B",
-   "lines": [
-    "5",
-    "21",
-    "94"
-   ],
-   "class": "osm",
-   "status": "review",
-   "mag": 1,
-   "pick": true,
-   "marks": [
-    {
-     "x": -5956.73,
-     "y": -6345.92,
-     "label": "OSM's stop position",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -5956.65,
-     "y": -6345.84,
-     "label": "the timetable's point (on the track)",
-     "color": "#ff9e31"
-    },
-    {
-     "x": -5957.06,
-     "y": -6346.27,
-     "label": "the platform's front end",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "OSM's stop position (blue)",
-    "the timetable's point (orange)",
-    "the platform's front end (white)",
-    "my own mark: place it on the map",
-    "unsure"
-   ],
-   "place_options": {
-    "my own mark: place it on the map": 1
-   },
-   "place_option": "my own mark: place it on the map",
-   "points": {
-    "OSM's stop position (blue)": [
-     -5956.73,
-     -6345.92
-    ],
-    "the timetable's point (orange)": [
-     -5956.65,
-     -6345.84
-    ],
-    "the platform's front end (white)": [
-     -5957.06,
-     -6346.27
-    ]
-   },
-   "feed": [
-    -5958.51,
-    -6344.59
-   ],
-   "pinFrom": "osm",
-   "osm_node": 11259191666,
-   "info": "Slivenec B (U2711Z2P; lines 5, 21, 94): no survey sign along its platform, so OSM's stop position (blue) by rule: one of a sample of the class's 34; is that where the front stops? Pick the point that is right, or place your own mark."
+   "pinFrom": "truth",
+   "osm_node": 13275534336,
+   "info": "Hodkovičky B (U2731Z2P; lines 3, 17, 20, 92): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
   }
  ]
 }

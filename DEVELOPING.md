@@ -846,7 +846,9 @@ points no source settles, a card each where the stop's point lies over 5 m from 
 where there is no survey sign (#729). A card is keyed by the stop's ID (`python -P -E tools/city_stops_review.py`, after
 the city's platforms are built: The city's steps); `--import` takes the answers from every line's file into `data/truth.json` `stopSigns` (by
 place), `cityPlatforms` and `stopPlaces` (#967); a set with no card left goes. The OSM class's sample kept its rule
-(own marks 0.4-3.8 m from OSM's), and its other 24 stops are asked too, on the maintainer's word (`ASK_ALL`). An answer in a card's `place_options` places one point or two (`px2`,
+(own marks 0.4-3.8 m from OSM's), and its other 24 stops are asked too, on the maintainer's word (`ASK_ALL`): a
+point on the track is asked for the sign's place beside it, as is a stop whose point lies on the track without one
+(`track`: 10, the five lines' answers at a track pin and a survey sign on the centre line). An answer in a card's `place_options` places one point or two (`px2`,
 `py2`).
 `?line=17&review=reports/review/track-sources-17.json` lists where the track is not from DI and where DI and
 OSM disagree on a switch (#20, `tools/track_sources.py`); "matches reality" recorded in `data/truth.json`
