@@ -37,6 +37,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm_points.py` (-P -E) · DEVELOPING.md › The city's steps
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
+- `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
 - `fact_review.py` (-P -E): The facts a source now matches, for the maintainer's review before they retire (#670): · DATA.md › Publishing
@@ -163,6 +164,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `contactors.js` (page): Run by tools/test_sounds.py: real TR37 transitions, recorded before the audio frame (#590).
 - `crossingSlab.js` (page): Rendered pedestrian surfaces above rail heads, grouped in 20 m route sections (#146).
 - `decks.py` (-P -E): The survey's decks against the structures that carry them, as built (#445). · DEVELOPING.md › Review mode
+- `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges along its route (tools/edge_lists.py, #715 ste… · DEVELOPING.md › A line's route
 - `frametime.js` (page): Dev bench (not part of the game): the frame time and the draw calls with a tram model (#248, #250).
 - `giveway.js` (page): Cars and the trams' bodies where the car ways meet the tracks (#602). Static: every way a car drives through a
 - `graph_curvature.py` (-P -E): The city's track graph's curvature against the lines' (#715 step 1): at every metre of each line's path, the radius
