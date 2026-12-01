@@ -21,6 +21,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478).
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wall rosettes as the
+- `city_platforms.py` (-P -E): The city's tram platforms (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2-§3): every tram platform
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).

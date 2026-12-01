@@ -97,8 +97,11 @@ def beside(pts, rt):
 
 
 def nearest_path(pts, paths):
-    """(path, beside(...)) for the path the points lie nearest, as the game draws a platform along; None off them."""
-    return min(((rt, b) for rt in paths if (b := beside(pts, rt))), key=lambda t: t[1][3], default=None)
+    """(path, beside(...)) for the path the points lie nearest, as the game draws a platform along; None off them.
+    `paths`: the routes, or a function giving the routes near the points (the city's, tools/city_platforms.py: every
+    route against every platform is too many)."""
+    near = paths(pts) if callable(paths) else paths
+    return min(((rt, b) for rt in near if (b := beside(pts, rt))), key=lambda t: t[1][3], default=None)
 
 
 def match(platforms, stops, paths=(), reach=25.0):
@@ -111,7 +114,12 @@ def match(platforms, stops, paths=(), reach=25.0):
     on = [nearest_path([q[:2] for q in p["p"]], paths) for p in platforms]
     pairs = []
     for j, p in enumerate(platforms):
+        # (a stop AHEAD m and more outside the platform's box is that far from it: no pair, without the distance)
+        x0, x1 = min(q[0] for q in p["p"]) - AHEAD, max(q[0] for q in p["p"]) + AHEAD
+        y0, y1 = min(q[1] for q in p["p"]) - AHEAD, max(q[1] for q in p["p"]) + AHEAD
         for i, s in enumerate(stops):
+            if not (x0 < s["q"][0] < x1 and y0 < s["q"][1] < y1):
+                continue
             d = dist(s["q"], p["p"], p.get("area"))
             if d >= AHEAD:
                 continue
