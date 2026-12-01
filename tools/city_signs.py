@@ -192,7 +192,7 @@ def main():
     near = shapely.STRtree(lines)
     beside = len(set(near.query(shapely.points(signs), predicate="dwithin", distance=SIDE)[0].tolist()))
     # each stop along its track: its platform's (tools/city_platforms.py), else the nearest track's
-    _, platforms, bound, _, _ = city_platforms.build()
+    _, platforms, bound, *_ = city_platforms.build()
     with open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8") as f:
         T = track_paths.Tracks(g, json.load(f)["dir"])
     stops = []

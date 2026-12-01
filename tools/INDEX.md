@@ -120,6 +120,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · DEVELOPING.md › The city's steps
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
 - `stepped_review.py` (-P -E): Review cards for the curves drawn in steps (#368): every place tools/lint.js `steppedCurves`… · DEVELOPING.md › The single steps
+- `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): Where are the stop signs? The archive DTM's signs against OSM's stop positions and the timetable's (G… · DATA.md › Publishing
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are, grad… · DEVELOPING.md › Heavy jobs

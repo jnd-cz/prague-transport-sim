@@ -23,6 +23,10 @@ platforms left without a stop: another OSM way of one that has it, or one no tra
 `joined` gives a line's records from the two ({p, area, w, shelter, name, code, stop, lines, id, twin, unused, fb},
 a stop without a platform as its point): what tools/dtm.py --city names the shelters' stops by, and what `--check`
 compares with each line's `platforms`.
+
+**The stop points** (tools/stop_points.py): the world's file lists them (`points`: where a tram's front stops, from
+the maintainer's placed signs, the survey's, OSM's stop positions and a rule) and each platform those along it; the
+service's file gives each stop its point (`point`, with `ref` and `far`).
 """
 import argparse
 import glob
@@ -46,9 +50,11 @@ STOPS = os.path.join(ROOT, "data", "city.stops.json")
 FORMAT = 2
 STOP_NEAR = 10.0   # m: a PID tram stop this near a track is on it (tools/platforms.py)
 OWN_TRACK = 0.5    # m: a platform's track is a stop's own when the stop is no farther from it than from its nearest
+REAR = 5.0         # m before a platform's rear end that a stop sharing it may stand (tools/stop_points.py BACK)
 # (what tools/platforms.py writes of a platform; tools/placement.py adds where a line draws it: path, side, s0, s1 ...)
 FIELDS = ("p", "area", "w", "shelter", "name", "code", "stop", "lines", "id", "twin", "unused", "gtfs", "fb")
-WORLD = ("p", "area", "w", "shelter", "name", "way", "edge", "side", "known")   # a platform's fields in the world's file
+# a platform's fields in the world's file
+WORLD = ("p", "area", "w", "shelter", "name", "way", "edge", "side", "known", "points")
 
 
 def is_platform(t):
@@ -126,36 +132,38 @@ def gtfs_stops(rd, active, xy, tracks, near=STOP_NEAR):
     return out
 
 
-def bind(platforms, stops, beside, reach=25.0):
+def bind(platforms, stops, beside):
     """The timetable's stops on the world's platforms: (stops with `platform`: the index or None; the platforms left
     without one that are another way of one with it, `twin`; those no tram stops at, `unused`).
     First a line's rule, one stop a platform (`match`). Then each stop left over takes the platform of its own track
-    (the track nearest the stop, to OWN_TRACK) that it stands along, as `match` measures it, on its side first:
+    (the track nearest the stop, to OWN_TRACK) that it stands along, on its side first:
     - `shares`: the platform has its stop already. A terminus has its arrival and departure stops along one platform
       (Královka H and G on the inner loop track; the maintainer, #962, 2026-12-01).
     - `across`: the stop stands on the other side of that track. A loop's second track lets its passengers off onto
       the track's surface beside the common platform (Olšanské hřbitovy; the maintainer, #962, 2026-12-01).
     The other direction's platform is never taken so: its track is not the stop's."""
     on = pm.match(platforms, stops, beside)
+    paths = [pm.nearest_path([q[:2] for q in p["p"]], beside) for p in platforms]
     at = {i: j for j, i in on.items()}
     how = {}
-    paths = None
     for i, st in enumerate(stops):
         if i in at:
             continue
         own = beside.T.near([st["q"]], STOP_NEAR)
         if not own:
             continue
-        paths = paths or [pm.nearest_path([q[:2] for q in p["p"]], beside) for p in platforms]
         d_own = min(beside.T.lines[e].distance(shapely.Point(st["q"])) for e in own)
         cands = []
         for j, p in enumerate(platforms):
             d = pm.dist(st["q"], p["p"], p.get("area"))
             if not paths[j] or d >= pm.AHEAD:
                 continue
-            rt, (side, _, s1, _) = paths[j]
+            rt, (side, s0, s1, _) = paths[j]
             b = pm.beside([st["q"]], rt)
-            if not b or b[3] > d_own + OWN_TRACK or not (d < reach or s1 < b[1] < s1 + pm.AHEAD):
+            # (along the platform itself: from REAR m before its rear end to AHEAD past its front, where a stop point
+            # may stand; a stop 15 m behind a platform's rear end is not on it: Ústřední dílny DP G, on the road at
+            # the junction before B's, the maintainer, #715, 2026-12-01)
+            if not b or b[3] > d_own + OWN_TRACK or not s0 - REAR <= b[1] < s1 + pm.AHEAD:
                 continue
             cands.append((not (b[0] == side or b[3] <= pm.ON_TRACK), d, j))
         if cands:
@@ -236,8 +244,8 @@ def flags(platforms, bound):
 
 
 def build(root=ROOT):
-    """(the graph, the world's platforms, the stops bound, twin, unused) from the graph, OSM's extract and the pinned
-    timetable."""
+    """(the graph, the world's platforms, the stops bound, twin, unused, the world's stop points) from the graph, OSM's
+    extract, the signs and the pinned timetable."""
     from build_line import gtfs_open
     from geo import Frame
     import osm_local
@@ -253,7 +261,26 @@ def build(root=ROOT):
     platforms = world(osm_platforms(osm_local.ways(is_platform), F.xy, T.lines), beside)
     rd, active = gtfs_open()
     bound, twin, unused = bind(platforms, gtfs_stops(rd, active, F.xy, T.lines), beside)
-    return g, platforms, bound, twin, unused
+    # the stop points (tools/stop_points.py): the world's from the placed signs, the survey's and OSM's stop positions;
+    # then each stop's
+    import city_signs
+    import stop_points
+    from stop_signs_review import stop_positions
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        placed = [(s["x"], s["y"]) for s in json.load(f).get("stopSigns", {}).get("signs", [])]
+    survey = city_signs.load_signs(F)[1] if os.path.exists(city_signs.OUT) else []
+    if not survey:
+        print("no raw/dtmpoints/city.signs.json (tools/city_signs.py --fetch): the stop points without the survey's signs")
+    named, nodes = {}, []
+    for name, lat, lon, _ in stop_positions():
+        x, y = (float(v) for v in F.xy(lat, lon))
+        named.setdefault(name, []).append((x, y))
+        nodes.append((x, y))
+    # (track with no one way of its own is run both ways, or not tagged: its platforms get the other direction's point)
+    both = [j for j, p in enumerate(platforms) if "edge" in p and sp["dir"][p["edge"]] == 0]
+    points = stop_points.world(T, platforms, beside, placed, survey, nodes, both)
+    stop_points.bind(T, platforms, bound, points, beside, named)
+    return g, platforms, bound, twin, unused, points
 
 
 def lines_check(out, root=ROOT):
@@ -286,8 +313,10 @@ def main():
     ap.add_argument("--flags", action="store_true", help="the stops with no platform and the names that differ; write nothing")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    g, platforms, bound, twin, unused = build()
+    g, platforms, bound, twin, unused, points = build()
     none, names = flags(platforms, bound)
+    import stop_points
+    c = stop_points.summary(points, bound)
     print(f"the city's platforms ({g['build']}): {len(platforms)} of OSM beside a track ({sum(p['area'] for p in platforms)} areas; "
           f"{sum(1 for p in platforms if p.get('side') == -1)} on the doors' side of their track, "
           f"{sum(1 for p in platforms if p.get('side') == 1)} on the left, {sum(1 for p in platforms if 'edge' not in p)} beside no "
@@ -297,6 +326,9 @@ def main():
           f"track), {len(none)} with none; "
           f"platforms without a stop: {len(twin)} the other way of one, {len(unused)} unused; OSM's name differs at {len(names)} "
           f"({', '.join(f'{k} {sum(1 for n in names if n[0] == k)}' for k in ('spelling', 'suffix', 'other'))})")
+    print(f"stop points: {len(points)} ({', '.join(f'{k} {v}' for k, v in c['points'].items())}; {c['back']} for the other "
+          f"direction of track run both ways); the stops' points: {', '.join(f'{k} {v}' for k, v in c['stops'].items())}, "
+          f"none {c['none']}; over {stop_points.ASK:.0f} m from their reference {c['far']}; to ask {c['ask']}")
     if args.flags:
         from geo import Frame
         F = Frame()
@@ -304,6 +336,13 @@ def main():
         for s in sorted(none, key=lambda s: (s["name"], s["code"])):
             lat, lon = (float(v) for v in F.ll(*s["q"]))
             print(f"  {s['name']} {s['code']} ({s['id']}; lines {', '.join(s['lines'])}) {lat:.6f}, {lon:.6f}")
+        print("stops with no stop point:")
+        for s in sorted((s for s in bound if s.get("point") is None), key=lambda s: (s["name"], s["code"])):
+            print(f"  {s['name']} {s['code']}")
+        print(f"the survey's sign over {stop_points.ASK:.0f} m from the stop's reference:")
+        for s in sorted((s for s in bound if "far" in s), key=lambda s: -s["far"]):
+            lat, lon = (float(v) for v in F.ll(*points[s["point"]]["on"]))
+            print(f"  {s['name']} {s['code']}: {s['far']} m from {'OSM' if s['ref'] == 'osm' else 'the timetable'}'s ({lat:.6f}, {lon:.6f})")
         print("sharing a platform, or across their track:")
         for s in sorted((s for s in bound if s.get("shares") or s.get("across")), key=lambda s: (s["name"], s["code"])):
             other = next((o for o in bound if o["platform"] == s["platform"] and o is not s), None)
@@ -321,8 +360,22 @@ def main():
                 print(f"    {name} {code}: {what}")
             for name in missing:
                 print(f"    not in the city's: {name}")
+        print("| line | stops | the same stop point (0.5 m) | within 2 m | farther | the city has none |\n|---|---|---|---|---|---|")
+        for path in sorted(glob.glob(os.path.join(ROOT, "data", "line*.json")), key=lambda q: (len(q), q)):
+            m = re.fullmatch(r"line(\d+)\.json", os.path.basename(path))
+            if not m:
+                continue
+            with open(path, encoding="utf-8") as f:
+                rows = stop_points.line_check(json.load(f), bound, points)
+            d = [r for r in rows if r[3] is not None]
+            print(f"| {m.group(1)} | {len(rows)} | {sum(1 for r in d if r[3] <= 0.5)} | {sum(1 for r in d if 0.5 < r[3] <= 2)} | "
+                  f"{sum(1 for r in d if r[3] > 2)} | {sum(1 for r in rows if r[1] is not None and r[3] is None)} |")
+            for name, mine, city, dist in rows:
+                if dist is None or dist > 0.5:
+                    print(f"    {name}: the line's {mine}, the city's {city}{'' if dist is None else f', {dist:.1f} m apart'}")
         return 0
-    doc = {"format": FORMAT, "graph": g["build"], "platforms": [{k: p[k] for k in WORLD if k in p} for p in platforms]}
+    doc = {"format": FORMAT, "graph": g["build"], "platforms": [{k: p[k] for k in WORLD if k in p} for p in platforms],
+           "points": points}
     doc["provenance"] = sources.stamp("city_platforms.py", {"platforms": sources.entry("stops", [len(platforms), 0])})
     doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:
