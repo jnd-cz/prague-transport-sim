@@ -83,6 +83,20 @@ class OnNetwork(unittest.TestCase):
         # against the way trams run on edge 1: no way
         self.assertIsNone(R.joined([[[0, 1, 0.0, 90.0]], [[1, 1, 10.0, 50.0]]], g, [0, -1]))
 
+    def test_a_lines_pieces_back_on_the_graph_with_their_s(self):
+        # (#715 step 2: the line's drawn path, its route positions where each piece ends; on_network's inverse) network
+        # edge 7 west from its 20 m to its end, a piece off the network, then edge 8 north to its 25.5 m
+        net, g = self.graph()
+        L7 = net.edges[7]["line"].length
+        got = R.to_graph_pieces([(7, 1, 20.0, L7), ("off", [(0, 0), (0, -3)]), (8, 1, 0.0, 25.5)], [80.0, 83.0, 108.5],
+                                net, g, R.edge_map(net, g))
+        self.assertEqual([p[:2] for p in got], [[0, -1], [1, 1]])   # (graph edge 0 is network 7 turned round)
+        self.assertAlmostEqual(got[0][2], (L7 - 20.0) * 100.0 / L7, places=3)
+        self.assertAlmostEqual(got[0][3], 0.0, places=3)
+        self.assertEqual(got[0][4:], [0.0, 80.0])
+        self.assertAlmostEqual(got[1][3], 25.5 * 50 / 51, places=3)   # (scaled to the graph's 50 m drawing)
+        self.assertEqual(got[1][4:], [83.0, 108.5])   # (the piece off the network left out, its metres kept)
+
 
 class PlainFrame:
     """A stand-in for geo.Frame without raw/'s grid (CI): lat, lon to x, y as lon, lat."""

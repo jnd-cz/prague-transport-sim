@@ -234,7 +234,11 @@ The order, each a PR with its checks:
 2. **Route files from the feed;** `lineN.json`'s route, stops and timetable derived from them, and its lists at `s`
    from the edges, the same numbers (`datadiff`); the page computes `s` from the route. #32 and #34 build on it.
    (The lines take their lists from the edges here, when a line is a list of edges, not in step 1 through each
-   line's own path, which this would redo: the maintainer, PR #930, 2026-11-29.)
+   line's own path, which this would redo: the maintainer, PR #930, 2026-11-29.) Measured (#715 step 2, 2026-11-30): the speeds, bridges and tunnels
+   read along a line's route give the line's own numbers (17,050 of 17,061 speed samples; structure ends within 0.1 m, on
+   line 17 nearer OSM's nodes than its own). The curvature gives them within 2 % on 95-97 % of the curve metres; within
+   8 m of a node the graph reads on into the straightest pass and a route into its own next edge, so a route reads its
+   curvature near a node from its own geometry.
 3. **Facts by place** (§4).
 4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31).
 5. **The per-line files removed.**
