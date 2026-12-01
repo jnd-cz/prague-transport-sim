@@ -17,7 +17,7 @@ import tools_index as ti  # noqa: E402
 def write(root, rel, text):
     p = os.path.join(root, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "w", encoding="utf-8") as fh:
+    with open(p, "w", encoding="utf-8", newline="\n") as fh:  # (as tools_index.py writes: CRLF on Windows is stale)
         fh.write(text)
     return p
 
