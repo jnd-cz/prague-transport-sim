@@ -11,8 +11,8 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   its words and are not read: a line without a route over the graph (a test's) falls back on them, each pass between
   the closest stops of the two names, and on the older `track` (ours or back, by the asking line's direction).
 - **The grassed-track list** (data/truth.json `grassTrack`, prazsketramvaje.cz): a stretch between its two points,
-  as a mark (its stops' places when it was converted; the list's own stop names are kept beside them); one whose
-  stops' names the timetable no longer has keeps its names only, and holds where a line still has stops so named. Where the maintainer's marks cover the track they
+  as a mark (its stops' places when it was converted; the list's own stop names are kept beside them, and where the
+  timetable no longer has a stop so named, `placed` says where the maintainer puts that end). Where the maintainer's marks cover the track they
   win, and what is left of a stretch stays if MIN_GRASS long.
 - **The survey's grass track:** a `green` area under the track axis (the survey's ground-level area at the route,
   data/lineN.dtm.json) for MIN_GRASS metres and more, read every SAMPLE m, runs less than JOIN m apart one section.
