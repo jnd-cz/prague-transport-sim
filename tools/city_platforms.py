@@ -45,6 +45,7 @@ OUT = os.path.join(ROOT, "data", "city.platforms.json")
 STOPS = os.path.join(ROOT, "data", "city.stops.json")
 FORMAT = 2
 STOP_NEAR = 10.0   # m: a PID tram stop this near a track is on it (tools/platforms.py)
+OWN_TRACK = 0.5    # m: a platform's track is a stop's own when the stop is no farther from it than from its nearest
 # (what tools/platforms.py writes of a platform; tools/placement.py adds where a line draws it: path, side, s0, s1 ...)
 FIELDS = ("p", "area", "w", "shelter", "name", "code", "stop", "lines", "id", "twin", "unused", "gtfs", "fb")
 WORLD = ("p", "area", "w", "shelter", "name", "way", "edge", "side", "known")   # a platform's fields in the world's file
@@ -125,14 +126,46 @@ def gtfs_stops(rd, active, xy, tracks, near=STOP_NEAR):
     return out
 
 
-def bind(platforms, stops, beside):
+def bind(platforms, stops, beside, reach=25.0):
     """The timetable's stops on the world's platforms: (stops with `platform`: the index or None; the platforms left
-    without one that are another way of one with it, `twin`; those no tram stops at, `unused`)."""
+    without one that are another way of one with it, `twin`; those no tram stops at, `unused`).
+    First a line's rule, one stop a platform (`match`). Then each stop left over takes the platform of its own track
+    (the track nearest the stop, to OWN_TRACK) that it stands along, as `match` measures it, on its side first:
+    - `shares`: the platform has its stop already. A terminus has its arrival and departure stops along one platform
+      (Královka H and G on the inner loop track; the maintainer, #962, 2026-12-01).
+    - `across`: the stop stands on the other side of that track. A loop's second track lets its passengers off onto
+      the track's surface beside the common platform (Olšanské hřbitovy; the maintainer, #962, 2026-12-01).
+    The other direction's platform is never taken so: its track is not the stop's."""
     on = pm.match(platforms, stops, beside)
+    at = {i: j for j, i in on.items()}
+    how = {}
+    paths = None
+    for i, st in enumerate(stops):
+        if i in at:
+            continue
+        own = beside.T.near([st["q"]], STOP_NEAR)
+        if not own:
+            continue
+        paths = paths or [pm.nearest_path([q[:2] for q in p["p"]], beside) for p in platforms]
+        d_own = min(beside.T.lines[e].distance(shapely.Point(st["q"])) for e in own)
+        cands = []
+        for j, p in enumerate(platforms):
+            d = pm.dist(st["q"], p["p"], p.get("area"))
+            if not paths[j] or d >= pm.AHEAD:
+                continue
+            rt, (side, _, s1, _) = paths[j]
+            b = pm.beside([st["q"]], rt)
+            if not b or b[3] > d_own + OWN_TRACK or not (d < reach or s1 < b[1] < s1 + pm.AHEAD):
+                continue
+            cands.append((not (b[0] == side or b[3] <= pm.ON_TRACK), d, j))
+        if cands:
+            across, _, j = min(cands)
+            at[i] = j
+            how[i] = {**({"shares": 1} if j in on else {}), **({"across": 1} if across else {})}
+            on.setdefault(j, i)
     marks = [dict(p, **({"stop": stops[on[j]]["q"]} if j in on else {})) for j, p in enumerate(platforms)]
     pm.leftovers(marks, beside)
-    at = {i: j for j, i in on.items()}
-    bound = [dict(s, platform=at.get(i)) for i, s in enumerate(stops)]
+    bound = [dict(s, platform=at.get(i), **how.get(i, {})) for i, s in enumerate(stops)]
     return bound, [j for j, m in enumerate(marks) if m.get("twin")], [j for j, m in enumerate(marks) if m.get("unused")]
 
 
@@ -140,14 +173,14 @@ def joined(platforms, bound, twin=(), unused=()):
     """A line's platform records from the world's platforms and the stops bound to them."""
     out = [{k: p[k] for k in ("p", "area", "w", "shelter", "name")} for p in platforms]
     for s in bound:
-        if s["platform"] is not None:
+        if s["platform"] is not None and not s.get("shares"):
             out[s["platform"]].update({"name": s["name"], "code": s["code"], "stop": s["q"], "lines": s["lines"], "id": s["id"]})
     for j in twin:
         out[j]["twin"] = 1
     for j in unused:
         out[j]["unused"] = 1
-    for s in bound:
-        if s["platform"] is None:
+    for s in bound:   # (a line's record holds one stop: a second stop of a platform is a point of its own, as one with none)
+        if s["platform"] is None or s.get("shares"):
             out.append({"p": [s["q"]], "gtfs": 1, "area": 0, "w": 0, "shelter": 0, "name": s["name"], "code": s["code"],
                         "stop": s["q"], "lines": s["lines"], "id": s["id"]})
     for pl in out:
@@ -197,7 +230,7 @@ def name_kind(osm, feed):
 
 def flags(platforms, bound):
     """(the stops with no platform, [(kind, OSM's name, the stop)] where the names differ)."""
-    names = [(k, platforms[s["platform"]]["name"], s) for s in bound if s["platform"] is not None
+    names = [(k, platforms[s["platform"]]["name"], s) for s in bound if s["platform"] is not None and not s.get("shares")
              and (k := name_kind(platforms[s["platform"]]["name"], s["name"]))]
     return [s for s in bound if s["platform"] is None], names
 
@@ -259,7 +292,9 @@ def main():
           f"{sum(1 for p in platforms if p.get('side') == -1)} on the doors' side of their track, "
           f"{sum(1 for p in platforms if p.get('side') == 1)} on the left, {sum(1 for p in platforms if 'edge' not in p)} beside no "
           f"path; the way trams run not known at {sum(1 for p in platforms if p.get('known') == 0)})")
-    print(f"the timetable's tram stops on a track: {len(bound)}; {len(bound) - len(none)} on a platform, {len(none)} with none; "
+    print(f"the timetable's tram stops on a track: {len(bound)}; {len(bound) - len(none)} on a platform "
+          f"({sum(1 for s in bound if s.get('shares'))} sharing one, {sum(1 for s in bound if s.get('across'))} across their "
+          f"track), {len(none)} with none; "
           f"platforms without a stop: {len(twin)} the other way of one, {len(unused)} unused; OSM's name differs at {len(names)} "
           f"({', '.join(f'{k} {sum(1 for n in names if n[0] == k)}' for k in ('spelling', 'suffix', 'other'))})")
     if args.flags:
@@ -269,6 +304,11 @@ def main():
         for s in sorted(none, key=lambda s: (s["name"], s["code"])):
             lat, lon = (float(v) for v in F.ll(*s["q"]))
             print(f"  {s['name']} {s['code']} ({s['id']}; lines {', '.join(s['lines'])}) {lat:.6f}, {lon:.6f}")
+        print("sharing a platform, or across their track:")
+        for s in sorted((s for s in bound if s.get("shares") or s.get("across")), key=lambda s: (s["name"], s["code"])):
+            other = next((o for o in bound if o["platform"] == s["platform"] and o is not s), None)
+            print(f"  {s['name']} {s['code']} ({s['id']}): {'shares with ' + other['name'] + ' ' + other['code'] if s.get('shares') and other else 'its own'}"
+                  f"{', across its track' if s.get('across') else ''}")
         print("OSM's name is not the timetable's:")
         for kind, osm, s in sorted(names, key=lambda n: (n[0], n[1], n[2]["code"])):
             print(f"  {kind}: {osm} / {s['name']} {s['code']}")
