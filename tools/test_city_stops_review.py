@@ -60,10 +60,15 @@ class Cards(unittest.TestCase):
 
     def test_a_class_by_rule_and_sample(self):
         W, S, T, beside, named = city()
-        old, R.SAMPLE = R.SAMPLE, 1
+        old, R.SAMPLE, every, R.ASK_ALL = R.SAMPLE, 1, R.ASK_ALL, set()
         try:
             _, b, _ = R.cards(W, S, T, beside, {}, named)
             self.assertEqual(len([c for c in b if c["class"] == "osm"]), 1)
+            # the maintainer's word asks every stop of the class (ASK_ALL)
+            R.ASK_ALL = {"osm"}
+            _, b, _ = R.cards(W, S, T, beside, {}, named)
+            self.assertEqual(sorted(c["id"] for c in b if c["class"] == "osm"), ["B", "D"])
+            R.ASK_ALL = set()
             first = next(c for c in b if c["class"] == "osm")["id"]
             other = ({"B", "D"} - {first}).pop()
             # the sample answered for the rule: the rest follow it, no card
@@ -80,7 +85,7 @@ class Cards(unittest.TestCase):
             self.assertEqual([c["id"] for c in b if c["class"] == "osm"], [other])
             self.assertEqual(next(c for c in classes if c["class"] == "osm")["against"], 1)
         finally:
-            R.SAMPLE = old
+            R.SAMPLE, R.ASK_ALL = old, every
 
     def test_the_maintainers_word_on_a_stop(self):
         W, S, T, beside, named = city()

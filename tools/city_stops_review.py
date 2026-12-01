@@ -22,7 +22,7 @@ data/truth.json `stopPlaces` is on its card, with only the answers left (KNOWN);
 - `none`: a stop on a platform with no point (one with no platform is the first set's);
 - `osm`, `rule`: no sign along the platform, so OSM's stop position, else the rule's point at the platform's front end:
   by rule and sample (#729), SAMPLE cards a class chosen by the stop's ID, the rest following the rule; one answer
-  against a class's rule asks every stop of the class.
+  against a class's rule asks every stop of the class, and so does the maintainer's word (ASK_ALL: the OSM class).
 A card offers the survey's sign, OSM's stop position, the timetable's point on the track and the platform's front
 end where it has them, and a mark placed on the map.
 
@@ -92,6 +92,9 @@ RULES = {"far": "the survey's sign is taken up to 5 m from the stop's reference 
          "osm": "no survey sign along the platform: OSM's stop position on its track is where the front stops",
          "rule": "neither a survey sign nor OSM's stop position along the platform: the front stops 0.5 m inside its front end"}
 CONFIRMS = {"osm": OSM, "rule": FRONT}   # the answer that keeps a class's rule
+# classes asked stop by stop though their sample keeps the rule: OSM's stop positions (the maintainer, 2026-12-01, #967:
+# "let me show those 24 stops in reviews too", after own marks 0.4-3.8 m from OSM's at the ten sampled)
+ASK_ALL = {"osm"}
 
 
 def rounded(p):
@@ -288,7 +291,7 @@ def cards(W, S, T, beside, truth, named):
     for cls, members in by.items():
         done = [f for f in signs if f.get("class") == cls]
         against = [f for f in done if cls in CONFIRMS and not keeps(f, cls, stops.get(f["id"]), W, T, beside, named)]
-        ask = members if cls not in CONFIRMS or against else sampled(members)[:max(0, SAMPLE - len(done))]
+        ask = members if cls not in CONFIRMS or against or cls in ASK_ALL else sampled(members)[:max(0, SAMPLE - len(done))]
         for st in ask:
             at = sources_at(st, W, T, beside, named)
             if at is not None:
