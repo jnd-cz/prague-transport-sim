@@ -267,6 +267,22 @@ what the lines' ground files list; `--list` each tile with its metres of track a
 `--districts` the survey districts the network needs and whether `raw/dtm/` holds them. No step writes a tile from
 it yet: the tiles' builds come with step 4's later stages.
 
+**The city's platforms and survey** (#715 step 4; not steps of `rebuild.py` yet, they join it with the first step
+that reads them). What is cheap is built once for the whole city, and what is dear (the street surfaces, the ground)
+per tile from its slice of that:
+- `python -P -E tools/city_platforms.py` writes `data/city.platforms.json`: every tram platform beside a track of the
+  graph with PID's stop, by a line's rules (`tools/platform_match.py`), beside the timetable's routes over the graph
+  (74 of them cover every track the 574 run). 693 platforms in 24 s; `--check` compares each built line's `platforms`
+  (all 353 the same).
+- `python -P -E tools/dtm.py --city` writes `data/city.dtm.json`: the survey round every track at once, the city in
+  a line's place (`city_place`: the graph's edges as points every 2 m, OSM's green by `tools/city_osm.py`, the city's
+  platforms, the districts `raw/dtm/` holds of those the network needs). 69,079 areas, 67 MB, 6 min; run alone it
+  waits for the night unless queued with its time (`heavy.py --expect 8m`).
+- `python -P -E tools/bench/city_survey.py --neighbours` compares it with each line's survey: 97.7-98.9 % of a line's
+  areas are the same to the centimetre, none is missing; of those that differ 95-100 % lie within 3 m of an area the
+  line's own run lacked (of the same ones 2-4 %): the kerbs, the decks and the outlines read an area's neighbours,
+  and a line's corridor ends 80 m from its route.
+
 ### The city terrain
 
 **The city terrain** (#428, the first step of #276's ground): `python -P -E tools/city_terrain.py` meshes IPR's

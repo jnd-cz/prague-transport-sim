@@ -131,6 +131,22 @@ class Build(unittest.TestCase):
         self.assertEqual(out["areas"], [])
         self.assertIn("dropped 1 areas", log)
 
+    def test_the_city_in_a_lines_place_gives_the_same_areas_in_its_own_file(self):
+        # (#715 step 4: a place with the line's points and the same package, no terrain grid of its own)
+        src = self.package({ROAD: ("POLYGON", [(square(0), None)])}, {ROAD_LINES: ("LINESTRING", [(square(0), 200.4)])})
+        line, _ = self.build(src)
+        place = {"line": dtm.CITY, "graph": "abc", "path": [[0, 0], [20, 0]], "green": [], "platforms": [],
+                 "districts": [DISTRICT], "missing": ["999999"]}
+        log = io.StringIO()
+        with redirect_stdout(log):
+            city = dtm.build(dtm.CITY, root=str(self.root), place=place)
+        self.assertEqual(city["areas"], line["areas"])
+        written = json.loads((self.root / "data/city.dtm.json").read_text(encoding="utf-8"))
+        self.assertEqual((written["areas"], written["graph"]), (line["areas"], "abc"))
+        self.assertIn("999999: no survey there", log.getvalue())      # (a district the network needs, not held)
+        self.assertIn("no set written for the city", log.getvalue())
+        self.assertFalse((self.root / "reports/review").exists())      # (the lines' review sets stay the lines')
+
     def test_importing_it_builds_nothing(self):
         # (#703: its work in build() and main(); the rebuild runs it as a script)
         self.assertTrue(callable(dtm.build) and callable(dtm.main))
