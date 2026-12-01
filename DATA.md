@@ -116,7 +116,8 @@ and download it only with `--fetch` (#223).
    districts from `raw/dtm/` before rebuilding; an available snapshot pair keeps priority over a newer one.
 2. Rebuild with `tools/rebuild.py` and check the lines (lints, benches). `build_line.py` alone leaves a line without
    heights, platforms, speeds and clearances; `data-publish` refuses such a file.
-3. `python -I tools/snapshot.py publish <YYYY-MM-DD> --note "what changed"`: uploads the new files,
+3. `python -I tools/snapshot.py publish <YYYY-MM-DD><letter> --note "what changed"` (the day's first `a`, then `b`
+   …: [snapshots/README.md](snapshots/README.md)): uploads the new files,
    writes `snapshots/<id>.json` and sets `snapshots/CURRENT`. Add its row at the top of
    [snapshots/README.md](snapshots/README.md).
 4. `data-publish`, then commit `snapshots/` and `data/MANIFEST.json` together.

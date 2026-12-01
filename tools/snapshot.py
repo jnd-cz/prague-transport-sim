@@ -16,7 +16,7 @@ Usage (python -I is enough; the store is reached with the system's `sftp`, ssh c
     python -I tools/snapshot.py fetch              # raw/ for snapshots/CURRENT (checks every hash; removes what it replaced)
     python -I tools/snapshot.py data-fetch         # data/ for data/MANIFEST.json
     python -I tools/snapshot.py status             # what differs locally
-    python -I tools/snapshot.py publish 2026-11-05 --note "new OSM and GTFS"   # raw/ -> new snapshot
+    python -I tools/snapshot.py publish 2026-12-02a --note "new OSM and GTFS"  # raw/ -> new snapshot (the day's first: a)
     python -I tools/snapshot.py data-publish --note "line 17 rebuilt"        # data/ -> MANIFEST (raw/ must match the snapshot;
                                                    # the branch's issue holds the `rebuild` label, #280)
     python -I tools/snapshot.py verify [--base main]   # after a publish: all in the store, new files intact
@@ -405,14 +405,15 @@ def load_snapshot(sid):
         return json.load(f)
 
 
-# a snapshot's id: its date, and a letter for a later one that day, from a (2026-11-08a; snapshots/README.md); any other word was taken for one,
-# `publish --help` included, which wrote snapshots/--help.json and set CURRENT to it (#424)
-SNAPSHOT_ID = re.compile(r"\d{4}-\d{2}-\d{2}[a-z]?")
+# a new snapshot's id: its date and a letter, the day's first a, then b … (2026-12-02a; snapshots/README.md, #963; older
+# ids may lack it); any other word was taken for one, `publish --help` included, which wrote snapshots/--help.json and
+# set CURRENT to it (#424)
+SNAPSHOT_ID = re.compile(r"\d{4}-\d{2}-\d{2}[a-z]")
 
 
 def publish(store, sid, note):
     if not SNAPSHOT_ID.fullmatch(sid):
-        raise SystemExit(f"snapshot id {sid!r}: a date, and a letter for a later one that day, from a (2026-11-09, 2026-11-09a)")
+        raise SystemExit(f"snapshot id {sid!r}: a date and a letter, the day's first a, then b ... (2026-12-02a, 2026-12-02b)")
     if os.path.exists(os.path.join(SNAPDIR, f"{sid}.json")):
         raise SystemExit(f"snapshot {sid} exists: choose a new id")
     print("hashing raw/ ...", flush=True)
