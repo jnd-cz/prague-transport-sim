@@ -111,6 +111,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `sound_lists.py` (-I): The sound events, loops and parameters (#528) from src/audio.js into docs/vehicles.md, so the docs cannot drift.
 - `sources.py` (-I): Sources per layer, in fallback order, and the provenance every built file carries (#10). · DEVELOPING.md › Facts in data/truth.json
 - `speed_survey.py` (-P -E): What the OSM tram ways say about speed along each built line, for the speed limits and signs (#211).
+- `stairs_levels_review.py` (-P -E): Stairs whose survey outline lies at one level where IPR's lidar has a flight: measured per line, and some of each
 - `stairs_review.py` (-P -E): The survey's stairs as the ground draws them: measured per line, and the worst for the user's review (#… · DATA.md › Everyday use
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · DEVELOPING.md › The city's steps
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
@@ -155,7 +156,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.
 - `zps_outline.py` (-P -E): The survey's street outlines where the survey and IPR's lidar disagree: a vertex the survey alone sets off takes the
 - `zps_shelters.py` (-P -E): Shelter footprints in the survey's platforms: the hole a shelter leaves is filled, and its place and size kept for
-- `zps_source.py` (-P -E): The street survey's 3D lines as they come, for review mode's Source layer (#140): · DEVELOPING.md › Review mode
+- `zps_source.py` (-P -E): The street survey's 3D lines as they come, for review mode's Source layer (#140) and the ground's sta… · DEVELOPING.md › Review mode
 
 ## tools/bench/
 

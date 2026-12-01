@@ -1015,6 +1015,44 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     V by line 37's stair well (a 2 m step along its rim); held at the edge alone, a footpath under a 5.6 m wall dipped
     0.3 m into the smear 1.5-2 m in; OSM's footprint stops 1.2 m short of the slab; a sidewalk's outline points near
     the reading did not tell the slab from a ramp, whose outline carries the top's level 0.6-1 m off IPR.
+  - *Stairs at one level* (`tools/stairs_levels_review.py`, batch G's ground, 2026-11-29): four of the review's cards
+    the maintainer answered unsure (ramps and stairs down to underpasses) are stairs whose own outline carries the level
+    of what they meet, at the flight's top or its foot, while IPR inside them falls as one plane: by the ramp at line 17
+    (-407, -9170), stairs 7675 at 280.5-280.7 m on 58 of its 60 points over a flight 280.7 → 276.9 m, drawn flat and
+    ending in a 3 m drop. `StairsHeights` keeps a point on the stairs' own boundary (the raster does not see a narrow
+    flight, maintainer, 2026-11-23). Of the level-0 stairs off IPR (a fifth of their inside 1 m or more off): line 9
+    155 of 652 areas, 17 96 of 525, 22 118 of 675, 23 28 of 222, 37 35 of 282; flights at one level (80 % of the
+    outline within 0.5 m of its median, IPR a plane falling 1.5 m or more within 0.35 m), the lines merged, 39 under
+    2 m across (359 m²) and 33 wider (879 m²). The review's 13 answers (`stairsLevelsReview`, 2026-11-29): 10 as IPR
+    has them, 4 of them 1-1.5 m across, 3 unsure (private grounds), none at the survey's level. `level_flight` takes
+    IPR's flight there; one 6 m long and 2 m across or more down IPR's profile with its landings (stairs 7675: two
+    flights and a landing at 278.8 m, which a plane cut by 0.3 m). The 1 m raster shows a landing 1.5 m long as some
+    2.5 m at a sixth of the flight's grade, and line 9's stairs 5615 (#447's reversed ramp) has two such stretches.
+    Built on the places: the five cards' flights 5.5-19.8 m off IPR → nowhere, 111 of 112 sections, locality 8 of 8.
+  - *The survey's steps* (2026-11-30; the maintainer found them on IPR's Atlas): the survey's layer
+    `Vnitřní_členění_budov_a_staveb` (the internal division of buildings and structures, in the same ZPS KR package)
+    holds a stairs' step edges, each a line across the flight, surveyed in plan (position class 3) but with no step
+    height (height class 5: line 9's stairs 5615 climb 6 m, its step lines 241.4-242.3 m). Their spacing shows the
+    flights and the landings: 5615 has 8, 8 and 16 steps with two landings of 1.9 m; the underpasses at Sídliště
+    Modřany and Modřanská rokle (line 17) have two flights and a landing of 1.1-2.25 m on each stairs. The layer holds
+    the buildings' inner lines too (18,000 near line 9's stairs); inside a level-0 stairs area, 3 or more step lines
+    across it: line 9 318 of 940 stairs (67 with a landing), 17 282 of 757 (64), 22 372 of 1,016 (72), 23 126 of 283
+    (34), 37 187 of 444 (25). `zps_source.py` keeps those inside the stairs; `StairsHeights.stepped` builds the flight
+    on them, its ends' heights the flight's it had (IPR's where the outline lies at one level, or where it has no
+    flight and IPR falls along the steps; else the outline's). Covered stairs 7666 by Modřanská rokle: IPR reads the
+    cover, level at 263-264 m, over 30 steps falling 3.3 m in the survey.
+    The even rise on the lines is no flight everywhere: some areas hold flights in several directions (line 9's 5701,
+    13 m of rise), some lines are no steps, some edges are drawn twice 0.02-0.04 m apart (Dobeška's 1962, line 17),
+    and a flight's lines can cover part of it (1962's lower 13 m has none). Of 978 areas with step lines on the five
+    lines, IPR sees 794 uncovered: the profile lay within 0.5 m of IPR (90th percentile) on 525, over 1 m off on 136;
+    where the stairs had a plane before, it was nearer IPR on 18 of 369 and farther on 51. So a stepped flight is kept
+    only where it holds against a height it was not made from (`steps_hold`): IPR within 0.5 m where IPR sees the
+    stairs, the outline's points within 0.5 m where IPR reads a cover (its median 1 m or more over the flight) or sees
+    nothing (139 of 184). Kept: 664, every place's stairs among them. Two lines within 0.1 m are one edge, and past
+    the step lines the flight goes on as before. In the mesh a stepped flight has lines across it where its grade
+    changes (`profile_lines`: the faces spanned 5615's landings, 0.55 and 0.38 m of rise across them), and its corners
+    are welded apart from the ground beside where that lies 0.15 m or more off (`flight_apart`, a group of its own:
+    7676's foot took the paved strips' 280.1 m, 3 m over its 277.2 m).
 - **A paved strip is a wall for the sidewalk beside it** (#786, measured 2026-11-21). The survey has many a
   retaining wall and parapet as a paved area 0.2-0.5 m across and nothing else: no wall area, no `Zeď` line. What
   kept a sidewalk off IPR's smear at a wall (#653: the cells along a wall held at its level, a street corner on its

@@ -307,6 +307,127 @@ class Stairs(unittest.TestCase):
         self.assertIn(0, s.flights)
         np.testing.assert_allclose(s.at(0, np.array([2.0, 2.0]), np.array([0.5, 9.5])), [100.25, 104.75], atol=1e-9)
 
+    # (#653, level_flight: a flight 2 m wide along y rising 0.5 m a metre as IPR has it, its outline at the top's 105 m
+    # all round: the sidewalk it leaves, as stairs 7675 by line 17's ramp, 280.5-280.7 m over 280.7 -> 276.9 m)
+    LEVEL = {"c": "stairs", "l": 0, "r": [[0, 0, 105.0], [2, 0, 105.0], [2, 10, 105.0], [0, 10, 104.8]]}
+
+    def test_stairs_at_one_level_over_the_lidars_flight_take_its_plane(self):
+        self.assertIsNotNone(gm.flight(self.LEVEL))   # (the outline's own plane: level, a drop of 5 m at its foot)
+        sh = gm.StairsHeights({"areas": [self.LEVEL]}, [], self.flight_lidar)
+        s = gm.SurveySurface({"areas": [self.LEVEL]}, [0], sh)
+        np.testing.assert_allclose(s.at(0, np.array([1.0, 1.0, 1.0]), np.array([0.0, 5.0, 10.0])), [100.0, 102.5, 105.0], atol=1e-6)
+        self.assertEqual(sh.levels, 1)
+        np.testing.assert_allclose(s.tris[:, :, 2], 100.0 + 0.5 * s.tris[:, :, 1], atol=1e-6)   # (its triangles too)
+        lines, _ = self.sides([self.LEVEL], self.flight_lidar)
+        P = np.vstack(lines)
+        np.testing.assert_allclose(P[:, 2], 100.0 + 0.5 * P[:, 1], atol=1e-6)   # (its sides at the plane)
+
+    def test_stairs_at_one_level_keep_it_over_a_landing_under_a_deck_or_a_roof_or_with_their_own_heights(self):
+        def step(x, y):   # (a landing beside a drop: no plane within LEVEL_RMS)
+            return np.where(np.asarray(y, float) < 5, 100.0, 105.0)
+        self.assertIsNone(gm.StairsHeights({"areas": [self.LEVEL]}, [], step).level_flight(self.LEVEL))
+        deck = {"c": "road", "l": 1, "r": [[-1, -1, 108.0], [3, -1, 108.0], [3, 11, 108.0], [-1, 11, 108.0]]}
+        self.assertIsNone(gm.StairsHeights({"areas": [self.LEVEL, deck]}, [], self.flight_lidar).level_flight(self.LEVEL))
+        roofs = shapely.STRtree([shapely.box(-1, -1, 3, 11)])
+        self.assertIsNone(gm.StairsHeights({"areas": [self.LEVEL]}, [], self.flight_lidar, roofs=roofs).level_flight(self.LEVEL))
+        self.assertIsNone(gm.StairsHeights({"areas": [self.FLIGHT]}, [], self.flight_lidar).level_flight(self.FLIGHT))
+        # (a flight IPR sees falling under LEVEL_FALL: a step or two, the outline's level kept)
+        low = gm.StairsHeights({"areas": [self.LEVEL]}, [], lambda x, y: 104.0 + 0.1 * np.asarray(y, float))
+        self.assertIsNone(low.level_flight(self.LEVEL))
+
+    @staticmethod
+    def two_flights(x, y):   # (up 2 m in 4 m, a landing 3 m long, up 2 m in 4 m: y 0 -> 11, 100 -> 104 m)
+        y = np.asarray(y, float)
+        return 100.0 + 0.5 * np.clip(y, 0, 4) + 0.5 * np.clip(y - 7, 0, 4)
+
+    def test_a_long_wide_flight_keeps_its_landing_and_a_narrow_one_is_its_plane(self):
+        wide = {"c": "stairs", "l": 0, "r": [[0, 0, 104.0], [3, 0, 104.0], [3, 11, 104.0], [0, 11, 104.0]]}
+        sh = gm.StairsHeights({"areas": [wide]}, [], self.two_flights)
+        f = sh.level_flight(wide)
+        self.assertIsInstance(f, gm.FlightProfile)
+        y = np.array([1.0, 5.0, 5.5, 6.0, 10.0])
+        np.testing.assert_allclose(f.at(np.full(5, 1.5), y), self.two_flights(None, y), atol=0.15)   # (the landing level)
+        self.assertTrue((np.diff(f.z) >= 0).all())   # (it rises one way)
+        narrow = {**wide, "r": [[0, 0, 104.0], [1.5, 0, 104.0], [1.5, 11, 104.0], [0, 11, 104.0]]}
+        self.assertNotIsInstance(gm.StairsHeights({"areas": [narrow]}, [], self.two_flights).level_flight(narrow), gm.FlightProfile)
+        short = {**wide, "r": [[0, 0, 104.0], [3, 0, 104.0], [3, 4, 104.0], [0, 4, 104.0]]}
+        self.assertNotIsInstance(gm.StairsHeights({"areas": [short]}, [], self.flight_lidar).level_flight(short), gm.FlightProfile)
+
+    # (#653, stepped: the survey's step edges across LEVEL's flight 2 m wide, every 0.3 m from y 0.3 to 4.2, a landing,
+    # then from y 5.9 to 9.8 (as line 17's stairs 7675, 14 + 14 step lines), their heights not the steps' (class 5))
+    STEPS = [("step", np.array([[0.0, y, 241.5], [2.0, y, 241.5]])) for y in
+             [0.3 + 0.3 * k for k in range(14)] + [5.9 + 0.3 * k for k in range(14)]]
+
+    def test_the_surveyed_steps_give_the_flights_and_the_landing(self):
+        sh = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, self.flight_lidar)
+        f = sh.stepped(self.LEVEL, (1.0, 5.0, (0.0, 0.5, 102.5)))   # (a plane 100 -> 105 m along y)
+        self.assertIsInstance(f, gm.FlightProfile)
+        z = f.at(np.full(5, 1.0), np.array([0.3, 2.25, 4.2, 5.5, 9.8]))
+        np.testing.assert_allclose(z[[0, -1]], [100.15, 104.9], atol=1e-6)   # (the plane's at the first and last step)
+        self.assertAlmostEqual(float(z[2]), float(z[3]), places=6)   # (the landing level, from its last step)
+        rise = (z[-1] - z[0]) / 27
+        np.testing.assert_allclose(z[1] - z[0], rise * 6.5, atol=0.02)   # (each step the same rise)
+        self.assertEqual(sh.stepped_areas, 1)
+        s = gm.SurveySurface({"areas": [self.LEVEL]}, [0], sh)   # (the surface takes it: IPR's plane, then the steps)
+        self.assertIsInstance(s.flights[0], gm.FlightProfile)
+
+    @staticmethod
+    def unseen(x, y):   # (IPR sees nothing there: the outline judges, steps_hold)
+        return np.full(len(x), np.nan)
+
+    def test_without_a_flight_the_steps_take_the_outlines_ends(self):
+        bent = {"c": "stairs", "l": 0, "r": [[0, 0, 100.0], [2, 0, 100.0], [2, 5, 102.6], [2, 10, 105.0], [0, 10, 105.0],
+                                             [0, 5, 102.3]]}
+        sh = gm.StairsHeights({"areas": [bent]}, self.STEPS, self.unseen)
+        f = sh.stepped(bent, None)
+        np.testing.assert_allclose(f.at(np.array([1.0, 1.0]), np.array([0.3, 9.8])), [100.0, 105.0], atol=1e-9)
+
+    def test_a_stepped_flight_off_a_height_it_was_not_made_from_is_left(self):
+        plane = (1.0, 5.0, (0.0, 0.5, 102.5))
+        low = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, lambda x, y: self.flight_lidar(x, y) - 1.0)
+        self.assertIs(low.stepped(self.LEVEL, plane), plane)   # (IPR sees it 1 m under: no flight of these steps)
+        # (IPR 3 m over it reads a cover: the outline judges; LEVEL's lies at the top's level, BESIDE's on the flight)
+        cover = lambda x, y: self.flight_lidar(x, y) + 3.0   # noqa: E731
+        self.assertIs(gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, cover).stepped(self.LEVEL, plane), plane)
+        on = {**self.LEVEL, "r": [[0, 0, 100.0], [2, 0, 100.0], [2, 10, 105.0], [0, 10, 105.0]]}
+        self.assertIsInstance(gm.StairsHeights({"areas": [on]}, self.STEPS, cover).stepped(on, plane), gm.FlightProfile)
+
+    def test_a_step_drawn_twice_is_one_and_past_the_last_line_the_flight_goes_on(self):
+        plane = (1.0, 5.0, (0.0, 0.5, 102.5))
+        once = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, self.flight_lidar).stepped(self.LEVEL, plane)
+        twice = self.STEPS + [(k, p + [0, 0.03, 0]) for k, p in self.STEPS[:5]]
+        f = gm.StairsHeights({"areas": [self.LEVEL]}, twice, self.flight_lidar).stepped(self.LEVEL, plane)
+        y = np.linspace(0.3, 9.8, 20)
+        np.testing.assert_allclose(f.at(np.ones(20), y), once.at(np.ones(20), y), atol=0.01)
+        upper = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS[14:], self.flight_lidar).stepped(self.LEVEL, plane)
+        self.assertIsInstance(upper, gm.FlightProfile)   # (the lines on the upper flight alone: the plane below them)
+        np.testing.assert_allclose(upper.at(np.ones(3), np.array([0.0, 2.0, 5.0])), [100.0, 101.0, 102.5], atol=1e-6)
+
+    def test_too_few_steps_or_lines_along_the_flight_leave_it(self):
+        plane = (1.0, 5.0, (0.0, 0.5, 102.5))
+        sh = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS[:2], self.flight_lidar)
+        self.assertIs(sh.stepped(self.LEVEL, plane), plane)
+        along = [("step", np.array([[x, 0.5, 241.5], [x, 9.5, 241.5]])) for x in (0.5, 1.0, 1.5, 2.0)]
+        sh = gm.StairsHeights({"areas": [self.LEVEL]}, along + self.STEPS[:2], self.flight_lidar)
+        self.assertIs(sh.stepped(self.LEVEL, plane), plane)   # (the cheeks' lines: the longest, but no steps)
+
+    def test_a_flights_landing_and_ends_are_lines_across_it(self):
+        f = gm.FlightProfile(1.0, 0.0, (0.0, 1.0), [0.0, 2.0, 4.0, 6.0, 10.0], [100.0, 101.0, 102.0, 102.0, 104.0])
+        g = gm.profile_lines(f, shapely.box(0, -1, 2, 11))
+        ys = sorted(round(float(s.coords[0][1]), 6) for s in shapely.get_parts(g))
+        self.assertEqual(ys, [0.0, 4.0, 6.0, 10.0])   # (not at 2: the grade goes on there)
+        self.assertTrue(all(abs(s.length - 2.0) < 1e-9 for s in shapely.get_parts(g)))   # (across, inside the area)
+
+    def test_a_flights_corner_stands_apart_only_off_the_others_at_its_point(self):
+        cx = np.array([0.0, 0.0, 1.0, 1.0, 2.0])
+        cy = np.zeros(5)
+        zc = np.array([100.0, 100.1, 100.0, 101.0, 100.0])   # (points 0 and 1: two corners each, the flight's first)
+        np.testing.assert_array_equal(gm.flight_apart(cx, cy, zc, np.array([0, 2, 4])), [False, False, True, False, False])
+
+    def test_rising_pools_what_falls(self):
+        np.testing.assert_allclose(gm.rising([1.0, 3.0, 2.0, 4.0]), [1.0, 2.5, 2.5, 4.0])
+        np.testing.assert_allclose(gm.rising([3.0, 1.0], [1.0, 3.0]), [1.5, 1.5])
+
     # (#447, stairs_sides: a flight 2 m wide along y rising 0.5 m a metre, x 0-2, and a second flight beside it, x 2-4)
     FLIGHT = {"c": "stairs", "l": 0, "r": [[0, 0, 100.0], [2, 0, 100.0], [2, 10, 105.0], [0, 10, 105.0]]}
     NEXT = {"c": "stairs", "l": 0, "r": [[2, 0, 100.0], [4, 0, 100.0], [4, 10, 105.0], [2, 10, 105.0]]}
