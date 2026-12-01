@@ -388,6 +388,18 @@ takes them locally into `local/` there. `python -I tools/feedback.py` lists them
 `--kind`), `--perf` gives frames per second and slow frames per machine. A note becomes an issue only when
 someone decides so.
 
+Every machine sees every note through the data store (#911): after its pull, `deploy.py --pull` copies the machine's
+feedback folder to `store/feedback/<site>/`, and `python -I tools/feedback.py --sync` on any machine with the store's
+key copies both ways what one side lacks (nothing is deleted), then reads which issues and PRs cite each note's id
+(`citations.json` in the feedback folder; the first read takes ~25 s, later ones only what changed). So the FTP
+password stays on the deploying machine. Each note has a state: **new**, **seen**, **filed** (an issue or PR cites
+its id), **fixed** (every issue citing it closed as completed), **resolved** (looked at again in a version),
+**dismissed** (with the reason) or **duplicate** (of another note). Cite a note by its id in the issue it goes to;
+the rest is `feedback.py mark ID seen | resolved --version alpha-N | dismissed "why" | dup OTHER-ID`, an event file
+of its own beside the note, so two machines never overwrite each other's marks. `--open` is the work list, oldest
+first; `board.py` counts what is new, seen, filed and fixed. A run's numbers (kinds `perf`, `perftest`) without a
+written note have no state. An `<id>.done` of before is read as seen.
+
 ### Package submissions
 
 **Package submissions** (#580): the Vehicles… page sends a checked package, or its address, to `submit.php`
