@@ -103,7 +103,10 @@ direction where the sources differ.**
 - On an edge, as intervals or samples along it (from, to, value): the rails' heights (every 2 m, once per edge, not
   once per line passing), cant, styles, speed limits, structures (bridges, tunnels, decks, underpasses), clearances,
   the wire's height. Per direction where a source says so: OSM's speeds differ by direction between Krejcárek and
-  Ohrada (65 and 60 km/h, 2026-11-07-speed-limits-and-signs.md).
+  Ohrada (65 and 60 km/h, 2026-11-07-speed-limits-and-signs.md). The posted speeds are intervals whose ends are the
+  OSM nodes where `maxspeed` changes, projected onto the edge, not 5 m samples, which round the change to ±2.5 m (the
+  maintainer, #715, 2026-11-30). Where the speed sign itself hangs, on the span wire between two of DTM's poles or more
+  freely, is later tuning (#732).
 - What stands on the track (signals, stop signs, switches, crossings, platforms' edges) as (edge, offset,
   direction), from their places (§1).
 - A junction (#33) is a record of the graph: its tram signals, the lanes' and crossings' heads, its detectors, and
@@ -120,6 +123,11 @@ are two routes (#34).
   one, by the page for the others, with one matcher (a module both run, as #37's core). A feed's shapes are optional
   in GTFS, so the matcher takes the shape where there is one and the stops' order over the graph where not. A route
   the graph does not cover is listed with its reason (#715).
+- **A line's variants are its routes:** a line has several (lines 17 and 22 alternate termini during the day, beside
+  the depot runs), and the player chooses one from the timetable. A route whose terminus is a single track with no
+  way to turn (Libuš) is offered only for a bidirectional tram: a single-direction tram may ride one run there but
+  cannot turn back to go on (the maintainer, #937, 2026-11-30). A built line starts and ends where its route does,
+  the first and last stop of the trips it drives.
 - **Free ride:** any track and any switch the player sets, the whole graph, terminus loops included, and on from a
   finished run into the next shift's (as in SimT). So nothing on the track is placed for one line: what stands on an
   edge is placed for the edge in both directions, and the tiles stream around wherever the tram is, not along a
@@ -177,6 +185,10 @@ network is there without being downloaded whole.
 **A fact holds wherever its place is, on whichever line reaches it.** The line it was asked on may be recorded,
 never used to drop it. The 47 facts dropped on other lines today are re-keyed by their places; `groundPlaces`
 names the tile to build, not a line. A fact over a source keeps recording what the source said (DATA.md).
+Done (#715 step 3): `trackStyles` (12) and `grassReview` (8) hold on every line passing their place (#941);
+`trackHeights.reviewAnswers` (27) on every line passing their decision's place, its structure's OSM way, its survey
+records or the stops at its ends, with `lines` recording where each was asked (the evidence the same on the five lines
+today; 7 answer places no height held for review now, and wait for their decisions to come back).
 
 ## 5. The other modes fit the same model; building them stays in their milestones
 
@@ -222,7 +234,11 @@ The order, each a PR with its checks:
 2. **Route files from the feed;** `lineN.json`'s route, stops and timetable derived from them, and its lists at `s`
    from the edges, the same numbers (`datadiff`); the page computes `s` from the route. #32 and #34 build on it.
    (The lines take their lists from the edges here, when a line is a list of edges, not in step 1 through each
-   line's own path, which this would redo: the maintainer, PR #930, 2026-11-29.)
+   line's own path, which this would redo: the maintainer, PR #930, 2026-11-29.) Measured (#715 step 2, 2026-11-30): the speeds, bridges and tunnels
+   read along a line's route give the line's own numbers (17,050 of 17,061 speed samples; structure ends within 0.1 m, on
+   line 17 nearer OSM's nodes than its own). The curvature gives them within 2 % on 95-97 % of the curve metres; within
+   8 m of a node the graph reads on into the straightest pass and a route into its own next edge, so a route reads its
+   curvature near a node from its own geometry.
 3. **Facts by place** (§4).
 4. **Tiles built once** (#715); the page fetches a tile as the window reaches it (#31).
 5. **The per-line files removed.**

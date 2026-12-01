@@ -79,6 +79,25 @@ class Rule(unittest.TestCase):
         self.assertTrue(o["id"].startswith("catenary_pole:rule:"))
         self.assertEqual(len({o["id"] for o in recs}), len(recs))
 
+    def test_a_support_carrying_two_spans_is_one_record(self):
+        # (two spans anchored at one place: line 9's route over the city graph had three, and the feature layer refuses
+        # two records with one id)
+        class Two:
+            def __init__(self, line, walls):
+                pass
+
+            def supports(self):
+                return [(8.0, 1, (False, 8.05, 0.0, 8.05)), (20.0, 1, (False, 8.05, 0.0, 8.05)),
+                        (20.0, -1, (False, 8.05, 12.0, -8.05))]
+        saved, C.Rule = C.Rule, Two
+        try:
+            recs = C.records(line())
+        finally:
+            C.Rule = saved
+        self.assertEqual(len(recs), 2)
+        self.assertEqual((recs[0]["span"], recs[0]["also"]), (8.0, [[20.0, 1, 8.05]]))
+        self.assertNotIn("also", recs[1])
+
     def test_the_page_widens_the_streets_the_tracks_run_down(self):
         roads = [{"p": [[0, -1.5], [200, -1.5]], "w": 8}, {"p": [[0, 40], [200, 40]], "w": 8}, {"p": [[0, 0], [200, 0]], "w": 4}]
         self.assertEqual(C.widen_tram_streets(roads, line()["tracks"]), [8 + 6.4, 8, 4])  # (double track down the first)

@@ -8,6 +8,11 @@
                                                         # inputs say
     python -P -E tools/rebuild.py --force        # every step runs
 
+First, once, the city's track graph (track_graph: data/city.graph.json, from DI's network as every line's build_line
+reads it, #715), its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures,
+data/city.structures.json), its curvature (cant --graph, data/city.curvature.json) and the timetable's routes over it
+(graph_routes, data/city.routes.json): none reads a line's file, and a line's build may take its route from them
+(build_line.py --from-routes, #715 step 2). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -16,11 +21,7 @@ reads only what those two wrote, and only the first group writes data/lineN.json
     the source lines for review mode)
 then placement (the signals and the platforms placed, and the stop types from the survey's areas: after dtm, #701),
 then track_styles (the maintainer's marks, the grassed-track list and the survey's grass track with their holes, and the
-rails' height over the bed, #479, #503, #480: it reads the survey's areas and writes data/lineN.json), then track_graph
-once (the city's track graph, data/city.graph.json, from DI's network as every line's build_line reads it, #715) and
-its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures, data/city.structures.json)
-and its curvature (cant --graph, data/city.curvature.json), and the timetable's routes over it (graph_routes,
-data/city.routes.json), then ipr_pits once
+rails' height over the bed, #479, #503, #480: it reads the survey's areas and writes data/lineN.json), then ipr_pits once
 (IPR's pits under the survey's streets filled from their rim, data/ipr.fills.json from every line's survey: the steps
 after it read the raster so, #867; dtm and track_styles before it read it as it is), then line_heights
 once for all the lines rebuilt (the top of rail, #197: the network's profile reads every line's survey sidecar and the
@@ -231,37 +232,35 @@ def ran_text(ran, n):
     return f"ran {', '.join(ran)}" + (f"; {n - len(ran)} skipped" if len(ran) < n else "") if ran else f"all {n} steps skipped"
 
 
+# The city's steps before the lines, in order: (the step, its log, what it makes). None reads a line's file.
+CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
+        (["osm_speeds.py", "--graph"], "graph_speeds.log", "the track graph's speeds"),  # (and the way trams run on each edge)
+        (["graph_structures.py"], "graph_structures.log", "the track graph's structures"),  # (OSM's bridges, tunnels, roads under)
+        (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
+        (["graph_routes.py"], "graph_routes.log", "the track graph's routes")]  # (after the speeds' one-way tracks)
+
+
+def city():
+    """The city's track graph and what lies along it, once, before the lines (CITY): a line's build may take its route
+    from the timetable's routes over the graph (build_line.py --from-routes, #715 step 2)."""
+    t, times = time.time(), []
+    os.makedirs(os.path.join(ROOT, "reports", "rebuild"), exist_ok=True)
+    for st, log, what in CITY:
+        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"))
+        if times[-1][2] not in (0, "skip"):
+            return f"{what}: FAILED, see reports/rebuild/{log}"
+    with open(os.path.join(ROOT, "reports", "rebuild", "city.summary.log"), "w", encoding="utf-8") as f:
+        f.write(summary(times))
+    ran = [t_[0][:-3] for t_ in times if t_[6]]
+    return f"the city's track graph: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
+
+
 def heights(lines):
     """IPR's pits under the survey's streets (tools/ipr_pits.py: one file for the city from every line's survey, read by
     every step after it, #867), then the top of rail of the lines rebuilt (tools/line_heights.py), after all their steps."""
     t = time.time()
-    # (the city's track graph, once: DI's network as the lines' build_line read it, data/city.graph.json, #715)
-    log = os.path.join(ROOT, "reports", "rebuild", "track_graph.log")
-    times = [run_step("city", ["track_graph.py"], log, phase="heights")]
-    if times[0][2] not in (0, "skip"):
-        return "the track graph: FAILED, see reports/rebuild/track_graph.log"
-    # (its posted speeds and the way trams run on each edge, from the city's OSM tram ways: tools/osm_speeds.py --graph)
-    log = os.path.join(ROOT, "reports", "rebuild", "graph_speeds.log")
-    times.append(run_step("city", ["osm_speeds.py", "--graph"], log, phase="heights"))
-    if times[-1][2] not in (0, "skip"):
-        return "the track graph's speeds: FAILED, see reports/rebuild/graph_speeds.log"
-    # (OSM's bridges, tunnels and the roads crossing under each edge: tools/graph_structures.py)
-    log = os.path.join(ROOT, "reports", "rebuild", "graph_structures.log")
-    times.append(run_step("city", ["graph_structures.py"], log, phase="heights"))
-    if times[-1][2] not in (0, "skip"):
-        return "the track graph's structures: FAILED, see reports/rebuild/graph_structures.log"
-    # (the curvature of every edge: tools/cant.py --graph)
-    log = os.path.join(ROOT, "reports", "rebuild", "graph_curvature.log")
-    times.append(run_step("city", ["cant.py", "--graph"], log, phase="heights"))
-    if times[-1][2] not in (0, "skip"):
-        return "the track graph's curvature: FAILED, see reports/rebuild/graph_curvature.log"
-    # (the timetable's routes over the graph, every tram shape: tools/graph_routes.py, after the speeds' one-way tracks)
-    log = os.path.join(ROOT, "reports", "rebuild", "graph_routes.log")
-    times.append(run_step("city", ["graph_routes.py"], log, phase="heights"))
-    if times[-1][2] not in (0, "skip"):
-        return "the track graph's routes: FAILED, see reports/rebuild/graph_routes.log"
     log = os.path.join(ROOT, "reports", "rebuild", "ipr_pits.log")
-    times.append(run_step("city", ["ipr_pits.py"], log, phase="heights"))
+    times = [run_step("city", ["ipr_pits.py"], log, phase="heights")]
     if times[-1][2] not in (0, "skip"):
         return f"IPR's pits of {', '.join(lines)}: FAILED, see reports/rebuild/ipr_pits.log"
     log = os.path.join(ROOT, "reports", "rebuild", "heights.log")
@@ -371,6 +370,10 @@ def main():
     FORCE.update(force)
     CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
     t0 = time.time()
+    first = city()
+    if "FAILED" in first:
+        print(first)
+        sys.exit(1)
     if par:
         # (lines side by side, as many as free memory holds: a line's build with its parallel steps
         # takes ~2.5 GB at its peak: build_line 1.3 GB, then its steps side by side)
@@ -381,6 +384,7 @@ def main():
     else:
         results = [rebuild(line) for line in lines]
     built = [line for line, r in zip(lines, results) if "FAILED" not in r]
+    results.insert(0, first)
     if built:
         results.append(heights(built))
         if "FAILED" not in results[-1]:

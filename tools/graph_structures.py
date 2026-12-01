@@ -60,22 +60,65 @@ def _grid(ways, xy):
 
 
 def _runs(flags, step, kind, least):
+    """The runs of `kind` among an edge's samples, [[from, to], ...]: those of `least` m or more, and any that reach the
+    edge's end, where the structure may go on along the next edge (a line joins them and drops a short one whole, #715:
+    a bridge starting 3.8 m before an edge's end lost that piece, and began 3.6 m late on line 9 at s 19,925)."""
     out, start = [], None
     for k, f in enumerate(flags + [None]):
         if f == kind and start is None:
             start = k
         elif f != kind and start is not None:
             a, b = start * step, (k - 1) * step
-            if b - a >= least:
+            if b - a >= least or (b - a > 0 and (start == 0 or k == len(flags))):
                 out.append([round(a, 1), round(b, 1)])
             start = None
     return out
 
 
+def _structure_ends(trams, xy):
+    """{(cell x, cell y): [(x, y, kind), ...]}: where each bridge or tunnel way of the trams begins and ends."""
+    out = {}
+    for w in trams:
+        kind = "bridge" if on_bridge(w["tags"]) else "tunnel" if in_tunnel(w["tags"]) else None
+        if kind is None:
+            continue
+        xs, ys = xy([w["geometry"][k]["lat"] for k in (0, -1)], [w["geometry"][k]["lon"] for k in (0, -1)])
+        for x, y in zip(xs, ys):
+            out.setdefault((int(float(x) // CELL), int(float(y) // CELL)), []).append((float(x), float(y), kind))
+    return out
+
+
+def _snap(line, rs, ends, kind, step):
+    """Each run's ends moved to the node where its structure's way begins or ends, projected onto the edge: within NEAR
+    m of it and a sample and a half of the run's end (the node lies between the run's last sample and the next, a
+    hair past it at the Most Legií's east end; the samples put an end up to a metre off the node a line's span ends
+    at, #715 step 2)."""
+    from shapely.geometry import Point
+    out = []
+    for a, b in rs:
+        got = []
+        for v in (a, b):
+            q = line.interpolate(v)
+            best = None
+            for cx in (int(q.x // CELL) - 1, int(q.x // CELL), int(q.x // CELL) + 1):
+                for cy in (int(q.y // CELL) - 1, int(q.y // CELL), int(q.y // CELL) + 1):
+                    for x, y, k in ends.get((cx, cy), ()):
+                        if k != kind or line.distance(Point(x, y)) > NEAR:
+                            continue
+                        t = line.project(Point(x, y))
+                        if abs(t - v) <= 1.5 * step and (best is None or abs(t - v) < abs(best - v)):
+                            best = t
+            got.append(v if best is None else best)
+        if got[1] > got[0]:
+            out.append([round(got[0], 2), round(got[1], 2)])
+    return out
+
+
 def runs(g, trams, xy):
-    """Each edge's bridge and tunnel runs from the tram ways along it."""
+    """Each edge's bridge and tunnel runs from the tram ways along it, their ends at the structures' nodes."""
     from shapely.geometry import LineString
     grid = _grid(trams, xy)
+    ends = _structure_ends(trams, xy)
     bridges, tunnels = [], []
     for i in range(len(g["edges"]["a"])):
         line = LineString(track_graph.edge_points(g, i))
@@ -100,8 +143,8 @@ def runs(g, trams, xy):
                 if (d < bd or (d == bd and kind)) and abs((sx * hx + sy * hy) / (math.sqrt(l2) * hl)) > ALONG:
                     best, bd = kind, d
             flags.append(best)
-        bridges.append(_runs(flags, SAMPLE, "bridge", BRIDGE_MIN))
-        tunnels.append(_runs(flags, SAMPLE, "tunnel", TUNNEL_MIN))
+        bridges.append(_snap(line, _runs(flags, SAMPLE, "bridge", BRIDGE_MIN), ends, "bridge", SAMPLE))
+        tunnels.append(_snap(line, _runs(flags, SAMPLE, "tunnel", TUNNEL_MIN), ends, "tunnel", SAMPLE))
     return bridges, tunnels
 
 

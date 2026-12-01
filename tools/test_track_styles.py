@@ -19,10 +19,26 @@ DATA = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": STOPS}
 
 
 class Styles(unittest.TestCase):
-    def test_the_users_mark_runs_from_its_stop_to_the_next_of_the_other_name(self):
+    def test_the_users_mark_runs_between_the_closest_stops_of_its_names_on_every_line(self):
+        # (#715 step 3: whichever line asked; each pass either way between the closest stops of the two names, so B - C
+        # on the way out and C - B back, never A - B over C)
         truth = {"trackStyles": [{"line": "y", "from": "A", "to": "B", "style": "ballast"},
-                                 {"line": "x", "from": "C", "to": "B", "style": "ballast"}]}
-        self.assertEqual(T.sections(DATA, truth, None), [{"s0": 300.0, "s1": 400.0, "style": "ballast", "source": "user", "mark": 1}])
+                                 {"line": "x", "from": "C", "to": "B", "style": "embedded"}]}
+        self.assertEqual([(x["s0"], x["s1"], x["style"], x["mark"]) for x in T.sections(DATA, truth, None)],
+                         [(0.0, 100.0, "ballast", 0), (100.0, 300.0, "embedded", 1), (300.0, 400.0, "embedded", 1)])
+
+    def test_a_mark_asked_one_way_holds_on_a_line_the_other_way_with_its_via_stops_between(self):
+        back = {"line": "y", "path": [[0.0, 0.0], [600.0, 0.0]],
+                "stops": [{"name": "D", "s": 50.0}, {"name": "V", "s": 150.0}, {"name": "A", "s": 250.0}]}
+        mark = {"line": "x", "from": "A", "to": "D", "via": ["V"], "style": "panels"}
+        self.assertEqual([(x["s0"], x["s1"]) for x in T.sections(back, {"trackStyles": [mark]}, None)], [(50.0, 250.0)])
+        # (the same names with none of its via stops between: another street, not its place)
+        self.assertEqual(T.sections(back, {"trackStyles": [{**mark, "via": ["W"]}]}, None), [])
+
+    def test_a_mark_for_one_track_keeps_to_the_line_that_asked(self):
+        mark = {"line": "y", "from": "C", "to": "B", "track": "back", "style": "grass"}
+        self.assertEqual(T.sections(DATA, {"trackStyles": [mark]}, None, track="back"), [])
+        self.assertEqual(len(T.sections({**DATA, "line": "y"}, {"trackStyles": [mark]}, None, track="back")), 2)
 
     def test_green_under_the_axis_for_20_m_is_grass_track(self):
         sv = T.Survey({"areas": [rect(100, 160, -5, 5, "green"), rect(200, 212, -5, 5, "green"), rect(0, 600, -20, 20, "road", 1)]})
@@ -31,8 +47,8 @@ class Styles(unittest.TestCase):
 
     def test_short_gaps_are_one_section_and_the_users_marks_win(self):
         sv = T.Survey({"areas": [rect(100, 160, -5, 5, "green"), rect(180, 260, -5, 5, "green"), rect(360, 440, -5, 5, "green")]})
-        truth = {"trackStyles": [{"line": "x", "from": "C", "to": "B", "style": "embedded"}]}
-        secs = T.sections(DATA, truth, sv)
+        truth = {"trackStyles": [{"line": "x", "from": "C", "to": "D", "style": "embedded"}]}
+        secs = T.sections({**DATA, "stops": STOPS[:3] + [{"name": "D", "s": 400.0}]}, truth, sv)
         self.assertEqual([(x["s0"], x["s1"], x["style"], x["source"]) for x in secs],
                          [(100, 260, "grass", "survey"), (300.0, 400.0, "embedded", "user")])
 
@@ -45,8 +61,8 @@ class Styles(unittest.TestCase):
                                               {"from": "B", "to": "C", "removed": 2009}]}}
         secs = T.sections(data, truth, None)
         self.assertEqual([(x["s0"], x["s1"], x["source"], x.get("stretch")) for x in secs],
-                         [(0.0, 100.0, "list", 0), (100.0, 300.0, "list", 1), (300.0, 400.0, "user", None),
-                          (400.0, 550.0, "list", 0)])   # (C - B both ways; the maintainer's mark keeps the way back)
+                         [(0.0, 100.0, "list", 0), (100.0, 300.0, "user", None), (300.0, 400.0, "user", None),
+                          (400.0, 550.0, "list", 0)])   # (the maintainer's mark holds on both passes of C - B: the list yields)
 
     @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_mark_between_two_points_runs_between_their_route_positions(self):
@@ -60,6 +76,14 @@ class Styles(unittest.TestCase):
         self.assertEqual([(round(x["s0"], 2), round(x["s1"], 2)) for x in T.sections(DATA, to_stop, None)], [(100.0, 180.0)])
         far = [list(map(float, T.Frame().ll(x, y))) for x, y in ((420.0, 30.0), (180.0, 0.0))]
         self.assertEqual(T.sections(DATA, {"trackStyles": [{"line": "x", "between": far, "style": "grass"}]}, None), [])
+
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
+    def test_a_grass_answer_holds_on_every_line_passing_its_points(self):
+        # (#715 step 3: the card asked on line y; its points lie on line x's route)
+        ll = [list(map(float, T.Frame().ll(x, y))) for x, y in ((420.0, 3.0), (180.0, -2.0))]
+        truth = {"trackStyles": [], "grassReview": {"answers": [{"id": "g", "lines": ["y"], "between": ll, "answer": "grass"}]}}
+        self.assertEqual([(round(x["s0"]), round(x["s1"]), x["source"]) for x in T.sections(DATA, truth, None)],
+                         [(180, 420, "review")])
 
     def test_an_area_of_higher_rank_over_the_green_decides(self):
         sv = T.Survey({"areas": [rect(100, 200, -5, 5, "green"), rect(140, 160, -5, 5, "road"), rect(0, 600, -9, 9, "wall")]})

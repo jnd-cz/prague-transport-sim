@@ -452,12 +452,16 @@ def from_reviews(verdicts, findings, source_name):
     for identity,(_,key,answer) in latest.items():
         item = by_id.get(identity)
         try:
-            # (an answer from the page names its spans; one recorded in data/truth.json its lines, since span
-            # ids number the spans of a build)
-            if (not item or ('lines' in answer and set(answer['lines']) != {s['line'] for s in item['spans']})
-                    or ('lines' not in answer and set(answer.get('span_ids',[])) != set(item['decision']['span_ids']))
+            # (an answer from the page names its spans; one recorded in data/truth.json names its decision, keyed by
+            # its place, the structure's OSM way, its survey records or the stops at its ends, and holds on every line
+            # passing it: its `lines` record where it was asked, #715 step 3, the record §4. It held the whole answer
+            # where another line came to pass the place, on the asking line too)
+            if not item:
+                raise Held('its decision is not in the review queue (no height held there for review)')
+            if (('lines' not in answer and set(answer.get('span_ids',[])) != set(item['decision']['span_ids']))
                     or (answer.get('span_sha256') and answer['span_sha256'] != findings.get('span_sha256'))):
                 raise Held('missing or changed decision scope')
+            asked = set(answer['lines']) if 'lines' in answer else None
             if answer.get('note') or answer.get('v') not in (ARCHIVE,BRIDGED,SURVEY):
                 raise Held('note, unsure or unspecified other level')
             if not isinstance(answer.get('t'),(int,float)):
@@ -467,32 +471,39 @@ def from_reviews(verdicts, findings, source_name):
                 raise Held('street track has no deck to carry over a dip')
             profiles, uncovered, chains = [], [], _stretches(item['spans'])
             for span in item['spans']:
-                p = dict(span['approval_profile'])
-                if not p.get('di_ids'):
-                    raise Held('span has no DI identities')
-                line = LineString(p['xy'])
-                if answer['v']==SURVEY:
-                    try:
+                try:
+                    p = dict(span['approval_profile'])
+                    if not p.get('di_ids'):
+                        raise Held('span has no DI identities')
+                    line = LineString(p['xy'])
+                    if answer['v']==SURVEY:
                         try:
-                            p['rule'],p['survey_ids'] = _survey_profile(span,line)
-                        except Held as e:
-                            if kind!='deck' or str(e)!='survey rail height missing':
+                            try:
+                                p['rule'],p['survey_ids'] = _survey_profile(span,line)
+                            except Held as e:
+                                if kind!='deck' or str(e)!='survey rail height missing':
+                                    raise
+                                p['rule'],p['survey_ids'] = _survey_profile(span,line,deck=True)
+                                p['survey_rule'] = 'track_area_agrees_with_archive'
+                        except Held:
+                            # (a short end span the survey does not reach keeps the rules it had)
+                            if span['length_m'] > MAX_GAP:
                                 raise
-                            p['rule'],p['survey_ids'] = _survey_profile(span,line,deck=True)
-                            p['survey_rule'] = 'track_area_agrees_with_archive'
-                    except Held:
-                        # (a short end span the survey does not reach keeps the rules it had)
-                        if span['length_m'] > MAX_GAP:
-                            raise
-                        uncovered.append(span['id']); continue
-                else:
-                    others = [o for o in item['spans'] if o.get('line')==span.get('line') and o.get('direction')!=span.get('direction')]
-                    p['rule'],bridged,parallel = _archive_profile(span,line,answer['v']==BRIDGED,others,chains[span['id']])
-                    if bridged:
-                        p['bridged'] = bridged
-                    if parallel:
-                        p['from_parallel'] = parallel
-                profiles.append(p)
+                            uncovered.append(span['id']); continue
+                    else:
+                        others = [o for o in item['spans'] if o.get('line')==span.get('line') and o.get('direction')!=span.get('direction')]
+                        p['rule'],bridged,parallel = _archive_profile(span,line,answer['v']==BRIDGED,others,chains[span['id']])
+                        if bridged:
+                            p['bridged'] = bridged
+                        if parallel:
+                            p['from_parallel'] = parallel
+                    profiles.append(p)
+                except Held:
+                    # (a span on a line the answer was not asked on, where its profile does not apply, keeps the
+                    # rules it had: the answer is the asking line's to hold)
+                    if asked is None or span.get('line') in asked:
+                        raise
+                    uncovered.append(span['id'])
             if not profiles:
                 raise Held('survey rail height missing')
             entry = {'id':'review-'+identity,'kind':kind,'level':level,'reviewed':True,'vertical_datum':'Bpv',
@@ -512,7 +523,8 @@ def from_reviews(verdicts, findings, source_name):
 
 
 def truth_answers(truth):
-    """data/truth.json's trackHeights.reviewAnswers as page answers: one per decision, scoped by its lines."""
+    """data/truth.json's trackHeights.reviewAnswers as page answers: one per decision, holding on every line passing its
+    place (`lines`: where it was asked, #715 step 3)."""
     items = {}
     for a in truth.get('trackHeights',{}).get('reviewAnswers',[]):
         t = datetime.fromisoformat(a['date']).replace(tzinfo=timezone.utc).timestamp()*1000
