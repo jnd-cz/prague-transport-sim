@@ -7,11 +7,15 @@
 // data/truth.json set over the source (`place`, `heading`, `drop`, `variant`, `bench`; `added` for an object the
 // sources lack). A shelter's `bench` is the seat its model takes (`compact`: src/shelters.js compactBench).
 // The file holds them in groups (kind, source, mount), column by column.
-// What draws a kind reads it here (`of`): the covers and inlets in src/streets.js. A kind with no model yet has a
+// What draws a kind reads it here (`of`): the covers and inlets in src/streets.js, the catenary's supports in
+// src/catenary.js. A kind with no model yet has a
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also'];
+// kinds a module of their own draws from the layer (no placeholder): the catenary's supports, with the span each carries
+// (`span` its route position, `side` +1 left of the line's direction, `lat` m off the route)
+export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js' };
 
 // the rotation about +Y that turns a model's +Z to a compass heading (degrees)
 export const yaw = (heading) => Math.PI - (heading * Math.PI) / 180;
@@ -29,6 +33,7 @@ export const PLACEHOLDER = {
   bench: { h: 0.8, l: 1.8, w: 0.6, color: 0xa0522d }, waste_basket: { h: 0.9, r: 0.2, color: 0x2e8b57 },
   bicycle_parking: { h: 0.8, l: 2, w: 0.3, color: 0x7b68ee }, bollard: { h: 0.9, r: 0.07, color: 0x555555 },
   post_box: { h: 1.2, r: 0.25, color: 0xff8c00 }, advertising_column: { h: 3, r: 0.6, color: 0xdddd88 },
+  railing: { h: 1.1, l: 2, w: 0.06, color: 0xc0c0c0 }, // (the survey's, as IPR's modules: src/furniture.js)
   shelter: { h: 2.46, color: 0x00e5ff },
 };
 

@@ -1015,6 +1015,44 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     V by line 37's stair well (a 2 m step along its rim); held at the edge alone, a footpath under a 5.6 m wall dipped
     0.3 m into the smear 1.5-2 m in; OSM's footprint stops 1.2 m short of the slab; a sidewalk's outline points near
     the reading did not tell the slab from a ramp, whose outline carries the top's level 0.6-1 m off IPR.
+  - *Stairs at one level* (`tools/stairs_levels_review.py`, batch G's ground, 2026-11-29): four of the review's cards
+    the maintainer answered unsure (ramps and stairs down to underpasses) are stairs whose own outline carries the level
+    of what they meet, at the flight's top or its foot, while IPR inside them falls as one plane: by the ramp at line 17
+    (-407, -9170), stairs 7675 at 280.5-280.7 m on 58 of its 60 points over a flight 280.7 → 276.9 m, drawn flat and
+    ending in a 3 m drop. `StairsHeights` keeps a point on the stairs' own boundary (the raster does not see a narrow
+    flight, maintainer, 2026-11-23). Of the level-0 stairs off IPR (a fifth of their inside 1 m or more off): line 9
+    155 of 652 areas, 17 96 of 525, 22 118 of 675, 23 28 of 222, 37 35 of 282; flights at one level (80 % of the
+    outline within 0.5 m of its median, IPR a plane falling 1.5 m or more within 0.35 m), the lines merged, 39 under
+    2 m across (359 m²) and 33 wider (879 m²). The review's 13 answers (`stairsLevelsReview`, 2026-11-29): 10 as IPR
+    has them, 4 of them 1-1.5 m across, 3 unsure (private grounds), none at the survey's level. `level_flight` takes
+    IPR's flight there; one 6 m long and 2 m across or more down IPR's profile with its landings (stairs 7675: two
+    flights and a landing at 278.8 m, which a plane cut by 0.3 m). The 1 m raster shows a landing 1.5 m long as some
+    2.5 m at a sixth of the flight's grade, and line 9's stairs 5615 (#447's reversed ramp) has two such stretches.
+    Built on the places: the five cards' flights 5.5-19.8 m off IPR → nowhere, 111 of 112 sections, locality 8 of 8.
+  - *The survey's steps* (2026-11-30; the maintainer found them on IPR's Atlas): the survey's layer
+    `Vnitřní_členění_budov_a_staveb` (the internal division of buildings and structures, in the same ZPS KR package)
+    holds a stairs' step edges, each a line across the flight, surveyed in plan (position class 3) but with no step
+    height (height class 5: line 9's stairs 5615 climb 6 m, its step lines 241.4-242.3 m). Their spacing shows the
+    flights and the landings: 5615 has 8, 8 and 16 steps with two landings of 1.9 m; the underpasses at Sídliště
+    Modřany and Modřanská rokle (line 17) have two flights and a landing of 1.1-2.25 m on each stairs. The layer holds
+    the buildings' inner lines too (18,000 near line 9's stairs); inside a level-0 stairs area, 3 or more step lines
+    across it: line 9 318 of 940 stairs (67 with a landing), 17 282 of 757 (64), 22 372 of 1,016 (72), 23 126 of 283
+    (34), 37 187 of 444 (25). `zps_source.py` keeps those inside the stairs; `StairsHeights.stepped` builds the flight
+    on them, its ends' heights the flight's it had (IPR's where the outline lies at one level, or where it has no
+    flight and IPR falls along the steps; else the outline's). Covered stairs 7666 by Modřanská rokle: IPR reads the
+    cover, level at 263-264 m, over 30 steps falling 3.3 m in the survey.
+    The even rise on the lines is no flight everywhere: some areas hold flights in several directions (line 9's 5701,
+    13 m of rise), some lines are no steps, some edges are drawn twice 0.02-0.04 m apart (Dobeška's 1962, line 17),
+    and a flight's lines can cover part of it (1962's lower 13 m has none). Of 978 areas with step lines on the five
+    lines, IPR sees 794 uncovered: the profile lay within 0.5 m of IPR (90th percentile) on 525, over 1 m off on 136;
+    where the stairs had a plane before, it was nearer IPR on 18 of 369 and farther on 51. So a stepped flight is kept
+    only where it holds against a height it was not made from (`steps_hold`): IPR within 0.5 m where IPR sees the
+    stairs, the outline's points within 0.5 m where IPR reads a cover (its median 1 m or more over the flight) or sees
+    nothing (139 of 184). Kept: 664, every place's stairs among them. Two lines within 0.1 m are one edge, and past
+    the step lines the flight goes on as before. In the mesh a stepped flight has lines across it where its grade
+    changes (`profile_lines`: the faces spanned 5615's landings, 0.55 and 0.38 m of rise across them), and its corners
+    are welded apart from the ground beside where that lies 0.15 m or more off (`flight_apart`, a group of its own:
+    7676's foot took the paved strips' 280.1 m, 3 m over its 277.2 m).
 - **A paved strip is a wall for the sidewalk beside it** (#786, measured 2026-11-21). The survey has many a
   retaining wall and parapet as a paved area 0.2-0.5 m across and nothing else: no wall area, no `Zeď` line. What
   kept a sidewalk off IPR's smear at a wall (#653: the cells along a wall held at its level, a street corner on its
@@ -1647,7 +1685,8 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   is open floor, by the maintainer too: the lab took the cab's control panel by its box for a fixture there, and the front door
   keeps both its streams both ways), and the game's counts are theirs. A passenger is
   aboard from the head of the entry steps in to their foot out; the counts, the score and `st.waiting` / `st.alight` change
-  there, and the autopilot closes the doors once the last one is across. How many alight is drawn as before (`alightFrac`);
+  there; the autopilot closes the doors once the doorway is clear (#942, below *No dead time at the doors*; until 2026-11-30 once
+  the last one was across). How many alight is drawn as before (`alightFrac`);
   who alights is the nearest to a door by walking (the maintainer's rule), the counted ones (above the 105, up to the crush load of
   160) first, from the doorways. Those waiting go to a door near where they stand and wait beside it (below, *Beside the
   doors*; before 2026-11-29 the queue formed in front of the doors of the car with the most room), two streams a door, those
@@ -1738,8 +1777,10 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   on lines 9, 17, 22 and 37, 24-60 on 23), as a Poisson stream from a seeded stream of their own (`comeRand`, seed ^ 0x249c),
   so the passengers', the rules' and the traffic's draws stay. Each walks in at 1.2-1.5 m/s from the platform's back or front
   end (`platformEnds`: the OSM platform, else the crowd's 26 m behind the stop point to 2 m past it) to the door nearest that
-  end, along the edge (1.9-2.3 m right of the track; at a Vienna-type stop along its sidewalk, 0.6-1.0 m past the kerb; the
-  crowd stands in the stop's band, above, *Beside the doors*). At an open door they join its queue.
+  end, along the stop's walking lane (`stopWalk` `lane` ± 0.2 m, behind the rows of those waiting, where those off walk; at a
+  Vienna-type stop along its sidewalk; #942, until 2026-11-30 along the edge, 1.9-2.3 m right of the track, through the first
+  waiting row). Once within 2.5 m of their door along the platform with its doors passable (`JOIN_D`) they join its queue from
+  where they are (below, *No dead time at the doors*); with the doors shut they walk on to the door and wait there.
   One who sees that a walk would not reach the door 2 s before the departure time (the tram past it: now) but a run at 3.4-4
   m/s would by 8 s after it runs (the maintainer: runners are those who see the tram and have time to catch it, not ones
   appearing out of nowhere); the late runners drawn per stop (C14, 0-3 at
@@ -1754,6 +1795,57 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   (`src/passengerView.js`) has their key, number and shirt and walks on from where they stood. Before, the boarder was a new
   person at the queue (a number from the car and its index, a shirt by it). Those who alight walk off along the platform
   (above; before 2026-11-29 from about 6 m off the track back to a lane 2.3-2.6 m off it, to 1.5 m past the platform's end).
+- **No dead time at the doors** (#942; the maintainer, 2026-11-30). Measured before on autopilot runs of lines 17 and 22 (seed 1;
+  every crossing timed, each open door classified every step: busy, free, or idle with people still to cross): the first alighter's
+  foot off the steps 2.4 s after the doors were open (median at 144 doors: the exit flow's clock ran only with them fully open, the
+  2.2 s down the steps after a 0.2 s walk to the landing); at a door with both flows the first boarder's head of the steps 4.4 s after
+  the last alighter's foot off (84 and 112 doors, all 4.3-4.5 s: 0.73 s to the egress point 2.72 m out, 0.74 s from the aside place
+  to the door's front, 0.44 s to the step foot, 2.56 s up); the doors closing once the last boarder was on the floor; a door
+  needed stood idle 22-23 % of that time (boarders approaching 34-38 %, waiting for the egress 29-30 %, alighters walking inside
+  24-30 %). A walker reached exactly their door's middle along the edge and was queued without a position, so the core put them
+  at the first aside place 0.95 m to the side: the drawn figure walked on the spot for 0.47 s (0.18 m/s under a Walk striding
+  1.2 m, the heading swinging 90° to 188° and back), then caught up at 1.6 m/s. Now (`src/passengers/boarding-state.js`, with
+  `aside`): a door's boarders are admitted once its last alighter's foot is off the steps (`outbound`: `outsideAt`; the lab's
+  scenarios keep the egress) and walk from where they wait straight to the step foot (`toSteps`, at `a.approach` or the aside
+  option's 1.3 m/s); the doors are passable from 80 % open (`src/game.js` `DOOR_PASSABLE`, `_paxDoors`), and while they open
+  (`doorsOpening`, `consist.js` `update`) the exit flow's clock runs until one would step onto the stairs (`exit-flow.js`
+  `update`), so those in the doorway places stand at the landing when the leaves are there; the doors may start closing once the
+  doorway is clear (`consist.js` `clear`, `src/game.js` `doorwayClear`: every boarder past the leaves' line, the lowest step's
+  inner edge, `entryLevels[0].zMin` 0.85 m from the car's middle, every alighter past the platform's edge outward; the
+  autopilot, the HUD's and the panel's ready lamp; those on the steps finish while the doors close; closing on someone not yet
+  past the line costs as before, `shutOn`; the counts stay at the head of the steps and the foot; on a low-floor car they would
+  be on the saloon floor at once, the maintainer); one walking or running in joins from where they stand (`_updateRunners`: x
+  along the car, z right of it, into the queue) at their own pace (`approach`: a runner's run, drawn running over 2.2 m/s,
+  `src/passengerView.js`), with nobody at the door straight to the step foot, else to the next aside place as the crowd does.
+  Measured after, the same runs (the branch's traffic diverges from the earlier departures): the first alighter out 2.0 / 1.9 s
+  after the doors open; the hand-over median 3.1 s on both lines (the climb's 2.56 s and a 0.53 m diagonal); the first boarder's
+  head of the steps 4.4 / 4.3 s after open (5.6 / 5.3); closing starts 1.8 / 2.4 s sooner; the standing per stop 16.1 → 14.4 s
+  and 17.0 → 14.5 s (36 and 38 stops; 580 → 534 s and 647 → 564 s in all); the departures' mean delay 148 → 128 s and 132 → 78
+  s; a needed door idle 17 % and 12 % of its time (line 17's rest at Pobřežní cesta, where the tram stood away from the crowd
+  and 18 walked up to it: the crowd walking in as the tram comes is not done). A walker joins 2.4 m before the door, the core
+  creates them where they stand (the drawn offset 0.06 m), and the figure walks one straight diagonal at its own 1.45 m/s to the
+  step foot, heading constant, the drawn speed the core's. `tools/test_consist.py`: the ready exchange's first boarder in at
+  5.5 s after the doors open (6.7 before).
+- **The crowd comes to the tram** (#945; the maintainer, 2026-11-30). Before, a stop's crowd (standing 2-26 m behind the sign,
+  `crowdPlaces`) was bound to doors only once the tram stood, each to a door by the walk alone, at 1.3 m/s: where the tram stood
+  35 m short of its sign behind another tram (line 17 seed 1, Pobřežní cesta, 18 boarders) the first was in 11.2 s after the
+  doors opened, the last at 35.8 s, the tram stood 40.8 s and its needed doors were idle 64 door-seconds with people still walking
+  up. Now (`src/game.js` `_updateStops`): the crowd is bound as the tram comes in (at or under `COME_V` 4 m/s within `COME_NEAR`
+  60 m of the sign) to the doors where its front will stand: the sign, or 2 m behind a tram standing before it; each picks the
+  door where they would be up soonest (`_pickDoors`: their walk at their pace, or the door busy with those chosen before them,
+  whichever is later, then `DOOR_SERVE` 0.85 s; the nearest of all choose first) and walks at a pace by the way (`comePace`:
+  1.3 m/s to 6 m, rising to 2.6 m/s, a jog, from 20 m). They wait beside where the doors will be (`boarding-state.js` `setLead`:
+  the way the car has still to go; `shift` keeps them in place on the ground as the car's frame rolls on), and nobody steps on
+  before the stop's alighters are set (`hold`). A tram standing `REBIND_D` 4 m or more from where they set off for (a driver
+  stopping short) has those still on the platform pick again from where they stand (`_rebindCrowd`, `consist.js`
+  `takeWaiting`; the same figures walk on). Measured, line 17 seeds 1 and 2 on autopilot, before → after: a needed door idle
+  17.0 → 9.5 % and 17.1 → 10.7 % of its time, with people still far 67 → 0 and 59 → 1 door-seconds; Pobřežní cesta (seed 1; the
+  tram at its sign in the after run) first in 11.2 → 5.1 s, last 35.8 → 8.8 s, standing 40.8 → 13.7 s; Přístaviště (seed 2, 35 m
+  short in both runs, 21 boarders) first in 9.4 → 7.2 s, last 36.6 → 20.9 s, standing 41.5 → 25.9 s; the standing per stop
+  14.4 → 13.4 s (seed 1) and 16.7 → 17.1 s (seed 2, whose after run stood 35 m short at four stops against one). At a stop
+  35 m short the first boarder is in 4.9-8.7 s after the doors open (three stops), not always within 5 s: the nearest of the
+  crowd stands 2 m behind the sign, 20 m or more from the nearest door. `tools/test_consist.py`: the set rolls on 6 m and those
+  bound to it stay in place on the ground.
 - **The front door alone, Dveře I** (#249; the maintainer: the first car's front door alone is opened mostly for the driver,
   as for a switch, or for someone running from the front; those waiting walk to it and get on, those to alight leave through
   it; using it is the player's choice, no points). `U` (the panel's DVEŘE
@@ -1941,7 +2033,9 @@ Review these when realism matters; most move into the build in M2.
 - **Contacts** at switch − 22 m (real positions unknown), worked by the pantograph, moved out of stop
   zones and signal queues; all switches manual on purpose (driver skill).
 - **Catenary poles** march out past tracks and carriageway to the kerb; a building within 5.5 m gets a
-  wall rosette, else bracket arms.
+  wall rosette, else bracket arms. The build stands them (`tools/catenary.py`, the feature layer's `catenary_pole`
+  and `wall_rosette`, `rule:placement`, #14): on lines 9, 17, 22, 23 and 37 its 5,202 supports are the page's own
+  to the float. The page still runs the rule for `route.kerbAt`, where the signals and signs mount.
 - **Tram streets**: a road within 2.6 m of a track over 60 % of its length is widened 3.2 m per track.
 - **Cars' curve speeds** (`src/traffic.js` Path.curveSpeeds): 2.5 m/s² sideways on the circle through each lane point
   and its neighbours, 1 m apart. A few millimetres of noise reads as a curve there. The lanes' points rounded to the cm

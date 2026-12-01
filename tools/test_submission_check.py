@@ -110,7 +110,7 @@ def main():
             state = page.evaluate("""async () => { const p = await import('/src/packages.js'), v = await import('/src/vehicles.js');
               return { installed: p.state.size, registered: v.byId.has('sample.box-tram') }; }""")
             need(state == {"installed": 0, "registered": False}, f"after the check the game is as it was: {state}")
-            page.click("#btnPkgClose")
+            page.click("#tabDrive")  # (away from the Vehicles tab, as the close was before #896)
             page.click("#btnVehicles")   # (a fresh form: the zip picked is gone)
             r = send(url=f"{AUTHOR}/package.json")
             print("address:", r["text"].replace("\n", " | "))
@@ -120,7 +120,7 @@ def main():
                      f"the address's submission: {m}")
             else:
                 need(False, f"the address: wants a submission id, got {r}")
-            page.click("#btnPkgClose")
+            page.click("#tabDrive")  # (away from the Vehicles tab, as the close was before #896)
             page.click("#btnVehicles")
             n = len(os.listdir(local))
             r = send(broken["wrong hash"][0])

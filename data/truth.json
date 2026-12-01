@@ -32,7 +32,9 @@
   "groundPlaces": "tools/ground_place.py: the places a ground change is built and measured at (#757)",
   "openTrackReview": "tools/track_styles.py (open_answers: the style between the two points); tools/open_track.py (no card again)",
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
-  "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it"
+  "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
+  "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet"
  },
  "t3PhotoModel": [
   {
@@ -575,7 +577,7 @@
   "structures": [
    {"id": "libensky-most-east", "place": "Libeňský most, from the end of the river bridge to street level towards Palmovka", "kind": "bridge", "from": [50.1034213, 14.4645296], "to": [50.1035, 14.46933], "level": "the original bridge deck: level to ~14.4665 E (archive and lidar 192.3-192.4 m), then a slope down towards Palmovka over the demolished section to the street (190.0 m at the 'to' end)", "rule": "a curve between the selected heights at both ends; the archive and the lidar between them measure the ground under the deck (184-186 m)", "quote": "New tram deck will follow the original bridge height afaik. It meets the street at roughly 50.1034213, 14.4645296. There was bit of a slope towards palmovka in the demolished section.", "source": "Claude Code session 2026-11-02 (#190, PR #191)", "date": "2026-11-02", "supported_by": "IPR Praha Mosty 3D (photogrammetry 2001-2008, raw/geoportal i3s_bridges g47): the old viaduct's top falls in flat spans from 192.58 m at 14.4662 E to 190.23 m at 14.4692 E (~1.1 %), about 0.2 m above the archive's rail at both ends; no bridge between 14.4624 and 14.4660 E (embankment)"}
   ],
-  "reviewAnswersNote": "The user's answers to the track-height review queue (reports/review/track-heights.json), one per decision, keyed by the decision id (OSM way, survey ids or the stops) and scoped by its lines; tools/track_span_evidence.py turns them into span evidence. Agreed in the walkthrough of 2026-11-02 (#184).",
+  "reviewAnswersNote": "The user's answers to the track-height review queue (reports/review/track-heights.json), one per decision, keyed by the decision id (OSM way, survey ids or the stops at its ends: its place) and holding on every line passing it; `lines` are the lines it was asked on (#715 step 3, the city data model's §4). tools/track_span_evidence.py turns them into span evidence. Agreed in the walkthrough of 2026-11-02 (#184).",
   "reviewAnswers": [
    {"decision": "unmapped-486d384facfb", "place": "Lazarská", "lines": [9, 23], "answer": "archive profile ok", "quote": "if the archive looks smooth there then it should be chosen, Braník included", "source": "Claude Code session 2026-11-02 (#184)", "date": "2026-11-02"},
    {"decision": "unmapped-38eafe8f107a", "place": "Šumavská", "lines": [9], "answer": "archive profile ok", "quote": "if the archive looks smooth there then it should be chosen, Braník included", "source": "Claude Code session 2026-11-02 (#184)", "date": "2026-11-02"},
@@ -6569,7 +6571,7 @@
    "issue": 447,
    "what": "a flight 4.5 m wide rising 6 m over 17 m, foot to the south (survey area 5615 of line 9 on main e79f44c): its long sides rise 236.0 -> 241.9 m, but the foot's edge runs at 242.3 m, the top's height, after a jump of 6.5 m within 0.4 m: a wall's top. Triangulated, the foot is tipped up into a reversed ramp, 34 m² steeper than 1:1",
    "said": "one flight, or flights in a straight line with landings; note: there's kind of reversed ramp now",
-   "source": "the user's answer in the stairs review (reports/review/stairs-9.json, data/truth.json stairsReview), 2026-11-22, #447",
+   "source": "the user's answer in the stairs review (reports/review/stairs-9.json, data/truth.json stairsReview), 2026-11-22, #447; the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found its steps and landings in IPR's Atlas (2026-11-30)",
    "sections": [
     {
      "name": "up the flight's middle, foot to top",
@@ -6582,9 +6584,42 @@
       -1472.4
      ],
      "expect": {
-      "off the chord m": 0.3
+      "largest step m": 0.3,
+      "rise m at least": 5.0
      },
-     "why": "one even flight from 236 to 242 m; the foot's edge at 242.3 m is a wall's top (StairsHeights)"
+     "why": "three flights from 236 to 242 m with two landings 1.9 m long (the survey's step lines: 8, 8 and 16 steps; the maintainer, IPR's Atlas, 2026-11-30); the foot's edge at 242.3 m is a wall's top (StairsHeights)"
+    },
+    {
+     "name": "stairs 5615 across the first landing, its two step lines low to high",
+     "from": [
+      -4107.45,
+      -1459.0
+     ],
+     "to": [
+      -4107.49,
+      -1460.94
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.95 m long between the step lines, level to its last step (237.58 m), then one step up (237.76 m)"
+    },
+    {
+     "name": "stairs 5615 across the second landing, its two step lines low to high",
+     "from": [
+      -4107.57,
+      -1464.17
+     ],
+     "to": [
+      -4107.62,
+      -1466.08
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.92 m long between the step lines, level to its last step (239.13 m), then one step up (239.30 m)"
     }
    ]
   },
@@ -7265,6 +7300,407 @@
       "off the chord m": 0.15
      },
      "why": "the floor lies level on IPR's 368.3-368.4 m; the written ground lay 4.8 m over it, 2 m of the section off IPR. The section's ends lie within the walls' smear on IPR's 1 m raster, 0.75 m of it off IPR with the floor level"
+    }
+   ]
+  },
+  "ramp-to-an-underpass-between-walls": {
+   "line": "22",
+   "at": [
+    -2780.0,
+    168.8
+   ],
+   "reach": 15,
+   "issue": 653,
+   "what": "a ramp 3.7 m across between two walls down to an underpass on line 22 (50.08546, 14.38252), its floor rising 1.85 m in 14.5 m from 294.3 m at the underpass's mouth, the sidewalks either side 2.4-2.7 m over it (the maintainer's note on its card: another ramp down to an underpass, seen on the orthophoto). Its outline carries the sidewalks' level at its edges; since the street surface's floor rule (#909, batch G) the floor lies on IPR",
+   "source": "the maintainer's note on card sidewalk-wall-50.08546-14.38244 (data/truth.json sidewalkWallsReview, answered unsure), profiles across and along the floor on batch G's written ground against IPR's lidar, 2026-11-29",
+   "sections": [
+    {
+     "name": "across the ramp's floor from wall to wall",
+     "from": [
+      -2780.0,
+      170.45
+     ],
+     "to": [
+      -2780.0,
+      167.1
+     ],
+     "expect": {
+      "off the lidar m": 0.75,
+      "off the chord m": 0.15
+     },
+     "why": "the floor lies level on IPR's 295.0 m across (batch G: 0.25 m of the section off IPR, at the wall's smear, 0.02 m off its chord); the sidewalks' level over it would be 2.4 m"
+    },
+    {
+     "name": "along the ramp's floor from the underpass's mouth",
+     "from": [
+      -2785.5,
+      168.8
+     ],
+     "to": [
+      -2771.0,
+      168.8
+     ],
+     "expect": {
+      "off the lidar m": 0.5,
+      "off the chord m": 0.15,
+      "largest step m": 0.1
+     },
+     "why": "the floor rises evenly on IPR, 294.3 to 296.2 m (batch G: nowhere off IPR, 0.06 m off its chord, the largest step 0.04 m)"
+    }
+   ]
+  },
+  "stairs-at-the-top-level-by-a-ramp": {
+   "line": "17",
+   "at": [
+    -407.1,
+    -9170.1
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "stairs 2.5 m across down beside a ramp to an underpass on line 17 (50.00519, 14.43314), survey area 7675 on batch G: its outline at the sidewalk's 280.5-280.7 m on 58 of 60 points, IPR's flight 280.7 -> 276.9 m; drawn flat, a 3 m drop at its foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.00519-14.43314 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -402.3,
+      -9172.1
+     ],
+     "to": [
+      -411.8,
+      -9168.1
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "largest step m": 0.3
+     },
+     "why": "two flights as IPR has them, 280.7 -> 279.0 m, a landing at 278.8 m, 278.6 -> 276.9 m (the maintainer: the lidar shows two flights, 2026-11-30): batch G drew them at the outline's one level, off IPR on 9 m of the 10 m; a plane cut the landing by 0.3 m"
+    },
+    {
+     "name": "stairs 7675 across the landing, its two step lines low to high",
+     "from": [
+      -407.96,
+      -9169.52
+     ],
+     "to": [
+      -405.84,
+      -9170.24
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 2.24 m long between the step lines, level to its last step (278.82 m), then one step up (278.68 m)"
+    }
+   ]
+  },
+  "sidliste-modrany-underpass-stairs": {
+   "line": "17",
+   "at": [
+    -412.0,
+    -9162.0
+   ],
+   "reach": 30,
+   "issue": 653,
+   "what": "the three stairs down to the underpass at Sídliště Modřany, line 17 (50.00530, 14.43308): 7667, 7675 and 7676, each two flights and a landing on the survey's step lines (20, 30, 28 of them, 0.30-0.42 m apart, landings 1.5-2.25 m); batch G drew 7667 and 7676 on their outlines' heights, 7675 flat at the top",
+   "source": "the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found the underpasses' steps and landings in IPR's Atlas (2026-11-30)",
+   "sections": [
+    {
+     "name": "stairs 7667 up the flights from the foot's first step to the top's last",
+     "from": [
+      -407.82,
+      -9140.15
+     ],
+     "to": [
+      -416.01,
+      -9136.84
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.3,
+      "off the lidar m": 1.8
+     },
+     "why": "stairs 7667 north of the ramp: the survey's step lines, 275.93 -> 278.86 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7667 across the landing, its two step lines low to high",
+     "from": [
+      -411.03,
+      -9138.85
+     ],
+     "to": [
+      -412.42,
+      -9138.29
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.50 m long between the step lines, level to its last step (277.32 m), then one step up (277.47 m)"
+    },
+    {
+     "name": "stairs 7676 up the flights from the foot's first step to the top's last",
+     "from": [
+      -418.63,
+      -9184.54
+     ],
+     "to": [
+      -409.29,
+      -9187.85
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.9,
+      "off the lidar m": 2.0
+     },
+     "why": "stairs 7676 south of the ramp: the survey's step lines, 277.16 -> 280.73 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7676 across the landing, its two step lines low to high",
+     "from": [
+      -415.29,
+      -9185.72
+     ],
+     "to": [
+      -413.18,
+      -9186.47
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 2.25 m long between the step lines, level to its last step (278.88 m), then one step up (278.75 m)"
+    }
+   ]
+  },
+  "modranska-rokle-underpass-stairs": {
+   "line": "17",
+   "at": [
+    -647.0,
+    -9005.0
+   ],
+   "reach": 35,
+   "issue": 653,
+   "what": "the stairs down to the underpass at Modřanská rokle, line 17 (50.00640, 14.42940): 7666 (covered: IPR reads the cover over it, level at 263-264 m), 7678 and 7786, each two flights and a landing on the survey's step lines (30, 27, 20 of them, landings 1.1-1.75 m). The maintainer answered 7666's card unsure ('both ramp and stairs', sidewalkWallsReview)",
+   "source": "the survey's step lines (DTM Praha ZPS KR, Vnitřní_členění_budov_a_staveb, tools/zps_source.py STEPS) and IPR's lidar; the maintainer found the underpasses' steps and landings in IPR's Atlas (2026-11-30)",
+   "sections": [
+    {
+     "name": "stairs 7666 up the flights from the foot's first step to the top's last",
+     "from": [
+      -635.5,
+      -8980.46
+     ],
+     "to": [
+      -643.26,
+      -8975.13
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 2.6
+     },
+     "why": "stairs 7666 under the cover: the survey's step lines, 259.22 -> 262.53 m from IPR's flight (IPR reads the cover here, level at 263.3-264.0 m: the outline's ends); batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7666 across the landing, its two step lines low to high",
+     "from": [
+      -638.92,
+      -8978.11
+     ],
+     "to": [
+      -639.85,
+      -8977.47
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.12 m long between the step lines, level to its last step (260.82 m), then one step up (260.93 m)"
+    },
+    {
+     "name": "stairs 7678 up the flights from the foot's first step to the top's last",
+     "from": [
+      -658.7,
+      -9028.54
+     ],
+     "to": [
+      -651.35,
+      -9034.34
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 3.3,
+      "off the lidar m": 1.9
+     },
+     "why": "stairs 7678 west: the survey's step lines, 259.54 -> 263.68 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7678 across the landing, its two step lines low to high",
+     "from": [
+      -655.82,
+      -9030.82
+     ],
+     "to": [
+      -654.44,
+      -9031.9
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.75 m long between the step lines, level to its last step (261.45 m), then one step up (261.61 m)"
+    },
+    {
+     "name": "stairs 7786 up the flights from the foot's first step to the top's last",
+     "from": [
+      -651.2,
+      -9003.01
+     ],
+     "to": [
+      -656.98,
+      -8999.02
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "rise m at least": 1.6,
+      "off the lidar m": 1.4
+     },
+     "why": "stairs 7786 east: the survey's step lines, 260.09 -> 262.13 m from IPR's flight; batch G drew them at their outline's heights"
+    },
+    {
+     "name": "stairs 7786 across the landing, its two step lines low to high",
+     "from": [
+      -653.21,
+      -9001.62
+     ],
+     "to": [
+      -654.44,
+      -9000.77
+     ],
+     "expect": {
+      "rise m": 0.25,
+      "largest step m": 0.2
+     },
+     "why": "the landing 1.50 m long between the step lines, level to its last step (261.06 m), then one step up (260.95 m)"
+    }
+   ]
+  },
+  "narrow-stairs-at-the-top-level": {
+   "line": "17",
+   "at": [
+    -761.6,
+    -2205.2
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "a flight 1 m across on line 17 (50.06679, 14.41498), its outline at the top's 192.4 m, IPR's flight 191.8 -> 189.0 m; drawn flat (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.06679-14.41498 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -761.4,
+      -2208.0
+     ],
+     "to": [
+      -761.9,
+      -2202.5
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "wide-stairs-at-the-top-level": {
+   "line": "22",
+   "at": [
+    -2255.1,
+    641.2
+   ],
+   "reach": 16,
+   "issue": 653,
+   "what": "stairs 3.5 m across on lines 22 and 23 (50.09031, 14.38888), 85 % of their outline at 270.6 m, IPR's flight 270.3 -> 265.3 m over 20 m; drawn off IPR on 19.8 m of the 20.5 m down them (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.09031-14.38888 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -2265.3,
+      640.7
+     ],
+     "to": [
+      -2244.8,
+      641.7
+     ],
+     "expect": {
+      "off the lidar m": 2.1,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "wide-stairs-at-the-foot-level": {
+   "line": "9",
+   "at": [
+    911.0,
+    -1469.5
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "stairs 6.5 m across on lines 9 and 22 (50.07541, 14.43673), their outline at the foot's 244.5 m, IPR's flight 246.9 -> 244.4 m; drawn flat at the foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.07541-14.43673 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      913.8,
+      -1465.3
+     ],
+     "to": [
+      908.3,
+      -1473.8
+     ],
+     "expect": {
+      "off the lidar m": 1.0,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
+    }
+   ]
+  },
+  "narrow-stairs-at-the-foot-level": {
+   "line": "9",
+   "at": [
+    -7503.8,
+    -1496.9
+   ],
+   "reach": 12,
+   "issue": 653,
+   "what": "a flight 1.5 m across on line 9 (50.06479, 14.32034), its outline at the foot's 311.9 m, IPR's flight 315.2 -> 311.7 m over 12 m; drawn flat at the foot (the maintainer: they run as IPR has them)",
+   "source": "the maintainer's answer to card stairs-level-50.06479-14.32034 (data/truth.json stairsLevelsReview), 2026-11-29",
+   "sections": [
+    {
+     "name": "down the flight, from IPR's top to its foot",
+     "from": [
+      -7503.5,
+      -1502.9
+     ],
+     "to": [
+      -7504.0,
+      -1490.9
+     ],
+     "expect": {
+      "off the lidar m": 1.2,
+      "off the chord m": 0.3,
+      "largest step m": 0.3
+     },
+     "why": "the flight on IPR's plane: batch G drew it at its outline's one level, off IPR along all of it"
     }
    ]
   },
@@ -8079,6 +8515,311 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   }
+  ]
+ },
+ "stairsLevelsReview": {
+  "note": "The user's answers to the review of stairs at one level in the survey (reports/review/stairs-levels-N.json, tools/stairs_levels_review.py, #653): how stairs run whose survey outline lies at one level where IPR's lidar inside them falls as a flight. `place` is a point inside the stairs (lat, lon); `survey` the outline's level, `top` and `foot` the lidar plane's highest and lowest heights inside them the card showed (m), `wide` their width (m); `level` is lidar, survey, covered, not stairs, or unsure (which no rule reads).",
+  "answers": [
+   {
+    "id": "stairs-level-50.00448-14.41872",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0044767,
+     14.4187185
+    ],
+    "survey": 215.35,
+    "top": 214.96,
+    "foot": 211.28,
+    "wide": 2.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.00519-14.43314",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0051927,
+     14.4331401
+    ],
+    "survey": 280.67,
+    "top": 280.69,
+    "foot": 276.87,
+    "wide": 2.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06310-14.31550",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0630952,
+     14.3155045
+    ],
+    "survey": 324.67,
+    "top": 327.18,
+    "foot": 325.54,
+    "wide": 1.5,
+    "level": "unsure",
+    "note": "very likely yes because of terrain slope but can't see due to house's private area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06479-14.32034",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0647933,
+     14.3203388
+    ],
+    "survey": 311.86,
+    "top": 315.15,
+    "foot": 311.65,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06509-14.32551",
+    "lines": [
+     "9"
+    ],
+    "place": [
+     50.0650921,
+     14.325511
+    ],
+    "survey": 299.96,
+    "top": 302.62,
+    "foot": 300.39,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.06679-14.41498",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0667928,
+     14.4149823
+    ],
+    "survey": 192.38,
+    "top": 191.76,
+    "foot": 188.95,
+    "wide": 1.0,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.07316-14.41464",
+    "lines": [
+     "9",
+     "17"
+    ],
+    "place": [
+     50.0731632,
+     14.4146423
+    ],
+    "survey": 198.12,
+    "top": 199.09,
+    "foot": 193.74,
+    "wide": 6.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.07541-14.43673",
+    "lines": [
+     "9",
+     "22"
+    ],
+    "place": [
+     50.0754063,
+     14.4367287
+    ],
+    "survey": 244.45,
+    "top": 246.94,
+    "foot": 244.43,
+    "wide": 6.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-9.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.08426-14.37590",
+    "lines": [
+     "22"
+    ],
+    "place": [
+     50.0842592,
+     14.3759038
+    ],
+    "survey": 312.95,
+    "top": 312.21,
+    "foot": 309.45,
+    "wide": 1.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-22.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.09031-14.38888",
+    "lines": [
+     "22",
+     "23"
+    ],
+    "place": [
+     50.0903125,
+     14.3888795
+    ],
+    "survey": 270.58,
+    "top": 270.27,
+    "foot": 265.33,
+    "wide": 3.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-22.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.09165-14.41937",
+    "lines": [
+     "17"
+    ],
+    "place": [
+     50.0916523,
+     14.4193701
+    ],
+    "survey": 191.68,
+    "top": 188.78,
+    "foot": 186.81,
+    "wide": 2.0,
+    "level": "unsure",
+    "note": "hard to see, inside hotel's area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-17.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.10393-14.47293",
+    "lines": [
+     "37"
+    ],
+    "place": [
+     50.1039261,
+     14.4729304
+    ],
+    "survey": 188.62,
+    "top": 187.76,
+    "foot": 186.07,
+    "wide": 1.5,
+    "level": "unsure",
+    "note": "can't see, house private area",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-37.json), 2026-11-29 (#653)"
+   },
+   {
+    "id": "stairs-level-50.10715-14.54778",
+    "lines": [
+     "37"
+    ],
+    "place": [
+     50.1071524,
+     14.5477769
+    ],
+    "survey": 239.37,
+    "top": 239.8,
+    "foot": 235.44,
+    "wide": 3.5,
+    "level": "lidar",
+    "source": "user, review of stairs at one level (reports/review/stairs-levels-37.json), 2026-11-29 (#653)"
+   }
+  ]
+ },
+ "loopTracks": {
+  "note": "Which lines' trams rest on which track of a terminus loop of several tracks, between arriving and leaving again: per terminus (the GTFS stop name where they leave again; `arrive` the one where they arrive, where it is another: line 17 arrives at Sídliště Modřany and leaves from Levského) its tracks, each with points on it (`at`, lat, lon; the track within 4 m of one), its regular `lines` and its `diverted` lines (`line`, `since` a month or a day as the timetable's updates tell it). The way round between a line's arrival and its next departure passes its track. Not definite, as a new timetable can shift it, but for regular lines it holds most of the time; recorded from the maintainer's words, a review or a feedback note (the maintainer, #940). `approach`: the seconds before its departure a tram leaves its resting track for the starting stop, so that the trams waiting for one stop do not block each other (the maintainer, #940, 2026-11-30: one minute; to test on larger loops and those farther from the stop, a place may set its own).",
+  "approach": 60,
+  "places": [
+   {
+    "terminus": "Depo Hostivař",
+    "tracks": [
+     {
+      "name": "east",
+      "at": [
+       [
+        50.0765463,
+        14.5175285
+       ],
+       [
+        50.0767002,
+        14.5175241
+       ]
+      ],
+      "lines": [
+       "19"
+      ]
+     }
+    ],
+    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B"
+   },
+   {
+    "terminus": "Spojovací",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.0917978,
+        14.500113
+       ]
+      ],
+      "lines": [
+       "9"
+      ],
+      "diverted": [
+       {
+        "line": "37",
+        "since": "2026-11"
+       }
+      ]
+     },
+     {
+      "name": "middle",
+      "at": [
+       [
+        50.091579,
+        14.5001695
+       ]
+      ],
+      "lines": [
+       "11"
+      ],
+      "diverted": [
+       {
+        "line": "30"
+       }
+      ]
+     },
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.0915257,
+        14.5000698
+       ]
+      ],
+      "lines": [
+       "1"
+      ],
+      "diverted": [
+       {
+        "line": "31"
+       }
+      ]
+     }
+    ],
+    "source": "maintainer, #940 (2026-11-30): three tracks; the outer one usually line 9's, now diverted line 37's; the middle one line 11's, diverted 30's; the inner one 31's, a long-term diversion, where line 1 would rest with the tracks over Libeňský most open (closed, the bridge being rebuilt). The trams rest on their own track before the switch merges the three before the starting stop A. The tracks named on the orthophoto with the graph's edges (2004 outer, 2010 middle, 2009 inner, #940)"
    }
   ]
  }

@@ -14,6 +14,7 @@
 import { t, getLang, onLangChange } from './i18n.js';
 import { TR37_SPEC } from './tr37.js';
 import { fmtTime } from './game.js';
+import { is } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const px = (n) => `${n}px`;
@@ -375,7 +376,7 @@ export class Panel {
     // the controls drawn pressed while their key is (from the keyboard, the touch buttons or the panel itself)
     window.addEventListener('keydown', (e) => {
       // (Tab in a form, the feedback note's, moves between its fields)
-      if (e.key === 'Tab' && document.body.classList.contains('shift') && !e.target.closest?.('input, textarea, select')) {
+      if (is(e.key, 'panel') && document.body.classList.contains('shift') && !e.target.closest?.('input, textarea, select')) {
         e.preventDefault(); this.setFold(!this.fold); return;
       }
       const k = e.key === ' ' ? ' ' : e.key.toLowerCase();
@@ -678,7 +679,7 @@ export class Panel {
     knob('vypinac', CAM[1]); knob('prepos', CAM[1]); knob('osvetl', DAY); knob('sterace', OFF); knob('nouz', OFF); knob('topzrc', OFF);
     knob('havar', OFF); knob('couv', OFF); knob('zarivky', PRESEL);
     // the helper lamps (the game's)
-    const ready = st && st.served && st.waiting === 0 && st.alight === 0 && game.clock >= st.sched - 5;
+    const ready = st && game.doorwayClear(st) && game.clock >= st.sched - 5;
     const help = { speed: game.overspeed, doors: game.doorState !== 'closed', current: tram.drawing, ready,
       slip: (tram.slip || tram.slide) && Math.floor(now / 150) % 2, track: tram.trackBrake, sand: tram.sanding,
       deadman: game.deadmanWarn && Math.floor(now / 250) % 2 };

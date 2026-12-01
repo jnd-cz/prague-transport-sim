@@ -299,6 +299,24 @@ export const SCENES = {
     }, report: () => ({ yielded, tramVMin: r1(vMin), crossedAt, tailPast }) };
   },
 
+  // A lane with our trams on the rails (y 0) for 20 m, out beside them at y -3 for 40 m, and onto the rails again at x 80; a
+  // car on the part beside them at 6 m/s, our tram 54 m behind it at 10 m/s. The car waits before it turns back onto the
+  // rails, and goes after the tram (#602, line 17 s 20705, lane 1477 and the turn to 1651: taken as one place, held where
+  // it first turned in, a car past that turned back onto the rails 10 m ahead of our tram). Reports when it is back on the
+  // rails, and when the tram's tail is past x 85.
+  backOnRails() {
+    const T = build({ roads: [{ p: [[0, 0], [20, 0], [30, -3], [70, -3], [80, 0], [250, 0]], o: 1 }], track: [[-100, 0], [300, 0]], tram: { s: 90, v: 10 } });
+    const car = addCar(T, { road: 0, dir: 1, s: 0, vNow: 6, v: 6, id: 1 });
+    car.s = 46; // (x 44, beside the rails)
+    let vMin = 10, merged = null, tailPast = null;
+    return { T, t: 30, tram: 10, each: (T, clock) => {
+      const tr = T.game.tram, p = car.active && car.path.at(car.s);
+      vMin = Math.min(vMin, tr.v);
+      if (merged === null && p && p.x > 80 && Math.abs(p.y) < 1) merged = r1(clock);
+      if (tailPast === null && tr.s - tr.length > 185) tailPast = r1(clock); // (route s 185: x 85)
+    }, report: () => ({ merged, tailPast, tramVMin: r1(vMin) }) };
+  },
+
   // Two cars inside each other on one lane, the one ahead 0.95 m on (two let into the lane at once): the one ahead goes on
   // and the other after it (#602, line 17 s 18762, seed 13: each had the other in its way, and our tram stood behind the two
   // for good). Reports how far each went in 10 s.

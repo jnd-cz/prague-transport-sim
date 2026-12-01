@@ -96,6 +96,67 @@ class File(unittest.TestCase):
         self.assertIn("5514", gj["crs"]["properties"]["name"])
 
 
+class Holes(unittest.TestCase):
+    @staticmethod
+    def area(c, holes):
+        return {"c": c, "l": 0, "r": [[0, -10, 200], [100, -10, 200], [100, 10, 200], [0, 10, 200]], "h": holes}
+
+    @staticmethod
+    def hole(x0, y0, ln, wd, z=200.1):
+        return [[x0, y0, z], [x0 + ln, y0, z], [x0 + ln, y0 + wd, z], [x0, y0 + wd, z]]
+
+    def test_a_shelters_hole_by_a_stop_is_a_shelter(self):
+        areas = [self.area("sidewalk", [self.hole(10, 2, 4.0, 1.85), self.hole(40, 2, 7.8, 1.8), self.hole(85, 2, 4.0, 1.85),
+                                        self.hole(20, -6, 1.2, 1.2), self.hole(55, -6, 4.0, 3.5)]),
+                 self.area("road", [self.hole(80, -6, 4.0, 1.85)])]
+        stops = [(12, 0), (44, 0)]  # (OSM's stop positions: none by the third hole)
+        plat = [{"id": "U1Z1P", "p": [[8, 1], [16, 1]], "stop": [12, 0]}]
+        recs, passed = F.hole_shelters(areas, stops, [], [[[0, 0], [100, 0]]], plat)
+        self.assertEqual(passed, 1)  # (the single at 85 m: no stop and no OSM shelter by it)
+        self.assertEqual([(o["length"], o["width"]) for o in recs], [(4.0, 1.85), (7.8, 1.8)])  # (not a tree pit, a square, a road's)
+        one = recs[0]
+        self.assertEqual((one["source"], one["stop"], one["z"], one["heading"], one["headingFrom"]), ("zps", "U1Z1P", 200.1, 180.0, "footprint"))
+        self.assertIsNone(recs[1]["stop"])  # (no platform near the double)
+        recs, passed = F.hole_shelters(areas, [], [(87, 3)], [[[0, 0], [100, 0]]])
+        self.assertEqual(([o["x"] for o in recs], passed), ([87.0], 2))  # (an OSM shelter by it is enough)
+
+
+class Railings(unittest.TestCase):
+    PLATFORM = {"c": "platform", "l": 0, "r": [[0, 1.5, 200], [30, 1.5, 200], [30, 4.5, 200], [0, 4.5, 200]]}
+
+    def test_modules_along_a_platforms_railing(self):
+        # (along the platform's back edge 5.3 m long, then a corner and 2.4 m on; a railing far from any platform)
+        lines = [(7, [(2, 4.6, 200), (5, 4.6, 200), (7.3, 4.6, 200), (7.3, 7.0, 200)]), (8, [(2, 40, 200), (12, 40, 200)])]
+        self.assertEqual(F.railing_modules(lines, [dict(self.PLATFORM, c="island")], [[[0, 0], [30, 0]]]), [])  # (a stop's platform only)
+        recs = F.railing_modules(lines, [self.PLATFORM], [[[0, 0], [10, 0], [20, 0], [30, 0]]])  # (the track's points: its nearest faces)
+        self.assertEqual([(o["id"], o["variant"]) for o in recs],
+                         [("railing:zps:7:0", "railing-glass"), ("railing:zps:7:1", "railing-glass"), ("railing:zps:7:2", "railing-glass-short"),
+                          ("railing:zps:7:3", "railing-glass")])  # (2 + 2 + 1 m along the edge, 2 m after the corner, 0.4 m left)
+        first = recs[0]  # (the edge's modules from the corner back: its 0.3 m left at the free end)
+        self.assertEqual((first["x"], first["y"], first["heading"], first["headingFrom"], first["source"]), (6.3, 4.6, 180.0, "track", "zps"))
+        self.assertEqual([(o["x"], o["y"]) for o in recs[1:]], [(4.3, 4.6), (2.8, 4.6), (7.3, 5.6)])
+        self.assertEqual(recs[3]["heading"], 90.0)  # (the piece after the corner: its front to the east, where the track lies nearer)
+
+    def test_modules_flush_what_is_left_open_at_the_end(self):
+        track = [[[0, 0], [10, 0], [20, 0], [30, 0]]]
+        recs = F.railing_modules([(7, [(1, 4.6, 200), (4.7, 4.6, 200)])], [self.PLATFORM], track)  # (3.7 m: 2 + 1, 0.7 m open)
+        self.assertEqual([(o["x"], o["variant"]) for o in recs], [(2.0, "railing-glass"), (3.5, "railing-glass-short")])
+        recs = F.railing_modules([(7, [(1, 4.6, 200), (2.97, 4.6, 200)])], [self.PLATFORM], track)  # (1.97 m: one 2 m, within the slack)
+        self.assertEqual([(o["x"], o["variant"]) for o in recs], [(2.0, "railing-glass")])
+
+    def test_railings_whose_ends_meet_are_one(self):
+        # (7 and 9 meet 0.2 m apart, 9 drawn the other way: one straight railing of 6.5 m, 3 modules; 8 ends 1 m from 9)
+        lines = [(7, [(0, 4.6, 200), (3, 4.6, 200)]), (9, [(6.5, 4.6, 200), (3.2, 4.6, 200)]), (8, [(7.5, 4.6, 200), (12.5, 4.6, 200)])]
+        recs = F.railing_modules(lines, [self.PLATFORM], [[[0, 0], [10, 0], [20, 0], [30, 0]]])
+        self.assertEqual([(o["id"], o["x"]) for o in recs],
+                         [("railing:zps:7+9:0", 1.0), ("railing:zps:7+9:1", 3.0), ("railing:zps:7+9:2", 5.0),
+                          ("railing:zps:8:0", 8.5), ("railing:zps:8:1", 10.5), ("railing:zps:8:2", 12.0)])
+
+    def test_runs_break_at_corners_only(self):
+        self.assertEqual(len(F._runs([(0, 0), (1, 0.05), (2, 0.1), (3, 0.1)])), 1)
+        self.assertEqual(len(F._runs([(0, 0), (2, 0), (2, 2)])), 2)
+
+
 class Build(unittest.TestCase):
     def test_the_layer_is_built_after_the_survey_and_its_sources_are_the_chains(self):
         for line in ("9", "17", "22", "23", "37"):
@@ -105,13 +166,15 @@ class Build(unittest.TestCase):
         self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))
 
     def test_the_page_and_the_build_know_the_same_kinds(self):
-        """Every kind the build writes is one the page draws (src/streets.js) or has a placeholder for (src/features.js)."""
+        """Every kind the build writes is one the page draws (src/streets.js, a module MODELLED names) or has a placeholder
+        for (src/features.js)."""
         js = pathlib.Path(ROOT, "src", "features.js").read_text(encoding="utf-8")
         streets = pathlib.Path(ROOT, "src", "streets.js").read_text(encoding="utf-8")
         placeholder = js[js.index("export const PLACEHOLDER"):js.index("};", js.index("export const PLACEHOLDER"))]
         drawn = streets[streets.index("const kinds = {"):streets.index("};", streets.index("const kinds = {"))]
-        for kind in sorted(set(F.DTMP.values()) | {"shelter"} | set(F.OSM_KINDS)):
-            self.assertTrue(f"{kind}: {{" in placeholder or f"{kind}: {{" in drawn, kind)
+        modelled = js[js.index("export const MODELLED"):js.index("};", js.index("export const MODELLED"))]
+        for kind in sorted(set(F.DTMP.values()) | {"shelter"} | set(F.OSM_KINDS) | {"catenary_pole", "wall_rosette"}):
+            self.assertTrue(f"{kind}: {{" in placeholder or f"{kind}: {{" in drawn or f"{kind}: 'src/" in modelled, kind)
         self.assertIn(f"export const VERSION = {F.VERSION};", js)
 
 

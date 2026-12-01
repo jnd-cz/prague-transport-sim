@@ -426,6 +426,21 @@ def summary(files):
     return " ".join(f"{k} {n}" for k, n in sorted(c.items(), key=lambda kv: -kv[1]))
 
 
+def feedback_line(counts=None):
+    """The players' notes still to handle on this machine (#911), or '' when there are none."""
+    if counts is None:
+        try:
+            import feedback  # (here, not at the top: a rebuild imports board.py, and its step keys follow its imports)
+            counts = feedback.counts()
+        except (OSError, ValueError):
+            return ""
+    shown = [(counts.get(k, 0), label) for k, label in (("new", "new"), ("seen", "seen"), ("filed", "filed"),
+                                                         ("fixed", "fixed awaiting a look"))]
+    if not any(n for n, _ in shown):
+        return ""
+    return "Feedback (this machine's copy; feedback.py --sync, --open): " + ", ".join(f"{n} {t}" for n, t in shown if n)
+
+
 def show(rs, issues, jobs, now):
     head = git("log", "-1", "--format=%h %s", "origin/main") or "?"
     print(f"origin/main {head[:90]}")
@@ -443,6 +458,8 @@ def show(rs, issues, jobs, now):
     holders =[i["number"] for i in issues or [] if REBUILD in labels(i)]
     print(f"Rebuild label: {', '.join(f'#{n}' for n in holders) if holders else 'nobody'}"
           + ("  (more than one: only one branch may publish)" if len(holders) > 1 else ""))
+    if fb := feedback_line():
+        print(fb)
     print()
     print(f"{'':6} {'branch':28} {'PR':12} {'lane':8} {'agent':7} {'worktree':22} {'touched':>7} {'+/-main':>8}  files / flags")
     for r in sorted(rs, key=lambda r: ("gone" in r["flags"] or "missing" in r["flags"], -r["touched"])):

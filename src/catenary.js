@@ -55,11 +55,27 @@ export function buildCatenary(group, data, route, ground, trackDist) {
     }
     return null;
   };
+  // the supports the build stood by this rule (the feature layer's catenary_pole and wall_rosette, tools/catenary.py,
+  // #14): each span's anchors by its route position, the bracket arms already chosen. The rule runs here only for a
+  // line whose layer has none, and for kerbAt below (the signals and signs still mount at run time)
+  const built = new Map();
+  for (const kind of ['catenary_pole', 'wall_rosette']) {
+    for (const o of data.features?.of(kind) || []) {
+      // (a support carrying further spans lists them in `also`, [[span, side, lat], ...]: one support at one place)
+      for (const [span, side, lat] of [[o.span, o.side, o.lat], ...(o.also || [])]) {
+        if (!built.has(span)) built.set(span, { L: null, R: null });
+        built.get(span)[side > 0 ? 'L' : 'R'] = { wall: kind === 'wall_rosette', lat, sl: side * lat, x: o.x, y: o.y };
+      }
+    }
+  }
   const stations = [];
-  for (let s = 8; s <= route.length; ) {
-    const R = route.radiusAt(s);
-    stations.push(s);
-    s += R < 50 ? 12 : R < 100 ? 18 : R < 200 ? 25 : 32;
+  if (built.size) stations.push(...[...built.keys()].sort((a, b) => a - b));
+  else {
+    for (let s = 8; s <= route.length; ) {
+      const R = route.radiusAt(s);
+      stations.push(s);
+      s += R < 50 ? 12 : R < 100 ? 18 : R < 200 ? 25 : 32;
+    }
   }
   const poles = [], rosettes = [];
   const m = new THREE.Matrix4();
@@ -82,12 +98,12 @@ export function buildCatenary(group, data, route, ground, trackDist) {
       const o = route.offset(s, lat);
       if (trackDist(o.x, o.y) < 0.15 && !tracksLat.some((l) => Math.abs(l - lat) < 1.5)) tracksLat.push(lat);
     }
-    let L = anchor(s, 1), Rt = anchor(s, -1);
+    let L = built.size ? built.get(s).L : anchor(s, 1), Rt = built.size ? built.get(s).R : anchor(s, -1);
     if (!L && !Rt) continue;
     // a far anchor across a wide street or square, with a close one on the other side: Prague
     // uses a bracket arm from the close pole instead of a long span
     const outer = (side) => (side > 0 ? Math.max(...tracksLat) : -Math.min(...tracksLat));
-    if (L && Rt) {
+    if (L && Rt && !built.size) {
       const fl = L.lat - outer(1), fr = Rt.lat - outer(-1);
       if (fl > 9 && fr < 5 && !Rt.wall) L = null;
       else if (fr > 9 && fl < 5 && !L.wall) Rt = null;

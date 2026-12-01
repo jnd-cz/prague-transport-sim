@@ -4,6 +4,7 @@ import { Route, checkBuiltRoute } from './route.js';
 import { Terrain, Profile, makeGround, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, WORLD_PARTS } from './world.js';
 import { widenTramStreets, buildStreetDetail } from './streets.js';
+import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { readFeatures } from './features.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
@@ -40,6 +41,8 @@ const figureFont = loadFigureFont();
 import { credits, logProvenance, fallbacks } from './provenance.js';
 import { crc32, checkBuild } from './buildId.js';
 import { initHelp } from './help.js';
+import { actionOf } from './keys.js';
+import { initMenu, PERF_KEY } from './menu.js';
 import { initPackages } from './packagesMenu.js';
 import { loadInstalled } from './packages.js';
 import { Mirror } from './mirror.js';
@@ -316,6 +319,7 @@ function useGroundLookup(ground, lk) {
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(WORLD_PARTS);
+  if (data.features) loadFurniturePack();
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
@@ -323,6 +327,8 @@ async function buildCity() {
   await groundTiles.settle(windowPoints(previewSpot(s0), route, s0), groundTiles.reach(scene.fog.far));
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
+  // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
+  if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   const lm = world.userData.landmarks;
   if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list);
@@ -552,7 +558,8 @@ $('attrib').textContent = data.attribution;
 // a deployed copy says which commit and data it is (tools/deploy.py writes version.json; not asked for
 // on a local server, where it would only be a 404 in the console)
 if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
-  if (v) $('attrib').textContent += ` · Version ${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
+  // (a tagged release by its name, as the changelog has it, #931)
+  if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
   window.deployVersion = v; // (in each report, src/report.js)
 }).catch(() => { /* not deployed */ });
 $('line').textContent = data.line;
@@ -743,19 +750,20 @@ function showResults() {
 // ------------------------------------------------------------------ how it ran (#350)
 // Every drawn frame of a shift goes into the frame-time log (src/perf.js); a note carries its summary, the
 // machine and the load times, and a shift's end offers to send the summary: once, always (kept in this
-// browser) or not now. Nothing is sent without a click or that "always".
+// browser) or not now. Nothing is sent without a click or that "always". The menu's Data tab sets it to ask, always
+// or never (src/menu.js, #896).
 const perfLog = new PerfLog();
 window.perfLog = perfLog;
 groundTiles.onFail = () => perfLog.tileFailed(); // (a ground tile that failed to decode, asked again later: #711)
 addFacts(() => ({ machine: machine(renderer), load: window.loadTimes || null, perf: perfLog.summary() }));
-const PERF_KEY = 'tram.perfSend';
 function offerPerf(el) {
   const sum = perfLog.summary();
   if (!sum || sum.seconds < 30) return;
-  let always = false;
-  try { always = localStorage.getItem(PERF_KEY) === 'always'; } catch { /* (no storage) */ }
+  let pref = null;
+  try { pref = localStorage.getItem(PERF_KEY); } catch { /* (no storage) */ }
+  if (pref === 'never') return;
   const send = async () => { el.textContent = (await sendNote({ kind: 'perf', line: data.line })) ? t('res.perfSent') : t('fb.errorFailed'); };
-  if (always) { send(); return; }
+  if (pref === 'always') { send(); return; }
   el.innerHTML = `<div>${t('res.perfAsk')}</div><button id="perfSend">${t('res.perfSend')}</button> <button id="perfAlways">${t('res.perfAlways')}</button>`;
   $('perfSend').onclick = send;
   $('perfAlways').onclick = () => { try { localStorage.setItem(PERF_KEY, 'always'); } catch { /* (no storage) */ } send(); };
@@ -940,13 +948,13 @@ const mirrorShown = () => game && !chase && mirrorOn && !window.freeCam && !wind
 let zoom = 1, zoomTarget = 1; // the cab view's magnification, eased towards the target (G held: ZOOM)
 window.addEventListener('keydown', (e) => {
   if (!game || game.finished || !$('menu').classList.contains('hidden') || reporter.isOpen) return;
-  const k = e.key.toLowerCase();
-  if (k === 'f9' && !e.repeat) { e.preventDefault(); reporter.open(); return; }
+  const k = e.key.toLowerCase(), act = actionOf(k); // (the action: src/keys.js, the table the menu lists)
+  if (act === 'report' && !e.repeat) { e.preventDefault(); reporter.open(); return; }
   // dev overlay of signals, stop lines, conflicts and platforms (src/debugOverlay.js; ?debug shows it at the start)
-  if (k === 'f8' && !e.repeat) { e.preventDefault(); debugOverlay.toggle(game, traffic, run.gameView); return; }
+  if (act === 'debug' && !e.repeat) { e.preventDefault(); debugOverlay.toggle(game, traffic, run.gameView); return; }
   // dev inspect mode (src/inspect.js): its keys first
-  if (inspect.active ? inspect.key(e) : k === 'i' && !e.repeat && (inspect.toggle(true), true)) return;
-  if (k === 'o' && !e.repeat) {
+  if (inspect.active ? inspect.key(e) : act === 'inspect' && !e.repeat && (inspect.toggle(true), true)) return;
+  if (act === 'autopilot' && !e.repeat) {
     pilot = pilot ? null : new Autopilot();
     game.autopilot = !!pilot;
     if (!pilot) takeOver();
@@ -954,47 +962,47 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   // touching the controller or the doors takes over from the autopilot
-  if (pilot && (['w', 's', 'arrowup', 'arrowdown', ' ', 'n', 'd', 'u', 'r'].includes(k) || /^Digit[0-5]$/.test(e.code))) {
+  if (pilot && (['drive', 'brake', 'emergency', 'neutral', 'doors', 'frontDoor', 'park'].includes(act) || /^Digit[0-5]$/.test(e.code))) {
     pilot = null;
     game.autopilot = false;
     takeOver();
     game.msg(t('msg.autoOff'), 'info', 4);
   }
   if (e.key === 'Shift') shiftHeld = true;
-  if (k === 'a') input.sand = true;
-  if (k === 'c') input.cutout = true;     // heating cut-out button (pass a contact coasting in winter)
-  if (k === 'y') input.switchBtn = true;  // "Výhybka" button: current through the contact
-  if (['arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
-  if (k === 'p' || k === 'escape') { game.paused = !game.paused; return; }
-  if (k === 'g') { zoomTarget = ZOOM; return; }   // held: look closer (also while paused, to read a sign)
-  if (k === 'l' && !e.repeat) { // the high beams: held a flash, with Shift on and off
+  if (act === 'sand') input.sand = true;
+  if (act === 'cutout') input.cutout = true;     // heating cut-out button (pass a contact coasting in winter)
+  if (act === 'switchBtn') input.switchBtn = true;  // "Výhybka" button: current through the contact
+  if (['drive', 'brake', 'emergency'].includes(act)) e.preventDefault();
+  if (act === 'pause') { game.paused = !game.paused; return; }
+  if (act === 'zoom') { zoomTarget = ZOOM; return; }   // held: look closer (also while paused, to read a sign)
+  if (act === 'lights' && !e.repeat) { // the high beams: held a flash, with Shift on and off
     if (e.shiftKey) { lamps.high = !lamps.high; game.msg(t(lamps.high ? 'msg.highOn' : 'msg.highOff'), 'info', 2); } else lamps.held = true;
   }
   if (game.paused) return;
-  if (e.repeat && k !== 'w' && k !== 's' && k !== 'arrowup' && k !== 'arrowdown') return;
+  if (e.repeat && act !== 'drive' && act !== 'brake') return;
   const prev = command();
   // number keys: a drive step, with Shift a brake step, 0 both pedals released
   const digit = /^Digit[0-5]$/.test(e.code) ? +e.code.slice(5) : null;
   // (a gamepad's trigger, e.pad: the pedal on the step at once, src/gamepad.js)
   if (digit !== null && !e.repeat) setStep(e.shiftKey ? -digit : digit, e.pad);
-  switch (k) {
-    case 'w': case 'arrowup': control(+1, e.repeat); break;
-    case 's': case 'arrowdown': control(-1, e.repeat); break;
-    case ' ': if (arcade()) tram.eq.emergency(true); else setStep(-6); break;
-    case 'n': setStep(0); break;
-    case 'r': if (!arcade()) tram.eq.park(); break; // the brake pedal's ratchet (arcade parks by itself)
-    case 'd': game.toggleDoors(); break;
-    case 'u': game.toggleFrontDoor(); break; // (Dveře I, the front door alone; not Shift+D: the dead-man pedal is a held Shift)
-    case 'b': game.ringBell(); break;
-    case 'x': game.crowbar(); break;
-    case 'q': case 'arrowleft': lookTarget = lookMax().left; break;    // look out of the left window
-    case 'e': case 'arrowright': lookTarget = -lookMax().right; break; // look right, at the front door
-    case 'z': mirrorOn = !mirrorOn; document.body.classList.toggle('nomirror', !mirrorOn); break;
-    case 'h': game.setHeating('saloon'); break;
-    case 'k': game.setHeating('cab'); break;
-    case 'f': game.setHeating('flap'); break;
-    case 'v': chase = !chase; document.body.classList.toggle('chase', chase); break;
-    case 'm': audio.setMuted(!audio.muted); break;
+  switch (act) {
+    case 'drive': control(+1, e.repeat); break;
+    case 'brake': control(-1, e.repeat); break;
+    case 'emergency': if (arcade()) tram.eq.emergency(true); else setStep(-6); break;
+    case 'neutral': setStep(0); break;
+    case 'park': if (!arcade()) tram.eq.park(); break; // the brake pedal's ratchet (arcade parks by itself)
+    case 'doors': game.toggleDoors(); break;
+    case 'frontDoor': game.toggleFrontDoor(); break; // (Dveře I, the front door alone; not Shift+D: the dead-man pedal is a held Shift)
+    case 'bell': game.ringBell(); break;
+    case 'crowbar': game.crowbar(); break;
+    case 'lookLeft': lookTarget = lookMax().left; break;    // look out of the left window
+    case 'lookRight': lookTarget = -lookMax().right; break; // look right, at the front door
+    case 'mirror': mirrorOn = !mirrorOn; document.body.classList.toggle('nomirror', !mirrorOn); break;
+    case 'heatSaloon': game.setHeating('saloon'); break;
+    case 'heatCab': game.setHeating('cab'); break;
+    case 'heatFlap': game.setHeating('flap'); break;
+    case 'view': chase = !chase; document.body.classList.toggle('chase', chase); break;
+    case 'mute': audio.setMuted(!audio.muted); break;
   }
   // the indicators' switch (by the keys' places, the same on Czech and English keyboards; the touch buttons' by their
   // names): on until switched off
@@ -1011,16 +1019,16 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('blur', () => { zoomTarget = 1; if (game && tram.eq.held) tram.eq.press(0); });
 window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') shiftHeld = false;
-  const ku = e.key.toLowerCase();
-  if (ku === 'a') input.sand = false;
-  if (ku === 'c') input.cutout = false;
-  if (ku === 'y') input.switchBtn = false;
-  if (['q', 'e', 'arrowleft', 'arrowright'].includes(ku)) lookTarget = 0;
-  if (ku === 'g') zoomTarget = 1;
-  if (ku === 'l') lamps.held = false;
+  const au = actionOf(e.key);
+  if (au === 'sand') input.sand = false;
+  if (au === 'cutout') input.cutout = false;
+  if (au === 'switchBtn') input.switchBtn = false;
+  if (au === 'lookLeft' || au === 'lookRight') lookTarget = 0;
+  if (au === 'zoom') zoomTarget = 1;
+  if (au === 'lights') lamps.held = false;
   // (the emergency stop let go: brake step 5; in Simple controls 0 as after N, or brake step 5 while S / ▼ is held)
-  if (e.key === ' ' && command() === -6) { if (arcade()) tram.eq.emergency(false); else setStep(-5); }
-  const dir = { w: 1, arrowup: 1, s: -1, arrowdown: -1 }[ku];
+  if (au === 'emergency' && command() === -6) { if (arcade()) tram.eq.emergency(false); else setStep(-5); }
+  const dir = { drive: 1, brake: -1 }[au];
   if (dir && game && arcade() && tram.eq.held === dir) tram.eq.press(0); // (let go: back to 0, #837)
   if (dir && pedalKey) pedalKey = null;
 });
@@ -1491,3 +1499,7 @@ function updatePerf(now) {
     + (mem ? `\nJS heap ${(mem.usedJSHeapSize / 1e6).toFixed(0)} / ${(mem.jsHeapSizeLimit / 1e6).toFixed(0)} MB` : '');
   perfFrames = 0; perfSince = now; perfWorst = 0;
 }
+
+// ------------------------------------------------------------------ the menu's tabs and kept settings (#896)
+// last: a kept setting is put back through its control's own change handler, every one of them set by now
+initMenu({ audio });

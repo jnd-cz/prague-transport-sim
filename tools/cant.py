@@ -12,6 +12,13 @@ The page used to work both out at every load (src/route.js `prepareCant`, `_radi
   level within 150 m of the route's ends and 25 m around each platform (`p0`-`p1`, else the 30 m behind the stop),
   60 % of the balanced cant at the speed the curve allows with full cant, at most CANT_MAX; ramps of at most CANT_MAX
   per 30 m, then smoothed over ±6 m. Written in 0.01 mm. The page's array was float32: so are the steps here.
+
+    python -I tools/cant.py --graph        # data/city.curvature.json: the curvature of the city's track graph's edges
+
+The city's track graph (data/city.graph.json, #715) takes the curvature once for every edge, at every metre from its
+first node as for a route: within 8 m of a node the heading reads on into the edge it passes into most nearly straight
+(the graph's `passes`), as a line's reads on into its run-in. The cant itself waits: it is set on dedicated track only
+and level around platforms and the routes' ends, which the graph does not have yet.
 """
 import json
 import math
@@ -110,7 +117,83 @@ def build(data):
     return {"step": STEP, "c": [round(v * 1e5) for v in c], "unit": 1e-5}, {"step": 1, "unit": 1 / K, **curv}
 
 
+EXT = 10.0  # m of the next edge a heading near a node reads on into (the radius reads 8 m and 4 m chords)
+
+
+def graph_curvature(g):
+    """K / radius at every metre of every edge of the graph g (tools/track_graph.py), from its first node."""
+    import track_graph
+    pts = [track_graph.edge_points(g, i) for i in range(len(g["edges"]["a"]))]
+    passes = {}
+    p = g["passes"]
+    for k in range(0, len(p), 4):
+        passes.setdefault((p[k], p[k + 1]), []).append((p[k + 2], p[k + 3]))
+        passes.setdefault((p[k + 2], p[k + 3]), []).append((p[k], p[k + 1]))
+
+    def unit(a, b):
+        d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        return (b[0] - a[0]) / d, (b[1] - a[1]) / d
+
+    def away(e, end):
+        """Edge e's points from its end `end` outward."""
+        return pts[e] if end == 0 else pts[e][::-1]
+
+    def run(path, length):
+        out, acc = [path[0]], 0.0
+        for a, b in zip(path, path[1:]):
+            d = math.hypot(b[0] - a[0], b[1] - a[1])
+            if acc + d >= length:
+                t = (length - acc) / (d or 1)
+                out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+                return out
+            out.append(b)
+            acc += d
+        return out
+
+    def next_one(e, end):
+        """The points of the edge e's end passes into most nearly straight, from the node outward, EXT m of them."""
+        mine = away(e, end)
+        if len(mine) < 2:
+            return []
+        out_dir = unit(mine[0], mine[1])  # (into e from the node)
+        best, bd = None, None
+        for f, fend in passes.get((e, end), ()):
+            theirs = away(f, fend)
+            if len(theirs) < 2:
+                continue
+            d = unit(theirs[0], theirs[1])
+            dot = -(d[0] * out_dir[0] + d[1] * out_dir[1])  # (straight on: the other way out of the node)
+            if bd is None or dot > bd:
+                best, bd = theirs, dot
+        return run(best, EXT)[1:] if best else []
+    out = []
+    for i, path in enumerate(pts):
+        before = next_one(i, 0)[::-1]
+        after = next_one(i, 1)
+        rt = Route(path, {"before": before, "after": after})
+        out.append(curvature(rt))
+    return out
+
+
+def write_graph():
+    graph = ROOT / "data" / "city.graph.json"
+    if not graph.exists():
+        sys.exit("no data/city.graph.json: tools/track_graph.py first")
+    g = json.loads(graph.read_text(encoding="utf-8"))
+    c = graph_curvature(g)
+    out = {"format": 1, "graph": g["build"], "K": K, "step": 1, "curvature": c}
+    dst = ROOT / "data" / "city.curvature.json"
+    with replacing(dst, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    n = sum(len(x) for x in c)
+    curved = sum(1 for x in c for v in x if v)
+    print(f"the graph's curvature ({g['build']}): {len(c)} edges, {n} metres, curved (under 1e6 m) at {curved}; wrote {dst.name}")
+
+
 def main():
+    if "--graph" in sys.argv:
+        write_graph()
+        return
     if "--line" not in sys.argv:
         sys.exit(__doc__)
     line = sys.argv[sys.argv.index("--line") + 1]

@@ -7,7 +7,8 @@ things are done, and why a rule exists, is in the files it points to:
 | file | holds |
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | the order of work (the current order: #731) |
-| [DEVELOPING.md](DEVELOPING.md) | build, checks, baselines, heavy jobs, deploy, dev tools; *Working rules in detail* at its end |
+| [DEVELOPING.md](DEVELOPING.md) | build, checks, baselines, heavy jobs, deploy, dev tools; *Working rules in detail* at its end; its contents list every section, each readable alone |
+| [tools/INDEX.md](tools/INDEX.md) | every tool in a line: how it runs, what it does, the section that tells more (generated: `python -I tools/tools_index.py` after adding a tool or a heading; `test_tools_index.py` holds it) |
 | [DATA.md](DATA.md) | snapshots, the data store, refreshing sources |
 | [docs/knowledge.md](docs/knowledge.md) | data quirks and why the heuristics exist: its index, then the sections of what you touch |
 | [docs/architecture.md](docs/architecture.md), [docs/decisions/](docs/decisions/) | the target design and the decisions taken |
@@ -140,8 +141,7 @@ things are done, and why a rule exists, is in the files it points to:
 
 | check | line | symptom | issue |
 |---|---|---|---|
-| stops, load10 | 9 seed 2; 17 `load10` seed 5 | one brake-to-drive change with nothing in front, 1.7 m before the stop point (Klamovka s 6087; Strossmayerovo náměstí s 16329) | #756 |
-| u3 | 9 seed 4 | one collision at s 20286, on main since at least 9c98999 | #884 |
+| stops, load10 | 9 seed 2; 17 `load10` seed 5 | one brake-to-drive change with nothing in front, 1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
 
 ## Code and docs

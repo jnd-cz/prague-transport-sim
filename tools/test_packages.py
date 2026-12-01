@@ -45,6 +45,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 RULES = json.load(open(os.path.join(ROOT, "src", "packageRules.json"), encoding="utf-8"))
 VID = "sample.box-tram"
@@ -310,7 +311,7 @@ def main():
             print("no report; errors:", errors, page.evaluate("document.getElementById('pkgBody').innerText.slice(0, 600)"))
             raise
         got = page.evaluate(REPORT)
-        page.click("#btnPkgClose")
+        page.click("#tabDrive")  # (the packages are the menu's Vehicles tab since #896: back to Drive, as the close was)
         return got
 
     try:
@@ -410,7 +411,7 @@ def main():
             print("after reload:", json.dumps(s["state"]))
             need(VID in s["models"] and all(x["ok"] for x in s["state"]) and len(s["state"]) == 3, f"after a reload: {s}")
             # picked: it loads, credits itself and our tram runs as it, numbered from the fleet package
-            page.select_option("#optModel", VID)
+            menu_ui.select(page, "#optModel", VID)
             page.wait_for_function(f"document.getElementById('attrib').textContent.includes({json.dumps(CREDIT)})", timeout=60000)
             run = page.evaluate(START.replace("%CREDIT%", json.dumps(CREDIT)))
             print("drive:", run)

@@ -7,8 +7,10 @@ the **data store** and is fetched by `tools/snapshot.py`, checked by SHA-256:
 |---|---|---|---|
 | raw sources (`raw/`): OSM, GTFS, street survey, Geoportál, terrain, imagery | `snapshots/<id>.json` (manifest), `snapshots/CURRENT` | `store/sources/<sha256>` | building the world |
 | built game data (`data/`, except `truth.json`) | `data/MANIFEST.json` | `store/builds/<sha256>` | playing, tuning the engine, lints |
+| players' feedback notes, screenshots and their states (#911) | nothing | `store/feedback/<site>/<id>.json`, `.jpg`, `.<time>-<machine>.event.json` | every machine's view of the notes (`tools/feedback.py --sync`) |
 
-Files are stored by their hash, so one that did not change between snapshots or builds is stored once.
+Files are stored by their hash, so one that did not change between snapshots or builds is stored once. Feedback files
+are stored by their own names instead: each is written once and never changed, so a sync only copies what one side lacks.
 
 ## Why snapshots
 
@@ -292,8 +294,14 @@ are acquired:
 ### Transport infrastructure (DI set 7)
 
 Acquisition and offline inspection: `python -P -E tools/dtm_di.py --fetch`, then
-`python -P -E tools/dtm_di.py`. It selects districts from both route directions of the five built
-lines and the snapshot's OSM district boundaries. Sources go to `raw/dtm-di/`, separately from the
+`python -P -E tools/dtm_di.py`. It selects every district the city's tram ways cross (OSM's, depots and sidings
+included: the track graph is the whole network's, #715) and both route directions of the five built lines, by the
+snapshot's OSM district boundaries: 20 districts. `--fetch` takes only the districts not held, at the index's newest
+state, and keeps the index it read as `catalogue-<date>.json`; the held packages stay as they are, so two states can
+stand side by side: in snapshot `2026-11-30` Praha 15, Slivenec, Štěrboholy and Zličín are at 2026-09-30, the other 16
+at 2026-10-31 (on 2026-11-30 the index listed only 2026-09-30 and October's paths answered 404; all 20 are JVF 1.4.3;
+the four's tram records are all `NeuplnaData`, last changed 2026-07-24, while October changed 2,526 of the 16's 23,464:
+the next refresh brings all 20 to one state, #63). Sources go to `raw/dtm-di/`, separately from the
 ZPS street survey: public **JVF ZIPs**, catalogue, exact download provenance and provider terms.
 The snapshot scanner includes them; the report reads the ZIPs directly, without unpacking or
 altering generated line data. [Access/licence distinction and measurements](docs/decisions/2026-10-27-track-source.md#district-acquisition-2026-10-30-61).

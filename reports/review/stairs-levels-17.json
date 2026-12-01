@@ -1,0 +1,259 @@
+{
+ "schema": 1,
+ "issue": 653,
+ "line": "17",
+ "title": "Stairs at one level in the survey: how they run",
+ "findings": [
+  {
+   "kind": "stairs level",
+   "id": "stairs-level-50.00519-14.43314",
+   "line": "17",
+   "lines": [
+    "17"
+   ],
+   "x": -406.9,
+   "y": -9169.9,
+   "mag": 3.83,
+   "status": "review",
+   "place": [
+    50.0051927,
+    14.4331401
+   ],
+   "survey": 280.67,
+   "top": 280.69,
+   "foot": 276.87,
+   "wide": 2.5,
+   "group": "wide",
+   "end": "top",
+   "marks": [
+    {
+     "x": -406.9,
+     "y": -9169.9,
+     "label": "survey 280.67 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -402.3,
+     "y": -9172.1,
+     "label": "IPR's top 280.69 m",
+     "color": "#ffb000"
+    },
+    {
+     "x": -411.8,
+     "y": -9168.1,
+     "label": "IPR's foot 276.87 m",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "down as IPR's lidar has them: from the orange pin's height to the blue pin's",
+    "at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)",
+    "under a roof or a deck: the lidar reads something over them",
+    "no stairs here",
+    "unsure"
+   ],
+   "info": "Stairs of 31 m², 2.5 m across. The survey has 95 % of their outline at one level, 280.67 m (the white pin), the lidar's top; IPR's lidar inside them falls 3.8 m as one plane, from 280.69 m (the orange pin) to 276.87 m (the blue pin). The ground draws them at the survey's level, 76 % of them over 1 m off the lidar (area 7675 of line 17 in this build). How do these stairs run?"
+  },
+  {
+   "kind": "stairs level",
+   "id": "stairs-level-50.06679-14.41498",
+   "line": "17",
+   "lines": [
+    "17"
+   ],
+   "x": -761.8,
+   "y": -2205.4,
+   "mag": 2.81,
+   "status": "review",
+   "place": [
+    50.0667928,
+    14.4149823
+   ],
+   "survey": 192.38,
+   "top": 191.76,
+   "foot": 188.95,
+   "wide": 1.0,
+   "group": "narrow",
+   "end": "top",
+   "marks": [
+    {
+     "x": -761.8,
+     "y": -2205.4,
+     "label": "survey 192.38 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -761.4,
+     "y": -2208.0,
+     "label": "IPR's top 191.76 m",
+     "color": "#ffb000"
+    },
+    {
+     "x": -761.9,
+     "y": -2202.5,
+     "label": "IPR's foot 188.95 m",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "down as IPR's lidar has them: from the orange pin's height to the blue pin's",
+    "at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)",
+    "under a roof or a deck: the lidar reads something over them",
+    "no stairs here",
+    "unsure"
+   ],
+   "info": "Stairs of 10 m², 1.0 m across. The survey has 100 % of their outline at one level, 192.38 m (the white pin), the lidar's top; IPR's lidar inside them falls 2.8 m as one plane, from 191.76 m (the orange pin) to 188.95 m (the blue pin). The ground draws them at the survey's level, 85 % of them over 1 m off the lidar (area 1021 of line 17 in this build). How do these stairs run?"
+  },
+  {
+   "kind": "stairs level",
+   "id": "stairs-level-50.07316-14.41464",
+   "line": "9",
+   "lines": [
+    "9",
+    "17"
+   ],
+   "x": -689.3,
+   "y": -1500.2,
+   "mag": 5.36,
+   "status": "review",
+   "place": [
+    50.0731632,
+    14.4146423
+   ],
+   "survey": 198.12,
+   "top": 199.09,
+   "foot": 193.74,
+   "wide": 6.5,
+   "group": "wide",
+   "end": "top",
+   "marks": [
+    {
+     "x": -689.3,
+     "y": -1500.2,
+     "label": "survey 198.12 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -694.8,
+     "y": -1502.3,
+     "label": "IPR's top 199.09 m",
+     "color": "#ffb000"
+    },
+    {
+     "x": -683.3,
+     "y": -1498.3,
+     "label": "IPR's foot 193.74 m",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "down as IPR's lidar has them: from the orange pin's height to the blue pin's",
+    "at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)",
+    "under a roof or a deck: the lidar reads something over them",
+    "no stairs here",
+    "unsure"
+   ],
+   "info": "Stairs of 81 m², 6.5 m across (on lines 9, 17). The survey has 100 % of their outline at one level, 198.12 m (the white pin), the lidar's top; IPR's lidar inside them falls 5.4 m as one plane, from 199.09 m (the orange pin) to 193.74 m (the blue pin). The ground draws them at the survey's level, 62 % of them over 1 m off the lidar (area 2061 of line 9 in this build). How do these stairs run?"
+  },
+  {
+   "kind": "stairs level",
+   "id": "stairs-level-50.09165-14.41937",
+   "line": "17",
+   "lines": [
+    "17"
+   ],
+   "x": -73.6,
+   "y": 490.8,
+   "mag": 1.97,
+   "status": "review",
+   "place": [
+    50.0916523,
+    14.4193701
+   ],
+   "survey": 191.68,
+   "top": 188.78,
+   "foot": 186.81,
+   "wide": 2.0,
+   "group": "wide",
+   "end": "top",
+   "marks": [
+    {
+     "x": -73.6,
+     "y": 490.8,
+     "label": "survey 191.68 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -66.7,
+     "y": 492.3,
+     "label": "IPR's top 188.78 m",
+     "color": "#ffb000"
+    },
+    {
+     "x": -80.2,
+     "y": 489.8,
+     "label": "IPR's foot 186.81 m",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "down as IPR's lidar has them: from the orange pin's height to the blue pin's",
+    "at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)",
+    "under a roof or a deck: the lidar reads something over them",
+    "no stairs here",
+    "unsure"
+   ],
+   "info": "Stairs of 30 m², 2.0 m across. The survey has 100 % of their outline at one level, 191.68 m (the white pin), the lidar's top; IPR's lidar inside them falls 2.0 m as one plane, from 188.78 m (the orange pin) to 186.81 m (the blue pin). The ground draws them at the survey's level, 100 % of them over 1 m off the lidar (area 253 of line 17 in this build). How do these stairs run?"
+  },
+  {
+   "kind": "stairs level",
+   "id": "stairs-level-50.00448-14.41872",
+   "line": "17",
+   "lines": [
+    "17"
+   ],
+   "x": -1441.9,
+   "y": -9107.9,
+   "mag": 3.68,
+   "status": "review",
+   "place": [
+    50.0044767,
+    14.4187185
+   ],
+   "survey": 215.35,
+   "top": 214.96,
+   "foot": 211.28,
+   "wide": 2.5,
+   "group": "wide",
+   "end": "top",
+   "marks": [
+    {
+     "x": -1441.9,
+     "y": -9107.9,
+     "label": "survey 215.35 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -1436.8,
+     "y": -9106.8,
+     "label": "IPR's top 214.96 m",
+     "color": "#ffb000"
+    },
+    {
+     "x": -1446.8,
+     "y": -9108.8,
+     "label": "IPR's foot 211.28 m",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "down as IPR's lidar has them: from the orange pin's height to the blue pin's",
+    "at the survey's level, the white pin's: no flight down here (a landing, a terrace's edge)",
+    "under a roof or a deck: the lidar reads something over them",
+    "no stairs here",
+    "unsure"
+   ],
+   "info": "Stairs of 33 m², 2.5 m across. The survey has 100 % of their outline at one level, 215.35 m (the white pin), the lidar's top; IPR's lidar inside them falls 3.7 m as one plane, from 214.96 m (the orange pin) to 211.28 m (the blue pin). The ground draws them at the survey's level, 83 % of them over 1 m off the lidar (area 7797 of line 17 in this build). How do these stairs run?"
+  }
+ ]
+}

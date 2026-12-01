@@ -320,6 +320,20 @@ class DeployTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             deploy.checks(True, public=True)
 
+    def test_public_target_only_with_its_release_in_the_changelogs(self):
+        with self.assertRaises(SystemExit) as e:
+            self.alpha(tags="alpha-999")
+        self.assertIn("CHANGELOG.md, CHANGELOG.en.md", str(e.exception))
+        self.alpha("--dry-run", tags="alpha-999")
+        root = os.path.join(self.tmp, "logs")
+        os.makedirs(root)
+        open(os.path.join(root, "CHANGELOG.md"), "w", encoding="utf-8").write("# Co je nového\n\n## alpha-7 (1. 12. 2026)\n\n- x\n")
+        self.assertEqual(deploy.unlisted("alpha-7", root), ["CHANGELOG.en.md"])
+        self.assertEqual(deploy.unlisted("x, alpha-7", root), ["CHANGELOG.en.md"])  # (one of the commit's tags will do)
+        self.assertEqual(deploy.unlisted("alpha-70", root), ["CHANGELOG.md", "CHANGELOG.en.md"])
+        # (the repository's own: every alpha tag so far has its section in both)
+        self.assertEqual([t for t in ("alpha-1", "alpha-2", "alpha-3", "alpha-4", "alpha-5") if deploy.unlisted(t)], [])
+
     def test_public_ok(self):
         right = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
                  "overview.html": 404, "overview.json": 404}
@@ -416,10 +430,15 @@ class DeployTest(unittest.TestCase):
         with mock.patch.object(deploy.feedback, "DEST", dest), mock.patch("sys.stdout", new_callable=io.StringIO), \
                 mock.patch.object(deploy, "pull_reviews", lambda ftp: pulled.append(ftp.root)):
             pulled = []
-            deploy.main(["--pull"], connect=lambda cfg, pw: FakeFtp(os.path.join(self.tmp, cfg["user"])))
+            store = os.path.join(self.tmp, "store")
+            deploy.main(["--pull"], connect=lambda cfg, pw: FakeFtp(os.path.join(self.tmp, cfg["user"])),
+                        sync=lambda: deploy.feedback.sync(store=deploy.feedback.FolderRemote(store)))
         self.assertEqual(sorted(os.listdir(os.path.join(dest, "test"))), ["fb-20261111-120000-00000001.json"])
         self.assertEqual(sorted(os.listdir(os.path.join(dest, "alpha"))), ["fb-20261111-120000-00000002.json"])
         self.assertEqual(pulled, [os.path.join(self.tmp, "u")])  # (no review verdicts on the public target)
+        # (#911: what was pulled went on to the data store, for every machine)
+        self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
+                         {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
     def on_server(self):
         """{name: sha256} of the files on the fake host, the manifest and .part files left out."""

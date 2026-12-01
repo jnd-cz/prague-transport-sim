@@ -87,10 +87,14 @@ export function createExitFlow(layout,channels,{pace=PACE,onRelease,onOutside,on
   }a.navigationBlocked=null;if(a.navigationDetour)detours++;
   group.plans.set(a.id,plan);group.assigned[plan.c.lane]++;group.nextEntry[plan.c.lane]=plan.start+plan.trace.entryIndex+pace.laneSteps;a.channel=plan.c.id;a.exitScheduledAt=plan.start*STEP-group.time;reserve(group,plan.trace,plan.start);if(a.doorBufferId)group.bufferRelease=Math.max(group.bufferRelease,plan.start+plan.trace.released+1);
  }}
- function update(dt,doorsOpen){for(const [id,group]of groups){const open=typeof doorsOpen==='boolean'?doorsOpen:doorsOpen[id];if(open)group.time+=dt;
+ // (#942: doorsOpening, the door on its way open and not yet passable: the clock runs, so that those admitted walk to the landing,
+ // until one would step onto the stairs; it waits there for the door)
+ function update(dt,doorsOpen,doorsOpening=false){for(const [id,group]of groups){const open=typeof doorsOpen==='boolean'?doorsOpen:doorsOpen[id],opening=typeof doorsOpening==='boolean'?doorsOpening:!!doorsOpening[id];
+   let advance=open;if(!open&&opening){advance=true;for(const plan of group.plans.values()){const t=group.time/STEP-plan.start;if(plan.kind!=='yield'&&t<plan.trace.entryIndex&&t+dt/STEP>=plan.trace.entryIndex){advance=false;break;}}}
+   if(advance)group.time+=dt;
    for(const [id,plan]of group.plans){const {a,trace,c}=plan;let t=group.time/STEP-plan.start;
     // (#249: one already on the steps when the door closes goes on down and away: their plan moves on alone)
-    if(!open&&t>=trace.entryIndex&&t<trace.frames.length-1){plan.start-=dt/STEP;t+=dt/STEP;}const going=open||t>=trace.entryIndex;if(t<0)continue;if(plan.baseDistance==null){if(plan.kind==='yield'){a.yielding=true;a.yieldAdmittedAt=group.time;onYieldAdmission?.(a,plan.target);}else{a.exiting=true;a.exitAdmittedAt=group.time;}if(avoidWaiting)wake=true;plan.baseDistance=a.distanceMetres;if(plan.kind!=='yield')onAdmission?.(a);}
+    if(!open&&t>=trace.entryIndex&&t<trace.frames.length-1){plan.start-=dt/STEP;t+=dt/STEP;}const going=open||opening||t>=trace.entryIndex;if(t<0)continue;if(plan.baseDistance==null){if(plan.kind==='yield'){a.yielding=true;a.yieldAdmittedAt=group.time;onYieldAdmission?.(a,plan.target);}else{a.exiting=true;a.exitAdmittedAt=group.time;}if(avoidWaiting)wake=true;plan.baseDistance=a.distanceMetres;if(plan.kind!=='yield')onAdmission?.(a);}
     const i=Math.min(trace.frames.length-1,Math.floor(t+1e-8)),v=Math.min(1,Math.max(0,t-i)),p=trace.frames[i],q=trace.frames[Math.min(i+1,trace.frames.length-1)];
     Object.assign(a,{x:lerp(p.x,q.x,v),y:lerp(p.y,q.y,v),z:lerp(p.z,q.z,v),heading:turn(p.heading,q.heading,v),distanceMetres:plan.baseDistance+lerp(p.distance,q.distance,v),speedMps:going?lerp(p.speed,q.speed,v):0,motion:going?p.motion:p.phase==='rise'?'Sit':'Idle',legPose:p.legPose&&q.legPose?{hipsHeight:lerp(p.legPose.hipsHeight,q.legPose.hipsHeight,v),feet:p.legPose.feet.map((f,j)=>({x:lerp(f.x,q.legPose.feet[j].x,v),y:lerp(f.y,q.legPose.feet[j].y,v)}))}:p.legPose,poseBlend:p.poseBlend,animationPhase:lerp(p.animationPhase??0,q.animationPhase??0,v),stage:plan.kind==='yield'?'yielding':p.phase==='stairs'?'descending measured entry steps':p.phase==='rise'?'standing up':'alighting'});
     if(p.phase==='stairs'&&a.descentStartedAt==null)a.descentStartedAt=group.time;

@@ -254,6 +254,25 @@ PAGE = """async () => {
     }
     out.aside = { n, ins, outs, waited, t: +t.toFixed(1), bad, aboard: p.aboard, check: p.check() };
   }
+  // (#945) the set rolls on 6 m with two of the stop's crowd bound to it (one at a brisk pace, one at a jog): in the cars' frames they
+  // move back by 6 m, so they stay where they stand in the world; those aboard stay put; the doors open, they get on
+  {
+    const p = set(50, 8), seated = [...p.cars[0].c.actors.values()].filter((a) => a.aboard).map((a) => a.x);
+    p.waitDepth(2.6);
+    p.board(1, 7, { car: 0, door: 'Middle', soft: true, x: -3.2, z: 3.0, pitch: 15.2, spot: 0, approach: 1.8 });
+    p.board(1, 7, { car: 1, door: 'Front', soft: true, x: 4.0, z: 3.2, pitch: 15.2, spot: 1, approach: 2.6 });
+    const outside = () => p.cars.flatMap((car) => car.c.outside()).map((a) => a.x);
+    p.update(H, false); // (given their cars and places: assign)
+    const before = outside();
+    p.shift(6);
+    const after = outside(), seatedAfter = [...p.cars[0].c.actors.values()].filter((a) => a.aboard).map((a) => a.x);
+    let ins = 0, t = 0, fast = 0;
+    for (; t < 60 && p.waiting(7) > 0; t += H) {
+      for (const x of p.update(H, true)) if (x.dir === 'in') ins++;
+      for (const car of p.cars) for (const a of car.c.actors.values()) if (!a.aboard && (a.speedMps ?? 0) > 1.5) fast++;
+    }
+    out.shift = { n: before.length, moved: before.map((x, i) => +(x - after[i]).toFixed(6)), seated: seated.length > 0 && seated.every((x, i) => x === seatedAfter[i]), ins, t: +t.toFixed(1), fast, check: p.check() };
+  }
   return out;
 }"""
 
@@ -322,6 +341,7 @@ def main():
     fl = f["lanes"]
     o = r["only"]
     a = r["aside"]
+    sh = r["shift"]
     ol = o["lanes"]
     share = s["standers"] / s["boarders"]
     want = {
@@ -364,6 +384,9 @@ def main():
         f"middle ({a['bad']['front']}), deeper than 2.6 m ({a['bad']['deep']}) or on the other side of their door from where they stood "
         f"({a['bad']['side']}); those off straight out ({a['bad']['crooked']}) to 3.1 m ({a['bad']['far']}); the counts right ({a['check'][:1]})":
             a["n"] == 15 and a["ins"] == 22 and a["outs"] == 15 and a["waited"] > 0 and not any(a["bad"].values()) and not a["check"],
+        f"the set rolls on 6 m: the {sh['n']} bound to it move back by {sh['moved']} m in their cars' frames, those aboard stay put, "
+        f"then both get on in {sh['t']} s at their pace ({sh['fast']} fast steps), the counts right ({sh['check'][:1]})":
+            sh["n"] == 2 and all(abs(m - 6) < 1e-6 for m in sh["moved"]) and sh["seated"] and sh["ins"] == 2 and sh["fast"] > 0 and not sh["check"],
         "tools/cabin.py game_cabin: one packing and what is read; off_floor finds a place over a fixture": game_cabin_keeps(),
     }
     fails += [k for k, ok in want.items() if not ok]
