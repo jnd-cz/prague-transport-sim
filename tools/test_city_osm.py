@@ -42,5 +42,33 @@ class Green(unittest.TestCase):
         self.assertEqual(len(C.green([way(far, landuse="grass")], plain, TRACK, reach=310)), 1)
 
 
+class Roads(unittest.TestCase):
+    def test_a_roads_record_as_a_line_has_it(self):
+        pts = [(0.04, 0.0), (10.0, 20.06)]
+        self.assertEqual(C.road({"highway": "secondary", "lanes": "4", "name": "Street", "oneway": "yes"}, pts),
+                         {"p": [[0.0, 0.0], [10.0, 20.1]], "w": 12.8, "f": 0, "c": 1, "n": "Street", "ln": 4, "o": 1})
+        self.assertEqual(C.road({"highway": "footway", "footway": "crossing", "crossing": "zebra"}, pts)["z"], 1)
+        self.assertEqual(C.road({"highway": "residential", "access": "private"}, pts)["c"], 0)     # no cars
+        self.assertEqual(C.road({"highway": "service", "tunnel": "yes", "oneway": "-1"}, pts),
+                         {"p": [[0.0, 0.0], [10.0, 20.1]], "w": 4, "f": 0, "c": 0, "t": 1, "o": -1})
+
+    def test_the_roads_within_reach_with_their_ways_and_nodes(self):
+        near = {"id": 7, "nodes": [1, 2], "tags": {"highway": "residential"}, "geometry": [{"lat": 0, "lon": 0}, {"lat": 50, "lon": 0}]}
+        far = {"id": 8, "nodes": [3, 4], "tags": {"highway": "residential"}, "geometry": [{"lat": 0, "lon": 400}, {"lat": 50, "lon": 400}]}
+        passage = {"id": 9, "nodes": [5, 6], "tags": {"highway": "footway", "tunnel": "building_passage"},
+                   "geometry": [{"lat": 0, "lon": 0}, {"lat": 5, "lon": 0}]}
+        rail = {"id": 10, "nodes": [7, 8], "tags": {"railway": "tram"}, "geometry": [{"lat": 0, "lon": 0}, {"lat": 5, "lon": 0}]}
+        out = C.roads([near, far, passage, rail], plain, TRACK)
+        self.assertEqual([(r["id"], r["nodes"], r["w"]) for r in out], [(7, [1, 2], 6.5)])   # (far is 500 m from the track)
+
+    def test_the_crossing_nodes_on_the_tracks(self):
+        nodes = [{"id": 1, "lat": 100, "lon": -98, "tags": {"highway": "crossing"}},
+                 {"id": 2, "lat": 200, "lon": -100, "tags": {"railway": "tram_level_crossing"}},
+                 {"id": 3, "lat": 300, "lon": -60, "tags": {"highway": "crossing"}},              # 40 m from the track
+                 {"id": 4, "lat": 400, "lon": -100, "tags": {"highway": "traffic_signals"}}]
+        self.assertEqual(C.crossing_nodes(nodes, plain, TRACK),
+                         [{"at": [100.0, -98.0], "id": 1}, {"at": [200.0, -100.0], "id": 2, "level": 1}])
+
+
 if __name__ == "__main__":
     unittest.main()

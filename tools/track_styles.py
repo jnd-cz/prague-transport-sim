@@ -630,6 +630,7 @@ def setts_junctions(secs, data, truth):
 
 
 _CITY = {}  # (the city's tracks by the graph's build, once a process)
+_STRETCH = {}  # (each fact's stretches of the graph, tools/track_marks.py)
 
 
 def city_tracks(build, root=ROOT):
@@ -666,7 +667,10 @@ def mark_places(data, t, track="ours"):
     T, P = city
     pts = [tuple(map(float, Frame().xy(*e))) for e in ends]
     one = "track" in t
-    mark = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH)
+    key = (route.get("graph"), json.dumps(ends), one)   # (once a fact: every edge of the city asks, tools/edge_styles.py)
+    if key not in _STRETCH:
+        _STRETCH[key] = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH)
+    mark = _STRETCH[key]
     ours = [tuple(x) for x in track_marks.on_route(route["path"], mark)]
     if not one or track == "ours":
         return ours
