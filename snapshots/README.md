@@ -4,6 +4,10 @@ The pinned source snapshots, newest first: what each one added to the one before
 its `<id>.json` (written by `python -I tools/snapshot.py publish`); `CURRENT` names the one builds read.
 How to publish, fetch and verify one: [DATA.md](../DATA.md).
 
+An id is the publishing date; a later snapshot the same day adds a letter, from `a` again on each date (`2026-12-02`,
+`2026-12-02a`, `2026-12-02b`), whatever it holds (maintainer, #963). Ids before 2026-12-02 started their letters at `b`,
+and reference-only ones at `r`.
+
 | id | note |
 |---|---|
 | `2026-12-01t` | `2026-12-01s` + the TV1 search's and O. Caletka's material, private reference only (#963): ČKD's chopper patents DE2115998C3, GB1361301A and DE2506649A1 as the pages DEPATISnet serves (`patents/`), the only public circuits of the TV1's time; DPP's 15T driver handbook of 2011 (`dpp/`); the slides (`other/`) and the ČVUT AVC audio of his two 2007 talks on Prague trams' technology and two of his sound files (`audio/`); a Liberec region release on T3M 8106 (`other/`). Read by `docs/research/tram-types.md`, not by a build. |

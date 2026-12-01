@@ -405,14 +405,14 @@ def load_snapshot(sid):
         return json.load(f)
 
 
-# a snapshot's id: its date, and a letter for a second one that day (2026-11-08r); any other word was taken for one,
+# a snapshot's id: its date, and a letter for a later one that day, from a (2026-11-08a; snapshots/README.md); any other word was taken for one,
 # `publish --help` included, which wrote snapshots/--help.json and set CURRENT to it (#424)
 SNAPSHOT_ID = re.compile(r"\d{4}-\d{2}-\d{2}[a-z]?")
 
 
 def publish(store, sid, note):
     if not SNAPSHOT_ID.fullmatch(sid):
-        raise SystemExit(f"snapshot id {sid!r}: a date, and a letter for a second one that day (2026-11-09, 2026-11-09r)")
+        raise SystemExit(f"snapshot id {sid!r}: a date, and a letter for a later one that day, from a (2026-11-09, 2026-11-09a)")
     if os.path.exists(os.path.join(SNAPDIR, f"{sid}.json")):
         raise SystemExit(f"snapshot {sid} exists: choose a new id")
     print("hashing raw/ ...", flush=True)
