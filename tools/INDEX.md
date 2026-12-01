@@ -41,6 +41,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm_points.py` (-P -E) · DEVELOPING.md › The city's steps
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
+- `edge_cross_level.py` (-P -E): The cross level of street track on every edge of the city's graph (#715 step 4;
+- `edge_lift.py` (-P -E): The rails' height over their bed on every edge of the city's graph, from the edges' styles (#715 step 4): a line's
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
 - `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2):
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §2):
