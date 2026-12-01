@@ -11,9 +11,8 @@ The dealer (FleetDealer) gives each sample to about its `share` of the AI sets o
 wrap (the fleet's `liveries`) to that number. Then the game (line --line, seed --seed, the built-in car, the green
 sample remembered in the menu), driven by the autopilot for --secs simulated seconds with the traffic on: our tram
 wears it, and the AI trams that are dealt it wear it. Needs the line's data (python -I tools/snapshot.py
-data-fetch); skips without it. The game ships no livery yet, only the default ones, more may come later (maintainer,
-2026-11-13): the samples are made here and served to the page
-as folders listed in assets/vehicles.json.
+data-fetch); skips without it. The published Prague Advent wrap also exercises the built-in body's albedo and emissive maps.
+The two samples are served to the page as extra folders listed in assets/vehicles.json.
 """
 import argparse
 import faulthandler
@@ -107,6 +106,14 @@ LOOKS = r"""async () => {
   out.simple = { sameOwn: body(s0).map === body(s2).map, red: [count(body(s0).map, '#b3201a'), count(body(s1).map, '#b3201a')],
     green: [count(body(s0).map, '#2f6b3a'), count(body(s1).map, '#2f6b3a')], roof: count(body(s1).map, '#5d6266'),
     livery: [s0.userData.livery, s1.userData.livery], ink: [ink(s0), ink(s1)] };
+  const festive = M.makeT3({ vehicle: 't3simple', cars: 2, livery: 'prague.advent' });
+  const fm = body(festive);
+  const loaded = async (tex) => {
+    for (let i = 0; i < 100 && !tex?.image?.naturalWidth; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return !!(tex?.image?.naturalWidth && tex.flipY);
+  };
+  out.atlas = { body: await loaded(fm.map), lights: await loaded(fm.emissiveMap),
+    enabled: fm.emissive.getHex() === 0xffffff, stockLights: body(s0).emissiveMap === null };
   // refused: a slot its vehicle lacks, by its name
   const l = (x) => ({ schema: 1, kind: 'livery', id: 'x', requires: { t3h: '>=1' }, names: { cs: 'x', en: 'x' }, files: [{ path: 'a.png' }], ...x });
   out.refused = { roof: V.liveryProblems(l({ textures: { roof: 'a.png' } }), vh), wheels: V.liveryProblems(l({ colours: { wheels: '#000000' } }), vh),
@@ -188,7 +195,7 @@ def main():
             index = json.load(open(os.path.join(ROOT, "assets", "vehicles.json"), encoding="utf-8"))
             png = body_png()
             blue, green = samples(png)
-            served = {"/assets/vehicles.json": ("application/json", json.dumps({**index, "liveries": [BLUE, GREEN]})),
+            served = {"/assets/vehicles.json": ("application/json", json.dumps({**index, "liveries": ["prague.advent", BLUE, GREEN]})),
                       f"/assets/{BLUE}/livery.json": ("application/json", json.dumps(blue)),
                       f"/assets/{GREEN}/livery.json": ("application/json", json.dumps(green)),
                       f"/assets/{BLUE}/body.png": ("image/png", png)}
@@ -211,7 +218,7 @@ def main():
     print("refused:", json.dumps(d["refused"], ensure_ascii=False))
     print("dealt:", json.dumps(d["dealt"]))
     print("game:", json.dumps(g, ensure_ascii=False))
-    need(d["liveries"] == sorted([BLUE, GREEN]), f"liveries loaded {d['liveries']}")
+    need(d["liveries"] == sorted(["prague.advent", BLUE, GREEN]), f"liveries loaded {d['liveries']}")
     h = d["hybrid"]
     need(h["blue"]["Red_Hull"]["map"] and h["blue"]["Red_Hull"]["map"].endswith(f"/assets/{BLUE}/body.png") and h["blue"]["Red_Hull"]["colour"] == "ffffff",
          f"the hybrid's body slot with the sample: {h['blue']['Red_Hull']}, wants its texture on white")
@@ -228,6 +235,7 @@ def main():
     need(s["red"][0] > 0 and s["red"][1] == 0 and s["green"][0] == 0 and s["green"][1] > 0 and s["roof"] > 0,
          f"the built-in car's red pixels {s['red']}, green {s['green']}, the sample's roof {s['roof']} (own, sample)")
     need(s["livery"] == [None, GREEN] and s["ink"][1] == "f2f2f2" and s["ink"][0] != "f2f2f2", f"the built-in car's liveries {s['livery']}, numbers {s['ink']}")
+    need(all(d["atlas"].values()), f"built-in colour and light atlases: {d['atlas']}")
     r = d["refused"]
     need(any("texture slot roof" in x for x in r["roof"]), f"a texture for a slot the hybrid lacks: {r['roof']}")
     need(any("colour slot wheels" in x for x in r["wheels"]), f"a colour for a slot the hybrid lacks: {r['wheels']}")
@@ -242,7 +250,7 @@ def main():
             need(abs(share - 0.15) < 0.04, f"{vid} {t}: the sample on {share:.3f} of the sets, its share 0.15")
     need(d["wrap"] == [GREEN, None], f"a number's wrap {d['wrap']}")
     need(d["ai"]["livery"] == GREEN and d["ai"]["green"] > 0, f"an AI set dealt the sample: {d['ai']}")
-    need(g["menuRow"] and g["menu"] == GREEN and g["options"] == ["", "*", GREEN], f"the menu: {g['menuRow']}, {g['menu']}, {g['options']}")
+    need(g["menuRow"] and g["menu"] == GREEN and g["options"] == ["", "*", "prague.advent", GREEN], f"the menu: {g['menuRow']}, {g['menu']}, {g['options']}")
     need(g["ours"] == GREEN, f"our tram wears {g['ours']}, wants the remembered {GREEN}")
     need(g["sets"] >= 5 and g["worn"] and set(g["worn"]) == {GREEN} and g["wornOwnMap"] == 0,
          f"AI sets {g['sets']}, wearing {g['worn']}, {g['wornOwnMap']} of them with the own texture")

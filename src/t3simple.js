@@ -219,7 +219,7 @@ function atU(u) {
 const LIVERIES = new Map();
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function livery(paint = {}) {
-  const key = JSON.stringify(paint);
+  const key = JSON.stringify([paint.body, paint.band, paint.roof]);
   if (LIVERIES.has(key)) return LIVERIES.get(key);
   const red = paint.body || COL.red, own = !paint.body;
   const C = { ...COL, red, cream: paint.band || COL.cream, roof: paint.roof || COL.roof,
@@ -568,7 +568,7 @@ const MIRROR_PLATE = [-1.62, 2.52, 6.31];
 export const MIRROR_EYE = [-1.66, 2.2, 6.205];
 
 // the parts that never move (the running gear and the pantograph's frame are posed: gearShapes)
-function partsGeometry(variant) {
+function partsGeometry(variant, bumper) {
   const P = [], dark = '#2c2d2e';
   // under the body: the equipment's lower edge between the bogies, the floor's underside, the door steps
   P.push(part(box(2.0, 0.07, 3.6), dark, { at: [0, BOTTOM - 0.035, 0] }));
@@ -581,9 +581,9 @@ function partsGeometry(variant) {
   // quarter of the bumper in from its edges as on 6892, the others' brown), the underframe's end dark behind
   // the opening under it, the coupler's gear
   const [b0, b1] = LIV.bumper, bh = b1 - b0;
-  const bands = variant === 'T3'
+  const bands = variant === 'T3' && !bumper
     ? [[0, 0.115, COL.silver], [0.115, 0.23, COL.red], [0.23, 0.77, COL.silver], [0.77, 0.885, COL.red], [0.885, 1, COL.silver]]
-    : [[0, 1, COL.bumper]];
+    : [[0, 1, bumper || COL.bumper]];
   for (const sign of [1, -1]) {
     for (const [t0, t1, c] of bands) P.push(strip(sign, 6.05, b0 + t0 * bh, b0 + t1 * bh, 0.05, c, b0 + bh / 2));
     const zf = sign * lerpProfile(NOSE[sign > 0 ? 'f' : 'r'], 0.4);
@@ -782,7 +782,7 @@ function fleetTexture(n, numbers = null) {
 
 let SHAPES = null;
 const PARTS = new Map();
-function shapes(variant) {
+function shapes(variant, bumper) {
   if (!SHAPES) {
     const body = bodyGeometry(), lamps = lampsGeometry();
     const probe = new THREE.Mesh(body);
@@ -805,8 +805,13 @@ function shapes(variant) {
     for (const g of [body, lamps, fleet, ...Object.values(plates), ...Object.values(gear)]) if (g) g.userData.shared = true;
     SHAPES = { body, lamps, plates, fleet, gear, livery: livery() };
   }
-  if (!PARTS.has(variant)) { const g = partsGeometry(variant); g.userData.shared = true; PARTS.set(variant, g); }
-  return { ...SHAPES, parts: PARTS.get(variant) };
+  const key = variant + '|' + (bumper || '');
+  if (!PARTS.has(key)) {
+    const g = partsGeometry(variant, bumper);
+    g.userData.shared = true;
+    PARTS.set(key, g);
+  }
+  return { ...SHAPES, parts: PARTS.get(key) };
 }
 
 // ------------------------------------------------------------------------------------- the running gear
@@ -900,14 +905,21 @@ export function poseSimple(model, { collector, braking, signals, highBeam } = {}
 // 'T3', 'T3SUCS' or 'T3M' (its manifest's fleet types, assets/t3simple/vehicle.json), `fleet` the cars' numbers; the
 // collector on the wire `wire` m over the rail; `paint` a livery's painted colours (#529), `numbers` its fleet
 // numbers' font and colour.
-export function makeSimpleSet(root, cars, dest, mats, wire, { variant = 'T3SUCS', fleet = Array(cars).fill(null), paint = null, numbers = null } = {}) {
-  const P = shapes(variant);
+export function makeSimpleSet(root, cars, dest, mats, wire, { variant = 'T3SUCS', fleet = Array(cars).fill(null), paint = null, body = null, lights = null, numbers = null } = {}) {
+  const P = shapes(variant, paint?.bumper);
   // each set owns its materials (traffic fades them one set at a time); the shapes and the livery are shared
   Object.assign(mats, {
-    body: new THREE.MeshLambertMaterial({ map: paint ? livery(paint) : P.livery, alphaTest: 0.5 }), // (the alpha: the skirt's cutouts)
+    body: new THREE.MeshLambertMaterial({
+      map: body?.map ?? (paint ? livery(paint) : P.livery),
+      color: body?.map ? (body.colour ?? 0xffffff) : 0xffffff,
+      emissiveMap: lights?.map ?? null,
+      emissive: lights?.map ? (lights.colour ?? 0xffffff) : 0x000000,
+      alphaTest: 0.5, // The atlas carries the skirt and wheel cutouts.
+    }),
     parts: new THREE.MeshLambertMaterial({ vertexColors: true }),
     lamps: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   });
+  const couplerMat = paint?.coupler ? new THREE.MeshLambertMaterial({ color: paint.coupler }) : mats.parts;
   Object.assign(root.userData, { mats, bogie: PIVOT, bodyFront: BODY_FRONT, cars: [], variant, fleet, lampState: { braking: false, signals: {} } });
   const colours = pantoBars(wire).map((b) => new THREE.Color(b[4]));
   for (let k = 0; k < cars; k++) {
@@ -929,7 +941,7 @@ export function makeSimpleSet(root, cars, dest, mats, wire, { variant = 'T3SUCS'
     const fm = new THREE.MeshLambertMaterial({ map: fleetTexture(fleet[k], numbers), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     mesh(P.fleet, fm, 'fleet');
     const gm = { bogies: instanced(P.gear.bogie, mats.parts, 2, 'bogies'), wheels: instanced(P.gear.wheels, mats.parts, 4, 'wheels'),
-      couplers: instanced(P.gear.coupler, mats.parts, 2, 'couplers'), panto: instanced(P.gear.bar, mats.parts, PANTO_BARS, 'pantograph') };
+      couplers: instanced(P.gear.coupler, couplerMat, 2, 'couplers'), panto: instanced(P.gear.bar, mats.parts, PANTO_BARS, 'pantograph') };
     for (const o of Object.values(gm)) car.add(o);
     colours.forEach((c, i) => gm.panto.setColorAt(i, c));
     car.userData.gear = carGear(gm);

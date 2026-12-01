@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "kind": "livery",
+  "id": "prague.advent",
+  "version": "1.0.0",
+  "game": ">=1.3",
+  "requires": {
+    "t3simple": ">=1.1.0"
+  },
+  "names": {
+    "cs": "Pražský advent (ilustrace)",
+    "en": "Prague Advent (illustrated)"
+  },
+  "description": {
+    "cs": "Zasněžená Praha se světelnými řetězy a adventními trhy.",
+    "en": "A snowy Prague riverfront and Christmas market with illuminated garlands."
+  },
+  "licence": {
+    "spdx": "AGPL-3.0-or-later",
+    "commercial": true,
+    "authors": [
+      "Prague public transport simulator project"
+    ],
+    "sources": [
+      "Original Prague winter illustration generated for this repaint with OpenAI ImageGen, 2026-11-30",
+      "Built-in T3 body template, src/t3simple.js"
+    ],
+    "credit": "Prague Advent · original illustration and T3 texture by the project (AGPL-3.0-or-later)."
+  },
+  "files": [
+    {
+      "path": "prague-advent.webp",
+      "bytes": 289018,
+      "sha256": "0edc6fdf983e2c660debc445000b6bb1b581a7f2748b8ca875536bbaeca6f0d2"
+    },
+    {
+      "path": "advent-lights.webp",
+      "bytes": 91308,
+      "sha256": "9e65db2f9d5d54bc354ed89186b502d1c71ee4c7444bf6c46167efb426104dca"
+    }
+  ],
+  "textures": {
+    "body": "prague-advent.webp",
+    "lights": "advent-lights.webp"
+  },
+  "numbers": {
+    "colour": "#302a25"
+  },
+  "colours": {
+    "bumper": "#be994e",
+    "coupler": "#c6a557"
+  }
+}

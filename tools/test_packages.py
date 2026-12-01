@@ -229,6 +229,9 @@ def samples():
     wf = {"wrap.png": png(300, 256), "thumb.png": png(120, 90)}
     wm = manifest("livery", "sample.odd-wrap", wf, requires={VID: ">=1.0"}, textures={"body": "wrap.png"}, thumbnail="thumb.png")
     broken["a livery texture not a power of two"] = (zipped([("", wm, wf)]), "is 300 x 256 px: a livery's textures have power-of-two sides")
+    wf = {"wrap.png": png(4096, 2048)}
+    wm = manifest("livery", "sample.large-wrap", wf, requires={"t3simple": ">=1.1"}, textures={"body": "wrap.png"})
+    broken["a wide livery over the pixel budget"] = (zipped([("", wm, wf)]), "exceeds 4194304 pixels")
     gltf, binary = glb(split="box.bin")
     sf = {"box.gltf": gltf, "box.bin": binary}
     sm = manifest("vehicle", "sample.split", sf, type="T3", loader="gltf", model="box.gltf", tier=1,
@@ -430,6 +433,19 @@ def main():
             open_menu(page)
             s = page.evaluate(STATE)
             need(VID not in s["models"] and len(s["state"]) == 2, f"after removing and a reload: {s}")
+            wf = {"wrap.png": png(4096, 1024)}
+            wm = manifest("livery", "sample.private-wrap", wf, requires={"t3simple": ">=1.1"}, textures={"body": "wrap.png"})
+            wm["licence"].update(spdx="LicenseRef-Private", commercial=False)
+            rep = put(page, "private.zip", zipped([("", wm, wf)]))
+            need(rep[0].startswith("✓"), f"personal 4K wrap from disk: {rep}")
+            open_menu(page)
+            private = page.evaluate("""async (id) => {
+              const P = await import('/src/packages.js');
+              const s = P.state.get(id), rules = await P.packageRules();
+              return [s.ok, P.manifestProblems(s.manifest, rules).problems, P.manifestProblems(s.manifest, rules, 'https://example.org/a.zip').problems];
+            }""", wm["id"])
+            need(private[0] and all(any("local ZIP" in p for p in problems) for problems in private[1:]),
+                 f"personal livery after reload, for submission, and by URL: {private}")
             need(not errors, f"page errors {errors}")
             ctx.close()
             browser.close()

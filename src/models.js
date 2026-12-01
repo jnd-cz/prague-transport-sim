@@ -210,7 +210,10 @@ export function makeT3({ line = '22', cars = 1, vehicle = null, dest = null, run
   if (loader === 'gltf-classic') { makeDetailedSet(root, detailedProto, line, cars, dest, run); root.userData.kind = 'classic'; return root; }
   if (loader === 'gltf') { makeDetailedSet(root, gltfProtos.get(v.id), line, cars, dest, run); root.userData.kind = 'gltf'; return root; }
   if (loader === 'gltf-rigged') { makeRiggedSet(v?.id ?? riggedIds()[0], root, line, cars, dest, run, CONTACT_WIRE - RAIL_TOP, fleet, look); root.userData.kind = 'rigged'; return root; }
-  makeSimpleSet(root, cars, dest, plateMats(line, dest, run, type), CONTACT_WIRE - RAIL_TOP, { variant: type, fleet, paint: look?.colours, numbers: look?.numbers });
+  makeSimpleSet(root, cars, dest, plateMats(line, dest, run, type), CONTACT_WIRE - RAIL_TOP, {
+    variant: type, fleet, paint: look?.colours, numbers: look?.numbers,
+    body: look?.bySlot.get('body'), lights: look?.bySlot.get('lights'),
+  });
   Object.assign(root.userData, { kind: 'simple', dest, run, mirrorEye: MIRROR_EYE });
   return root;
 }
@@ -225,7 +228,7 @@ function lookOf(v, id) {
   if (LOOKS.has(id)) return LOOKS.get(id);
   const bySlot = new Map(), colours = {};
   const slotOf = (s) => [v.slots?.[s] || []].flat();
-  for (const [s, path] of Object.entries(l.textures || {})) for (const m of slotOf(s)) bySlot.set(m, { ...bySlot.get(m), map: liveryMap(liveryUrl(l, path)) });
+  for (const [s, path] of Object.entries(l.textures || {})) for (const m of slotOf(s)) bySlot.set(m, { ...bySlot.get(m), map: liveryMap(liveryUrl(l, path), v.loader === 'builtin') });
   for (const [s, c] of Object.entries(l.colours || {})) {
     if (v.colours?.includes(s)) colours[s] = c;
     for (const m of slotOf(s)) bySlot.set(m, { ...bySlot.get(m), colour: c });
@@ -234,11 +237,11 @@ function lookOf(v, id) {
   LOOKS.set(id, look);
   return look;
 }
-function liveryMap(url) {
+function liveryMap(url, flipY) {
   if (!LIVERY_MAPS.has(url)) {
     const t = new THREE.TextureLoader().load(localUrl(url));
     t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = false;   // (glTF's uv: v down the image)
+    t.flipY = flipY;   // The built-in canvas starts at the top. glTF uses v down the image.
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
     t.userData.shared = true;

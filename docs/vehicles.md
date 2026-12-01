@@ -63,17 +63,21 @@ tram's; AI trams are dealt one (`src/vehicles.js` `liveryOf`). `tools/test_vehic
 | `schema`, `id`, `names`, `licence`, `files` | as a vehicle's |
 | `kind` | `livery` |
 | `requires` | `{ "<vehicle id>": ">=1" }`: the vehicle it paints |
-| `textures` | slot → an image among its files: replaces the slot's materials' texture and colour; WebP, PNG or JPEG, power-of-two sides up to 2048 px |
+| `textures` | slot → an image among its files: replaces the slot's materials' texture and colour; WebP, PNG or JPEG, power-of-two sides up to 4096 px and at most 4,194,304 pixels per map (for example 4096 × 1024) |
 | `colours` | slot or painted colour → `#rrggbb`: replaces the slot's materials' colour, or the built-in car's colour |
 | `numbers` | the fleet numbers' `font` (a CSS font family, Arial where it is missing) and `colour` |
 | `types` | the fleet types it fits (default: all) |
 | `share` | the part of AI sets of those types that wear it, 0 to 1 (default 0: only our tram's, or a number's in the fleet's `liveries`) |
 
 Every slot it leaves out keeps the vehicle's own. A livery naming a slot or a type its vehicle lacks is left out with
-the slot's name (`livery x left out: texture slot roof: t3h has no such slot`). The game ships none yet, so the menu
-row stays hidden: only the default liveries for now, more variety possible later (maintainer, 2026-11-13);
-`tools/test_liveries.py` serves two samples of its own, a texture and a colour on the hybrid and
-the built-in car's three colours.
+the slot's name (`livery x left out: texture slot roof: t3h has no such slot`).
+The built-in T3 1.1 adds two optional texture slots. `body` replaces its full painted atlas, including the alpha
+cutouts at the wheels and under the ends. `lights` uses the same UVs for emission, with black where the body is
+unlit. The top 80% of the image wraps from the middle of the door side towards the front, then around the far side
+and rear. The optional painted colours `bumper` and `coupler` tint the metal fittings. Height there runs from 3.06 m at the top to 0.30 m at the bottom. The last 20% paints the roof.
+Prague Advent supplies both maps. Fleet numbers, route plates and working signal lamps are drawn separately.
+
+Local ZIP and folder imports also accept personal-use liveries with `licence.spdx` set to `LicenseRef-Private` and `commercial` set to false. Catalogue submissions and URL imports require a redistributable licence.
 
 ## Sound packs
 
@@ -244,7 +248,7 @@ checked, installed, switched off and removed on its own.
 | `requires` | a livery, sound pack or fleet: `{ "<vehicle id>": ">=1.0" }`, the vehicle it is for and its versions (a vehicle without a `version` counts as 1.0.0); a vehicle requires nothing |
 | `names`, `description` | `cs` and `en`; the description is optional (a warning without it) |
 | `thumbnail` | optional: one of its images, shown in the list |
-| `licence` | `spdx` (one of `licences` in `src/packageRules.json`), `authors`, `credit` (the line the game shows), `sources`, `commercial` (false: listed with a warning) |
+| `licence` | `spdx` (one of `licences` in `src/packageRules.json`, or `LicenseRef-Private` for a personal livery imported from disk), `authors`, `credit` (the line the game shows), `sources`, `commercial` (false: listed with a warning) |
 | `files` | every file with its `path`, `bytes` and `sha256`; files in the archive not listed are not kept |
 
 The kinds' own fields are those of the repository's manifests: a `vehicle` has `vehicle.json`'s (*The manifest*,
@@ -261,7 +265,7 @@ above; its `loader` `gltf` or `gltf-rigged`), a `livery` `livery.json`'s (*Liver
   number of its files (`caps.entries`), each file's declared size against its type's cap; a file is then unpacked to
   its declared size and no further. A folder is held to the same before it is read, an address before more than the
   caps is fetched;
-- at an install, what the files hold: an image's sides (`image.maxSide`; a livery's textures power-of-two ones), a
+- at an install, what the files hold: image dimensions against the limits for their use (see Liveries), a
   sound's length (`sound.maxSeconds`), a sound pack's and its loops' `gain` (0 to `sound.maxGain`); an `id` is none of
   the store's own names (`reserved`);
 - a vehicle's model, loaded by the game's own loader: its rig's names for the `moves` it claims
