@@ -87,6 +87,10 @@ The stop signs of the whole city will bring review cards as the five lines' did 
 by rule and sample (#729), not one card a sign. Most places should have the survey's sign; the count that matters is
 how many signs lie over 2 m from OSM's stop position or the feed's point (the five lines' rule,
 `tools/stop_signs_review.py`; the maintainer, 2026-12-01), measured when the city's signs are fetched.
+Measured 2026-12-01 (`tools/city_signs.py`, #962): 573 of the feed's 633 tram stops have the survey's sign; it lies
+a median 1.2 m along the track from OSM's position, over 2 m at 199 stops and over 5 m at 66. The survey's sign is
+taken without asking up to 5 m from its reference; the 66 beyond and the 60 stops without a sign are asked (the
+maintainer, 2026-12-01: accept within 5 m; a place that looks off is reported and fixed then).
 
 ## Files
 
