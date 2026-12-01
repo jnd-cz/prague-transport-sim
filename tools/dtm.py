@@ -38,7 +38,7 @@ CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's pa
 def city_place(root=ROOT):
     """The city in a line's place (#715 step 4): what build() reads of data/lineN.json, for every track of the city's
     graph at once. `path`: the graph's edges as points every CITY_STEP m (the corridor's cells and the OSM boxes are
-    taken round them); `green` and `platforms`: the city's (tools/city_osm.py, data/city.platforms.json); `districts`:
+    taken round them); `green` and `platforms`: the city's (tools/city_osm.py, tools/city_platforms.py); `districts`:
     those the network needs that raw/dtm/ holds, and `missing` those it does not; no `terrain`: where IPR has no
     ground the city reads DMR 5G itself."""
     import glob
@@ -57,15 +57,17 @@ def city_place(root=ROOT):
         d = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
         s = np.arange(0.0, d[-1] + CITY_STEP, CITY_STEP).clip(max=d[-1])
         pts += np.column_stack([np.interp(s, d, p[:, 0]), np.interp(s, d, p[:, 1])]).round(2).tolist()
-    with open(os.path.join(root, "data", "city.platforms.json"), encoding="utf-8") as fh:
-        plats = json.load(fh)
-    if plats["graph"] != g["build"]:
-        sys.exit(f"data/city.platforms.json is of graph {plats['graph']}, the graph is {g['build']}: tools/city_platforms.py first")
+    # (the platforms with the timetable's stops bound to them: a shelter is named by its platform's stop,
+    # tools/zps_shelters.py; the one thing the survey takes from the timetable)
+    import city_platforms
+    built, plats = city_platforms.load_joined(root)
+    if built != g["build"]:
+        sys.exit(f"data/city.platforms.json is of graph {built}, the graph is {g['build']}: tools/city_platforms.py first")
     have = {m.group(1) for p in glob.glob(os.path.join(root, "raw", "dtm", "**", "*"), recursive=True)
             for m in [NAME.search(os.path.basename(p))] if m}
     need = [d["code"] for d in districts(tuple(int(k) for k in DTM), CORRIDOR, network=True)]
     return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
-            "platforms": plats["platforms"], "districts": [c for c in need if c in have],
+            "platforms": plats, "districts": [c for c in need if c in have],
             "missing": [c for c in need if c not in have]}
 
 

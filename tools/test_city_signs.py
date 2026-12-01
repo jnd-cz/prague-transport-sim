@@ -68,13 +68,14 @@ class Signs(unittest.TestCase):
         self.assertEqual(C.sign_of(rt, 130.0, signs)[1], 150.0)   # (the nearer to its reference of the two in reach)
 
     def test_what_each_source_says_of_a_stop(self):
-        stops = [{"id": "A", "name": "Stop", "code": "A", "q": [100.0, -1.0]},
-                 {"id": "B", "name": "Other", "code": "A", "q": [300.0, -1.0]},
-                 {"id": "C", "name": "Off", "code": "A", "q": [200.0, 80.0]}]          # on no route
+        rt = ROUTES[0][1]
+        stops = [({"id": "A", "name": "Stop", "code": "A", "q": [100.0, -1.0]}, rt),
+                 ({"id": "B", "name": "Other", "code": "A", "q": [300.0, -1.0]}, rt),
+                 ({"id": "C", "name": "Off", "code": "A", "q": [200.0, 80.0]}, rt)]    # beyond its path's reach
         signs = [(104.0, -3.0), (330.0, -3.0)]
         nodes = [("Stop", 106.0, 0.2), ("Stop", 300.0, 0.0),     # the second of that name is 200 m along: another stop's
                  ("Other", 300.0, 5.0)]                           # 5 m off the track: not on it
-        rows = C.compare(stops, ROUTES, signs, nodes)
+        rows = C.compare(stops, signs, nodes)
         self.assertEqual([(r["id"], r["gtfs"], r["osm"], r["dtm"]) for r in rows], [("A", 100.0, 106.0, 104.0), ("B", 300.0, None, 330.0)])
         c = C.counts(rows)
         self.assertEqual((c["stops"], c["dtm"], c["none"], c["osm"]), (2, 2, 0, 1))
@@ -83,7 +84,7 @@ class Signs(unittest.TestCase):
         self.assertEqual((c["either_over2"], c["either_over5"]), (1, 1))               # B, by the feed's point alone
 
     def test_a_stop_without_a_sign(self):
-        rows = C.compare([{"id": "A", "name": "Stop", "code": "A", "q": [100.0, -1.0]}], ROUTES, [], [("Stop", 101.0, 0.0)])
+        rows = C.compare([({"id": "A", "name": "Stop", "code": "A", "q": [100.0, -1.0]}, ROUTES[0][1])], [], [("Stop", 101.0, 0.0)])
         c = C.counts(rows)
         self.assertEqual((rows[0]["dtm"], c["none"], c["none_osm"], c["vs_osm"]["median"]), (None, 1, 1, None))
 

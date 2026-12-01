@@ -13,7 +13,7 @@ REACH m of a track (tools/city_tiles.py), a second between two requests. The ans
 server gives them.
 
 The counts are by the five lines' rule (tools/stop_signs_review.py, tools/build_line.py): for every tram stop of the
-pinned timetable on a route of the graph, the sign right of travel within SIDE m of the track and ALONG m of OSM's
+pinned timetable on a track of the graph (along its platform's track, tools/city_platforms.py), the sign right of travel within SIDE m of the track and ALONG m of OSM's
 stop position of the same name on that track (else of the timetable's point), the nearest; then how far along the
 track it stands from OSM's position and from the timetable's point. The maintainer, #715, 2026-12-01: most places
 should have the survey's sign; what matters is how many lie over 2 m from OSM's or the timetable's.
@@ -34,6 +34,7 @@ from atomic import replacing  # noqa: E402
 import city_tiles  # noqa: E402
 import geo  # noqa: E402
 import track_graph  # noqa: E402
+import track_paths  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "raw", "dtmpoints", "city.signs.json")
@@ -115,22 +116,16 @@ def sign_of(rt, ref, signs):
     return best
 
 
-def compare(stops, routes, signs, nodes):
+def compare(stops, signs, nodes):
     """Per stop what the sources say: [{name, code, id, q, gtfs (s on its path), osm (s or None), dtm (s or None)}].
-    `stops`: the timetable's ({id, name, code, q}); `routes`: [(line, Route)]; `signs`: [(x, y)]; `nodes`: OSM's
-    stop positions [(name, x, y)]."""
-    rtree = shapely.STRtree([ln for ln, _ in routes])
+    `stops`: [(the timetable's {id, name, code, q}, the path of its track: tools/placement.py Route)]; `signs`:
+    [(x, y)]; `nodes`: OSM's stop positions [(name, x, y)]."""
     stree = shapely.STRtree(shapely.points(signs)) if signs else None
     by_name = {}
     for name, x, y in nodes:
         by_name.setdefault(name, []).append((x, y))
     out = []
-    for st in stops:
-        pt = shapely.Point(st["q"])
-        near = [(routes[int(k)][0].distance(pt), int(k)) for k in rtree.query(pt, predicate="dwithin", distance=10.0)]
-        if not near:
-            continue
-        rt = routes[min(near)[1]][1]
+    for st, rt in stops:
         gs, _ = rt.nearest(*st["q"])
         if gs is None:
             continue
@@ -141,6 +136,7 @@ def compare(stops, routes, signs, nodes):
                 osm.append((abs(s - gs), s))
         o = min(osm)[1] if osm else None
         ref = o if o is not None else gs
+        pt = shapely.Point(st["q"])
         cand = [signs[int(k)] for k in stree.query(pt, predicate="dwithin", distance=ALONG + NAMED + SIDE)] if stree is not None else []
         m = sign_of(rt, ref, cand)
         out.append({"name": st["name"], "code": st["code"], "id": st["id"], "q": st["q"], "gtfs": gs, "osm": o,
@@ -190,31 +186,29 @@ def main():
                        "reach": REACH, "signs": signs}, fh, ensure_ascii=False)
         print(f"{len(signs)} stop signs -> {os.path.relpath(OUT, ROOT)}")
         return 0
-    from build_line import gtfs_open
     import city_platforms
-    from placement import Route
     from stop_signs_review import stop_positions
     raw, signs = load_signs(F)
     near = shapely.STRtree(lines)
     beside = len(set(near.query(shapely.points(signs), predicate="dwithin", distance=SIDE)[0].tolist()))
-    with open(city_platforms.ROUTES, encoding="utf-8") as f:
-        R = json.load(f)
-    by_shape = {r["shape"]: r for r in R["routes"]}
-    routes = []
-    for shape in city_platforms.covering(R["routes"]):
-        pts = city_platforms.route_points(lines, by_shape[shape]["edges"])
-        if len(pts) > 1:
-            routes.append((shapely.LineString(pts), Route(pts)))
-    rd, active = gtfs_open()
-    stops = city_platforms.gtfs_stops(rd, active, F.xy, [ln for ln, _ in routes])
+    # each stop along its track: its platform's (tools/city_platforms.py), else the nearest track's
+    _, platforms, bound, _, _ = city_platforms.build()
+    with open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8") as f:
+        T = track_paths.Tracks(g, json.load(f)["dir"])
+    stops = []
+    for st in bound:
+        pl = platforms[st["platform"]] if st["platform"] is not None else None
+        e = pl["edge"] if pl and "edge" in pl else min(T.near([st["q"]], city_platforms.STOP_NEAR),
+                                                       key=lambda k: T.lines[k].distance(shapely.Point(st["q"])))
+        stops.append((st, T.path(e)[0]))
     nodes = []
     for name, lat, lon, _ in stop_positions():
         x, y = F.xy(lat, lon)
         nodes.append((name, float(x), float(y)))
-    rows = compare(stops, routes, signs, nodes)
+    rows = compare(stops, signs, nodes)
     c = counts(rows)
     print(f"the survey's stop signs (fetched {raw['fetched']}): {len(signs)} in the tiles round the tracks, {beside} within {SIDE:.0f} m of a track")
-    print(f"the timetable's tram stops on a route: {c['stops']}; with OSM's stop position on their track: {c['osm']}")
+    print(f"the timetable's tram stops on a track: {c['stops']}; with OSM's stop position on their track: {c['osm']}")
     print(f"with the survey's sign by the rule: {c['dtm']} ({100 * c['dtm'] / max(1, c['stops']):.1f} %); without: {c['none']} "
           f"({c['none_osm']} of them with OSM's position)")
     for key, what in (("vs_osm", "OSM's stop position"), ("vs_gtfs", "the timetable's point")):

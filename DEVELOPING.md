@@ -270,10 +270,15 @@ it yet: the tiles' builds come with step 4's later stages.
 **The city's platforms and survey** (#715 step 4; not steps of `rebuild.py` yet, they join it with the first step
 that reads them). What is cheap is built once for the whole city, and what is dear (the street surfaces, the ground)
 per tile from its slice of that:
-- `python -P -E tools/city_platforms.py` writes `data/city.platforms.json`: every tram platform beside a track of the
-  graph with PID's stop, by a line's rules (`tools/platform_match.py`), beside the timetable's routes over the graph
-  (74 of them cover every track the 574 run). 693 platforms in 24 s; `--check` compares each built line's `platforms`
-  (all 353 the same).
+- `python -P -E tools/city_platforms.py` writes the world's platforms and the timetable's stops bound to them, in two
+  files (docs/decisions/2026-12-01-world-and-service.md). `data/city.platforms.json`: OSM's tram platforms beside a
+  track of the graph, each with its track's edge and its side of the way trams run there, read without a timetable;
+  the track is an edge continued both ways by its straightest passes (`tools/track_paths.py`), and of the tracks a
+  platform lies beside, one whose doors' side it is on comes first. `data/city.stops.json`: the pinned timetable's
+  tram stops, each with its platform by a line's rules (`tools/platform_match.py`) or none. 677 platforms (676 on the
+  doors' side), 634 stops, 617 on a platform, in 25 s. `--check` compares each built line's `platforms` (352 of 353
+  the same: Královka H, whose OSM platform lies across a track from the timetable's point); `--flags` lists the 17
+  stops with no platform and the 11 platforms whose OSM name is not the timetable's (9 by spelling, 2 by a suffix).
 - `python -P -E tools/dtm.py --city` writes `data/city.dtm.json`: the survey round every track at once, the city in
   a line's place (`city_place`: the graph's edges as points every 2 m, OSM's green by `tools/city_osm.py`, the city's
   platforms, the districts `raw/dtm/` holds of those the network needs). 69,079 areas, 67 MB, 6 min; run alone it
@@ -285,8 +290,9 @@ per tile from its slice of that:
 - `python -P -E tools/city_signs.py` counts the survey's stop signs round every track against OSM's stop positions and
   the timetable's points, by the five lines' rule (`--fetch` asks IPR's archived map for them, 345 tiles and 17 min at a
   request a second: `raw/dtmpoints/city.signs.json`, a snapshot input; `--list N` names the stops without a sign and
-  the farthest). 2026-12-01: 1,121 signs, 573 of the timetable's 633 tram stops with one (90.5 %); of those, 199 lie
-  over 2 m along the track from OSM's position (else the timetable's point), 66 over 5 m.
+  the farthest). 2026-12-01: 1,121 signs, 582 of the timetable's 634 tram stops with one (91.8 %); of those, 216 lie
+  over 2 m along the track from OSM's position (else the timetable's point), 68 over 5 m. The survey's sign is taken
+  without asking up to 5 m (the maintainer, 2026-12-01).
 
 ### The city terrain
 
