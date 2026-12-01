@@ -4,9 +4,12 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
 
     python -P -E tools/track_styles.py --line 22     # writes `styles` into data/line22.json
 
-- **The maintainer's marks** (data/truth.json `trackStyles`, by stops so they hold in any frame): from the first stop of the
-  mark's `from` name to the next stop of its `to` name; a mark with `between` runs between its two ends, each a lat,
-  lon point (the route position nearest it) or a stop name (that stop nearest the point end).
+- **The maintainer's marks** (data/truth.json `trackStyles`, by stops so they hold in any frame), on every line that passes
+  their place, whichever line asked (#715 step 3): a mark by stops between the closest stops of its `from` and `to` names,
+  each pass either way with its `via` stops between, never on into the junctions beyond them (the maintainer,
+  2026-11-30); a mark with `between` runs between its two ends, each a lat, lon point (the route position nearest it)
+  or a stop name (that stop nearest the point end). A mark for one track (`track`: ours or back) names it by the
+  asking line's direction and keeps to that line.
 - **The grassed-track list** (data/truth.json `grassTrack`, prazsketramvaje.cz): every line passing both stops of a
   stretch takes it, each time it passes them (an out-and-back line twice). Where the maintainer's marks cover the track they
   win, and what is left of a stretch stays if MIN_GRASS long.
@@ -16,7 +19,7 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   across the rails).
 
 - **The answered review** (data/truth.json `grassReview`, tools/grass_review.py): OSM's grass the maintainer confirmed,
-  between the card's two points; as strong as the maintainer's marks.
+  between the card's two points, on every line passing them (#715 step 3); as strong as the maintainer's marks.
 - **The holes** (#503, maintainer; open ballast may run beside stops): grass and ballast stop at streets, paths and
   footways crossing at street level and OSM's crossing nodes; grass also at the platforms beside either track. Not at
   switches and diamonds (open ballast runs through them; one in a street lies in its hole). HOLE metres past each,
@@ -144,11 +147,13 @@ class Survey:
         return bool(c & set(CARRIAGEWAY)) and not c & {"tram", "green", "rail"}
 
 
-def passes(stops, a, b):
-    """Each pass of the route between stop names a and b, either way: (s0, s1), no other stop of either name between."""
+def passes(stops, a, b, via=()):
+    """Each pass of the route between stop names a and b, either way: (s0, s1), no other stop of either name between,
+    and each of the `via` names among the stops between."""
     idx = [(i, st["name"]) for i, st in enumerate(stops) if st["name"] in (a, b)]
     return [(min(stops[i]["s"], stops[j]["s"]), max(stops[i]["s"], stops[j]["s"]))
-            for (i, n), (j, m) in zip(idx, idx[1:]) if n != m]
+            for (i, n), (j, m) in zip(idx, idx[1:])
+            if n != m and all(v in {st["name"] for st in stops[min(i, j) + 1:max(i, j)]} for v in via)]
 
 
 def minus(s0, s1, cover):
@@ -533,7 +538,7 @@ def reviewed(data, truth):
     path = LineString([p[:2] for p in data["path"]])
     out = []
     for a in truth.get("grassReview", {}).get("answers", []):
-        if a.get("answer") != "grass" or str(data["line"]) not in [str(v) for v in a.get("lines", [])]:
+        if a.get("answer") != "grass":   # (on every line passing its points, whichever line's card asked: #715 step 3)
             continue
         pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
         if any(path.distance(p) > 15 for p in pts):
@@ -628,8 +633,11 @@ def spans(data, truth, survey, opens=(), track="ours"):
     (#584)."""
     user = []
     for mark, t in enumerate(truth.get("trackStyles", [])):
-        if str(t["line"]) != str(data["line"]) or t.get("track", track) != track:
+        # (a mark holds wherever its place is, on whichever line passes it; one for a track names it by the asking line's
+        # direction, so it keeps to that line: #715 step 3)
+        if t.get("track", track) != track or ("track" in t and str(t["line"]) != str(data["line"])):
             continue
+        places = []
         if "between" in t:   # (two ends, each a lat, lon point or a stop: points within 15 m of the route, by position)
             path = LineString([p[:2] for p in data["path"]])
             pts = [None if isinstance(e, str) else Point(*map(float, Frame().xy(*e))) for e in t["between"]]
@@ -643,15 +651,11 @@ def spans(data, truth, survey, opens=(), track="ours"):
                     ss[i] = min(at, key=lambda v: abs(v - known[0]) if known else v) if at else None
             if None in ss:
                 continue
-            s0, s1 = sorted(ss)
-        else:
-            a = next((i for i, st in enumerate(data["stops"]) if st["name"] == t["from"]), -1)
-            b = next((i for i, st in enumerate(data["stops"]) if a >= 0 and i > a and st["name"] == t["to"]), -1)
-            if a < 0 or b < 0:
-                continue
-            s0, s1 = data["stops"][a]["s"], data["stops"][b]["s"]
-        user.append({"s0": s0, "s1": s1, "style": t["style"], "source": "user", "mark": mark,
-                     **({"track": t["track"]} if "track" in t else {})})
+            places = [tuple(sorted(ss))]
+        else:   # (between the closest stops of its two names, each pass either way: the maintainer, 2026-11-30)
+            places = passes(data["stops"], t["from"], t["to"], t.get("via", ()))
+        user += [{"s0": s0, "s1": s1, "style": t["style"], "source": "user", "mark": mark,
+                  **({"track": t["track"]} if "track" in t else {})} for s0, s1 in places]
     # (a mark for one track wins over the marks for both under it)
     one = [x for x in user if x.get("track")]
     user = one + [{**x, "s0": a, "s1": b} for x in user if not x.get("track") for a, b in minus(x["s0"], x["s1"], one)

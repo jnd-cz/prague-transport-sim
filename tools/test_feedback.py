@@ -86,8 +86,11 @@ class NoteTest(unittest.TestCase):
         with open(os.path.join(d, a["id"] + ".json"), encoding="utf-8") as fh:
             self.assertEqual(json.load(fh)["shot"], a["id"] + ".jpg")
         self.assertEqual([n["id"] for _, n in feedback.notes(self.tmp)], [b["id"], a["id"]])
+        # (#911: a .done of before is a seen note, still listed; a dismissed one only with --all)
         open(os.path.join(d, b["id"] + ".done"), "w").close()
-        self.assertEqual([n["id"] for _, n in feedback.notes(self.tmp)], [a["id"]])
+        self.assertEqual(len(feedback.notes(self.tmp)), 2)
+        feedback.mark(a["id"], "dismissed", why="not ours", dest=self.tmp, by="t")
+        self.assertEqual([n["id"] for _, n in feedback.notes(self.tmp)], [b["id"]])
         self.assertEqual(len(feedback.notes(self.tmp, everything=True)), 2)
         out = io.StringIO()
         with mock.patch.object(feedback, "DEST", self.tmp), contextlib.redirect_stdout(out):
@@ -95,6 +98,8 @@ class NoteTest(unittest.TestCase):
         self.assertIn("driving (2)", out.getvalue())
         self.assertIn("Intel Arc A770", out.getvalue())
         self.assertIn("brzdí pozdě", out.getvalue())
+        self.assertIn("dismissed (not ours)", out.getvalue())
+        self.assertIn(f"{b['id']} [alpha] ? line 9, ?, 1 errors seen", out.getvalue())
         self.assertRegex(feedback.new_id(), feedback.ID)
 
     def test_perf_table(self):
@@ -127,6 +132,162 @@ class NoteTest(unittest.TestCase):
         row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+nolog$")
         row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-$")  # (the timer-free measures, where the run has them)
         row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-$")
+
+
+def note(n, kind="driving", text="a bump", **more):
+    return {"id": f"fb-20261120-1500{n:02d}-{n:08x}", "kind": kind, "note": text, "line": "17", **more}
+
+
+class StateTest(unittest.TestCase):
+    """#911: a note's state from its events and from the issues that cite it."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.d = os.path.join(self.tmp, "test")
+        self.n = [note(i) for i in range(6)]
+        for n in self.n:
+            feedback.save(self.d, n)
+        feedback.save(self.d, note(9, kind="perftest", text=""))  # (a run's numbers: no report)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def ids(self):
+        return [n["id"] for n in self.n]
+
+    def cite(self, items):
+        feedback.write_whole(os.path.join(self.tmp, feedback.CITATIONS), {"since": "", "items": items})
+
+    def test_marks_and_the_latest_counts(self):
+        a, b, c, d, *_ = self.ids()
+        feedback.mark(a, "seen", dest=self.tmp, by="vps", now=1000)
+        feedback.mark(b, "dismissed", why="a wish, not a fault", dest=self.tmp, by="vps", now=1000)
+        feedback.mark(c, "resolved", version="alpha-5", dest=self.tmp, by="pc", now=1000)
+        feedback.mark(d, "dup", of=a, dest=self.tmp, by="pc", now=1000)
+        # (a seen after a dismissal opens the note again; on another machine, a second later)
+        feedback.mark(b, "seen", dest=self.tmp, by="pc", now=1001)
+        st = feedback.states(feedback.notes(self.tmp, everything=True), self.tmp)
+        self.assertEqual({k: v[0] for k, v in st.items()},
+                         {a: "seen", b: "seen", c: "resolved", d: "duplicate", self.n[4]["id"]: "new", self.n[5]["id"]: "new"})
+        self.assertEqual(st[c][1], "alpha-5")
+        self.assertEqual(st[d][1], a)
+        self.assertNotIn(note(9)["id"], st)
+        self.assertEqual(feedback.counts(self.tmp), {"seen": 2, "resolved": 1, "duplicate": 1, "new": 2})
+        self.assertEqual(len(feedback.notes(self.tmp)), 5)  # (the resolved and the duplicate left out; the run kept)
+
+    def test_bad_marks(self):
+        a = self.ids()[0]
+        for kw in ({"state": "done"}, {"state": "dismissed"}, {"state": "duplicate"}, {"state": "duplicate", "of": a}):
+            with self.subTest(**kw), self.assertRaises(ValueError):
+                feedback.mark(a, dest=self.tmp, **kw)
+        with self.assertRaises(ValueError):
+            feedback.mark("fb-20261120-150000-ffffffff", "seen", dest=self.tmp)
+        feedback.mark(a, "seen", dest=self.tmp, by="t", now=5)
+        with self.assertRaises(ValueError):  # (twice in a second on one machine)
+            feedback.mark(a, "seen", dest=self.tmp, by="t", now=5)
+
+    def test_github_gives_filed_and_fixed(self):
+        a, b, c, d, e, _ = self.ids()
+        self.cite({"13": {"number": 13, "pr": False, "state": "OPEN", "reason": None, "ids": [a, b]},
+                   "20": {"number": 20, "pr": False, "state": "CLOSED", "reason": "COMPLETED", "ids": [b, c]},
+                   "21": {"number": 21, "pr": False, "state": "CLOSED", "reason": "NOT_PLANNED", "ids": [d]},
+                   "30": {"number": 30, "pr": True, "state": "MERGED", "reason": None, "ids": [c, e]}})
+        feedback.mark(e, "dismissed", why="moved", dest=self.tmp, by="t")  # (a decision stands above GitHub)
+        st = feedback.states(feedback.notes(self.tmp, everything=True), self.tmp)
+        self.assertEqual(st[a], ("filed", "#13 open"))
+        self.assertEqual(st[b], ("filed", "#13 open, #20 closed"))  # (fixed only when every issue is)
+        self.assertEqual(st[c], ("fixed", "#20 closed, #30 merged"))  # (an issue closed as completed; the PR only says so)
+        self.assertEqual(st[d], ("filed", "#21 closed (not planned)"))  # (someone decides: dismissed or not)
+        self.assertEqual(st[e][0], "dismissed")
+        out = io.StringIO()
+        with mock.patch.object(feedback, "DEST", self.tmp), contextlib.redirect_stdout(out):
+            feedback.main(["--open"])
+        lines = out.getvalue().splitlines()
+        self.assertEqual([ln.split()[0] for ln in lines if ln.startswith("fb-")], [a, b, c, d, self.n[5]["id"]])
+        self.assertIn("5 open of", lines[-1])
+
+    def test_refresh_reads_only_what_changed(self):
+        a, b, *_ = self.ids()
+        def node(n, t, body, state="OPEN", reason=None, comments=(), more=False):
+            return {"number": n, "state": state, "stateReason": reason, "updatedAt": t, "body": body,
+                    "comments": {"pageInfo": {"hasNextPage": more}, "nodes": [{"body": c} for c in comments]}}
+        def page(kind, nodes, more=False):
+            return {"data": {"repository": {kind: {"pageInfo": {"hasNextPage": more, "endCursor": "c1"}, "nodes": nodes}}}}
+        calls = []
+        def gh(*a_):  # (GitHub as gh api answers: two pages of issues, no PRs; a long thread's comments by REST)
+            calls.append(a_)
+            if "--paginate" in a_:
+                return [[{"body": f"late comment {b}"}]]
+            if "pullRequests(" in next(x for x in a_ if x.startswith("query=")):
+                return page("pullRequests", [])
+            if not any(x.startswith("cursor=") for x in a_):
+                return page("issues", [node(13, "2026-11-28T10:00:00Z", f"see {a}", comments=["x"], more=True),
+                                       node(12, "2026-11-27T10:00:00Z", "nothing")], more=True)
+            return page("issues", [node(11, "2026-11-26T10:00:00Z", f"{b}", state="CLOSED", reason="COMPLETED")])
+        items = feedback.refresh_citations(self.tmp, gh=gh, out=io.StringIO())
+        self.assertEqual(items["13"]["ids"], sorted([a, b]))  # (a comment past the first 100 counted)
+        self.assertEqual(items["11"]["state"], "CLOSED")
+        self.assertNotIn("12", items)
+        with open(os.path.join(self.tmp, feedback.CITATIONS), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["since"], "2026-11-28T10:00:00Z")
+        # (the next refresh stops at the last one's time: nothing newer, one page read of each kind)
+        calls.clear()
+        feedback.refresh_citations(self.tmp, gh=gh, out=io.StringIO())
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(feedback.citations(self.tmp)[b][0]["number"], 11)
+
+
+class SyncTest(unittest.TestCase):
+    """#911: the data store's feedback/ both ways, with a folder as the store."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.pc, self.vps, self.store = (os.path.join(self.tmp, n) for n in ("pc", "vps", "store"))
+        self.r = feedback.FolderRemote(self.store)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def sync(self, dest):
+        return feedback.sync(dest, self.r, out=io.StringIO())
+
+    def files(self, d):
+        return {s: sorted(os.listdir(p)) for s, p in feedback.sites(d).items()}
+
+    def test_both_ways_and_a_second_run_moves_nothing(self):
+        a, b, c = note(1, shot=JPEG), note(2), note(3)
+        feedback.save(os.path.join(self.pc, "alpha"), a)
+        feedback.save(os.path.join(self.pc, "test"), b)
+        open(os.path.join(self.pc, "test", b["id"] + ".done"), "w").close()
+        self.assertEqual(self.sync(self.pc), (4, 0))  # (the note, its picture, the other note, its .done as an event)
+        self.assertFalse(os.path.exists(os.path.join(self.pc, "test", b["id"] + ".done")))
+        self.assertEqual(self.sync(self.vps), (0, 4))
+        self.assertEqual(self.files(self.vps), self.files(self.pc))
+        # (the VPS marks a note and gets a local one; the PC marks the same note: neither overwrites the other)
+        feedback.mark(a["id"], "seen", dest=self.vps, by="vps", now=2000)
+        feedback.save(os.path.join(self.vps, "local"), c)
+        feedback.mark(a["id"], "resolved", version="alpha-5", dest=self.pc, by="pc", now=2001)
+        self.assertEqual(self.sync(self.vps), (2, 0))
+        self.assertEqual(self.sync(self.pc), (1, 2))
+        self.assertEqual(self.sync(self.vps), (0, 1))
+        self.assertEqual(self.files(self.vps), self.files(self.pc))
+        self.assertEqual(self.files(self.store), self.files(self.pc))
+        for d in (self.pc, self.vps):
+            self.assertEqual(feedback.states(feedback.notes(d, everything=True), d)[a["id"]][0], "resolved")
+        self.assertEqual((self.sync(self.pc), self.sync(self.vps)), ((0, 0), (0, 0)))
+
+    def test_a_broken_file_in_the_store_stays_there(self):
+        os.makedirs(os.path.join(self.store, "alpha"))
+        good, cut = note(1), note(2)
+        for name, text in ((good["id"] + ".json", json.dumps(good)), (cut["id"] + ".json", '{"id": "fb-'),
+                           (cut["id"] + ".jpg", "<html>"), ("notes.txt", "not synced")):
+            with open(os.path.join(self.store, "alpha", name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        out = io.StringIO()
+        self.assertEqual(feedback.sync(self.vps, self.r, out=out), (0, 1))
+        self.assertEqual(self.files(self.vps), {"alpha": [good["id"] + ".json"]})
+        self.assertIn("2 not whole", out.getvalue())
+        self.assertEqual(os.listdir(feedback.ROOT), [f for f in os.listdir(feedback.ROOT) if not f.startswith(".feedback-")])
 
 
 class Quiet(serve.NoCache):

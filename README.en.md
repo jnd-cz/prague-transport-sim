@@ -248,6 +248,24 @@ tram, dark glass is the game.
 
 ### Menu options
 
+The menu opens on **Drive** (the line, the stop to start at and the trip); Start and Help stay at its foot and the
+language at its top whatever the tab. The other tabs hold the settings, kept on this device:
+
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
+  outdoor temperature.
+- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance and Reference tests.
+- **Audio:** the volume and mute (also `M`), the stop announcements.
+- **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
+- **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
+- **Data:** keep the settings on this device; the performance summary after a shift (ask, always or never);
+  reset everything to the defaults (the language and the line stay).
+- **About:** version, credits and licences, what's new, the source code.
+
+During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,
+the shift's own choices (line, tram, weather…) are greyed until the next shift, and Back (or Esc) returns to it.
+
+In detail:
+
 - Automatic switches (the onboard computer sets every switch by radio instead of the overhead contacts);
   performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test and Reference test (a minute
   of the autopilot on a fixed stretch, [Testing](#testing)).
@@ -274,12 +292,13 @@ tram, dark glass is the game.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game loads recordings at the preceding stop. The driver can hear the announcements in the cab.
-- Vehicles…: packages made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
+- Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
   the model's size and how heavy it is to draw) and shows a refused one with its reasons. Installed packages stay
   in this browser only and can be switched off or removed; a new tram appears in the Tram model menu. Below them
   are the list of submitted packages and a form where an author sends their package (a .zip or its address) to the
-  project for review; the game checks it first and sends only one that passes.
+  project for review; the game checks it first and sends only one that passes. The form starts with how to begin:
+  links to the contributor guide, the rules for contributors and AI agents (AGENTS.md) and the package rules.
 
 ### On a phone or tablet
 
@@ -343,7 +362,7 @@ menu; O hands back to the autopilot.
 
 ## Language
 
-The interface and this help are in Czech or English (Settings → Language in the menu; remembered in the
+The interface and this help are in Czech or English (Language at the top of the menu; remembered in the
 browser).
 
 ## Testing

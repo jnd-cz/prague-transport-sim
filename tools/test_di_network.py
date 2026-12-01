@@ -164,6 +164,53 @@ class Network(unittest.TestCase):
         self.assertEqual(net.report['crossing gaps filled'], 1)
         self.assertEqual(sum(ed['src'] == 'di' for ed in net.edges.values() if abs(ed['line'].interpolate(ed['line'].project(dn.Point(50, 0.15))).y - 0.15) < 0.1), 1)
 
+    def test_two_records_overlapping_in_line_are_one_track(self):
+        # Spořilov, Smíchov (#934): the next record starts 3.5 m back over the last one's end, each end on the other's middle
+        net = net_of([(0, 0), (100, 0)], [(96.5, 0.01), (200, 0.01)])
+        self.assertEqual(net.report['overlaps joined'], 1)
+        joint = next(n for n, v in net.nodes.items() if v['kind'] == 'joint' and net.at.get(n))
+        self.assertAlmostEqual(net.nodes[joint]['xy'][0], 98.25, delta=0.1)  # (halfway along the overlap)
+        (e, _), (f, _) = net.at[joint]
+        self.assertIn((f, [x for x in net.at[joint] if x[0] == f][0][1]), net.passes[[x for x in net.at[joint] if x[0] == e][0]])
+        self.assertAlmostEqual(sum(ed['line'].length for ed in net.edges.values()), 200.0, delta=0.1)
+
+    def test_a_long_overlap_joins_but_an_interlaced_pair_stays_two(self):
+        # Kobylisy (#934): an older record over the newer one's last 15 m; a gauntlet's tracks 9-17 cm apart do not join
+        net = net_of([(0, 0), (100, 0)], [(85, 0.02), (200, 0.02)])
+        self.assertEqual(net.report['overlaps joined'], 1)
+        net = net_of([(0, 0), (100, 0)], [(85, 0.12), (200, 0.12)])
+        self.assertEqual(net.report['overlaps joined'], 0)
+        net = net_of([(0, 0), (100, 0)], [(75, 0.01), (200, 0.01)])  # (25 m: past OVERLAP_JOIN)
+        self.assertEqual(net.report['overlaps joined'], 0)
+
+    def test_a_track_surveyed_again_joins_its_old_record_17_cm_off(self):
+        # Spořilov under the railway bridge (#934): re-entered 2026-06-05 over 2025-01-30's record, 17 cm off it at the end
+        old = rec(0, [(0, 0), (100, 0)])
+        old['attrs'] = {'DatumVkladu': '2025-01-30T20:15:56'}
+        new = rec(1, [(94, 0.17), (200, 0.17)])
+        new['attrs'] = {'DatumVkladu': '2026-06-05T19:17:28'}
+        net = dn.Network(dt.Source('di', [old, new]))
+        self.assertEqual(net.report['overlaps joined'], 1)
+        # (entered together, as an interlaced pair is, they stay two)
+        new['attrs'] = {'DatumVkladu': '2025-01-30T20:15:56'}
+        net = dn.Network(dt.Source('di', [dict(old), dict(new)]))
+        self.assertEqual(net.report['overlaps joined'], 0)
+
+    def test_a_branch_starting_where_records_end_on_a_track_joins_it(self):
+        # north of Vítězné náměstí (#934): the straight branch starts on the curving track where two more records end
+        curve = [(0, 0), (40, 0), (80, 4), (110, 14)]
+        net = net_of(curve, [(40.0, 0.008), (140, 0.008)], [(40.0, 0.008), (40, -30)], [(40.0, 0.008), (10, -25)])
+        self.assertEqual(net.report['meetings joined as branches'], 1)
+        node = next(n for n, v in net.nodes.items() if abs(v['xy'][0] - 40) < 0.1 and abs(v['xy'][1]) < 0.1 and len(net.at.get(n, ())) >= 3)
+        legs = {e for e, _ in net.at[node]}
+        straight = next(e for e, ed in net.edges.items() if e in legs and ed['line'].coords[-1][0] > 130 or e in legs and ed['line'].coords[0][0] > 130)
+        self.assertTrue(any(f == straight for x in net.at[node] for f, _ in net.passes.get(x, ())))
+
+    def test_records_ending_beside_a_track_are_no_branch(self):
+        # 0.2-0.4 m beside the track (#934: 45 such meetings, records of a track running beside it): not joined
+        net = net_of([(0, 0), (100, 0)], [(40, 0.3), (60, 0.3)], [(60, 0.3), (90, 0.3)])
+        self.assertEqual(net.report['meetings joined as branches'], 0)
+
     def test_a_branch_ending_beside_the_track_walks_back(self):
         # 40 cm beside the track, with its own points on from there: no point near the node, none put on the chord
         branch = [(50 + k, 0.4 + 0.02 * k * k) for k in range(30)]
@@ -301,6 +348,34 @@ class Matching(unittest.TestCase):
         m = dn.Match(net, [(0, 0.5), (40, 0.5), (100, 0.5)])
         self.assertEqual(len(m.node_s), 3)
         self.assertAlmostEqual(m.node_s[1], 40, delta=0.5)
+
+
+class Routing(unittest.TestCase):
+    """A route given by its pieces (#715 step 2: a line's route from the timetable's route over the city graph)."""
+
+    def test_pieces_give_the_line_its_length_and_edges(self):
+        net = net_of([(0, 0), (50, 0)], [(50, 0), (120, 0)], turnout(50))
+        m = dn.Match(net, [(0, 0.4), (50, 0.4), (120, 0.4)])
+        r = dn.Routed(net, m.pieces)
+        self.assertEqual(r.pieces, m.pieces)
+        self.assertEqual(r.edges, m.edges)
+        self.assertAlmostEqual(r.length, m.length, places=6)
+        self.assertAlmostEqual(line_y(net, r, 100), 0, places=6)
+        self.assertEqual(r.off, [])
+
+    def test_two_pieces_on_one_edge_within_a_metre_are_one(self):
+        net = net_of([(0, 0), (100, 0)])
+        (e,) = net.edges
+        r = dn.Routed(net, [(e, 1, 0.0, 40.0), (e, 1, 40.4, 100.0)])
+        self.assertEqual(r.pieces, [(e, 1, 0.0, 100.0)])
+
+    def test_points_passed_twice_lie_where_the_route_reaches_them_in_turn(self):
+        # out along the edge and back: the point at x = 30 lies at 30 m on the way out, at 170 m on the way back
+        net = net_of([(0, 0), (100, 0)])
+        (e,) = net.edges
+        r = dn.Routed(net, [(e, 1, 0.0, 100.0), (e, -1, 100.0, 0.0)], [(30, 0.3), (90, 0.3), (60, 0.3), (30, 0.3)])
+        for got, want in zip(r.node_s, [30, 90, 140, 170]):
+            self.assertAlmostEqual(got, want, delta=0.5)
 
 
 class Drawing(unittest.TestCase):

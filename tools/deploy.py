@@ -14,9 +14,11 @@ The test site's access protection is the web host's (Plesk: Password-Protected D
 the URL is checked to answer 401 without a login.
 A "public" target (the closed alpha, #350) has no login: no review tools go up (review.php, reviews.html, overview.html,
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
-version testers name), and after a deploy the URL is checked to serve the page and none of the review tools.
+version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931), and after a deploy the
+URL is checked to serve the page and none of the review tools.
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
-feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them).
+feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
+and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
 stores them in submissions/ (no direct access); --pull moves them into <submissions>/<target>/ (tools/submissions.py
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
@@ -159,6 +161,21 @@ def pack(rels):
 def tag(commit):
     """The tags on the commit, comma-separated, or ''."""
     return ", ".join(git("tag", "--points-at", commit).split())
+
+
+CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")  # (what changed in each release, for its testers; the menu shows it, #931)
+
+
+def unlisted(tags, root=ROOT):
+    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags."""
+    want = {t.strip() for t in tags.split(",") if t.strip()}
+    out = []
+    for name in CHANGELOGS:
+        path = os.path.join(root, name)
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if not want & {line[3:].split(" ")[0] for line in text.splitlines() if line.startswith("## ")}:
+            out.append(name)
+    return out
 
 
 def site(commit, reports=False, github=True, public=False):
@@ -480,7 +497,7 @@ def protected(url):
     return status(url, "version.json")
 
 
-def main(argv=None, connect=connect):
+def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -503,6 +520,10 @@ def main(argv=None, connect=connect):
             except (ftplib.Error, OSError, SystemExit) as e:
                 print(f"{name}: pulling failed: {e}")
                 failed.append(name)
+        try:  # (#911: the notes to the data store, for every machine; what fails here goes up with the next pull)
+            sync()
+        except (SystemExit, OSError) as e:
+            print(f"feedback to the data store failed: {e}")
         if failed:
             raise SystemExit(1)
         return
@@ -514,6 +535,9 @@ def main(argv=None, connect=connect):
     if public and not tag(commit) and not args.dry_run:
         raise SystemExit(f"{commit[:7]} has no tag: a public target gets only a tagged commit "
                          "(git tag alpha-N, git push origin alpha-N), the version its testers name")
+    if public and tag(commit) and unlisted(tag(commit)) and not args.dry_run:
+        raise SystemExit(f"{tag(commit)} has no section in {', '.join(unlisted(tag(commit)))}: write what changed for "
+                         "its testers first (`## alpha-N (date)`, both languages, #931)")
     local = site(commit, args.reports, public=public)
     hashes = {r: digest(v) for r, v in local.items()}
     ftp = Host(connect, cfg, password(cfg))

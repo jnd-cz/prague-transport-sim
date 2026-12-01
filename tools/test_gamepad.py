@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -149,7 +150,7 @@ def main():
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{port}/?line={args.line}", timeout=180000)
             page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
-            page.select_option("#optControls", "advanced")
+            menu_ui.select(page, "#optControls", "advanced")
             page.click("#btnStart")
             page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
             pedals = lambda: ev("[window.game.tram.eq.pedal.drive, window.game.tram.eq.pedal.brake]")  # noqa: E731

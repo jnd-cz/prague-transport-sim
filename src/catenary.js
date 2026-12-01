@@ -61,8 +61,11 @@ export function buildCatenary(group, data, route, ground, trackDist) {
   const built = new Map();
   for (const kind of ['catenary_pole', 'wall_rosette']) {
     for (const o of data.features?.of(kind) || []) {
-      if (!built.has(o.span)) built.set(o.span, { L: null, R: null });
-      built.get(o.span)[o.side > 0 ? 'L' : 'R'] = { wall: kind === 'wall_rosette', lat: o.lat, sl: o.side * o.lat, x: o.x, y: o.y };
+      // (a support carrying further spans lists them in `also`, [[span, side, lat], ...]: one support at one place)
+      for (const [span, side, lat] of [[o.span, o.side, o.lat], ...(o.also || [])]) {
+        if (!built.has(span)) built.set(span, { L: null, R: null });
+        built.get(span)[side > 0 ? 'L' : 'R'] = { wall: kind === 'wall_rosette', lat, sl: side * lat, x: o.x, y: o.y };
+      }
     }
   }
   const stations = [];

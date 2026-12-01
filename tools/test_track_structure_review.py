@@ -279,7 +279,9 @@ class SpanReviews(unittest.TestCase):
         found,_ = dips([(5*i,z) for i,z in enumerate(zs)])
         self.assertEqual(found,[(2,9)])
 
-    def test_answers_recorded_in_truth_are_scoped_by_lines_not_span_ids(self):
+    def test_answers_recorded_in_truth_hold_on_every_line_passing_their_place(self):
+        # (#715 step 3, the record §4: an answer names its decision, keyed by its place; its lines record where it was
+        # asked. Scoped by its lines, it was held whole where another line came to pass the place)
         span = {'id':'s:line22:path:3','line':22,'direction':'path','start_s':0,'length_m':10,
                 'profile':[{'s':s,'xy':[s,0],'archive':[{'z':250}],'surfaces':[]} for s in (0,5,10)],
                 'approval_profile':{'xy':[[0,0],[10,0]],'di_ids':['di-1'],'rule':{'type':'needs_explicit_review'}}}
@@ -288,7 +290,10 @@ class SpanReviews(unittest.TestCase):
                                                                  'quote':'q','source':'s','date':'2026-11-02'}]}}
         entry = from_reviews(truth_answers(truth([22])),{'findings':[finding]},'data/truth.json')['span_reviews'][0]
         self.assertEqual((entry['source']['date'],entry['source']['record']),('2026-11-02','data/truth.json#trackHeights.reviewAnswers/unmapped-1'))
-        self.assertIn('changed decision scope',from_reviews(truth_answers(truth([22,23])),{'findings':[finding]},'t')['held'][0]['reason'])
+        for asked in ([22,23],[23]):   # (asked on line 23 too, or only: the place is line 22's as well)
+            got = from_reviews(truth_answers(truth(asked)),{'findings':[finding]},'t')
+            self.assertEqual((len(got['span_reviews']),got['held']),(1,[]))
+        self.assertIn('not in the review queue',from_reviews(truth_answers(truth([22])),{'findings':[]},'t')['held'][0]['reason'])
         # (and the committed queue's decisions are each answered and import; an answer whose place numeric DI
         # now covers has no decision, and comes back with it)
         root = Path(__file__).resolve().parent.parent
@@ -296,8 +301,23 @@ class SpanReviews(unittest.TestCase):
         result = from_reviews(truth_answers(json.loads((root/'data/truth.json').read_text(encoding='utf-8'))),queue,'data/truth.json')
         decisions = {f['id'] for f in queue['findings']}
         self.assertEqual({e['id'] for e in result['span_reviews']},{'review-'+i for i in decisions})
-        self.assertEqual([h for h in result['held'] if h['id'] in decisions or h['reason']!='missing or changed decision scope'],[])
+        self.assertEqual([h for h in result['held'] if h['id'] in decisions or 'not in the review queue' not in h['reason']],[])
         self.assertTrue(all(f.get('recorded') for f in queue['findings']))
+
+    def test_a_span_of_a_line_not_asked_on_keeps_its_rules_where_the_answer_does_not_apply(self):
+        # (#715 step 3: the answer is the asking line's to hold; another line's span it cannot apply to is left as it was)
+        good = {'id':'s:line22:path:3','line':22,'direction':'path','start_s':0,'length_m':10,
+                'profile':[{'s':s,'xy':[s,0],'archive':[{'z':250}],'surfaces':[]} for s in (0,5,10)],
+                'approval_profile':{'xy':[[0,0],[10,0]],'di_ids':['di-1'],'rule':{'type':'needs_explicit_review'}}}
+        bare = {**good,'id':'s:line23:path:1','line':23,
+                'approval_profile':{'xy':[[0,0],[10,0]],'di_ids':[],'rule':{'type':'needs_explicit_review'}}}
+        finding = {'kind':'trackheight','id':'unmapped-1','decision':{'span_ids':[good['id'],bare['id']],'structure':{'kind':'unmapped'}},
+                   'spans':[good,bare]}
+        truth = lambda lines: {'trackHeights':{'reviewAnswers':[{'decision':'unmapped-1','answer':'archive profile ok','lines':lines,
+                                                                 'quote':'q','source':'s','date':'2026-11-02'}]}}
+        entry = from_reviews(truth_answers(truth([22])),{'findings':[finding]},'t')['span_reviews'][0]
+        self.assertEqual((len(entry['profiles']),entry['uncovered_spans']),(1,[bare['id']]))
+        self.assertIn('no DI identities',from_reviews(truth_answers(truth([23])),{'findings':[finding]},'t')['held'][0]['reason'])
 
     def test_findings_show_an_answer_recorded_in_truth_where_it_imports(self):
         span = {'id':'s:line22:path:1','line':22,'direction':'path','start_s':0,'length_m':10,'from_stop':'A','to_stop':'B',
@@ -311,7 +331,7 @@ class SpanReviews(unittest.TestCase):
         item = findings(result,truth=truth([22]))['findings'][0]
         self.assertEqual({k:item['recorded'][k] for k in ('v','date','quote','source')},
                          {'v':'archive profile ok','date':'2026-11-02','quote':'q','source':'data/truth.json'})
-        self.assertNotIn('recorded',findings(result,truth=truth([22,23]))['findings'][0])  # (its scope changed: asked again)
+        self.assertIn('recorded',findings(result,truth=truth([22,23]))['findings'][0])  # (it holds on every line passing, #715)
         self.assertNotIn('recorded',findings(result)['findings'][0])
 
     def test_a_surveyed_level_keeps_its_id_when_its_records_are_renumbered(self):

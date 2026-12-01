@@ -33,7 +33,8 @@
   "openTrackReview": "tools/track_styles.py (open_answers: the style between the two points); tools/open_track.py (no card again)",
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
-  "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it"
+  "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet"
  },
  "t3PhotoModel": [
   {
@@ -576,7 +577,7 @@
   "structures": [
    {"id": "libensky-most-east", "place": "Libeňský most, from the end of the river bridge to street level towards Palmovka", "kind": "bridge", "from": [50.1034213, 14.4645296], "to": [50.1035, 14.46933], "level": "the original bridge deck: level to ~14.4665 E (archive and lidar 192.3-192.4 m), then a slope down towards Palmovka over the demolished section to the street (190.0 m at the 'to' end)", "rule": "a curve between the selected heights at both ends; the archive and the lidar between them measure the ground under the deck (184-186 m)", "quote": "New tram deck will follow the original bridge height afaik. It meets the street at roughly 50.1034213, 14.4645296. There was bit of a slope towards palmovka in the demolished section.", "source": "Claude Code session 2026-11-02 (#190, PR #191)", "date": "2026-11-02", "supported_by": "IPR Praha Mosty 3D (photogrammetry 2001-2008, raw/geoportal i3s_bridges g47): the old viaduct's top falls in flat spans from 192.58 m at 14.4662 E to 190.23 m at 14.4692 E (~1.1 %), about 0.2 m above the archive's rail at both ends; no bridge between 14.4624 and 14.4660 E (embankment)"}
   ],
-  "reviewAnswersNote": "The user's answers to the track-height review queue (reports/review/track-heights.json), one per decision, keyed by the decision id (OSM way, survey ids or the stops) and scoped by its lines; tools/track_span_evidence.py turns them into span evidence. Agreed in the walkthrough of 2026-11-02 (#184).",
+  "reviewAnswersNote": "The user's answers to the track-height review queue (reports/review/track-heights.json), one per decision, keyed by the decision id (OSM way, survey ids or the stops at its ends: its place) and holding on every line passing it; `lines` are the lines it was asked on (#715 step 3, the city data model's §4). tools/track_span_evidence.py turns them into span evidence. Agreed in the walkthrough of 2026-11-02 (#184).",
   "reviewAnswers": [
    {"decision": "unmapped-486d384facfb", "place": "Lazarská", "lines": [9, 23], "answer": "archive profile ok", "quote": "if the archive looks smooth there then it should be chosen, Braník included", "source": "Claude Code session 2026-11-02 (#184)", "date": "2026-11-02"},
    {"decision": "unmapped-38eafe8f107a", "place": "Šumavská", "lines": [9], "answer": "archive profile ok", "quote": "if the archive looks smooth there then it should be chosen, Braník included", "source": "Claude Code session 2026-11-02 (#184)", "date": "2026-11-02"},
@@ -8733,6 +8734,92 @@
     "wide": 3.5,
     "level": "lidar",
     "source": "user, review of stairs at one level (reports/review/stairs-levels-37.json), 2026-11-29 (#653)"
+   }
+  ]
+ },
+ "loopTracks": {
+  "note": "Which lines' trams rest on which track of a terminus loop of several tracks, between arriving and leaving again: per terminus (the GTFS stop name where they leave again; `arrive` the one where they arrive, where it is another: line 17 arrives at Sídliště Modřany and leaves from Levského) its tracks, each with points on it (`at`, lat, lon; the track within 4 m of one), its regular `lines` and its `diverted` lines (`line`, `since` a month or a day as the timetable's updates tell it). The way round between a line's arrival and its next departure passes its track. Not definite, as a new timetable can shift it, but for regular lines it holds most of the time; recorded from the maintainer's words, a review or a feedback note (the maintainer, #940). `approach`: the seconds before its departure a tram leaves its resting track for the starting stop, so that the trams waiting for one stop do not block each other (the maintainer, #940, 2026-11-30: one minute; to test on larger loops and those farther from the stop, a place may set its own).",
+  "approach": 60,
+  "places": [
+   {
+    "terminus": "Depo Hostivař",
+    "tracks": [
+     {
+      "name": "east",
+      "at": [
+       [
+        50.0765463,
+        14.5175285
+       ],
+       [
+        50.0767002,
+        14.5175241
+       ]
+      ],
+      "lines": [
+       "19"
+      ]
+     }
+    ],
+    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B"
+   },
+   {
+    "terminus": "Spojovací",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.0917978,
+        14.500113
+       ]
+      ],
+      "lines": [
+       "9"
+      ],
+      "diverted": [
+       {
+        "line": "37",
+        "since": "2026-11"
+       }
+      ]
+     },
+     {
+      "name": "middle",
+      "at": [
+       [
+        50.091579,
+        14.5001695
+       ]
+      ],
+      "lines": [
+       "11"
+      ],
+      "diverted": [
+       {
+        "line": "30"
+       }
+      ]
+     },
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.0915257,
+        14.5000698
+       ]
+      ],
+      "lines": [
+       "1"
+      ],
+      "diverted": [
+       {
+        "line": "31"
+       }
+      ]
+     }
+    ],
+    "source": "maintainer, #940 (2026-11-30): three tracks; the outer one usually line 9's, now diverted line 37's; the middle one line 11's, diverted 30's; the inner one 31's, a long-term diversion, where line 1 would rest with the tracks over Libeňský most open (closed, the bridge being rebuilt). The trams rest on their own track before the switch merges the three before the starting stop A. The tracks named on the orthophoto with the graph's edges (2004 outer, 2010 middle, 2009 inner, #940)"
    }
   ]
  }

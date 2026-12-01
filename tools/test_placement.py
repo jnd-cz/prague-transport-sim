@@ -102,6 +102,17 @@ class Rules(unittest.TestCase):
         # the opposite track's platform (left of the route) is not ours
         self.assertIsNone(pl.ours({'p': [[100, 9], [160, 9]]}, self.R))
 
+    def test_side_by_side_tracks_run_the_same_way_each_take_the_platform_on_their_doors_side(self):
+        # (#715, Sídliště Řepy: the route ends on line 10's arrival track, the back path runs the same way on line 9's
+        # 4.7 m to its left; L's island lies between them, 0.4 m from the route, on the back path's doors' side)
+        RB = pl.Route([[0, 4.7], [1000, 4.7]])
+        island = {'p': [[100, 0.4], [160, 0.4], [160, 1.2], [100, 1.2]]}
+        self.assertIs(pl.assign(island, self.R, RB)[0], RB)
+        self.assertEqual(pl.place_platform(island, self.R, RB)['side'], -1)
+        # (beyond NEAR m of it the doors' side does not win: the nearer path's, though on its left)
+        far = pl.Route([[0, 14], [1000, 14]])
+        self.assertIs(pl.assign({'p': [[100, 1], [160, 1]]}, self.R, far)[0], self.R)
+
     def test_a_platform_reaching_behind_the_route_s_start_is_judged_by_its_part_along_it(self):
         # line 37 starts at the head of Spojovací's platform, 29 m of it behind the start
         self.assertEqual(pl.ours({'p': [[-29, -3], [1.5, -3]]}, self.R), (1.5, 1.5))

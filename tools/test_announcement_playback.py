@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from announcements import OUTPUT, ROOT  # noqa: E402
 from headless import serve, stop_server  # noqa: E402
 import gpu  # noqa: E402
+import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 FIXTURE = """<!doctype html><html lang="en"><button id="start">Start</button>
 <select id="selLine"><option>17</option></select>
@@ -83,7 +84,7 @@ class AnnouncementPlayback(unittest.TestCase):
                 {name: 'Local Czech', lang: 'cs-CZ', localService: true},
             ])""")
             self.assertEqual(option.text_content(), "Browser Czech voice (Local Czech)")
-            page.select_option("#optAnnouncementVoice", "browser")
+            menu_ui.select(page, "#optAnnouncementVoice", "browser")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("spoken.length === 1")
@@ -123,7 +124,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.goto(self.url + path)
             page.wait_for_function("window.audio")
             page.evaluate("setVoices([{name: 'Android Czech', lang: 'cs-CZ', localService: true}])")
-            page.select_option("#optAnnouncementVoice", "browser")
+            menu_ui.select(page, "#optAnnouncementVoice", "browser")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
             page.wait_for_function("spoken.length === 1")
@@ -224,8 +225,8 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("audio.setMuted(true)")
             self.assertEqual(page.evaluate("audio.announcements.output.gain.value"), 0)
             page.evaluate("audio.setMuted(false)")
-            page.select_option("#optAnnouncementVoice", "Algieba")
-            page.select_option("#optAnnouncementDistance", "0")
+            menu_ui.select(page, "#optAnnouncementVoice", "Algieba")
+            menu_ui.select(page, "#optAnnouncementDistance", "0")
             page.evaluate("""() => {
                 const a = audio.announcements;
                 a.approach(3, 10, false);
@@ -238,7 +239,7 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertEqual(page.evaluate("audio.announcements.current.i"), 3)
             self.assertEqual(requests, [])
             page.context.set_offline(False)
-            page.select_option("#optAnnouncementVoice", "Sulafat")
+            menu_ui.select(page, "#optAnnouncementVoice", "Sulafat")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 2)", self.stops)
             page.wait_for_function("audio.announcements.source")
             last = len(self.stops) - 1
@@ -261,9 +262,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page = browser.new_page(viewport={"width": 960, "height": 600})
             page.goto(self.url + "/?line=17", timeout=120000)
             page.wait_for_selector("#btnStart", state="visible", timeout=120000)
-            page.select_option("#selStop", "27")
-            page.select_option("#optAnnouncementVoice", "Sulafat")
-            page.check("#optAuto")
+            menu_ui.select(page, "#selStop", "27")
+            menu_ui.select(page, "#optAnnouncementVoice", "Sulafat")
+            menu_ui.check(page, "#optAuto")
             page.evaluate("window.runSeed = 894")
             page.click("#btnStart")
             page.wait_for_function("game.autopilot && game.audio.active", timeout=120000)

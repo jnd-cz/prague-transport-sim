@@ -68,6 +68,10 @@ DEM_MARGIN = 700.0  # terrain extends this far around the route bbox (m)
 POLE_CLEAR = 1.5    # m from the track's centre: a stop sign's pole nearer stands in the tram's way (half its 2.5 m body, #685)
 
 REFRESH = "--refresh" in sys.argv
+# the path and the opposite path from the timetable's routes over the city graph (data/city.routes.json,
+# tools/graph_routes.py; #715 step 2, the maintainer on #937: a line starts and ends where the trips it drives do);
+# --match-osm matches the line's OSM route over DI's network instead, as before
+FROM_ROUTES = "--match-osm" not in sys.argv
 FETCH = "--fetch" in sys.argv  # downloads what raw/ lacks; a cache miss is an error without it (#223)
 # decimals of the tracks' and paths' coordinates: the fitted curves (#204) to the millimetre (to the centimetre, points
 # 0.4 m apart scatter 0.7° in direction and a 19 m curve read 15.5 m over 2 m at Právnická fakulta)
@@ -670,6 +674,61 @@ def match_shape(shape, net, P):
     return path
 
 
+def line_shapes(run):
+    """The GTFS shapes of the line's path and of its opposite path: a run's (plan_run, plan_line), else the most common
+    shape of the line's trips with its headsign, and of its trips back from where those end (by stop name, as plan_run
+    pairs a terminus's arrival and departure platforms)."""
+    if run:
+        return run["shapes"], run["back"]
+    rd, active = gtfs_open()
+    trips = [t for t in rd("trips.txt") if t["route_id"] == GTFS_ROUTE and t["service_id"] in active]
+    there = [t for t in trips if t["direction_id"] == GTFS_DIRECTION and t["trip_headsign"] == GTFS_HEADSIGN]
+    if not there:
+        raise SystemExit(f"no GTFS trips of {GTFS_ROUTE} to {GTFS_HEADSIGN}")
+    shape = Counter(t["shape_id"] for t in there).most_common(1)[0][0]
+    ids = {t["trip_id"] for t in trips}
+    first, last = {}, {}
+    for r in rd("stop_times.txt"):
+        t, k = r["trip_id"], int(r["stop_sequence"])
+        if t in ids:
+            if t not in first or k < first[t][0]:
+                first[t] = (k, r["stop_id"])
+            if t not in last or k > last[t][0]:
+                last[t] = (k, r["stop_id"])
+    names = {r["stop_id"]: r["stop_name"] for r in rd("stops.txt")}
+    end = Counter(names[last[t["trip_id"]][1]] for t in there if t["shape_id"] == shape).most_common(1)[0][0]
+    back = [t for t in trips if t["direction_id"] != GTFS_DIRECTION and names[first[t["trip_id"]][1]] == end]
+    return [shape], ([Counter(t["shape_id"] for t in back).most_common(1)[0][0]] if back else [])
+
+
+def routes_of_line(net, run, pts, back_pts):
+    """The line's route and opposite route (di_network.Routed) from the timetable's routes over the city graph (#715
+    step 2): the shapes of line_shapes, a run's joined by the graph's shortest way at the terminus. `pts`, `back_pts`:
+    the OSM route's points (where the line's bridges and underpasses lie along it)."""
+    import di_network
+    import graph_routes
+    read = lambda name: json.load(open(os.path.join(ROOT, "data", name), encoding="utf-8"))  # noqa: E731
+    g, rs, sp = read("city.graph.json"), read("city.routes.json"), read("city.speeds.json")
+    if rs["graph"] != g["build"] or sp["graph"] != g["build"]:
+        raise SystemExit("data/city.routes.json or city.speeds.json is of another graph: tools/rebuild.py's city phase first")
+    to_graph = graph_routes.edge_map(net, g)  # (a KeyError: the graph is of another network)
+    by = {r["shape"]: r for r in rs["routes"]}
+    out = []
+    for ids, p in zip(line_shapes(run), (pts, back_pts)):
+        if not ids:
+            out.append(None)
+            continue
+        for sid in ids:
+            if by[sid]["status"] != "covered":
+                raise SystemExit(f"the route of shape {sid}: {by[sid]['status']}")
+        edges = graph_routes.joined([by[sid]["edges"] for sid in ids], g, sp["dir"])
+        if edges is None:
+            raise SystemExit(f"no way over the graph from shape {ids[0]}'s end to the next one's start")
+        out.append(di_network.Routed(net, graph_routes.on_network(edges, net, g, to_graph), p))
+        print(f"route from the timetable's {', '.join(ids)}: {json.dumps(out[-1].report)}")
+    return out
+
+
 def load_network(P):
     """Every tram track in Prague (Overpass, cached), as a node graph in local metres."""
     q = ('[out:json][timeout:180][bbox:49.94,14.22,50.18,14.71];way[railway~"^(tram|light_rail)$"];'
@@ -779,8 +838,11 @@ def main():
     def seq(ids):
         return [n for i, n in enumerate(ids) if i == 0 or allpos[n] != allpos[ids[i - 1]]]
     path_ids, bids = seq(path_ids), seq(bids) if bids else bids
-    route_m = di_network.Match(net, [allpos[n] for n in path_ids])
-    back_m = di_network.Match(net, [allpos[n] for n in bids]) if bids else None
+    if FROM_ROUTES:
+        route_m, back_m = routes_of_line(net, run, [allpos[n] for n in path_ids], [allpos[n] for n in bids])
+    else:
+        route_m = di_network.Match(net, [allpos[n] for n in path_ids])
+        back_m = di_network.Match(net, [allpos[n] for n in bids]) if bids else None
     print(f"route matched: {json.dumps(route_m.report)}" + (f", opposite: {json.dumps(back_m.report)}" if back_m else ""))
     for m in [route_m] + ([back_m] if back_m else []):
         for xy, length in m.off:   # (where DI has no track the route runs on OSM: listed for review)
@@ -863,6 +925,27 @@ def main():
     print(f"sharp turns (over 60 degrees): path {sharp(pts)}, pathBack {sharp(back_pts)}")
     track_source = {"path": geo.sources(route_m, route_ends),
                     "pathBack": geo.sources(back_m, back_ends) if back_m else []}
+    # (the route over the city graph, each piece with its s along the drawn path: the lists at s read from the edges,
+    # tools/edge_lists.py; #715 step 2)
+    graph_route = None
+    if FROM_ROUTES:
+        import graph_routes
+        g_city = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
+        to_g = graph_routes.edge_map(net, g_city)
+        graph_route = {"graph": g_city["build"],
+                       "path": graph_routes.to_graph_pieces(route_m.pieces, route_ends, net, g_city, to_g),
+                       "pathBack": graph_routes.to_graph_pieces(back_m.pieces, back_ends, net, g_city, to_g) if back_m else []}
+        # (the bridges and tunnels read along the route from the city graph's structures, which end at OSM's nodes:
+        # the same as the OSM route's own within 0.1 m on four lines; on line 17 up to 1.0 m nearer the nodes, where the
+        # route's node positions scaled to the fitted path drifted 0.06 m a km, tools/bench/edge_lists.py)
+        city_st = os.path.join(ROOT, "data", "city.structures.json")
+        if os.path.exists(city_st):
+            import edge_lists
+            st = json.load(open(city_st, encoding="utf-8"))
+            if st["graph"] == g_city["build"]:
+                bridges = edge_lists.intervals(graph_route["path"], st["bridges"], 8)
+                tunnels = edge_lists.intervals(graph_route["path"], st["tunnels"], 3)
+                print(f"route bridges from the city graph: {bridges}  tunnels: {tunnels}")
     print(f"opposite route: {len(path_back)} nodes")
 
     # ---------------- crossings and signals
@@ -1256,6 +1339,7 @@ def main():
         "tracks": track_lines,
         "pathBack": path_back,
         "trackSource": track_source,
+        **({"route": graph_route} if graph_route else {}),
         "trackCurve": {"tol": track_curve.TOL, "fill": track_curve.FILL_TOL},
         "buildings": buildings,
         "roads": roads,

@@ -137,9 +137,33 @@
   #helpBody li { margin: 4px 0; }
   #helpBody p { margin: 6px 0; }
   #helpBody a { color: #9fd0ff; }
-  #pkgPanel { z-index: 30; }
-  #pkgPanel .card { max-width: 860px; padding-top: 0; }
-  #pkgHead { position: sticky; top: 0; display: flex; justify-content: flex-end; padding: 12px 0 6px; background: #1d2420; }
+  /* the menu in tabs (#896): the head and the foot stay, the tab's panel scrolls */
+  #menuCard { display: flex; flex-direction: column; max-width: 860px; height: min(760px, 100%); padding: 16px 20px 14px; overflow: hidden; }
+  #menuHead { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+  #langPick { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  #menuTabs { display: flex; gap: 2px; overflow-x: auto; margin: 10px -4px 0; padding: 0 4px; border-bottom: 1px solid #3b4741; flex: 0 0 auto; scrollbar-width: thin; }
+  #menuTabs button { border: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--dim); padding: 8px 12px; white-space: nowrap; cursor: pointer; }
+  #menuTabs button[aria-selected=true] { background: #2c3631; color: var(--ink); box-shadow: inset 0 -2px 0 #d43; }
+  #menuTabs button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  #menuPanels { flex: 1 1 auto; overflow: auto; padding: 14px 2px 6px; min-height: 0; }
+  #menuPanels h3 { font-size: 15px; margin: 16px 0 6px; color: #fff; }
+  #menuPanels .dim { color: #aab4a6; font-size: 13px; }
+  #menuPanels a { color: #9fd0ff; }
+  #menuPanels .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 16px; margin: 4px 0 12px; }
+  #menuPanels .grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+  #menuPanels .grid label[hidden] { display: none; }
+  #menuPanels .checks.col { flex-direction: column; gap: 8px; }
+  #menuPanels .btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  #menuFoot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-top: 1px solid #3b4741; padding-top: 12px; flex: 0 0 auto; }
+  #menuFoot button:not(.primary) { padding: 10px 18px; cursor: pointer; }
+  #btnBack, #menu.midshift #btnStart { display: none; }
+  #menu.midshift #btnBack { display: inline-block; }
+  #menu [data-shift]:disabled, #menu label:has(> [data-shift]:disabled) { opacity: 0.5; }
+  #padView svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto 8px; }
+  #menuPanels .keys kbd { justify-self: start; align-self: start; }
+  #menuPanels select { max-width: 100%; }
+  @media (max-width: 520px) { #menuCard { padding: 12px 12px 10px; } #menuCard h1 { font-size: 20px; } #menuPanels .grid { grid-template-columns: 1fr; }
+    #menuPanels .row label { flex: 1 1 100% !important; min-width: 0 !important; } .keys { grid-template-columns: auto 1fr; } }
   #pkgBody { font-size: 14px; line-height: 1.45; color: #dfe5da; overflow-wrap: anywhere; }
   #pkgBody h2 { font-size: 21px; margin: 12px 0 6px; }
   #pkgBody h3 { font-size: 16px; margin: 18px 0 6px; color: #fff; }
@@ -202,6 +226,7 @@
 <div id="action"></div>
 <div id="pausePanel">
   <button class="primary" id="btnResume" data-i18n="pause.resume"></button>
+  <button id="btnSettings" data-i18n="pause.settings"></button>
   <button id="btnToMenu" data-i18n="pause.menu"></button>
 </div>
 <div id="mirror" class="hidden"></div>
@@ -211,80 +236,128 @@
 <div id="dash" class="hidden"></div>
 
 <div id="menu" class="overlay hidden">
-  <div class="card">
-    <h1><span id="menuLine">22</span><span class="t" data-i18n="menu.title"></span></h1>
-    <div class="sub" id="routeName"></div>
-    <div class="row">
-      <label style="flex:0 0 auto;min-width:150px"><span data-i18n="menu.line"></span><select id="selLine"></select></label>
-      <label><span data-i18n="menu.startStop"></span><select id="selStop"></select></label>
-      <label><span data-i18n="menu.trip"></span><select id="selTrip"></select></label>
+  <!-- the menu in tabs (#896, src/menu.js): Drive starts a shift; the others are the settings. A control keeps its id
+       (the tests and tools/headless.py reach it by it); data-keep: kept on this device; data-shift: the shift's own
+       choice, disabled while the menu is opened from a paused shift -->
+  <div class="card" id="menuCard">
+    <div id="menuHead">
+      <h1><span id="menuLine">22</span><span class="t" data-i18n="menu.title"></span></h1>
+      <label id="langPick"><span data-i18n="menu.language"></span> <select id="optLang"><option value="cs">Čeština</option><option value="en">English</option></select></label>
     </div>
-    <div class="checks">
-      <label><input type="checkbox" id="optAssist" checked> <span data-i18n="menu.assist"></span></label>
-      <label><input type="checkbox" id="optAuto"> <span data-i18n="menu.autopilot"></span></label>
-      <label><input type="checkbox" id="optDeadman"> <span data-i18n="menu.deadman"></span></label>
-      <label><input type="checkbox" id="optAutoSwitch"> <span data-i18n="menu.autoSwitch"></span></label>
-      <label><input type="checkbox" id="optPerf"> <span data-i18n="menu.perf"></span></label>
-      <label><input type="checkbox" id="optAA"> <span data-i18n="menu.aa"></span></label>
-      <label><span data-i18n="menu.weather"></span> <select id="optWeather"><option value="dry" selected data-i18n="weather.dry"></option><option value="rain" data-i18n="weather.rain"></option><option value="leaves" data-i18n="weather.leaves"></option><option value="snow" data-i18n="weather.snow"></option></select></label>
-      <label><span data-i18n="menu.model"></span> <select id="optModel"></select></label>
-      <label id="fleetRow"><span data-i18n="menu.fleet"></span> <select id="optFleet"></select></label>
-      <label id="liveryRow"><span data-i18n="menu.livery"></span> <select id="optLivery"></select></label>
-      <label id="soundsRow"><span data-i18n="menu.sounds"></span> <select id="optSounds"></select></label>
-      <label hidden><span></span> <select id="optAnnouncementVoice"></select></label>
-      <label hidden><span></span> <select id="optAnnouncementDistance"></select></label>
-      <label hidden><span></span> <input id="optAnnouncementVolume" type="range" min="0" max="100" step="5" value="100"> <output for="optAnnouncementVolume"></output></label>
-      <label><span data-i18n="menu.consist"></span> <select id="optCars"><option value="auto" selected data-i18n="consist.auto"></option><option value="1" data-i18n="consist.1"></option><option value="2" data-i18n="consist.2"></option></select></label>
-      <label><span data-i18n="menu.controls"></span> <select id="optControls"><option value="arcade" selected data-i18n="ctl.arcade"></option><option value="advanced" data-i18n="ctl.advanced"></option></select></label>
-      <label><span data-i18n="menu.temp"></span> <select id="optTemp"><option value="live" selected data-i18n="temp.live"></option><option value="winter" data-i18n="temp.winter"></option><option value="autumn" data-i18n="temp.autumn"></option><option value="summer" data-i18n="temp.summer"></option></select></label>
-      <label><span data-i18n="menu.obstacles"></span> <select id="optObst"><option value="off" data-i18n="obst.off"></option><option value="normal" selected data-i18n="obst.normal"></option><option value="many" data-i18n="obst.many"></option></select></label>
-      <label><span data-i18n="menu.scale"></span> <select id="optScale"><option value="auto" selected data-i18n="scale.auto"></option><option value="1">100 %</option><option value="0.75">75 %</option><option value="0.5">50 %</option></select></label>
+    <div id="menuTabs" role="tablist">
+      <button role="tab" id="tabDrive" data-tab="drive" data-i18n="tab.drive"></button>
+      <button role="tab" id="tabGameplay" data-tab="gameplay" data-i18n="tab.gameplay"></button>
+      <button role="tab" id="tabGraphics" data-tab="graphics" data-i18n="tab.graphics"></button>
+      <button role="tab" id="tabAudio" data-tab="audio" data-i18n="tab.audio"></button>
+      <button role="tab" id="btnVehicles" data-tab="vehicles" data-i18n="tab.vehicles"></button>
+      <button role="tab" id="tabControls" data-tab="controls" data-i18n="tab.controls"></button>
+      <button role="tab" id="tabData" data-tab="data" data-i18n="tab.data"></button>
+      <button role="tab" id="tabAbout" data-tab="about" data-i18n="tab.about"></button>
     </div>
-    <div class="keys">
-      <kbd>W / ↑</kbd><span data-i18n="k.drive"></span>
-      <kbd>S / ↓</kbd><span data-i18n="k.brake"></span>
-      <kbd data-i18n="kbd.space">Space</kbd><span data-i18n="k.emerg"></span>
-      <kbd>N</kbd><span data-i18n="k.neutral"></span>
-      <kbd>1–5</kbd><span data-i18n="k.digits"></span>
-      <kbd>R</kbd><span data-i18n="k.park"></span>
-      <kbd>A</kbd><span data-i18n="k.sand"></span>
-      <kbd>Q / E</kbd><span data-i18n="k.look"></span>
-      <kbd>Z</kbd><span data-i18n="k.mirror"></span>
-      <kbd>Tab</kbd><span data-i18n="k.panel"></span>
-      <kbd>H / K / F</kbd><span data-i18n="k.heat"></span>
-      <kbd>C</kbd><span data-i18n="k.cutout"></span>
-      <kbd>Y</kbd><span data-i18n="k.switchBtn"></span>
-      <kbd>D</kbd><span data-i18n="k.doors"></span>
-      <kbd>B</kbd><span data-i18n="k.bell"></span>
-      <kbd>X</kbd><span data-i18n="k.crowbar"></span>
-      <kbd>V</kbd><span data-i18n="k.view"></span>
-      <kbd>O</kbd><span data-i18n="k.autopilot"></span>
-      <kbd>M</kbd><span data-i18n="k.mute"></span>
-      <kbd>P / Esc</kbd><span data-i18n="k.pause"></span>
+    <div id="menuPanels">
+      <section role="tabpanel" data-panel="drive">
+        <div class="sub" id="routeName"></div>
+        <div class="row">
+          <label style="flex:0 0 auto;min-width:150px"><span data-i18n="menu.line"></span><select id="selLine" data-shift></select></label>
+          <label><span data-i18n="menu.startStop"></span><select id="selStop" data-shift></select></label>
+          <label><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
+        </div>
+        <p class="dim" data-i18n="menu.driveHint"></p>
+      </section>
+      <section role="tabpanel" data-panel="gameplay" hidden>
+        <div class="checks col">
+          <label><input type="checkbox" id="optAssist" checked data-keep data-shift> <span data-i18n="menu.assist"></span></label>
+          <label><input type="checkbox" id="optAuto" data-keep data-shift> <span data-i18n="menu.autopilot"></span></label>
+          <label><input type="checkbox" id="optDeadman" data-keep data-shift> <span data-i18n="menu.deadman"></span></label>
+          <label><input type="checkbox" id="optAutoSwitch" data-keep data-shift> <span data-i18n="menu.autoSwitch"></span></label>
+        </div>
+        <div class="grid">
+          <label><span data-i18n="menu.obstacles"></span> <select id="optObst" data-keep data-shift><option value="off" data-i18n="obst.off"></option><option value="normal" selected data-i18n="obst.normal"></option><option value="many" data-i18n="obst.many"></option></select></label>
+          <label><span data-i18n="menu.weather"></span> <select id="optWeather" data-keep data-shift><option value="dry" selected data-i18n="weather.dry"></option><option value="rain" data-i18n="weather.rain"></option><option value="leaves" data-i18n="weather.leaves"></option><option value="snow" data-i18n="weather.snow"></option></select></label>
+          <label><span data-i18n="menu.temp"></span> <select id="optTemp" data-keep data-shift><option value="live" selected data-i18n="temp.live"></option><option value="winter" data-i18n="temp.winter"></option><option value="autumn" data-i18n="temp.autumn"></option><option value="summer" data-i18n="temp.summer"></option></select></label>
+        </div>
+      </section>
+      <section role="tabpanel" data-panel="graphics" hidden>
+        <div class="grid">
+          <label><span data-i18n="menu.scale"></span> <select id="optScale"><option value="auto" selected data-i18n="scale.auto"></option><option value="1">100 %</option><option value="0.75">75 %</option><option value="0.5">50 %</option></select></label>
+        </div>
+        <div class="checks col">
+          <label><input type="checkbox" id="optAA" data-shift> <span data-i18n="menu.aa"></span></label>
+          <label><input type="checkbox" id="optPerf" data-keep> <span data-i18n="menu.perf"></span></label>
+        </div>
+        <div class="btns">
+          <button id="btnPerfTest" data-i18n="menu.perfTest" data-shift></button>
+          <button id="btnPerfRef" data-i18n="menu.perfRef" data-shift></button>
+        </div>
+      </section>
+      <section role="tabpanel" data-panel="audio" hidden>
+        <div class="grid">
+          <label><span data-i18n="menu.volume"></span> <input id="optVolume" type="range" min="0" max="100" step="5" value="100"> <output for="optVolume"></output></label>
+          <label hidden><span></span> <select id="optAnnouncementVoice"></select></label>
+          <label hidden><span></span> <select id="optAnnouncementDistance"></select></label>
+          <label hidden><span></span> <input id="optAnnouncementVolume" type="range" min="0" max="100" step="5" value="100"> <output for="optAnnouncementVolume"></output></label>
+        </div>
+        <div class="checks col">
+          <label><input type="checkbox" id="optMute"> <span data-i18n="menu.mute"></span></label>
+        </div>
+      </section>
+      <section role="tabpanel" data-panel="vehicles" hidden>
+        <div class="grid">
+          <label><span data-i18n="menu.model"></span> <select id="optModel" data-keep data-shift></select></label>
+          <label id="fleetRow"><span data-i18n="menu.fleet"></span> <select id="optFleet" data-shift></select></label>
+          <label id="liveryRow"><span data-i18n="menu.livery"></span> <select id="optLivery" data-shift></select></label>
+          <label id="soundsRow"><span data-i18n="menu.sounds"></span> <select id="optSounds" data-shift></select></label>
+          <label><span data-i18n="menu.consist"></span> <select id="optCars" data-keep data-shift><option value="auto" selected data-i18n="consist.auto"></option><option value="1" data-i18n="consist.1"></option><option value="2" data-i18n="consist.2"></option></select></label>
+        </div>
+        <div id="pkgBody"></div>
+      </section>
+      <section role="tabpanel" data-panel="controls" hidden>
+        <div class="grid">
+          <label><span data-i18n="menu.controls"></span> <select id="optControls" data-keep data-shift><option value="arcade" selected data-i18n="ctl.arcade"></option><option value="advanced" data-i18n="ctl.advanced"></option></select></label>
+        </div>
+        <h3 data-i18n="ctl.keyboard"></h3>
+        <div class="keys" id="keyList"></div>
+        <h3 data-i18n="ctl.gamepad"></h3>
+        <div id="padView"></div>
+        <h3 data-i18n="ctl.touch"></h3>
+        <p class="dim" data-i18n="ctl.touchText"></p>
+        <div id="touchView"></div>
+        <h3 data-i18n="ctl.switches"></h3>
+        <div class="dim" data-i18n="menu.howto"></div>
+      </section>
+      <section role="tabpanel" data-panel="data" hidden>
+        <div class="checks col">
+          <label><input type="checkbox" id="optKeep" checked> <span data-i18n="data.keep"></span></label>
+        </div>
+        <div class="grid">
+          <label><span data-i18n="data.perfSend"></span> <select id="optPerfSend"><option value="ask" data-i18n="data.ask"></option><option value="always" data-i18n="data.always"></option><option value="never" data-i18n="data.never"></option></select></label>
+        </div>
+        <p class="dim" data-i18n="data.perfAbout"></p>
+        <div class="btns"><button id="btnReset" data-i18n="data.reset" data-shift></button></div>
+        <p class="dim" data-i18n="data.resetAbout"></p>
+        <div id="clearRow" hidden>
+          <div class="btns"><button id="btnClearPkgs" data-shift></button></div>
+          <p class="dim" data-i18n="data.clearAbout"></p>
+        </div>
+      </section>
+      <section role="tabpanel" data-panel="about" hidden>
+        <div class="attrib" id="attrib"></div>
+        <div class="attrib"><a href="CHANGELOG.md" id="btnNews" data-i18n="menu.news"></a></div>
+        <div class="attrib" id="reviewsRow" hidden><a href="reviews.html" data-i18n="menu.reviews"></a></div>
+        <div class="attrib"><a href="https://github.com/jnd-cz/prague-transport-sim" target="_blank" rel="noopener" data-i18n="about.source"></a></div>
+      </section>
     </div>
-    <div style="font-size:13px;color:#cfd6c9;margin-bottom:14px" data-i18n="menu.howto"></div>
-    <fieldset class="settings">
-      <legend data-i18n="menu.settings"></legend>
-      <label><span data-i18n="menu.language"></span> <select id="optLang"><option value="cs">Čeština</option><option value="en">English</option></select></label>
-    </fieldset>
-    <button class="primary" id="btnStart" data-i18n="menu.start"></button>
-    <button id="btnHelp" data-i18n="menu.help" style="margin-left:8px;padding:10px 18px;cursor:pointer"></button>
-    <button id="btnVehicles" data-i18n="menu.vehicles" style="margin-left:8px;padding:10px 18px;cursor:pointer"></button>
-    <button id="btnPerfTest" data-i18n="menu.perfTest" style="margin-left:8px;padding:10px 18px;cursor:pointer"></button>
-    <button id="btnPerfRef" data-i18n="menu.perfRef" style="margin-left:8px;padding:10px 18px;cursor:pointer"></button>
-    <div class="attrib"><a href="reviews.html" data-i18n="menu.reviews" style="color:#cfd6c9"></a></div>
-    <div class="attrib" id="attrib"></div>
+    <div id="menuFoot">
+      <button class="primary" id="btnStart" data-i18n="menu.start"></button>
+      <button class="primary" id="btnBack" data-i18n="menu.back"></button>
+      <button id="btnHelp" data-i18n="menu.help"></button>
+    </div>
   </div>
 </div>
 
 <div id="helpPanel" class="overlay hidden"><div class="card">
   <div id="helpHead"><button id="btnHelpClose" data-i18n="help.close" style="cursor:pointer"></button></div>
   <div id="helpBody"></div>
-</div></div>
-
-<div id="pkgPanel" class="overlay hidden"><div class="card">
-  <div id="pkgHead"><button id="btnPkgClose" data-i18n="help.close" style="cursor:pointer"></button></div>
-  <div id="pkgBody"></div>
 </div></div>
 
 <div id="results" class="overlay hidden"><div class="card" id="resultsCard"></div></div>
