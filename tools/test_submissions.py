@@ -32,13 +32,15 @@ import submission_check  # noqa: E402
 import submissions  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+WHEN = (2026, 1, 1, 0, 0, 0)  # a pack's entries' time: a name alone takes the clock's, to 2 s (#953)
 
 
 def pack(names=("package.json", "model.glb", "textures/a.webp")):
+    """A pack of these names: the same bytes at any time, as a test saves one pack and checks another (#953)"""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         for n in names:
-            z.writestr(n, b"x")
+            z.writestr(zipfile.ZipInfo(n, date_time=WHEN), b"x")
     return buf.getvalue()
 
 
@@ -106,6 +108,15 @@ class Rules(unittest.TestCase):
         # (one of them: the archive, or its address)
         self.assertEqual(submissions.meta_problem(meta(), False), "pack or url")
         self.assertEqual(submissions.meta_problem(meta(url="https://example.org/t.zip"), True), "pack or url")
+
+    def test_a_pack_is_the_same_at_any_time(self):
+        """(#953) a test saves one pack and checks another: 2 s apart (the zip's step) they are still one"""
+        now = time.time()
+        with mock.patch("time.time", return_value=now):
+            a = pack()
+        with mock.patch("time.time", return_value=now + 2):
+            b = pack()
+        self.assertEqual(a, b)
 
     def test_zip(self):
         self.assertIsNone(submissions.zip_problem(pack()))
