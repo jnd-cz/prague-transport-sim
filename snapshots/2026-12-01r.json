@@ -1,6 +1,6 @@
 {
  "id": "2026-12-01r",
- "created": "2026-12-01 10:45",
+ "created": "2026-12-01 11:04",
  "note": "2026-11-30 + the other tram types' references in raw/reference/, private reference only (#959): ČKD's KT8D5 UA22P manual set, the 1977 T-3 book, DPP's T6A5 textbook and tests, theses, papers, Cegelec's TV Progress material, ČKD type drawings, saved pages",
  "groups": [
   {
@@ -25648,7 +25648,7 @@
     {
      "path": "raw/reference/SOURCES.md",
      "size": 82570,
-     "sha256": "fc42d8936c0ce0589223804ae3f6e306b59f077824c9642549ff3e9b7a969434",
+     "sha256": "7a4461ed487d07a8b2dbaf434bcb8af77d42980c9d0debdb7370c2c803f4652a",
      "modified": "2026-12-01"
     },
     {
