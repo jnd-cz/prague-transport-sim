@@ -694,13 +694,15 @@ def city_supports(root, roads):
                                  files['structures']['bridges'])
 
 
-def check(city, line):
+def check(city, line, inside=None):
     """A line's records against the city's (both as `records` gives them): {'same': n, 'moved': [(id, m)], 'kind': [ids],
-    'missing': {(kind, source): n}, 'turned': n, 'rule': n}. Same: the id, the kind and the place within 5 cm. What
-    stands by a rule along the line's route (`rule`: the catenary's supports) is the line's own: the city's stand by
-    the same rule along its edges, at other places."""
+    'missing': {(kind, source): n}, 'inside': n, 'turned': n, 'rule': n}. Same: the id, the kind and the place within
+    5 cm. What stands by a rule along the line's route (`rule`: the catenary's supports) is the line's own: the city's
+    stand by the same rule along its edges, at other places. `inside`: of the missing, those inside(x, y) the city's
+    corridor, where the city should have them (a line's boxes reach hundreds of metres from a track where its route
+    runs diagonally: what it has out there is not the city's)."""
     by = {o['id']: o for o in city}
-    out = {'same': 0, 'moved': [], 'kind': [], 'missing': {}, 'turned': 0, 'rule': 0}
+    out = {'same': 0, 'moved': [], 'kind': [], 'missing': {}, 'inside': 0, 'turned': 0, 'rule': 0}
     for o in line:
         c = by.get(o['id'])
         if o['source'].startswith('rule:'):
@@ -708,6 +710,7 @@ def check(city, line):
         elif c is None:
             k = (o['kind'], o['source'])
             out['missing'][k] = out['missing'].get(k, 0) + 1
+            out['inside'] += bool(inside and inside(o['x'], o['y']))
         elif c['kind'] != o['kind']:
             out['kind'].append(o['id'])
         elif math.hypot(c['x'] - o['x'], c['y'] - o['y']) > 0.05:
@@ -729,14 +732,19 @@ def city_main(a):
             doc = json.load(fh)
         city = records(doc['groups'])
         print(f"data/{CITY_OUT} (graph {doc['graph']}, the survey's points of {doc['points']}): {len(city)} records")
-        print('| line | records | the same | moved over 5 cm | another kind | turned over 1° | by a rule along its route | not in the city\'s |\n|---|---|---|---|---|---|---|---|')
+        with open(os.path.join(a.root, 'data', 'city.graph.json'), encoding='utf-8') as fh:
+            g = json.load(fh)
+        import track_graph
+        inside = near_paths([track_graph.edge_points(g, i) for i in range(len(g['edges']['a']))])
+        print(f'| line | records | the same | moved over 5 cm | another kind | turned over 1° | by a rule along its route | not in the city\'s '
+              f'| of them within {CORRIDOR:.0f} m of a track |\n|---|---|---|---|---|---|---|---|---|')
         for q in sorted(glob.glob(os.path.join(a.root, 'data', 'line*.features.json')), key=lambda q: (len(q), q)):
             ln = re.fullmatch(r'line(\d+)\.features\.json', os.path.basename(q)).group(1)
             with open(q, encoding='utf-8') as fh:
                 recs = records(json.load(fh)['groups'])
-            r = check(city, recs)
+            r = check(city, recs, inside)
             miss = ', '.join(f'{n} {k} ({s})' for (k, s), n in sorted(r['missing'].items(), key=lambda kv: -kv[1])) or 'none'
-            print(f"| {ln} | {len(recs)} | {r['same']} | {len(r['moved'])} | {len(r['kind'])} | {r['turned']} | {r['rule']} | {miss} |")
+            print(f"| {ln} | {len(recs)} | {r['same']} | {len(r['moved'])} | {len(r['kind'])} | {r['turned']} | {r['rule']} | {miss} | {r['inside']} |")
         return
     import osm_local
     if not osm_local.available():

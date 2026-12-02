@@ -197,6 +197,12 @@ class City(unittest.TestCase):
         self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"], r["rule"]), (2, [("b", 0.2)], ["c"], 1, 1))
         self.assertEqual(r["missing"], {("bench", "dtmpoints"): 1} if False else {("bench", "osm"): 1})
 
+    def test_the_missing_inside_the_citys_corridor_are_counted(self):
+        line = [self.rec("e", 10.0), self.rec("f", 300.0)]   # (the second from a line's box far from any track)
+        r = F.check([], line, lambda x, y: x < 60)
+        self.assertEqual((sum(r["missing"].values()), r["inside"]), (2, 1))
+        self.assertEqual(F.check([], line)["inside"], 0)
+
     def test_a_support_of_the_city_keeps_its_edge(self):
         rec = {"id": "catenary_pole:rule:1,2", "kind": "catenary_pole", "x": 1.0, "y": 2.0, "mount": "ground", "source": "rule:placement",
                "edge": 7, "span": 40.0, "side": -1, "lat": 8.05, "also": [[9, 3.5, 1, 4.2]]}
