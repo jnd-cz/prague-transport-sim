@@ -61,6 +61,10 @@ ADS_LAYER = 'DTMP_CUR_TMISZNAK_ADS_B'  # the archive's second point layer (tools
 # one shaft is often recorded twice, under two networks' codes: one cover per MERGE m (each way) of a kind
 MERGED = {'manhole', 'gutter_inlet', 'hydrant_cap', 'hydrant', 'valve_cap'}
 MERGE = 0.3
+# the archive's two layers hold many objects twice (of the second layer's lights on poles round the city's tracks 13,966
+# of 39,420 lie within 0.1 m of a first-layer one, 23,101 within 1 m; of its manholes 25,342 of 44,176 within 0.5 m and
+# 506 more within 1 m, #973): a second-layer point this near a first-layer one of its kind is that object
+TWIN, TWIN_COVER = 1.0, 0.5  # m: a standing object (a light is recorded at its lamp or at its pole); a cover
 STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
@@ -274,6 +278,26 @@ def survey_points(raw, to_xy):
         out.append({'id': f"dtmp:{'ads:' if f.get('layer') == ADS_LAYER else ''}{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
                     'mount': 'wall' if kind in WALL else 'ground', 'source': 'dtmpoints'})
     return out
+
+
+def twins(recs):
+    """(kept, dropped count): the records without those of the archive's second layer (`dtmp:ads:`) that have a
+    first-layer record of their kind within TWIN m (TWIN_COVER for a cover)."""
+    first = {}
+    for o in recs:
+        if o['id'].startswith('dtmp:') and not o['id'].startswith('dtmp:ads:'):
+            first.setdefault((o['kind'], math.floor(o['x']), math.floor(o['y'])), []).append(o)
+    kept, dropped = [], 0
+    for o in recs:
+        if o['id'].startswith('dtmp:ads:'):
+            r = TWIN_COVER if o['kind'] in MERGED else TWIN
+            i, j = math.floor(o['x']), math.floor(o['y'])
+            if any(math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= r
+                   for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in first.get((o['kind'], i + di, j + dj), ())):
+                dropped += 1
+                continue
+        kept.append(o)
+    return kept, dropped
 
 
 def merge(recs, kinds=MERGED, r=MERGE):
@@ -589,7 +613,8 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
     each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings), the
     catenary's supports by the game's rule (tools/catenary.py records)."""
-    pts, dropped = merge(survey_points(raw, to_xy))
+    pts, twin = twins(survey_points(raw, to_xy))
+    pts, dropped = merge(pts)
     along_streets(pts, line['roads'])
     paths = line.get('paths') or [line['path'], line.get('pathBack') or []]  # (the city's: every edge of the graph)
     shel = shelters((dtm or {}).get('shelters', ()), paths)
@@ -604,7 +629,9 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
     counts = [sum(o['source'] == s for o in recs) for s in sources.LAYERS['furniture']]
-    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed}, counts, states
+    # (`twins` only where the answer holds both layers: a line's file stays as it was)
+    return ({'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed} | ({'twins': twin} if twin else {}),
+            counts, states)
 
 
 def geojson(recs, line):
@@ -774,7 +801,7 @@ def city_main(a):
     for g in out['groups']:
         kinds[g['kind']] = kinds.get(g['kind'], 0) + len(g['id'])
     print(f"the city (graph {build}; the survey's points of {what}): " + ', '.join(f'{v} {k}' for k, v in sorted(kinds.items(), key=lambda kv: -kv[1]))
-          + f"; {out['merged']} merged; {out['holesPassed']} shelter-sized holes with no stop by them -> data/{CITY_OUT} "
+          + f"; {out['merged']} merged, {out.get('twins', 0)} in both of the archive's layers; {out['holesPassed']} shelter-sized holes with no stop by them -> data/{CITY_OUT} "
           f"({os.path.getsize(out_path) / 1e6:.1f} MB)")
 
 

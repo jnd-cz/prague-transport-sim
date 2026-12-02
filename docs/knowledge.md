@@ -2043,6 +2043,19 @@ Review these when realism matters; most move into the build in M2.
   23): the branches, loops and depot tracks a route passes carry theirs too. Line 9's route runs both tracks, so its
   own rule hangs a set of spans over each (1,662 supports to the city's 1,379). A line's support has a city's one 4
   to 9 m away at the median: the spans start elsewhere, so the two sets are not the same places.
+- **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
+  for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
+  alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`
+  has 7,593, of them 7,519 within 25 m of a track and 3,963 within 8 m: by where they stand, the overhead line's (the
+  layer does not say what a pole carries). With both layers 5,109 poles stand within 8 m of a track's centre, 15 per
+  km, and 10,900 poles and lights on poles, 31 per km: the rule's own density (10,628 poles, 31 per km), though only
+  597 of the rule's poles have a surveyed pole within 2 m (3,634 within 8 m). The overhead line's wall brackets
+  (606031, first layer only): 3,069, of them 2,584 within 15 m of a track, against the rule's 1,886 rosettes (491
+  with a bracket within 5 m). The layers repeat each other: of the second's lights on poles 23,101 of 39,420 have a
+  first-layer one within 1 m (13,966 within 0.1 m: a light is recorded at its lamp or at its pole), of its manholes
+  25,342 of 44,176 within 0.5 m, of its poles 1,202. `features.py` `twins` keeps such an object once (90,946 dropped);
+  the city's file holds 317,615 records with both layers (249,094 with the first). The current DTM's own supports
+  (DPP's poles by number, the section insulators) are no longer open data (#277).
 - **Tram streets**: a road within 2.6 m of a track over 60 % of its length is widened 3.2 m per track.
 - **Cars' curve speeds** (`src/traffic.js` Path.curveSpeeds): 2.5 m/s² sideways on the circle through each lane point
   and its neighbours, 1 m apart. A few millimetres of noise reads as a curve there. The lanes' points rounded to the cm

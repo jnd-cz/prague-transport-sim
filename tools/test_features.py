@@ -197,6 +197,15 @@ class City(unittest.TestCase):
         self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"], r["rule"]), (2, [("b", 0.2)], ["c"], 1, 1))
         self.assertEqual(r["missing"], {("bench", "dtmpoints"): 1} if False else {("bench", "osm"): 1})
 
+    def test_an_object_in_both_of_the_archives_layers_is_kept_once(self):
+        recs = [self.rec("dtmp:1", 0.0, 0.0, "light_on_pole"), self.rec("dtmp:ads:1", 0.8, 0.0, "light_on_pole"),   # (its lamp and its pole)
+                self.rec("dtmp:ads:2", 3.0, 0.0, "light_on_pole"), self.rec("dtmp:ads:3", 0.3, 0.0, "pole"),        # (another light; another kind)
+                self.rec("dtmp:4", 10.0, 0.0, "manhole"), self.rec("dtmp:ads:4", 10.4, 0.0, "manhole"), self.rec("dtmp:ads:5", 10.8, 0.0, "manhole"),
+                self.rec("dtmp:6", 20.0, 0.0), self.rec("dtmp:7", 20.2, 0.0)]                                        # (two of the first layer stay)
+        kept, dropped = F.twins(recs)
+        self.assertEqual(dropped, 2)
+        self.assertEqual([o["id"] for o in kept], ["dtmp:1", "dtmp:ads:2", "dtmp:ads:3", "dtmp:4", "dtmp:ads:5", "dtmp:6", "dtmp:7"])
+
     def test_the_missing_inside_the_citys_corridor_are_counted(self):
         line = [self.rec("e", 10.0), self.rec("f", 300.0)]   # (the second from a line's box far from any track)
         r = F.check([], line, lambda x, y: x < 60)
