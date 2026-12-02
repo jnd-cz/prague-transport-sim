@@ -6,6 +6,9 @@ vertical curves, with IPR's lidar as the weighted target (#512).
     python -P -E tools/street_profile.py --pilot 3945,1270 [--line 37] [--radius 160] [--out DIR]   # Palmovka
     python -P -E tools/street_profile.py --sidewalks [--lines ...] [--out DIR]   # the survey's sidewalks against IPR
     python -P -E tools/street_profile.py --wide 300 [--lines 9,17,22,23,37] [--out DIR]   # every line, in squares
+    python -P -E tools/street_profile.py --build 37                # data/line37.streets.bin and .json (the build step)
+    python -P -E tools/street_profile.py --city                    # data/city.streets.*: round every track of the city
+    python -P -E tools/street_profile.py --city --check [--lines 37] [--every 8]   # the city's squares against a line's
 
 --calibrate measures, on the clean streets of the lines' corridors (OSM carriageways of a car class, not a bridge,
 tunnel or other layer, whose 1 m samples lie on the survey's level-0 road or tram areas), what a street's profile is:
@@ -36,6 +39,7 @@ import track_profile as tp  # noqa: E402
 # OSM's carriageways cars drive on (service roads, tracks and paths left out: their own rules, #301)
 CAR = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
        "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
+CITY = "city"  # (tools/place_files.py CITY: the city in a line's place)
 STEP = 1.0  # m between samples along a centreline
 CAR_LEN = 4.5  # m: a car's length, over which the change of grade is read
 PIECE = 400.0  # m: the longest stretch one fit takes (the solver's system is dense in its points)
@@ -651,11 +655,14 @@ def track_streets(L, road, box):
     with Sokolovská's straight slope and the road lies flush beside them). Where one track runs alone, crossfall()
     reads it from IPR."""
     import shapely
-    # (the whole line's centre is worked out once per line: per 300 m square it took 5.5 of three squares' 49 s)
-    hit = _TRACKS.get(id(L))
-    if hit is None or hit[0] is not L:
-        hit = _TRACKS[id(L)] = (L, _track_centre(L))
-    s, c, t, zc, g, half = hit[1]
+    if "strings" in L:   # (the city's: every track of the graph, each pair once, tools/edge_strings.py)
+        s, c, t, zc, g, half = L["strings"].near(box)
+    else:
+        # (the whole line's centre is worked out once per line: per 300 m square it took 5.5 of three squares' 49 s)
+        hit = _TRACKS.get(id(L))
+        if hit is None or hit[0] is not L:
+            hit = _TRACKS[id(L)] = (L, _track_centre(L))
+        s, c, t, zc, g, half = hit[1]
     inbox = (c[:, 0] >= box[0][0]) & (c[:, 0] <= box[1][0]) & (c[:, 1] >= box[0][1]) & (c[:, 1] <= box[1][1])
     on = inbox & np.isfinite(zc)
     on[on] = shapely.contains_xy(road, c[on, 0], c[on, 1])
@@ -750,10 +757,10 @@ def raised_bed(c, F, ipr, road, confirmed=None, own=None):
 def confirmed_corridor(ln, p, places=None):
     """Per point of a tracks string, whether it lies on a corridor the maintainer confirmed raised between two ends
     (data/truth.json raised-corridors with `from` and `to`: within CONFIRMED_NEAR m of the line between them, between
-    its ends), on line `ln`."""
+    its ends), on line `ln`; the city's build reads every line's (a corridor is a place, whichever line named it)."""
     out = np.zeros(len(p), bool)
     for r in RAISED_PLACES if places is None else places:
-        if r.get("line") != int(ln) or not (r.get("from") and r.get("to")):
+        if (str(ln) != CITY and r.get("line") != int(ln)) or not (r.get("from") and r.get("to")):
             continue
         F = Frame()
         a = np.array([float(np.ravel(v)[0]) for v in F.xy([r["from"][0]], [r["from"][1]])])
@@ -2085,12 +2092,43 @@ def sidewalk_measures(ctx, walk_z, road_z, box, raw=False):
             **({"_raw": {"dev": d.tolist(), "kerb": kerb, "bend": bend.tolist()}} if raw else {})}
 
 
-def context(ln):
-    """What every square of a line reads: the frame, IPR, the line's survey and data, its road, covers and triangles."""
+CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads (each whole; the rules read up to REACH
+# 15 m across a centreline and SW_REACH 15 m across a sidewalk, a square's own streets and no further)
+_CITY = {}
+
+
+def city_inputs(box=None, root=ROOT):
+    """(the city's survey with the areas reaching within CITY_ROUND of `box` only, the city's tracks as strings): the
+    city in a line's place (#715 step 4, stage C). The files are read once a process. The whole survey as one context
+    took 214 s and 20 GB at its peak (69,079 areas against line 37's 5,618 in 10 s and 1 GB), and a square on it 56 s
+    against 18: a square reads its own surroundings."""
+    if _CITY.get("root") != root:
+        import edge_strings
+        import place_files
+        with open(place_files.data(root, CITY, "dtm.json"), encoding="utf-8") as fh:
+            dtm = json.load(fh)
+        b = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
+                      for a in dtm["areas"]], float).reshape(-1, 4)
+        _CITY.update(root=root, dtm=dtm, bounds=b, strings=edge_strings.Strings.load(root))
+    dtm, b = _CITY["dtm"], _CITY["bounds"]
+    if box is not None:
+        m = CITY_ROUND
+        keep = (b[:, 0] <= box[1][0] + m) & (b[:, 2] >= box[0][0] - m) & (b[:, 1] <= box[1][1] + m) & (b[:, 3] >= box[0][1] - m)
+        dtm = {**dtm, "areas": [a for a, k in zip(dtm["areas"], keep) if k]}
+    return dtm, _CITY["strings"]
+
+
+def context(ln, box=None):
+    """What every square of a line reads: the frame, IPR, the line's survey and data, its road, covers and triangles.
+    For CITY, what the square `box` ((x0, y0), (x1, y1)) reads of the city (city_inputs)."""
     import shapely
     from ipr_dtm import IprDtm
-    dtm = json.load(open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8"))
-    L = json.load(open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8"))
+    if str(ln) == CITY:   # (no route: the graph's tracks, tools/edge_strings.py)
+        dtm, strings = city_inputs(box)
+        L = {"line": CITY, "strings": strings}
+    else:
+        dtm = json.load(open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8"))
+        L = json.load(open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8"))
     road, cover = street_areas(dtm)
     shapely.prepare(road)
     if cover is not None:
@@ -2198,6 +2236,10 @@ _WIDE = {}  # (a pool worker's line: its context, loaded once)
 
 
 def _wide_init(ln):
+    if str(ln) == CITY:   # (a context per square: city_inputs, the files read once here)
+        city_inputs()
+        _WIDE["ln"], _WIDE["ctx"] = ln, None
+        return
     _WIDE["ln"], _WIDE["ctx"] = ln, context(ln)
 
 
@@ -2420,10 +2462,10 @@ def build_square(ln, cell, ij, ctx=None):
     """One square of build(): the generated surface's raster (surface_raster) with its masks packed: (ij, base, road
     mask bits, sidewalk mask bits, int16 heights of the road cells then the sidewalk cells, row by row, the counts and
     the scale), or None where the square holds no street."""
-    ctx = ctx or (_WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln))
     i, j = ij
     at, radius = ((i + 0.5) * cell, (j + 0.5) * cell), cell / 2
     box = [(at[0] - radius, at[1] - radius), (at[0] + radius, at[1] + radius)]
+    ctx = ctx or (context(CITY, box) if str(ln) == CITY else _WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln))
     cs, _, F, ipr, road = pilot(at, radius, ln, None, ctx)
     if not cs:
         return None
@@ -2457,7 +2499,7 @@ def rebuilt(ln, box, cell=300.0, ctx=None):
     """The squares of the street surface reaching a box (x0, y0, x1, y1), built by these tools: {(i, j): (x0, y1, road
     heights, sidewalk heights)} as read_streets() (a square without a street left out). The place loop's
     (ground_place.py --streets): a rule of the street surface tried on a place without the lines' rebuild (#653)."""
-    ctx = ctx or context(ln)
+    ctx = ctx or (None if str(ln) == CITY else context(ln))   # (the city's: a context per square, build_square)
     out = {}
     for i in range(int(math.floor(box[0] / cell)), int(math.floor(box[2] / cell)) + 1):
         for j in range(int(math.floor(box[1] / cell)), int(math.floor(box[3] / cell)) + 1):
@@ -2468,11 +2510,22 @@ def rebuilt(ln, box, cell=300.0, ctx=None):
     return out
 
 
-def squares(L, cell=300.0):
-    """The squares of `cell` m reaching the line's ground (ground_partition.line_area), sorted."""
+def city_area(root=ROOT):
+    """The city's ground: its tiles (tools/city_tiles.py: every 500 m tile within its REACH of a track), as one area."""
+    import shapely
+    import city_tiles
+    import geo
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
+        g = json.load(f)
+    return shapely.union_all([shapely.box(*geo.tile_box(e, n)) for e, n in city_tiles.tiles(city_tiles.edges(g))])
+
+
+def squares(L, cell=300.0, root=ROOT):
+    """The squares of `cell` m reaching the line's ground (ground_partition.line_area) or the city's (city_area),
+    sorted."""
     import shapely
     from ground_partition import line_area
-    A = line_area(L)
+    A = city_area(root) if L is None else line_area(L)
     shapely.prepare(A)
     x0, y0, x1, y1 = A.bounds
     return sorted((i, j) for i in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1)
@@ -2481,7 +2534,8 @@ def squares(L, cell=300.0):
 
 
 def build(ln, cell=300.0, jobs=None, root=ROOT):
-    """data/lineN.streets.bin and .json: the generated street surface (#512) of every square of `cell` m reaching the
+    """data/lineN.streets.bin and .json (data/city.streets.* for CITY, in the same squares: a line's square and the
+    city's cover the same ground): the generated street surface (#512) of every square of `cell` m reaching the
     line's ground (ground_partition.line_area: 1.2 km around its route and tracks, the ground file's area; the squares
     holding the route only left the file's sidewalks beyond 50-200 m on the survey's outline heights, tilted to its
     facade lines, #632), on a SW_CELL grid. The .bin: per square in the .json's order a zlib block holding its road mask
@@ -2495,8 +2549,9 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ.setdefault(v, "1")
     t0 = time.time()
-    L = json.load(open(os.path.join(root, "data", f"line{ln}.json"), encoding="utf-8"))
-    sq = squares(L, cell)
+    import place_files
+    L = None if str(ln) == CITY else json.load(open(os.path.join(root, "data", f"line{ln}.json"), encoding="utf-8"))
+    sq = squares(L, cell, root)
     jobs = jobs or sysinfo.workers(1.0, most=os.cpu_count() or 4)
     if jobs > 1:
         ex = sysinfo.pool(min(jobs, len(sq)), _wide_init, ln)
@@ -2520,7 +2575,7 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
                         "road": nr, "sidewalk": nw})
         off += len(blob)
         n_road, n_walk = n_road + nr, n_walk + nw
-    with replacing(os.path.join(root, "data", f"line{ln}.streets.bin"), "wb") as fh:
+    with replacing(place_files.data(root, ln, "streets.bin"), "wb") as fh:
         fh.write(b"".join(parts))
     side = int(round(cell / SW_CELL))
     meta = {"cell": cell, "grid": SW_CELL, "side": side, "squares": meta_sq,
@@ -2533,19 +2588,20 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
         "sidewalk": sources.entry("streets", [n_walk, 0, 0], "cells (0.5 m, the survey's sidewalks)"),
         "heights": sources.entry("terrain", [n_road + n_walk, 0, 0], "cells (profiles fitted to IPR)")})
     meta["attribution"] = sources.attribution(meta["provenance"])
-    with replacing(os.path.join(root, "data", f"line{ln}.streets.json"), "w") as fh:
+    with replacing(place_files.data(root, ln, "streets.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"))
-    print(f"wrote data/line{ln}.streets.bin ({off / 1e6:.1f} MB): {len(meta_sq)} squares, road {n_road}, sidewalk {n_walk} "
-          f"cells, {time.time() - t0:.0f} s")
+    print(f"wrote {os.path.relpath(place_files.data(root, ln, 'streets.bin'), root).replace(os.sep, '/')} ({off / 1e6:.1f} MB): "
+          f"{len(meta_sq)} squares of {len(sq)}, road {n_road}, sidewalk {n_walk} cells, {time.time() - t0:.0f} s")
     return meta
 
 
 def read_streets(ln, root=ROOT):
     """data/lineN.streets.*: {(i, j): (x0, y1, road heights, sidewalk heights)} as side x side arrays (NaN off the class)
     over the square from its north-west corner (x0, y1), and the .json."""
-    meta = json.load(open(os.path.join(root, "data", f"line{ln}.streets.json"), encoding="utf-8"))
+    import place_files
+    meta = json.load(open(place_files.data(root, ln, "streets.json"), encoding="utf-8"))
     import zlib
-    buf = open(os.path.join(root, "data", f"line{ln}.streets.bin"), "rb").read()
+    buf = open(place_files.data(root, ln, "streets.bin"), "rb").read()
     n, nb, out = meta["side"], (meta["side"] ** 2 + 7) // 8, {}
     for sq in meta["squares"]:
         b = zlib.decompress(buf[sq["offset"]:sq["offset"] + sq["bytes"]])
@@ -2557,6 +2613,74 @@ def read_streets(ln, root=ROOT):
         zr[mr], zw[mw] = q[:sq["road"]], q[sq["road"]:]
         out[(sq["i"], sq["j"])] = (sq["i"] * meta["cell"], (sq["j"] + 1) * meta["cell"], zr.reshape(n, n), zw.reshape(n, n))
     return out, meta
+
+
+def check_square(ln, cell, ij):
+    """One square of check(): the city's build of it against line ln's stored one, per class the cells of both and of
+    each alone and the differences' sorted absolute values in mm (int32)."""
+    old = _WIDE.get("old")
+    if old is None or old[0] != ln:
+        old = _WIDE["old"] = (ln, read_streets(ln)[0])
+    old = old[1]
+    r = build_square(CITY, cell, ij)
+    n = int(round(cell / SW_CELL))
+    mine = square_heights(r, cell)[1][2:] if r is not None else (np.full((n, n), np.nan),) * 2
+    theirs = old[tuple(ij)][2:] if tuple(ij) in old else (np.full((n, n), np.nan),) * 2
+    out = {}
+    for name, a, b in zip(("road", "sidewalk"), mine, theirs):
+        both = np.isfinite(a) & np.isfinite(b)
+        out[name] = (int(both.sum()), int((np.isfinite(a) & ~np.isfinite(b)).sum()), int((~np.isfinite(a) & np.isfinite(b)).sum()),
+                     np.sort(np.round(np.abs(a[both] - b[both]) * 1000)).astype(np.int32))
+    return tuple(ij), out
+
+
+def _check_init(ln):
+    city_inputs()
+    _WIDE["ln"], _WIDE["ctx"], _WIDE["old"] = CITY, None, None
+
+
+def check(lines, every=8, cell=300.0, jobs=None, out_path=None):
+    """The city's street surface against each line's stored one (data/lineN.streets.*), on every `every`-th of the
+    line's squares: the same squares on the same grid, so cell by cell. What differs is what the city reads otherwise:
+    every track of the graph where the line has its route and the track opposite (tools/edge_strings.py), the
+    city's survey areas, every line's confirmed corridors, and no Geoportál walls or roofs yet."""
+    import sysinfo
+    for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(v, "1")
+    rep = {}
+    for ln in lines:
+        meta = json.load(open(os.path.join(ROOT, "data", f"line{ln}.streets.json"), encoding="utf-8"))
+        sq = [(q["i"], q["j"]) for q in meta["squares"]][::every]
+        jobs_ = min(jobs or sysinfo.workers(3.0, most=os.cpu_count() or 4), len(sq))
+        t0 = time.time()
+        if jobs_ > 1:
+            ex = sysinfo.pool(jobs_, _check_init, ln)
+            results = list(ex.map(check_square, [ln] * len(sq), [cell] * len(sq), sq))
+            ex.shutdown()
+        else:
+            _check_init(ln)
+            results = [check_square(ln, cell, ij) for ij in sq]
+        rep[str(ln)] = {"squares": len(sq), "by square": {}}
+        for name in ("road", "sidewalk"):
+            both = sum(r[name][0] for _, r in results)
+            d = np.sort(np.concatenate([r[name][3] for _, r in results])) if results else np.zeros(0)
+            row = {"both": both, "the city's only": sum(r[name][1] for _, r in results),
+                   "the line's only": sum(r[name][2] for _, r in results),
+                   **{f"within {k} cm": round(100 * float((d <= k * 10).mean()), 2) if len(d) else None for k in (1, 2, 5, 10)},
+                   "p50 mm": float(np.percentile(d, 50)) if len(d) else None, "p99 mm": float(np.percentile(d, 99)) if len(d) else None,
+                   "most mm": int(d[-1]) if len(d) else None}
+            rep[str(ln)][name] = row
+            print(f"line {ln} {name}: {len(sq)} squares, {both} cells in both, the city's only {row['the city\'s only']}, the line's only "
+                  f"{row['the line\'s only']}; within 1 cm {row['within 1 cm']} %, 2 cm {row['within 2 cm']} %, 5 cm {row['within 5 cm']} %, "
+                  f"10 cm {row['within 10 cm']} %; p99 {row['p99 mm']} mm, most {row['most mm']} mm ({time.time() - t0:.0f} s)")
+        for ij, r in results:
+            rep[str(ln)]["by square"][f"{ij[0]},{ij[1]}"] = {
+                name: [r[name][0], r[name][1], r[name][2], int((r[name][3] > 50).sum())] for name in ("road", "sidewalk")}
+    if out_path:
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(rep, f, indent=1)
+    return rep
 
 
 def main(argv=None):
@@ -2572,8 +2696,18 @@ def main(argv=None):
     ap.add_argument("--wide", type=float, metavar="CELL", help="every line of --lines in squares of CELL m (300)")
     ap.add_argument("--jobs", type=int, help="--wide, --build: squares at once (default: by cores and free memory)")
     ap.add_argument("--build", type=int, metavar="LINE", help="write data/lineN.streets.bin and .json (the build step)")
+    ap.add_argument("--city", action="store_true", help="write data/city.streets.bin and .json (with --check: compare)")
+    ap.add_argument("--check", action="store_true", help="--city: its squares against the lines' stored ones")
+    ap.add_argument("--every", type=int, default=8, help="--check: every n-th of a line's squares")
     a = ap.parse_args(argv)
-    if a.build:
+    if a.city:
+        from baseline_store import HeavyJob
+        with HeavyJob("street_profile"):
+            if a.check:
+                check([int(v) for v in a.lines.split(",")], a.every, jobs=a.jobs, out_path=os.path.join(a.out, "city_check.json"))
+            else:
+                build(CITY, jobs=a.jobs)
+    elif a.build:
         from baseline_store import HeavyJob
         with HeavyJob("street_profile"):
             build(a.build, jobs=a.jobs)

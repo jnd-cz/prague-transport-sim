@@ -65,6 +65,38 @@ class Rows(unittest.TestCase):
         b = bs.Beds(line([track([[0, 100], [0, 0]], 200.0)], cant=0.06)).tilt[0][20]
         self.assertAlmostEqual(a, -b)
 
+    def test_without_a_route_a_track_lies_by_its_own_lift_styles_and_cross_level(self):
+        # (a tile's slice of the city, #715: no route; + cross level: the left rail lower as the track is drawn)
+        t = track([[0, 0], [0, 100]], 200.0)
+        t["lift"] = {"step": 2, "unit": 0.001, "v": [170] * 60}
+        t["styles"] = [[0.0, 100.0, "grass"]]
+        t["crossLevel"] = {"step": 2.0, "unit": 1e-5, "v": [0] * 10 + [6000] * 50}
+        b = bs.Beds({"heights": {"step": 2.0}, "tracks": [t]})
+        self.assertIsNone(b.R)
+        self.assertTrue(np.allclose(b.zBed[0], 200.0 - 0.17 - bs.BED_BELOW))
+        tilt = -0.72 * np.tan(np.arctan2(0.06, 1.5))
+        _, _, _, _, off, z = b.rows[0][40]   # (60 m along: tilted)
+        self.assertAlmostEqual(z[2] - z[1], 2 * tilt)
+        _, _, _, _, off, z = b.rows[0][4]    # (6 m along: level)
+        self.assertAlmostEqual(z[2] - z[1], 0.0)
+        self.assertEqual(b.row_styles()[0][40], "grass")
+        # (drawn the other way, the same rail is the lower one: the left of the track as drawn there)
+        back = dict(t, p=[[0, 100], [0, 0]], crossLevel={"step": 2.0, "unit": 1e-5, "v": [-6000] * 50 + [0] * 10})
+        b2 = bs.Beds({"heights": {"step": 2.0}, "tracks": [back]})
+        k = int(np.argmin(np.abs(b2.smooth[0][:, 1] - b.smooth[0][40][1])))
+        za, zb = b.rows[0][40][5], b2.rows[0][k][5]
+        self.assertAlmostEqual(za[1], zb[2])   # (its right rail is the other's left)
+        self.assertAlmostEqual(za[2], zb[1])
+
+    def test_a_lines_track_far_from_its_route_takes_its_own_cross_level_too(self):
+        far = track([[30, 0], [30, 100]], 200.0)
+        far["crossLevel"] = {"step": 2.0, "unit": 1e-5, "v": [6000] * 60}
+        near = track([[0, 0], [0, 100]], 200.0)
+        near["crossLevel"] = {"step": 2.0, "unit": 1e-5, "v": [6000] * 60}
+        b = bs.Beds(line([far, near]))
+        self.assertAlmostEqual(b.tilt[0][20], -0.72 * np.tan(np.arctan2(0.06, 1.5)))
+        self.assertEqual(b.tilt[1][20], 0.0)   # (on the route: the route's lean, none here)
+
     def test_an_edge_over_another_bed_is_lowered_to_it(self):
         # (two tracks 3 m apart, the second 0.1 m lower: the first bed's right edge lies over the second bed)
         b = bs.Beds(line([track([[0, 0], [0, 100]], 200.0), track([[3, 0], [3, 100]], 199.9)]))

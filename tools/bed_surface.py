@@ -12,7 +12,10 @@ Each drawn track (lineN.json `tracks`), along its points densified to SMOOTH m:
   `liftBack` across the street by the lateral offset (src/terrain.js Profile.lift), farther the track's own `lift`
   (its own styles' offsets, tools/track_styles.py own_lifts, #548), else 0;
 - **tilt**: half the rails' height difference, from the route's lean (`cant` and `crossLevel.path`, src/route.js
-  rollAt) within 5 m of the route, signed by the track's direction against the route's;
+  rollAt) within 5 m of the route, signed by the track's direction against the route's; farther from the route, or
+  with no route at all (a tile's slice of the city, tools/city_tile.py: #715 step 4, stage C), the track's own
+  `crossLevel` along its `p` (tools/edge_cross_level.py: + = the left rail lower as the track is drawn). A line's
+  tracks carry none, and the page reads none yet (stage D): for a line nothing changes;
 - **the bed's rows**: [x, y, nx, ny, offsets, heights] across each point: its right edge, right rail, left rail, left
   edge; the rails at zBed -+ tilt, zBed = top of rail - lift - BED_BELOW, the edges on the rails' plane out to the bed's
   width (`bed`, tools/track_beds.py), where the bed meets a paired track the mean of the two near rails; then each edge
@@ -164,7 +167,8 @@ class Beds:
 
     def __init__(self, L):
         from scipy.spatial import cKDTree
-        self.L, self.R = L, RouteNear(L)
+        # (a tile's slice of the city has no route: every track by its own lift, styles and cross level)
+        self.L, self.R = L, RouteNear(L) if len(L.get("path") or []) > 1 else None
         step = L["heights"]["step"]
         tracks = L.get("tracks") or []
         self.tracks = tracks
@@ -176,7 +180,7 @@ class Beds:
             lift = np.array([self._lift_at(x, y, own, a * sk) for (x, y), a in zip(sm, self.acc(k))])
             self.lift.append(lift)
             self.zBed.append(z - lift - BED_BELOW)
-            self.tilt.append(self._tilt(sm))
+            self.tilt.append(self._tilt(sm, t, self.acc(k) * sk))
         self.owner = np.concatenate([np.full(len(sm), k) for k, sm in enumerate(self.smooth)]) if tracks else np.zeros(0, int)
         self.index = np.concatenate([np.arange(len(sm)) for sm in self.smooth]) if tracks else np.zeros(0, int)
         allp = np.vstack(self.smooth) if tracks else np.zeros((0, 2))
@@ -202,16 +206,22 @@ class Beds:
     def _lift_at(self, x, y, own=None, s=0.0):
         """The rails over the bed: the route's within 6 m of it, else the track's own (its `lift` at s along its `p`,
         tools/track_styles.py own_lifts, #548: another line's open ballast, 0.17 m)."""
-        n = self.R.nearest(x, y)
+        n = self.R.nearest(x, y) if self.R else None
         if n and n[0] < 6:
             return self.R.lift(n[1], self.R.lateral(n[1], x, y))
         return float(own(s)) if own is not None else 0.0
 
-    def _tilt(self, sm):
+    def _tilt(self, sm, t=None, along=None):
+        """Per drawn point of a track, half its rails' height difference (+ = the left rail higher): the route's lean
+        within 5 m of the route, else the track's own cross level at `along` m of its `p`."""
         out = np.zeros(len(sm))
+        own = series(t["crossLevel"]) if t and t.get("crossLevel") else None
         for i, (x, y) in enumerate(sm):
-            n = self.R.nearest(x, y)
+            n = self.R.nearest(x, y) if self.R else None
             if not n or n[0] > 5:
+                if own is not None:
+                    c = float(own(along[i]))
+                    out[i] = -0.72 * math.tan(math.atan2(max(-0.1, min(0.1, c)), 1.5))
                 continue
             roll = self.R.roll(n[1])
             if not roll:
@@ -226,7 +236,7 @@ class Beds:
         """Track k's style at (x, y), `a` m along its drawn points (src/world.js styleAt, ownStyles): the route's at the
         nearest route point within 6 m (the other direction's track beside the route takes `stylesBack`, #584), else the
         track's own sections (`styles`, along `p`), else panels."""
-        n = self.R.nearest(x, y)
+        n = self.R.nearest(x, y) if self.R else None
         if n and n[0] < 6:
             secs = self.L.get("styles") or []
             lst = (self.L.get("stylesBack") or secs) if self.R.on_back(n[1], self.R.lateral(n[1], x, y)) else secs

@@ -5,6 +5,8 @@
     python -P -E tools/city_tile.py e-1487_n-2089            # the slice: tracks, heights filled, survey areas
     python -P -E tools/city_tile.py e-1487_n-2089 --against  # its tracks against each line's that lists the tile
     python -P -E tools/city_tile.py --lines                  # the same over every tile the lines' ground files list
+    python -P -E tools/city_tile.py --lines --beds [--every 10]   # the beds' surface (tools/bed_surface.py) from the
+                                                             # slice against each line's, on every 10th tile
 
 So far the tracks and the survey (the stage's first piece; the issue lists the rest):
 
@@ -94,7 +96,8 @@ def runs(v):
 
 def track(city, e, surface=None):
     """Edge e as a drawn track: {edge, p, zs (m every `step` from its first node, None where nothing fills it), lift,
-    styles, spans, tunnels, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there, or None."""
+    styles, bed, spans, tunnels, crossLevel, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there,
+    or None."""
     g, h, st = city.graph, city.file("city.heights.json"), city.file("city.styles.json")
     p = [[float(x), float(y)] for x, y in track_graph.edge_points(g, e)]
     zs = [None if z is None else z / 1000.0 for z in h["z"][e]]
@@ -121,6 +124,10 @@ def track(city, e, surface=None):
     for key, name, field in (("spans", "city.decks.json", "spans"), ("tunnels", "city.structures.json", "tunnels")):
         if city.has(name):
             out[key] = runs(city.file(name)[field][e])
+    if city.has("city.crosslevel.json"):
+        cl = city.file("city.crosslevel.json")
+        if cl["crossLevel"][e]:   # (tools/edge_cross_level.py: + = the left rail lower; bed_surface.Beds._tilt)
+            out["crossLevel"] = {"step": cl["step"], "unit": cl["unit"], "v": cl["crossLevel"][e]}
     return out
 
 
@@ -188,6 +195,44 @@ def against(sl, line, e, n):
     return out
 
 
+def as_line(sl):
+    """The slice in a line's shape with no route, as the ground's tools take one (tools/bed_surface.py Beds: every
+    track by its own heights, lift, styles, bed and cross level)."""
+    step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
+    return {"line": "city", "tile": sl["tile"], "heights": {"step": step},
+            "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])]}
+
+
+def beds_against(sl, line_beds, e, n):
+    """The beds' surface built from the slice against a line's (bed_surface.Beds of its file), inside the middle tile,
+    at the line's own bed rows: each row's two rails and a point half way to each edge. {points (with the line's
+    surface), both (the slice's has one too), dz (m, the slice's less the line's), dtilt (m: the difference of the two
+    rails' height difference, per row with both rails in both)}."""
+    import bed_surface
+    mid = geo.tile_box(e, n)
+    mine = bed_surface.Beds(as_line(sl))
+    xs, ys, row = [], [], []
+    for rows in line_beds.rows:
+        for x, y, nx, ny, off, _ in rows:
+            if not (mid[0] <= x < mid[2] and mid[1] <= y < mid[3]):
+                continue
+            for o in ((off[0] + off[1]) / 2, off[1], off[2], (off[2] + off[3]) / 2):
+                xs.append(x + nx * o)
+                ys.append(y + ny * o)
+            row.append(len(xs) - 4)
+    out = {"points": 0, "both": 0, "dz": np.zeros(0), "dtilt": np.zeros(0)}
+    if not xs:
+        return out
+    a, b = line_beds.surface_at(xs, ys), mine.surface_at(xs, ys)
+    has = np.isfinite(a)
+    both = has & np.isfinite(b)
+    out.update(points=int(has.sum()), both=int(both.sum()), dz=(b - a)[both])
+    r = np.asarray(row)
+    ok = both[r + 1] & both[r + 2]
+    out["dtilt"] = ((b[r + 2] - b[r + 1]) - (a[r + 2] - a[r + 1]))[ok]
+    return out
+
+
 def terrain():
     from import_track_heights import Terrain
     T = Terrain()
@@ -212,25 +257,45 @@ def main():
     ap.add_argument("--ring", type=int, default=RING)
     ap.add_argument("--against", action="store_true", help="the tracks against each line's that lists the tile")
     ap.add_argument("--lines", action="store_true", help="--against over every tile the lines' ground files list")
+    ap.add_argument("--beds", action="store_true", help="the beds' surface from the slice against each line's")
+    ap.add_argument("--every", type=int, default=1, help="--lines: every n-th tile")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     city = City()
     listed = city_tiles.listed()
-    cells = sorted(listed) if a.lines else [cell(t) for t in a.tiles]
+    cells = sorted(listed)[::a.every] if a.lines else [cell(t) for t in a.tiles]
     if not cells:
         ap.error("a tile's name, or --lines")
     surface = terrain()
-    files, tot = {}, {}
+    files, tot, beds, bt = {}, {}, {}, {}
     for e, n in cells:
         sl = slice_of(city, e, n, a.ring, surface, survey=not a.lines)
         if not a.lines:
             print(summary(sl))
-        if not (a.against or a.lines):
+        if not (a.against or a.lines or a.beds):
             continue
         for ln in listed.get((e, n), []):
             if ln not in files:
                 with open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8") as f:
                     files[ln] = json.load(f)
+            if a.beds:
+                if ln not in beds:
+                    import bed_surface
+                    beds[ln] = bed_surface.Beds(files[ln])
+                r = beds_against(sl, beds[ln], e, n)
+                t = bt.setdefault(ln, {"tiles": 0, "points": 0, "both": 0, "dz": [], "dtilt": []})
+                t["tiles"] += 1
+                t["points"] += r["points"]
+                t["both"] += r["both"]
+                t["dz"].append(r["dz"])
+                t["dtilt"].append(r["dtilt"])
+                if not a.lines:
+                    d, dt = np.abs(r["dz"]), np.abs(r["dtilt"])
+                    print(f"   line {ln} beds: {r['points']} points of its rows, {r['both']} on the slice's beds too; within 1 cm "
+                          f"{100 * float((d <= .01).mean()) if len(d) else 0:.1f} %, 3 cm {100 * float((d <= .03).mean()) if len(d) else 0:.1f} %, "
+                          f"the most {float(d.max()) * 1000 if len(d) else 0:.0f} mm; the rails' tilt within 5 mm "
+                          f"{100 * float((dt <= .005).mean()) if len(dt) else 0:.1f} %")
+                continue
             r = against(sl, files[ln], e, n)
             t = tot.setdefault(ln, {"tiles": 0, "line_m": 0.0, "city_m": 0.0, "shared_m": 0.0, "bed_m": 0.0, "dz": []})
             t["tiles"] += 1
@@ -242,6 +307,18 @@ def main():
                 print(f"   line {ln}: its tracks {r['line_m']:.0f} m in the tile ({r['bed_m']:.0f} m with a bed), the city's {r['city_m']:.0f} m; "
                       f"{r['shared_m']:.0f} m of the line's on an edge; heights apart: median {np.median(d) * 1000:.0f} mm, "
                       f"over 1 cm {int((d > .01).sum()) * 2} m, the most {d.max() * 1000:.0f} mm")
+    if a.lines and a.beds:
+        print("| line | tiles | points of its bed rows | on the slice's beds too | within 1 cm | 3 cm | 10 cm | the most | "
+              "the rails' tilt within 2 mm | 5 mm | 10 mm |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        for ln, t in sorted(bt.items(), key=lambda kv: (len(kv[0]), kv[0])):
+            d, dt = np.abs(np.concatenate(t["dz"])), np.abs(np.concatenate(t["dtilt"]))
+            if not len(d):
+                continue
+            print(f"| {ln} | {t['tiles']} | {t['points']} | {100 * t['both'] / max(1, t['points']):.1f} % | "
+                  + " | ".join(f"{100 * float((d <= v).mean()):.1f} %" for v in (.01, .03, .10))
+                  + f" | {float(d.max()) * 1000:.0f} mm | " + " | ".join(f"{100 * float((dt <= v).mean()):.1f} %" for v in (.002, .005, .010)) + " |")
+        return 0
     if a.lines:
         print("| line | tiles | its tracks in them | on an edge of the city | the city's tracks in them | heights apart: median | over 1 cm | over 5 cm | the most |")
         print("|---|---|---|---|---|---|---|---|---|")
