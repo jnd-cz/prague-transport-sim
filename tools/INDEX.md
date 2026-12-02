@@ -161,6 +161,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
+- `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode

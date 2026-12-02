@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985)",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
   "stopPlaces": "tools/city_platforms.py: a misplaced stop bound at its place, the known ones named by --flags; tools/city_stops_review.py: no card where it settles a stop, the maintainer's word on the card where not; --import writes it (#967)",
@@ -10176,6 +10177,241 @@
      -2484.9
     ],
     "source": "maintainer, #965 (2026-12-01), on the pictures of the places: G stands on the road 15 m before B's platform, which it does not share"
+   }
+  ]
+ },
+ "vehicleRuns": {
+  "note": "Vehicle runs from the PID GTFS (#985): the depots a run leaves and enters, the card's digit for each, the lines sharing one run sequence, and run numbers observed in service, which map the feed's order of runs onto the real numbers where these have gaps. `observed` is an example for the timetable of autumn 2026 (the user, #985, 2026-12-02); the real-time feed will replace it.",
+  "depots": [
+   {
+    "name": "Hloubětín",
+    "stop": "Vozovna Hloubětín",
+    "digit": 1
+   },
+   {
+    "name": "Kobylisy",
+    "stop": "Vozovna Kobylisy",
+    "digit": 2
+   },
+   {
+    "name": "Motol",
+    "stop": "Vozovna Motol",
+    "digit": 3
+   },
+   {
+    "name": "Pankrác",
+    "stop": "Vozovna Pankrác",
+    "digit": 4
+   },
+   {
+    "name": "Strašnice",
+    "stop": "Vozovna Strašnice",
+    "digit": 5
+   },
+   {
+    "name": "Střešovice",
+    "stop": "Vozovna Střešovice",
+    "digit": 6
+   },
+   {
+    "name": "Vokovice",
+    "stop": "Vozovna Vokovice",
+    "digit": 7
+   },
+   {
+    "name": "Žižkov",
+    "stop": "Vozovna Žižkov",
+    "digit": 8
+   },
+   {
+    "name": "Ústřední dílny",
+    "stop": "Ústřední dílny DP",
+    "digit": 8,
+    "digitSource": "the user, #985 (2026-12-02): Žižkov's by default, unless something more accurate can be inferred; observed as Žižkov on 9/6, 9/8, 22/16, 22/26, 22/29 and as Strašnice on 22/9, 22/14 (#26)"
+   }
+  ],
+  "digitsSource": "Pražské tramvaje, \"DORIS – tvorba volacích značek a organizace provozu\", https://prazsketramvaje.cz/view.php?cisloclanku=2013010202 (undated; chosen by the user, #26): the digit of a depot's reserve trains (lines 61-68) and service runs (81-88); the card shows the depot's digit and the run's two (801 = depot 8, run 01; the user, 2026-10-23, src/main.js)",
+  "groups": [
+   {
+    "lines": [
+     "9",
+     "10"
+    ],
+    "source": "the user, #26 (2026-10-30): on 9 / 10 the run sequence is shared by all vehicles on 9 and 10; observed 1-53, run 22 on 9 at 07:30 and on 10 at 16:30"
+   }
+  ],
+  "observed": [
+   {
+    "group": "9",
+    "source": "tram.mobilnitabla.cz (an enthusiast's map of PID's real-time data, judged fairly correct by the user), read by the user on Friday 2026-10-30 at 07:30, 12:02, 16:30 and 22:00; no run changed depot between the readings (#26). Numbers not listed were not out at any reading.",
+    "runs": {
+     "1": "Motol",
+     "2": "Motol",
+     "3": "Žižkov",
+     "4": "Motol",
+     "5": "Hloubětín",
+     "6": "Žižkov",
+     "7": "Motol",
+     "8": "Žižkov",
+     "9": "Motol",
+     "10": "Hloubětín",
+     "11": "Žižkov",
+     "12": "Motol",
+     "13": "Motol",
+     "14": "Motol",
+     "15": "Žižkov",
+     "16": "Motol",
+     "17": "Motol",
+     "18": "Žižkov",
+     "19": "Motol",
+     "20": "Motol",
+     "21": "Motol",
+     "22": "Motol",
+     "23": "Motol",
+     "24": "Motol",
+     "25": "Žižkov",
+     "26": "Motol",
+     "27": "Žižkov",
+     "28": "Žižkov",
+     "29": "Motol",
+     "30": "Hloubětín",
+     "31": "Žižkov",
+     "32": "Motol",
+     "33": "Motol",
+     "34": "Hloubětín",
+     "35": "Hloubětín",
+     "36": "Hloubětín",
+     "37": "Motol",
+     "38": "Motol",
+     "39": "Hloubětín",
+     "40": "Motol",
+     "41": "Motol",
+     "42": "Hloubětín",
+     "43": "Motol",
+     "44": "Motol",
+     "45": "Motol",
+     "46": "Motol",
+     "47": "Motol",
+     "48": "Motol",
+     "49": "Motol",
+     "50": "Motol",
+     "51": "Motol",
+     "52": "Motol",
+     "53": "Motol"
+    }
+   },
+   {
+    "group": "17",
+    "source": "tram.mobilnitabla.cz (an enthusiast's map of PID's real-time data, judged fairly correct by the user), read by the user on Friday 2026-10-30 at 07:30, 12:02, 16:30 and 22:00; no run changed depot between the readings (#26). Numbers not listed were not out at any reading.",
+    "runs": {
+     "1": "Pankrác",
+     "2": "Hloubětín",
+     "3": "Strašnice",
+     "4": "Hloubětín",
+     "5": "Pankrác",
+     "6": "Pankrác",
+     "7": "Hloubětín",
+     "8": "Pankrác",
+     "9": "Pankrác",
+     "10": "Pankrác",
+     "11": "Pankrác",
+     "12": "Hloubětín",
+     "13": "Hloubětín",
+     "14": "Hloubětín",
+     "15": "Hloubětín",
+     "16": "Pankrác",
+     "17": "Pankrác",
+     "21": "Kobylisy",
+     "22": "Kobylisy",
+     "23": "Strašnice",
+     "24": "Kobylisy",
+     "25": "Strašnice",
+     "26": "Strašnice",
+     "27": "Pankrác",
+     "28": "Hloubětín",
+     "29": "Strašnice",
+     "30": "Kobylisy",
+     "31": "Kobylisy",
+     "32": "Hloubětín",
+     "33": "Kobylisy",
+     "34": "Strašnice",
+     "35": "Kobylisy",
+     "36": "Kobylisy",
+     "37": "Kobylisy"
+    }
+   },
+   {
+    "group": "22",
+    "source": "tram.mobilnitabla.cz (an enthusiast's map of PID's real-time data, judged fairly correct by the user), read by the user on Friday 2026-10-30 at 07:30, 12:02, 16:30 and 22:00; no run changed depot between the readings (#26). Numbers not listed were not out at any reading.",
+    "runs": {
+     "1": "Strašnice",
+     "2": "Strašnice",
+     "3": "Strašnice",
+     "4": "Vokovice",
+     "5": "Strašnice",
+     "6": "Strašnice",
+     "7": "Vokovice",
+     "8": "Strašnice",
+     "9": "Strašnice",
+     "10": "Strašnice",
+     "11": "Strašnice",
+     "12": "Vokovice",
+     "13": "Vokovice",
+     "14": "Strašnice",
+     "15": "Vokovice",
+     "16": "Žižkov",
+     "17": "Strašnice",
+     "18": "Vokovice",
+     "19": "Vokovice",
+     "20": "Vokovice",
+     "21": "Vokovice",
+     "22": "Vokovice",
+     "23": "Vokovice",
+     "24": "Strašnice",
+     "25": "Vokovice",
+     "26": "Žižkov",
+     "27": "Vokovice",
+     "28": "Vokovice",
+     "29": "Žižkov",
+     "30": "Vokovice",
+     "31": "Vokovice",
+     "32": "Vokovice",
+     "33": "Žižkov",
+     "34": "Strašnice",
+     "35": "Vokovice",
+     "36": "Strašnice",
+     "37": "Strašnice",
+     "41": "Žižkov",
+     "42": "Žižkov",
+     "43": "Žižkov",
+     "44": "Žižkov"
+    }
+   },
+   {
+    "group": "23",
+    "source": "tram.mobilnitabla.cz (an enthusiast's map of PID's real-time data, judged fairly correct by the user), read by the user on Friday 2026-10-30 at 07:30, 12:02, 16:30 and 22:00; no run changed depot between the readings (#26). Numbers not listed were not out at any reading.",
+    "runs": {
+     "1": "Žižkov",
+     "2": "Střešovice",
+     "3": "Střešovice",
+     "4": "Střešovice"
+    }
+   },
+   {
+    "group": "37",
+    "source": "tram.mobilnitabla.cz (an enthusiast's map of PID's real-time data, judged fairly correct by the user), read by the user on Friday 2026-10-30 at 07:30, 12:02, 16:30 and 22:00; no run changed depot between the readings (#26). Numbers not listed were not out at any reading.",
+    "runs": {
+     "1": "Hloubětín",
+     "2": "Hloubětín",
+     "3": "Žižkov",
+     "4": "Hloubětín",
+     "5": "Hloubětín",
+     "6": "Hloubětín",
+     "7": "Žižkov",
+     "8": "Hloubětín",
+     "9": "Hloubětín",
+     "10": "Hloubětín"
+    }
    }
   ]
  }
