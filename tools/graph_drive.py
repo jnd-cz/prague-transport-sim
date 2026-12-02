@@ -3,6 +3,8 @@
 
     python -P -E tools/graph_drive.py              # the findings, by place
     python -P -E tools/graph_drive.py --json PATH  # and every finding as a record
+    python -P -E tools/graph_drive.py --way "Sídliště Řepy" "Vozovna Motol"   # a way as trams drive, into a depot's
+                                                   # halls where the second stop has one near (#985's vehicle runs)
 
 The graph (data/city.graph.json, tools/track_graph.py) says where a tram may go on from an edge's end: its `passes`;
 data/city.speeds.json `dir` the way trams run on an edge (0 both ways). A tram's state is an edge and the end it
@@ -23,6 +25,11 @@ or nothing at all. They are counted apart, not as findings (#988: 9 of the 22 pl
 **Point 1, one drivable network**: the strongly connected parts of those states. Every edge should have a state in the
 largest; one that has none is a finding, grouped by place, with what is wrong at it where the graph says (an end where
 other edges meet and no pass leaves; a one-way edge no pass enters or leaves the way it runs).
+
+**Point 3, depot runs** (`depots`, `depot_runs`, `way`): a depot is a group of depot track joined by passes, its halls'
+tracks those with an end where no other edge meets. Every timetable route that starts with a pull-out or ends with a
+pull-in (tools/graph_routes.py `turn` "depot") should have a way from a hall onto its first edge, or from its last edge
+into a hall, driving as above (a reversal counts REVERSE_M m in the length).
 
 **Point 2, every switch connected**: at each node where two or more edge ends meet,
 - an end with no pass (`no pass`);
@@ -132,6 +139,85 @@ def reversals(G, routes, yard):
                 if x not in yard:
                     front.add(x)
     return stub_states, set(yard) | front
+
+
+REVERSE_M = 50.0   # m a reversal counts as in a way's length (a stop, the driver to the rear controls, slowly back)
+
+
+def way(G, starts, goal, stub_states, anywhere, bound=20000.0):
+    """The shortest way as trams drive (forward over the passes, reversing where trams may), from any of `starts`
+    [(edge, end it leaves by)] to a state for which goal((edge, end)) holds: (metres, reversals, [(edge, end), ...]) or
+    None within `bound` m. A start's own edge is not counted; each edge entered counts its length, each reversal
+    REVERSE_M."""
+    import heapq
+    heap = [(0.0, 0, s, None) for s in starts if G.runs(*s)]
+    heapq.heapify(heap)
+    prev, done = {}, set()
+    while heap:
+        dist, rev, s, before = heapq.heappop(heap)
+        if s in done or dist > bound:
+            continue
+        done.add(s)
+        prev[s] = before
+        if goal(s):
+            path = [s]
+            while prev[path[-1]] is not None:
+                path.append(prev[path[-1]])
+            return dist, rev, path[::-1]
+        e, end = s
+        for x, k in G.next.get(s, ()):
+            if G.runs(x, 1 - k) and (x, 1 - k) not in done:
+                heapq.heappush(heap, (dist + G.len[x], rev, (x, 1 - k), s))
+        if (s in stub_states or e in anywhere) and G.runs(e, 1 - end) and (e, 1 - end) not in done:
+            heapq.heappush(heap, (dist + REVERSE_M + G.len[e], rev + 1, (e, 1 - end), s))
+    return None
+
+
+def depots(G, yard):
+    """The depots: groups of depot track joined by passes, [{edges}], and per group its halls' tracks (depot edges with
+    an end where no other edge meets: where a tram is put away)."""
+    groups, seen = [], set()
+    for e0 in sorted(yard):
+        if e0 in seen:
+            continue
+        grp, todo = set(), [e0]
+        while todo:
+            e = todo.pop()
+            if e in grp:
+                continue
+            grp.add(e)
+            for end in (0, 1):
+                for x, _ in G.next.get((e, end), ()):
+                    if x in yard and x not in grp:
+                        todo.append(x)
+        seen |= grp
+        halls = {e for e in grp if any(len(G.ends[G.node(e, end)]) == 1 for end in (0, 1))}
+        groups.append((grp, halls))
+    return groups
+
+
+def depot_runs(G, routes, groups, stub_states, anywhere):
+    """Point 3: per timetable route whose start is a pull-out or whose end is a pull-in (graph_routes `turn` "depot"), the
+    way from the nearest depot's halls onto its first edge, or from its last edge into a hall: [(route, which, depot
+    number, metres, reversals or None)]."""
+    hall_of = {e: k for k, (_, halls) in enumerate(groups) for e in halls}
+    out = []
+    for r in routes:
+        legs, turns = r.get("edges") or [], r.get("turn") or []
+        if not legs:
+            continue
+        if turns[:1] == ["depot"]:
+            e, d = legs[0][0], legs[0][1]
+            target = (e, 1 if d > 0 else 0)
+            starts = [(h, end) for h in hall_of for end in (0, 1) if len(G.ends[G.node(h, end)]) > 1]   # (leaving the hall)
+            w = way(G, starts, lambda s, t=target: s == t, stub_states, anywhere)
+            out.append((r["route"], r["shape"], "pull-out", hall_of.get(w[2][0][0]) if w else None, w[0] if w else None, w[1] if w else None))
+        if turns[1:2] == ["depot"]:
+            e, d = legs[-1][0], legs[-1][1]
+            start = [(e, 1 if d > 0 else 0)]
+            w = way(G, start, lambda s: s[0] in hall_of and len(G.ends[G.node(*s)]) == 1, stub_states, anywhere)
+            out.append((r["route"], r["shape"], "pull-in", hall_of.get(w[2][-1][0]) if w else None, w[0] if w else None, w[1] if w else None))
+    return out
 
 
 def drive(G, stub_states, anywhere):
@@ -302,10 +388,47 @@ def sidings(kinds):
     return {e for e, k in enumerate(kinds) if any(r == "tram" and s in ("siding", "spur") for r, s in k)}
 
 
+def print_way(G, g, groups, stub_states, anywhere, frm, to):
+    """--way: the way as trams drive from the tracks at one stop to another's (a depot's halls near it)."""
+    import numpy as np
+    import shapely
+    import place_picture
+    from geo import Frame
+    F = Frame()
+    lines = [shapely.LineString(p) for p in G.pts]
+    tree = shapely.STRtree(lines)
+
+    def near(name, r):
+        st, _ = place_picture.gtfs_stops(name)
+        if not st:
+            sys.exit(f"no GTFS stop named {name}")
+        x, y = F.xy([q["lat"] for q in st], [q["lon"] for q in st])
+        pts = shapely.points(np.ravel(x), np.ravel(y))
+        return {int(i) for i in tree.query(pts, predicate="dwithin", distance=r)[1]}
+    a, b = near(frm, 40.0), near(to, 300.0)
+    halls = {e for grp, h in groups if grp & b for e in h}
+    starts = [(e, end) for e in a for end in (0, 1)]
+    if halls:
+        goal, what = (lambda s: s[0] in halls and len(G.ends[G.node(*s)]) == 1), f"into the halls of the depot at {to} ({len(halls)} tracks)"
+    else:
+        tgt = near(to, 40.0)
+        goal, what = (lambda s: s[0] in tgt), f"onto the tracks at {to}"
+    w = way(G, starts, goal, stub_states, anywhere)
+    if w is None:
+        print(f"no way from {frm} {what}, as trams drive")
+        return 1
+    rev = [w[2][k][0] for k in range(1, len(w[2])) if w[2][k][0] == w[2][k - 1][0]]
+    print(f"from {frm} {what}: {w[0]:.0f} m, {w[1]} reversal{'s' if w[1] != 1 else ''}" + (f" (on edge {', '.join(map(str, rev))})" if rev else ""))
+    print("   edges (edge, the end it is left by):", w[2])
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--json", help="write every finding as a record")
     ap.add_argument("--angles", action="store_true", help="the passes' turns, by 5 degrees (MAX_TURN's calibration)")
+    ap.add_argument("--way", nargs=2, metavar=("FROM", "TO"), help="GTFS stop names: the way from the first's tracks to "
+                    "the second's, into the halls of a depot within 300 m of it where there is one")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     import graph_routes
@@ -348,6 +471,16 @@ def main():
         why = [w for f in gr for w in f[3]]
         print(f"   {len(gr):3d} edges, {sum(G.len[f[2]] for f in gr):5.0f} m at {float(la):.5f}, {float(lo):.5f}; one way: "
               f"{dict(Counter(G.dirs[f[2]] for f in gr))}" + (f"; {'; '.join(why)}" if why else ""))
+    groups = depots(G, yard)
+    if a.way:
+        return print_way(G, g, groups, stubs, anywhere | side, *a.way)
+    runs = depot_runs(G, rt["routes"], groups, stubs, anywhere | side)
+    ok = [r for r in runs if r[4] is not None]
+    print(f"point 3, depot runs: {len(groups)} depots ({sum(len(h) for _, h in groups)} hall tracks); of {len(runs)} pull-outs and pull-ins "
+          f"of the timetable's routes, {len(ok)} have a way to or from a hall, {sum(1 for r in ok if r[5])} of them reversing "
+          f"(at most {max((r[5] for r in ok), default=0)} times); the longest {max((r[4] for r in ok), default=0):.0f} m")
+    for r in [r for r in runs if r[4] is None][:12]:
+        print(f"   no way: line {r[0]} ({r[1]}) {r[2]}")
     sw, turns = switches(G, osm_switch_nodes())
     kinds = Counter(k for k, *_ in sw)
     print(f"point 2, every switch connected: {sum(1 for v in G.ends.values() if len(v) >= 3)} nodes of three or more ends, "

@@ -62,6 +62,35 @@ class Drive(unittest.TestCase):
         self.assertEqual(anywhere, {4, 0})                  # (the depot's track and the street track passing onto it)
 
 
+class Depots(unittest.TestCase):
+    # Motol in small: a street track 0 east into the depot (1), the depot's way out east (4) onto the street (5); two hall
+    # tracks 2 and 3 leave the node between 1 and 4 westwards, dead ends: their switch is passed from the way out only, so
+    # a tram coming in passes it going east and gets in by backing in from the way out
+    G = graph([(0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (140, 0)]), (2, 3, [(140, 0), (110, 12)]),
+               (2, 4, [(140, 0), (110, 20)]), (2, 5, [(140, 0), (180, 0)]), (5, 6, [(180, 0), (260, 0)])],
+              [(0, 1, 1, 0), (1, 1, 4, 0), (4, 0, 2, 0), (4, 0, 3, 0), (4, 1, 5, 0)])
+    YARD = {1, 2, 3, 4}
+
+    def test_the_halls_are_reached_by_backing_in_on_depot_track(self):
+        G = D.Graph(self.G, [1, 0, 0, 0, 0, 0])
+        groups = D.depots(G, self.YARD)
+        self.assertEqual(groups, [({1, 2, 3, 4}, {2, 3})])
+        into = (lambda s: s[0] in {2, 3} and len(G.ends[G.node(*s)]) == 1)
+        self.assertIsNone(D.way(G, [(0, 1)], into, set(), set()))
+        dist, rev, path = D.way(G, [(0, 1)], into, set(), self.YARD)
+        self.assertEqual((rev, path[:4]), (1, [(0, 1), (1, 1), (4, 1), (4, 0)]))   # (in, on out, back, into a hall)
+        self.assertAlmostEqual(dist, G.len[1] + 2 * G.len[4] + D.REVERSE_M + G.len[path[-1][0]], places=3)
+
+    def test_a_routes_pull_in_finds_a_hall(self):
+        G = D.Graph(self.G, [1, 0, 0, 0, 0, 0])
+        groups = D.depots(G, self.YARD)
+        routes = [{"route": "9", "shape": "s", "edges": [[0, 1, 0.0, 100.0]], "turn": ["loop", "depot"]}]
+        (r,) = D.depot_runs(G, routes, groups, set(), self.YARD)
+        self.assertEqual((r[0], r[2], r[3], r[5]), ("9", "pull-in", 0, 1))
+        (r,) = D.depot_runs(G, routes, groups, set(), set())
+        self.assertIsNone(r[4])
+
+
 class Switches(unittest.TestCase):
     def test_an_end_with_no_pass_and_a_straight_pair_with_none(self):
         # node 1: edge 0 ends there from the west, edge 1 goes on east (straight), edge 2 leaves north-east; passes only
