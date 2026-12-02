@@ -183,6 +183,39 @@ def node(nid, lat, lon, **tags):
     return {"type": "node", "id": nid, "lat": lat, "lon": lon, "tags": tags}
 
 
+class City(unittest.TestCase):
+    """The city's file against a line's (#973)."""
+
+    def rec(self, fid, x=0.0, y=0.0, kind="pole", **more):
+        return {"id": fid, "kind": kind, "x": x, "y": y, "mount": "ground", "source": "dtmpoints", **more}
+
+    def test_a_lines_records_against_the_citys(self):
+        city = [self.rec("a"), self.rec("b", 5.0), self.rec("c", kind="signal"), self.rec("d", heading=90.0), self.rec("z")]
+        line = [self.rec("a", 0.03), self.rec("b", 5.2), self.rec("c"), self.rec("d", heading=95.0),
+                self.rec("e", kind="bench", source="osm")]
+        r = F.check(city, line)
+        self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"]), (2, [("b", 0.2)], ["c"], 1))
+        self.assertEqual(r["missing"], {("bench", "dtmpoints"): 1} if False else {("bench", "osm"): 1})
+
+    def test_the_lines_answers_together_hold_each_object_once(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "raw", "dtmpoints"))
+            for ln, ids, day in (("9", (1, 2), "2026-11-01"), ("17", (2, 3), "2026-11-06")):
+                with open(os.path.join(d, "raw", "dtmpoints", f"line{ln}.json"), "w", encoding="utf-8") as fh:
+                    json.dump({"fetched": day, "features": [{"attributes": {"ctmtp_kod": 606010, "objectid": i}} for i in ids]}, fh)
+            with open(os.path.join(d, "raw", "dtmpoints", "line9.signs.json"), "w", encoding="utf-8") as fh:
+                json.dump({"signs": []}, fh)   # (the stop signs' answers are not the points')
+            raw, what = F.city_points(d)
+            self.assertEqual((sorted(f["attributes"]["objectid"] for f in raw["features"]), raw["fetched"], what),
+                             ([1, 2, 3], "2026-11-06", "lines 9, 17"))
+            # the network's own answer, once fetched, is the one read
+            with open(os.path.join(d, "raw", "dtmpoints", "city.json"), "w", encoding="utf-8") as fh:
+                json.dump({"fetched": "2026-12-02", "features": []}, fh)
+            self.assertEqual(F.city_points(d)[1], "the network")
+
+
 class Osm(unittest.TestCase):
     NODES = [node(1, 3, 20, amenity="bench"), node(2, 3, 30, amenity="bench", direction="NW", backrest="no"),
              node(3, 3, 40, amenity="waste_basket", support="street_lamp"),
