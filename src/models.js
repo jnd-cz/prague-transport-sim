@@ -22,7 +22,7 @@ const texturesOf = (m) => Object.values(m).filter((v) => v?.isTexture);
 
 // Frees the GPU memory of an object that leaves for good (an AI tram, a cross-street car, the last
 // shift's objects): its geometries, materials and their textures. It skips the shared ones and the
-// world's geometry, whose arrays are dropped after upload (main.js uploadWorld), so it could not be
+// world's geometry, whose arrays are dropped after upload (src/world.js uploadWorld), so it could not be
 // uploaded again. (Without it, every AI tram left 5 canvas textures and a material on the GPU.)
 export function disposeModel(root) {
   root.traverse((o) => {

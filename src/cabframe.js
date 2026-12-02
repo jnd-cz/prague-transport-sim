@@ -15,7 +15,7 @@ const LEAN = 0.25, LEAN_TO = 1.3; // the eye leans towards the window it looks o
 // 20 mm a pixel): the seat 0.32 m left of the centre line, its backrest 1.4 m and its front edge 1.0 m behind the nose,
 // the eye over its middle, left of the centre as a real driver sits (maintainer, 2026-11-17). It was on the centre line 0.8 m behind the nose, about over the desk. Its
 // height is the old one: the drawing's side view has no seat. x left of the centre line, h over the rail, back from the
-// body's front; src/main.js places the camera there
+// body's front; src/cameras.js places the camera there
 export const EYE = { x: 0.32, h: 2.39, back: 1.2 };
 // z from the body's front (negative), x left of the centre line, h over the rail
 const dz = (z) => z - CAB.front;
@@ -89,7 +89,7 @@ function door(open) {
 }
 
 // How far the head turns each way: until the screen's edge shows a little of the cab's rear wall past the cab window
-// (left) or reaches the front door's rear jamb (right), with the eye leant towards it (src/main.js); fov: the camera's
+// (left) or reaches the front door's rear jamb (right), with the eye leant towards it (src/cameras.js); fov: the camera's
 // vertical one (degrees), aspect: width / height
 export function lookLimits(fov, aspect) {
   const halfH = Math.atan(Math.tan((fov / 2) * Math.PI / 180) * aspect), lean = LEAN * LEAN_TO;
@@ -113,7 +113,7 @@ export class CabFrame {
     this.w = this.h = 0;
   }
 
-  // car: the lead car's object; front: its body's front in its frame (src/main.js leadFront); open: the doors (0..1);
+  // car: the lead car's object; front: its body's front in its frame (src/cameras.js leadFront); open: the doors (0..1);
   // hole: the mirror's frame while it is shown (its picture is in the scene's canvas, under this one)
   draw(camera, car, front, open = 0, hole = null) {
     const cv = this.cv, dpr = Math.min(2, window.devicePixelRatio || 1);

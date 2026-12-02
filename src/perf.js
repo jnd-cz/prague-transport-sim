@@ -9,7 +9,7 @@
 // game's steps, the scene made ready, the draw calls sent). An interval far over it is spent drawing, in the
 // browser's compositor or waiting for the display, which a smaller picture can shorten; one near it is the CPU's,
 // which it cannot (#705: Firefox has no GPU timer, and most of the weak machines' results come from it).
-// The performance test adds two measures that need no timer either (src/main.js): the draw waited for, and a
+// The performance test adds two measures that need no timer either (src/perfTest.js): the draw waited for, and a
 // stretch at half the resolution.
 
 import { GFX } from './gfx.js';

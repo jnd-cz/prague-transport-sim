@@ -1,0 +1,173 @@
+{
+ "schema": 1,
+ "issue": 967,
+ "line": "17",
+ "graph": "0ffcad51",
+ "title": "The city's stop points: where the front stops",
+ "classes": [
+  {
+   "class": "far",
+   "rule": "the survey's sign is taken up to 5 m from the stop's reference (the maintainer, 2026-12-01); farther, asked",
+   "stops": 20,
+   "answered": 20,
+   "against": 0,
+   "cards": 0
+  },
+  {
+   "class": "none",
+   "rule": "no point along the stop's platform: asked",
+   "stops": 0,
+   "answered": 0,
+   "against": 0,
+   "cards": 0
+  },
+  {
+   "class": "osm",
+   "rule": "no survey sign along the platform: OSM's stop position on its track is where the front stops",
+   "stops": 34,
+   "answered": 34,
+   "against": 1,
+   "cards": 0
+  },
+  {
+   "class": "rule",
+   "rule": "neither a survey sign nor OSM's stop position along the platform: the front stops 0.5 m inside its front end",
+   "stops": 0,
+   "answered": 0,
+   "against": 0,
+   "cards": 0
+  },
+  {
+   "class": "track",
+   "rule": "a point on the track with no sign's place beside it (a pin or the timetable's point answered in the five lines' review, a survey sign within 1.5 m of the track's centre): asked, the sign placed where it stands",
+   "stops": 10,
+   "answered": 8,
+   "against": 0,
+   "cards": 2
+  }
+ ],
+ "findings": [
+  {
+   "kind": "stop point",
+   "id": "U2731Z1P",
+   "title": "Hodkovičky A",
+   "x": -2380.09,
+   "y": -7409.57,
+   "stop": "Hodkovičky",
+   "code": "A",
+   "lines": [
+    "3",
+    "17",
+    "20",
+    "92"
+   ],
+   "class": "track",
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -2380.09,
+     "y": -7409.57,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -2380.02,
+     "y": -7409.58,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -2379.96,
+     "y": -7409.21,
+     "label": "the timetable's point (on the track)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -2380.23,
+     "y": -7409.95,
+     "label": "the platform's front end",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "my own mark: place it on the map",
+    "unsure"
+   ],
+   "place_options": {
+    "my own mark: place it on the map": 1
+   },
+   "place_option": "my own mark: place it on the map",
+   "points": {},
+   "feed": [
+    -2377.7,
+    -7409.98
+   ],
+   "pinFrom": "truth",
+   "osm_node": 13275534335,
+   "info": "Hodkovičky A (U2731Z1P; lines 3, 17, 20, 92): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
+  },
+  {
+   "kind": "stop point",
+   "id": "U2731Z2P",
+   "title": "Hodkovičky B",
+   "x": -2380.61,
+   "y": -7398.36,
+   "stop": "Hodkovičky",
+   "code": "B",
+   "lines": [
+    "3",
+    "17",
+    "20",
+    "92"
+   ],
+   "class": "track",
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -2380.61,
+     "y": -7398.36,
+     "label": "the point now, on the track",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -2380.52,
+     "y": -7398.4,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -2380.35,
+     "y": -7397.63,
+     "label": "the timetable's point (on the track)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -2380.46,
+     "y": -7397.94,
+     "label": "the platform's front end",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "my own mark: place it on the map",
+    "unsure"
+   ],
+   "place_options": {
+    "my own mark: place it on the map": 1
+   },
+   "place_option": "my own mark: place it on the map",
+   "points": {},
+   "feed": [
+    -2382.39,
+    -7397.32
+   ],
+   "pinFrom": "truth",
+   "osm_node": 13275534336,
+   "info": "Hodkovičky B (U2731Z2P; lines 3, 17, 20, 92): its point lies on the track (your answer in the five lines' review, at a pin on the track), with no place of the sign beside it. Place the sign where it stands, on the platform or the sidewalk."
+  }
+ ]
+}
