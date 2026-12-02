@@ -48,7 +48,8 @@ mesh of the current inputs is not there, city_terrain.py builds it first (13 min
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
 its outputs and log are put back as that run left them (tools/stepcache.py, #511): a rebuild after a change to one
-rule runs the steps that read what changed. The steps side by side are keyed with data/lineN.json as build_line
+rule runs the steps that read what changed. Its turn among the heavy jobs says what a full run takes, from each step's
+last recorded run (full_time, #815): its watch measures it against that. The steps side by side are keyed with data/lineN.json as build_line
 left it (what they read of it; the writers rewrite it meanwhile).
 Logs: reports/rebuild/lineN.<step>.log, summary in lineN.log (each step's seconds, or "skip", and why it ran),
 reports/rebuild/heights.log, heights.summary.log, ground.summary.log, validation.md. After it: python -I
@@ -115,7 +116,7 @@ def after(line):
     return [["placement.py", "--line", line], ["track_styles.py", "--line", line], ["features.py", "--line", line]]
 
 
-def steps(line):
+def steps(line, say=True):
     """The steps in order before the groups (build_line, then the platforms), the groups that run side by side (each
     group's steps in order), and the steps after them. The platforms go before: dtm names each shelter's stop from their
     polygons, and beside them it read whichever lineN.json was there first (#617: #512's rebuild wrote no shelter's
@@ -124,7 +125,8 @@ def steps(line):
     first = [["build_line.py", *BUILD.get(line, ["--line", line])], *[st for st in w if st[0] in BEFORE]]
     groups = [[st for st in w if st[0] not in BEFORE], [["geoportal.py", "--line", line]]]
     if line in HOLD:
-        print(f"line {line}: survey held, not built ({HOLD[line]}; tools/dtm_packages.py HOLD)", flush=True)
+        if say:
+            print(f"line {line}: survey held, not built ({HOLD[line]}; tools/dtm_packages.py HOLD)", flush=True)
     elif line in DTM:
         opl = [str(p.opl) for p in select_packages(ROOT, districts=DTM[line])]
         groups.append([["dtm.py", "--line", line, *opl], ["zps_source.py", "--line", line]])
@@ -362,6 +364,62 @@ def ground(lines):
     return f"ground, network and build ID of {', '.join(lines)}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
+def full_time(lines, par, side=None):
+    """(the seconds a run of these lines takes when every step runs, the steps with no record), from each step's last
+    recorded run in the step cache (#815): the city's steps in order; each line's steps before, beside (the longest
+    group) and after; the lines one after another, or with --parallel side by side, `side` at a time (the longest
+    line, or their sum over `side`); then the heights and structures, and the ground, as main() runs them. A rebuild
+    whose cache skips steps takes less: its time rule then never ends it early, and a full one is measured against
+    what a full one takes (the history's median of 'rebuild.py' mixed both: 50 min, against 141 for a full run)."""
+    missing = []
+
+    def t(label, st):
+        recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
+        if not recs or not recs[0].get("secs"):
+            missing.append(f"{label} {st[0][:-3]}")
+            return 0.0
+        return float(recs[0]["secs"])
+
+    def seq(label, sts):
+        return sum(t(label, st) for st in sts)
+    city = seq("city", [st for st, _, _ in CITY])
+    per = []
+    for line in lines:
+        first, groups, then = steps(line, say=False)
+        lab = f"line{line}"
+        per.append(seq(lab, first) + max([seq(lab, g) for g in groups] or [0.0]) + seq(lab, then))
+    if par and per:
+        lined = max(max(per), sum(per) / max(1, side or len(lines)))
+    else:
+        lined = sum(per)
+    heights = t("city", ["ipr_pits.py"]) + t("heights", ["line_heights.py", *lines]) + seq("city", [st for st, _, _ in CITY_AFTER])
+    for line in lines:
+        heights += t(f"line{line}", ["line_structures.py", "--line", line]) + t(f"line{line}", ["cross_level.py", "--line", line])
+        if line in DTM and line not in HOLD:
+            heights += t(f"line{line}", ["street_profile.py", "--build", line])
+    ground = sum(seq(f"line{line}", ground_steps(line)) for line in lines)
+    return city + lined + heights + ground, missing
+
+
+def expect(lines, par, median=None, out=sys.stdout):
+    """The seconds this rebuild says it expects (HeavyJob's expect): full_time(); where steps have no record, at least
+    `median` (the history's of its kind, None without one); None when nothing is known."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from sysinfo import workers
+    try:
+        secs, missing = full_time(lines, par, workers(2.5, most=len(lines)) if par else None)
+    except (OSError, ValueError, KeyError) as e:  # (no raw/: the build itself says so; the estimate is not its business)
+        print(f"rebuild: no expected time from the step cache ({e}); the history's: "
+              + (f"{median / 60:.0f} min" if median else "none"), file=out, flush=True)
+        return median
+    if missing and median:
+        secs = max(secs, median)
+    print(f"rebuild: expected {secs / 60:.0f} min, a full run of {' '.join(lines)} by the step cache's last runs"
+          + (f"; {len(missing)} steps without a record ({', '.join(missing[:4])}{' …' if len(missing) > 4 else ''})"
+             + (f", so at least the history's {median / 60:.0f} min" if median else "") if missing else ""), file=out, flush=True)
+    return secs or None
+
+
 def args(argv):
     """(lines, --parallel, the steps forced) from the command line; None when it does not parse."""
     lines, par, force, it = [], False, set(), iter(argv)
@@ -393,7 +451,7 @@ def main():
         sys.exit(0 if sys.argv[1:] in (["-h"], ["--help"]) else 2)
     lines, par, force = got
     FORCE.update(force)
-    CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
+    CACHE = CACHE or stepcache.Cache(ROOT, stepcache.machine_dir())
     t0 = time.time()
     first = city()
     if "FAILED" in first:
@@ -431,12 +489,16 @@ def main():
 if __name__ == "__main__":
     if args(sys.argv[1:]) is None:
         main()  # (prints the usage and exits: no turn in the queue for that)
-    from baseline_store import HeavyJob
+    from baseline_store import HeavyJob, expected, kind_of
     from board import check_rebuild_label
     check_rebuild_label("rebuild", warn_only=True)  # (a local rebuild is fine; its publish needs the label, #280)
     lines, par, _ = args(sys.argv[1:])
     from ground_mesh import PEAK_GB
+    CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
+    # (its expected time from a full run's steps, for the queue and its time rule, #815)
+    secs = expect(lines, par, expected(kind_of(sys.argv)))
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
     # while 2.5 GB a line built side by side, a line's ground (one at a time) and half the cores fit, #728, #702)
-    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB), "cores": max(1, (os.cpu_count() or 2) // 2)}):
+    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB), "cores": max(1, (os.cpu_count() or 2) // 2)},
+                  expect=secs):
         main()
