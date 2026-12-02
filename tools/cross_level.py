@@ -173,7 +173,9 @@ def smooth(v, ok, around):
     level there and the ramps pulled the 75 mm down to a 67 mm peak)."""
     k = int(round(SMOOTH / STEP))
     ker = np.ones(2 * k + 1)
-    num, den = np.convolve(np.where(ok, v, 0.0), ker, "same"), np.convolve(ok.astype(float), ker, "same")
+    # ("same" is as long as the longer of the two: a track shorter than the window, an edge's 10 m, got the window's)
+    box = lambda a: np.convolve(a, ker, "full")[k:k + len(a)]  # noqa: E731
+    num, den = box(np.where(ok, v, 0.0)), box(ok.astype(float))
     return np.where(around & (den > 0), num / np.maximum(den, 1e-9), 0.0)
 
 
