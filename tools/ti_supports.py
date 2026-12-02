@@ -78,9 +78,10 @@ def supports(raw, frame):
     return np.column_stack([np.ravel(x), np.ravel(y)])
 
 
-def gaps(lines, sup, reach=REACH, gap=GAP, step=SAMPLE):
+def gaps(lines, sup, reach=REACH, gap=GAP, step=SAMPLE, covered=None):
     """The stretches of track with no support within `reach` m: [(edge, from, to (m along it), length)], longest first.
-    `lines`: the graph's edges as shapely lines; `sup`: the supports' (n, 2) places."""
+    `lines`: the graph's edges as shapely lines; `sup`: the supports' (n, 2) places; covered(points (n, 2)) -> which
+    need none (under a roof: tools/pole_review.py)."""
     import numpy as np
     from scipy.spatial import cKDTree
     tree = cKDTree(sup) if len(sup) else None
@@ -90,6 +91,8 @@ def gaps(lines, sup, reach=REACH, gap=GAP, step=SAMPLE):
         s = np.linspace(0.0, ln.length, n)
         p = np.array([(q.x, q.y) for q in (ln.interpolate(v) for v in s)])
         ok = np.isfinite(tree.query(p, distance_upper_bound=reach)[0]) if tree is not None else np.zeros(n, bool)
+        if covered is not None:
+            ok |= np.asarray(covered(p), bool)
         run = None
         for i in range(n + 1):
             if i < n and not ok[i]:
