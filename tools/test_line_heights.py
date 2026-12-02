@@ -745,6 +745,48 @@ class Older(unittest.TestCase):
         c, _ = self.hump(top=0.4)
         self.assertEqual(ha.archive_before_lidar([c]), 0)
 
+    def test_a_low_hump_goes_where_the_lidar_lies_with_the_surveys_street(self):
+        # (#971, Vozovna Střešovice: a record of 1999 up to 0.56 m over the lidar on a depot's leg of no known
+        # construction, the survey's paved area under it with the lidar)
+        c, ground = self.hump(top=0.4)
+        for x in c.bins:
+            x['kind'], x['street'] = 'unknown', ground(x['s']) - ha.LIDAR_ON_STREET
+        n = ha.archive_before_lidar([c])
+        self.assertGreater(n, 0)
+        self.assertTrue(all(x['src'] == 'lidar' for x in c.bins if 140 < x['s'] < 260))   # (over STREET_OVER, and on to the edge)
+        self.assertTrue(all(abs(x['z'] - ground(x['s']) - ha.LIDAR_OFFSET) < 1e-9 for x in c.bins if x['src'] == 'lidar'))
+        # the lidar off the survey's street by more than LIDAR_WITH: the two do not agree, and the record stays
+        c, ground = self.hump(top=0.4)
+        for x in c.bins:
+            x['street'] = ground(x['s']) - .2
+        self.assertEqual(ha.archive_before_lidar([c]), 0)
+        # under the lidar from STREET_UNDER on with it, on track of any construction; without the street not before UNDER_OFF
+        c, ground = self.hump(top=-0.17)
+        self.assertEqual(ha.archive_before_lidar([c]), 0)
+        for x in c.bins:
+            x['street'] = ground(x['s']) - ha.LIDAR_ON_STREET
+        self.assertGreater(ha.archive_before_lidar([c]), 0)
+
+    def test_the_surveys_paved_areas_give_the_bins_their_street(self):
+        import json
+        import tempfile
+        c, _ = self.hump()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'city.dtm.json'
+            path.write_text(json.dumps({'areas': [
+                {'c': 'road', 'l': 0, 'r': [[100, -5, 150.0], [200, -5, 150.0], [200, 5, 152.0], [100, 5, 152.0]]},
+                {'c': 'tram', 'l': 0, 'r': [[200, -5, 160.0], [300, -5, 160.0], [300, 5, 160.0], [200, 5, 160.0]]},
+                {'c': 'building', 'l': 0, 'r': [[300, -5, 170.0], [350, -5, 170.0], [350, 5, 170.0], [300, 5, 170.0]]}]}))
+            self.assertEqual(quiet(ha.street_heights, [c], path), 40)
+            self.assertTrue(all(abs(x['street'] - 160.0) < 1e-6 for x in c.bins if 200 < x['s'] < 300))
+            # (the tram body is no street under track that is not known as paved: grass and ballast lie on it too)
+            for x in c.bins:
+                x['kind'] = 'open'
+            self.assertEqual(quiet(ha.street_heights, [c], path), 20)
+            self.assertEqual(quiet(ha.street_heights, [c], Path(d) / 'none.json'), 0)
+        self.assertEqual([x['street'] for x in c.bins if x['s'] < 100 or x['s'] > 200], [None] * 61)
+        self.assertTrue(all(abs(x['street'] - 151.0) < 1e-6 for x in c.bins if 100 < x['s'] < 200))
+
     def test_on_a_structure_and_another_level_the_archive_stays(self):
         c, _ = self.hump(flags=['structure_hint'])
         self.assertEqual(ha.archive_before_lidar([c]), 0)
