@@ -197,13 +197,20 @@ def as_line(city, e):
     return data, areas, own, dr
 
 
-def edge_cross_level(city, e):
+def edge_cross_level(city, e, built=None):
     """Edge e's cross level every STEP m from its first node, in 0.01 mm (+ = the left rail lower, as the edge is drawn);
-    None where it is level throughout."""
-    data, areas, (s0, s1), dr = as_line(city, e)
-    tris = CL.survey_tris(areas)
-    survey = (lambda x, y: CL.sample_tris(tris, np.asarray(x, float), np.asarray(y, float))) if len(tris) else None
-    c = np.asarray(CL.build(data, city.sample, city.truth, survey)["path"], float)
+    None where it is level throughout. `built`: the paths already worked out, by their edges and directions, filled
+    here: an edge is read on its path, ten times its length on average, and the graph's 2,404 edges have 1,459 paths."""
+    _, pieces, (s0, s1), dr = edge_styles.chain(city.T, e)
+    key = tuple((x, d) for x, d, *_ in pieces)
+    c = built.get(key) if built is not None else None
+    if c is None:
+        data, areas, _, _ = as_line(city, e)
+        tris = CL.survey_tris(areas)
+        survey = (lambda x, y: CL.sample_tris(tris, np.asarray(x, float), np.asarray(y, float))) if len(tris) else None
+        c = np.asarray(CL.build(data, city.sample, city.truth, survey)["path"], float)
+        if built is not None:
+            built[key] = c
     n = int((s1 - s0) / CL.STEP) + 2
     t = np.minimum(np.arange(n) * CL.STEP, s1 - s0)
     v = np.interp((s0 + t) if dr > 0 else (s1 - t), np.arange(len(c)) * CL.STEP, c) * dr
@@ -484,8 +491,9 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: write it first")
         levels, todo = doc.get("asRead") or doc["crossLevel"], ()
+    built = {}
     for k, e in enumerate(todo):
-        levels[e] = edge_cross_level(city, e)
+        levels[e] = edge_cross_level(city, e, built)
         if (k + 1) % 200 == 0:
             print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
     read, length = levels, city.T.length
