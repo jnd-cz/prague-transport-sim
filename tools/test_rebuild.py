@@ -640,5 +640,56 @@ class ArgsTest(unittest.TestCase):
         self.assertIsNone(rebuild.args(["--help"]))
 
 
+class Records:
+    """A step cache's records stand-in: every step ran 60 s, but for `secs`; the steps in `none` have no record."""
+    def __init__(self, secs=None, none=()):
+        self.secs, self.none = secs or {}, set(none)
+
+    def name(self, label, tool, args):
+        return (label, tool)
+
+    def records(self, name):
+        return [] if name in self.none else [{"secs": self.secs.get(name, 60.0), "when": "2026-12-02 18:00"}]
+
+
+class ExpectTest(unittest.TestCase):
+    """A rebuild's expected time is a full run of its lines by the step cache's last runs (#815)."""
+    def setUp(self):
+        line = ([["build_line.py"], ["platforms.py"]], [[["osm_speeds.py"], ["cant.py"]], [["geoportal.py"]]], [["placement.py"]])
+        for p in (mock.patch.object(rebuild, "steps", lambda n, say=True: line),
+                  mock.patch.object(rebuild, "CITY", [(["track_graph.py"], "", ""), (["dtm.py", "--city"], "", "")]),
+                  mock.patch.object(rebuild, "CITY_AFTER", [(["edge_structures.py"], "", "")]),
+                  mock.patch.object(rebuild, "DTM", {"9": ()}), mock.patch.object(rebuild, "HOLD", {}),
+                  mock.patch.object(rebuild, "ground_steps", lambda n: [["ground_mesh.py"]]),
+                  mock.patch.object(rebuild, "CACHE", Records({("line17", "build_line.py"): 600.0}))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_phases_in_the_order_they_run(self):
+        # (city 120; a line 120 before, the longer group 120, 60 after: 300, line 17 840 with its 600 s build_line;
+        # heights: ipr_pits, line_heights, edge_structures 180, each line's structures and cross level 120, line 9's
+        # street surfaces 60: 480; ground 60 a line)
+        self.assertEqual(rebuild.full_time(["9", "17"], False), (120 + 300 + 840 + 480 + 120, []))
+        self.assertEqual(rebuild.full_time(["9", "17"], True, 2), (120 + 840 + 480 + 120, []))  # (the longest line)
+        self.assertEqual(rebuild.full_time(["9", "17"], True, 1), (120 + 1140 + 480 + 120, []))  # (one at a time)
+
+    def test_steps_without_a_record_take_at_least_the_historys_time(self):
+        rebuild.CACHE.none = {("line17", "geoportal.py"), ("heights", "line_heights.py")}
+        self.assertEqual(rebuild.full_time(["9", "17"], False), (1800, ["line17 geoportal", "heights line_heights"]))
+        out = io.StringIO()
+        self.assertEqual(rebuild.expect(["9", "17"], False, 3600.0, out=out), 3600.0)
+        self.assertIn("rebuild: expected 60 min, a full run of 9 17 by the step cache's last runs; 2 steps without a "
+                      "record (line17 geoportal, heights line_heights), so at least the history's 60 min", out.getvalue())
+        self.assertEqual(rebuild.expect(["9", "17"], False, 600.0, out=out), 1800.0)  # (more than the history's)
+        rebuild.CACHE.none = {("line9", "build_line.py")}
+        self.assertEqual(rebuild.expect(["9"], False, None, out=out), 120 + 240 + 360 + 60)  # (no history: what is known)
+
+    def test_without_raw_the_historys_time(self):
+        out = io.StringIO()
+        with mock.patch.object(rebuild, "steps", mock.Mock(side_effect=FileNotFoundError("raw/dtm"))):
+            self.assertEqual(rebuild.expect(["9"], False, 3000.0, out=out), 3000.0)
+        self.assertIn("no expected time from the step cache (raw/dtm); the history's: 50 min", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

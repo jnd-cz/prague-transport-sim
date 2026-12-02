@@ -1063,9 +1063,13 @@ the pinned #291 and only proposes.
   started (on Windows a Job Object: a stopped `heavy.py` stops its command too), exits 86 and prints one line: what,
   how long, how much against what. The board lists the jobs a watch ended in the last hour. The expected time is
   `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
-  runs (a command's script and its option names) in `history.jsonl` beside the tickets (a rebuild's is its kind's
-  median: which steps the step cache skips is known only as it runs). `--no-limit` (`TRAM_HEAVY_NOLIMIT=1`) keeps
-  the warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
+  runs (a command's script and its option names) in `history.jsonl` beside the tickets. `rebuild.py` states what a
+  full run of its lines takes, from each step's last recorded run in the step cache (`rebuild.full_time`: the
+  city's steps, the lines one after another or side by side, the heights, the ground), at least the history's median
+  where steps have no record: a rebuild whose cache skips steps runs under it, a full one is measured against a
+  full one (the median of `rebuild.py` mixed both, 50 min against 141 for a full run; the estimate before each full
+  run this week: 111 min for one of 110, 162 for one of 141, 160 for 2026-12-02's evening run). `--no-limit`
+  (`TRAM_HEAVY_NOLIMIT=1`) keeps the warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
 - **The owner hears of it.** A session reads a background command's output when the command ends, so a warning a
   running job prints reaches nobody in time (on 2026-12-02 a rebuild ran 2.9× its expected time while other
   sessions' jobs waited, and nobody was told). Beside a heavy job started in the background, start
