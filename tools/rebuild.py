@@ -12,7 +12,13 @@ First, once, the city's track graph (track_graph: data/city.graph.json, from DI'
 reads it, #715), its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures,
 data/city.structures.json), its curvature (cant --graph, data/city.curvature.json) and the timetable's routes over it
 (graph_routes, data/city.routes.json): none reads a line's file, and a line's build may take its route from them
-(build_line.py --from-routes, #715 step 2). Then per line:
+(build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
+platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
+data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms) and the
+track styles of every edge with the rails' height over the bed (edge_styles: data/city.styles.json; it reads the
+survey and the lidar as it is, before ipr_pits). After the lines' heights, which write the city's with them, the
+structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
+data/city.crosslevel.json): both read the built top of rail. Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -124,8 +130,8 @@ def steps(line):
 
 def names():
     """Every step's name (for --from)."""
-    out = {"build_line", "geoportal", "dtm", "zps_source", "track_graph", "graph_structures", "graph_routes", "ipr_pits", "line_heights", "line_structures", "cross_level",
-           "street_profile"}
+    out = {"build_line", "geoportal", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
+    out |= {st[0][:-3] for st, _, _ in CITY + CITY_AFTER}
     return out | {st[0][:-3] for st in writers("17") + after("17") + ground_steps("17")}
 
 
@@ -237,7 +243,14 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["osm_speeds.py", "--graph"], "graph_speeds.log", "the track graph's speeds"),  # (and the way trams run on each edge)
         (["graph_structures.py"], "graph_structures.log", "the track graph's structures"),  # (OSM's bridges, tunnels, roads under)
         (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
-        (["graph_routes.py"], "graph_routes.log", "the track graph's routes")]  # (after the speeds' one-way tracks)
+        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),  # (after the speeds' one-way tracks)
+        # the city's world along the graph (#715 step 4): each reads the ones before it
+        (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
+        (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
+        (["edge_styles.py"], "edge_styles.log", "the track styles of every edge")]  # (the survey's areas; the lidar before ipr_pits)
+# The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
+CITY_AFTER = [(["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
+              (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge")]  # (the decks, the styles)
 
 
 def city():
@@ -257,7 +270,8 @@ def city():
 
 def heights(lines):
     """IPR's pits under the survey's streets (tools/ipr_pits.py: one file for the city from every line's survey, read by
-    every step after it, #867), then the top of rail of the lines rebuilt (tools/line_heights.py), after all their steps."""
+    every step after it, #867), then the top of rail of the lines rebuilt (tools/line_heights.py), after all their steps;
+    what reads it per line, and last the city's steps that do (CITY_AFTER)."""
     t = time.time()
     log = os.path.join(ROOT, "reports", "rebuild", "ipr_pits.log")
     times = [run_step("city", ["ipr_pits.py"], log, phase="heights")]
@@ -284,6 +298,10 @@ def heights(lines):
             times.append(run_step(f"line{line}", ["street_profile.py", "--build", line], log, phase="heights", needs=needs(line)))
             if times[-1][2] not in (0, "skip"):
                 return f"street surfaces of line {line}: FAILED, see reports/rebuild/line{line}.street_profile.log"
+    for st, name, what in CITY_AFTER:
+        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", name), phase="heights"))
+        if times[-1][2] not in (0, "skip"):
+            return f"{what}: FAILED, see reports/rebuild/{name}"
     with open(os.path.join(ROOT, "reports", "rebuild", "heights.summary.log"), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [t[0][:-3] for t in times if t[6]]

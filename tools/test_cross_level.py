@@ -81,6 +81,12 @@ class Level(unittest.TestCase):
         self.assertFalse(self.run_rule(fall, res=np.full(60, 0.05)).any())
         self.assertFalse(self.run_rule(fall, street_=np.zeros(60, bool)).any())
 
+    def test_a_track_shorter_than_the_smoothing_window(self):
+        # (an edge of the city's graph read as a line, 10 m of it: six samples under a window of seven)
+        got = cl.smooth(np.full(6, 0.03), np.array([1, 1, 0, 1, 1, 1], bool), np.ones(6, bool))
+        self.assertEqual(got.shape, (6,))
+        np.testing.assert_allclose(got, 0.03)
+
     def test_grass_and_ballast_are_open_bed(self):
         s = np.arange(0, 100.0, cl.STEP)
         m = cl.masks({"styles": [{"s0": 20, "s1": 40, "style": "grass"}, {"s0": 60, "s1": 80, "style": "embedded"}],
