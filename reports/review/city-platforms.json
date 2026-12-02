@@ -1,0 +1,839 @@
+{
+ "schema": 1,
+ "issue": 967,
+ "line": "17",
+ "graph": "0ffcad51",
+ "title": "The city's stops with no platform: their type and platform",
+ "findings": [
+  {
+   "kind": "stop with no platform",
+   "id": "U138Z1P",
+   "title": "Pražské Jezulátko A",
+   "x": -1241.65,
+   "y": -21.18,
+   "stop": "Pražské Jezulátko",
+   "code": "A",
+   "lines": [
+    "12",
+    "15",
+    "17",
+    "20",
+    "22",
+    "23",
+    "93",
+    "97"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -1241.65,
+     "y": -21.18,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1241.5,
+     "y": -32.2,
+     "label": "your placed sign (data/truth.json)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1238.67,
+     "y": -21.24,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -1239.14,
+     "y": -32.41,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -1239.14,
+    -32.41
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Pražské Jezulátko A (U138Z1P; lines 12, 15, 17, 20, 22, 23, 93, 97): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U140Z3P",
+   "title": "Hládkov C",
+   "x": -2372.75,
+   "y": 476.18,
+   "stop": "Hládkov",
+   "code": "C",
+   "lines": [
+    "23"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -2372.75,
+     "y": 476.18,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -2374.09,
+     "y": 476.41,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": -2374.83,
+     "y": 480.6,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -2373.27,
+     "y": 480.38,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -2373.27,
+    480.38
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Hládkov C (U140Z3P; lines 23): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U333Z1P",
+   "title": "Líbeznická A",
+   "x": 3050.6,
+   "y": 4230.18,
+   "stop": "Líbeznická",
+   "code": "A",
+   "lines": [
+    "17",
+    "24",
+    "90"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 3050.6,
+     "y": 4230.18,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 3053.32,
+     "y": 4230.8,
+     "label": "your placed sign (data/truth.json)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3053.49,
+     "y": 4230.21,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 3053.32,
+     "y": 4230.8,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    3053.32,
+    4230.8
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Líbeznická A (U333Z1P; lines 17, 24, 90): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U333Z2P",
+   "title": "Líbeznická B",
+   "x": 3053.47,
+   "y": 4265.37,
+   "stop": "Líbeznická",
+   "code": "B",
+   "lines": [
+    "17",
+    "24",
+    "90"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 3053.47,
+     "y": 4265.37,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 3051.37,
+     "y": 4266.09,
+     "label": "your placed sign (data/truth.json)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3048.66,
+     "y": 4264.77,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 3048.88,
+     "y": 4265.51,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    3048.88,
+    4265.51
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Líbeznická B (U333Z2P; lines 17, 24, 90): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U337Z12P",
+   "title": "Lihovar D",
+   "x": -1314.66,
+   "y": -3990.66,
+   "stop": "Lihovar",
+   "code": "D",
+   "lines": [
+    "20",
+    "21"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -1314.66,
+     "y": -3990.66,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1304.76,
+     "y": -3989.72,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2
+   },
+   "front": [
+    -1314.25,
+    -3987.58
+   ],
+   "info": "Lihovar D (U337Z12P; lines 20, 21): the timetable's stop has no OSM platform beside its track. The maintainer: built, not in OSM yet (maintainer, #965 (2026-12-01), on the pictures of the places). A platform OSM lacks: place its two ends. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U337Z13P",
+   "title": "Lihovar C",
+   "x": -1358.02,
+   "y": -3976.94,
+   "stop": "Lihovar",
+   "code": "C",
+   "lines": [
+    "20",
+    "21"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -1358.02,
+     "y": -3976.94,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1359.4,
+     "y": -3978.82,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2
+   },
+   "front": [
+    -1358.19,
+    -3978.23
+   ],
+   "info": "Lihovar C (U337Z13P; lines 20, 21): the timetable's stop has no OSM platform beside its track. The maintainer: built, not in OSM yet (maintainer, #965 (2026-12-01), on the pictures of the places). A platform OSM lacks: place its two ends. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U474Z1P",
+   "title": "Vysočanská A",
+   "x": 6130.93,
+   "y": 1868.9,
+   "stop": "Vysočanská",
+   "code": "A",
+   "lines": [
+    "31"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 6130.93,
+     "y": 1868.9,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 6140.32,
+     "y": 1872.25,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 6145.66,
+     "y": 1869.98,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 6141.69,
+     "y": 1868.6,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    6141.69,
+    1868.6
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Vysočanská A (U474Z1P; lines 31): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U482Z4P",
+   "title": "Náměstí Bratří Synků D",
+   "x": 1072.92,
+   "y": -2676.72,
+   "stop": "Náměstí Bratří Synků",
+   "code": "D",
+   "lines": [
+    "2",
+    "13"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 1072.92,
+     "y": -2676.72,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1072.96,
+     "y": -2676.54,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 1076.58,
+     "y": -2677.29,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 1076.65,
+     "y": -2676.99,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    1076.65,
+    -2676.99
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Náměstí Bratří Synků D (U482Z4P; lines 2, 13): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U518Z1P",
+   "title": "Orionka A",
+   "x": 2528.53,
+   "y": -1667.05,
+   "stop": "Orionka",
+   "code": "A",
+   "lines": [
+    "10",
+    "91"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 2528.53,
+     "y": -1667.05,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 2528.48,
+     "y": -1666.83,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": 2531.32,
+     "y": -1672.36,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 2528.16,
+     "y": -1672.57,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    2528.16,
+    -1672.57
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Orionka A (U518Z1P; lines 10, 91): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U703Z7P",
+   "title": "Staroměstská H",
+   "x": -510.44,
+   "y": 297.41,
+   "stop": "Staroměstská",
+   "code": "H",
+   "lines": [
+    "17",
+    "93"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -510.44,
+     "y": 297.41,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -511.4,
+     "y": 295.27,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -511.4,
+    295.27
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Staroměstská H (U703Z7P; lines 17, 93): the timetable's stop has no OSM platform beside its track. The maintainer: a diversion's stop (maintainer, #965 (2026-12-01), on the pictures of the places). What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U703Z8P",
+   "title": "Staroměstská G",
+   "x": -487.41,
+   "y": 273.24,
+   "stop": "Staroměstská",
+   "code": "G",
+   "lines": [
+    "17",
+    "93"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -487.41,
+     "y": 273.24,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -484.42,
+     "y": 279.92,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -484.42,
+    279.92
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Staroměstská G (U703Z8P; lines 17, 93): the timetable's stop has no OSM platform beside its track. The maintainer: a diversion's stop (maintainer, #965 (2026-12-01), on the pictures of the places). What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U807Z7P",
+   "title": "Ústřední dílny DP G",
+   "x": 7722.98,
+   "y": -2484.9,
+   "stop": "Ústřední dílny DP",
+   "code": "G",
+   "lines": [
+    "6",
+    "10",
+    "11",
+    "21",
+    "22",
+    "26"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": 7722.98,
+     "y": -2484.9,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 7720.74,
+     "y": -2483.91,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": 7721.33,
+     "y": -2483.4,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "unsure"
+   ],
+   "place_options": {
+    "street-level, its sign on the sidewalk: place its two ends": 2
+   },
+   "front": [
+    7721.33,
+    -2483.4
+   ],
+   "info": "Ústřední dílny DP G (U807Z7P; lines 6, 10, 11, 21, 22, 26): the timetable's stop has no OSM platform beside its track. The maintainer: on the road, no platform (maintainer, #965 (2026-12-01), on the pictures of the places). Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U997Z3P",
+   "title": "Lazarská C",
+   "x": -249.18,
+   "y": -862.83,
+   "stop": "Lazarská",
+   "code": "C",
+   "lines": [
+    "93",
+    "97",
+    "98",
+    "99"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -249.18,
+     "y": -862.83,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -250.7,
+     "y": -864.32,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": -245.34,
+     "y": -864.04,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -245.54,
+     "y": -865.38,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -245.54,
+    -865.38
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Lazarská C (U997Z3P; lines 93, 97, 98, 99): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  },
+  {
+   "kind": "stop with no platform",
+   "id": "U997Z4P",
+   "title": "Lazarská D",
+   "x": -217.05,
+   "y": -795.29,
+   "stop": "Lazarská",
+   "code": "D",
+   "lines": [
+    "93",
+    "97",
+    "98",
+    "99"
+   ],
+   "status": "review",
+   "mag": 1,
+   "pick": true,
+   "marks": [
+    {
+     "x": -217.05,
+     "y": -795.29,
+     "label": "the timetable's point",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -217.06,
+     "y": -795.48,
+     "label": "the survey's sign",
+     "color": "#ff3b30"
+    },
+    {
+     "x": -219.27,
+     "y": -793.96,
+     "label": "OSM's stop position",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -219.8,
+     "y": -794.54,
+     "label": "the front a street-level stretch counts back from",
+     "color": "#ffffff"
+    }
+   ],
+   "options": [
+    "a platform OSM lacks: place its two ends",
+    "street-level, its sign on the sidewalk: place its two ends",
+    "street-level, 1 T3 car back from the white mark",
+    "street-level, 2 T3 cars back from the white mark",
+    "street-level, 3 T3 cars back from the white mark",
+    "street-level, 4 T3 cars back from the white mark",
+    "the timetable's point is wrong: place the stop's sign",
+    "not built yet",
+    "unsure"
+   ],
+   "place_options": {
+    "a platform OSM lacks: place its two ends": 2,
+    "street-level, its sign on the sidewalk: place its two ends": 2,
+    "the timetable's point is wrong: place the stop's sign": 1
+   },
+   "front": [
+    -219.8,
+    -794.54
+   ],
+   "place_option": "the timetable's point is wrong: place the stop's sign",
+   "info": "Lazarská D (U997Z4P; lines 93, 97, 98, 99): the timetable's stop has no OSM platform beside its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. (The nearest OSM platform is not shown: it is often the other direction's.)"
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The line's files as the page loads them (src/main.js's until #421): data/lineN.json and the files beside it, the
+// optional ones where the line has them. `built` names every file loaded, for the credits, the provenance log and the
+// build's check (src/buildId.js checkBuild; tools/build_id.py FILES, which test_build_id holds to this list and main.js's).
+import { checkBuiltRoute } from './route.js';
+import { widenTramStreets } from './streets.js';
+import { readFeatures } from './features.js';
+import { setLine } from './i18n.js';
+import { crc32 } from './buildId.js';
+
+// load: the page's Loader (src/loading.js), its files asked for already; params: the page's address's
+export async function loadLine(load, lineId, params) {
+  const lineFile = await load.get(`data/line${lineId}.json`);
+  const data = await lineFile.json();
+  const lineBuild = crc32(lineFile.bytes); // (the line's build ID: every file of the line carries it, src/buildId.js, #702)
+  data.line = String(data.line);
+  checkBuiltRoute(data); // (the track as the build draws it: its curves, the run past the termini, radius and cant: #477, #478)
+  const built = { [`line${lineId}.json`]: data }; // every built file, for the credits and the provenance log
+  // ?profile=<name>: a trial height profile over the line's own, to drive and compare (reports/review/profiles/, #358)
+  if (params.has('profile')) {
+    const name = params.get('profile'), res = await fetch(`reports/review/profiles/line${lineId}-${encodeURIComponent(name)}.json`);
+    if (res.ok) {
+      const p = await res.json();
+      data.heights = p.heights;
+      data.heightSource = p.heightSource;
+      data.tracks.forEach((t, i) => { if (p.zs[i]) t.zs = p.zs[i]; else delete t.zs; });
+      const tag = document.createElement('div');
+      tag.textContent = `height profile: ${name}`;
+      tag.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:50;padding:1px 8px;font:12px monospace;color:#fff;background:#0009;pointer-events:none';
+      document.body.appendChild(tag);
+    } else console.warn(`no height profile ${name} for line ${lineId}: ${res.status}`);
+  }
+  setLine(data.line);
+  // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees
+  try {
+    const geoRes = await load.get(`data/line${lineId}.geo.json`);
+    if (geoRes.ok) {
+      data.geo = await geoRes.json();
+      const bin = await load.get(`data/${data.geo.buildings.file}`);
+      if (bin.ok) data.geo.buildings.arr = new Int16Array(await bin.arrayBuffer());
+      built[`line${lineId}.geo.json`] = data.geo;
+    }
+  } catch (e) { console.warn('no Geoportál data', e); }
+  widenTramStreets(data); // street widths include the tram tracks running down the middle
+  // optional surveyed streets (Prague DTM, tools/dtm.py) for the districts imported so far
+  try {
+    const r = await load.get(`data/line${lineId}.dtm.json`);
+    if (r.ok) { data.dtm = await r.json(); built[`line${lineId}.dtm.json`] = data.dtm; }
+  } catch { /* not imported for this line */ }
+  // optional OSM traffic signals (stop lines, signalled crossings; .claude/tools/osm_signals.py for now)
+  try {
+    const r = await load.get(`data/line${lineId}.signals.json`);
+    if (r.ok) { data.osmSignals = await r.json(); built[`line${lineId}.signals.json`] = data.osmSignals; }
+  } catch { /* none for this line */ }
+  // the feature layer (#14, tools/features.py): the line's placed objects, each with its source's id, kind, place,
+  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints)
+  try {
+    const r = await load.get(`data/line${lineId}.features.json`);
+    if (r.ok) {
+      const j = await r.json();
+      data.features = readFeatures(j);
+      if (data.features) built[`line${lineId}.features.json`] = j;
+    }
+  } catch { /* none for this line */ }
+  // the network the build made (tools/network.py, #658): the traffic's roads, lanes, footways and doors, the signals
+  // bound to the lanes, what the platforms read of the survey, the heights of what Start places. Start builds none of it.
+  {
+    const r = await load.get(`data/line${lineId}.network.json`);
+    if (!r.ok) throw new Error(`line ${lineId}: no network file (data/line${lineId}.network.json, tools/network.py): ${r.status}`);
+    data.network = await r.json();
+    if (!(data.network.version >= 4)) throw new Error(`line ${lineId}: the network file has no crossings over a bridge (built before #823): python -P -E tools/network.py --lines ${lineId}`);
+    built[`line${lineId}.network.json`] = data.network;
+  }
+  return { data, built, lineBuild };
+}

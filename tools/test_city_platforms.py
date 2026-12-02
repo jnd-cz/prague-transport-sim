@@ -112,6 +112,46 @@ class Platforms(unittest.TestCase):
             self.assertEqual(C.both_ways(pl, [[200.0, -3.0]]), [])                   # 40 m from either: said, not guessed
         self.assertIn("lies on no platform", out.getvalue())
 
+    def test_a_platform_the_maintainer_gave_is_the_worlds(self):
+        # (#967: data/truth.json cityPlatforms, by its two ends or by its front and T3 cars back along the track)
+        T = tracks()
+        beside = C.Beside(T)
+        facts = [{"front": [150.0, 0.2], "cars": 2, "type": "street", "id": "S", "stop": "Street", "code": "A"},
+                 {"ends": [[200.0, 6.0], [240.0, 6.0]], "type": "platform", "id": "P", "stop": "Plat", "code": "B"},
+                 {"front": [150.0, 40.0], "cars": 1, "type": "street", "id": "F", "stop": "Far"}]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            given = C.given_platforms(facts, T)
+        self.assertIn("lies by no track", out.getvalue())   # (the third: said, not guessed)
+        st = given[0]
+        self.assertEqual((st["given"], st["type"], st["name"], st["way"]), ("S", "street", "Street", None))
+        # 2 cars back from the front, the way the eastward track runs, POLE_OFF right of it
+        self.assertAlmostEqual(st["p"][0][0], 150 - 2 * C.CAR, places=1)
+        self.assertEqual((st["p"][-1], {q[1] for q in st["p"]}), ([150.0, -C.POLE_OFF], {-C.POLE_OFF}))
+        self.assertEqual(given[1]["p"], [[200.0, 6.0], [240.0, 6.0]])
+        platforms = C.world(C.osm_platforms([way([(300, -3), (340, -3)], 9)], plain, T.lines) + given, beside)
+        self.assertEqual([(p.get("edge"), p.get("side")) for p in platforms], [(0, -1), (0, -1), (1, -1)])
+        stops = [{"id": "S", "name": "Street", "code": "A", "q": [151.0, -1.5], "lines": ["9"]},
+                 {"id": "P", "name": "Plat", "code": "B", "q": [199.0, 4.5], "lines": ["9"]}]
+        bound, _, _ = C.bind(platforms, stops, beside)
+        self.assertEqual([s["platform"] for s in bound], [1, 2])   # (bound as to OSM's)
+        # OSM draws it since: the fact may go
+        self.assertEqual([(g["given"], w) for g, w in C.given_drawn(given, C.osm_platforms([way([(201, 5), (239, 5)], 7)], plain, T.lines))],
+                         [("P", 7)])
+
+    def test_a_stop_the_maintainer_placed_binds_there(self):
+        # (#967: data/truth.json stopPlaces: the timetable's point wrong, the stop at its sign; Hercovka B)
+        stops = [{"id": "M", "name": "Moved", "code": "B", "q": [10.0, 0.0]}, {"id": "K", "name": "Kept", "code": "A", "q": [5.0, 5.0]}]
+        facts = [{"id": "M", "kind": "misplaced", "at": [150.0, -2.0], "feed": [10.0, 0.0]},
+                 {"id": "K", "kind": "street", "feed": [0.0, 5.0]},     # (the timetable has moved it 5 m since)
+                 {"id": "X", "kind": "not built", "stop": "Gone"}]       # (no such stop in the timetable)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            C.placed_stops(stops, facts)
+        self.assertEqual((stops[0]["q"], stops[0]["feed"], stops[1]["q"], "feed" in stops[1]), ([150.0, -2.0], [10.0, 0.0], [5.0, 5.0], False))
+        self.assertIn("moved 5.0 m since the fact", out.getvalue())
+        self.assertIn("Gone  (X) is not a tram stop", out.getvalue())
+
     def test_how_osms_name_stands_to_the_timetables(self):
         self.assertIsNone(C.name_kind("", "Muzeum"))
         self.assertIsNone(C.name_kind("Muzeum", "Muzeum"))

@@ -9,6 +9,7 @@
 //   autumn: the terrain's grass and woods and the tree crowns in autumn colours; leaf litter
 import * as THREE from 'three';
 import { GFX } from './gfx.js';
+import { LANDMARK_UNIFORMS, LANDMARK_STRETCH } from './landmarks.js';
 
 // The snow's code is in a material's shader only while it snows (#705). In every weather its two octaves of noise
 // ran for every fragment, with uSnow 0 scaling the result away: about half of the fill cost (DEVELOPING.md, "What
@@ -33,7 +34,7 @@ export const WEATHER_UNIFORMS = {
   uAutumn: { value: 0 },
 };
 
-// the look of each weather (the sky and the light are main.js's)
+// the look of each weather (the sky and the light: Sky, below)
 export const WEATHER_LOOK = {
   dry: { wet: 0, snow: 0, autumn: 0 },
   rain: { wet: 1, snow: 0, autumn: 0 },
@@ -203,3 +204,123 @@ export function leafTexture(crushed = false) {
 
 // sRGB colour ratio (dry → wet, as the old weather colours were written) as a linear factor
 export const wetFactor = (dryHex, wetHex) => new THREE.Color(wetHex).r / new THREE.Color(dryHex).r;
+
+// ------------------------------------------------------------------ the sky, the light and the precipitation
+// (src/main.js's until #421.) The world is built once (in the loading step 'world'); the weather only sets the sky, the
+// light, the precipitation and the materials' state (above): instant, so it could change during a shift.
+const SKY = {
+  dry: { sky: '#b9cfe0', fog: [180, 950], sun: 1.6, hemi: 1.6 },
+  rain: { sky: '#8e99a3', fog: [90, 520], sun: 0.55, hemi: 1.25 },
+  leaves: { sky: '#a9b2b5', fog: [120, 700], sun: 0.9, hemi: 1.35 },
+  snow: { sky: '#c3c9cf', fog: [70, 480], sun: 0.6, hemi: 1.45 },
+};
+export const FAR_MARGIN = 1.02; // (the far plane a little past the fog's end: a face crossing it is wholly fogged there)
+
+// The page's sky (scene.background, the fog's colour), its two lights and the rain and the snow round the camera
+export class Sky {
+  constructor({ scene, camera, sky, sun, hemi }) {
+    Object.assign(this, { scene, camera, sky, sun, hemi });
+    this.rain = makeRain();
+    this.snow = makeSnow();
+    scene.add(this.rain, this.snow);
+  }
+
+  // w: the weather (SKY's keys); world: the built world, whose materials take it (src/world.js setWeather)
+  apply(w, world) {
+    const cfg = SKY[w], { scene, camera } = this;
+    this.sky.set(cfg.sky);
+    scene.fog.color.set(cfg.sky);
+    [scene.fog.near, scene.fog.far] = cfg.fog;
+    // nothing past the fog's end is seen: the far plane there (1600 m before, half the triangles looking along the
+    // track at Spojovací lay past 950 m, #610)
+    camera.far = cfg.fog[1] * FAR_MARGIN;
+    camera.updateProjectionMatrix();
+    LANDMARK_UNIFORMS.uLandmarkFar.value = cfg.fog[1] * LANDMARK_STRETCH; // (the landmarks' lighter haze, src/landmarks.js)
+    this.sun.intensity = cfg.sun;
+    this.hemi.intensity = cfg.hemi;
+    this.rain.visible = w === 'rain';
+    this.snow.visible = w === 'snow';
+    world.userData.setWeather(w);
+  }
+
+  // each frame: the rain, then the snow (dt: s; t: the page's time, s)
+  update(dt, t) {
+    updateRain(this.rain, this.camera, dt);
+    updateSnow(this.snow, this.camera, dt, t);
+  }
+}
+
+// snowflakes: points drifting down (~1 m/s) and sideways around the camera
+function makeSnow() {
+  const n = 4000, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) pos.set([(Math.random() - 0.5) * 60, Math.random() * 25, (Math.random() - 0.5) * 60], i * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4f6f8, size: 0.07, transparent: true, opacity: 0.9 }));
+  m.frustumCulled = false;
+  m.visible = false;
+  return m;
+}
+
+function updateSnow(snow, camera, dt, t) {
+  if (!snow.visible) return;
+  const pos = snow.geometry.attributes.position.array;
+  for (let i = 0; i < pos.length; i += 3) {
+    pos[i + 1] -= (0.8 + (i % 7) * 0.08) * dt;
+    pos[i] += Math.sin(t * 0.7 + i) * 0.3 * dt;
+    if (pos[i + 1] < -3) pos[i + 1] += 25;
+  }
+  snow.geometry.attributes.position.needsUpdate = true;
+  snow.position.set(camera.position.x, camera.position.y - 10, camera.position.z);
+}
+
+function makeRain() {
+  const n = 2500;
+  const pos = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const x = (Math.random() - 0.5) * 70, y = Math.random() * 30, z = (Math.random() - 0.5) * 70;
+    pos.set([x, y, z, x + 0.05, y + 0.6, z], i * 6);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d2dc, transparent: true, opacity: 0.45 }));
+  m.frustumCulled = false;
+  m.visible = false;
+  return m;
+}
+
+function updateRain(rain, camera, dt) {
+  if (!rain.visible) return;
+  const pos = rain.geometry.attributes.position.array;
+  for (let i = 0; i < pos.length; i += 6) {
+    pos[i + 1] -= 14 * dt;
+    pos[i + 4] -= 14 * dt;
+    if (pos[i + 1] < -3) { pos[i + 1] += 30; pos[i + 4] += 30; }
+  }
+  rain.geometry.attributes.position.needsUpdate = true;
+  rain.position.set(camera.position.x, camera.position.y - 12, camera.position.z);
+}
+
+// ------------------------------------------------------------------ outdoor temperature
+// Real hourly temperature in Prague for today (Open-Meteo, no key, sampled once per hour and
+// interpolated by the timetable clock), or a fixed season. Fetched once in the background (fetchForecast: the page,
+// once it has loaded).
+let pragueHourly = null;
+export function fetchForecast() {
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=50.08&longitude=14.42&hourly=temperature_2m&forecast_days=2&timezone=Europe%2FPrague')
+    .then((r) => r.json()).then((j) => { pragueHourly = j.hourly?.temperature_2m || null; }).catch(() => { /* offline: seasonal fallback */ });
+}
+export function outdoorTemperature(mode) {
+  const fixed = { winter: -6, autumn: 8, summer: 29 }[mode];
+  if (fixed !== undefined) return (clock) => fixed + 2 * Math.sin(((clock / 3600 - 9) / 24) * 2 * Math.PI);
+  return (clock) => {
+    const h = clock / 3600;
+    if (pragueHourly) {
+      const i = Math.max(0, Math.min(pragueHourly.length - 2, Math.floor(h)));
+      return pragueHourly[i] + (pragueHourly[i + 1] - pragueHourly[i]) * Math.min(1, Math.max(0, h - i));
+    }
+    // no network: a plausible day for the season, coolest at 5 h, warmest at 15 h
+    const month = new Date().getMonth(), mean = [0, 1, 5, 10, 15, 18, 20, 20, 15, 10, 5, 1][month];
+    return mean + 4 * Math.sin(((h - 9) / 24) * 2 * Math.PI);
+  };
+}

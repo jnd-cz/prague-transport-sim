@@ -8,6 +8,10 @@ what uses them (the tram routes arriving or leaving there, the buses).
     python -P -E tools/place_picture.py --stop "Sídliště Řepy" --lines 9,10        # centred on the stop's platforms
     python -P -E tools/place_picture.py --at=-2935,105 --half 110 --osm --name Královka
     python -P -E tools/place_picture.py --stop Kotlářka --no-edges --osm --out reports/places/kotlarka.jpg
+    python -P -E tools/place_picture.py --stop Libuš --points --half 45   # where each stop's front stops (#967)
+
+`--points` draws each stop's point as data/city.stops.json binds it (tools/city_platforms.py, tools/stop_points.py): a
+white ring where the front stops, a line to its sign's pole, labelled with the stops that use it and the point's source.
 
 The image is the leaf-off flight of 2026 (`ort/mimovegetacni_letecke_snimkovani`, CC BY 4.0, IPR Praha; tools/sources.py
 `ortho`), fetched per place and cached beside the picture in reports/places/; a picture is looked at, never committed.
@@ -108,6 +112,7 @@ def main():
     ap.add_argument("--osm", action="store_true", help="OSM's tram ways too, numbered, their shared nodes ringed")
     ap.add_argument("--no-edges", action="store_true")
     ap.add_argument("--no-platforms", action="store_true")
+    ap.add_argument("--points", action="store_true", help="each stop's point, where its front stops (data/city.stops.json)")
     ap.add_argument("--name", help="the title, without --stop")
     ap.add_argument("--out")
     a = ap.parse_args()
@@ -228,6 +233,29 @@ def main():
             if 0 <= q[0] <= W and 0 <= q[1] <= W:
                 d.polygon([(q[0], q[1] - 8), (q[0] + 8, q[1]), (q[0], q[1] + 8), (q[0] - 8, q[1])], fill=col + (255,), outline=(255, 255, 255))
                 n_signs += 1
+    n_points = 0
+    if a.points:   # (where each stop's front stops: the city's stop points, tools/stop_points.py, #967)
+        with open(os.path.join(ROOT, "data", "city.platforms.json"), encoding="utf-8") as fh:
+            world = json.load(fh)
+        with open(os.path.join(ROOT, "data", "city.stops.json"), encoding="utf-8") as fh:
+            users = defaultdict(list)
+            for s in json.load(fh)["stops"]:
+                if s.get("point") is not None:
+                    users[s["point"]].append(s["code"] if s["name"] == title else f"{s['name']} {s['code']}")
+        src = {"truth": "placed", "dtm": "the survey's sign", "osm": "OSM's stop position", "rule": "the rule's"}
+        for k, codes in users.items():
+            p = world["points"][k]
+            q = P(*p["on"])
+            if not (0 <= q[0] <= W and 0 <= q[1] <= W):
+                continue
+            if p.get("at"):
+                d.line([P(*p["at"]), q], fill=(255, 255, 255, 255), width=3)
+            for r, col in ((14, (0, 0, 0)), (11, (255, 255, 255))):
+                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], outline=col + (255,), width=4)
+            text = f"{', '.join(sorted(codes))} stop{'s' if len(codes) == 1 else ''} here ({src[p['src']]})"
+            tx = q[0] - 20 - d.textlength(text, font=bold) if q[0] > W * 0.62 else q[0] + 20
+            d.text((tx, q[1] + 12), text, fill=(0, 0, 0), font=bold, stroke_width=4, stroke_fill=(255, 255, 255))
+            n_points += 1
     if not a.no_platforms:
         names = {s["id"]: s["name"] for s in stops}
         uses = platform_uses(routes, names, set(lines))
@@ -262,6 +290,7 @@ def main():
              + (["OSM's ways (w<id> maxspeed), rings where they share a node"] if a.osm else [])
              + (["OSM's tram platforms in yellow, outlined"] if n_platforms else [])
              + (["stop signs as diamonds: the survey's red, the maintainer's placed ones green"] if n_signs else [])
+             + (["each stop's point (where its front stops) a white ring, a line to its sign's pole"] if n_points else [])
              + ["the timetable's stops by their letters", "north up", "orthophoto IPR Praha 2026, CC BY 4.0"])
     rows = [""]
     for p in parts:   # (the caption wrapped to the picture's width)

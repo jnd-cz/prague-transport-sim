@@ -33,6 +33,22 @@ class World(unittest.TestCase):
         # between two tracks run the same way: right of the upper one only
         self.assertEqual(S.on_track(tracks(run=(1, 1)), 100.0, 1.6, 6.0)[0], 1)
 
+    def test_on_one_track_run_both_ways_a_placed_sign_on_either_side(self):
+        # (Libuš: one track with no way of its own, a platform on either side; the maintainer's sign for the departures
+        # stands left of the track as drawn, #967)
+        T = track_paths.Tracks(graph([[(0, 0), (400, 0)]], []), [0])
+        self.assertIsNone(S.on_track(T, 100.0, 2.5, S.TRUTH_SIDE))
+        self.assertEqual(S.on_track(T, 100.0, 2.5, S.TRUTH_SIDE, either=True), (0, 100.0, 2.5, True))
+        # (on a track with a way of its own, the left is the other direction's still)
+        self.assertIsNone(S.on_track(track_paths.Tracks(graph([[(0, 0), (400, 0)]], []), [1]), 100.0, 2.5, S.TRUTH_SIDE, either=True))
+        # a platform's path takes the poles on its doors' side only: the other direction's sign is across the track
+        rt = T.path(0)[0]
+        pts = [{"on": [100.0, 0.0], "at": [100.0, 2.5]}, {"on": [150.0, 0.0], "at": [150.0, -2.5]}, {"on": [200.0, 0.0]}]
+        self.assertEqual(S.along(rt, pts), [(150.0, 1), (200.0, 2)])
+        # the placed one is kept up to a platform's reach of its track (Výtoň C's at 8.15 m), the survey's to SIDE
+        pts = S.signs(tracks(), truth=[(100.0, -10.0)], dtm=[(200.0, -10.0)])
+        self.assertEqual([(p["src"], p["on"]) for p in pts], [("truth", [100.0, 0.0])])
+
     def test_the_signs_as_points_the_same_sign_once(self):
         T = tracks()
         pts = S.signs(T, truth=[(150.0, 0.2)],                       # placed at a pin on the track
@@ -95,6 +111,17 @@ class Bind(unittest.TestCase):
         # the maintainer's placed sign comes before the survey's nearer one, and is not asked again
         pts, (a,) = self.bind([self.stop("A", 187.0)], truth=[(150.0, -3.0)], dtm=[(188.0, -3.0)])
         self.assertEqual((pts[a["point"]]["src"], pts[a["point"]]["on"][0], "far" in a), ("truth", 150.0, False))
+
+    def test_a_sign_placed_for_a_stop_is_its_point(self):
+        # (#967: Lazarská A's 9.8 m behind the piece of platform OSM drew, Olšanské hřbitovy D's on its own track)
+        stops = [self.stop("A", 187.0), self.stop("B", 150.0)]
+        pts = S.world(self.T, self.pl, self.beside, [(80.0, -3.0)], [(188.0, -3.0), (151.0, -3.0)], [])
+        S.bind(self.T, self.pl, stops, pts, self.beside, {})
+        self.assertEqual([pts[s["point"]]["on"][0] for s in stops], [188.0, 151.0])   # (20 m behind the rear end: not the platform's)
+        S.bind(self.T, self.pl, stops, pts, self.beside, {}, {"A": (80.0, -3.0)})
+        a, b = stops
+        self.assertEqual((pts[a["point"]]["src"], pts[a["point"]]["on"][0], a["ref"], "far" in a), ("truth", 80.0, "placed", False))
+        self.assertEqual(pts[b["point"]]["on"][0], 151.0)   # (another stop does not take it)
 
     def test_a_stop_without_a_platform_takes_a_sign_of_its_own_track(self):
         pts, (a, b) = self.bind([self.stop("A", 300.0, None), self.stop("B", 360.0, None)], dtm=[(304.0, -3.0), (305.0, 6.0)])

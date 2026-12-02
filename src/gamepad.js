@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A gamepad (#592): the standard layout (Xbox and PlayStation pads), read every frame and sent as the keyboard's
-// key events, as the touch buttons are (src/touch.js), so src/main.js keeps one control path. The triggers set the
+// key events, as the touch buttons are (src/touch.js), so src/input.js keeps one control path. The triggers set the
 // steps by how far they are pressed (the right one drive, the left one brake, the left over the right), in advanced
 // controls the pedal on the step at once (tr37.js pressTo); a trigger
 // sends a step only when its step changes, so the keyboard works beside a pad at rest. While a pad is connected the
-// dead-man pedal counts as held (src/main.js: a button held all shift tires the hand). Its mapping is in README.md.
+// dead-man pedal counts as held (src/input.js: a button held all shift tires the hand). Its mapping is in README.md.
 
 // standard-layout button index → [key, code]; every one is held: keydown on press, keyup on release
 // (exported: the menu's Controls tab draws the pad from it, src/menu.js)
@@ -52,7 +52,7 @@ export class Gamepad {
 
   send(type, key, code, extra = {}, pad = false) {
     const e = new KeyboardEvent(type, { key, code, bubbles: true, ...extra });
-    if (pad) e.pad = true; // (a trigger: advanced controls put the pedal on the step at once, src/main.js)
+    if (pad) e.pad = true; // (a trigger: advanced controls put the pedal on the step at once, src/input.js)
     window.dispatchEvent(e);
   }
 

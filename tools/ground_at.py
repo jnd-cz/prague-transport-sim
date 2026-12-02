@@ -3,7 +3,7 @@
 
     python -P -E tools/ground_at.py --lines 37            # the rule beside the track, measured on the file (below)
 
-The page answers (src/terrain.js makeGround, src/main.js useGroundLookup, src/world.js trackAt):
+The page answers (src/terrain.js makeGround, src/terrain.js useGroundLookup, src/world.js trackAt):
 - `at(x, y, deck)`: on a track's bed off the survey, that bed (+ BED_BELOW - ROAD_BELOW: the level the OSM roads meet the
   rails at); on a span of our route the deck (`deck`, within 22 m) or the survey or the ground under it; within 4 m of the
   route the track's profile less its lift and ROAD_BELOW; the survey; within 9 m a blend from the profile to the
