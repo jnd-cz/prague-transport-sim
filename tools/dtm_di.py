@@ -36,6 +36,23 @@ NS = {'obj': 'objtyp', 'atr': 'atr', 'cmn': 'cmn', 'di': 'dopinf',
       'gml': 'http://www.opengis.net/gml/3.2'}
 FLAGS = ('NeuplnaData', 'TridaPresnostiPoloha', 'TridaPresnostiVyska',
          'ZpusobPorizeniDI', 'UrovenUmisteniObjektuDI')
+# An object's record: ZaznamObjektu in JVF 1.4.3, ZaznamObjektuRefV in 1.5.0.2 (#980: the first 1.5.0.2 export, state
+# 2026-11-30, holds the same objects under the new name, its attribute groups in the object type's namespace and its
+# geometry in a cmn:Linie3D wrapper, which './/gml:LineString' and './/atr:…' reach through).
+RECORDS = ('ZaznamObjektu', 'ZaznamObjektuRefV')
+
+
+def records(layer):
+    """A layer's object records, by their local name (RECORDS). A layer whose ZaznamyObjektu holds elements of another
+    name raises: a renamed record would otherwise read as a layer with no objects (#980)."""
+    if layer is None:
+        return []
+    out = [el for el in layer.iter() if el.tag.rsplit('}', 1)[-1] in RECORDS]
+    other = {rec.tag for box in layer.iter() if box.tag.rsplit('}', 1)[-1] == 'ZaznamyObjektu'
+             for rec in box if rec.tag.rsplit('}', 1)[-1] not in RECORDS}
+    if other and not out:
+        raise ValueError(f'{layer.tag}: records of unknown element {sorted(other)}; expected one of {RECORDS} (#980)')
+    return out
 
 
 def write_json(path, value):
@@ -198,9 +215,9 @@ def package_report(path):
     layers = {}
     for kind in ('OsaKolejeTramvajoveDrahy', 'OsaTramvajoveDrahy'):
         layer = root.find(f'.//obj:{kind}', NS)
-        records = [] if layer is None else layer.findall('.//{*}ZaznamObjektu')
+        recs = records(layer)
         zcounts, flags, dates = Counter(), {f: Counter() for f in FLAGS}, {}
-        for record in records:
+        for record in recs:
             lists = record.findall('.//gml:posList', NS)
             values = []
             for line in record.findall('.//gml:LineString', NS):
@@ -218,7 +235,7 @@ def package_report(path):
                 value = record.findtext('.//atr:' + field, namespaces=NS)
                 if value:
                     dates.setdefault(field, []).append(value)
-        layers[kind] = {'features': len(records), 'z': dict(sorted(zcounts.items())),
+        layers[kind] = {'features': len(recs), 'z': dict(sorted(zcounts.items())),
                         'flags': {k: dict(sorted(v.items())) for k, v in flags.items()},
                         'dates': {k: {'min': min(v), 'max': max(v)} for k, v in dates.items()}}
     if not any(v['features'] for v in layers.values()):
