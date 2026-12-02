@@ -242,6 +242,33 @@ class Assembly(unittest.TestCase):
         top = lambda si: any(abs(x - si) < .01 for x, _ in c.dropped)
         self.assertTrue(all(abs(c.z_at(b['s'])[0] - b['z']) <= lh.BAND + lh.FIT for b in c.bins if not top(b['s'])))
 
+    def test_the_outliers_discarded_are_those_two_other_sources_contradict(self):
+        # (Dvorce's loop track as staged, #971: three of DI's heights 0.25 to 0.5 m under the archive's record and the
+        # lidar, which lie within 5 cm of each other there. By the excess from each round's curve, which the dip still
+        # pulled down, the good height after the dip went and the dip's first one stayed: a dip of 11 cm was built)
+        di = [193.32, 193.354, 193.378, 193.059, 192.816, 192.840, 193.245, 193.246, 193.224, 193.198, 193.171, 193.157, 193.140]
+        archive = [193.217, 193.25, 193.289, 193.306, 193.323, 193.337, 193.348, 193.403, 193.440, 193.476, 193.425, 193.209, 193.145]
+        lidar = [193.28, 193.27, 193.254, 193.358, 193.322, 193.286, 193.243, 193.174, 193.123, 193.141, 193.157, 193.129, 193.119]
+        of = lambda v, s: 193.32 if s < 70 else v[int((s - 70) // 5)] if s < 135 else 193.14 - .004 * (s - 132.5)
+        c = chain([(0, 0), (200, 0)], lambda s: of(di, s), terrain=lambda s: of(lidar, s))
+        for x in c.bins:
+            x['src'], x['archive'] = 'di', of(archive, x['s'])
+        ha.RADIUS_ANSWERS = [{'xy': (95.0, 0.0), 'answer': ha.HOLD, 'outliers': 'drop'}]
+        try:
+            quiet(lh.assemble, [c])
+            self.assertEqual(sorted(round(x, 1) for x, _ in c.dropped), [87.5, 92.5, 97.5])
+            # (the track runs on from 193.38 to 193.25 across the three: no dip left)
+            self.assertGreater(min(c.z_at(s)[0] for s in (87.5, 92.5, 97.5)), 193.22)
+            # (without the answer the three stay: the rule is the answer's)
+            ha.RADIUS_ANSWERS = []
+            d = chain([(0, 0), (200, 0)], lambda s: of(di, s), terrain=lambda s: of(lidar, s))
+            for x in d.bins:
+                x['src'], x['archive'] = 'di', of(archive, x['s'])
+            quiet(lh.assemble, [d])
+            self.assertEqual(d.dropped, [])
+        finally:
+            ha.RADIUS_ANSWERS = []
+
     def test_a_lone_bump_is_dropped(self):
         c = chain([(0, 0), (200, 0)], lambda s: 100.5 if abs(s - 102.5) < 1 else 100.0)
         quiet(lh.assemble, [c])

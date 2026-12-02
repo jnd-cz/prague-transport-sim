@@ -88,6 +88,9 @@ NEAR_MEET = 2.0  # m: two tracks meeting a third this near each other along it m
 HOLD_WEIGHT = 1e-3  # a held bin's pull towards the straight line across its hold
 PIN_MERGE = 0.5  # m: pinned points this near each other along a track are one (their mean)
 MEET_GIVE = 0.03  # m a pin may give where an answer holds the floor and the tracks' meeting points need a tighter curve
+MEET_WEIGHT = 100.0  # a giving pin's weight where the pins at PIN_WEIGHT leave that solve short of the floor (solve_run)
+DROP_OFF, DROP_AGREE = 0.20, 0.15  # m: where an answer discards the outliers, a DI height this far from the archive's record
+                                   # and from the lidar, which lie this near each other, is one (solve_run)
 MEET_ROUNDS = 8  # where an answer holds the floor at a junction, the rounds in which its tracks meet half way (assemble)
 PIN_WEIGHT = 1e3  # a pinned point's weight against a staged height's 1 (1e6 left the solver short of the radius
                   # after 3000 steps on 30 chains, up to 55 s each)
@@ -577,6 +580,25 @@ def solve_run(c, run, r):
     # (where an answer has the tracks follow the ground, its heights are the ground: none of them goes)
     out = [g for g in groups if not any(run[i].get('ground') for i in g) and (len(g) <= LONE or steep(g))]
     dropped = {i for g in out for i in g}
+    # (where the maintainer's answer discards the outliers, DI's heights that two other sources contradict go before the
+    # solve: over DROP_OFF from the archive's record and from the lidar, where those two lie within DROP_AGREE of each
+    # other. Left to the rounds below, which drop the height farthest from that round's curve, the outliers still in the
+    # curve drew it after them: Dvorce's loop track lost two of DI's three heights 0.25 to 0.5 m under both and the good
+    # one after them, the third stayed at its band's edge, and a dip of 11 cm was built; four tracks of the junction at
+    # 50.0904 N 14.4680 E stood 14 to 20 cm over the lidar and the archive, #971)
+    odd = [i for i, x in enumerate(run) if i not in dropped and x['w'] and not x.get('pin') and x['xy'] is not None and x['z'] is not None
+           and x.get('src') == 'di' and x.get('archive') is not None and x.get('terrain') is not None
+           and not STRUCTURE_FLAGS & set(x.get('flags') or ()) and abs(x['archive'] - x['terrain']) <= DROP_AGREE
+           and min(abs(x['z'] - x['archive']), abs(x['z'] - x['terrain'])) > DROP_OFF]
+    place = []
+    for i in odd + [None]:
+        if i is not None and (not place or run[i]['s'] - run[place[-1]]['s'] <= 50):
+            place.append(i)
+            continue
+        if place and (a := answer_at([run[j]['xy'] for j in place])) and a.get('outliers') == 'drop':
+            dropped |= set(place)
+            found_dropped += [run[j]['xy'] for j in place]
+        place = [i] if i is not None else []
     zone = lambda si: any(a <= si <= b for a, b in c.switch)
     tol = [(SHARE_TOL if x.get('soft') else PIN_TOL) if x.get('pin') else None if (not x['w'] or i in dropped) else GROUND_BAND if x.get('ground') is True
            else JUNCTION_BAND if zone(x['s']) else BAND for i, x in enumerate(run)]
@@ -689,13 +711,25 @@ def solve_run(c, run, r):
         # (an answer holds the floor here too: solved at it with the pins near weighed like data, and the tracks they come
         # from meet that half way, assemble: Královka, Malovanka, Strossmayerovo náměstí, where several tracks' meeting
         # points metres apart needed 351-472 m)
-        held = banded_profile(s, zf, [max(v, floor) for v in rmin], [MEET_GIVE if j in pins_near else t for j, t in enumerate(tol)],
-                              weight)
-        # (only where the pins giving MEET_GIVE let the floor hold: weighed like data, the pins went 26 cm and the tracks
-        # pulled after them made 10 % grades at Malovanka)
-        if min(implied_radii(s, held['z']), default=math.inf) >= floor * TIGHT:
-            found_apart += [(s[j], held['z'][j]) for j in pins_near]
-            tight_at = set()
+        give = [MEET_GIVE if j in pins_near else t for j, t in enumerate(tol)]
+        design = [max(v, floor) for v in rmin]
+        # (at the design radius first. Where that leaves the curve under the floor, at the floor round the place: a
+        # turnout's 1000 m, held between meeting points metres apart, left the solver short of the floor as well: 461,
+        # 429 and 470 m at Čechův most, Kubánské náměstí and Vozovna Žižkov, 500 m at the floor with the pins 0.4 mm
+        # off. Then with the pins near at MEET_WEIGHT, within their MEET_GIVE still: at PIN_WEIGHT they gave a few mm a
+        # round and the curve came 10 m nearer the floor a round, 418 to 457 m in five at 50.0502 N 14.4100 E; at 100 it
+        # is 496 m with the pins 25 mm off, #971)
+        near = [min(abs(si - s[i]) for i in tight_at) <= RELAX_REACH for si in s]
+        at_floor = [floor if n else v for v, n in zip(design, near)]
+        light = [MEET_WEIGHT if j in pins_near else w for j, w in enumerate(weight)]
+        for rm, wt in ((design, weight), (at_floor, weight), (at_floor, light)):
+            held = banded_profile(s, zf, rm, give, wt)
+            # (only where the pins giving MEET_GIVE let the floor hold: weighed like data and free, the pins went 26 cm
+            # and the tracks pulled after them made 10 % grades at Malovanka)
+            if min(implied_radii(s, held['z']), default=math.inf) >= floor * TIGHT:
+                found_apart += [(s[j], held['z'][j]) for j in pins_near]
+                tight_at = set()
+                break
     below |= tight_at
     raw = [None if x.get('pin') else x.get('staged', x['z']) for x in run]  # (before the smoother)
     # (for review: where the floor cannot meet the band, or the rails meet only below it; a place the band missed at

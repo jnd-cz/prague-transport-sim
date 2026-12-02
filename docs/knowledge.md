@@ -299,6 +299,27 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (Chotkovy sady, 5.6 cm); a stretch shared for 30 m pinned at its ends only. Pins every 2 m held to 5 mm asked for
   curves a little under the floor (381-470 m) and sent 9 junctions to the radius review; one pin at the far end,
   held to 7 mm, leaves 3 (427-469 m against the floor's margin of 475 m).
+- **An answer that holds the radius holds the floor of 500 m, not a turnout's design radius** (#971, 2026-12-02; the
+  maintainer on those three: 500 m has held so far and stays). The three were short connecting tracks pinned 6 to 8
+  times in 45-67 m (Čechův most, Kubánské náměstí, Vozovna Žižkov). Where an answer holds, the solve let the pins near
+  give 3 cm but kept the turnout's 1000 m between them, which no curve meets there; the solver, short of it, ended
+  under the floor as well (461, 429, 470 m), and the place came back to the review. Solved at the floor round the
+  place, the curve is at 500 m with the pins 0.0-0.4 mm off. Where pins alone ask for less (six in 25 m at
+  50.0502 N 14.4100 E: 418 m), the pins near weigh 100 against a data point's 1 in that solve, not 1000, within their
+  3 cm still: 496 m at once, where the rounds in which the tracks meet half way had gained 10 m each. The network
+  after it: no place in the radius review, 3 and 14 places at junctions for review (4 and 25), the switch legs as
+  they were (3 pairs over 2 cm, the largest 28 mm).
+- **Where an answer discards the outliers, DI's heights that the archive's record and the lidar both contradict go
+  first** (#971; `tools/line_heights.py` `DROP_OFF`, `DROP_AGREE`): over 0.2 m from each, where those two lie within
+  0.15 m of each other. Left to the rounds that drop the height farthest from that round's curve, the outliers still
+  in the curve drew it after them. Dvorce's loop track (three DI heights 0.25-0.5 m under both, 15-28 m from the
+  switch) lost two of them and the good height after them, kept the third at its band's edge, and was built with a
+  dip of 7 cm (11 cm once its first metres were held to the through track; the lint's `trackLevels` found it 0.35 m
+  under the through track 6 m beside it, now 0.14 m). At the junction at 50.0904 N 14.4682 E four tracks stood 14-20
+  cm over the lidar and the archive (the build before the rule) after four DI heights 25-51 cm over both; they lie 6-8
+  cm over the lidar. The
+  robust curve does not find such heights: at Dvorce it ran through the dip's first one and missed the good height
+  before it by 24 cm. Of the city's heights 288 m moved over 1 cm, at four places, each at an answer.
 - **Where the lidar lies with the survey's street under the track, an older archive record gives way from 0.2 m over
   it and 0.1 m under it** (#971, 2026-12-02; the maintainer: trust the lidar where it is close to the survey, the
   record is old and the track flush with the road). The street: the city survey's paved area at the track
