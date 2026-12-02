@@ -287,6 +287,43 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   141, the survey 11 of 14). On ordinary track the rail lies a median +1 cm over the lidar (p10 -7, p90 +18 cm). The
   lidar alone is no height for a funicular: Petřín's, held its whole length, took the hill's bare earth in steps of
   2-6 m. `held_settled`: held stretches over 60 m 81 -> 50 network-wide, 5 -> 0 on the lines' routes.
+- **A track leaving or joining another shares its height with it while they share their rails** (#971, 2026-12-02).
+  Pinned to the other track at the fork's point alone, each leg carried its own chain's curve from there: of the city
+  graph's 1,018 pairs of switch legs, compared every metre while their centres run within 0.4 m of each other (the
+  first 5-6 m of a turnout), 198 stood over 2 cm apart, 41 over 5 cm, 11 over 10 cm, the largest 41 cm
+  (`tools/bench/switch_legs.py`). `tools/line_heights.py` `alongside` pins the leg at the far end of that stretch too
+  (every 10 m back from it on a longer one): 3 pairs over 2 cm (28, 22, 21 mm), none over 5 cm, median 1 mm. What the
+  first 22 left over were: an end within reach of two through tracks that met only the nearer (I. P. Pavlova, 11 cm
+  between them beside it); a loop's track closing on itself, with no other chain to be pinned to (Výstaviště, Nádraží
+  Braník: 7 cm at the fork); two tracks touching within their length without crossing, drawn a millimetre apart
+  (Chotkovy sady, 5.6 cm); a stretch shared for 30 m pinned at its ends only. Pins every 2 m held to 5 mm asked for
+  curves a little under the floor (381-470 m) and sent 9 junctions to the radius review; one pin at the far end,
+  held to 7 mm, leaves 3 (427-469 m against the floor's margin of 475 m).
+- **Where the lidar lies with the survey's street under the track, an older archive record gives way from 0.2 m over
+  it and 0.1 m under it** (#971, 2026-12-02; the maintainer: trust the lidar where it is close to the survey, the
+  record is old and the track flush with the road). The street: the city survey's paved area at the track
+  (`data/city.dtm.json`: road, paved, parking; its tram body only under track known as paved, since it lies under
+  grass and ballast too), the lidar within 10 cm of it once its usual 2.4 cm over it is taken off (p10 -8.4, p90
+  +14.6 cm on paved track). Calibrated on numeric DI (paved, off structures, the record older than the flight, DI not
+  the archive's own height; staged 2026-12-01), DI nearer the lidar than the record:
+
+  | the record against the lidar | the lidar with the street | the street elsewhere or none |
+  |---|---|---|
+  | 10-15 cm over | 246 of 356 (69 %) | 174 of 267 |
+  | 15-20 cm over | 159 of 193 (82 %) | 219 of 321 |
+  | 20-30 cm over | 93 of 98 (95 %) | 100 of 161 (62 %) |
+  | 30-50 cm over | 26 of 26 | 53 of 53 |
+  | 10-15 cm under | 775 of 828 (94 %) | 409 of 462 |
+  | 15-20 cm under | 256 of 283 (90 %) | 257 of 283 |
+  | 20-30 cm under | 230 of 235 (98 %) | 212 of 253 |
+
+  With a paved area under it a track counts as flush whatever its construction is known as: a depot's yard has none
+  (Vozovna Střešovice's leg from the street, records of 1999 up to 0.56 m over the lidar, the tracks 6 m beside it on
+  the lidar). On the network 317 bins (1.6 km) more take the lidar, at 30 places. Vozovna Hloubětín keeps its
+  archive by a step answer: the 2023 flight has the rebuilt depot's building site, 0.6-1.2 m under rails that lie
+  level across the yard within 2 cm (the maintainer, #971: assumed unchanged until newer data). No such rule for
+  DI's heights: counted, the lidar and the survey both 20 cm and more off DI on 598 m at 20 places, several of them
+  track built about the flight's time or since (Divoká Šárka - Dědina; the maintainer, #971), where DI is the newer.
 - **An archive record states its survey year (`ROK`), which says whether it or the 2023 lidar is the newer** (#539,
   2026-11-22): `DAT_VZNIK` is the database's (2008-03-10 on the 1,892 records of 1999, 53.9 km), `ROK` the survey's.
   Records up to 2022 stand over 0.5 m over the lidar on 0-1.1 % of their points (those within 1.5 m of it), records of
