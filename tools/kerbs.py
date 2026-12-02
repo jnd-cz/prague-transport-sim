@@ -311,6 +311,62 @@ def lowered_stretches(areas, carr, crossings=(), kerb_nodes=()):
     return drop, stretches, unmatched
 
 
+DECK_PARAPET = 0.3  # m: on a deck, a raised area's point this far over its own kerb edge is a parapet's top (#979)
+# m: and no farther: higher is no parapet (the page draws one up to 1.3 m, src/groundDraw.js PARAPET_H), but a stair,
+# a ramp or another structure's edge the area meets (lines 9 and 17: 1.9-3.7 m over the kerb, 9 points), kept
+DECK_PARAPET_MAX = 1.3
+DECK_REACH = 8.0  # m: the kerb edge a raised area's other point is held to lies within this (a sidewalk's width)
+
+
+def decks(areas):
+    """Kerbs off level 0 (#979), in place: a raised area (sidewalk, island, median) sharing points with a carriageway of
+    its own level gets the kerb step at them, as on the ground; its other points more than DECK_PARAPET over the nearest
+    kerb point (DECK_REACH), and no more than DECK_PARAPET_MAX, are laid to it. Off level 0 the lidar is the ground under the deck, so the line is taken for
+    the foot, the survey's rule along sidewalks (#21), with no terrain to decide: on Čechův most (line 17) the kerb line
+    lies at the rails' and the road's height on every section, and the sidewalk's other edge, the only other height the
+    survey gives it, is the parapet's plinth up to 0.79 m over the rails. Until #979 no level-1 area had a kerb: the
+    sidewalks there rose from the road's level to the parapet's with no step. Platforms keep their surveyed heights (no
+    terrain to measure their step by). No lowered stretches: crossings on decks are not placed (a kerb everywhere)."""
+    carr = {}
+    for a in areas:
+        if a["l"] != 0 and a["c"] in CARR:
+            for r in _rings(a):
+                for p in r:
+                    if p[2] is not None:
+                        carr.setdefault((p[0], p[1], a["l"]), []).append(p)
+    count, laid, held, high = Counter(), 0, Counter(), 0
+    for a in areas:
+        if a["l"] == 0 or a["c"] not in RAISED:
+            continue
+        rings = _rings(a)
+        shared = [[(p[0], p[1], a["l"]) in carr and p[2] is not None for p in r] for r in rings]
+        if not any(any(s) for s in shared):
+            continue
+        if a["c"] == "platform":
+            count[(a["c"], "kept", "deck")] += 1
+            continue
+        a["k"] = [[1 if s[i] and s[(i + 1) % len(s)] else 0 for i in range(len(s))] for s in shared]
+        kerb = [p for r, s in zip(rings, shared) for p, si in zip(r, s) if si]
+        for p in kerb:
+            p[2] = round(p[2] + KERB, 3)
+        tree = STRtree([Point(p[0], p[1]) for p in kerb])
+        for r, s in zip(rings, shared):
+            for p, si in zip(r, s):
+                if si or p[2] is None:
+                    continue
+                q = kerb[tree.nearest(Point(p[0], p[1]))]
+                if math.dist(p[:2], q[:2]) <= DECK_REACH and p[2] - q[2] > DECK_PARAPET:
+                    if p[2] - q[2] > DECK_PARAPET_MAX:
+                        high += 1
+                        continue
+                    held[round(p[2] - q[2], 1)] += 1
+                    p[2] = q[2]
+                    laid += 1
+        count[(a["c"], "foot", "deck")] += 1
+    return {"areas": {"/".join(k): v for k, v in sorted(count.items())}, "parapetPointsLaid": laid,
+            "parapetOverKerb": dict(sorted(held.items())), "higherKept": high}
+
+
 def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_nodes=()):
     """Kerbs into the ground-level areas, in place. terrain(x, y): IPR height in the city frame (NaN
     outside). why: surroundings(...). facts: the maintainer's places (x, y, kind) that stay on the review list.
@@ -426,4 +482,4 @@ def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_n
            "bySource": dict(sorted(Counter(s["src"] for s in stretches).items())),
            "carriagewayEdgesNotFound": unmatched, "stretches": stretches}
     return {"kerb": KERB, "areas": {"/".join(k): v for k, v in sorted(count.items())},
-            "platformSteps": sorted(steps), "review": review, "notKerb": notkerb, "lowered": low}
+            "platformSteps": sorted(steps), "review": review, "notKerb": notkerb, "lowered": low, "decks": decks(areas)}

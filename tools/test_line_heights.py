@@ -46,6 +46,57 @@ class Assembly(unittest.TestCase):
         self.assertLess(abs(branch.z_at(0)[0] - through.z_at(100)[0]), .01)
         self.assertEqual(summary['over_1cm'], 0)
 
+    def test_a_turnouts_tracks_share_one_height_while_they_share_their_rails(self):
+        # the turnout's own data 0.2 m higher: pinned at the fork alone it stood 11 cm over the through track 6 m on,
+        # where the two centres are 0.36 m apart and the rails still common
+        through = chain([(0, 0), (300, 0)], lambda s: 100 + .01 * s)
+        branch = chain([(100, 0)] + arc(100, 50, 50, -math.pi / 2, 0)[1:], lambda s: 101.2 + .01 * s)
+        self.assertEqual([round(t) for t, _ in lh.alongside(branch, 0.0, through)], [6])
+        with mock.patch.object(lh, 'SHARE_STEP', 2.0):
+            self.assertEqual([round(t) for t, _ in lh.alongside(branch, 0.0, through)], [2, 4, 6])
+        quiet(lh.assemble, [through, branch])
+        for s in (2, 4, 6):
+            u = through.line.project(branch.line.interpolate(s))
+            self.assertLess(abs(branch.z_at(s)[0] - through.z_at(u)[0]), .01)
+        # (and it comes away to its own heights)
+        self.assertLess(abs(branch.z_at(70)[0] - 101.9), lh.BAND + .02)
+        # a track that crosses the fork's point and goes its own way shares nothing with it
+        self.assertEqual(lh.alongside(chain([(100, 0), (100, 80)], lambda s: 101.0), 0.0, through), [])
+
+    def test_tracks_crossing_at_a_shallow_angle_share_their_height_on_both_sides(self):
+        # 5 % across each other: within 0.4 m for 8 m either side of the point, the second track's data 0.2 m higher
+        a = chain([(0, 0), (200, 0)], lambda s: 100.0)
+        b = chain([(0, -5), (200, 5)], lambda s: 100.2)
+        t = b.line.project(lh.Point(100, 0))
+        self.assertEqual([round(x - t) for x, _ in lh.alongside(b, t, a, 1)], [8])
+        self.assertEqual([round(x - t) for x, _ in lh.alongside(b, t, a, -1)], [-8])
+        quiet(lh.assemble, [a, b])
+        for d in (-8, -4, 0, 4, 8):
+            self.assertLess(abs(b.z_at(t + d)[0] - a.z_at(a.line.project(b.line.interpolate(t + d)))[0]), .01)
+
+    def test_a_loop_closing_on_its_own_track_takes_its_height_there(self):
+        # out along y 0, round and back onto the track at x 50, heading the same way; its data 0.35 m higher by then
+        xy = ([(0, 0), (100, 0)] + arc(100, 30, 30, -math.pi / 2, math.pi / 2)[1:] + [(50, 60)]
+              + arc(50, 30, 30, math.pi / 2, 3 * math.pi / 2)[1:])
+        c = chain(xy, lambda s: 100.0 + max(0.0, s - 250) * .004)
+        self.assertAlmostEqual(lh.own_meet(c, c.length), 50.0, places=1)
+        self.assertIsNone(lh.own_meet(c, 0.0))
+        self.assertEqual([(round(c.length - t), round(u)) for t, u in lh.alongside(c, c.length, c)], [(4, 46)])
+        quiet(lh.assemble, [c])
+        self.assertLess(abs(c.z_at(c.length)[0] - c.z_at(50.0)[0]), .01)
+        self.assertLess(abs(c.z_at(c.length - 4)[0] - c.z_at(46.0)[0]), .01)
+
+    def test_an_end_on_two_through_tracks_meets_both(self):
+        # a second track runs 0.2 m beside the first and ends 4 m past the fork: the end lies on both
+        a = chain([(0, 0), (300, 0)], lambda s: 100.0)
+        b = chain([(0, .2), (104, .2)], lambda s: 100.1)
+        leg = chain([(100, .1)] + arc(100, 50.1, 50, -math.pi / 2, 0)[1:], lambda s: 100.2)
+        d, = [x for x in lh.junctions([a, b, leg])[0] if x['end'] == (2, 0.0)]
+        self.assertEqual(sorted([d['through'][0]] + [j for j, _ in d['others']]), [0, 1])
+        quiet(lh.assemble, [a, b, leg])
+        self.assertLess(abs(leg.z_at(0)[0] - a.z_at(100)[0]), .01)
+        self.assertLess(abs(leg.z_at(0)[0] - b.z_at(100)[0]), .01)
+
     def test_crossing_at_grade_shares_one_height(self):
         a = chain([(0, 0), (200, 0)], lambda s: 100.0)
         b = chain([(100, -100), (100, 100)], lambda s: 100.06)
@@ -190,6 +241,33 @@ class Assembly(unittest.TestCase):
         self.assertLess(c.z_at(100)[0], hump(100) - .5)
         top = lambda si: any(abs(x - si) < .01 for x, _ in c.dropped)
         self.assertTrue(all(abs(c.z_at(b['s'])[0] - b['z']) <= lh.BAND + lh.FIT for b in c.bins if not top(b['s'])))
+
+    def test_the_outliers_discarded_are_those_two_other_sources_contradict(self):
+        # (Dvorce's loop track as staged, #971: three of DI's heights 0.25 to 0.5 m under the archive's record and the
+        # lidar, which lie within 5 cm of each other there. By the excess from each round's curve, which the dip still
+        # pulled down, the good height after the dip went and the dip's first one stayed: a dip of 11 cm was built)
+        di = [193.32, 193.354, 193.378, 193.059, 192.816, 192.840, 193.245, 193.246, 193.224, 193.198, 193.171, 193.157, 193.140]
+        archive = [193.217, 193.25, 193.289, 193.306, 193.323, 193.337, 193.348, 193.403, 193.440, 193.476, 193.425, 193.209, 193.145]
+        lidar = [193.28, 193.27, 193.254, 193.358, 193.322, 193.286, 193.243, 193.174, 193.123, 193.141, 193.157, 193.129, 193.119]
+        of = lambda v, s: 193.32 if s < 70 else v[int((s - 70) // 5)] if s < 135 else 193.14 - .004 * (s - 132.5)
+        c = chain([(0, 0), (200, 0)], lambda s: of(di, s), terrain=lambda s: of(lidar, s))
+        for x in c.bins:
+            x['src'], x['archive'] = 'di', of(archive, x['s'])
+        ha.RADIUS_ANSWERS = [{'xy': (95.0, 0.0), 'answer': ha.HOLD, 'outliers': 'drop'}]
+        try:
+            quiet(lh.assemble, [c])
+            self.assertEqual(sorted(round(x, 1) for x, _ in c.dropped), [87.5, 92.5, 97.5])
+            # (the track runs on from 193.38 to 193.25 across the three: no dip left)
+            self.assertGreater(min(c.z_at(s)[0] for s in (87.5, 92.5, 97.5)), 193.22)
+            # (without the answer the three stay: the rule is the answer's)
+            ha.RADIUS_ANSWERS = []
+            d = chain([(0, 0), (200, 0)], lambda s: of(di, s), terrain=lambda s: of(lidar, s))
+            for x in d.bins:
+                x['src'], x['archive'] = 'di', of(archive, x['s'])
+            quiet(lh.assemble, [d])
+            self.assertEqual(d.dropped, [])
+        finally:
+            ha.RADIUS_ANSWERS = []
 
     def test_a_lone_bump_is_dropped(self):
         c = chain([(0, 0), (200, 0)], lambda s: 100.5 if abs(s - 102.5) < 1 else 100.0)
@@ -693,6 +771,48 @@ class Older(unittest.TestCase):
     def test_a_low_hump_stays(self):
         c, _ = self.hump(top=0.4)
         self.assertEqual(ha.archive_before_lidar([c]), 0)
+
+    def test_a_low_hump_goes_where_the_lidar_lies_with_the_surveys_street(self):
+        # (#971, Vozovna Střešovice: a record of 1999 up to 0.56 m over the lidar on a depot's leg of no known
+        # construction, the survey's paved area under it with the lidar)
+        c, ground = self.hump(top=0.4)
+        for x in c.bins:
+            x['kind'], x['street'] = 'unknown', ground(x['s']) - ha.LIDAR_ON_STREET
+        n = ha.archive_before_lidar([c])
+        self.assertGreater(n, 0)
+        self.assertTrue(all(x['src'] == 'lidar' for x in c.bins if 140 < x['s'] < 260))   # (over STREET_OVER, and on to the edge)
+        self.assertTrue(all(abs(x['z'] - ground(x['s']) - ha.LIDAR_OFFSET) < 1e-9 for x in c.bins if x['src'] == 'lidar'))
+        # the lidar off the survey's street by more than LIDAR_WITH: the two do not agree, and the record stays
+        c, ground = self.hump(top=0.4)
+        for x in c.bins:
+            x['street'] = ground(x['s']) - .2
+        self.assertEqual(ha.archive_before_lidar([c]), 0)
+        # under the lidar from STREET_UNDER on with it, on track of any construction; without the street not before UNDER_OFF
+        c, ground = self.hump(top=-0.17)
+        self.assertEqual(ha.archive_before_lidar([c]), 0)
+        for x in c.bins:
+            x['street'] = ground(x['s']) - ha.LIDAR_ON_STREET
+        self.assertGreater(ha.archive_before_lidar([c]), 0)
+
+    def test_the_surveys_paved_areas_give_the_bins_their_street(self):
+        import json
+        import tempfile
+        c, _ = self.hump()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'city.dtm.json'
+            path.write_text(json.dumps({'areas': [
+                {'c': 'road', 'l': 0, 'r': [[100, -5, 150.0], [200, -5, 150.0], [200, 5, 152.0], [100, 5, 152.0]]},
+                {'c': 'tram', 'l': 0, 'r': [[200, -5, 160.0], [300, -5, 160.0], [300, 5, 160.0], [200, 5, 160.0]]},
+                {'c': 'building', 'l': 0, 'r': [[300, -5, 170.0], [350, -5, 170.0], [350, 5, 170.0], [300, 5, 170.0]]}]}))
+            self.assertEqual(quiet(ha.street_heights, [c], path), 40)
+            self.assertTrue(all(abs(x['street'] - 160.0) < 1e-6 for x in c.bins if 200 < x['s'] < 300))
+            # (the tram body is no street under track that is not known as paved: grass and ballast lie on it too)
+            for x in c.bins:
+                x['kind'] = 'open'
+            self.assertEqual(quiet(ha.street_heights, [c], path), 20)
+            self.assertEqual(quiet(ha.street_heights, [c], Path(d) / 'none.json'), 0)
+        self.assertEqual([x['street'] for x in c.bins if x['s'] < 100 or x['s'] > 200], [None] * 61)
+        self.assertTrue(all(abs(x['street'] - 151.0) < 1e-6 for x in c.bins if 100 < x['s'] < 200))
 
     def test_on_a_structure_and_another_level_the_archive_stays(self):
         c, _ = self.hump(flags=['structure_hint'])

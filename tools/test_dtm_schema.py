@@ -85,6 +85,30 @@ class Packages(unittest.TestCase):
             self.assertEqual(len(changes), 1)
             self.assertTrue(changes[0]['path'].endswith('/jvf_versions'))
 
+    def test_jvf_record_structure_is_part_of_the_schema(self):
+        # #980: DI's 1.5.0.2 kept every attribute name but renamed the record and wrapped the geometry
+        def package(version, date, record, wrap):
+            return (f'<o:JVFDTM xmlns:o="objtyp" xmlns:k="osktra" xmlns:a="atr" xmlns:c="cmn"><c:VerzeJVFDTM>{version}'
+                    f'</c:VerzeJVFDTM><c:DatumZapisu>{date}</c:DatumZapisu><o:DataJVFDTM><o:OsaKolejeTramvajoveDrahy>'
+                    f'<k:ZaznamyObjektu><k:{record}><a:ID>1</a:ID><k:GeometrieObjektu>{"<c:Linie3D>" if wrap else ""}'
+                    f'<a:LineString/>{"</c:Linie3D>" if wrap else ""}</k:GeometrieObjektu></k:{record}>'
+                    f'<k:{record}><a:ID>2</a:ID></k:{record}></k:ZaznamyObjektu>'
+                    f'</o:OsaKolejeTramvajoveDrahy></o:DataJVFDTM></o:JVFDTM>')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'package.xml'
+
+            def read(*a):
+                path.write_text(package(*a), encoding='utf-8')
+                return schema.schema_only(schema.inspect(path))
+            old = read('1.4.3', '2026-10-01', 'ZaznamObjektu', False)
+            self.assertEqual(schema.differences(old, read('1.4.3', '2026-11-01', 'ZaznamObjektu', False)), [])
+            changes = schema.differences(old, read('1.5.0.2', '2026-12-01', 'ZaznamObjektuRefV', True))
+        paths = {(d['change'], d['path'].split('/structure/')[-1]) for d in changes}
+        self.assertIn(('removed', 'OsaKolejeTramvajoveDrahy/{osktra}ZaznamyObjektu/{osktra}ZaznamObjektu'), paths)
+        self.assertIn(('added', 'OsaKolejeTramvajoveDrahy/{osktra}ZaznamyObjektu/{osktra}ZaznamObjektuRefV/'
+                                '{osktra}GeometrieObjektu/{cmn}Linie3D'), paths)
+        self.assertTrue(any(d['path'].endswith('/jvf_versions') for d in changes))
+
     def test_invalid_input_never_creates_a_missing_database(self):
         with tempfile.TemporaryDirectory() as folder:
             missing = Path(folder) / 'missing.gpkg'

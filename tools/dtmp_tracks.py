@@ -29,7 +29,7 @@ from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing
-from dtm_di import NS, sha, write_json
+from dtm_di import NS, records, sha, write_json
 from geo import Frame, load_line
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -203,7 +203,11 @@ def _di_parse(provenance):
         layer = root.find('.//obj:OsaKolejeTramvajoveDrahy', NS)
         if layer is None:
             continue
-        for rec in layer.findall('.//{*}ZaznamObjektu'):
+        recs = records(layer)
+        if not recs:  # (every package is a district the tram ways cross: no axis read is a format we do not read, #980)
+            raise ValueError(f'{file}: the tram track layer has no record we read (JVF '
+                             f'{root.findtext(".//cmn:VerzeJVFDTM", namespaces=NS)}); check the record element (#980)')
+        for rec in recs:
             identity = rec.findtext('.//atr:ID', namespaces=NS)
             attrs = {n.tag.split('}')[-1]: n.text for n in rec.iter()
                      if n.tag.startswith('{atr}') and len(n) == 0}
