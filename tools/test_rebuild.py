@@ -471,7 +471,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from atomic import replacing
 NAME, READS, WRITES, FRESH = {name!r}, {reads!r}, {writes!r}, {fresh!r}
-if "--graph" in sys.argv:  # (a tool's graph mode writes the city's file, before any line's: tools/rebuild.py city)
+if "--graph" in sys.argv or "--city" in sys.argv:  # (a tool's graph or city mode writes the city's file, before any line's: tools/rebuild.py city)
     WRITES, FRESH = "data/city." + NAME + ".json", True
 seen = {{}}
 for r in READS:
@@ -493,6 +493,10 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "track_graph": (["raw/in.txt"], "data/city.graph.json", True),
     "graph_structures": (["raw/in.txt"], "data/city.structures.json", True),
     "graph_routes": (["raw/in.txt"], "data/city.routes.json", True),
+    "city_platforms": (["data/city.graph.json"], "data/city.platforms.json", True),
+    "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
+    "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
+    "edge_cross_level": (["data/city.styles.json", "data/city.decks.json", "data/city.dtm.json"], "data/city.crosslevel.json", True),
     "ipr_pits": (["data/line9.dtm.json"], "data/ipr.fills.json", True),
     "line_heights": (["data/line9.dtm.json", "data/ipr.fills.json"], L, False), "line_structures": ([], L, False), "cross_level": ([], L, False),
     "street_profile": ([L, "data/line9.dtm.json"], "data/line9.streets.json", True),
@@ -547,7 +551,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         ["all 5 steps skipped", "all 12 steps skipped", "all 5 steps skipped", "all 3 steps skipped"])
+                         ["all 8 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -559,7 +563,7 @@ class ChainTest(unittest.TestCase):
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[2].endswith("ran street_profile; 4 skipped"), r)
+        self.assertTrue(r[2].endswith("ran street_profile; 6 skipped"), r)
         self.assertTrue(r[3].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
@@ -608,6 +612,18 @@ class StepsTest(unittest.TestCase):
             self.assertEqual(rebuild.needs("17"), ())
         self.assertIn("placement", rebuild.names())
         self.assertIn("track_styles", rebuild.names())
+
+
+    def test_the_citys_world_before_the_lines_and_what_reads_the_heights_after_them(self):
+        """#715 step 4: the platforms before the city's survey (it names the shelters' stops from them), the survey before
+        the styles; the structures and the cross level of the edges read the top of rail the lines' heights write."""
+        first = [" ".join(st) for st, _, _ in rebuild.CITY]
+        self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
+        self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
+        self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
+        self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER], ["edge_structures.py", "edge_cross_level.py"])
+        self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
+        self.assertEqual(len({log for _, log, _ in rebuild.CITY + rebuild.CITY_AFTER}), len(rebuild.CITY + rebuild.CITY_AFTER))
 
 
 class ArgsTest(unittest.TestCase):
