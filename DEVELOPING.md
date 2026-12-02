@@ -241,6 +241,9 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
+| `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
+| `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |
+| `edge_styles` (once) | `city.styles.json` | the track styles and the rails' height over the bed on every edge of the graph (below, The track facts on every edge): after the city's survey, before `ipr_pits` as a line's `track_styles` is (6 min) |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
@@ -254,6 +257,8 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
+| `edge_structures` (once, after the heights) | `city.decks.json` | every edge's spans, decks, walled ramps and the roads under it, from the built top of rail (`city.heights.json`, which `line_heights` writes with the lines') |
+| `edge_cross_level` (once, after the heights) | `city.crosslevel.json` | every edge's cross level, one value where edges meet (17 min) |
 | `ground_mesh` (`--no-network`) | `lineN.ground.*` | after `street_profile`: the ground welded into one mesh (below, **Ground**); written only when the file decodes to the mesh built, its vertices and each class's triangles with their names, else the build fails (#702) |
 | `network` | `lineN.network.json` | on the ground file: the traffic's roads, lanes, walks, doors, the signals bound to the lanes (below, **The network**) |
 | `build_id` | the line's other files | the line's build ID, `data/lineN.json`'s CRC-32, into the provenance (`build`) of the files the page loads with it (`FILES`); the page computes the line file's and refuses a set of another build, or with a file that carries none, naming `rebuild.py N` (`src/buildId.js`, #702). A tool that writes one of those files stamps its provenance afresh, so a file built by hand after a rebuild carries none; a set where no file carries one (built before #702) is refused too (#829). `python -I tools/build_id.py --check N` lists them |
@@ -267,8 +272,8 @@ what the lines' ground files list; `--list` each tile with its metres of track a
 `--districts` the survey districts the network needs and whether `raw/dtm/` holds them. No step writes a tile from
 it yet: the tiles' builds come with step 4's later stages.
 
-**The city's platforms and survey** (#715 step 4; not steps of `rebuild.py` yet, they join it with the first step
-that reads them). What is cheap is built once for the whole city, and what is dear (the street surfaces, the ground)
+**The city's platforms and survey** (#715 step 4; steps of `rebuild.py`, once before the lines: `city_platforms`,
+then `dtm --city`). What is cheap is built once for the whole city, and what is dear (the street surfaces, the ground)
 per tile from its slice of that:
 - `python -P -E tools/city_platforms.py` writes the world's platforms and the timetable's stops bound to them, in two
   files (docs/decisions/2026-12-01-world-and-service.md). `data/city.platforms.json`: OSM's tram platforms beside a
@@ -303,7 +308,8 @@ per tile from its slice of that:
   over 2 m along the track from OSM's position (else the timetable's point), 68 over 5 m. The survey's sign is taken
   without asking up to 5 m (the maintainer, 2026-12-01).
 
-**The track facts on every edge** (#715 step 4, stage B; not steps of `rebuild.py` yet): what a line's file holds
+**The track facts on every edge** (#715 step 4, stage B; steps of `rebuild.py`: `edge_styles` before the lines,
+`edge_structures` and `edge_cross_level` after the lines' heights, which write the city's with them): what a line's file holds
 along its route (`styles`, `lift`, `spans`, `realDecks`, `ramps`, `underpasses`, `crossLevel`), once for each edge of
 the graph, whichever lines run it. The rules are the lines', unchanged: each edge is given to them as a line of its
 own, continued both ways by its straightest passes for 150 m (`tools/edge_styles.py` `chain`, `as_line`), and what
