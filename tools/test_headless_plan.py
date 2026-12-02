@@ -16,6 +16,14 @@ import headless  # noqa: E402
 os.environ["TRAM_HEAVY_NOWAIT"] = "1"  # (main() here runs a mocked worker: no turn among the real heavy jobs)
 
 
+def setUpModule():
+    # (main() here runs on mocked workers and made-up checkouts: this checkout's data being an earlier build's is
+    # not what they test; after a merge of main they stopped on it, #835, #976)
+    p = patch.object(headless.snapshot, "require_current_data")
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 def timings(runs, loads):
     return {"runs": {f"{l}|{c}|{s}": v for (l, c, s), v in runs.items()}, "loads": loads}
 
