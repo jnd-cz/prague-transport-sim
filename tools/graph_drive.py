@@ -13,12 +13,12 @@ leaves by. Driving it as trams drive:
   route turns ("single": a bidirectional tram; "triangle": backing into the stop, tools/graph_routes.py `turn`), on a
   depot's tracks (OSM's `service=yard`, graph_routes.depot_edges), on the street track in front of a depot (an edge
   that passes onto a depot's track: Vozovna Strašnice reverses there to reach every track inside), and on a siding or
-  a spur (OSM's `service=siding`, `spur`: a track that ends, where a tram stands or turns back).
+  a spur (OSM's `service=siding`, `spur`: a stub for manipulation, which a tram reverses through to get back).
 
-**Not the trams' track** (`not_tram`): an edge of DI's that OSM has as no track in use along most of it: the Petřín
-funicular (`railway=funicular`), disused or abandoned track (`disused`, `abandoned`), or nothing at all. They are
-counted apart, not as findings: track that is no more, or another railway, in the graph from DI's records (#988: 9 of
-the 22 places off the network on 2026-12-02).
+**Not the trams' track in use** (`not_tram`): an edge of DI's that OSM has as no tram track in use along most of it:
+the Petřín funicular (`railway=funicular`: not the tram graph's, to be left out in its build), disused or abandoned
+track (`disused`, `abandoned`: kept, as the place decides; Maniny – Palmovka stays in the game; the maintainer, #988),
+or nothing at all. They are counted apart, not as findings (#988: 9 of the 22 places off the network on 2026-12-02).
 
 **Point 1, one drivable network**: the strongly connected parts of those states. Every edge should have a state in the
 largest; one that has none is a finding, grouped by place, with what is wrong at it where the graph says (an end where
