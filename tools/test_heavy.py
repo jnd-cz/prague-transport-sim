@@ -250,7 +250,11 @@ class Alerts(unittest.TestCase):
         self.assertEqual(heavy.alert([], rs, seen, 100, 3000),
                          "heavy jobs: job1 was ended by its watch after 50 min: time: running 50 min, expected 5")
         self.assertEqual(heavy.alert([], rs, seen, 100, 3000), f"heavy jobs: no heavy job of {ROOT.name} runs or waits")
-        self.assertEqual(heavy.alert([ticket(5, root="C:/x/tg")], [], {}, 0, 0), f"heavy jobs: no heavy job of {ROOT.name} runs or waits")
+        seen = {}  # (none seen yet: a job started beside it takes its ticket a few seconds later)
+        self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, 0))
+        self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, heavy.GRACE - 1))
+        self.assertEqual(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, heavy.GRACE),
+                         f"heavy jobs: no heavy job of {ROOT.name} runs or waits")
         self.assertEqual(heavy.alert([ticket(5, root="C:/x/tg")], rs, {}, 100, 0, pids=(4,)),
                          "heavy jobs: theirs was ended by its watch after 8 min: idle: …")  # (a pid of any checkout)
         self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], {}, 0, 0, pids=(5,)))
@@ -279,9 +283,13 @@ class Alerts(unittest.TestCase):
             self.assertEqual(heavy.alerts(out=out, sleep=look), 0)
         self.assertEqual(len(looks), 1)
         self.assertRegex(out.getvalue(), rf"^heavy jobs: a in \S+, running 0 min: LATE ×2.2 \(pid {a.pid}\)\. ")
-        r = subprocess.run([sys.executable, "-I", str(TOOLS / "heavy.py"), "--alerts", "4242424"], env=q.env,
-                           capture_output=True, encoding="utf-8", timeout=60)
-        self.assertEqual((r.returncode, r.stdout), (0, "heavy jobs: no heavy job of pid 4242424 runs or waits\n"), r.stderr)
+        clock, out = iter(range(0, 1000, 15)), io.StringIO()  # (no such job: said after GRACE s)
+        with mock.patch.object(baseline_store, "LOCKS", q.locks):
+            self.assertEqual(heavy.alerts([4242424], out=out, sleep=lambda s: None, clock=lambda: next(clock)), 0)
+        self.assertEqual(out.getvalue(), "heavy jobs: no heavy job of pid 4242424 runs or waits\n")
+        with mock.patch.object(heavy, "alerts", lambda pids: pids):
+            self.assertEqual(heavy.main(["--alerts", "12", "34"]), [12, 34])
+            self.assertEqual(heavy.main(["--alerts"]), [])
 
 
 def queuing(path):

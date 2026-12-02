@@ -196,11 +196,13 @@ def alert(jobs, records, seen, start, now, root=ROOT, pids=()):
     so then is not news); start: when the watching began.
 
     News, in this order: a running job with a warning it did not have, or warned and now with other jobs waiting (it
-    holds up the queue); a job its watch ended since `start`; none of these jobs left to run or wait."""
+    holds up the queue); a job its watch ended since `start`; none of these jobs left to run or wait, once one was
+    seen or GRACE s after `start` (a job started beside it takes its ticket after its imports: test_all's after 3 s)."""
     import baseline_store as b
     first = "jobs" not in seen
     known = seen.setdefault("jobs", {})
     mine = [j for j in jobs if (j["pid"] in pids if pids else same_root(j.get("root"), root))]
+    seen["had"] = seen.get("had") or bool(mine)
     out = None
     for j in mine:
         if j["state"] != "running":
@@ -225,20 +227,23 @@ def alert(jobs, records, seen, start, now, root=ROOT, pids=()):
                 and (r.get("pid") in pids if pids else same_root(r.get("root"), root))):
             ended.add(key)
             return f"heavy jobs: {r['what']} was ended by its watch after {r['wall'] / 60:.0f} min: {r['ended']}"
-    if not any(j["state"] in ("running", "waiting") for j in mine):
+    if not any(j["state"] in ("running", "waiting") for j in mine) and (seen["had"] or now - start >= GRACE):
         return ("heavy jobs: no heavy job of " + (f"pid {', '.join(map(str, pids))}" if pids
                                                   else os.path.basename(os.path.normpath(root))) + " runs or waits")
     return None
 
 
-def alerts(pids=(), out=sys.stdout, poll=15.0, sleep=time.sleep):
+GRACE = 60.0  # (s --alerts waits for a job to take its ticket before it says there is none)
+
+
+def alerts(pids=(), out=sys.stdout, poll=15.0, sleep=time.sleep, clock=time.time):
     """--alerts [PID ...]: waits for news of this checkout's heavy jobs, or of those pids (alert()), prints its one
     line and exits 0. Started in the background beside a job, its end is what wakes the session that owns the job: a
     background command's output is read when it ends, so a warning the job prints reaches nobody in time (#815).
     Started again after each line while the job runs."""
     import baseline_store as b
-    seen, start = {}, time.time()
-    while not (line := alert(b.queued_turns(), b.history(), seen, start, time.time(), pids=tuple(pids))):
+    seen, start = {}, clock()
+    while not (line := alert(b.queued_turns(), b.history(), seen, start, clock(), pids=tuple(pids))):
         sleep(poll)
     print(line, file=out, flush=True)
     return 0
