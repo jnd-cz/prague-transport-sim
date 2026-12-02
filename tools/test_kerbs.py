@@ -24,6 +24,57 @@ def terrain(inside, road, y0=0.0):
     return lambda x, y: Z + (inside if y > y0 else road)
 
 
+class Decks(unittest.TestCase):
+    """#979: kerbs off level 0, where the lidar is the ground under the deck."""
+
+    def deck(self, back=0.6, level=1, cls="sidewalk"):
+        road, walk = street()
+        road["l"] = walk["l"] = level
+        walk["c"] = cls
+        for p in walk["r"][-2:]:
+            p[2] = Z + back  # (the back edge: a parapet's plinth at 0.6 m)
+        return road, walk
+
+    def test_a_deck_sidewalk_gets_its_kerb_and_the_parapet_is_laid(self):
+        road, walk = self.deck()
+        r = kerbs.apply([road, walk], lambda x, y: Z - 9.0)  # (the river under the deck)
+        self.assertTrue(all(p[2] == Z for p in road["r"]))  # (the road stays)
+        self.assertEqual(sorted({p[2] for p in walk["r"]}), [round(Z + kerbs.KERB, 3)])  # (flat at the kerb's top)
+        self.assertEqual(sum(walk["k"][0]), 10)
+        self.assertEqual(r["decks"]["areas"], {"sidewalk/foot/deck": 1})
+        self.assertEqual(r["decks"]["parapetPointsLaid"], 2)
+        self.assertEqual(r["review"], [])  # (the terrain says nothing on a deck)
+
+    def test_a_low_back_edge_is_the_sidewalk(self):
+        road, walk = self.deck(back=0.25)
+        r = kerbs.apply([road, walk], lambda x, y: Z - 9.0)
+        self.assertEqual(walk["r"][-1][2], Z + 0.25)  # (0.15 over the kerb's top: a crossfall, kept)
+        self.assertEqual(r["decks"]["parapetPointsLaid"], 0)
+
+    def test_a_point_far_over_the_kerb_is_no_parapet(self):
+        road, walk = self.deck(back=2.9)  # (a stair or another structure the area meets, not a parapet)
+        r = kerbs.apply([road, walk], lambda x, y: Z - 9.0)
+        self.assertEqual(walk["r"][-1][2], Z + 2.9)
+        self.assertEqual((r["decks"]["parapetPointsLaid"], r["decks"]["higherKept"]), (0, 2))
+
+    def test_levels_do_not_mix_and_platforms_keep_their_heights(self):
+        road, walk = self.deck()
+        road["l"] = 2  # (a road on another deck shares no kerb with this one)
+        r = kerbs.apply([road, walk], lambda x, y: Z)
+        self.assertNotIn("k", walk)
+        self.assertEqual(r["decks"]["areas"], {})
+        road, plat = self.deck(cls="platform")
+        r = kerbs.apply([road, plat], lambda x, y: Z)
+        self.assertEqual(r["decks"]["areas"], {"platform/kept/deck": 1})
+        self.assertEqual(plat["r"][-1][2], Z + 0.6)
+
+    def test_ground_level_kerbs_are_unchanged(self):
+        road, walk = street()
+        r = kerbs.apply([road, walk], terrain(0.10, 0.0))
+        self.assertEqual(r["areas"], {"sidewalk/foot/terrain": 1})
+        self.assertEqual(r["decks"]["areas"], {})
+
+
 class Lists(unittest.TestCase):
     def run_it(self, inside, road=0.0, why=None, facts=()):
         return kerbs.apply(list(street()), terrain(inside, road), why, facts)

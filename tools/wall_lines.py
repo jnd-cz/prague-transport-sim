@@ -387,7 +387,8 @@ def of_lines(lines, lidar, others=(), meeting=(), heights=None, outside=None, ow
 def source_lines(ln, root=ROOT, box=None, levels=False):
     """The survey's wall lines of line ln at level 0 and above ([(n, 3)]), those reaching a box (x0, y0, x1, y1) where
     one is given; levels: (the lines, each one's level)."""
-    path = os.path.join(root, "data", f"line{ln}.zps.json")
+    import place_files
+    path = place_files.data(root, ln, "zps.json")
     if not os.path.exists(path):
         return ([], []) if levels else []
     # (kept while the file is the same one: a line's street squares each ask for their own box, #786)
@@ -473,7 +474,8 @@ def geoportal_lines(ln, root=ROOT, box=None, survey=()):
     its foot]), their runs off the survey's own walls (off_survey). 54-75 % of their length lies within GEO_NEAR of a survey wall line or wall area, the same wall a
     second time; of the rest 107-679 m a line step by STEP or more (line 17 (145, 806): 215 m, up to 4.4 m), walls the
     survey lacks. The page drew every one as a slab on the ground (src/structures.js buildWalls, until #765)."""
-    path = os.path.join(root, "data", f"line{ln}.geo.json")
+    import place_files
+    path = place_files.data(root, ln, "geo.json")
     if not os.path.exists(path):
         return [], []
     with open(path, encoding="utf-8") as f:
@@ -493,7 +495,10 @@ def geoportal_lines(ln, root=ROOT, box=None, survey=()):
 
 def _dtm(ln, root):
     """data/lineN.dtm.json's areas (kept while the file is the same one)."""
-    path = os.path.join(root, "data", f"line{ln}.dtm.json")
+    import place_files
+    if str(ln) in place_files.HELD:   # (a tile's slice: its survey is held, not a file)
+        return place_files.HELD[str(ln)][1].get("areas", [])
+    path = place_files.data(root, ln, "dtm.json")
     if not os.path.exists(path):
         return []
     key = (path, os.path.getmtime(path))

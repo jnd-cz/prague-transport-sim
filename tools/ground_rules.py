@@ -26,7 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The tools a place's build runs (ground_mesh.build and what it imports at build time): a change to one is a ground
 # rule's, tried on places (tools/tiers.py).
 TOOLS = ("tools/ground_mesh.py", "tools/ground_partition.py", "tools/bed_surface.py", "tools/wall_lines.py",
-         "tools/covers.py", "tools/ties.py", "tools/ipr_dtm.py", "tools/ipr_pits.py", "tools/street_profile.py")
+         "tools/covers.py", "tools/ties.py", "tools/ipr_dtm.py", "tools/ipr_pits.py", "tools/street_profile.py",
+         "tools/place_files.py")   # (whose files the build reads: a line's or the city's, #715)
 # (street_profile.py builds the street surface the ground reads from data/lineN.streets.*: its rules show on a place
 # built with its squares, `streets` below, ground_place.py --streets)
 

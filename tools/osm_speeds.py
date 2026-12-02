@@ -73,6 +73,65 @@ def seg_dist(p, a, b):
     return math.hypot(a[0] + sx * u - p[0], a[1] + sy * u - p[1]), sx, sy
 
 
+def road_grid(roads):
+    """The vehicle roads (centre line + width) in a CELL grid, for the dedicated test."""
+    rgrid = {}
+    for r in roads:
+        half = r.get("w", 6) / 2
+        for a, b in zip(r["p"], r["p"][1:]):
+            for ix in range(int(min(a[0], b[0]) // CELL), int(max(a[0], b[0]) // CELL) + 1):
+                for iy in range(int(min(a[1], b[1]) // CELL), int(max(a[1], b[1]) // CELL) + 1):
+                    rgrid.setdefault((ix, iy), []).append((a, b, half))
+    return rgrid
+
+
+def in_street(rgrid, p):
+    """Whether a point of a track lies in a road: within its half width and a metre of its centre line."""
+    key = (int(p[0] // CELL), int(p[1] // CELL))
+    for ix in (key[0] - 1, key[0], key[0] + 1):
+        for iy in (key[1] - 1, key[1], key[1] + 1):
+            for ca, cb, half in rgrid.get((ix, iy), []):
+                if seg_dist(p, ca, cb)[0] < half + 1.0:
+                    return True
+    return False
+
+
+def corridors(ded):
+    """The dedicated samples with the stretches shorter than 60 m taken out: junction gaps, not corridors."""
+    n = len(ded)
+    k = 0
+    while k < n:
+        if ded[k]:
+            j = k
+            while j < n and ded[j]:
+                j += 1
+            if (j - k) * STEP < 60:
+                for m in range(k, j):
+                    ded[m] = 0
+            k = j
+        else:
+            k += 1
+    return ded
+
+
+def dedicated(path, roads):
+    """speed.dedicated every STEP m of a path alone (tools/edge_cant.py: an edge's path has its speeds from the
+    graph's runs): 1 where no vehicle road runs along the track, in stretches of 60 m and more."""
+    rgrid = road_grid(roads)
+    acc = [0.0]
+    for a, b in zip(path, path[1:]):
+        acc.append(acc[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    ded, i, s = [], 0, 0.0
+    while s <= acc[-1]:
+        while i < len(path) - 2 and acc[i + 1] < s:
+            i += 1
+        a, b = path[i], path[i + 1]
+        u = (s - acc[i]) / (acc[i + 1] - acc[i] or 1e-9)
+        ded.append(0 if in_street(rgrid, (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)) else 1)
+        s += STEP
+    return corridors(ded)
+
+
 def along(path, els, nodes, roads, speeds):
     """speed.osm and speed.dedicated every STEP m of path, and how many samples each way gave."""
     # way segments with their speed, in a 20 m grid
@@ -86,14 +145,7 @@ def along(path, els, nodes, roads, speeds):
                 for iy in range(int(min(a[1], b[1]) // CELL), int(max(a[1], b[1]) // CELL) + 1):
                     grid.setdefault((ix, iy), []).append((a, b, speeds[w["id"]], w["id"]))
 
-    # vehicle roads (centre line + width) for the dedicated test
-    rgrid = {}
-    for r in roads:
-        half = r.get("w", 6) / 2
-        for a, b in zip(r["p"], r["p"][1:]):
-            for ix in range(int(min(a[0], b[0]) // CELL), int(max(a[0], b[0]) // CELL) + 1):
-                for iy in range(int(min(a[1], b[1]) // CELL), int(max(a[1], b[1]) // CELL) + 1):
-                    rgrid.setdefault((ix, iy), []).append((a, b, half))
+    rgrid = road_grid(roads)
 
     acc = [0.0]
     for a, b in zip(path, path[1:]):
@@ -119,30 +171,10 @@ def along(path, els, nodes, roads, speeds):
         osm.append(best)
         if way is not None:
             by_way[way] = by_way.get(way, 0) + 1
-        street = False
-        for ix in (key[0] - 1, key[0], key[0] + 1):
-            for iy in (key[1] - 1, key[1], key[1] + 1):
-                for ca, cb, half in rgrid.get((ix, iy), []):
-                    if seg_dist(p, ca, cb)[0] < half + 1.0:
-                        street = True
-        ded.append(0 if street else 1)
+        ded.append(0 if in_street(rgrid, p) else 1)
         s += STEP
 
-    # dedicated stretches shorter than 60 m are junction gaps, not corridors
-    n = len(ded)
-    k = 0
-    while k < n:
-        if ded[k]:
-            j = k
-            while j < n and ded[j]:
-                j += 1
-            if (j - k) * STEP < 60:
-                for m in range(k, j):
-                    ded[m] = 0
-            k = j
-        else:
-            k += 1
-    return osm, ded, by_way
+    return osm, corridors(ded), by_way
 
 
 MATCH = 2.0, 0.7  # m, |cos|: a sample's way lies this near and runs this close to the track's direction (as along())

@@ -243,7 +243,10 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
 | `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
 | `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |
+| `zps_source --city` (once) | `city.zps.json` | the survey's lines round every track of the graph as a line's `zps.json` has them (walls, the stairs' outlines and step edges, boundaries, terrain edges): 619,300 lines of 15 kinds from the 17 districts held, 50.5 MB, 3 min. Every source line of the five lines is in it but 11 boundary lines of line 17's; all 6,262 of their wall lines (#715 step 4, stage C) |
 | `edge_styles` (once) | `city.styles.json` | the track styles and the rails' height over the bed on every edge of the graph (below, The track facts on every edge): after the city's survey, before `ipr_pits` as a line's `track_styles` is (6 min) |
+| `edge_beds` (once) | `city.beds.json` | the bed of every edge: how far its style reaches to each side every 2 m, by `track_beds.py`'s rule with the city's survey and every other edge as the track beside (#715 step 4, stage C). 2.5 min; `--check` reads each built line's `tracks[].bed` against it: the sides within 5 cm at 82.5 to 93.1 % of a line's samples, within 20 cm at 90.2 to 98.0 % (main 8a3d9e6) |
+| `edge_cant` (once) | `city.cant.json` | the cant on every edge: `cant.py`'s rule on each edge's path, with the graph's posted speeds, the line's own dedicated-track test against the city's roads (`osm_speeds.dedicated`), the city's platforms, and level within 150 m along every timetable route from its ends (a line is level at its own route's two ends; `city.routes.json`), one value where edges meet (#715 step 4, stage C). 40 s: 984 edges, 50.9 km canted by 2 mm and more; `--check` reads each built line's `cant` against it: within 2 mm on 94.0 to 97.4 % of a line's samples (main 8a3d9e6), the rest where a road lies within a hair of the 5 m samples' test (line 9 at s 2264: 5.9 m against 6.0), the city's platforms against a line's stops, and another route's end |
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
@@ -357,6 +360,30 @@ graph 0ffcad51, 2,404 edges:
   the rule's limits met by a hair (a fall of 0.98 % against 1.02 % at LEVEL 1 %, a plane's residual of 20 mm
   against 22: line 23 at s 4786-4850); an edge's path through a junction another way than the line's route (line 23
   at s 1472-1486). `--written` joins the written values again (25 s).
+
+**The city's street surface and beds** (#715 step 4, stage C; not steps of `rebuild.py` yet: nothing reads
+`data/city.streets.*` until a tile's ground does). Two rules read a line's route; the city gives them its tracks:
+- `tools/edge_strings.py`: the street surface starts from the centre between a line's route and the track opposite.
+  For the city the graph's edges are put end to end into strings (620; each edge in one), the track beside each
+  sample is another edge 2-6 m off and parallel, and each pair's centre is kept once, at the mean of its two tracks'
+  surfaces: 163 km of pairs, 21 km of track alone, 30 s for the city, worked out for the strings near a square only.
+  `--check` against each line's own centre: 99.8-100 % of a line's pairs lie on a string's, the heights within 3 cm
+  on 96.7-100 % (the rest where one track's grass starts before the other's: a line takes its route's lift for
+  both), the tilt within 0.5 % on 99.5-99.8 %. Line 9 reads 15.6 km of its track alone, the city has the pair there.
+- `python -P -E tools/street_profile.py --city` builds the surface in a line's 300 m squares from the city's files: for
+  each square the survey's areas within 100 m of it (`city_inputs`; a context of the whole survey took 214 s and
+  20 GB, a square's is the same cell for cell), the strings, every line's confirmed corridors; no Geoportál walls or
+  roofs yet. `--city --check [--every 8]` builds every 8th of each line's squares and compares cell by cell with the
+  line's stored surface (82 squares, main 8a3d9e6): the road within 1 cm on 90.5, 94.7, 90.4, 89.1 and 96.8 % of the
+  cells both have (lines 9, 17, 22, 23, 37), within 5 cm on 96.2-99.0 %; the sidewalks within 1 cm on 93.6-97.4 %,
+  within 5 cm on 97.6-99.4 %. The city has 13 to 121 % more road cells than a line (its survey reaches round every
+  track). On two differing squares of line 37, taken apart: with the line's tracks and the city's survey the two
+  agree within 1 cm on 98.8-100 %; with the city's tracks they differ, where the line has no track string and the
+  city has (Palmovka: 10 against 1).
+- `tools/bed_surface.py`: a track far from the route, or any track where there is no route (a tile's slice,
+  `tools/city_tile.py`), leans by its own `crossLevel` and `cant` (`data/city.crosslevel.json`,
+  `data/city.cant.json`). `city_tile.py TILE --beds` compares the beds' surface from a slice with a line's at the
+  line's bed rows.
 
 ### The city terrain
 
@@ -1044,26 +1071,53 @@ the pinned #291 and only proposes.
   (`tools/sysinfo.py`). `TRAM_HEAVY_NOWAIT=1` runs one beside the others (it slows both).
 - A job in its own turn watches itself (#815; on 2026-11-22 a trace expected to take 5 min ran 100 min and held
   17 GB against the 6 it declared, and the job behind it waited 26 min). Once a minute it reads its process tree
-  (`HeavyJob.verdict` has the rules): past 2× its expected time it warns, and it will end past 4× and 30 min over
-  it once a week of history has calibrated the rule (`HeavyJob.TIME_ENDS`; `heavy.py --history` shows each
-  kind's spread); over its share's memory it warns at 1.25× and ends at 2×, or at 1× with under 4 GB free on the
-  machine (a job alone: under 4 GB free), seen at two looks in a row; with its processes under 2 s of CPU in
-  10 min, or the process that started it gone, it ends. A warning goes on its ticket, which the board and a
-  waiting job's line show (`…, running 100 min, expected 5 (shared: 6 GB, 4 cores): LATE ×20; 17 of 6 GB`), and
-  once into the job's output. Ending stops everything the job started (on Windows a Job Object: a stopped
-  `heavy.py` stops its command too), exits 86 and prints one line: what, how long, how much against what. The
-  board lists the jobs a watch ended in the last hour. The expected time is `heavy.py --expect`, what
-  `headless.py` plans from its runs' times, or the median of the same kind's last full runs (a command's script
-  and its option names) in `history.jsonl` beside the tickets. `--no-limit` (`TRAM_HEAVY_NOLIMIT=1`) keeps the
-  warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
+  (`HeavyJob.verdict` has the rules):
+
+  | condition | it warns | it ends |
+  |---|---|---|
+  | time | past 2× its expected time | past 4× and 30 min over it |
+  | memory, shared | over 1.25× its `--shared` GB | over 2×, or over 1× with under 4 GB free on the machine, at two looks in a row |
+  | memory, alone | under 8 GB free on the machine | under 4 GB free, at two looks in a row |
+  | idle | - | its processes under 2 s of CPU in 10 min |
+  | orphan | - | the process that started it gone |
+
+  The time rule was calibrated on the history of 2026-11-22 to 12-02 (`HeavyJob.TIME_ENDS`): of 831 runs with an
+  expected time the median ran 0.87× it and 99 % under 2.1×; the slowest that ended well ran 2.9× (a rebuild, 141
+  min against 50) and 3.4× (a suite, 48 against 14); the one run past 4× and 30 min over was one its owner had
+  killed. `heavy.py --history` shows each kind's spread. A job without an expected time has no time rule.
+  A warning says when the job will be stopped (the maintainer's condition for the time rule, #815; a rebuild too):
+  it goes on its ticket, which the board and a waiting job's line show (`…, running 12 min, expected 5 (shared: 6 GB,
+  4 cores): LATE ×2.4, stopped at 35 min; 8 of 6 GB, stopped over 12 GB`), once into the job's output with "It will be
+  stopped automatically as said, with everything it started, unless it ends first", and into `--alerts`' line.
+  With `--no-limit` it says none of that, and `--alerts` says the watch stops nothing. Ending stops everything the job
+  started (on Windows a Job Object: a stopped `heavy.py` stops its command too), exits 86 and prints one line: what,
+  how long, how much against what. The board lists the jobs a watch ended in the last hour. The expected time is
+  `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
+  runs (a command's script and its option names) in `history.jsonl` beside the tickets. `rebuild.py` states what a
+  full run of its lines takes, from each step's last recorded run in the step cache (`rebuild.full_time`: the
+  city's steps, the lines one after another or side by side, the heights, the ground), at least the history's median
+  where steps have no record: a rebuild whose cache skips steps runs under it, a full one is measured against a
+  full one (the median of `rebuild.py` mixed both, 50 min against 141 for a full run; the estimate before each full
+  run this week: 111 min for one of 110, 162 for one of 141, 160 for 2026-12-02's evening run). `--no-limit`
+  (`TRAM_HEAVY_NOLIMIT=1`) keeps the warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
+- **The owner hears of it.** A session reads a background command's output when the command ends, so a warning a
+  running job prints reaches nobody in time (on 2026-12-02 a rebuild ran 2.9× its expected time while other
+  sessions' jobs waited, and nobody was told). Beside a heavy job started in the background, start
+  `python -I tools/heavy.py --alerts` in the background too (`--alerts PID` for one job, of any checkout). It exits
+  with one line when a job of this checkout gets a new warning, is warned and has other jobs waiting behind it, is
+  ended by its watch, or none is left; its end wakes the session. Start it again after each line while the job runs;
+  tell the user what the line says when other sessions wait, and end the job (`heavy.py --stop PID`) when it is past
+  saving. A job ended by its watch exits 86, which ends its own background command with the reason.
   The board and the overview add each job's estimated start and finish (`baseline_store.schedule`, #826): the
   ticket's expected time, else its kind's median in the history (one full run is enough there), the jobs started in
   queue order as their turns allow (alone after everything, shared while cores and GB fit, or before as above).
-- A stopped background task can leave its job running: when the command ended in a Git Bash program (`bash
-  chain.sh`), bash handed its process over to it, and the stop kills a pid that is gone (measured 2026-11-22: the
-  chain's shells and its python ran on, their parents unchanged; with the outer shell alive the stop ends the
-  whole tree). `python -I tools/heavy.py --stop PID` asks such a job to end with what it started; a job of
-  another checkout only with `--force`.
+- A stopped background task can leave its job running, and the job cannot see it: nothing in its process tree
+  changes. Measured 2026-12-02 in the desktop app (Git Bash): a task whose program is `bash chain.sh` ran on whole
+  after its stop, shells and python, with `; echo "exit $?"` after it too (twice); a task whose program is python,
+  or `python -I tools/heavy.py … -- bash chain.sh`, ended with everything it started (heavy.py's Job Object). So a
+  background task's program is `heavy.py` or the tool itself, never a bare shell script. (2026-11-22 had found the
+  same of `bash chain.sh` and put it down to bash handing its process over.) `python -I tools/heavy.py --stop PID`
+  asks such a job to end with what it started; a job of another checkout only with `--force`.
 
 ### Stacked work
 
