@@ -57,6 +57,7 @@ DTMP = {
     736750: 'phone_booth', 606650: 'transformer', 408170: 'fountain',
 }
 WALL = {'signal_on_building', 'stop_sign_on_building', 'light_on_building'}  # (the survey's "on a building" codes)
+ADS_LAYER = 'DTMP_CUR_TMISZNAK_ADS_B'  # the archive's second point layer (tools/city_points.py): its objects are numbered apart
 # one shaft is often recorded twice, under two networks' codes: one cover per MERGE m (each way) of a kind
 MERGED = {'manhole', 'gutter_inlet', 'hydrant_cap', 'hydrant', 'valve_cap'}
 MERGE = 0.3
@@ -262,14 +263,15 @@ def path_boxes(path):
 
 
 def survey_points(raw, to_xy):
-    """The archive survey's points as records. raw: raw/dtmpoints/lineN.json; to_xy(lat, lon) -> the city frame."""
+    """The archive survey's points as records. raw: raw/dtmpoints/lineN.json; to_xy(lat, lon) -> the city frame. A point
+    of the archive's second layer (`layer`, the city's answer) has `dtmp:ads:` before its number."""
     out = []
     for f in raw['features']:
         kind = DTMP.get(f['attributes']['ctmtp_kod'])
         if not kind or 'geometry' not in f:
             continue
         x, y = to_xy(f['geometry']['y'], f['geometry']['x'])
-        out.append({'id': f"dtmp:{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
+        out.append({'id': f"dtmp:{'ads:' if f.get('layer') == ADS_LAYER else ''}{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
                     'mount': 'wall' if kind in WALL else 'ground', 'source': 'dtmpoints'})
     return out
 

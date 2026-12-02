@@ -12,48 +12,74 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_points as C  # noqa: E402
 import features as F  # noqa: E402
 
+FIRST, SECOND = C.LAYERS
+HAS = {FIRST: ["objectid", "ctmtp_kod", "nazev"], SECOND: ["objectid", "ctmtp_kod", "uhel", "rok", "dat_zmena", "nazev"]}
 
-def point(i, kod=606010, x=14.4, y=50.08):
-    return {"attributes": {"objectid": i, "ctmtp_kod": kod}, "geometry": {"x": x, "y": y}}
+
+def point(i, kod=606010, x=14.4, y=50.08, **more):
+    return {"attributes": {"objectid": i, "ctmtp_kod": kod, **more}, "geometry": {"x": x, "y": y}}
+
+
+def server(answer):
+    """A map server: a layer's description by what HAS says, else answer(params, layer)."""
+    def ask(params, url):
+        layer = next(n for n in sorted(C.LAYERS, key=len, reverse=True) if f"/{n}/" in url)
+        if not url.endswith("/query"):
+            return {"fields": [{"name": n} for n in HAS[layer]]}
+        return answer(params, layer)
+    return ask
 
 
 class Fetch(unittest.TestCase):
+    BOX = [(14.0, 50.0, 14.1, 50.1)]
+
     def test_every_point_once_through_the_pages_of_each_box(self):
         asked = []
 
-        def ask(params, url):
-            asked.append((params["geometry"], params["resultOffset"], url))
+        def answer(params, layer):
+            asked.append((layer, params["geometry"], params["resultOffset"]))
             if params["geometry"].startswith("14.0"):   # (the first box answers in two pages)
                 if params["resultOffset"] == 0:
                     return {"features": [point(3), point(1)], "exceededTransferLimit": True}
                 return {"features": [point(2)]}
             return {"features": [point(2), point(9)]}    # (the second box holds one of the first's points too)
 
-        out = C.fetch([(14.0, 50.0, 14.1, 50.1), (14.1, 50.0, 14.2, 50.1)], ask=ask, pause=0)
+        out = C.fetch([(14.0, 50.0, 14.1, 50.1), (14.1, 50.0, 14.2, 50.1)], ask=server(answer), pause=0, layers=(FIRST,))
         self.assertEqual([f["attributes"]["objectid"] for f in out], [1, 2, 3, 9])
-        self.assertEqual([(g, o) for g, o, _ in asked],
-                         [("14.0,50.0,14.1,50.1", 0), ("14.0,50.0,14.1,50.1", C.PAGE), ("14.1,50.0,14.2,50.1", 0)])
-        self.assertTrue(all(C.LAYER in url for _, _, url in asked))
+        self.assertEqual(asked, [(FIRST, "14.0,50.0,14.1,50.1", 0), (FIRST, "14.0,50.0,14.1,50.1", C.PAGE), (FIRST, "14.1,50.0,14.2,50.1", 0)])
 
-    def test_it_asks_for_the_codes_the_feature_layer_keeps(self):
+    def test_both_layers_are_asked_and_a_point_says_its_layer(self):
+        # (the two layers number their objects apart: the same number in each is two objects)
+        out = C.fetch(self.BOX, ask=server(lambda p, layer: {"features": [point(7, uhel=90.0)] if layer == SECOND else [point(7)]}), pause=0)
+        self.assertEqual([(f["layer"], f["attributes"]["objectid"]) for f in out], [(FIRST, 7), (SECOND, 7)])
+        self.assertEqual(out[1]["attributes"]["uhel"], 90.0)
+
+    def test_it_asks_for_the_kept_codes_and_the_wall_brackets_and_the_fields_a_layer_has(self):
         seen = {}
 
-        def ask(params, url):
-            seen.update(params)
+        def answer(params, layer):
+            seen[layer] = dict(params)
             return {"features": []}
 
-        C.fetch([(14.0, 50.0, 14.1, 50.1)], ask=ask, pause=0)
-        self.assertEqual(seen["where"], "ctmtp_kod IN (" + ",".join(str(k) for k in sorted(F.DTMP)) + ")")
-        self.assertEqual((seen["inSR"], seen["outSR"]), (4326, 4326))   # (asked for S-JTSK the server leaves out the datum shift)
+        C.fetch(self.BOX, ask=server(answer), pause=0)
+        codes = sorted(set(F.DTMP) | set(C.ALSO))
+        self.assertIn(606031, codes)
+        self.assertEqual(seen[FIRST]["where"], "ctmtp_kod IN (" + ",".join(str(k) for k in codes) + ")")
+        self.assertEqual((seen[FIRST]["outFields"], seen[SECOND]["outFields"]), ("objectid,ctmtp_kod", "objectid,ctmtp_kod,uhel,rok,dat_zmena"))
+        self.assertEqual((seen[FIRST]["inSR"], seen[FIRST]["outSR"]), (4326, 4326))   # (asked for S-JTSK the server leaves out the datum shift)
 
     def test_the_servers_error_stops_the_fetch(self):
         with self.assertRaises(SystemExit):
-            C.fetch([(14.0, 50.0, 14.1, 50.1)], ask=lambda p, u: {"error": {"code": 400}}, pause=0)
+            C.fetch(self.BOX, ask=server(lambda p, layer: {"error": {"code": 400}}), pause=0)
+        with self.assertRaises(SystemExit):   # (and where a layer does not describe itself, before any box is asked)
+            C.fetch(self.BOX, ask=lambda p, u: {"error": {"code": 404}}, pause=0)
 
     def test_the_answer_is_what_the_feature_layer_reads(self):
-        out = C.fetch([(14.0, 50.0, 14.1, 50.1)], ask=lambda p, u: {"features": [point(7, sorted(F.DTMP)[0])]}, pause=0)
+        kept = sorted(F.DTMP)[0]
+        out = C.fetch(self.BOX, ask=server(lambda p, layer: {"features": [point(7, kept), point(8, 606031)]}), pause=0)
         recs = F.survey_points({"features": out}, lambda lat, lon: (lon, lat))
-        self.assertEqual([(o["id"], o["source"]) for o in recs], [("dtmp:7", "dtmpoints")])
+        # (the first layer's ids as a line's are; the second's apart; no record of a wall bracket yet, #277)
+        self.assertEqual([(o["id"], o["source"]) for o in recs], [("dtmp:7", "dtmpoints"), ("dtmp:ads:7", "dtmpoints")])
 
 
 if __name__ == "__main__":
