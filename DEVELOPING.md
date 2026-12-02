@@ -1044,26 +1044,46 @@ the pinned #291 and only proposes.
   (`tools/sysinfo.py`). `TRAM_HEAVY_NOWAIT=1` runs one beside the others (it slows both).
 - A job in its own turn watches itself (#815; on 2026-11-22 a trace expected to take 5 min ran 100 min and held
   17 GB against the 6 it declared, and the job behind it waited 26 min). Once a minute it reads its process tree
-  (`HeavyJob.verdict` has the rules): past 2× its expected time it warns, and it will end past 4× and 30 min over
-  it once a week of history has calibrated the rule (`HeavyJob.TIME_ENDS`; `heavy.py --history` shows each
-  kind's spread); over its share's memory it warns at 1.25× and ends at 2×, or at 1× with under 4 GB free on the
-  machine (a job alone: under 4 GB free), seen at two looks in a row; with its processes under 2 s of CPU in
-  10 min, or the process that started it gone, it ends. A warning goes on its ticket, which the board and a
-  waiting job's line show (`…, running 100 min, expected 5 (shared: 6 GB, 4 cores): LATE ×20; 17 of 6 GB`), and
-  once into the job's output. Ending stops everything the job started (on Windows a Job Object: a stopped
-  `heavy.py` stops its command too), exits 86 and prints one line: what, how long, how much against what. The
-  board lists the jobs a watch ended in the last hour. The expected time is `heavy.py --expect`, what
-  `headless.py` plans from its runs' times, or the median of the same kind's last full runs (a command's script
-  and its option names) in `history.jsonl` beside the tickets. `--no-limit` (`TRAM_HEAVY_NOLIMIT=1`) keeps the
-  warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
+  (`HeavyJob.verdict` has the rules):
+
+  | condition | it warns | it ends |
+  |---|---|---|
+  | time | past 2× its expected time | past 4× and 30 min over it |
+  | memory, shared | over 1.25× its `--shared` GB | over 2×, or over 1× with under 4 GB free on the machine, at two looks in a row |
+  | memory, alone | under 8 GB free on the machine | under 4 GB free, at two looks in a row |
+  | idle | - | its processes under 2 s of CPU in 10 min |
+  | orphan | - | the process that started it gone |
+
+  The time rule was calibrated on the history of 2026-11-22 to 12-02 (`HeavyJob.TIME_ENDS`): of 831 runs with an
+  expected time the median ran 0.87× it and 99 % under 2.1×; the slowest that ended well ran 2.9× (a rebuild, 141
+  min against 50) and 3.4× (a suite, 48 against 14); the one run past 4× and 30 min over was one its owner had
+  killed. `heavy.py --history` shows each kind's spread. A job without an expected time has no time rule.
+  A warning goes on its ticket, which the board and a waiting job's line show (`…, running 100 min, expected 5
+  (shared: 6 GB, 4 cores): LATE ×20; 17 of 6 GB`), and once into the job's output. Ending stops everything the job
+  started (on Windows a Job Object: a stopped `heavy.py` stops its command too), exits 86 and prints one line: what,
+  how long, how much against what. The board lists the jobs a watch ended in the last hour. The expected time is
+  `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
+  runs (a command's script and its option names) in `history.jsonl` beside the tickets (a rebuild's is its kind's
+  median: which steps the step cache skips is known only as it runs). `--no-limit` (`TRAM_HEAVY_NOLIMIT=1`) keeps
+  the warnings and ends nothing. A job waiting behind one that watches itself gives it 20 min before calling it stuck.
+- **The owner hears of it.** A session reads a background command's output when the command ends, so a warning a
+  running job prints reaches nobody in time (on 2026-12-02 a rebuild ran 2.9× its expected time while other
+  sessions' jobs waited, and nobody was told). Beside a heavy job started in the background, start
+  `python -I tools/heavy.py --alerts` in the background too (`--alerts PID` for one job, of any checkout). It exits
+  with one line when a job of this checkout gets a new warning, is warned and has other jobs waiting behind it, is
+  ended by its watch, or none is left; its end wakes the session. Start it again after each line while the job runs;
+  tell the user what the line says when other sessions wait, and end the job (`heavy.py --stop PID`) when it is past
+  saving. A job ended by its watch exits 86, which ends its own background command with the reason.
   The board and the overview add each job's estimated start and finish (`baseline_store.schedule`, #826): the
   ticket's expected time, else its kind's median in the history (one full run is enough there), the jobs started in
   queue order as their turns allow (alone after everything, shared while cores and GB fit, or before as above).
-- A stopped background task can leave its job running: when the command ended in a Git Bash program (`bash
-  chain.sh`), bash handed its process over to it, and the stop kills a pid that is gone (measured 2026-11-22: the
-  chain's shells and its python ran on, their parents unchanged; with the outer shell alive the stop ends the
-  whole tree). `python -I tools/heavy.py --stop PID` asks such a job to end with what it started; a job of
-  another checkout only with `--force`.
+- A stopped background task can leave its job running, and the job cannot see it: nothing in its process tree
+  changes. Measured 2026-12-02 in the desktop app (Git Bash): a task whose program is `bash chain.sh` ran on whole
+  after its stop, shells and python, with `; echo "exit $?"` after it too (twice); a task whose program is python,
+  or `python -I tools/heavy.py … -- bash chain.sh`, ended with everything it started (heavy.py's Job Object). So a
+  background task's program is `heavy.py` or the tool itself, never a bare shell script. (2026-11-22 had found the
+  same of `bash chain.sh` and put it down to bash handing its process over.) `python -I tools/heavy.py --stop PID`
+  asks such a job to end with what it started; a job of another checkout only with `--force`.
 
 ### Stacked work
 

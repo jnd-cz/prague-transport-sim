@@ -719,15 +719,19 @@ class Rules(unittest.TestCase):
         j.since, j.parent = 0.0, 4242
         return j
 
-    def test_time_warns_past_twice_and_ends_only_once_calibrated(self):
+    def test_time_warns_past_twice_and_ends_past_four_times_and_half_an_hour_over(self):
         j = self.job(expect=300.0)
         self.assertEqual(j.verdict(500, 500, 1, 40, False), ([], None))  # (1.7×)
         self.assertEqual(j.verdict(700, 700, 1, 40, False), (["LATE ×2.3"], None))
-        self.assertEqual(j.verdict(6000, 6000, 1, 40, False), (["LATE ×20"], None))  # (TIME_ENDS: not yet)
-        with mock.patch.object(baseline_store.HeavyJob, "TIME_ENDS", True):
-            self.assertIsNone(j.verdict(1300, 1300, 1, 40, False)[1])  # (×4.3 but 17 min over: not 30)
-            self.assertEqual(j.verdict(2400, 2400, 1, 40, False)[1], "time: running 40 min, expected 5")
+        self.assertEqual(j.verdict(1300, 1300, 1, 40, False), (["LATE ×4.3"], None))  # (17 min over: not 30)
+        self.assertEqual(j.verdict(2400, 2400, 1, 40, False)[1], "time: running 40 min, expected 5")
+        j = self.job(expect=3000.0)  # (a long job: 4× is the bound, 50 min against 200)
+        self.assertIsNone(j.verdict(11000, 11000, 1, 40, False)[1])
+        self.assertEqual(j.verdict(12100, 12100, 1, 40, False)[1], "time: running 202 min, expected 50")
+        with mock.patch.object(baseline_store.HeavyJob, "TIME_ENDS", False):  # (the rule as it was before calibration)
+            self.assertEqual(self.job(expect=300.0).verdict(6000, 6000, 1, 40, False), (["LATE ×20"], None))
         self.assertEqual(self.job().verdict(1e6, 1e6, 1, 40, False), ([], None))  # (no expected time: no rule)
+        self.assertEqual(self.job(expect=300.0, limits=False).verdict(6000, 6000, 1, 40, False), (["LATE ×20"], None))
 
     def test_memory_against_the_share(self):
         j = self.job(share={"gb": 6, "cores": 4})
@@ -797,11 +801,12 @@ class Rules(unittest.TestCase):
 # (a job that watches itself on the test's quick clock: argv[3] runs first and may set `share` and `body`, what it does
 # in its turn)
 WATCHED = ("import os, subprocess, sys, time; sys.path.insert(0, sys.argv[1]); import baseline_store as b\n"
+           "sys.stderr.reconfigure(encoding='utf-8')\n"  # (its warnings' '×': cp1252 on a Windows pipe otherwise)
            "H = b.HeavyJob; H.POLL, H.EVERY, H.TICK = 0.1, 0.2, 0.1\n"
            "H.FREE = staticmethod(lambda: 40.0); H.KEEP = 2.0\n"
-           "share, body = None, lambda: time.sleep(30)\n"
+           "share, expect, body = None, None, lambda: time.sleep(30)\n"
            "exec(sys.argv[3])\n"
-           "with b.HeavyJob(sys.argv[2], share=share):\n"
+           "with b.HeavyJob(sys.argv[2], share=share, expect=expect):\n"
            "    print('in', flush=True)\n"
            "    body()\n")
 KID = ("def body():\n"
@@ -821,7 +826,7 @@ class Watch(unittest.TestCase):
 
     def watched(self, name, setup=""):
         p = subprocess.Popen([sys.executable, "-I", "-c", WATCHED, TOOLS, name, setup], env=self.env,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
         self.assertEqual(p.stdout.readline().strip(), "in")
         return p
@@ -841,6 +846,17 @@ class Watch(unittest.TestCase):
         self.assertTrue(baseline_store.alive(kid))
         self.ended(p, "idle: ")
         self.wait_for(lambda: not baseline_store.alive(kid), 5)
+
+    def test_a_job_far_past_its_time_ends_with_what_it_started(self):
+        # (expected 0.5 s: warns from 1 s, ends past 4× and 2 s over, at 2.5 s, the test's own clock for LATE's 30 min;
+        # its child sleeps, so the idle rule's 10 min stays far off)
+        p = self.watched("slow", "H.LATE = (2.0, 4.0, 2.0)\nexpect = 0.5\n" + KID)
+        kid = int(p.stdout.readline())
+        err = self.ended(p, "time: running 0 min, expected 0")
+        self.assertIn("slow warns: LATE ×", err)  # (its warning first, once)
+        self.wait_for(lambda: not baseline_store.alive(kid), 5)
+        rec, = baseline_store.history()
+        self.assertEqual((rec["expect"], rec["pid"]), (0, p.pid))  # (round(0.5) s; the pid --alerts PID follows)
 
     def test_a_job_over_twice_its_memory_ends(self):
         p = self.watched("big", "share = {'gb': 0.05, 'cores': 1}\n"

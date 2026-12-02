@@ -9,6 +9,7 @@
     python -I tools/heavy.py --expect 20m "#812 trace" -- python -P -E trace.py   # its expected time (#815)
     python -I tools/heavy.py --day --expect 2h "#800 places" -- bash all.sh   # long, by day, on the maintainer's word (#851)
     python -I tools/heavy.py --stop PID      # asks a job of this checkout to end, with all it started
+    python -I tools/heavy.py --alerts        # waits for news of this checkout's jobs: one line, then it exits
     python -I tools/heavy.py --history       # the finished jobs' times per kind: the time rule's calibration
     python -I tools/heavy.py --night         # the night from now until 07:00, on the maintainer's word (#851); --night off
 
@@ -20,13 +21,15 @@ plain `bash` or `sh` runs Git Bash's, next to git (Windows finds WSL's bash.exe 
 A tool that is a heavy job when run alone calls turn(what) at its start (DEVELOPING.md, Heavy jobs, lists them). tools/board.py shows the
 queue; TRAM_HEAVY_NOWAIT=1 runs a job at once beside the others (it slows both).
 
-The job watches itself (#815, HeavyJob.verdict has the rules): past 2× its expected time it warns; over its --shared
-memory it warns at 1.25× and ends at 2×; with its processes idle for 10 min, or the process that started it gone, it
-ends. Ending stops the command with everything it started (on Windows a Job Object: stopping heavy.py stops them too)
-and exits 86 with one line saying why. --expect DURATION (90s, 20m, 1.5h; plain: minutes) gives its time; without it
-the median of the same command's last runs. --no-limit keeps the warnings and ends nothing, for a run the user lets go
-on. --stop PID ends a job that lost its owner (a stopped background task whose command outlived it); a job of another
-checkout only with --force.
+The job watches itself (#815, HeavyJob.verdict has the rules): past 2× its expected time it warns, past 4× and 30 min
+over it ends; over its --shared memory it warns at 1.25× and ends at 2×; with its processes idle for 10 min, or the
+process that started it gone, it ends. Ending stops the command with everything it started (on Windows a Job Object:
+stopping heavy.py stops them too) and exits 86 with one line saying why. --expect DURATION (90s, 20m, 1.5h; plain:
+minutes) gives its time; without it the median of the same command's last runs. --no-limit keeps the warnings and ends
+nothing, for a run the user lets go on. --stop PID ends a job that lost its owner (a stopped background task whose
+command outlived it); a job of another checkout only with --force. --alerts [PID ...], started in the background beside
+a job, exits with one line when a job of this checkout (or of those pids) gets a warning, holds up others while
+warned, is ended by its watch, or is gone: its end wakes the session, which reads a job's own output only at its end.
 
 By day (07:00-23:00) a job expected over 30 min, or whose time is not known, waits for the night (#851): it
 stands ahead of no other job meanwhile, and the board shows it held. --day (or TRAM_HEAVY_DAY=1 for a tool that takes
@@ -178,6 +181,69 @@ def show_history(out=sys.stdout):
     return 0
 
 
+def same_root(a, b):
+    return os.path.normcase(os.path.normpath(a or "")) == os.path.normcase(os.path.normpath(b or ""))
+
+
+def kinds(warn):
+    """A ticket's warning as the rules it breaks: {"time", "memory"} ("LATE ×2.4; 8 of 6 GB")."""
+    return {"time" if w.startswith("LATE") else "memory" for w in (warn or "").split("; ") if w}
+
+
+def alert(jobs, records, seen, start, now, root=ROOT, pids=()):
+    """The line that tells the owner of this checkout's jobs (or of `pids`) what they need to know now, or None (#815).
+    jobs: queued_turns()' turns; records: history(); seen: what alert() keeps between looks, {} at the first (what is
+    so then is not news); start: when the watching began.
+
+    News, in this order: a running job with a warning it did not have, or warned and now with other jobs waiting (it
+    holds up the queue); a job its watch ended since `start`; none of these jobs left to run or wait."""
+    import baseline_store as b
+    first = "jobs" not in seen
+    known = seen.setdefault("jobs", {})
+    mine = [j for j in jobs if (j["pid"] in pids if pids else same_root(j.get("root"), root))]
+    out = None
+    for j in mine:
+        if j["state"] != "running":
+            continue
+        k = kinds(j.get("warn"))
+        waits = [w for w in jobs if w["state"] == "waiting" and not w.get("held") and w["pid"] != j["pid"]]
+        holds = bool(k and waits)
+        k0, holds0 = (k, holds) if first else known.get(j["pid"], (set(), False))
+        known[j["pid"]] = (k0 | k, holds0 or holds)
+        if out is None and (k - k0 or (holds and not holds0)):
+            behind = (f"; {len(waits)} job{'s' * (len(waits) != 1)} wait{'s' * (len(waits) == 1)} for the queue: "
+                      + "; ".join(b.describe(w, now) for w in waits[:3]) + (" …" if len(waits) > 3 else "")) if waits else ""
+            out = (f"heavy jobs: {b.describe(j, now)} (pid {j['pid']}){behind}. Its watch ends it past "
+                   f"{b.HeavyJob.LATE[1]:.0f}× its time and {b.HeavyJob.LATE[2] / 60:.0f} min over, or at "
+                   f"{b.HeavyJob.OVER[1]:.0f}× its memory; python -I tools/heavy.py --stop {j['pid']} ends it now")
+    if out:
+        return out
+    ended = seen.setdefault("ended", set())
+    for r in records:
+        key = (r.get("pid"), r.get("t"), r.get("what"))
+        if (r.get("ended") and r.get("t", 0) + r.get("wall", 0) >= start and key not in ended
+                and (r.get("pid") in pids if pids else same_root(r.get("root"), root))):
+            ended.add(key)
+            return f"heavy jobs: {r['what']} was ended by its watch after {r['wall'] / 60:.0f} min: {r['ended']}"
+    if not any(j["state"] in ("running", "waiting") for j in mine):
+        return ("heavy jobs: no heavy job of " + (f"pid {', '.join(map(str, pids))}" if pids
+                                                  else os.path.basename(os.path.normpath(root))) + " runs or waits")
+    return None
+
+
+def alerts(pids=(), out=sys.stdout, poll=15.0, sleep=time.sleep):
+    """--alerts [PID ...]: waits for news of this checkout's heavy jobs, or of those pids (alert()), prints its one
+    line and exits 0. Started in the background beside a job, its end is what wakes the session that owns the job: a
+    background command's output is read when it ends, so a warning the job prints reaches nobody in time (#815).
+    Started again after each line while the job runs."""
+    import baseline_store as b
+    seen, start = {}, time.time()
+    while not (line := alert(b.queued_turns(), b.history(), seen, start, time.time(), pids=tuple(pids))):
+        sleep(poll)
+    print(line, file=out, flush=True)
+    return 0
+
+
 def night(off=False, out=sys.stderr):
     """--night: the night from now until the morning, on the maintainer's word (#851); --night off ends it."""
     import baseline_store as b
@@ -202,6 +268,8 @@ def main(argv):
         return show_history()
     if argv[:1] == ["--night"] and argv[1:] in ([], ["off"]):
         return night(argv[1:] == ["off"])
+    if argv[:1] == ["--alerts"] and all(a.isdigit() for a in argv[1:]):
+        return alerts([int(a) for a in argv[1:]])
     if argv[:1] == ["--stop"]:
         ids = [a for a in argv[1:] if a != "--force"]
         if len(ids) == 1 and ids[0].isdigit():
@@ -222,6 +290,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    if sys.stdout:  # (--history prints the jobs' names and end reasons: "idle: …" was cp1252 on a pipe, #891)
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for s in (sys.stdout, sys.stderr):  # (--history prints the jobs' names and end reasons: "idle: …" was cp1252 on a
+        if s:                           # pipe, #891; the watch's "LATE ×2.0" goes to stderr)
+            s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main(sys.argv[1:]))

@@ -686,7 +686,10 @@ class HeavyJob:
     WATCH = True  # (a job in its own turn watches itself; a test's own may not)
     EVERY, TICK = 60.0, 5.0  # (its tree read every EVERY s; a stop request looked for every TICK s)
     LATE = (2.0, 4.0, 1800.0)  # (warns past 2× its expected time; ends past 4× and at least 30 min over it…)
-    TIME_ENDS = False  # (…once a week of history has calibrated the rule, #815: until then it only warns)
+    # (…calibrated on the history of 2026-11-22 to 12-02, #815: of 831 runs with an expected time the median ran 0.87×
+    # it, 99 % under 2.1×, 4 over 4×, and one of those 30 min over, a run its owner had already killed (rc 143). The
+    # slowest that ended well: 2.9× (a rebuild, 141 min against 50) and 3.4× (a suite, 48 against 14))
+    TIME_ENDS = True
     OVER = (1.25, 2.0)  # (warns over 1.25× its declared memory; ends over 2×, or over 1× with the machine short)
     TWICE = 2  # (a memory breach ends the job when seen at this many looks in a row: not a moment's peak)
     RECORD = 60.0  # (a run this long or longer goes into the history; shorter ones only when their watch ended them)
@@ -760,7 +763,7 @@ class HeavyJob:
         (None: unknown) and whether the process that started it is gone. Moves the idle mark and the memory count.
 
         | rule   | warns                         | ends                                                          |
-        | time   | past LATE[0]× expected        | past LATE[1]× and LATE[2] s over it (only with TIME_ENDS)     |
+        | time   | past LATE[0]× expected        | past LATE[1]× and LATE[2] s over it (TIME_ENDS)               |
         | memory | over OVER[0]× its share's GB  | over OVER[1]×, or over 1× under KEEP / 2 free (TWICE in a row) |
         |        | alone: under KEEP free        | alone: under KEEP / 2 free (TWICE in a row)                   |
         | idle   | -                             | under IDLE_CPU s of CPU in IDLE s                             |
@@ -858,7 +861,7 @@ class HeavyJob:
         wall = now - self.since
         if self.ended or wall >= self.RECORD:
             try:
-                _append({"kind": self.kind, "what": self.what, "root": ROOT, "t": round(self.since, 1),
+                _append({"kind": self.kind, "what": self.what, "root": ROOT, "pid": os.getpid(), "t": round(self.since, 1),
                          "wall": round(wall, 1), "cpu": round(totals[0] if totals else self.cpu, 1),
                          "gb": round(self.peak, 2), "commit": round(totals[1], 2) if totals else None,
                          "expect": self.expect_s and round(self.expect_s), "rc": self.rc, "ended": self.ended})
