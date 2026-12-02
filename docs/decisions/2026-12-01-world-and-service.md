@@ -132,9 +132,18 @@ maintainer, 2026-12-01: accept within 5 m; a place that looks off is reported an
    Done 2026-12-02: a mark is the way between its two points over the graph (`tools/track_marks.py`), and a line takes
    the part its route shares. The six marks by stops and the list's 27 live stretches have their points; six
    stretches name a stop the timetable no longer has, and the maintainer placed that end (`placed`: a stop's present
-   name, a junction, another stop's place). The asking lines' sections are the same; lines 9, 22 and 23 move where
-   they share a marked track that their own stops did not name (`tools/bench/styles_facts.py`). The lines are
+   name, a junction, another stop's place). The asking lines' sections are the same. By the style at every metre
+   (`tools/bench/styles_facts.py`; #966's first count summed overlapping sections and gave line 23 545 m of new grass
+   that an answered review had laid already): line 9 changes over 339 m (its return pass past Bertramka embedded, 217 m;
+   55 m at Újezd and 67 m at Slánská to unmarked track), line 22 over 570 m (417 m of the list's grass between Dubečská
+   and Průběžná and at Koh-i-noor; 127 m of the lidar's ballast there left as unmarked track), line 23 over 4 m. The lines are
    rebuilt with the batch of the track facts on every edge (the maintainer, #966, 2026-12-02: a detail, folded with
    the later steps).
 4. The track styles and the other track facts on every edge (#715 step 4, stage B), read from the marks by place.
+   Done 2026-12-01 (the tools and their numbers against the five lines: DEVELOPING.md, The track facts on every
+   edge): styles, structures and cross level by the lines' rules, each edge read as a line of its own. Two of them
+   are fields of the graph, not each edge's own reading, because a place is reached by several routes and each gave
+   its own answer: the rails' lift over the bed (it stepped at 46 passes between edges) and the cross level (at 214).
+   A line with no route of its own beside it had no cross level on double track (line 9 on 15.6 km); an edge reads
+   every track.
 5. Marking exact pieces quickly (1): the rules' division offered as pieces, the orthophoto's first pass.

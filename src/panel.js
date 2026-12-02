@@ -9,7 +9,7 @@
 //   compact strip (remembered).
 // - Phone: a compact strip (the dial, the ammeter, the lamp strip, the helper lamps, the pedals) no taller than the
 //   dashboard was, and a sheet with the panel drawn at a size a thumb can hit, a tab per part of the cab.
-// A control works by sending the game's key, as src/touch.js does (one control path in src/main.js); the controls the
+// A control works by sending the game's key, as src/touch.js does (one control path in src/input.js); the controls the
 // game doesn't simulate yet are drawn and inert (#640).
 import { t, getLang, onLangChange } from './i18n.js';
 import { TR37_SPEC } from './tr37.js';

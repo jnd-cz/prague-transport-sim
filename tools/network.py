@@ -546,7 +546,7 @@ class Survey:
 
 # ---------------------------------------------------------------- the line, as the page loads it
 def load_line(ln):
-    """The line data as src/main.js loads it: data/lineN.json, OSM's traffic signals where the line has them
+    """The line data as the page loads it (src/lineFiles.js): data/lineN.json, OSM's traffic signals where the line has them
     (data/lineN.signals.json as `osmSignals`), the tram streets widened."""
     with open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8") as f:
         data = json.load(f)
