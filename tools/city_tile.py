@@ -11,8 +11,8 @@ So far the tracks and the survey (the stage's first piece; the issue lists the r
 - **A track is an edge** of the graph (data/city.graph.json) that reaches into the tile's box: its points `p`, its
   heights `zs` every 2 m from its first node (data/city.heights.json) with their gaps filled as a line's are
   (tools/line_heights.py `fill_gaps`: the lidar plus the edge's own lift, shifted to meet the heights at both sides),
-  its `lift` and `styles` (data/city.styles.json) and its `spans` and `tunnels` (data/city.decks.json,
-  data/city.structures.json) as runs in metres from its first node. A line's track is a chain of OSM's ways within
+  its `lift` and `styles` (data/city.styles.json), its `bed` (data/city.beds.json, tools/edge_beds.py) and its
+  `spans` and `tunnels` (data/city.decks.json, data/city.structures.json) as runs in metres from its first node. A line's track is a chain of OSM's ways within
   60 m of its route; a tile holds every track.
 - **The survey** is the areas of data/city.dtm.json whose ring reaches into the box (a line's reach 80 m from its
   route).
@@ -116,6 +116,8 @@ def track(city, e, surface=None):
         filled = line_heights.fill_gaps([tuple(q) for q in p], zs, None, own, step=h["step"])
     out = {"edge": e, "p": p, "zs": zs, "step": h["step"], **({"lift": lift} if lift["v"] else {}), "styles": [[float(a), float(b), s] for a, b, s, *_ in st["styles"][e]],
            "filled": round(float(filled), 1)}
+    if city.has("city.beds.json") and city.file("city.beds.json")["bed"][e]:
+        out["bed"] = city.file("city.beds.json")["bed"][e]   # (tools/edge_beds.py: as a line's `tracks[].bed`)
     for key, name, field in (("spans", "city.decks.json", "spans"), ("tunnels", "city.structures.json", "tunnels")):
         if city.has(name):
             out[key] = runs(city.file(name)[field][e])
