@@ -9,10 +9,16 @@ Sources (CC BY 4.0, "data base © IPR Praha"):
   - Stromořadí (tree rows)
 
 Usage:  python -P -E tools/geoportal.py --line 22 [--fetch] [--refresh]
+        python -P -E tools/geoportal.py --city [--fetch]      # round every track of data/city.graph.json (#715)
 Needs data/lineN.json (from build_line.py). Writes data/lineN.geo.json + data/lineN.bld.bin.
 Reads the services' answers from the snapshot (raw/geoportal/lineN/, the feature services' raw/geoportal/cells/); an answer that is not there is an
 error unless --fetch downloads it (then publish a new snapshot with it before data-publish, #223).
 --refresh downloads every answer again.
+
+--city does the same round every track of the city's graph (#715 step 4, stage C: a tile's ground reads the walls and
+the roofs): the corridor is CORRIDOR m round every edge, the I3S answers are kept in raw/geoportal/city/, the feature
+services' cells are the lines' shared ones, and it writes data/city.geo.json + data/city.bld.bin. The network's corridor
+is 58.5 km2 against the five lines' 28.7 (2026-12-02): about 0.8 GB of answers.
 """
 import gzip
 import json
@@ -28,11 +34,13 @@ from collections import defaultdict
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LINE = sys.argv[sys.argv.index("--line") + 1] if "--line" in sys.argv else "22"
+CITY = "--city" in sys.argv
+LINE = "city" if CITY else sys.argv[sys.argv.index("--line") + 1] if "--line" in sys.argv else "22"
+NAME = "city" if CITY else f"line{LINE}"   # (the files': data/<NAME>.geo.json, raw/geoportal/<NAME>/)
 REFRESH = "--refresh" in sys.argv
 FETCH = "--fetch" in sys.argv or REFRESH
 FETCHED = []  # (answers downloaded in this run: new snapshot files)
-CACHE = os.path.join(ROOT, "raw", "geoportal", f"line{LINE}")
+CACHE = os.path.join(ROOT, "raw", "geoportal", NAME)
 CELLS = os.path.join(ROOT, "raw", "geoportal", "cells")   # (the feature services' answers, per cell: query())
 os.makedirs(os.path.join(CACHE, "i3s"), exist_ok=True)
 os.makedirs(CELLS, exist_ok=True)
@@ -79,9 +87,17 @@ def fetch(url, cache_name=None, binary=False):
 
 
 # ------------------------------------------------------------------ coordinates
-with open(os.path.join(ROOT, "data", f"line{LINE}.json"), encoding="utf-8") as f:
-    line = json.load(f)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I / -P leave it out)
+if CITY:
+    import track_graph
+    with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
+        _g = json.load(f)
+    PATHS = [[list(q) for q in track_graph.edge_points(_g, e)] for e in range(len(_g["edges"]["a"]))]
+    line = {"path": PATHS[0]}
+else:
+    with open(os.path.join(ROOT, "data", f"line{LINE}.json"), encoding="utf-8") as f:
+        line = json.load(f)
+    PATHS = [line["path"]]
 from atomic import replacing  # noqa: E402
 from geo import Frame  # noqa: E402
 import geo_cells  # noqa: E402
@@ -102,32 +118,25 @@ def latlon_to_merc(lat, lon):
     return math.radians(lon) * R_EARTH, math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * R_EARTH
 
 
-# route samples (local) + spatial hash for distance queries
+# route samples (local), every 5 m of the route (of every edge for the city) and every other point of the way back
 path = line["path"]
 samples = []
-for (x0, y0), (x1, y1) in zip(path, path[1:]):
-    n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 5))
-    for k in range(n):
-        samples.append((x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n))
-samples.append(tuple(path[-1]))
+for pth in PATHS:
+    for (x0, y0), (x1, y1) in zip(pth, pth[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 5))
+        for k in range(n):
+            samples.append((x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n))
+    samples.append(tuple(pth[-1]))
 for p in line.get("pathBack", [])[::2]:
     samples.append(tuple(p))
-GRID = 50.0
-grid = defaultdict(list)
-for p in samples:
-    grid[(int(p[0] // GRID), int(p[1] // GRID))].append(p)
+from scipy.spatial import cKDTree  # noqa: E402
+_TREE = cKDTree(samples)
 
 
 def route_dist(x, y, reach=CORRIDOR + 60):
-    cx, cy, r = int(x // GRID), int(y // GRID), int(reach // GRID) + 1
-    best = float("inf")
-    for i in range(cx - r, cx + r + 1):
-        for j in range(cy - r, cy + r + 1):
-            for p in grid.get((i, j), ()):
-                d = (p[0] - x) ** 2 + (p[1] - y) ** 2
-                if d < best:
-                    best = d
-    return math.sqrt(best)
+    """The distance to the nearest route sample, or inf where none lies within `reach` (the callers compare it with
+    less than reach: a grid of 50 m cells searched as far took a minute a line; the city has 70,000 samples)."""
+    return float(_TREE.query((x, y), distance_upper_bound=reach)[0])
 
 
 # ------------------------------------------------------------------ buildings (I3S)
@@ -220,11 +229,11 @@ def write_buildings(buildings, kinds=None):
             entry["k"] = [kind_of[id(b)] for b in bs]
         table.append(entry)
         voff += len(allv)
-    dst = os.path.join(ROOT, "data", f"line{LINE}.bld.bin")
+    dst = os.path.join(ROOT, "data", f"{NAME}.bld.bin")
     with replacing(dst, "wb") as f:
         f.write(blob)
     print(f"buildings: {len(buildings)} in {len(table)} chunks, {voff} vertices, {len(blob) / 1e6:.1f} MB")
-    return {"file": f"line{LINE}.bld.bin", "q": Q, "chunks": table}
+    return {"file": f"{NAME}.bld.bin", "q": Q, "chunks": table}
 
 
 # ------------------------------------------------------------------ feature services
@@ -233,7 +242,7 @@ def query(service, name, fields, out_sr=4326):
     trees()). An answer is named by its cell, shared by the lines: answers named by a box's number along the route stood
     for another place after a route change, up to 1.7 km off, with no error (#326)."""
     feats = {}
-    for ix, iy in geo_cells.cells(path, CORRIDOR):
+    for ix, iy in sorted({c for pth in PATHS for c in geo_cells.cells(pth, CORRIDOR)}):
         x0, y0, x1, y1 = geo_cells.bounds(ix, iy)
         la0, lo0, la1, lo1 = (float(v) for v in F.bbox([(x0, y0), (x1, y1)], 0.0))
         offset = 0
@@ -305,7 +314,7 @@ def trees():
 
 
 def main():
-    dst = os.path.join(ROOT, "data", f"line{LINE}.geo.json")
+    dst = os.path.join(ROOT, "data", f"{NAME}.geo.json")
     if "--trees-only" in sys.argv:
         # refresh only the vegetation of an existing file (from the download cache)
         geo = json.load(open(dst, encoding="utf-8"))
@@ -330,12 +339,14 @@ def main():
         "buildings": sources.single("buildings", "lod2", len(blds), "models"),
         "buildings[k=1]": sources.single("structures", "mosty3d", len(bridges), "models")})
     geo["attribution"] = sources.attribution(geo["provenance"])
-    dst = os.path.join(ROOT, "data", f"line{LINE}.geo.json")
+    if CITY:
+        geo["graph"] = _g["build"]
+    dst = os.path.join(ROOT, "data", f"{NAME}.geo.json")
     with replacing(dst, "w", encoding="utf-8") as f:
         json.dump(geo, f, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {dst}")
     if FETCHED:
-        print(f"{len(FETCHED)} answers downloaded into raw/geoportal/line{LINE}/: publish a snapshot with them before data-publish")
+        print(f"{len(FETCHED)} answers downloaded into raw/geoportal/{NAME}/ and raw/geoportal/cells/: publish a snapshot with them before data-publish")
 
 
 if __name__ == "__main__":
