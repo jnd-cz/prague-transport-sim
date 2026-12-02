@@ -309,6 +309,15 @@ altering generated line data. [Access/licence distinction and measurements](docs
 The first acquisition is published in snapshot `2026-10-30` (#61), the state 2026-10-31 in `2026-11-03b` (#209); the
 old records it keeps beside their re-entries: [knowledge](docs/knowledge.md#di-track-geometry).
 
+**JVF 1.5.0.2** (#980): the first export in it (state 2026-11-30, written 2026-12-01) holds DI's objects and attributes
+as before, in other elements: a record is `ZaznamObjektuRefV` (was `ZaznamObjektu`) with no `cmn:ZapisObjektu`, its
+attribute groups are in the object type's namespace (`osktra:SpolecneAtributy…`, were `atr:`), its geometry is wrapped
+in `cmn:Linie3D`, and it gains `atr:IDRDTI`. `dtm_di.records` reads both (`dtm_di.py`, `dtmp_tracks.py`); a tram layer
+read as empty raises. `dtm_schema.py --compare` also compares each object type's element paths, so a change like this
+one is a schema difference. Praha 1, 2 and 7 read alike in both: 1,661 / 1,660, 1,177 / 1,174 and 828 / 828 tram track
+axes, none of the kept ones moved. On 2026-12-02 the index listed the month but gave JVF no download code; the
+packages came from the provider's download paths.
+
 ### IPR 1 m terrain
 
 `python -P -E tools/ipr_dtm.py --fetch` downloads `DTM.zip` (2.05 GB, one BigTIFF) with its catalogue
