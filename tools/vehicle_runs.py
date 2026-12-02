@@ -20,13 +20,15 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    of 2026-10-21 and 2026-12-02 (#985).
 3. **Numbers and depots.** A run's group is its trips' line (9 and 10 share one, `data/truth.json` vehicleRuns); its
    number is its place among the group's runs in file order, mapped onto the observed numbers (with their gaps) when
-   the feed has as many runs as were observed. Its depot is the pull-out's (op 7 or the first stop's gate), else the
+   the feed has as many runs as were observed. A run that goes on as a night line (routes.txt `is_night`) is filed
+   after the day runs and numbered above them, but in the 70s on some lines in an order the file does not give
+   (observed 2026-12-02, #985): it is numbered by order and marked `night`. Its depot is the pull-out's (op 7 or the first stop's gate), else the
    pull-in's; the card's digit is the depot's.
 4. **Vehicles.** A run that goes into a depot and out again later (after the morning peak, or any pull-in followed by
    a pull-out) keeps its number, but the tram after the break is the depot's choice, perhaps another (the user, #985):
-   the run is cut into vehicle stretches where a trip pulls in (op 8), where one pulls out (op 7), or at depot gates on
-   both sides more than GAP apart (a layover at a terminus that is a gate, as Vozovna Kobylisy, stays in). Each stretch
-   has its own depots and card digit. (Splitting the 73 breaks of 2026-10-21 into runs of their own would give 9/10
+   the run is cut into vehicle stretches where a trip pulls in (op 8), where one pulls out (op 7), or where two trips
+   lie more than GAP apart (an unpublished depot visit: line 4 waits 5.5 h at Radlická, on another tram afterwards).
+   Each stretch has its own depots and card digit. (Splitting the 73 breaks of 2026-10-21 into runs of their own would give 9/10
    63 runs against the 53 numbers observed, 17 41 against 34, 22 48 against 41: the number spans the break.)
 
 The core functions take parsed rows and planar metres; `load` reads a zip, `places` converts through tools/geo.py.
@@ -53,10 +55,10 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 
 class Trip:
-    __slots__ = ("id", "line", "service", "block", "dep", "arr", "first", "last", "op0", "op1", "rows", "active")
+    __slots__ = ("id", "line", "service", "block", "dep", "arr", "first", "last", "op0", "op1", "rows", "active", "night")
 
-    def __init__(self, tid, line, service, block):
-        self.id, self.line, self.service, self.block = tid, line, service, block
+    def __init__(self, tid, line, service, block, night=False):
+        self.id, self.line, self.service, self.block, self.night = tid, line, service, block, night
         self.dep = self.arr = None
         self.first = self.last = None
         self.op0 = self.op1 = 1
@@ -112,11 +114,14 @@ def load(path, date=None):
                 raise SystemExit("the feed has no feed_info.txt: give --date")
             date = dt.date(int(fd[0][:4]), int(fd[0][4:6]), int(fd[0][6:]))
         active = active_services(z, date)
-        tram = {r["route_id"]: r["route_short_name"] for r in _dicts(z, "routes.txt") if r["route_type"] == "0"}
+        routes = [r for r in _dicts(z, "routes.txt") if r["route_type"] == "0"]
+        tram = {r["route_id"]: r["route_short_name"] for r in routes}
+        night = {r["route_id"] for r in routes if r.get("is_night") == "1"}
         trips, by_id = [], {}
         for t in _dicts(z, "trips.txt"):
             if t["route_id"] in tram:
-                trip = Trip(t["trip_id"], tram[t["route_id"]], t["service_id"], t.get("block_id", ""))
+                trip = Trip(t["trip_id"], tram[t["route_id"]], t["service_id"], t.get("block_id", ""),
+                            t["route_id"] in night)
                 trip.active = t["service_id"] in active
                 trips.append(trip)
                 by_id[trip.id] = trip
@@ -257,7 +262,7 @@ def vehicles(ts, depots, gap=GAP):
     """Rule 4: a run's trips cut at its depot breaks, as lists of trips (one tram each, as far as the feed knows)."""
     out, cur = [], [ts[0]]
     for a, b in zip(ts, ts[1:]):
-        if a.op1 == 8 or b.op0 == 7 or (b.dep - a.arr > gap and depots.gate(a.last) and depots.gate(b.first)):
+        if a.op1 == 8 or b.op0 == 7 or b.dep - a.arr > gap:
             out.append(cur)
             cur = []
         cur.append(b)
@@ -299,6 +304,7 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
         nums = sorted(int(n) for n in o["runs"]) if o else None
         r["number"] = nums[r["order"] - 1] if nums and len(nums) == seq[r["group"]] else r["order"]
         r["numberBy"] = "observed" if nums and len(nums) == seq[r["group"]] else "order"
+        r["night"] = any(t.night for t in r["trips"]) and not all(t.night for t in r["trips"])
         r["digit"] = depots.digit.get(r["depot"])
         for v in r["vehicles"]:
             v["digit"] = depots.digit.get(v["depot"])
@@ -394,6 +400,7 @@ def report(result, trips, stops, pcs, nxt, depots, facts, date, lines=None):
     print(f"checks: {c['blocks']} block_id pairs, {c['blocksSplit']} split over runs, {c['blocksApart']} not adjacent; "
           f"op 7/8 out of place: {c['opOdd'] or 0}")
     print("depot evidence:", dict(how.most_common()))
+    print(f"runs going on as a night line (numbered by order, perhaps 70s in service): {sum(r['night'] for r in result)}")
     nv = collections.Counter(len(r["vehicles"]) for r in result)
     other = sum(v["depot"] != r["vehicles"][0]["depot"] for r in result for v in r["vehicles"][1:])
     print(f"vehicle stretches a run: {dict(sorted(nv.items()))} ({sum(k * n for k, n in nv.items())} stretches; "
@@ -439,7 +446,7 @@ def main(argv=None):
               f"cuts {c['rejoined']} rejoined right, {c['wrongJoins']} joins wrong")
     if a.json:
         out = {"feed": os.path.basename(a.gtfs), "date": date.isoformat(), "runs": [
-            {"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "depot": r["depot"],
+            {"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "night": r["night"], "depot": r["depot"],
              "depotIn": r["depotIn"], "digit": r["digit"], "how": r["how"], "trips": [t.id for t in r["trips"]],
              "vehicles": [{"trips": [t.id for t in v["trips"]], "depot": v["depot"], "depotIn": v["depotIn"],
                            "digit": v["digit"]} for v in r["vehicles"]],

@@ -10238,6 +10238,13 @@
      "10"
     ],
     "source": "the user, #26 (2026-10-30): on 9 / 10 the run sequence is shared by all vehicles on 9 and 10; observed 1-53, run 22 on 9 at 07:30 and on 10 at 16:30"
+   },
+   {
+    "lines": [
+     "5",
+     "6"
+    ],
+    "source": "tram.mobilnitabla.cz read on 2026-12-02 at 07:30 and 17:24 (#985): line 5's runs 1 3 10 12 13 14 15 17 18 21 22 24 and line 6's 2 4 5 6 7 8 9 11 16 19 20 23 25 together fill 1-25"
    }
   ],
   "observed": [

@@ -50,7 +50,7 @@ def make_feed(path, trips=TRIPS):
     rows = {
         "feed_info.txt": ["feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date",
                           "T,https://example.org,cs,20260105,20260111"],
-        "routes.txt": ["route_id,route_short_name,route_type", "R1,1,0", "R2,2,0", "BUS,100,3"],
+        "routes.txt": ["route_id,route_short_name,route_type,is_night", "R1,1,0,0", "R2,2,0,0", "R9,90,0,1", "BUS,100,3,0"],
         "calendar.txt": ["service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date",
                          "WK,1,1,1,1,1,0,0,20260105,20260111", "DAY,1,1,1,1,1,1,1,20260105,20260111",
                          "WE,0,0,0,0,0,1,1,20260105,20260111"],
@@ -158,6 +158,24 @@ class Vehicles(unittest.TestCase):
         self.assertEqual([[[x.id for x in v["trips"]] for v in r["vehicles"]] for r in res],
                          [[["m1", "m2"], ["p1", "p2"]], [["g1", "g2", "g3"], ["g4"]]])
         self.assertEqual([v["depot"] for v in res[0]["vehicles"]], ["Depo", "Depo"])
+
+    def test_hours_at_an_open_terminus_are_a_depot_visit_and_a_night_line_is_marked(self):
+        trips = [
+            # two hours at Beta, no depot near: an unpublished visit to the depot, perhaps another tram after it
+            ("o1", "R1", "WK", "", [("A1", 300, 1), ("B1", 330, 1)]),
+            ("o2", "R1", "WK", "", [("B2", 460, 1), ("A1", 490, 1)]),
+            # on as night line 90 in the evening
+            ("o3", "R9", "WK", "", [("A2", 1400, 1), ("C1", 1450, 1)]),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "feed.zip")
+            make_feed(path, trips)
+            t, stops, _ = V.load(path, MONDAY)
+            res, *_ = V.runs(t, stops, XY, FACTS)
+        self.assertEqual(len(res), 1)
+        self.assertEqual([[x.id for x in v["trips"]] for v in res[0]["vehicles"]], [["o1"], ["o2"], ["o3"]])
+        self.assertTrue(res[0]["night"])
+        self.assertEqual([x.night for x in t], [False, False, True])
 
 
 class Stitch(unittest.TestCase):
