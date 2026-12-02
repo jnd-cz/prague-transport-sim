@@ -132,6 +132,34 @@ class Feed(unittest.TestCase):
         self.assertIn("line 1: 2 runs, observed 2 (gaps [2]): 1 depots agree", out.getvalue())
 
 
+class Vehicles(unittest.TestCase):
+    """Rule 4: a run's number spans a depot break; the tram after it is the depot's choice (the user, #985)."""
+
+    def test_a_depot_break_cuts_the_vehicles_not_the_run(self):
+        trips = [
+            # the morning peak, into the depot; out again in the afternoon, into the depot at night
+            ("m1", "R1", "WK", "", [("DEP", 300, 7), ("A1", 310, 1), ("B1", 340, 1)]),
+            ("m2", "R1", "WK", "", [("B2", 350, 1), ("A1", 380, 1), ("DEP", 390, 8)]),
+            ("p1", "R1", "WK", "", [("DEP", 840, 7), ("A1", 850, 1), ("B1", 880, 1)]),
+            ("p2", "R1", "WK", "", [("B2", 890, 1), ("A1", 920, 1), ("DEP", 930, 8)]),
+            # a terminus at the depot's gate: 40 min there is a layover, two hours a break
+            ("g1", "R2", "WK", "", [("A1", 300, 1), ("DEP", 330, 1)]),
+            ("g2", "R2", "WK", "", [("DEP", 370, 1), ("A1", 400, 1)]),
+            ("g3", "R2", "WK", "", [("A1", 410, 1), ("DEP", 440, 1)]),
+            ("g4", "R2", "WK", "", [("DEP", 560, 1), ("A1", 590, 1)]),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "feed.zip")
+            make_feed(path, trips)
+            t, stops, _ = V.load(path, MONDAY)
+            res, *_ = V.runs(t, stops, XY, FACTS)
+        self.assertEqual([[x.id for x in r["trips"]] for r in res], [["m1", "m2", "p1", "p2"], ["g1", "g2", "g3", "g4"]])
+        self.assertEqual([r["number"] for r in res], [1, 3])  # (one number each, the break inside)
+        self.assertEqual([[[x.id for x in v["trips"]] for v in r["vehicles"]] for r in res],
+                         [[["m1", "m2"], ["p1", "p2"]], [["g1", "g2", "g3"], ["g4"]]])
+        self.assertEqual([v["depot"] for v in res[0]["vehicles"]], ["Depo", "Depo"])
+
+
 class Stitch(unittest.TestCase):
     """Rule 2 on hand-made pieces: one open end, candidate starts."""
 

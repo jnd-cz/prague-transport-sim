@@ -22,6 +22,12 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    number is its place among the group's runs in file order, mapped onto the observed numbers (with their gaps) when
    the feed has as many runs as were observed. Its depot is the pull-out's (op 7 or the first stop's gate), else the
    pull-in's; the card's digit is the depot's.
+4. **Vehicles.** A run that goes into a depot and out again later (after the morning peak, or any pull-in followed by
+   a pull-out) keeps its number, but the tram after the break is the depot's choice, perhaps another (the user, #985):
+   the run is cut into vehicle stretches where a trip pulls in (op 8), where one pulls out (op 7), or at depot gates on
+   both sides more than GAP apart (a layover at a terminus that is a gate, as Vozovna Kobylisy, stays in). Each stretch
+   has its own depots and card digit. (Splitting the 73 breaks of 2026-10-21 into runs of their own would give 9/10
+   63 runs against the 53 numbers observed, 17 41 against 34, 22 48 against 41: the number spans the break.)
 
 The core functions take parsed rows and planar metres; `load` reads a zip, `places` converts through tools/geo.py.
 """
@@ -247,6 +253,18 @@ def group_of(line, facts):
     return line
 
 
+def vehicles(ts, depots, gap=GAP):
+    """Rule 4: a run's trips cut at its depot breaks, as lists of trips (one tram each, as far as the feed knows)."""
+    out, cur = [], [ts[0]]
+    for a, b in zip(ts, ts[1:]):
+        if a.op1 == 8 or b.op0 == 7 or (b.dep - a.arr > gap and depots.gate(a.last) and depots.gate(b.first)):
+            out.append(cur)
+            cur = []
+        cur.append(b)
+    out.append(cur)
+    return out
+
+
 def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
     """Rules 1-3: a list of runs (dicts), each with its group, number, depot and trips, in file order."""
     depots = Depots(facts, stops, xy)
@@ -263,7 +281,11 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
         out_d, in_d = depots.gate(ts[0].first), depots.gate(ts[-1].last)
         how = ("out:" + ("op7" if ts[0].op0 == 7 else "gate") if out_d else "") + \
               (" in:" + ("op8" if ts[-1].op1 == 8 else "gate") if in_d else "")
-        out.append({"group": group, "place": place, "pieces": len(c), "trips": ts, "depot": out_d or in_d,
+        vs = []
+        for v in vehicles(ts, depots, gap):
+            vo, vi = depots.gate(v[0].first), depots.gate(v[-1].last)
+            vs.append({"trips": v, "depot": vo or vi or out_d or in_d, "depotIn": vi or vo})
+        out.append({"group": group, "place": place, "pieces": len(c), "trips": ts, "vehicles": vs, "depot": out_d or in_d,
                     "depotIn": in_d or out_d, "how": how.strip() or "none",
                     "stitched": [(pcs[a][-1].id, pcs[b][0].id) for a, b in zip(c, c[1:])]})
     out.sort(key=lambda r: r["place"])
@@ -278,6 +300,8 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
         r["number"] = nums[r["order"] - 1] if nums and len(nums) == seq[r["group"]] else r["order"]
         r["numberBy"] = "observed" if nums and len(nums) == seq[r["group"]] else "order"
         r["digit"] = depots.digit.get(r["depot"])
+        for v in r["vehicles"]:
+            v["digit"] = depots.digit.get(v["depot"])
     return out, pcs, nxt, depots
 
 
@@ -370,6 +394,10 @@ def report(result, trips, stops, pcs, nxt, depots, facts, date, lines=None):
     print(f"checks: {c['blocks']} block_id pairs, {c['blocksSplit']} split over runs, {c['blocksApart']} not adjacent; "
           f"op 7/8 out of place: {c['opOdd'] or 0}")
     print("depot evidence:", dict(how.most_common()))
+    nv = collections.Counter(len(r["vehicles"]) for r in result)
+    other = sum(v["depot"] != r["vehicles"][0]["depot"] for r in result for v in r["vehicles"][1:])
+    print(f"vehicle stretches a run: {dict(sorted(nv.items()))} ({sum(k * n for k, n in nv.items())} stretches; "
+          f"{other} after a break from another depot than the run's first)")
     left = leftovers(pcs, nxt, depots)
     print(f"left open: {left['starts']} run starts and {left['ends']} run ends at no depot gate and without op 7/8 "
           f"(an unpublished move, or a stitch rule 2 could not decide)")
@@ -388,7 +416,8 @@ def report(result, trips, stops, pcs, nxt, depots, facts, date, lines=None):
         print(f"  {r['group']:>3}/{r['number']:<3} {r['depot'] or '?':<10} {r['digit'] or '-'} {ls:<14} "
               f"{hm(ts[0].dep)} {stops[ts[0].first][0]} -> {hm(ts[-1].arr)} {stops[ts[-1].last][0]}"
               f"{'  (' + r['how'] + ')' if r['how'] != 'out:op7 in:op8' else ''}"
-              f"{'  stitched ' + str(len(r['stitched'])) if r['stitched'] else ''}")
+              f"{'  stitched ' + str(len(r['stitched'])) if r['stitched'] else ''}"
+              f"{'  vehicles ' + ', '.join(hm(v['trips'][0].dep) + '-' + hm(v['trips'][-1].arr) for v in r['vehicles']) if len(r['vehicles']) > 1 else ''}")
 
 
 def main(argv=None):
@@ -412,6 +441,8 @@ def main(argv=None):
         out = {"feed": os.path.basename(a.gtfs), "date": date.isoformat(), "runs": [
             {"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "depot": r["depot"],
              "depotIn": r["depotIn"], "digit": r["digit"], "how": r["how"], "trips": [t.id for t in r["trips"]],
+             "vehicles": [{"trips": [t.id for t in v["trips"]], "depot": v["depot"], "depotIn": v["depotIn"],
+                           "digit": v["digit"]} for v in r["vehicles"]],
              "stitched": r["stitched"]} for r in result]}
         with open(a.json, "w", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, indent=1)

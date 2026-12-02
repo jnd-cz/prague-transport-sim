@@ -138,6 +138,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   `data/truth.json` vehicleRuns), 9/10's 53 runs, 23's 4 and 37's 10 in place, 17's and 22's too once the numbers
   missing from both (17: 18–20; 22: 38–40) are skipped; 140 of 142 depots agree (the other two pull out of Ústřední
   dílny and were seen as Strašnice).
+- **A run number spans a depot break; the tram does not** (the user, #985: a run that goes in after the morning peak
+  and out again in the afternoon may get another tram, at the depot's choice). On 2026-10-21, 73 runs go into a depot
+  and out again 3-7.5 h later (42 by op 8 then op 7), 67 at the same depot. Counted as runs of their own they would
+  give 9/10 63 runs against the 53 numbers observed, 17 41 against 34, 22 48 against 41. `tools/vehicle_runs.py`
+  keeps one number and cuts the run into vehicle stretches there (482 runs, 555 stretches).
 - **PID `stop_times.txt` `trip_operation_type`** (pid.cz/o-systemu/opendata): 1 regular, 7 pull-out (the rows from
   the depot to the public part), 8 pull-in, 9 a positioning leg before the public part, 10 one after it. A pull-out
   often starts at the first stop outside the depot (Hotel Golf for Motol, Nad Džbánem for Vokovice, Brusnice for
