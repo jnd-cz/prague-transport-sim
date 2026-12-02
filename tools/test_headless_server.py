@@ -19,6 +19,15 @@ import os
 os.environ["TRAM_HEAVY_NOWAIT"] = "1"  # (headless.main() here runs mocked workers: no turn among the real heavy jobs, #280)
 headless.TIMINGS = None  # (nor do their made-up times join this machine's run times, #413)
 
+
+def setUpModule():
+    # (main() here runs on mocked workers and made-up checkouts: this checkout's data being an earlier build's is
+    # not what they test; after a merge of main they stopped on it, #835, #976)
+    p = patch.object(headless.snapshot, "require_current_data")
+    p.start()
+    unittest.addModuleCleanup(p.stop)
+
+
 SERVE = Path(__file__).with_name('serve.py')
 
 

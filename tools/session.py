@@ -150,6 +150,18 @@ def finish(n, discard=False, run=run, out=print, named=None):
 PASSED = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 
 
+def newest_checks(rollup):
+    """Each check's newest run, by its workflow and name (#976). GitHub keeps one entry per run, and the PR text's
+    check runs again on every title or body edit: #923's rollup held three failed runs of names-its-issue before the
+    passing one. Runs are ordered by their start; at the same start, the later entry."""
+    newest = {}
+    for c in rollup or []:
+        key = (c.get("workflowName") or "", c.get("name") or c.get("context") or "?")
+        if key not in newest or (c.get("startedAt") or "") >= (newest[key].get("startedAt") or ""):
+            newest[key] = c
+    return list(newest.values())
+
+
 def merge(n, discard=False, run=run, out=print, named=None):
     """The issue's open PR squash-merged as `<PR title> (#PR)` and the session finished. Everything is checked before
     anything changes: one open PR of the branch, none standing on it, mergeable, its checks passed, the worktree's
@@ -170,7 +182,7 @@ def merge(n, discard=False, run=run, out=print, named=None):
                          f"first (gh pr edit N --base main); a PR whose base branch is deleted is closed for good (#745)")
     if pr.get("mergeable") != "MERGEABLE":
         raise SystemExit(f"session: PR #{pr['number']} is {str(pr.get('mergeable')).lower()}: merge main into {branch} first")
-    waiting = [c.get("name") or c.get("context") or "?" for c in pr.get("statusCheckRollup") or []
+    waiting = [c.get("name") or c.get("context") or "?" for c in newest_checks(pr.get("statusCheckRollup"))
                if (c.get("conclusion") or c.get("state")) not in PASSED]
     if waiting:
         raise SystemExit(f"session: PR #{pr['number']}'s checks have not passed: {', '.join(waiting)}")

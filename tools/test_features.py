@@ -183,6 +183,59 @@ def node(nid, lat, lon, **tags):
     return {"type": "node", "id": nid, "lat": lat, "lon": lon, "tags": tags}
 
 
+class City(unittest.TestCase):
+    """The city's file against a line's (#973)."""
+
+    def rec(self, fid, x=0.0, y=0.0, kind="pole", **more):
+        return {"id": fid, "kind": kind, "x": x, "y": y, "mount": "ground", "source": "dtmpoints", **more}
+
+    def test_a_lines_records_against_the_citys(self):
+        city = [self.rec("a"), self.rec("b", 5.0), self.rec("c", kind="signal"), self.rec("d", heading=90.0), self.rec("z")]
+        line = [self.rec("a", 0.03), self.rec("b", 5.2), self.rec("c"), self.rec("d", heading=95.0),
+                self.rec("e", kind="bench", source="osm"), self.rec("z", 0.07, kind="catenary_pole", source="rule:placement")]
+        r = F.check(city, line)
+        self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"], r["rule"]), (2, [("b", 0.2)], ["c"], 1, 1))
+        self.assertEqual(r["missing"], {("bench", "dtmpoints"): 1} if False else {("bench", "osm"): 1})
+
+    def test_an_object_in_both_of_the_archives_layers_is_kept_once(self):
+        recs = [self.rec("dtmp:1", 0.0, 0.0, "light_on_pole"), self.rec("dtmp:ads:1", 0.8, 0.0, "light_on_pole"),   # (its lamp and its pole)
+                self.rec("dtmp:ads:2", 3.0, 0.0, "light_on_pole"), self.rec("dtmp:ads:3", 0.3, 0.0, "pole"),        # (another light; another kind)
+                self.rec("dtmp:4", 10.0, 0.0, "manhole"), self.rec("dtmp:ads:4", 10.4, 0.0, "manhole"), self.rec("dtmp:ads:5", 10.8, 0.0, "manhole"),
+                self.rec("dtmp:6", 20.0, 0.0), self.rec("dtmp:7", 20.2, 0.0)]                                        # (two of the first layer stay)
+        kept, dropped = F.twins(recs)
+        self.assertEqual(dropped, 2)
+        self.assertEqual([o["id"] for o in kept], ["dtmp:1", "dtmp:ads:2", "dtmp:ads:3", "dtmp:4", "dtmp:ads:5", "dtmp:6", "dtmp:7"])
+
+    def test_the_missing_inside_the_citys_corridor_are_counted(self):
+        line = [self.rec("e", 10.0), self.rec("f", 300.0)]   # (the second from a line's box far from any track)
+        r = F.check([], line, lambda x, y: x < 60)
+        self.assertEqual((sum(r["missing"].values()), r["inside"]), (2, 1))
+        self.assertEqual(F.check([], line)["inside"], 0)
+
+    def test_a_support_of_the_city_keeps_its_edge(self):
+        rec = {"id": "catenary_pole:rule:1,2", "kind": "catenary_pole", "x": 1.0, "y": 2.0, "mount": "ground", "source": "rule:placement",
+               "edge": 7, "span": 40.0, "side": -1, "lat": 8.05, "also": [[9, 3.5, 1, 4.2]]}
+        self.assertEqual(F.records(F.pack([rec])), [rec])
+
+    def test_the_lines_answers_together_hold_each_object_once(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "raw", "dtmpoints"))
+            for ln, ids, day in (("9", (1, 2), "2026-11-01"), ("17", (2, 3), "2026-11-06")):
+                with open(os.path.join(d, "raw", "dtmpoints", f"line{ln}.json"), "w", encoding="utf-8") as fh:
+                    json.dump({"fetched": day, "features": [{"attributes": {"ctmtp_kod": 606010, "objectid": i}} for i in ids]}, fh)
+            with open(os.path.join(d, "raw", "dtmpoints", "line9.signs.json"), "w", encoding="utf-8") as fh:
+                json.dump({"signs": []}, fh)   # (the stop signs' answers are not the points')
+            raw, what = F.city_points(d)
+            self.assertEqual((sorted(f["attributes"]["objectid"] for f in raw["features"]), raw["fetched"], what),
+                             ([1, 2, 3], "2026-11-06", "lines 9, 17"))
+            # the network's own answer, once fetched, is the one read
+            with open(os.path.join(d, "raw", "dtmpoints", "city.json"), "w", encoding="utf-8") as fh:
+                json.dump({"fetched": "2026-12-02", "features": []}, fh)
+            self.assertEqual(F.city_points(d)[1], "the network")
+
+
 class Osm(unittest.TestCase):
     NODES = [node(1, 3, 20, amenity="bench"), node(2, 3, 30, amenity="bench", direction="NW", backrest="no"),
              node(3, 3, 40, amenity="waste_basket", support="street_lamp"),

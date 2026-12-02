@@ -16,6 +16,14 @@ and the span it carries: `span` (its route position, m), `side` (+1 left of the 
 (m off the route). Its `id` is the kind and its place to 0.1 m in S-JTSK: the rule has no source identity. A support
 that carries further spans (two spans anchored at one place, as line 9's route over the city graph has at three) is one
 record, the others in `also` [[span, side, lat], ...].
+
+The city's (#973, `city_records`): the same rule along every track of the graph, not a line's route. The edges are
+joined into runs through the nodes (`runs`: on into the edge that turns least, no more than TURN degrees), the longest
+edges first, and each run is a route of its own. A station beside one that a run before it carries (within BESIDE m
+across its heading and ALONG m along it: the other track of a pair, the first metres of a turnout's leg) hangs from
+that one's supports and gets none. A record names its `edge` and the `span` along it (m from the edge's start), its
+`side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
+the city has no walls yet.
 """
 import json
 import math
@@ -28,6 +36,8 @@ from geo import ORIGIN, ROOT  # noqa: E402
 from route import Route  # noqa: E402
 
 BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet
+TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
+BESIDE, ALONG = 6.5, 16.0  # m across and along a station's heading: one a run before it carries there carries this one too
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
 FACADE_REACH = 5.5  # m past the kerb a facade carries the span on a rosette (at most 16 m off the route)
 
@@ -142,12 +152,16 @@ class Rule:
     """The supports' rule over a line's data: data/lineN.json (path, pathExt, tracks, roads, buildings, spans,
     curvature) and data/lineN.geo.json's walls."""
 
-    def __init__(self, line, walls=()):
+    def __init__(self, line, walls=(), place=None):
         self.route = Route(line['path'], line.get('pathExt'))
         cv = line['curvature']
         self.curv, self.unit = cv['path'], cv['unit']
         n = math.ceil(self.route.length / 5) + 1
         self.radii = [_f32(self._radius(i * 5)) for i in range(n)]
+        self.bridges = line.get('spans') or []
+        if place is not None:  # (a run of the city's: the tracks, streets, houses and walls are the city's, read once)
+            self.tracks, self.roads, self.houses, self.walls = place.tracks, place.roads, place.houses, place.walls
+            return
         self.tracks = Segments(10)
         for t in line['tracks']:
             self.tracks.add_line(t.get('smooth') or densify(t['p'], 1.5))
@@ -159,7 +173,6 @@ class Rule:
         self.walls = Segments(10)
         for w in walls:
             self.walls.add_line(w['p'], 0.8)
-        self.bridges = line.get('spans') or []
 
     def _radius(self, s):
         k = self.curv[max(0, min(len(self.curv) - 1, _round(s)))]
@@ -223,10 +236,13 @@ class Rule:
             lat += 0.25
         return out
 
-    def supports(self):
-        """[(s, side, (wall, lat, x, y))]: the anchors each span hangs from, in the page's order."""
+    def supports(self, keep=None):
+        """[(s, side, (wall, lat, x, y))]: the anchors each span hangs from, in the page's order; only the stations
+        keep(s) passes, where given."""
         out = []
         for s in self.stations():
+            if keep and not keep(s):
+                continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
             if not L and not R:
                 continue
@@ -258,6 +274,130 @@ def records(line, walls=()):
         at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
                    'source': 'rule:placement', 'span': round(s, 2), 'side': side, 'lat': round(lat, 3)}
         out.append(at[fid])
+    return out
+
+
+def _leaving(pts, reach=3.0):
+    """The unit direction of a point list leaving its first point: the chord to the point `reach` m along it."""
+    left = reach
+    for a, b in zip(pts, pts[1:]):
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        if d >= left:
+            q = (a[0] + (b[0] - a[0]) * left / d, a[1] + (b[1] - a[1]) * left / d)
+            break
+        left -= d
+    else:
+        q = pts[-1]
+    dx, dy = q[0] - pts[0][0], q[1] - pts[0][1]
+    ln = math.hypot(dx, dy) or 1.0
+    return dx / ln, dy / ln
+
+
+def runs(a, b, pts, turn=TURN):
+    """The graph's edges as runs: [[(edge, reversed), ...]], every edge in one, from the longest edge not yet in a
+    run. At a node the edges go on in pairs, the pair that turns least first, none turning more than `turn` degrees: a
+    turnout's stem goes on into its straighter leg, and the other leg starts or ends a run of its own. a, b: the edges'
+    nodes; pts: their points from a to b."""
+    at = {}
+    for e in range(len(a)):
+        for n in {a[e], b[e]}:
+            at.setdefault(n, []).append(e)
+    length = [sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(ps, ps[1:])) for ps in pts]
+    limit = math.cos(math.radians(turn))
+    used, out, on = set(), [], {}
+
+    def away(e, node):
+        return _leaving(pts[e] if a[e] == node else pts[e][::-1])
+
+    for node, es in sorted(at.items()):
+        pairs = []
+        for i, e in enumerate(es):
+            for n in es[i + 1:]:
+                if a[e] != b[e] and a[n] != b[n]:
+                    (hx, hy), (nx, ny) = away(e, node), away(n, node)
+                    c = -(hx * nx + hy * ny)
+                    if c >= limit:
+                        pairs.append((-c, e, n))
+        for _, e, n in sorted(pairs):
+            if (e, node) not in on and (n, node) not in on:
+                on[e, node], on[n, node] = n, e
+    for e0 in sorted(range(len(a)), key=lambda e: (-length[e], e)):
+        if e0 in used:
+            continue
+        used.add(e0)
+        run = [(e0, False)]
+        if a[e0] != b[e0]:
+            for fwd in (True, False):
+                e, node = e0, b[e0] if fwd else a[e0]
+                while True:
+                    n = on.get((e, node))
+                    if n is None or n in used:  # (the track ends or turns off here, or the run has come round)
+                        break
+                    used.add(n)
+                    leaves = a[n] == node  # (the edge's own direction leaves this node)
+                    if fwd:
+                        run.append((n, not leaves))
+                    else:
+                        run.insert(0, (n, leaves))
+                    e, node = n, b[n] if leaves else a[n]
+        out.append(run)
+    return out
+
+
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=()):
+    """The supports round every track of the city's graph, as the feature layer's records (the module's text).
+    graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
+    [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`)."""
+    import track_graph
+    a, b = graph['edges']['a'], graph['edges']['b']
+    pts = [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)] for e in range(len(a))]
+    curv, unit, step = curvature['curvature'], 1.0 / curvature['K'], curvature['step']
+    place = Rule({'path': pts[0], 'curvature': {'path': [0], 'unit': unit}, 'tracks': [{'p': p} for p in pts],
+                  'roads': roads, 'buildings': buildings}, walls)
+    carried, cell = {}, 2 * ALONG
+    out, at = [], {}
+    made = sorted(runs(a, b, pts), key=lambda r: (-sum(graph['edges']['length'][e] for e, _ in r), r[0][0]))
+    for ri, run in enumerate(made):
+        path, cv, bridges, starts = [], [], [], []
+        for e, rev in run:
+            ps = pts[e][::-1] if rev else pts[e]
+            ln = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(ps, ps[1:]))
+            s0 = starts[-1][0] + starts[-1][1] if starts else 0.0
+            starts.append((s0, ln, e, rev))
+            path += ps[1:] if path else ps
+            k = [curv[e][min(len(curv[e]) - 1, _round(i * 1.0 / step))] for i in range(math.ceil(ln))] if curv[e] else [0] * math.ceil(ln)
+            cv += k[::-1] if rev else k
+            for u, v in (spans[e] if spans else ()):
+                bridges.append((s0 + ln - v, s0 + ln - u) if rev else (s0 + u, s0 + v))
+        rule = Rule({'path': path, 'curvature': {'path': cv or [0], 'unit': unit}, 'spans': bridges}, place=place)
+
+        def free(s, rule=rule, ri=ri):
+            x, y, _, _ = rule.route.at(s)
+            hx, hy = rule.route.heading(s, 3)
+            ci, cj = math.floor(x / cell), math.floor(y / cell)
+            for i in (ci - 1, ci, ci + 1):
+                for j in (cj - 1, cj, cj + 1):
+                    for qx, qy, qr in carried.get((i, j), ()):
+                        dx, dy = qx - x, qy - y
+                        if qr != ri and abs(dx * hx + dy * hy) <= ALONG and abs(dy * hx - dx * hy) <= BESIDE:
+                            return False
+            return True
+
+        for s, side, (wall, lat, x, y) in rule.supports(free):
+            cx, cy, _, _ = rule.route.at(s)
+            key = (math.floor(cx / cell), math.floor(cy / cell))
+            if (cx, cy, ri) not in carried.get(key, ()):
+                carried.setdefault(key, []).append((cx, cy, ri))
+            s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
+            pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
+            kind = 'wall_rosette' if wall else 'catenary_pole'
+            fid = f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
+            if fid in at:   # (one support at one place: it carries this span too)
+                at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])
+                continue
+            at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
+                       'source': 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd, 'lat': round(lat, 3)}
+            out.append(at[fid])
     return out
 
 
