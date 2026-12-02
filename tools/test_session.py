@@ -188,6 +188,25 @@ class Merge(unittest.TestCase):
         with self.assertRaises(SystemExit):
             session.merge(708, run=Fake(branches=""))
 
+    def test_each_check_counts_by_its_newest_run(self):
+        """#923: the PR text's check failed three times and then passed; the merge stopped on the old runs (#976)."""
+        def run(conclusion, at, status="COMPLETED"):
+            return {"name": "names-its-issue", "workflowName": "pr-text", "status": status, "conclusion": conclusion,
+                    "startedAt": f"2026-11-29T{at}Z"}
+        tools = {"name": "tools", "workflowName": "tests", "conclusion": "SUCCESS", "startedAt": "2026-11-29T09:54:11Z"}
+        old = [run("FAILURE", "09:54:10"), run("FAILURE", "22:15:55"), run("FAILURE", "23:04:51")]
+        r = Fake(branches="708-stops-with-drive", prs=[self.pr(statusCheckRollup=[*old, run("SUCCESS", "23:40:51"), tools])])
+        session.merge(708, run=r, out=lambda s: None)
+        self.assertTrue(r.ran("gh", "pr", "merge"))
+        for what, last in {"the newest failed": [run("SUCCESS", "09:54:10"), run("FAILURE", "23:40:51")],
+                           "the newest still runs": [*old[:1], run("SUCCESS", "22:15:55"), run("", "23:40:51", "IN_PROGRESS")],
+                           "a newer one listed first": [run("FAILURE", "23:40:51"), run("SUCCESS", "22:15:55")]}.items():
+            r = Fake(branches="708-stops-with-drive", prs=[self.pr(statusCheckRollup=[*last, tools])])
+            with self.assertRaises(SystemExit, msg=what) as e:
+                session.merge(708, run=r)
+            self.assertIn("names-its-issue", str(e.exception), what)
+            self.assertFalse(r.ran("gh", "pr", "merge"), what)
+
     def test_an_issue_with_two_branches_merges_the_one_named(self):
         """#228 had two PRs on two branches; merge 228 took the first and stopped on its conflict (#891)."""
         two = "708-stops-with-drive\n708-game-view"
