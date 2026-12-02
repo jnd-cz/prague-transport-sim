@@ -119,8 +119,9 @@ async function services(entries, date) {
 
 // { date, trips: [{ id, line, service, block, night, active, dep, arr, first, last, op0, op1, rows }] in the file's
 //   order (inactive ones kept: they cut pieces), stops: Map(stop id -> { name, lat, lon, x, y }) of the trams' stops }
-// `orFirstDay`: a date outside the feed's days (feed_info.txt; an older zip than today) is the feed's first day
-export async function readFeed(buffer, date = null, { orFirstDay = false } = {}) {
+// `orFirstDay`: a date outside the feed's days (feed_info.txt; an older zip than today) is the feed's first day.
+// `stopTimes`: each active trip also keeps `calls`, [stop id, departure s, ...] in its order (the run picker's stops).
+export async function readFeed(buffer, date = null, { orFirstDay = false, stopTimes = false } = {}) {
   const entries = zipEntries(buffer);
   const info = (await rowsOf(entries, 'feed_info.txt'))[0];
   const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
@@ -140,7 +141,7 @@ export async function readFeed(buffer, date = null, { orFirstDay = false } = {})
     const route = r[c.route_id];
     if (!tram.has(route)) return;
     const t = { id: r[c.trip_id], line: tram.get(route), service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
-      night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
+      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
   });
@@ -153,12 +154,14 @@ export async function readFeed(buffer, date = null, { orFirstDay = false } = {})
     if (!t.active) return;
     const q = +r[c.stop_sequence];
     const op = c.trip_operation_type !== undefined ? +(r[c.trip_operation_type] || 1) : 1;
+    if (stopTimes) (t.calls ??= []).push([q, stop, seconds(r[c.departure_time])]);
     if (!t.rows || q < t.lo) { t.lo = q; t.dep = seconds(r[c.departure_time]); t.first = stop; t.op0 = op; }
     if (!t.rows || q > t.hi) { t.hi = q; t.arr = seconds(r[c.arrival_time]); t.last = stop; t.op1 = op; }
     t.rows++;
   });
   for (const t of trips) {
     if (t.active && !t.rows) t.active = false; // (an active trip without stop times cannot be placed)
+    if (t.calls) t.calls = t.calls.sort((a, b) => a[0] - b[0]).flatMap(([, s, d]) => [s, d]);
     delete t.lo; delete t.hi;
   }
   const stops = new Map();

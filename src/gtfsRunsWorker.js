@@ -3,17 +3,27 @@
 //
 // In: { id, buffer: the zip's ArrayBuffer (transferred), date: 'YYYY-MM-DD' or null (the feed's first day), orFirstDay
 // (a date the feed does not cover falls back to its first day), facts: data/truth.json vehicleRuns }.
-// Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s], ...] (the active ones), ms } or
-// { id, error }.
+// Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s, last stop's name, arrival s,
+// headsign], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
+// [name index, departure s, ...], ms } or { id, error }.
 import { readFeed, vehicleRuns } from './gtfsRuns.js';
 
 self.onmessage = async ({ data }) => {
   const t0 = performance.now();
   try {
-    const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay });
+    const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay, stopTimes: !!data.calls });
     const runs = vehicleRuns(feed, data.facts);
-    const trips = feed.trips.filter((t) => t.active).map((t) => [t.id, t.line, feed.stops.get(t.first)?.name ?? '', t.dep]);
-    self.postMessage({ id: data.id, date: feed.date, runs, trips, ms: Math.round(performance.now() - t0) });
+    const active = feed.trips.filter((t) => t.active), name = (id) => feed.stops.get(id)?.name ?? '';
+    const trips = active.map((t) => [t.id, t.line, name(t.first), t.dep, name(t.last), t.arr, t.head ?? '']);
+    const out = { id: data.id, date: feed.date, runs, trips };
+    if (data.calls) {
+      const index = new Map(), names = [];
+      const ix = (id) => { const n = name(id); if (!index.has(n)) { index.set(n, names.length); names.push(n); } return index.get(n); };
+      out.names = names;
+      out.calls = active.map((t) => Int32Array.from(t.calls, (v, i) => (i % 2 ? v : ix(v))));
+    }
+    out.ms = Math.round(performance.now() - t0);
+    self.postMessage(out);
   } catch (e) {
     self.postMessage({ id: data.id, error: String(e?.message || e) });
   }

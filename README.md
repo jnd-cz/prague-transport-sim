@@ -241,7 +241,10 @@ tmavé sklo je hra.
 ### Volby v menu
 
 Menu se otevře na kartě **Jízda** (linka, zastávka, odkud začít, a spoj); Zahájit směnu a Nápověda zůstávají dole
-a jazyk nahoře, ať je otevřená kterákoli karta. Ostatní karty drží nastavení, uložená v tomto zařízení:
+a jazyk nahoře, ať je otevřená kterákoli karta. **Vybrat pořadí z jízdního řádu** ukáže všechny tramvajové spoje dne
+s jejich pořadím, podle linky a pořadí, podle času nebo podle zastávky (všechny linky, které jí projíždějí), i
+nepravidelné (zkrácené, výjezdy a zátahy); spoj této linky nastaví zastávku a spoj, spoj jiné postavené linky otevře
+její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená v tomto zařízení:
 
 - **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
   teplota.
@@ -251,7 +254,8 @@ a jazyk nahoře, ať je otevřená kterákoli karta. Ostatní karty drží nasta
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,
   dotyková tlačítka.
 - **Data:** uložit nastavení v tomto zařízení; souhrn výkonu po směně (zeptat se, vždy, nikdy); obnovit výchozí
-  nastavení (jazyk a linka zůstanou).
+  nastavení (jazyk a linka zůstanou); jízdní řád pro pořadí: zip PID (data.pid.cz/PID_GTFS.zip, jak si ho stáhnete,
+  nebo starší), uložený v prohlížeči; den se čte z nejnovějšího, který ho pokrývá, jinak z jízdního řádu hry.
 - **O hře:** verze, autoři a licence, co je nového, zdrojový kód.
 
 Za jízdy otevře **Nastavení** na panelu pauzy (P) tytéž karty: grafika, zvuk a data platí hned, volby samotné směny

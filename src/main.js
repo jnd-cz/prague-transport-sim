@@ -32,7 +32,8 @@ import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
 import { cardsFor, readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor } from './timetables.js';
+import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor, daysOf } from './timetables.js';
+import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
 import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
@@ -358,6 +359,15 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+if (params.has('from')) {
+  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  if (si >= 0) { selStop.value = si; fillTrips(); }
+}
+if (params.has('dep')) {
+  const k = data.timetable.findIndex((row) => row[0] === +params.get('dep'));
+  if (k >= 0) selTrip.value = k;
+}
 
 // The run cards from the timetables (#985): the game's (data/tram.gtfs.zip, when the data has it) and those the player
 // loaded, kept in this browser (src/timetables.js). Today's runs come from the newest timetable that covers today, else
@@ -392,21 +402,29 @@ function listGtfs(kept) {
     });
   }
 }
+// (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
+let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [];
 async function applyCards() {
-  const kept = [...await listTimetables().catch(() => []), ...session];
+  const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
   listGtfs(kept);
+  const all = gameTimetable ? [...kept, gameTimetable] : kept;
   const today = pragueToday();
-  let date = today, pick = timetableFor(gameTimetable ? [...kept, gameTimetable] : kept, today);
+  let date = wantDay ?? today, pick = timetableFor(all, date);
   if (!pick) {
     pick = gameTimetable ?? kept[0] ?? null;
     date = pick && isoDay(pick.start);
   }
-  if (!pick) { data.runs = undefined; gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
+  fillDays(all, date);
+  if (!pick) { data.runs = undefined; day = null; renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
   gtfsMsg = ['data.gtfsBusy', {}];
   showGtfs();
   try {
     const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
-    const got = await readRuns(buffer, truth.vehicleRuns, date);
+    const got = await readRuns(buffer, truth.vehicleRuns, date, { calls: true });
+    day = got;
+    dayRows = tripRows(got);
+    fillPickLists();
+    renderPick();
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
     data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
     window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards }; // (the console and tests)
@@ -417,8 +435,70 @@ async function applyCards() {
   }
   showGtfs();
 }
+// The run picker (#985 step 3, src/runPicker.js): the day's trips by line and run, by time or by stop, each with where
+// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world.
+function fillDays(all, date) {
+  const sel = $('pickDay');
+  sel.replaceChildren();
+  for (const d of daysOf(all).keys()) sel.add(new Option(d, d));
+  sel.value = date ?? '';
+}
+function fillPickLists() {
+  const ln = $('pickLine'), was = ln.value || data.line;
+  ln.replaceChildren(new Option(t('pick.allLines'), ''));
+  const ls = [...new Set(dayRows.map((r) => r.line))].sort((a, b) => (+a || 1e9) - (+b || 1e9) || a.localeCompare(b));
+  for (const l of ls) ln.add(new Option(l, l));
+  ln.value = ls.includes(was) ? was : '';
+  const dl = $('pickStops');
+  dl.replaceChildren(...stopNames(day).map((n) => new Option(n)));
+  if (!$('pickStop').value) $('pickStop').value = data.stops[+selStop.value]?.name ?? '';
+}
+function renderPick() {
+  const box = $('pickList'), mode = $('pickMode').value;
+  $('pickStopBox').hidden = mode !== 'stop';
+  box.replaceChildren();
+  if (!day) { $('pickNote').textContent = t('pick.none'); pickShown = []; return; }
+  const rows = pickRows(dayRows, day, { mode, line: $('pickLine').value, stop: $('pickStop').value.trim() });
+  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, not: 0 };
+  const where = rows.map((r) => {
+    const w = whereDriven(r, here, lines);
+    count[w.here !== undefined ? 'here' : w.line ? 'other' : 'not']++;
+    return w;
+  });
+  pickShown = rows.slice(0, 500).map((r, n) => ({ r, w: where[n] }));
+  for (const [n, { r, w }] of pickShown.entries()) {
+    const run = r.run != null ? `${r.group}/${r.run}` : '–';
+    const time = hm(mode === 'stop' ? r.at : r.dep);
+    const text = mode === 'line'
+      ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
+      : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t('pick.notBuilt')}`;
+    const o = new Option(text + why, n);
+    o.disabled = !!w.not;
+    box.add(o);
+  }
+  $('pickNote').textContent = t('pick.note', { n: rows.length, ...count,
+    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' });
+}
+for (const id of ['pickMode', 'pickLine']) $(id).addEventListener('change', renderPick);
+$('pickStop').addEventListener('change', renderPick);
+$('pickDay').addEventListener('change', () => { wantDay = $('pickDay').value; void applyCards(); });
+$('pickList').addEventListener('change', () => {
+  const x = pickShown[+$('pickList').value];
+  if (!x) return;
+  const stop = $('pickMode').value === 'stop' ? $('pickStop').value.trim() : '';
+  if (x.w.here !== undefined) {
+    const si = stop ? data.stops.slice(0, -1).findIndex((st) => st.name === stop) : 0;
+    selStop.value = Math.max(0, si);
+    fillTrips();
+    selTrip.value = x.w.here;
+  } else if (x.w.line) {
+    try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
+    location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
+  }
+});
 showGtfs();
-onLangChange(() => { showGtfs(); void applyCards(); });
+onLangChange(() => { showGtfs(); listGtfs(keptNow); if (day) fillPickLists(); renderPick(); });
 $('optGtfs').addEventListener('change', async () => {
   const file = $('optGtfs').files?.[0];
   if (!file) return;
