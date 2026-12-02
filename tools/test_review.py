@@ -38,7 +38,11 @@ FILE = {"options": ["right", "wrong"],
                                        # (#967: an answer of two points placed on the map, a platform's two ends)
                                        {"x": 120.0, "y": 0.0, "kind": "here", "mag": 1, "info": "120 m east", "pick": True,
                                         "options": ["a platform: place its two ends", "unsure"],
-                                        "place_options": {"a platform: place its two ends": 2}}]}}}
+                                        "place_options": {"a platform: place its two ends": 2}},
+                                       # (#277: an answer of many points, the poles along a stretch)
+                                       {"x": 150.0, "y": 0.0, "kind": "here", "mag": 0.5, "info": "150 m east", "pick": True,
+                                        "options": ["the poles: place each", "none here", "unsure"],
+                                        "place_options": {"the poles: place each": "many"}}]}}}
 HEIGHT = {'findings':[{'kind':'trackheight','id':'bridge-test','x':0,'y':0,'mag':10,'status':'review',
     'info':'test bridge','decision':{'span_ids':['span-test'],'structure':{'kind':'bridge'}},
     'options':['archive profile ok','follows survey surface','other level (deck / under)','unsure'],
@@ -322,6 +326,27 @@ def main():
             two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
                        marks=page.evaluate("window.review.hl.children.length"))
             r["two"] = two
+            # many points for one answer (#277): the answer's button, three clicks, the button again
+            many = page.evaluate("""() => {
+              const R = window.review, i = R.list.findIndex((f) => f.info === '150 m east'), f = R.list[i];
+              R.select(i);
+              R.T.x = f.x; R.T.y = f.y; R.yaw = 0; R.pitch = 1.4; R.dist = 40; R._render(); R.camera.updateMatrixWorld();
+              const r = R.canvas.getBoundingClientRect(), at = (dx) => { const v = R.camera.position.clone().set(f.x + dx, f.z, -f.y).project(R.camera);
+                return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+              return { at: [at(-6), at(0), at(6)] };
+            }""")
+            page.click("#rvCard button[data-v='0']")
+            for q in many["at"]:
+                page.mouse.click(*q)
+            many["between"] = page.evaluate("() => ({ placing: !!window.review.placing, button: window.review.placing?.b.textContent || '', "
+                                            "marks: window.review.hl.children.length })")
+            page.click("#rvCard button[data-v='0']")
+            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            got = json.load(open(saved, encoding="utf-8"))
+            rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
+            many.update(v=rec.get("v"), pts=rec.get("pts"), px=rec.get("px"), placing=page.evaluate("!!window.review.placing"),
+                        text=page.evaluate("window.review.$('rvPlaced')?.textContent || ''"), marks=page.evaluate("window.review.hl.children.length"))
+            r["many"] = many
             page.route('**/height-findings.json',lambda q:q.fulfill(status=200,content_type='application/json',body=json.dumps(HEIGHT_COMPACT)))
             page.route('**/test-spans.json',lambda q:q.fulfill(status=200,content_type='application/json',body=HEIGHT_BYTES))
             with open(os.path.join(tmp, 'line22.json'), 'w', encoding='utf-8') as out:
@@ -476,7 +501,13 @@ def main():
     if (w["place"] or not w["between"]["placing"] or "one end" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
             or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
-    if (r["back"]["rec"] or {}).get("v") != "wrong" or not r["back"]["count"].startswith("1 / 5"):
+    m = r["many"]
+    xs = [q[0] for q in m["pts"] or []]
+    if (not m["between"]["placing"] or "3 placed" not in m["between"]["button"] or m["placing"] or m["v"] != "the poles: place each"
+            or len(xs) != 3 or any(abs(a - b) > 1.5 for a, b in zip(xs, (144, 150, 156))) or any(abs(q[1]) > 1.5 for q in m["pts"])
+            or m["px"] != xs[0] or m["text"] != "3 placed" or m["marks"] < 4):
+        fails.append(f"an answer of many points placed on the map (want pts ≈ 144, 150, 156 at y ≈ 0, saved by the button): {m}")
+    if (r["back"]["rec"] or {}).get("v") != "wrong" or not r["back"]["count"].startswith("1 / 6"):
         fails.append(f"after a reload without local storage: {r['back']}")
     if r['height']['count'] != 2 or not all(r['height'][k] for k in ('svg','marker','reverse','conflict')):
         fails.append(f"track height finding/profile/hover missing: {r['height']}")
