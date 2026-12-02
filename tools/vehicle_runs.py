@@ -163,7 +163,8 @@ def places(stops):
 
 
 def read_facts(path=TRUTH):
-    return json.load(open(path, encoding="utf-8"))["vehicleRuns"]
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["vehicleRuns"]
 
 
 class Depots:

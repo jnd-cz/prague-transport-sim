@@ -39,6 +39,10 @@ KINDS = [
                 "src/trackHeightProfile.js", "reviews.html", "reports/review/*", "tools/test_review.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
+    ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "tools/test_gtfs_runs_js.py",
+                   "tools/vehicle_runs.py", "tools/test_vehicle_runs.py"),  # (the page module against the tool, #985)
+     "tools/test_gtfs_runs_js.py (the page's runs = tools/vehicle_runs.py's on the pinned feed, the five lines' cards) "
+     "and tools/test_vehicle_runs.py", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "

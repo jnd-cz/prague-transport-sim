@@ -137,10 +137,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **A line's runs in file order are its run numbers** (#985): against the real-time observation of 2026-10-30 (#26,
   `data/truth.json` vehicleRuns), 9/10's 53 runs, 23's 4 and 37's 10 in place, 17's and 22's too once the numbers
   missing from both (17: 18–20; 22: 38–40) are skipped; 140 of 142 depots agree (the other two pull out of Ústřední
-  dílny and were seen as Strašnice). Network-wide on 2026-12-02 (tram.mobilnitabla.cz at 07:30 and 17:24, each tram
-  matched to a trip of that day's feed by line, destination, next stop and the times less its delay: 427 of 433 and
-  450 of 458): the depot digit agrees for 99 %, the run number for 97 % and 96 %, and the observed numbers rise with
-  the file order in 392 of 395 and 402 of 406 neighbouring pairs. Lines 5 and 6 share one sequence, as 9 and 10 do
+  dílny and were seen as Strašnice). Network-wide on 2026-12-02 (tram.mobilnitabla.cz at 08:23 and 17:26, the minutes
+  with the most trams listed (the user; its count changes minute by minute), each tram matched to a trip of that day's
+  feed by line, destination, next stop and the times less its delay: 445 of 448 and 455 of 466): the depot digit
+  agrees for 99 % (440, 449; the rest line 4's Radlická runs, which leave Motol, and replacements), the run number for
+  98 % and 96 %, and the observed numbers rise with the file order in 399 of 403 neighbouring pairs both times. Lines 5 and 6 share one sequence, as 9 and 10 do
   (together 1–25). Runs that go on as a night line are filed after the day runs and numbered above them: 37's as 10,
   but 13's and 31's in the 70s in an order the file does not give (31: 70 goes on as 98, 71 as 90, 72 as 92).
 - **A run number spans a depot break; the tram does not** (the user, #985: a run that goes in after the morning peak
@@ -149,8 +150,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   give 9/10 63 runs against the 53 numbers observed, 17 41 against 34, 22 48 against 41. `tools/vehicle_runs.py`
   keeps one number and cuts the run into vehicle stretches at a pull-in, a pull-out or a gap over an hour (an
   unpublished depot visit: line 4 waits 5.5 h at Radlická; 482 runs, 571 stretches). Observed on 2026-12-02 between
-  07:30 and 17:24: of the runs that crossed such a cut, 72 were on other cars and 7 on the same; within one stretch
-  344 kept their cars and 8 changed them (swaps the timetable does not show, at termini by a depot or none).
+  08:23 and 17:26: of the runs that crossed such a cut, 67 were on other cars and 8 on the same; within one stretch
+  356 kept their cars and 13 changed them: a broken tram replaced on the way (the user, #985), which no timetable shows.
 - **PID `stop_times.txt` `trip_operation_type`** (pid.cz/o-systemu/opendata): 1 regular, 7 pull-out (the rows from
   the depot to the public part), 8 pull-in, 9 a positioning leg before the public part, 10 one after it. A pull-out
   often starts at the first stop outside the depot (Hotel Golf for Motol, Nad Džbánem for Vokovice, Brusnice for

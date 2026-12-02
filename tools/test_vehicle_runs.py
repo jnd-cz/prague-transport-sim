@@ -6,6 +6,7 @@
 import contextlib
 import datetime as dt
 import io
+import math
 import os
 import sys
 import tempfile
@@ -19,6 +20,10 @@ MONDAY, SATURDAY = dt.date(2026, 1, 5), dt.date(2026, 1, 10)
 # planar places (m): the depot, a terminus with two platforms 50 m apart, another terminus, one far away
 XY = {"DEP": (0.0, 0.0), "A1": (1000.0, 0.0), "A2": (1050.0, 0.0), "B1": (5000.0, 0.0), "B2": (5030.0, 0.0),
       "C1": (9000.0, 0.0)}
+# (and as latitude, longitude on src/gtfsRuns.js's plane, so the page's module measures the same, test_gtfs_runs_js.py)
+_KX = 6371008.8 * math.cos(math.radians(50.08)) * math.pi / 180
+_KY = 6371008.8 * math.pi / 180
+LATLON = {s: (50.08 + y / _KY, 14.42 + x / _KX) for s, (x, y) in XY.items()}
 NAMES = {"DEP": "Depo", "A1": "Alfa", "A2": "Alfa", "B1": "Beta", "B2": "Beta", "C1": "Gama"}
 FACTS = {"depots": [{"name": "Depo", "stop": "Depo", "digit": 3}],
          "groups": [{"lines": ["1", "2"]}],
@@ -55,7 +60,8 @@ def make_feed(path, trips=TRIPS):
                          "WK,1,1,1,1,1,0,0,20260105,20260111", "DAY,1,1,1,1,1,1,1,20260105,20260111",
                          "WE,0,0,0,0,0,1,1,20260105,20260111"],
         "calendar_dates.txt": ["service_id,date,exception_type"],
-        "stops.txt": ["stop_id,stop_name,stop_lat,stop_lon"] + [f"{s},{NAMES[s]},50.0,14.{i}" for i, s in enumerate(XY)],
+        "stops.txt": ["stop_id,stop_name,stop_lat,stop_lon"] + [f"{s},{NAMES[s]},{lat:.7f},{lon:.7f}"
+                                                                for s, (lat, lon) in LATLON.items()],
         "trips.txt": ["route_id,service_id,trip_id,trip_headsign,block_id"],
         "stop_times.txt": ["trip_id,arrival_time,departure_time,stop_id,stop_sequence,trip_operation_type"],
     }

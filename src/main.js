@@ -31,6 +31,7 @@ import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
+import { cardsFor, readRuns, pragueToday } from './runCards.js';
 import { Loader } from './loading.js';
 import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
 import { runSeed } from './random.js';
@@ -355,6 +356,31 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
+
+// The run cards from a timetable the player loads (#985): the runs of that GTFS zip, today's or its first day's, for
+// this line's timetable trips (src/runCards.js); runNumber reads them from the next shift. The status line is set as
+// text (an error can carry the file's own words).
+let gtfsMsg = ['data.gtfsAbout', {}];
+const showGtfs = () => { $('gtfsStatus').textContent = t(gtfsMsg[0], gtfsMsg[1]); };
+showGtfs();
+onLangChange(showGtfs);
+$('optGtfs').addEventListener('change', async () => {
+  const file = $('optGtfs').files?.[0];
+  if (!file) return;
+  gtfsMsg = ['data.gtfsBusy', {}];
+  showGtfs();
+  try {
+    const got = await readRuns(await file.arrayBuffer(), truth.vehicleRuns, pragueToday());
+    const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
+    data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
+    window.runCards = { date: got.date, runs: got.runs, cards }; // (the console and tests)
+    gtfsMsg = ['data.gtfsDone', { date: got.date, runs: got.runs.length, found: cards.filter(Boolean).length,
+      trips: data.timetable.length, s: (got.ms / 1000).toFixed(1) }];
+  } catch (e) {
+    gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
+  }
+  showGtfs();
+});
 
 // The run's options from the menu (#226): what start() and src/run.js createRun read; a bench starts a run with its own
 // over these (window.startRun), as clicking Start with the menu set that way

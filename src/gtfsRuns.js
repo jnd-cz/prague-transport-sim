@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Vehicle runs from a PID GTFS zip, in the page (#985): the trams' trips chained into each vehicle's day, its run
+// number and depot, from any day's feed (the pinned package served with the game, or a zip the player loads). The
+// same rule as tools/vehicle_runs.py, which documents it and its measurements; tools/test_gtfs_runs_js.py holds the
+// two to the same runs. Pure: no DOM, so it runs in a worker (src/gtfsRunsWorker.js) as well as on the page.
+//
+//   const feed = await readFeed(arrayBuffer, '2026-12-02');   // the date: the feed's first day if left out
+//   const runs = vehicleRuns(feed, facts);                     // facts: data/truth.json vehicleRuns
+//
+// Distances (a depot's gate, a terminus's platforms) are measured on a plane tangent at Prague's latitude: within a
+// few centimetres of the city frame over the 400-750 m they are compared with (the tool uses tools/geo.py).
+
+export const GATE = 750;        // m: a stop this near a depot's stop is where a vehicle leaves or enters the depot
+export const RADIUS = 400;      // m: a terminus's arrival and departure platforms
+export const GAP = 3600;        // s: the longest layover a stitch bridges; a longer gap cuts the vehicle
+export const MIN_LAYOVER = 180; // s: the shortest a tram turns at a terminus
+
+const R = 6371008.8, LAT0 = 50.08 * Math.PI / 180, KX = R * Math.cos(LAT0) * Math.PI / 180, KY = R * Math.PI / 180;
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+// ------------------------------------------------------------------ the zip and its CSV files
+function zipEntries(buffer) {
+  const dv = new DataView(buffer), u8 = new Uint8Array(buffer);
+  let eocd = buffer.byteLength - 22;
+  while (eocd >= 0 && dv.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  if (eocd < 0) throw new Error('not a zip file');
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder(), out = new Map();
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('a broken zip directory');
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const local = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    out.set(name.replace(/^.*\//, ''), { method, bytes: u8.subarray(start, start + size) });
+    p += 46 + nlen + xlen + clen;
+  }
+  return out;
+}
+
+// a CSV line's fields (quotes only where a field has them; no line breaks inside a field, as in PID's feed)
+function fields(line) {
+  if (line.indexOf('"') < 0) return line.split(',');
+  const out = [];
+  let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+// each row of a CSV entry: fn(fields, columns by name); streamed, so stop_times.txt is never held whole
+async function eachRow(entries, name, fn) {
+  const e = entries.get(name);
+  if (!e) return false;
+  let stream = new Blob([e.bytes]).stream();
+  if (e.method === 8) stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
+  else if (e.method !== 0) throw new Error(`${name}: compression ${e.method}`);
+  const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '', cols = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    const text = done ? rest : rest + value;
+    const lines = text.split('\n');
+    rest = done ? '' : lines.pop();
+    for (let line of lines) {
+      if (line.endsWith('\r')) line = line.slice(0, -1);
+      if (!line) continue;
+      if (!cols) {
+        cols = Object.fromEntries(fields(line.replace(/^﻿/, '')).map((h, i) => [h, i]));
+        continue;
+      }
+      fn(fields(line), cols);
+    }
+    if (done) return true;
+  }
+}
+
+async function rowsOf(entries, name) {
+  const out = [];
+  await eachRow(entries, name, (r, c) => out.push(Object.fromEntries(Object.entries(c).map(([k, i]) => [k, r[i] ?? '']))));
+  return out;
+}
+
+export function seconds(hms) {
+  const [h, m, s] = hms.split(':');
+  return +h * 3600 + +m * 60 + +s;
+}
+
+// ------------------------------------------------------------------ the feed's trams on a date
+async function services(entries, date) {
+  const ymd = date.replaceAll('-', '');
+  const wd = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
+  const active = new Set();
+  await eachRow(entries, 'calendar.txt', (r, c) => {
+    if (r[c.start_date] <= ymd && ymd <= r[c.end_date] && r[c[wd]] === '1') active.add(r[c.service_id]);
+  });
+  await eachRow(entries, 'calendar_dates.txt', (r, c) => {
+    if (r[c.date] === ymd) (r[c.exception_type] === '1' ? active.add(r[c.service_id]) : active.delete(r[c.service_id]));
+  });
+  return active;
+}
+
+// { date, trips: [{ id, line, service, block, night, active, dep, arr, first, last, op0, op1, rows }] in the file's
+//   order (inactive ones kept: they cut pieces), stops: Map(stop id -> { name, lat, lon, x, y }) of the trams' stops }
+// `orFirstDay`: a date outside the feed's days (feed_info.txt; an older zip than today) is the feed's first day
+export async function readFeed(buffer, date = null, { orFirstDay = false } = {}) {
+  const entries = zipEntries(buffer);
+  const info = (await rowsOf(entries, 'feed_info.txt'))[0];
+  const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+  if (!date || (orFirstDay && info && !(info.feed_start_date <= date.replaceAll('-', '') && date.replaceAll('-', '') <= info.feed_end_date))) {
+    if (!info) throw new Error('the feed has no feed_info.txt: give the date');
+    date = iso(info.feed_start_date);
+  }
+  const active = await services(entries, date);
+  const tram = new Map(), night = new Set();
+  await eachRow(entries, 'routes.txt', (r, c) => {
+    if (r[c.route_type] !== '0') return;
+    tram.set(r[c.route_id], r[c.route_short_name]);
+    if (c.is_night !== undefined && r[c.is_night] === '1') night.add(r[c.route_id]);
+  });
+  const trips = [], byId = new Map();
+  await eachRow(entries, 'trips.txt', (r, c) => {
+    const route = r[c.route_id];
+    if (!tram.has(route)) return;
+    const t = { id: r[c.trip_id], line: tram.get(route), service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
+      night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
+    trips.push(t);
+    byId.set(t.id, t);
+  });
+  const tramStops = new Set();
+  await eachRow(entries, 'stop_times.txt', (r, c) => {
+    const t = byId.get(r[c.trip_id]);
+    if (!t) return;
+    const stop = r[c.stop_id];
+    tramStops.add(stop);
+    if (!t.active) return;
+    const q = +r[c.stop_sequence];
+    const op = c.trip_operation_type !== undefined ? +(r[c.trip_operation_type] || 1) : 1;
+    if (!t.rows || q < t.lo) { t.lo = q; t.dep = seconds(r[c.departure_time]); t.first = stop; t.op0 = op; }
+    if (!t.rows || q > t.hi) { t.hi = q; t.arr = seconds(r[c.arrival_time]); t.last = stop; t.op1 = op; }
+    t.rows++;
+  });
+  for (const t of trips) {
+    if (t.active && !t.rows) t.active = false; // (an active trip without stop times cannot be placed)
+    delete t.lo; delete t.hi;
+  }
+  const stops = new Map();
+  await eachRow(entries, 'stops.txt', (r, c) => {
+    const id = r[c.stop_id];
+    if (!tramStops.has(id) || !r[c.stop_lat]) return;
+    const lat = +r[c.stop_lat], lon = +r[c.stop_lon];
+    stops.set(id, { name: r[c.stop_name], lat, lon, x: (lon - 14.42) * KX, y: (lat - 50.08) * KY });
+  });
+  return { date, trips, stops };
+}
+
+// ------------------------------------------------------------------ the rule (tools/vehicle_runs.py, rules 1-4)
+function makeDepots(facts, stops) {
+  const place = new Map(), digit = new Map();
+  for (const d of facts.depots) {
+    let sx = 0, sy = 0, n = 0;
+    for (const s of stops.values()) if (s.name === d.stop) { sx += s.x; sy += s.y; n++; }
+    if (n) { place.set(d.name, [sx / n, sy / n]); digit.set(d.name, d.digit); }
+  }
+  const memo = new Map();
+  const gate = (stop) => {
+    if (memo.has(stop)) return memo.get(stop);
+    const s = stops.get(stop);
+    let best = null, bd = Infinity;
+    if (s) {
+      for (const [name, p] of place) {
+        const d = Math.hypot(s.x - p[0], s.y - p[1]);
+        if (d < bd || (d === bd && name < best)) { bd = d; best = name; }
+      }
+    }
+    const out = bd <= GATE ? best : null;
+    memo.set(stop, out);
+    return out;
+  };
+  return { gate, digit };
+}
+
+// rule 1: the active trips cut where time goes back or an inactive trip lies between
+export function pieces(trips) {
+  const out = [];
+  let cur = [], broken = false;
+  for (const t of trips) {
+    if (!t.active) { broken = true; continue; }
+    if (cur.length && (broken || t.dep < cur[cur.length - 1].arr)) { out.push(cur); cur = []; }
+    broken = false;
+    cur.push(t);
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+function before(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
+}
+
+// rule 2: open piece ends joined to open piece starts at the same terminus; Map(end piece -> start piece)
+export function stitch(pcs, stops, { radius = RADIUS, gap = GAP, minLayover = MIN_LAYOVER } = {}) {
+  const byTime = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const arrivals = pcs.map((p, i) => [p[p.length - 1].arr, i]).filter(([, i]) => pcs[i][pcs[i].length - 1].op1 !== 8).sort(byTime);
+  const departures = pcs.map((p, j) => [p[0].dep, j]).filter(([, j]) => pcs[j][0].op0 !== 7).sort(byTime);
+  const nxt = new Map(), waiting = [];
+  let k = 0;
+  for (const [dep, j] of departures) {
+    while (k < arrivals.length && arrivals[k][0] <= dep) waiting.push(arrivals[k++][1]);
+    const s = pcs[j][0], sp = stops.get(s.first);
+    let best = -1, bk = null;
+    for (const i of waiting) {
+      if (i === j) continue;
+      const p = pcs[i][pcs[i].length - 1], ep = stops.get(p.last);
+      const block = !!s.block && p.block === s.block;
+      const d = sp && ep ? Math.hypot(ep.x - sp.x, ep.y - sp.y) : Infinity;
+      if (!((block || (minLayover <= dep - p.arr && dep - p.arr <= gap)) && d <= radius)) continue;
+      // (the same block first, then the same line, then the first to arrive)
+      const key = [(p.block !== s.block || !s.block) ? 1 : 0, p.line !== s.line ? 1 : 0, p.arr, i];
+      if (!bk || before(key, bk)) { best = i; bk = key; }
+    }
+    if (best >= 0) { waiting.splice(waiting.indexOf(best), 1); nxt.set(best, j); }
+  }
+  return nxt;
+}
+
+// rule 4: a run's trips cut at its depot breaks (a pull-in, a pull-out, or trips more than `gap` apart)
+export function vehicles(ts, gap = GAP) {
+  const out = [];
+  let cur = [ts[0]];
+  for (let i = 1; i < ts.length; i++) {
+    const a = ts[i - 1], b = ts[i];
+    if (a.op1 === 8 || b.op0 === 7 || b.dep - a.arr > gap) { out.push(cur); cur = []; }
+    cur.push(b);
+  }
+  out.push(cur);
+  return out;
+}
+
+function groupOf(line, facts) {
+  for (const g of facts.groups || []) if (g.lines.includes(line)) return g.lines[0];
+  return line;
+}
+
+// rules 1-4: the day's runs in file order, each { group, order, number, numberBy, night, depot, depotIn, digit, how,
+// trips: [trip ids], vehicles: [{ trips, depot, depotIn, digit }], stitched: [[end trip, start trip]], pieces }
+export function vehicleRuns(feed, facts, opts = {}) {
+  const gap = opts.gap ?? GAP;
+  const { gate, digit } = makeDepots(facts, feed.stops);
+  const pcs = pieces(feed.trips);
+  const nxt = stitch(pcs, feed.stops, opts);
+  const followed = new Set(nxt.values());
+  const out = [];
+  for (let s = 0; s < pcs.length; s++) {
+    if (followed.has(s)) continue;
+    const c = [s];
+    while (nxt.has(c[c.length - 1])) c.push(nxt.get(c[c.length - 1]));
+    const ts = c.flatMap((i) => pcs[i]);
+    const count = new Map();
+    for (const t of ts) { const g = groupOf(t.line, facts); count.set(g, (count.get(g) || 0) + 1); }
+    const top = Math.max(...count.values());
+    const group = groupOf(ts.find((t) => count.get(groupOf(t.line, facts)) === top).line, facts);
+    let place = c[0];
+    for (const i of c) if (pcs[i].length > pcs[place].length || (pcs[i].length === pcs[place].length && i < place)) place = i;
+    const first = ts[0], last = ts[ts.length - 1];
+    const outD = gate(first.first), inD = gate(last.last);
+    const how = [outD ? `out:${first.op0 === 7 ? 'op7' : 'gate'}` : '', inD ? `in:${last.op1 === 8 ? 'op8' : 'gate'}` : ''].filter(Boolean).join(' ') || 'none';
+    const vs = vehicles(ts, gap).map((v) => {
+      const vo = gate(v[0].first), vi = gate(v[v.length - 1].last);
+      return { trips: v.map((t) => t.id), depot: vo || vi || outD || inD, depotIn: vi || vo };
+    });
+    out.push({ group, place, pieces: c.length, trips: ts.map((t) => t.id), vehicles: vs, depot: outD || inD, depotIn: inD || outD, how,
+      night: ts.some((t) => t.night) && !ts.every((t) => t.night),
+      stitched: c.slice(1).map((b, k) => [pcs[c[k]][pcs[c[k]].length - 1].id, pcs[b][0].id]),
+      start: first.dep, end: last.arr, first: first.first, last: last.last, lines: [...new Set(ts.map((t) => t.line))] });
+  }
+  out.sort((a, b) => a.place - b.place);
+  const seq = new Map();
+  for (const r of out) { seq.set(r.group, (seq.get(r.group) || 0) + 1); r.order = seq.get(r.group); }
+  const observed = new Map((facts.observed || []).map((o) => [o.group, Object.keys(o.runs).map(Number).sort((a, b) => a - b)]));
+  for (const r of out) {
+    const nums = observed.get(r.group);
+    const by = nums && nums.length === seq.get(r.group);
+    r.number = by ? nums[r.order - 1] : r.order;
+    r.numberBy = by ? 'observed' : 'order';
+    r.digit = digit.get(r.depot) ?? null;
+    for (const v of r.vehicles) v.digit = digit.get(v.depot) ?? null;
+  }
+  return out;
+}

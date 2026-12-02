@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""src/gtfsRuns.js (in its worker, src/gtfsRunsWorker.js) gives tools/vehicle_runs.py's runs (#985): on the synthetic
+feeds of tools/test_vehicle_runs.py, and on the pinned feed (raw/PID_GTFS.zip) on a weekday and a Saturday, run by run:
+its trips, number, depots, digit, vehicle stretches and stitches.
+
+    python -P -E tools/test_gtfs_runs_js.py    (serves the checkout on a free port; the pinned feed's part needs raw/)
+"""
+import datetime as dt
+import functools
+import http.server
+import os
+import sys
+import tempfile
+import threading
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import test_vehicle_runs as T  # noqa: E402
+import vehicle_runs as V  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PINNED = os.path.join(ROOT, "raw", "PID_GTFS.zip")
+LIMIT_MS = 30000  # the pinned feed in the worker (2.7 s on the 4-core Linux machine; #985 asks 5 s on the reference PC)
+
+RUN_IN_WORKER = """async ([url, date, facts]) => {
+  const buffer = await (await fetch(url)).arrayBuffer();
+  const w = new Worker('/src/gtfsRunsWorker.js', { type: 'module' });
+  const out = await new Promise((done) => { w.onmessage = (e) => done(e.data); w.postMessage({ id: 1, buffer, date, facts }, [buffer]); });
+  w.terminate();
+  return out;
+}"""
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def python_runs(path, date, xy=None, facts=None):
+    trips, stops, d = V.load(path, date)
+    res, *_ = V.runs(trips, stops, xy if xy is not None else V.places(stops), facts or V.read_facts())
+    return d, [norm({"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "night": r["night"],
+                     "depot": r["depot"], "depotIn": r["depotIn"], "digit": r["digit"], "how": r["how"],
+                     "trips": [t.id for t in r["trips"]], "stitched": [list(p) for p in r["stitched"]],
+                     "vehicles": [{"trips": [t.id for t in v["trips"]], "depot": v["depot"], "depotIn": v["depotIn"],
+                                   "digit": v["digit"]} for v in r["vehicles"]]}) for r in res]
+
+
+def norm(r):
+    keys = ("group", "number", "numberBy", "night", "depot", "depotIn", "digit", "how", "trips", "stitched", "vehicles")
+    return {k: r[k] for k in keys}
+
+
+class Page(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.pw = sync_playwright().start()
+        cls.browser = gpu.launch(cls.pw)[0]
+        cls.page = cls.browser.new_page()
+        cls.page.set_default_timeout(120000)
+        cls.page.route("**/_feed/*", lambda route: route.fulfill(path=os.path.join(cls.tmp.name, route.request.url.rsplit("/", 1)[1])))
+        cls.page.goto(f"http://127.0.0.1:{cls.server.server_port}/README.md")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    def page_runs(self, url, date, facts):
+        out = self.page.evaluate(RUN_IN_WORKER, [url, date.isoformat() if date else None, facts])
+        self.assertNotIn("error", out, out.get("error"))
+        return out["date"], [norm(r) for r in out["runs"]], out["ms"]
+
+    def compare(self, name, py, js):
+        self.assertEqual(len(js), len(py), f"{name}: runs")
+        for k, (a, b) in enumerate(zip(py, js)):
+            self.assertEqual(b, a, f"{name}: run {k} ({a['group']}/{a['number']})")
+
+    def test_the_synthetic_feeds(self):
+        cases = [("base", T.TRIPS, T.MONDAY), ("base", T.TRIPS, T.SATURDAY), ("base", T.TRIPS, None)]
+        breaks = [("m1", "R1", "WK", "", [("DEP", 300, 7), ("A1", 310, 1), ("B1", 340, 1)]),
+                  ("m2", "R1", "WK", "", [("B2", 350, 1), ("A1", 380, 1), ("DEP", 390, 8)]),
+                  ("p1", "R1", "WK", "", [("DEP", 840, 7), ("A1", 850, 1), ("B1", 880, 1)]),
+                  ("o1", "R2", "WK", "", [("A1", 300, 1), ("B1", 330, 1)]),
+                  ("o2", "R2", "WK", "", [("B2", 460, 1), ("A1", 490, 1)]),
+                  ("o3", "R9", "WK", "", [("A2", 1400, 1), ("C1", 1450, 1)])]
+        cases.append(("breaks", breaks, T.MONDAY))
+        for name, trips, date in cases:
+            path = os.path.join(self.tmp.name, f"{name}.zip")
+            T.make_feed(path, trips)
+            d, py = python_runs(path, date, T.XY, T.FACTS)
+            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, T.FACTS)
+            self.assertEqual(jd, d.isoformat())
+            self.compare(f"{name} {d}", py, js)
+            self.assertTrue(py, name)
+
+    @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
+    def test_the_pinned_feed_on_a_weekday_and_a_saturday(self):
+        facts = V.read_facts()
+        for date in (dt.date(2026, 10, 21), dt.date(2026, 10, 24)):
+            _, py = python_runs(PINNED, date)
+            _, js, ms = self.page_runs("/raw/PID_GTFS.zip", date, facts)
+            print(f"  {date}: {len(js)} runs, {sum(len(r['stitched']) for r in js)} stitches, in the worker {ms} ms")
+            self.compare(str(date), py, js)
+            self.assertLess(ms, LIMIT_MS)
+
+    @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
+    def test_every_timetable_trip_of_the_five_lines_gets_its_card(self):
+        # (the built lines' timetables are the pinned feed's of 2026-10-21, tools/build_line.py SERVICE_DATE)
+        date = dt.date(2026, 10, 21)
+        trips, stops, _ = V.load(PINNED, date)
+        res, *_ = V.runs(trips, stops, V.places(stops), V.read_facts())
+        card = {t.id: (v["digit"] if v["digit"] is not None else r["digit"], r["number"])
+                for r in res for v in r["vehicles"] for t in v["trips"]}
+        got = self.page.evaluate("""async ([date, facts, lines]) => {
+          const { cardsFor, readRuns } = await import('/src/runCards.js');
+          const buffer = await (await fetch('/raw/PID_GTFS.zip')).arrayBuffer();
+          const { trips, runs } = await readRuns(buffer, facts, date);
+          const out = {};
+          for (const n of lines) {
+            const d = await (await fetch(`/data/line${n}.json`)).json();
+            out[n] = cardsFor(trips, runs, d.line, d.stops[0].name, d.timetable).map((c) => c && [c.depot, c.run, c.trip]);
+          }
+          return out;
+        }""", [date.isoformat(), V.read_facts(), ["9", "17", "22", "23", "37"]])
+        for line, cards in got.items():
+            self.assertTrue(cards, line)
+            self.assertNotIn(None, cards, f"line {line}: a timetable trip without its card")
+            for depot, run, tid in cards:
+                self.assertEqual((depot, run), card[tid], f"line {line} trip {tid}")
+            print(f"  line {line}: {len(cards)} trips, runs {sorted({c[1] for c in cards})[:3]}…, "
+                  f"depots {sorted({c[0] for c in cards})}")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

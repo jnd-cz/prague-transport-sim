@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The run cards from a GTFS zip (#985, #26): the vehicle runs of src/gtfsRuns.js (in its worker) for the line's
+// timetable trips, as src/main.js runNumber reads them: `data.runs[trip] = { depot, run }`, the depot's digit and the
+// run's number (801 = depot 8, run 01). A timetable trip is the feed's trip of the line that leaves the line's first
+// stop (by name) at the same second; one with no such trip, or several, keeps the placeholder card.
+
+// cards[k] for each timetable trip k: { depot, run, trip } or null. `trips`: the worker's [[id, line, first stop's
+// name, departure s]]; `runs`: its runs (each trip's card is its vehicle stretch's digit, else the run's).
+export function cardsFor(trips, runs, line, firstStop, timetable) {
+  const at = new Map();
+  for (const [id, l, name, dep] of trips) {
+    if (l !== line || name !== firstStop) continue;
+    at.set(dep, at.has(dep) ? null : id); // (two trips at one second: neither)
+  }
+  const card = new Map();
+  for (const r of runs) {
+    for (const v of r.vehicles) {
+      const depot = v.digit ?? r.digit;
+      for (const id of v.trips) card.set(id, depot == null ? null : { depot, run: r.number, trip: id });
+    }
+  }
+  return timetable.map((row) => {
+    const id = at.get(row[0]);
+    return id ? card.get(id) ?? null : null;
+  });
+}
+
+// Read a zip in the worker: resolves { date, runs, trips, ms }; `date` (YYYY-MM-DD) falls back to the feed's first day
+// when the zip does not cover it.
+export function readRuns(buffer, facts, date = null) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./gtfsRunsWorker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => {
+      w.terminate();
+      if (data.error) reject(new Error(data.error));
+      else resolve(data);
+    };
+    w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'the timetable worker failed')); };
+    w.postMessage({ id: 1, buffer, date, orFirstDay: true, facts }, [buffer]);
+  });
+}
+
+// today in Prague's time zone, as YYYY-MM-DD (the service day the cards are for)
+export function pragueToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(now);
+}
