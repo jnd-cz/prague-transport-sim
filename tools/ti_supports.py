@@ -11,8 +11,8 @@ The source is the map service "DTM kraje - WMS technická infrastruktura" (CZ-70
 of TI, no login; IPR's rules I.8: CC BY 4.0 for map viewing services, datový podklad © IPR Praha). It draws an area
 and answers what stands at one point (`GetFeatureInfo`), without geometry: the places are the archive's second-layer
 poles (raw/dtmpoints/city.json, tools/city_points.py), each asked once, a second between two requests. The answers are
-kept as the service gives them in raw/dtm-ti-wms/supports.json, by the archive's object number: not a snapshot input
-yet. A run is the user's to approve (AGENTS.md, Data).
+kept as the service gives them in raw/dtm-ti-wms/supports.json, by the archive's object number (the snapshot's group
+dtm-ti-wms). A run is the user's to approve (AGENTS.md, Data).
 
 **The gaps** (`--gaps`): the archive is of June 2024 and has no point at a support built or recorded since. A stretch of
 the city's track (data/city.graph.json) GAP m and more with no archive pole or wall bracket within REACH m of it is a
