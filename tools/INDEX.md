@@ -12,14 +12,14 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `autodeploy.py` (-I): Deploy each new main to the test host (#131): python -I tools/autodeploy.py [--install [MIN] | --uni… · DEVELOPING.md › Report an issue
 - `autopilot.js` (page): Dev tool: drives a game headlessly (fixed time step) to exercise the gameplay rules. · DEVELOPING.md › Baselines
 - `baseline_store.py` (-I): Main's regression baseline in the data store, and the machine's heavy-job lock (#157). Stdlib only: · DEVELOPING.md › Baselines
-- `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges, bedsNear, bedZ; #508).
+- `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges, bedsNear, b… · DEVELOPING.md › The city's steps
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548).
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
 - `cabin.py` (-P -E, browser): The T3's cabin for the passengers (#249): python -P -E tools/cabin.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
-- `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478).
+- `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · DEVELOPING.md › The city's steps
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · DEVELOPING.md › The city's steps
@@ -27,7 +27,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service.md, d… · DEVELOPING.md › The city's steps
 - `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review (#967): · DEVELOPING.md › Review mode
 - `city_terrain.py` (-P -E): The whole city's terrain as one greedy mesh of IPR's 1 m raster, 10 cm at the track (#428, #27… · DEVELOPING.md › The city terrain
-- `city_tile.py` (-P -E): A tile's slice of the city in a line's shape (#715 step 4, stage C): what the ground build reads of a line
+- `city_tile.py` (-P -E): A tile's slice of the city in a line's shape (#715 step 4, stage C): what the ground build reads… · DEVELOPING.md › The city's steps
 - `city_tiles.py` (-P -E): The city's tiles (#715 step 4; docs/decisions/2026-11-29-city-data-model.md §3): every 500 m til… · DEVELOPING.md › The city's steps
 - `clearances.py` (-P -E): Clearances of the roads passing under our route, from OSM `maxheight` (user idea, 2026-10-23).
 - `covers.py` (-P -E): The street over a passage the survey has under it (#783). Read by tools/ground_mesh.py and tools/street_profile.py;
@@ -49,7 +49,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_cross_level.py` (-P -E): The cross level of street track on every edge of the city's graph (#715 step 4; · DEVELOPING.md › The city's steps
 - `edge_lift.py` (-P -E): The rails' height over their bed on every edge of the city's graph, from the edges' styles (#715… · DEVELOPING.md › The city's steps
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
-- `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/street_profile.py
+- `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps
 - `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29… · DEVELOPING.md › The city's steps
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city… · DEVELOPING.md › The city's steps
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).

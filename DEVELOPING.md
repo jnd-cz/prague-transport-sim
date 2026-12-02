@@ -361,6 +361,30 @@ graph 0ffcad51, 2,404 edges:
   against 22: line 23 at s 4786-4850); an edge's path through a junction another way than the line's route (line 23
   at s 1472-1486). `--written` joins the written values again (25 s).
 
+**The city's street surface and beds** (#715 step 4, stage C; not steps of `rebuild.py` yet: nothing reads
+`data/city.streets.*` until a tile's ground does). Two rules read a line's route; the city gives them its tracks:
+- `tools/edge_strings.py`: the street surface starts from the centre between a line's route and the track opposite.
+  For the city the graph's edges are put end to end into strings (620; each edge in one), the track beside each
+  sample is another edge 2-6 m off and parallel, and each pair's centre is kept once, at the mean of its two tracks'
+  surfaces: 163 km of pairs, 21 km of track alone, 30 s for the city, worked out for the strings near a square only.
+  `--check` against each line's own centre: 99.8-100 % of a line's pairs lie on a string's, the heights within 3 cm
+  on 96.7-100 % (the rest where one track's grass starts before the other's: a line takes its route's lift for
+  both), the tilt within 0.5 % on 99.5-99.8 %. Line 9 reads 15.6 km of its track alone, the city has the pair there.
+- `python -P -E tools/street_profile.py --city` builds the surface in a line's 300 m squares from the city's files: for
+  each square the survey's areas within 100 m of it (`city_inputs`; a context of the whole survey took 214 s and
+  20 GB, a square's is the same cell for cell), the strings, every line's confirmed corridors; no Geoportál walls or
+  roofs yet. `--city --check [--every 8]` builds every 8th of each line's squares and compares cell by cell with the
+  line's stored surface (82 squares, main 8a3d9e6): the road within 1 cm on 90.5, 94.7, 90.4, 89.1 and 96.8 % of the
+  cells both have (lines 9, 17, 22, 23, 37), within 5 cm on 96.2-99.0 %; the sidewalks within 1 cm on 93.6-97.4 %,
+  within 5 cm on 97.6-99.4 %. The city has 13 to 121 % more road cells than a line (its survey reaches round every
+  track). On two differing squares of line 37, taken apart: with the line's tracks and the city's survey the two
+  agree within 1 cm on 98.8-100 %; with the city's tracks they differ, where the line has no track string and the
+  city has (Palmovka: 10 against 1).
+- `tools/bed_surface.py`: a track far from the route, or any track where there is no route (a tile's slice,
+  `tools/city_tile.py`), leans by its own `crossLevel` and `cant` (`data/city.crosslevel.json`,
+  `data/city.cant.json`). `city_tile.py TILE --beds` compares the beds' surface from a slice with a line's at the
+  line's bed rows.
+
 ### The city terrain
 
 **The city terrain** (#428, the first step of #276's ground): `python -P -E tools/city_terrain.py` meshes IPR's

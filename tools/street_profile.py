@@ -2156,7 +2156,8 @@ def context(ln, box=None):
            "sw_tris": sw_tris, "kerb_edges": edges, "walk": walk, "tram": class_area(dtm, ("tram",)),
            "rings": outlines(dtm), "wall_edges": wall_edges(dtm, walls), "wall_levels": WallLevels(dtm, walls),
            "walk_trusted": TrustedWalks(dtm, walls, lidar, ln),
-           "strip_edges": lambda box: strip_edges(ln, near_box(ctx, "walk", box), box, lidar) if walk is not None else None}
+           # (a square of the city without a sidewalk in its survey has none: a line's survey always has some)
+           "strip_edges": lambda box: strip_edges(ln, near_box(ctx, "walk", box), box, lidar) if walk is not None else (None, None)}
     return ctx
 
 
