@@ -345,6 +345,21 @@ OVER_KINDS, UNDER_KINDS = {'paved'}, {'paved', 'unknown', 'open'}  # (the constr
                       # samples), so the rail itself is the witness: where DI has a height it lies over 0.10 m under the
                       # lidar at 0 of 1,579 samples on grass and 2 of 452 on ballast (staged 2026-11-27, #876; grass
                       # without Vinohradská's stretch, whose DI steps 0.30 m between its records))
+STREET_OVER, STREET_UNDER = 0.20, 0.10  # m: an older record this far over or under the lidar where the lidar lies with the
+                      # city survey's paved area under the track (`street_heights`, within LIDAR_WITH of it once the
+                      # lidar's usual LIDAR_ON_STREET over it is taken off): two measurements of the street as it is
+                      # against one of the track as it was (maintainer, #971: trust the lidar where it is close to the
+                      # survey, the track's height is old and the track flush with the road). Calibrated on numeric DI
+                      # (paved, off structures, not the archive's own height; staged 2026-12-01): DI lies nearer the
+                      # lidar than the record at 93 of 98 samples 20-30 cm over it, 26 of 26 at 30-50 cm, 159 of 193 at
+                      # 15-20 cm; under it at 775 of 828 (10-15 cm), 256 of 283 (15-20), 230 of 235 (20-30). Without
+                      # the survey near: 100 of 161 at 20-30 cm over, so SOURCES_OFF stays there
+LIDAR_ON_STREET, LIDAR_WITH = 0.024, 0.10  # m: the lidar over the survey's paved area on paved track (median; p10 -0.084,
+                      # p90 +0.146), and how near that the two agree
+STREET_CLASSES = ('road', 'paved', 'parking')  # the survey's areas a track lies flush in, whatever its construction is
+                      # known as (a depot's yard); its tram body (TRAM_CLASS) counts under track known as paved only: it
+                      # lies under grass and ballast too, where the rails stand 0.15-0.25 m over it by right
+TRAM_CLASS = 'tram'
 SOURCES_CAP = 1.0     # m: an archive this far over or under the lidar is another level (archive_before_lidar; the staging holds it:
                       # track_heights.TERRAIN)
 STRUCTURE_FLAGS = {'structure_hint', 'structure_unverified', 'tunnel_unverified', 'known_archive_disagreement'}
@@ -431,6 +446,39 @@ def held_settled(chs):
     return n1, n2, n3
 
 
+STREET = ROOT / 'data' / 'city.dtm.json'
+
+
+def street_heights(chs, path=None):
+    """Each bin's `street`: the height of the city survey's paved area at its point (data/city.dtm.json, tools/city_survey.py:
+    the areas of STREET_CLASSES on the ground level; under a bin of paved track the tram body's too), None where it lies
+    in none. A track with one under it is flush with the road there, whatever its construction is known as (a depot's
+    yard has no style). Returns the bins with one; 0 and a line where the survey is not built."""
+    path = path or STREET
+    if not path.exists():
+        print(f'no {path.name}: no street under the tracks, the older-record rule keeps its wider margins', flush=True)
+        return 0
+    import numpy as np
+    import cross_level
+    areas = json.loads(path.read_text(encoding='utf-8'))['areas']
+    bins = [x for c in chs for x in c.bins if x['xy']]
+    if not bins:
+        return 0
+    xy = np.array([x['xy'] for x in bins], float)
+    at = lambda classes: cross_level.sample_tris(  # noqa: E731
+        cross_level.survey_tris([a for a in areas if a.get('c') in classes]), xy[:, 0], xy[:, 1]).tolist()
+    for x, v, t in zip(bins, at(STREET_CLASSES), at((TRAM_CLASS,))):
+        v = t if v != v and x.get('kind') == 'paved' else v
+        x['street'] = None if v != v else v
+    return sum(x['street'] is not None for x in bins)
+
+
+def with_street(x):
+    """Whether the lidar at a bin lies with the survey's paved area under it (LIDAR_WITH)."""
+    return (x.get('street') is not None and x.get('terrain') is not None
+            and abs(x['terrain'] - x['street'] - LIDAR_ON_STREET) <= LIDAR_WITH)
+
+
 def archive_before_lidar(chs):
     """Where the archive is a track's measured height (no numeric DI, no reviewed span) and its record was surveyed before
     the lidar's flight (the bin's `year`, the archive's ROK, under LIDAR_YEAR), a stretch of SOURCES_RUN bins and more
@@ -463,7 +511,7 @@ def archive_before_lidar(chs):
     a year; not on a structure (the bare-earth lidar lies under a deck), under a step answer, or where the lidar itself
     steps more than any track climbs (MAX_GRADE). Each height goes to LIDAR_LOG as rule 4; returns their count."""
     def older(x, kinds):
-        return (x.get('kind') in kinds and x.get('src') in ('dtmp', 'zps', None)
+        return ((x.get('kind') in kinds or with_street(x)) and x.get('src') in ('dtmp', 'zps', None)
                 and x.get('archive') is not None and x.get('terrain') is not None
                 and x.get('year') is not None and x['year'] < LIDAR_YEAR
                 and not STRUCTURE_FLAGS & set(x.get('flags') or ()) and not (STEP_ANSWERS and step_answer_at(x['xy'])))
@@ -502,7 +550,11 @@ def archive_before_lidar(chs):
                     return False
                 if least < off[i] < SOURCES_CAP:
                     return True
-                x = bins[i]   # (under the lidar by less, on paved track: where the survey keeps to the record, SURVEY_WITH)
+                x = bins[i]
+                # (by less where the lidar lies with the survey's paved area under the track: STREET_OVER, STREET_UNDER)
+                if (STREET_OVER if sign > 0 else STREET_UNDER) < off[i] < SOURCES_CAP and with_street(x):
+                    return True
+                # (under the lidar by less, on paved track: where the survey keeps to the record, SURVEY_WITH)
                 return (sign < 0 and SOURCES_EDGE < off[i] and x['kind'] == 'paved' and x.get('survey') is not None
                         and abs(x['survey'] - x['archive']) <= SURVEY_WITH)
             k = 0
@@ -663,6 +715,7 @@ def apply(chs):
     n1, n2, n3 = held_settled(chs)
     print(f'held heights settled by the lidar: {n1} where it sided with the archive or the survey, {n2} where only it had one, '
           f'{n3} where it confirmed the only source', flush=True)
+    print(f'{street_heights(chs)} bins with a paved area of the city survey under them', flush=True)
     print(f'{archive_before_lidar(chs)} heights took the lidar where an archive record surveyed before it stood over or lay under it', flush=True)
     print(f'{snap_to_neighbour(chs)} heights took the neighbouring track\'s at a step or dip', flush=True)
     print(f'{answered_ground(chs)} heights took the ground, or part way to it, in {len(GROUND_ANSWERS)} areas an answer has '
