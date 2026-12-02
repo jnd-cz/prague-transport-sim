@@ -1085,8 +1085,11 @@ the pinned #291 and only proposes.
   expected time the median ran 0.87× it and 99 % under 2.1×; the slowest that ended well ran 2.9× (a rebuild, 141
   min against 50) and 3.4× (a suite, 48 against 14); the one run past 4× and 30 min over was one its owner had
   killed. `heavy.py --history` shows each kind's spread. A job without an expected time has no time rule.
-  A warning goes on its ticket, which the board and a waiting job's line show (`…, running 100 min, expected 5
-  (shared: 6 GB, 4 cores): LATE ×20; 17 of 6 GB`), and once into the job's output. Ending stops everything the job
+  A warning says when the job will be stopped (the maintainer's condition for the time rule, #815; a rebuild too):
+  it goes on its ticket, which the board and a waiting job's line show (`…, running 12 min, expected 5 (shared: 6 GB,
+  4 cores): LATE ×2.4, stopped at 35 min; 8 of 6 GB, stopped over 12 GB`), once into the job's output with "It will be
+  stopped automatically as said, with everything it started, unless it ends first", and into `--alerts`' line.
+  With `--no-limit` it says none of that, and `--alerts` says the watch stops nothing. Ending stops everything the job
   started (on Windows a Job Object: a stopped `heavy.py` stops its command too), exits 86 and prints one line: what,
   how long, how much against what. The board lists the jobs a watch ended in the last hour. The expected time is
   `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
