@@ -473,6 +473,7 @@ from atomic import replacing
 NAME, READS, WRITES, FRESH = {name!r}, {reads!r}, {writes!r}, {fresh!r}
 if "--graph" in sys.argv or "--city" in sys.argv:  # (a tool's graph or city mode writes the city's file, before any line's: tools/rebuild.py city)
     WRITES, FRESH = "data/city." + NAME + ".json", True
+    READS = [r for r in READS if "line9" not in r]  # (a city step reads no line's file)
 seen = {{}}
 for r in READS:
     p = os.path.join(ROOT, r)
@@ -551,7 +552,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         ["all 8 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
+                         ["all 9 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -621,6 +622,7 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
         self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
+        self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER], ["edge_structures.py", "edge_cross_level.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
         self.assertEqual(len({log for _, log, _ in rebuild.CITY + rebuild.CITY_AFTER}), len(rebuild.CITY + rebuild.CITY_AFTER))
