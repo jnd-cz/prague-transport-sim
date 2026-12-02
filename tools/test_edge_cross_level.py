@@ -75,6 +75,40 @@ class Levels(unittest.TestCase):
                          [(8.0, 8.0, 0.021, 0.02, -0.001, False), (14.0, 14.0, 0.005, 0.005, 0.0, True)])
 
 
+class Paths(unittest.TestCase):
+    """An edge is read on its path; the edges of one path share its reading."""
+
+    def test_a_path_is_worked_out_once_for_its_edges(self):
+        # (a 20 m path of two 10 m edges, the second drawn against it; the path's cross level rises 0.001 mm a sample)
+        chains = {0: (None, [[0, 1, 0, 10, 0, 10], [1, -1, 10, 0, 10, 20]], (0.0, 10.0), 1),
+                  1: (None, [[0, 1, 0, 10, 0, 10], [1, -1, 10, 0, 10, 20]], (10.0, 20.0), -1)}
+        calls = []
+
+        def build(data, sample, truth, survey):
+            calls.append(data)
+            return {"path": [100.0 * k for k in range(int(20 / X.CL.STEP) + 1)]}
+
+        saved = X.edge_styles.chain, X.as_line, X.CL.survey_tris, X.CL.build
+        X.edge_styles.chain = lambda T, e: chains[e]
+        X.as_line = lambda city, e: ({"edge": e}, [], None, None)
+        X.CL.survey_tris = lambda areas: []
+        X.CL.build = build
+
+        class Town:
+            T, sample, truth = None, None, None
+        try:
+            built = {}
+            first, second = X.edge_cross_level(Town, 0, built), X.edge_cross_level(Town, 1, built)
+            alone = X.edge_cross_level(Town, 1)
+        finally:
+            X.edge_styles.chain, X.as_line, X.CL.survey_tris, X.CL.build = saved
+        self.assertEqual(len(calls), 2)          # (once for the two edges, once for the call without the store)
+        self.assertEqual(len(built), 1)
+        self.assertEqual(first[:3], [0, 100, 200])
+        self.assertEqual(second[:2], [-1000, -900])   # (from its own first node, the path's end: the other sign)
+        self.assertEqual(second, alone)
+
+
 class Join(unittest.TestCase):
     """One value where a tram passes from one edge onto another. Edges of 20 m: 12 samples, the ramp 6.67 mm a sample."""
 
