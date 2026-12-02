@@ -773,7 +773,10 @@ class HeavyJob:
         if self.expect_s:
             x = run / self.expect_s
             if x > self.LATE[0]:
-                warns.append(f"LATE ×{x:.0f}" if x >= 10 else f"LATE ×{x:.1f}")
+                # (the warning says when the job will be stopped, so that its owner and those waiting know: the
+                # maintainer agreed to the time rule on that condition, #815)
+                warns.append((f"LATE ×{x:.0f}" if x >= 10 else f"LATE ×{x:.1f}")
+                             + (f", stopped at {self.time_end() / 60:.0f} min" if self.TIME_ENDS and self.limits else ""))
                 if self.TIME_ENDS and x > self.LATE[1] and run - self.expect_s >= self.LATE[2]:
                     ends.append(f"time: running {run / 60:.0f} min, expected {self.expect_s / 60:.0f}")
         mine = self.share["gb"] if self.share else 0.0
@@ -781,12 +784,12 @@ class HeavyJob:
         breach = None
         if mine:
             if gb > self.OVER[0] * mine:
-                warns.append(f"{gb:.0f} of {mine:.0f} GB")
+                warns.append(f"{gb:.0f} of {mine:.0f} GB" + (f", stopped over {self.OVER[1] * mine:.0f} GB" if self.limits else ""))
             if gb > self.OVER[1] * mine or (short and gb > mine):
                 breach = (f"memory: {gb:.1f} GB held, {mine:.0f} declared"
                           + (f", {free:.1f} GB left free on the machine" if short else ""))
         elif not self.share and free is not None and free < self.KEEP:
-            warns.append(f"{free:.0f} GB free")
+            warns.append(f"{free:.0f} GB free" + (f", stopped under {self.KEEP / 2:.0f} GB free" if self.limits else ""))
             if short:
                 breach = f"memory: {free:.1f} GB left free on the machine, {gb:.1f} GB held by this job, which runs alone"
         self.over = self.over + 1 if breach else 0
@@ -800,6 +803,11 @@ class HeavyJob:
         if orphan:
             ends.append(f"orphan: the process that started it (pid {self.parent}) is gone")
         return warns, (ends[0] if ends and self.limits else None)
+
+    def time_end(self):
+        """The running time in s at which the time rule stops the job: past LATE[1]× its expected time and LATE[2] s
+        over it."""
+        return max(self.LATE[1] * self.expect_s, self.expect_s + self.LATE[2])
 
     def _orphan(self):
         """Whether the process that started this one is gone (Windows keeps its pid as this one's parent: the pid
@@ -837,7 +845,9 @@ class HeavyJob:
                 ran = f"running {(now - self.since) / 60:.0f} min"
                 exp = f", expected {self.expect_s / 60:.0f}" if self.expect_s else ""
                 mine = f", declared {self.share['gb']:.0f} GB" if self.share else ""
-                print(f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})", file=self.out, flush=True)
+                print(f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})"
+                      + (". It will be stopped automatically as said, with everything it started, unless it ends first"
+                         if self.limits and any("stopped" in w for w in warns) else ""), file=self.out, flush=True)
             self.warn = "; ".join(warns)
             self._write("running")  # (the board reads its warning and memory from the ticket)
 

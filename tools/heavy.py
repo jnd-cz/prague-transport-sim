@@ -215,9 +215,13 @@ def alert(jobs, records, seen, start, now, root=ROOT, pids=()):
         if out is None and (k - k0 or (holds and not holds0)):
             behind = (f"; {len(waits)} job{'s' * (len(waits) != 1)} wait{'s' * (len(waits) == 1)} for the queue: "
                       + "; ".join(b.describe(w, now) for w in waits[:3]) + (" …" if len(waits) > 3 else "")) if waits else ""
-            out = (f"heavy jobs: {b.describe(j, now)} (pid {j['pid']}){behind}. Its watch ends it past "
-                   f"{b.HeavyJob.LATE[1]:.0f}× its time and {b.HeavyJob.LATE[2] / 60:.0f} min over, or at "
-                   f"{b.HeavyJob.OVER[1]:.0f}× its memory; python -I tools/heavy.py --stop {j['pid']} ends it now")
+            stops = ("It will be stopped automatically as its warning says, with everything it started, unless it ends "
+                     "first" if "stopped" in (j.get("warn") or "") else
+                     "Its watch stops nothing (--no-limit)" if j.get("watch") is False else
+                     f"Its watch ends it past {b.HeavyJob.LATE[1]:.0f}× its time and {b.HeavyJob.LATE[2] / 60:.0f} min "
+                     f"over, or at {b.HeavyJob.OVER[1]:.0f}× its memory")  # (a checkout's from before the warning said)
+            out = (f"heavy jobs: {b.describe(j, now)} (pid {j['pid']}){behind}. {stops}; "
+                   f"python -I tools/heavy.py --stop {j['pid']} ends it now")
     if out:
         return out
     ended = seen.setdefault("ended", set())
