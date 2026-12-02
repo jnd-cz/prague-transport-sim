@@ -93,7 +93,10 @@ def load(ln):
 
 
 def line_box(L):
-    """The line's box: its terrain grid's cell centres (lineN.json `terrain`), as the page's terrain covers."""
+    """The line's box: its terrain grid's cell centres (lineN.json `terrain`), as the page's terrain covers; a tile's
+    slice of the city's: the tile and its ring (`box`, tools/city_tile.py)."""
+    if not L.get("terrain"):
+        return shapely.box(*L["box"])
     T = L["terrain"]
     xs = (T["x0"], T["x0"] + T["dx"] * (T["nx"] - 1))
     ys = (T["y0"], T["y0"] + T["dy"] * (T["ny"] - 1))
@@ -104,7 +107,7 @@ def line_area(L, reach=CORRIDOR):
     """The line's ground: its box within `reach` of its route and its tracks (a polygon, simplified to CORRIDOR_SIMPLIFY)."""
     lines = [shapely.LineString([p[:2] for p in L["path"]])] if len(L.get("path") or []) > 1 else []
     lines += [shapely.LineString([p[:2] for p in t["p"]]) for t in L.get("tracks") or [] if len(t.get("p") or []) > 1]
-    box = line_box(L) if L.get("terrain") else None  # (a line without its 10 m grid: a test's fixture)
+    box = line_box(L) if L.get("terrain") or L.get("box") else None  # (a line without its 10 m grid: a test's fixture)
     if not lines:
         return box if box is not None else Polygon()
     near = polygonal(shapely.union_all(shapely.buffer(np.asarray(lines, dtype=object), reach, quad_segs=4)).simplify(CORRIDOR_SIMPLIFY))
@@ -190,6 +193,22 @@ def route_decks(L):
     return out
 
 
+def _deck_context(path, R, heights, step):
+    """What bed_pieces reads of a route (a line's, or a slice's track): (its spans, its decks (route_decks), its spans
+    and tunnels, the top of rail along it, its decks in plan DECK_NEAR + 6 m either side or None)."""
+    spans = [tuple(v[:2]) for v in R.get("spans") or []]
+    struct = spans + [tuple(v[:2]) for v in R.get("tunnels") or []]
+    decks = route_decks({"spans": spans, "ramps": [tuple(v[:2]) for v in R.get("ramps") or []]})
+    zroute = deck_area = None
+    if decks and heights:
+        zp = np.asarray([np.nan if v is None else v for v in heights], float)
+        zroute = lambda v: np.interp(np.asarray(v, float) / (step or 2.0), np.arange(len(zp)), zp)  # noqa: E731
+        from shapely.ops import substring
+        deck_area = shapely.union_all([substring(path, a, b).buffer(DECK_NEAR + 6, cap_style="flat")
+                                       for a, b in decks if b - a > 0.1])
+    return spans, decks, struct, zroute, deck_area
+
+
 def bed_pieces(L, box, ipr, F, log=None):
     """The beds' union inside the box, without their samples on structures: (the union, [(track index, outline)],
     the samples on the ground and on structures). The structure test (|top of rail - lift - IPR| > LEVEL) is logged
@@ -198,20 +217,16 @@ def bed_pieces(L, box, ipr, F, log=None):
     height) is on a structure on the route's decks (route_decks) and on the ground off them, and its bed ends at the
     deck's end: the lidar's test and the ramps (tools/line_structures.py RAMP_GAP) parted there by a sample, and the bed
     ended up to 2 m before the deck, the terrain or the survey falling under the rails between them (#594: line 17
-    s 4062, 5076, 6540, 0.07-1.67 m off the bed top; Krejcárek's south ramp, line 37 s 3032-3036)."""
+    s 4062, 5076, 6540, 0.07-1.67 m off the bed top; Krejcárek's south ramp, line 37 s 3032-3036).
+    A tile's slice of the city has no route (tools/city_tile.py, #715 step 4): each track is its own route, with its own
+    spans, ramps, tunnels, heights and lift."""
     from track_beds import outline
-    path = shapely.LineString([p[:2] for p in L["path"]])
-    lift = lift_at(L)
-    struct = [tuple(v) for v in (L.get("spans") or []) + (L.get("tunnels") or [])]
-    decks = route_decks(L)
-    hp = (L.get("heights") or {}).get("path")
-    deck_area = None
-    if decks and hp:
-        zp = np.asarray(hp, float)
-        zroute = lambda v: np.interp(np.asarray(v, float) / L["heights"]["step"], np.arange(len(zp)), zp)  # noqa: E731
-        from shapely.ops import substring
-        deck_area = shapely.union_all([substring(path, a, b).buffer(DECK_NEAR + 6, cap_style="flat")
-                                       for a, b in decks if b - a > 0.1])
+    alone = len(L.get("path") or []) < 2
+    if not alone:
+        path = shapely.LineString([p[:2] for p in L["path"]])
+        lift = lift_at(L)
+        hp = (L.get("heights") or {}).get("path")
+        spans, decks, struct, zroute, deck_area = _deck_context(path, L, hp, (L.get("heights") or {}).get("step"))
     n_route = 0
     outs, n_ground, n_struct = [], 0, 0
     confusion = {"structure, on a span or in a tunnel": 0, "structure, elsewhere": 0, "ground, on a span or in a tunnel": 0,
@@ -221,8 +236,12 @@ def bed_pieces(L, box, ipr, F, log=None):
         # lowerTerrainUnderTracks); its ends on the ground made bed pieces without a bed surface, 961 corners on line 17)
         if not tr.get("bed") or len(tr.get("p") or []) < 2 or not tr.get("zs") or tr.get("b"):
             continue
+        if alone:   # (the track is its own route)
+            path = shapely.LineString([p[:2] for p in tr["p"]])
+            lift = lift_at(tr)
+            spans, decks, struct, zroute, deck_area = _deck_context(path, tr, tr["zs"], tr.get("step"))
         xy = bed_samples(tr)
-        zs = np.asarray(tr["zs"], float)[:len(xy)]
+        zs = np.asarray([np.nan if v is None else v for v in tr["zs"]], float)[:len(xy)]
         pts = shapely.points(xy)
         d = shapely.distance(path, pts)
         s = shapely.line_locate_point(path, pts)
@@ -231,7 +250,7 @@ def bed_pieces(L, box, ipr, F, log=None):
         ground = ~(np.abs(zs - lf - g) > LEVEL)  # (no lidar: on the ground)
         keep = ground
         if deck_area is not None:
-            near_end = np.array([any(a - DECK_END <= v <= b + DECK_END for a, b in L["spans"]) for v in s])
+            near_end = np.array([any(a - DECK_END <= v <= b + DECK_END for a, b in spans) for v in s])
             along = (d < DECK_NEAR) & (np.abs(zs - zroute(s)) < DECK_LEVEL) & near_end
             if along.any():
                 on_deck = np.array([any(a <= v <= b for a, b in decks) for v in s])
@@ -912,9 +931,12 @@ def class_at(pieces, x, y):
 
 
 def rail_places(ln, L, pieces):
-    """#165's and #166's places on this line: the class holding each rail head there (#507's done-when)."""
+    """#165's and #166's places on this line: the class holding each rail head there (#507's done-when). None on a
+    tile's slice of the city."""
     from route import Route
     out = []
+    if len(L.get("path") or []) < 2:
+        return out
     rt = Route(L["path"])
     for line, s, sample in RAIL_PLACES:
         if line != ln:

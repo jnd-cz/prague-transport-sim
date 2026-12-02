@@ -837,7 +837,9 @@ def platform_planes(L, x, y, z, ok, log=None, wide=None):
       2026-11-21, on ground batch B: clean from the track side, bumpy from the road side); IPR has them level
       across, +0.21 and +0.22 m at 0.7 m and 2 m behind the edge.
     - Fitted corners all at one distance from the axis (such a platform's edge alone, PLATFORM_SPREAD) tell no
-      crossfall: none is taken."""
+      crossfall: none is taken.
+    - A tile's slice of the city has no route (tools/city_tile.py `platforms`, #715 step 4): each of its platforms
+      carries its own track's path and top of rail (`rail`), its ends and side along that."""
     z = np.array(z, float)
     moved = np.zeros(len(z), bool)
     x, y = np.asarray(x, float), np.asarray(y, float)
@@ -845,10 +847,18 @@ def platform_planes(L, x, y, z, ok, log=None, wide=None):
     wide = np.zeros(len(z), bool) if wide is None else np.asarray(wide, bool)
     h_ = L.get("heights") or {}
     for pf in L.get("platforms") or []:
-        key = {"route": "path", "back": "pathBack"}.get(pf.get("path"))
-        if key is None or pf.get("vienna") is not None or key not in L or key not in h_:
-            continue
-        path = np.asarray(L[key], float)[:, :2]
+        own = pf.get("rail")
+        if own:
+            if pf.get("vienna") is not None:
+                continue
+            path = np.asarray(own["p"], float)[:, :2]
+            zr, zstep = np.array([np.nan if v is None else v for v in own["zs"]], float), float(own["step"])
+        else:
+            key = {"route": "path", "back": "pathBack"}.get(pf.get("path"))
+            if key is None or pf.get("vienna") is not None or key not in L or key not in h_:
+                continue
+            path = np.asarray(L[key], float)[:, :2]
+            zr, zstep = np.asarray(h_[key], float), float(h_["step"])
         if len(path) < 2:
             continue
         line = shapely.LineString(path)
@@ -871,11 +881,13 @@ def platform_planes(L, x, y, z, ok, log=None, wide=None):
         reach = np.where(wide[k], PLATFORM_WIDE, PLATFORM_BAND) + PLATFORM_FADE
         on = (s >= s0) & (s <= s1) & (left * side > 0) & (d <= reach)
         k, s, d, reach = k[on], s[on], d[on], reach[on]
+        rail = np.interp(s, np.arange(len(zr)) * zstep, zr)
+        if not np.isfinite(rail).all():   # (a slice's track without heights there)
+            f = np.isfinite(rail)
+            k, s, d, reach, rail = k[f], s[f], d[f], reach[f], rail[f]
         core = d <= PLATFORM_BAND
         if core.sum() < PLATFORM_MIN:
             continue
-        zr = np.asarray(h_[key], float)
-        rail = np.interp(s, np.arange(len(zr)) * float(h_["step"]), zr)
         h = z[k] - rail
         use = core.copy()
         a = b = 0.0
@@ -1205,11 +1217,35 @@ ABUT_WING = 8.0  # m: an abutment's line reaches this far either side of the tra
 ABUT_JOIN = 6.0  # m: bed ends this near each other are one abutment (a double track's two)
 
 
+def paths_of(L):
+    """The paths the route's rules read, [(line, track or None)]: a line's route; for a tile's slice of the city, which
+    has no route (tools/city_tile.py, #715 step 4), every track by its own points, its spans and tunnels runs along it
+    and its heights its own."""
+    p = L.get("path") or []
+    if len(p) > 1:
+        return [(shapely.LineString(np.asarray(p, float)[:, :2]), None)]
+    return [(shapely.LineString(np.asarray(t["p"], float)[:, :2]), t) for t in L.get("tracks") or [] if len(t.get("p") or []) > 1]
+
+
+def runs_of(L, key):
+    """A line's runs along its route ([(a, b)]: `spans` (else `bridges`), `tunnels`), or a slice's along each track
+    ([(a, b, k)], k the track's place in paths_of)."""
+    if len(L.get("path") or []) > 1:
+        v = L.get(key) or (L.get("bridges") if key == "spans" else None) or []
+        return [(float(r[0]), float(r[1])) for r in v]
+    return [(float(r[0]), float(r[1]), k) for k, (_, t) in enumerate(paths_of(L)) for r in t.get(key) or []]
+
+
+def _run(r):
+    """(a, b, k) of a run of runs_of: a line's is on its route, path 0."""
+    return (r[0], r[1], r[2] if len(r) > 2 else 0)
+
+
 def span_decks(L):
     """The line's bridges in plan: its route's spans and the tracks marked as a bridge's, BRIDGE_NEAR either side (one
-    polygon; None where it has none)."""
-    route = shapely.LineString([p[:2] for p in L["path"]])
-    spans = [shapely.ops.substring(route, a, b) for a, b in L.get("spans") or L.get("bridges") or []]
+    polygon; None where it has none). A slice's: each track's own spans."""
+    paths = paths_of(L)
+    spans = [shapely.ops.substring(paths[k][0], a, b) for a, b, k in map(_run, runs_of(L, "spans")) if k < len(paths)]
     spans += [shapely.LineString([p[:2] for p in t["p"]]) for t in L.get("tracks") or [] if t.get("b") and len(t.get("p") or []) > 1]
     if not spans:
         return None
@@ -1222,27 +1258,36 @@ TUNNEL_ACROSS = 8.5  # m either side of the route: the vault's half width (src/w
 TUNNEL_OVER = 0.5  # m: a survey corner in a rock tunnel's corridor this far over the rails stands on the hill, not the floor
 
 
-def rail_top(L, s):
-    """The top of rail at distances s along the route (data/lineN.json heights: every `step` m)."""
-    h = L["heights"]
-    z = np.asarray(h["path"], float)
-    return np.interp(np.asarray(s, float), np.arange(len(z)) * float(h["step"]), z)
+def rail_top(L, s, k=0):
+    """The top of rail at distances s along the route (data/lineN.json heights: every `step` m), or along a slice's
+    track k (paths_of: its `zs` every `step` m, NaN where it has none)."""
+    if len(L.get("path") or []) > 1:
+        h = L["heights"]
+        z = np.asarray(h["path"], float)
+        return np.interp(np.asarray(s, float), np.arange(len(z)) * float(h["step"]), z)
+    t = paths_of(L)[k][1]
+    z = np.array([np.nan if v is None else v for v in t["zs"]], float)
+    return np.interp(np.asarray(s, float), np.arange(len(z)) * float(t.get("step") or (L.get("heights") or {}).get("step") or 2.0), z)
 
 
 def rock_tunnels(L, lidar):
     """The route's tunnels through rock, as the page judges them (src/terrain.js rockTunnels, there on the 10 m terrain
-    grid): [(a, b)] of L["tunnels"] with the lidar TUNNEL_ROCK or more over the rails on average, every 4 m along."""
-    path = np.asarray(L.get("path") or [], float)[:, :2]
-    if len(path) < 2 or "heights" not in L:
+    grid): [(a, b)] of L["tunnels"] with the lidar TUNNEL_ROCK or more over the rails on average, every 4 m along. A
+    slice's: [(a, b, k)] of each track's tunnels."""
+    paths = paths_of(L)
+    if not paths or (paths[0][1] is None and "heights" not in L):
         return []
-    route = shapely.LineString(path)
     out = []
-    for a, b in L.get("tunnels") or []:
+    for r in runs_of(L, "tunnels"):
+        a, b, k = _run(r)
+        if k >= len(paths):
+            continue
         ss = np.arange(float(a), float(b) + 1e-9, 4.0)
-        pts = shapely.get_coordinates(shapely.line_interpolate_point(route, ss))
-        over = np.asarray(lidar(pts[:, 0], pts[:, 1]), float) - rail_top(L, ss)
-        if len(ss) and np.isfinite(over).any() and np.nanmean(over) > TUNNEL_ROCK:
-            out.append((float(a), float(b)))
+        pts = shapely.get_coordinates(shapely.line_interpolate_point(paths[k][0], ss))
+        over = np.asarray(lidar(pts[:, 0], pts[:, 1]), float) - rail_top(L, ss, k)
+        with np.errstate(invalid="ignore"):
+            if len(ss) and np.isfinite(over).any() and np.nanmean(over) > TUNNEL_ROCK:
+                out.append(tuple(r))
     return out
 
 
@@ -1253,8 +1298,10 @@ def in_the_rock(L, rock, x, y):
     inside, rail = np.zeros(len(x), bool), np.full(len(x), np.nan)
     if not rock or not len(x):
         return inside, rail
-    route = shapely.LineString(np.asarray(L["path"], float)[:, :2])
-    for a, b in rock:
+    paths = paths_of(L)
+    for r in rock:
+        a, b, kk = _run(r)
+        route = paths[kk][0]
         part = shapely.ops.substring(route, max(a - TUNNEL_OUT, 0.0), min(b + TUNNEL_OUT, route.length))
         x0, y0, x1, y1 = part.bounds
         k = np.flatnonzero((x >= x0 - TUNNEL_ACROSS) & (x <= x1 + TUNNEL_ACROSS) & (y >= y0 - TUNNEL_ACROSS) & (y <= y1 + TUNNEL_ACROSS))
@@ -1264,7 +1311,7 @@ def in_the_rock(L, rock, x, y):
         s_ = shapely.line_locate_point(route, pts)
         ok = (shapely.distance(route, pts) < TUNNEL_ACROSS) & (s_ > a - TUNNEL_OUT) & (s_ < b + TUNNEL_OUT)
         inside[k[ok]] = True
-        rail[k[ok]] = rail_top(L, s_[ok])
+        rail[k[ok]] = rail_top(L, s_[ok], kk)
     return inside, rail
 
 
@@ -1288,17 +1335,21 @@ def portal_masonry(L, rock, inside, rail, x, y, z, area, is_wall):
     if not more.any():
         return inside, rail
     k = np.flatnonzero(more)
-    route = shapely.LineString(np.asarray(L["path"], float)[:, :2])
+    paths = paths_of(L)
     pts = shapely.points(x[k], y[k])
-    s_ = shapely.line_locate_point(route, pts)
-    near = shapely.distance(route, pts) < TUNNEL_ACROSS + PORTAL_REACH
-    by = np.zeros(len(k), bool)
-    for a, b in rock:
-        by |= (s_ > a - TUNNEL_OUT - PORTAL_REACH) & (s_ < b + TUNNEL_OUT + PORTAL_REACH)
-    k, s_ = k[near & by], s_[near & by]
     inside, rail = inside.copy(), rail.copy()
-    inside[k] = True
-    rail[k] = rail_top(L, s_)
+    for kk in sorted({_run(r)[2] for r in rock}):   # (a line: its route alone)
+        route = paths[kk][0]
+        s_ = shapely.line_locate_point(route, pts)
+        near = shapely.distance(route, pts) < TUNNEL_ACROSS + PORTAL_REACH
+        by = np.zeros(len(k), bool)
+        for r in rock:
+            a, b, k2 = _run(r)
+            if k2 == kk:
+                by |= (s_ > a - TUNNEL_OUT - PORTAL_REACH) & (s_ < b + TUNNEL_OUT + PORTAL_REACH)
+        sel = near & by & ~inside[k]
+        inside[k[sel]] = True
+        rail[k[sel]] = rail_top(L, s_[sel], kk)
     return inside, rail
 
 
@@ -3162,7 +3213,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # closed over the track. The base ground is the tunnel's floor; its cover is a slab to come, a deck laid over the
     # base ground as over a stream bed or an underpass floor (#449). The lines' other tunnels off the rock have the
     # raster at the rails, #788)
-    in_tun, rail_t = in_the_rock(L, [tuple(v) for v in L.get("tunnels") or []], cx[m], cy[m])
+    in_tun, rail_t = in_the_rock(L, runs_of(L, "tunnels"), cx[m], cy[m])
     in_tun &= (sc == "tram") & ~in_rock
     zs, on_floor = off_the_hill(zs, np.where(in_tun, rail_t, np.nan))
     zc[m] = zs
@@ -3677,9 +3728,12 @@ def heads_check(V, F, cls, beds, outline, named=()):
 
 
 def rail_places(ln, L):
-    """#165's and #166's places on this line (ground_partition.RAIL_PLACES): (name, x, y) on the route."""
+    """#165's and #166's places on this line (ground_partition.RAIL_PLACES): (name, x, y) on the route; none on a
+    tile's slice of the city (no route)."""
     import ground_partition as gp
     from route import Route
+    if len(L.get("path") or []) < 2:
+        return []
     rt = Route(L["path"])
     return [(f"line {ln} s {s}", *rt.at(s)[:2]) for line, s, _ in gp.RAIL_PLACES if line == ln]
 
@@ -3752,9 +3806,9 @@ def missing_kinds(cx, cy, kind, keys):
 
 def page_counts(L, D):
     """The triangles the page drew for the ground before the ground file (#509): the 10 m grid and the survey's ground
-    areas (the fine blocks, tools/fine_terrain.py, went with #510)."""
-    T = L["terrain"]
-    out = {"10 m grid": 2 * (T["nx"] - 1) * (T["ny"] - 1)}
+    areas (the fine blocks, tools/fine_terrain.py, went with #510). A tile's slice of the city has no grid."""
+    T = L.get("terrain")
+    out = {"10 m grid": 2 * (T["nx"] - 1) * (T["ny"] - 1)} if T else {}
     from track_styles import ground_area
     n = 0
     for a in D.get("areas", []):
