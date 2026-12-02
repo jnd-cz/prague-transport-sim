@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import edge_strings as ES  # noqa: E402
+import geo  # noqa: E402
 
 
 def graph(edges, passes=()):
@@ -132,6 +133,7 @@ class Streets(unittest.TestCase):
             finally:
                 SP._CITY.clear()
 
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_confirmed_corridor_is_the_citys_whichever_line_named_it(self):
         import street_profile as SP
         from geo import Frame
