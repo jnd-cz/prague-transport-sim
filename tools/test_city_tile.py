@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/city_tile.py: a tile's slice of the city in a line's shape (#715 step 4, stage C), on a city of three edges.
+
+    python -P -E tools/test_city_tile.py
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_tile as C  # noqa: E402
+import geo  # noqa: E402
+
+
+def graph(*edges):
+    """A city graph of (node a, node b, [points])."""
+    xy = []
+    for _, _, ps in edges:
+        flat = [int(round(ps[0][0] * 1000)), int(round(ps[0][1] * 1000))]
+        for p, q in zip(ps, ps[1:]):
+            flat += [int(round((q[0] - p[0]) * 1000)), int(round((q[1] - p[1]) * 1000))]
+        xy.append(flat)
+    length = [int(1000 * sum(((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for p, q in zip(ps, ps[1:]))) for _, _, ps in edges]
+    return {"build": "test", "edges": {"a": [e[0] for e in edges], "b": [e[1] for e in edges], "xy": xy, "length": length}}
+
+
+E, N = 3, 5
+X0, Y0, X1, Y1 = geo.tile_box(E, N)
+
+
+def city():
+    """Edge 0 runs 20 m east inside the tile (E, N); edge 1 two tiles to the east; edge 2 in the tile next door."""
+    c = C.City(root=os.path.join(os.path.dirname(__file__), "no such checkout"))
+    ps = [[(X0 + 100, Y0 + 100), (X0 + 110, Y0 + 100), (X0 + 120, Y0 + 100)],
+          [(X0 + 1100, Y0 + 100), (X0 + 1120, Y0 + 100)],
+          [(X0 + 600, Y0 + 100), (X0 + 620, Y0 + 100)]]
+    c._kept["city.graph.json"] = graph((0, 1, ps[0]), (2, 3, ps[1]), (4, 5, ps[2]))
+    n = [11, 11, 11]   # (a height every 2 m of 20 m)
+    c._kept["city.heights.json"] = {"graph": "test", "step": 2.0, "z": [[200000, 200010, None, None, None, 200050, 200060, 200070, 200080, 200090, 200100],
+                                                                        [300000] * n[1], [400000] * n[2]]}
+    c._kept["city.styles.json"] = {"graph": "test", "styles": [[[0.0, 20.0, "grass", "survey"]], [], [[0.0, 20.0, "asphalt", "mark"]]],
+                                   "lift": {"step": 2.0, "unit": 0.001, "v": [[50] * n[0], [0] * n[1], [0] * n[2]]}}
+    c._kept["city.dtm.json"] = {"graph": "test", "areas": [{"r": [[X0 + 90, Y0 + 90, 1.0], [X0 + 130, Y0 + 90, 1.0], [X0 + 130, Y0 + 110, 1.0]], "c": "road"},
+                                                          {"r": [[X0 + 1500, Y0, 1.0], [X0 + 1510, Y0, 1.0], [X0 + 1510, Y0 + 10, 1.0]], "c": "road"}]}
+    return c
+
+
+class Slice(unittest.TestCase):
+    def test_a_tiles_box_is_the_tile_and_its_ring(self):
+        self.assertEqual(C.box_of(E, N, 0), (X0, Y0, X1, Y1))
+        self.assertEqual(C.box_of(E, N, 1), (X0 - geo.TILE, Y0 - geo.TILE, X1 + geo.TILE, Y1 + geo.TILE))
+        self.assertEqual(C.cell(geo.tile_name(E, N)), (E, N))
+        self.assertEqual(C.cell("e-1487_n-2089"), (-1487, -2089))
+
+    def test_the_edges_and_the_areas_that_reach_into_the_box(self):
+        c = city()
+        sl = C.slice_of(c, E, N, ring=1)
+        self.assertEqual([t["edge"] for t in sl["tracks"]], [0, 2])          # (edge 1 lies beyond the ring)
+        self.assertEqual([i for i, _ in sl["areas"]], [0])
+        self.assertEqual([t["edge"] for t in C.slice_of(c, E, N, ring=0)["tracks"]], [0])
+        self.assertEqual((sl["tile"], sl["graph"]), (geo.tile_name(E, N), "test"))
+
+    def test_an_edge_as_a_drawn_track(self):
+        t = C.track(city(), 0)
+        self.assertEqual(t["p"], [[X0 + 100, Y0 + 100], [X0 + 110, Y0 + 100], [X0 + 120, Y0 + 100]])
+        self.assertEqual(t["zs"][:3], [200.0, 200.01, None])                  # (metres; a gap stays one without a surface)
+        self.assertEqual((t["lift"]["step"], t["lift"]["unit"], t["lift"]["v"][0]), (2.0, 0.001, 50))
+        self.assertEqual(t["styles"], [[0.0, 20.0, "grass"]])                 # (a line's track has no source on a run)
+        self.assertNotIn("spans", t)                                          # (no decks' file in this city)
+
+    def test_a_gap_takes_the_ground_and_the_edges_own_lift_between_its_sides(self):
+        # (the ground level at 199.9 m; the rails lie 5 cm over the bed; the heights at the gap's sides stand 5 and 10 cm
+        # over ground and lift: the three filled in rise between them)
+        t = C.track(city(), 0, surface=lambda xy: 199.9)
+        self.assertEqual(t["filled"], 6.0)
+        self.assertEqual(t["zs"][1:6], [200.01, 200.02, 200.03, 200.04, 200.05])
+        self.assertAlmostEqual(C.z_at(t, 5.0), 200.025, places=6)
+
+    def test_a_lines_track_against_the_citys(self):
+        c = city()
+        sl = C.slice_of(c, E, N, surface=lambda xy: 199.9)
+        line = {"tracks": [{"p": [[X0 + 100, Y0 + 100.1], [X0 + 120, Y0 + 100.1]], "zs": [200.0 + .01 * k for k in range(11)], "bed": {"l": 120, "r": 120}},
+                           {"p": [[X0 + 100, Y0 + 300], [X0 + 110, Y0 + 300]]}]}     # (the second has no edge of the city under it)
+        r = C.against(sl, line, E, N)
+        self.assertAlmostEqual(r["line_m"], 30.0)
+        self.assertAlmostEqual(r["city_m"], 20.0)
+        self.assertEqual((r["shared_m"], r["bed_m"]), (22.0, 20.0))
+        self.assertLess(max(abs(v) for v in r["dz"]), 1e-6)
+
+    def test_a_file_of_another_graph_is_refused(self):
+        c = city()
+        del c._kept["city.styles.json"]
+        with self.assertRaises((SystemExit, OSError)):
+            c.file("city.styles.json")
+
+
+if __name__ == "__main__":
+    unittest.main()
