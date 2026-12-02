@@ -19,7 +19,7 @@ const R = 6371008.8, LAT0 = 50.08 * Math.PI / 180, KX = R * Math.cos(LAT0) * Mat
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 // ------------------------------------------------------------------ the zip and its CSV files
-function zipEntries(buffer) {
+export function zipEntries(buffer) {
   const dv = new DataView(buffer), u8 = new Uint8Array(buffer);
   let eocd = buffer.byteLength - 22;
   while (eocd >= 0 && dv.getUint32(eocd, true) !== 0x06054b50) eocd--;
@@ -56,8 +56,9 @@ function fields(line) {
   return out;
 }
 
-// each row of a CSV entry: fn(fields, columns by name); streamed, so stop_times.txt is never held whole
-async function eachRow(entries, name, fn) {
+// each row of a CSV entry: fn(fields, columns by name, the line as written, \r kept); streamed, so stop_times.txt is
+// never held whole. onHeader(fields) gets the header. (Exported for src/tramFeed.js.)
+export async function eachRow(entries, name, fn, onHeader = null) {
   const e = entries.get(name);
   if (!e) return false;
   let stream = new Blob([e.bytes]).stream();
@@ -70,14 +71,16 @@ async function eachRow(entries, name, fn) {
     const text = done ? rest : rest + value;
     const lines = text.split('\n');
     rest = done ? '' : lines.pop();
-    for (let line of lines) {
-      if (line.endsWith('\r')) line = line.slice(0, -1);
-      if (!line) continue;
+    for (const raw of lines) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (!line.trim()) continue;
       if (!cols) {
-        cols = Object.fromEntries(fields(line.replace(/^﻿/, '')).map((h, i) => [h, i]));
+        const head = fields(line.replace(/^\uFEFF/, ''));
+        cols = Object.fromEntries(head.map((h, i) => [h, i]));
+        onHeader?.(head);
         continue;
       }
-      fn(fields(line), cols);
+      fn(fields(line), cols, raw);
     }
     if (done) return true;
   }
@@ -87,6 +90,12 @@ async function rowsOf(entries, name) {
   const out = [];
   await eachRow(entries, name, (r, c) => out.push(Object.fromEntries(Object.entries(c).map(([k, i]) => [k, r[i] ?? '']))));
   return out;
+}
+
+// the days a feed covers, from its feed_info.txt: { start, end } as YYYYMMDD, or nulls
+export async function feedDays(buffer) {
+  const info = (await rowsOf(zipEntries(buffer), 'feed_info.txt'))[0];
+  return { start: info?.feed_start_date || null, end: info?.feed_end_date || null };
 }
 
 export function seconds(hms) {

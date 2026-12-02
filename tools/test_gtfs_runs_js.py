@@ -140,6 +140,89 @@ class Page(unittest.TestCase):
             print(f"  line {line}: {len(cards)} trips, runs {sorted({c[1] for c in cards})[:3]}…, "
                   f"depots {sorted({c[0] for c in cards})}")
 
+    def cut_hashes_js(self, url):
+        return self.page.evaluate("""async (url) => {
+          const { tramCut, zipFiles } = await import('/src/tramFeed.js');
+          const buffer = await (await fetch(url)).arrayBuffer();
+          const { files, start, end } = await tramCut(buffer);
+          const out = {};
+          for (const [name, text] of files) {
+            const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            out[name] = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+          }
+          const zip = await zipFiles(files);
+          window.cutZip = zip;
+          return { out, start, end, size: zip.size };
+        }""", url)
+
+    def cut_hashes_py(self, src):
+        import hashlib
+        import zipfile
+        import tram_feed
+        dst = os.path.join(self.tmp.name, "cut-py.zip")
+        tram_feed.cut(src, dst)
+        with zipfile.ZipFile(dst) as z:
+            return {n: hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist()}
+
+    def test_the_pages_cut_is_the_tools_and_its_zip_reads_back(self):
+        path = os.path.join(self.tmp.name, "cut.zip")
+        T.make_feed(path)
+        js = self.cut_hashes_js("/_feed/cut.zip")
+        self.assertEqual(js["out"], self.cut_hashes_py(path))
+        self.assertEqual((js["start"], js["end"]), ("20260105", "20260111"))
+        # the page's zip of the cut: Python reads it, and its runs are the whole feed's
+        b64 = self.page.evaluate("""async () => { const b = new Uint8Array(await window.cutZip.arrayBuffer());
+          let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); }""")
+        import base64
+        back = os.path.join(self.tmp.name, "back.zip")
+        with open(back, "wb") as f:
+            f.write(base64.b64decode(b64))
+        for date in (T.MONDAY, T.SATURDAY):
+            self.assertEqual(python_runs(back, date, T.XY, T.FACTS)[1], python_runs(path, date, T.XY, T.FACTS)[1])
+
+    @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
+    def test_the_pages_cut_of_the_pinned_feed(self):
+        js = self.cut_hashes_js("/raw/PID_GTFS.zip")
+        self.assertEqual(js["out"], self.cut_hashes_py(PINNED))
+        print(f"  the page's cut of the pinned feed: {js['size'] / 1e6:.1f} MB")
+        got = self.page.evaluate("""async (facts) => {
+          const { readFeed, vehicleRuns } = await import('/src/gtfsRuns.js');
+          const feed = await readFeed(await window.cutZip.arrayBuffer(), '2026-10-21');
+          return vehicleRuns(feed, facts).map((r) => r.trips);
+        }""", V.read_facts())
+        trips, stops, _ = V.load(PINNED, dt.date(2026, 10, 21))
+        res, *_ = V.runs(trips, stops, V.places(stops), V.read_facts())
+        self.assertEqual(got, [[t.id for t in r["trips"]] for r in res])
+
+    def test_the_browser_keeps_timetables_and_picks_the_newest_for_a_day(self):
+        path = os.path.join(self.tmp.name, "keep.zip")
+        T.make_feed(path)
+        got = self.page.evaluate("""async () => {
+          const T = await import('/src/timetables.js');
+          for (const t of await T.listTimetables()) await T.removeTimetable(t.name);
+          const buffer = await (await fetch('/_feed/keep.zip')).arrayBuffer();
+          const a = await T.keepTimetable(buffer.slice(0));
+          const again = await T.keepTimetable(buffer.slice(0));
+          const list = await T.listTimetables();
+          const back = await T.readTimetable(a.name);
+          const older = { name: 'x', start: '20260101', end: '20260106' };
+          const pick = (d) => T.timetableFor([...list, older], d)?.name;
+          const days = [...T.daysOf([...list, older]).entries()].map(([d, t]) => `${d}:${t.name === 'x' ? 'old' : 'new'}`);
+          await T.removeTimetable(a.name);
+          return { same: a.name === again.name, n: list.length, name: a.name, back: back.byteLength > 0,
+            on: [pick('2026-01-04'), pick('2026-01-06'), pick('2026-01-11'), pick('2026-01-12')], days,
+            left: (await T.listTimetables()).length, can: T.canKeep() };
+        }""")
+        self.assertTrue(got["can"])
+        self.assertTrue(got["same"])
+        self.assertEqual(got["n"], 1)
+        self.assertRegex(got["name"], r"^20260105-20260111-[0-9a-f]{8}\.zip$")
+        self.assertTrue(got["back"])
+        self.assertEqual(got["on"], ["x", got["name"], got["name"], None])  # (on the 6th both cover it: the newer)
+        self.assertEqual(got["days"], ["2026-01-01:old", "2026-01-02:old", "2026-01-03:old", "2026-01-04:old"]
+                         + [f"2026-01-{d:02d}:new" for d in range(5, 12)])
+        self.assertEqual(got["left"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

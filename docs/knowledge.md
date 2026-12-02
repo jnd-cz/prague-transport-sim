@@ -159,6 +159,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the pull-out's, else the pull-in's (275 of 482 runs have both rows, 202 more a gate; 7 pull in elsewhere than
   they left). Runs ending at an open terminus (Sídliště Řepy, Lehovec, Spořilov; evening and night runs among them)
   drive in unpublished; there the depot nearest by track is the pull-out's on 111 of 133, in a straight line on 88.
+- **The trams' part of PID's feed is an eighth of it** (#985): every tram route, every day type, shapes kept, 52 MB →
+  6.6 MB (`data/tram.gtfs.zip`, tools/tram_feed.py; today's feed of 2026-12-02: 5.0 MB). The page reads its runs in
+  0.7-0.9 s, the whole feed's in 2.3-2.7 s (a worker, headless Chromium on the 4-core Linux machine). A zip the player
+  loads is kept as such a cut in the browser (src/timetables.js); a day is read from the newest that covers it.
 - **Weekends come in pieces** (#985): every-day trips are stored once, inside the weekday run they belong to, so on a
   weekend they are left as pull-out and evening pieces beside the weekend's own runs (Saturday 2026-12-05: 641
   pieces, 215 stitched by terminus and time to 426 runs, 63 left starting at no depot against a weekday's 5). A
