@@ -72,23 +72,37 @@ def gpkg_schema(path):
                 'crs': crs, 'layers': layers}
 
 
+OBJECT_TYPE = '{objtyp}'  # (the namespace of a JVF object type's layer element)
+
+
 def xml_schema(path):
+    """The JVF header and, per object type, its element structure: every path (tags with their namespaces) from the
+    layer element down, as found in its records. JVF 1.5.0.2 renamed the record and wrapped its attribute groups and
+    geometry while keeping every attribute name, which the header alone does not show (#980)."""
     root_tag, root_attributes = None, None
     values = {}
     wanted = {'VerzeJVFDTM', 'DatumZapisu', 'DatumPlatnosti', 'TypDatoveSady'}
+    stack, structure = [], {}
     for event, node in ET.iterparse(path, events=('start', 'end')):
         if root_tag is None:
             root_tag, root_attributes = node.tag, dict(node.attrib)
-        if event == 'end':
-            name = node.tag.split('}')[-1]
-            if name in wanted and node.text:
-                values.setdefault(name, set()).add(node.text.strip())
-            node.clear()
+        if event == 'start':
+            stack.append(node.tag)
+            # (the innermost: the root JVFDTM and its DataJVFDTM are in the same namespace as the layers in them)
+            at = max((i for i, t in enumerate(stack) if t.startswith(OBJECT_TYPE)), default=None)
+            if at is not None and len(stack) > at + 1:
+                structure.setdefault(stack[at].split('}')[-1], {})['/'.join(stack[at + 1:])] = True
+            continue
+        stack.pop()
+        name = node.tag.split('}')[-1]
+        if name in wanted and node.text:
+            values.setdefault(name, set()).add(node.text.strip())
+        node.clear()
     versions = sorted(values.get('VerzeJVFDTM', ()))
     if not versions:
         raise ValueError(f'{path}: XML has no explicit VerzeJVFDTM header')
     return {'format': 'jvf', 'root': root_tag, 'root_attributes': root_attributes,
-            'jvf_versions': versions,
+            'jvf_versions': versions, 'structure': dict(sorted(structure.items())),
             'data_headers': {k: sorted(v) for k, v in values.items() if k != 'VerzeJVFDTM'}}
 
 
@@ -161,6 +175,8 @@ def display(report):
         if component['format'] == 'jvf':
             print('  JVF header version: ' + ', '.join(component['jvf_versions']))
             print('  Data headers: ' + json.dumps(component['data_headers'], ensure_ascii=False, sort_keys=True))
+            s = component.get('structure', {})
+            print(f"  Object types: {len(s)}, element paths: {sum(map(len, s.values()))}")
             continue
         print(f"  GPKG user_version: {component['gpkg_user_version']} (not a JVF version)")
         print('  JVF header version: not present in this GPKG input')

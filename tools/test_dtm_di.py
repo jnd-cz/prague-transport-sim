@@ -24,6 +24,59 @@ def record(coords, incomplete='true', crs='EPSG:5514'):
         </gml:LineString></r:ZaznamObjektu>'''
 
 
+def jvf_package(path, version, tracks=(('100045783641', '-743201.16 -1044494.96 0.0 -743200.81 -1044490.0 191.2'),),
+                record_tag=None):
+    """A DI package as the provider writes it (#980), cut from Praha 2's 2026-10-31 (1.4.3) and 2026-11-30 (1.5.0.2):
+    the district outline and the tram track layer with these (ID, 3D posList) records. 1.5.0.2 names a record
+    ZaznamObjektuRefV, drops cmn:ZapisObjektu, puts the attribute groups in the layer's namespace (osktra), wraps the
+    geometry in cmn:Linie3D and adds atr:IDRDTI. record_tag overrides the record's name (a format we do not read)."""
+    new = version.startswith('1.5')
+    tag = record_tag or ('ZaznamObjektuRefV' if new else 'ZaznamObjektu')
+    group = 'osktra' if new else 'atr'
+    recs = ''.join(f'''<osktra:{tag}>{'' if new else '<cmn:ZapisObjektu>r</cmn:ZapisObjektu>'}
+        <osktra:AtributyObjektu><{group}:SpolecneAtributyVsechObjektu><atr:ID>{i}</atr:ID>
+        <atr:PopisObjektu>JDCT (tram)</atr:PopisObjektu></{group}:SpolecneAtributyVsechObjektu>
+        <{group}:SpolecneAtributyObjektuDI>{'<atr:IDRDTI>RDTI-00015903</atr:IDRDTI>' if new else ''}
+        <atr:NeuplnaData>true</atr:NeuplnaData><atr:UrovenUmisteniObjektuDI>0</atr:UrovenUmisteniObjektuDI>
+        </{group}:SpolecneAtributyObjektuDI></osktra:AtributyObjektu>
+        <osktra:GeometrieObjektu>{'<cmn:Linie3D>' if new else ''}<gml:curveProperty>
+        <gml:LineString srsName="EPSG:5514" srsDimension="3"><gml:posList>{pos}</gml:posList></gml:LineString>
+        </gml:curveProperty>{'</cmn:Linie3D>' if new else ''}</osktra:GeometrieObjektu></osktra:{tag}>'''
+                   for i, pos in tracks)
+    xml = f'''<objtyp:JVFDTM xmlns:objtyp="objtyp" xmlns:osktra="osktra" xmlns:atr="atr" xmlns:cmn="cmn"
+        xmlns:dopinf="dopinf" xmlns:gml="http://www.opengis.net/gml/3.2"><cmn:VerzeJVFDTM>{version}</cmn:VerzeJVFDTM>
+        <objtyp:DataJVFDTM><dopinf:DoprovodneInformace><dopinf:UdajeOVydeji>
+        <dopinf:TypDatoveSady>7</dopinf:TypDatoveSady><dopinf:DatumPlatnosti>2026-11-30T00:00:00</dopinf:DatumPlatnosti>
+        <dopinf:ObvodDatoveSady><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>-743300 -1044600
+        -743100 -1044600 -743100 -1044400 -743300 -1044400 -743300 -1044600</gml:posList></gml:LinearRing>
+        </gml:exterior></gml:Polygon></dopinf:ObvodDatoveSady></dopinf:UdajeOVydeji></dopinf:DoprovodneInformace>
+        <objtyp:OsaKolejeTramvajoveDrahy><osktra:ObjektovyTypNazev>Osa koleje tramvajové dráhy</osktra:ObjektovyTypNazev>
+        <osktra:ZaznamyObjektu>{recs}</osktra:ZaznamyObjektu></objtyp:OsaKolejeTramvajoveDrahy>
+        </objtyp:DataJVFDTM></objtyp:JVFDTM>'''
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('DI.jvf.xml', xml)
+    return path
+
+
+class Versions(unittest.TestCase):
+    """#980: DI's first JVF 1.5.0.2 export renamed the record; both versions read alike."""
+
+    def test_both_versions_report_alike(self):
+        with tempfile.TemporaryDirectory() as folder:
+            old = dtm_di.package_report(jvf_package(Path(folder) / 'old.jvf.zip', '1.4.3'))
+            new = dtm_di.package_report(jvf_package(Path(folder) / 'new.jvf.zip', '1.5.0.2'))
+        self.assertEqual((old['jvf'], new['jvf']), ('1.4.3', '1.5.0.2'))
+        self.assertEqual(old['layers'], new['layers'])
+        self.assertEqual(new['layers']['OsaKolejeTramvajoveDrahy']['features'], 1)
+        self.assertEqual(new['layers']['OsaKolejeTramvajoveDrahy']['z'], {'mixed': 1})
+
+    def test_an_unknown_record_element_raises(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = jvf_package(Path(folder) / 'other.jvf.zip', '1.6', record_tag='ZaznamObjektuJinak')
+            with self.assertRaisesRegex(ValueError, 'ZaznamObjektuJinak'):
+                dtm_di.package_report(path)
+
+
 class Report(unittest.TestCase):
     def package(self, folder, tracks, axes=''):
         path = Path(folder) / 'DI.jvf.zip'

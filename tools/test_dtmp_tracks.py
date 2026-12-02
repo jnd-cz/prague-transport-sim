@@ -78,6 +78,35 @@ class HeightMatch(unittest.TestCase):
         self.assertEqual(result['eligible_percent_of_missing'], 0)
 
 
+class JvfVersions(unittest.TestCase):
+    """#980: DI's tram axes read alike from JVF 1.4.3 and 1.5.0.2; a tram layer read as empty raises, not passes."""
+
+    def parse(self, folder, version, **kw):
+        from test_dtm_di import jvf_package
+        name = f'VS_CZ010_MOMC_500089_{version}_DI.jvf.zip'
+        jvf_package(Path(folder) / name, version, **kw)
+        entry = {'file': name, 'code': '500089', 'sha256': 'x', 'state': '2026-11-30T00:00'}
+        with mock.patch.object(dtmp_tracks, 'DI', Path(folder)):
+            return dtmp_tracks._di_parse({'packages': [entry]})
+
+    def test_both_versions_give_the_same_axes(self):
+        tracks = (('1', '-743201.16 -1044494.96 0.0 -743200.81 -1044490.0 191.2'), ('2', '-743250 -1044500 190.5 -743240 -1044480 190.7'))
+        with tempfile.TemporaryDirectory() as folder:
+            (_, old), (districts, new) = self.parse(folder, '1.4.3', tracks=tracks), self.parse(folder, '1.5.0.2', tracks=tracks)
+        self.assertEqual(len(districts), 1)
+        self.assertEqual([(p['id'], p['coords']) for p in new], [(p['id'], p['coords']) for p in old])
+        self.assertEqual(new[1]['coords'][0][2], 190.5)
+        self.assertEqual({k: v for k, v in new[0]['attrs'].items() if k != 'IDRDTI'}, old[0]['attrs'])
+        self.assertEqual(new[0]['attrs']['IDRDTI'], 'RDTI-00015903')
+
+    def test_a_tram_layer_we_cannot_read_raises(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, 'ZaznamObjektuJinak'):
+                self.parse(folder, '1.6', record_tag='ZaznamObjektuJinak')
+            with self.assertRaisesRegex(ValueError, 'no record we read'):
+                self.parse(folder, '1.5.0.2', tracks=())
+
+
 @unittest.skipUnless((dtmp_tracks.DI / 'provenance.json').exists() and (dtmp_tracks.RAW / 'provenance.json').exists(),
                      'needs raw/dtm-di and raw/dtmp-tracks: python -I tools/snapshot.py fetch')
 class Parsed(unittest.TestCase):
