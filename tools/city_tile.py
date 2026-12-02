@@ -96,7 +96,7 @@ def runs(v):
 
 def track(city, e, surface=None):
     """Edge e as a drawn track: {edge, p, zs (m every `step` from its first node, None where nothing fills it), lift,
-    styles, bed, spans, tunnels, crossLevel, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there,
+    styles, bed, spans, tunnels, crossLevel, cant, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there,
     or None."""
     g, h, st = city.graph, city.file("city.heights.json"), city.file("city.styles.json")
     p = [[float(x), float(y)] for x, y in track_graph.edge_points(g, e)]
@@ -124,10 +124,11 @@ def track(city, e, surface=None):
     for key, name, field in (("spans", "city.decks.json", "spans"), ("tunnels", "city.structures.json", "tunnels")):
         if city.has(name):
             out[key] = runs(city.file(name)[field][e])
-    if city.has("city.crosslevel.json"):
-        cl = city.file("city.crosslevel.json")
-        if cl["crossLevel"][e]:   # (tools/edge_cross_level.py: + = the left rail lower; bed_surface.Beds._tilt)
-            out["crossLevel"] = {"step": cl["step"], "unit": cl["unit"], "v": cl["crossLevel"][e]}
+    # (the rails' lean, + = the left rail lower as the edge is drawn: tools/edge_cross_level.py on paved track,
+    # tools/edge_cant.py on dedicated track; bed_surface.Beds._tilt adds the two as a line's route does)
+    for key, name in (("crossLevel", "city.crosslevel.json"), ("cant", "city.cant.json")):
+        if city.has(name) and city.file(name)[key][e]:
+            out[key] = {"step": city.file(name)["step"], "unit": city.file(name)["unit"], "v": city.file(name)[key][e]}
     return out
 
 

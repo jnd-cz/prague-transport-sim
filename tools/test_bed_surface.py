@@ -88,6 +88,13 @@ class Rows(unittest.TestCase):
         self.assertAlmostEqual(za[1], zb[2])   # (its right rail is the other's left)
         self.assertAlmostEqual(za[2], zb[1])
 
+    def test_a_tracks_own_cant_adds_to_its_cross_level(self):
+        t = track([[0, 0], [0, 100]], 200.0)
+        t["crossLevel"] = {"step": 2.0, "unit": 1e-5, "v": [2000] * 60}
+        t["cant"] = {"step": 2, "unit": 1e-5, "v": [4000] * 60}
+        b = bs.Beds({"heights": {"step": 2.0}, "tracks": [t]})
+        self.assertAlmostEqual(b.tilt[0][20], -0.72 * np.tan(np.arctan2(0.06, 1.5)))
+
     def test_a_lines_track_far_from_its_route_takes_its_own_cross_level_too(self):
         far = track([[30, 0], [30, 100]], 200.0)
         far["crossLevel"] = {"step": 2.0, "unit": 1e-5, "v": [6000] * 60}

@@ -14,8 +14,8 @@ Each drawn track (lineN.json `tracks`), along its points densified to SMOOTH m:
 - **tilt**: half the rails' height difference, from the route's lean (`cant` and `crossLevel.path`, src/route.js
   rollAt) within 5 m of the route, signed by the track's direction against the route's; farther from the route, or
   with no route at all (a tile's slice of the city, tools/city_tile.py: #715 step 4, stage C), the track's own
-  `crossLevel` along its `p` (tools/edge_cross_level.py: + = the left rail lower as the track is drawn). A line's
-  tracks carry none, and the page reads none yet (stage D): for a line nothing changes;
+  `crossLevel` and `cant` along its `p` (tools/edge_cross_level.py, tools/edge_cant.py: + = the left rail lower as
+  the track is drawn). A line's tracks carry none, and the page reads none yet (stage D): for a line nothing changes;
 - **the bed's rows**: [x, y, nx, ny, offsets, heights] across each point: its right edge, right rail, left rail, left
   edge; the rails at zBed -+ tilt, zBed = top of rail - lift - BED_BELOW, the edges on the rails' plane out to the bed's
   width (`bed`, tools/track_beds.py), where the bed meets a paired track the mean of the two near rails; then each edge
@@ -215,12 +215,12 @@ class Beds:
         """Per drawn point of a track, half its rails' height difference (+ = the left rail higher): the route's lean
         within 5 m of the route, else the track's own cross level at `along` m of its `p`."""
         out = np.zeros(len(sm))
-        own = series(t["crossLevel"]) if t and t.get("crossLevel") else None
+        own = [series(t[k]) for k in ("crossLevel", "cant") if t and t.get(k)] or None
         for i, (x, y) in enumerate(sm):
             n = self.R.nearest(x, y) if self.R else None
             if not n or n[0] > 5:
                 if own is not None:
-                    c = float(own(along[i]))
+                    c = sum(float(f(along[i])) for f in own)
                     out[i] = -0.72 * math.tan(math.atan2(max(-0.1, min(0.1, c)), 1.5))
                 continue
             roll = self.R.roll(n[1])
