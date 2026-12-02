@@ -243,7 +243,10 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
 | `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
 | `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |
+| `zps_source --city` (once) | `city.zps.json` | the survey's lines round every track of the graph as a line's `zps.json` has them (walls, the stairs' outlines and step edges, boundaries, terrain edges): 619,300 lines of 15 kinds from the 17 districts held, 50.5 MB, 3 min. Every source line of the five lines is in it but 11 boundary lines of line 17's; all 6,262 of their wall lines (#715 step 4, stage C) |
 | `edge_styles` (once) | `city.styles.json` | the track styles and the rails' height over the bed on every edge of the graph (below, The track facts on every edge): after the city's survey, before `ipr_pits` as a line's `track_styles` is (6 min) |
+| `edge_beds` (once) | `city.beds.json` | the bed of every edge: how far its style reaches to each side every 2 m, by `track_beds.py`'s rule with the city's survey and every other edge as the track beside (#715 step 4, stage C). 2.5 min; `--check` reads each built line's `tracks[].bed` against it: the sides within 5 cm at 82.5 to 93.1 % of a line's samples, within 20 cm at 90.2 to 98.0 % (main 8a3d9e6) |
+| `edge_cant` (once) | `city.cant.json` | the cant on every edge: `cant.py`'s rule on each edge's path, with the graph's posted speeds, the line's own dedicated-track test against the city's roads (`osm_speeds.dedicated`), the city's platforms, and level within 150 m along every timetable route from its ends (a line is level at its own route's two ends; `city.routes.json`), one value where edges meet (#715 step 4, stage C). 40 s: 984 edges, 50.9 km canted by 2 mm and more; `--check` reads each built line's `cant` against it: within 2 mm on 94.0 to 97.4 % of a line's samples (main 8a3d9e6), the rest where a road lies within a hair of the 5 m samples' test (line 9 at s 2264: 5.9 m against 6.0), the city's platforms against a line's stops, and another route's end |
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
@@ -357,6 +360,30 @@ graph 0ffcad51, 2,404 edges:
   the rule's limits met by a hair (a fall of 0.98 % against 1.02 % at LEVEL 1 %, a plane's residual of 20 mm
   against 22: line 23 at s 4786-4850); an edge's path through a junction another way than the line's route (line 23
   at s 1472-1486). `--written` joins the written values again (25 s).
+
+**The city's street surface and beds** (#715 step 4, stage C; not steps of `rebuild.py` yet: nothing reads
+`data/city.streets.*` until a tile's ground does). Two rules read a line's route; the city gives them its tracks:
+- `tools/edge_strings.py`: the street surface starts from the centre between a line's route and the track opposite.
+  For the city the graph's edges are put end to end into strings (620; each edge in one), the track beside each
+  sample is another edge 2-6 m off and parallel, and each pair's centre is kept once, at the mean of its two tracks'
+  surfaces: 163 km of pairs, 21 km of track alone, 30 s for the city, worked out for the strings near a square only.
+  `--check` against each line's own centre: 99.8-100 % of a line's pairs lie on a string's, the heights within 3 cm
+  on 96.7-100 % (the rest where one track's grass starts before the other's: a line takes its route's lift for
+  both), the tilt within 0.5 % on 99.5-99.8 %. Line 9 reads 15.6 km of its track alone, the city has the pair there.
+- `python -P -E tools/street_profile.py --city` builds the surface in a line's 300 m squares from the city's files: for
+  each square the survey's areas within 100 m of it (`city_inputs`; a context of the whole survey took 214 s and
+  20 GB, a square's is the same cell for cell), the strings, every line's confirmed corridors; no Geoportál walls or
+  roofs yet. `--city --check [--every 8]` builds every 8th of each line's squares and compares cell by cell with the
+  line's stored surface (82 squares, main 8a3d9e6): the road within 1 cm on 90.5, 94.7, 90.4, 89.1 and 96.8 % of the
+  cells both have (lines 9, 17, 22, 23, 37), within 5 cm on 96.2-99.0 %; the sidewalks within 1 cm on 93.6-97.4 %,
+  within 5 cm on 97.6-99.4 %. The city has 13 to 121 % more road cells than a line (its survey reaches round every
+  track). On two differing squares of line 37, taken apart: with the line's tracks and the city's survey the two
+  agree within 1 cm on 98.8-100 %; with the city's tracks they differ, where the line has no track string and the
+  city has (Palmovka: 10 against 1).
+- `tools/bed_surface.py`: a track far from the route, or any track where there is no route (a tile's slice,
+  `tools/city_tile.py`), leans by its own `crossLevel` and `cant` (`data/city.crosslevel.json`,
+  `data/city.cant.json`). `city_tile.py TILE --beds` compares the beds' surface from a slice with a line's at the
+  line's bed rows.
 
 ### The city terrain
 

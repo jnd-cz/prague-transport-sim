@@ -83,6 +83,9 @@ WATER_SEE, WATER_RES, WATER_CUT_W = 1.0, 1.0, 3  # m, m, cells: the lines of sig
 
 
 def load(ln):
+    import place_files
+    if str(ln) in place_files.HELD:   # (a tile's slice of the city in a line's shape, tools/city_tile.py)
+        return place_files.HELD[str(ln)]
     L = json.load(open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8"))
     p = os.path.join(ROOT, "data", f"line{ln}.dtm.json")
     D = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"areas": []}

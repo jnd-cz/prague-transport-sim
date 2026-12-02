@@ -295,7 +295,8 @@ def width(g):
 def survey_edges(ln, box=None, root=ROOT):
     """The survey's lines of line ln at level 0 a stairs outline can lie on ([(kind, (n, 3))], kind 'other' or 'stairs',
     STAIRS_EDGES), those reaching a box (x0, y0, x1, y1) where one is given."""
-    path = os.path.join(root, "data", f"line{ln}.zps.json")
+    import place_files
+    path = place_files.data(root, ln, "zps.json")
     if not os.path.exists(path):
         return []
     key = (path, os.path.getmtime(path))
