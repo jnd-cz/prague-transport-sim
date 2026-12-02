@@ -566,7 +566,9 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
           f"({sum('osmKerb' in e for e in kerb_report['review'])} with an OSM lowered or flush kerb);",
           "not kerbs:", {k: len(v) for k, v in kerb_report["notKerb"].items()},
           "lowered stretches:", kerb_report["lowered"]["bySource"],
-          f"({kerb_report['lowered']['carriagewayEdgesNotFound']} carriageway edges not found)")
+          f"({kerb_report['lowered']['carriagewayEdgesNotFound']} carriageway edges not found);",
+          "on decks (#979):", kerb_report["decks"]["areas"],
+          f"{kerb_report['decks']['parapetPointsLaid']} parapet points laid to their kerb")
 
     # the holes shelters leave in the platforms are filled, their footprints kept for the street furniture
     # (tools/zps_shelters.py, #523); after the kerbs, which read a platform's step from the terrain 1 m inside its edge: filled

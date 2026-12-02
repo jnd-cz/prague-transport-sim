@@ -613,6 +613,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   - Level-1 walkway areas sometimes carry the parapet's top as their surface: Krejcárek's tram areas 0.9-1.3 m over
     the rails, the strip at Modřanská škola (line 17) 0.61 m, Čechův most's sidewalks 0.66-0.73 m (really a kerb
     over the road). `flushDtm` lays them; a flat deck takes its parapets from them.
+  - A level-1 street's kerb line is its foot, as on the ground (#979): on Čechův most (line 17 s 12988-13175 since the
+    route of #950) it lies at the rails' and the road's height on all 11 sections every 15 m (-21 to +6 cm), and the
+    sidewalk's back edge, its only other height, is the parapet's plinth over the south third (+0.28 to +0.68 m over
+    the kerb line), +0.00 to +0.24 m elsewhere. Until #979 `tools/kerbs.py` passed over every area off level 0, so no
+    deck sidewalk had a step: it rose from the road's level to the parapet's. `kerbs.decks` gives them the kerb and lays
+    a point 0.3-1.3 m over its kerb to it (higher is a stair or another structure, kept): on the built data of
+    2026-12-02, 133 raised areas on decks (lines 9 / 17 / 22 / 23 / 37: 22 / 46 / 10 / 11 / 43) and 134 points laid,
+    123 of them on line 17; Čechův's sidewalks then stand +0.03 m over the rails at the kerb (-0.07 before) and +0.22 at
+    most at the back (+0.79).
   - A span from OSM's bridge or the survey's level-1 bed includes the walled ramps up to the bridge: IPR's bare
     earth lies 0.0-0.4 m under the rails there and 2.3-14 m under the spans' bridges (`line_structures.py`
     `ramps`). The ramps stay spans: off a span, the street flush pulls the street beside a walled ramp up to the
