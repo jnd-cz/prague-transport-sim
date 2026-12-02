@@ -1,8 +1,1169 @@
 {
  "schema": 1,
- "snapshot": "2026-11-30",
+ "snapshot": "2026-12-01t",
  "issue": 276,
  "title": "Track radius: where no curve of 500 m fits the data",
- "lines": [],
- "findings": []
+ "lines": [
+  "17",
+  "22",
+  "37"
+ ],
+ "findings": [
+  {
+   "kind": "trackheight",
+   "id": "radius-50.0938-14.4166",
+   "x": -238.77999999996973,
+   "y": 760.1549999999697,
+   "mag": 0.0,
+   "status": "review",
+   "place": [
+    50.09385,
+    14.41657
+   ],
+   "lines_near": [
+    "17"
+   ],
+   "info": "junction: no curve of 500 m joins the rails here (the tracks' meeting points, metres apart, need a tighter one). As built they join, at 461 m.",
+   "decision": {
+    "span_ids": [
+     "radius-50.0938-14.4166:track1"
+    ],
+    "structure": {
+     "kind": "junction"
+    },
+    "status": "review"
+   },
+   "spans": [
+    {
+     "id": "radius-50.0938-14.4166:track1",
+     "line": 17,
+     "direction": "path",
+     "structure": {
+      "kind": "junction"
+     },
+     "status": "review",
+     "start_s": -37.5,
+     "length_m": 120.0,
+     "profile": [
+      {
+       "s": 0.0,
+       "xy": [
+        -221.25,
+        772.95
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 2.5,
+       "xy": [
+        -223.69,
+        772.39
+       ],
+       "archive": [
+        {
+         "z": 196.584
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 196.55
+      },
+      {
+       "s": 6.0,
+       "xy": [
+        -227.02,
+        771.34
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 12.5,
+       "xy": [
+        -232.65,
+        768.14
+       ],
+       "archive": [
+        {
+         "z": 196.721
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 196.699
+      },
+      {
+       "s": 15.0,
+       "xy": [
+        -234.5,
+        766.47
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 17.5,
+       "xy": [
+        -236.16,
+        764.59
+       ],
+       "archive": [
+        {
+         "z": 196.766
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 196.764
+      },
+      {
+       "s": 22.5,
+       "xy": [
+        -238.71,
+        760.31
+       ],
+       "archive": [
+        {
+         "z": 196.811
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 196.813
+      },
+      {
+       "s": 27.5,
+       "xy": [
+        -240.19,
+        755.54
+       ],
+       "archive": [
+        {
+         "z": 196.777
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 194.958
+      },
+      {
+       "s": 29.8,
+       "xy": [
+        -240.47,
+        753.28
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 32.5,
+       "xy": [
+        -240.48,
+        750.56
+       ],
+       "archive": [
+        {
+         "z": 196.682
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 191.436
+      },
+      {
+       "s": 37.5,
+       "xy": [
+        -239.79,
+        745.62
+       ],
+       "archive": [
+        {
+         "z": 196.59
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 187.671
+      },
+      {
+       "s": 42.5,
+       "xy": [
+        -238.64,
+        740.75
+       ],
+       "archive": [
+        {
+         "z": 196.487
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      },
+      {
+       "s": 45.4,
+       "xy": [
+        -237.89,
+        737.95
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 47.5,
+       "xy": [
+        -237.35,
+        735.92
+       ],
+       "archive": [
+        {
+         "z": 196.402
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      },
+      {
+       "s": 52.5,
+       "xy": [
+        -236.05,
+        731.09
+       ],
+       "archive": [
+        {
+         "z": 196.315
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      },
+      {
+       "s": 55.4,
+       "xy": [
+        -235.3,
+        728.29
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 57.5,
+       "xy": [
+        -234.76,
+        726.26
+       ],
+       "archive": [
+        {
+         "z": 196.222
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      },
+      {
+       "s": 62.5,
+       "xy": [
+        -233.61,
+        721.57
+       ],
+       "archive": [
+        {
+         "z": 196.131
+        }
+       ],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      },
+      {
+       "s": 65.4,
+       "xy": [
+        -232.85,
+        718.78
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 67.4,
+       "xy": [
+        -232.32,
+        716.85
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 184.6
+      }
+     ]
+    }
+   ],
+   "options": [
+    "hold the radius",
+    "follow the data",
+    "unsure"
+   ],
+   "answer_explanations": {
+    "hold the radius": "The rails must meet, so the radius still gives way at the junction (461 m); add 'Discard the outliers' in the note to drop the points it misses first and fit the rest at the floor.",
+    "follow the data": "Keeps the rails joined at 461 m, as built."
+   },
+   "answer_previews": {
+    "hold the radius": {
+     "radius-50.0938-14.4166:track1": [
+      [
+       0.0,
+       196.522
+      ],
+      [
+       2.5,
+       196.576
+      ],
+      [
+       6.0,
+       196.645
+      ],
+      [
+       12.5,
+       196.742
+      ],
+      [
+       15.0,
+       196.766
+      ],
+      [
+       17.5,
+       196.782
+      ],
+      [
+       22.5,
+       196.792
+      ],
+      [
+       27.5,
+       196.748
+      ],
+      [
+       29.8,
+       196.719
+      ],
+      [
+       32.5,
+       196.68
+      ],
+      [
+       37.5,
+       196.592
+      ],
+      [
+       42.5,
+       196.503
+      ],
+      [
+       45.4,
+       196.458
+      ],
+      [
+       47.5,
+       196.418
+      ],
+      [
+       52.5,
+       196.324
+      ],
+      [
+       55.4,
+       196.273
+      ],
+      [
+       57.5,
+       196.232
+      ],
+      [
+       62.5,
+       196.133
+      ],
+      [
+       65.4,
+       196.075
+      ],
+      [
+       67.4,
+       196.033
+      ]
+     ]
+    },
+    "follow the data": {
+     "radius-50.0938-14.4166:track1": [
+      [
+       0.0,
+       196.522
+      ],
+      [
+       2.5,
+       196.576
+      ],
+      [
+       6.0,
+       196.645
+      ],
+      [
+       12.5,
+       196.742
+      ],
+      [
+       15.0,
+       196.766
+      ],
+      [
+       17.5,
+       196.782
+      ],
+      [
+       22.5,
+       196.792
+      ],
+      [
+       27.5,
+       196.748
+      ],
+      [
+       29.8,
+       196.719
+      ],
+      [
+       32.5,
+       196.68
+      ],
+      [
+       37.5,
+       196.592
+      ],
+      [
+       42.5,
+       196.503
+      ],
+      [
+       45.4,
+       196.458
+      ],
+      [
+       47.5,
+       196.418
+      ],
+      [
+       52.5,
+       196.324
+      ],
+      [
+       55.4,
+       196.273
+      ],
+      [
+       57.5,
+       196.232
+      ],
+      [
+       62.5,
+       196.133
+      ],
+      [
+       65.4,
+       196.075
+      ],
+      [
+       67.4,
+       196.033
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "kind": "trackheight",
+   "id": "radius-50.0916-14.4751",
+   "x": 3873.7399999999907,
+   "y": -61.26000000000931,
+   "mag": 0.0,
+   "status": "review",
+   "place": [
+    50.09156,
+    14.47507
+   ],
+   "lines_near": [
+    "37"
+   ],
+   "info": "junction: no curve of 500 m joins the rails here (the tracks' meeting points, metres apart, need a tighter one). As built they join, at 469 m.",
+   "decision": {
+    "span_ids": [
+     "radius-50.0916-14.4751:track1"
+    ],
+    "structure": {
+     "kind": "junction"
+    },
+    "status": "review"
+   },
+   "spans": [
+    {
+     "id": "radius-50.0916-14.4751:track1",
+     "line": 37,
+     "direction": "path",
+     "structure": {
+      "kind": "junction"
+     },
+     "status": "review",
+     "start_s": -37.5,
+     "length_m": 120.0,
+     "profile": [
+      {
+       "s": 0.0,
+       "xy": [
+        3893.75,
+        -53.67
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 2.5,
+       "xy": [
+        3891.25,
+        -53.78
+       ],
+       "archive": [],
+       "di_z": 259.632,
+       "surfaces": [],
+       "ipr_terrain_z": 259.649
+      },
+      {
+       "s": 6.0,
+       "xy": [
+        3887.77,
+        -54.15
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 12.5,
+       "xy": [
+        3881.49,
+        -55.73
+       ],
+       "archive": [],
+       "di_z": 259.422,
+       "surfaces": [],
+       "ipr_terrain_z": 259.446
+      },
+      {
+       "s": 16.6,
+       "xy": [
+        3877.9,
+        -57.64
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 22.5,
+       "xy": [
+        3873.48,
+        -61.56
+       ],
+       "archive": [],
+       "di_z": 259.277,
+       "surfaces": [],
+       "ipr_terrain_z": 259.278
+      },
+      {
+       "s": 27.5,
+       "xy": [
+        3870.74,
+        -65.73
+       ],
+       "archive": [],
+       "di_z": 259.3,
+       "surfaces": [],
+       "ipr_terrain_z": 259.265
+      },
+      {
+       "s": 29.5,
+       "xy": [
+        3869.94,
+        -67.52
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 32.5,
+       "xy": [
+        3869.05,
+        -70.42
+       ],
+       "archive": [],
+       "di_z": 259.329,
+       "surfaces": [],
+       "ipr_terrain_z": 259.275
+      },
+      {
+       "s": 37.5,
+       "xy": [
+        3868.53,
+        -75.38
+       ],
+       "archive": [],
+       "di_z": 259.333,
+       "surfaces": [],
+       "ipr_terrain_z": 259.294
+      },
+      {
+       "s": 39.4,
+       "xy": [
+        3868.63,
+        -77.27
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 42.5,
+       "xy": [
+        3868.93,
+        -80.36
+       ],
+       "archive": [],
+       "di_z": 259.358,
+       "surfaces": [],
+       "ipr_terrain_z": 259.359
+      },
+      {
+       "s": 45.4,
+       "xy": [
+        3869.21,
+        -83.24
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": 259.374
+      }
+     ]
+    }
+   ],
+   "options": [
+    "hold the radius",
+    "follow the data",
+    "unsure"
+   ],
+   "answer_explanations": {
+    "hold the radius": "The rails must meet, so the radius still gives way at the junction (469 m); add 'Discard the outliers' in the note to drop the points it misses first and fit the rest at the floor.",
+    "follow the data": "Keeps the rails joined at 469 m, as built."
+   },
+   "answer_previews": {
+    "hold the radius": {
+     "radius-50.0916-14.4751:track1": [
+      [
+       0.0,
+       259.7
+      ],
+      [
+       2.5,
+       259.648
+      ],
+      [
+       6.0,
+       259.58
+      ],
+      [
+       12.5,
+       259.436
+      ],
+      [
+       16.6,
+       259.368
+      ],
+      [
+       22.5,
+       259.269
+      ],
+      [
+       27.5,
+       259.244
+      ],
+      [
+       29.5,
+       259.243
+      ],
+      [
+       32.5,
+       259.248
+      ],
+      [
+       37.5,
+       259.281
+      ],
+      [
+       39.4,
+       259.3
+      ],
+      [
+       42.5,
+       259.339
+      ],
+      [
+       45.4,
+       259.376
+      ]
+     ]
+    },
+    "follow the data": {
+     "radius-50.0916-14.4751:track1": [
+      [
+       0.0,
+       259.7
+      ],
+      [
+       2.5,
+       259.648
+      ],
+      [
+       6.0,
+       259.58
+      ],
+      [
+       12.5,
+       259.436
+      ],
+      [
+       16.6,
+       259.368
+      ],
+      [
+       22.5,
+       259.269
+      ],
+      [
+       27.5,
+       259.244
+      ],
+      [
+       29.5,
+       259.243
+      ],
+      [
+       32.5,
+       259.248
+      ],
+      [
+       37.5,
+       259.281
+      ],
+      [
+       39.4,
+       259.3
+      ],
+      [
+       42.5,
+       259.339
+      ],
+      [
+       45.4,
+       259.376
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "kind": "trackheight",
+   "id": "radius-50.0707-14.4776",
+   "x": 3738.1900000000023,
+   "y": -2379.0250000000233,
+   "mag": 0.0,
+   "status": "review",
+   "place": [
+    50.07075,
+    14.47759
+   ],
+   "lines_near": [
+    "22"
+   ],
+   "info": "junction: no curve of 500 m joins the rails here (the tracks' meeting points, metres apart, need a tighter one). As built they join, at 427 m.",
+   "decision": {
+    "span_ids": [
+     "radius-50.0707-14.4776:track1"
+    ],
+    "structure": {
+     "kind": "junction"
+    },
+    "status": "review"
+   },
+   "spans": [
+    {
+     "id": "radius-50.0707-14.4776:track1",
+     "line": 22,
+     "direction": "path",
+     "structure": {
+      "kind": "junction"
+     },
+     "status": "review",
+     "start_s": -37.5,
+     "length_m": 125.0,
+     "profile": [
+      {
+       "s": 0.0,
+       "xy": [
+        3731.22,
+        -2403.64
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 0.8,
+       "xy": [
+        3731.09,
+        -2402.87
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 2.5,
+       "xy": [
+        3730.83,
+        -2401.17
+       ],
+       "archive": [],
+       "di_z": 216.64,
+       "surfaces": [],
+       "ipr_terrain_z": 216.614
+      },
+      {
+       "s": 5.7,
+       "xy": [
+        3730.52,
+        -2397.94
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 7.5,
+       "xy": [
+        3730.52,
+        -2396.19
+       ],
+       "archive": [],
+       "di_z": 216.719,
+       "surfaces": [],
+       "ipr_terrain_z": 216.706
+      },
+      {
+       "s": 12.5,
+       "xy": [
+        3731.18,
+        -2391.24
+       ],
+       "archive": [],
+       "di_z": 216.842,
+       "surfaces": [],
+       "ipr_terrain_z": 216.833
+      },
+      {
+       "s": 15.3,
+       "xy": [
+        3731.97,
+        -2388.6
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 17.5,
+       "xy": [
+        3732.82,
+        -2386.52
+       ],
+       "archive": [],
+       "di_z": 216.986,
+       "surfaces": [],
+       "ipr_terrain_z": 216.949
+      },
+      {
+       "s": 22.5,
+       "xy": [
+        3735.36,
+        -2382.23
+       ],
+       "archive": [],
+       "di_z": 217.058,
+       "surfaces": [],
+       "ipr_terrain_z": 217.039
+      },
+      {
+       "s": 27.5,
+       "xy": [
+        3738.72,
+        -2378.53
+       ],
+       "archive": [],
+       "di_z": 217.021,
+       "surfaces": [],
+       "ipr_terrain_z": 217.172
+      },
+      {
+       "s": 32.5,
+       "xy": [
+        3742.74,
+        -2375.58
+       ],
+       "archive": [],
+       "di_z": 217.025,
+       "surfaces": [],
+       "ipr_terrain_z": 217.197
+      },
+      {
+       "s": 34.0,
+       "xy": [
+        3744.06,
+        -2374.85
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 37.5,
+       "xy": [
+        3747.27,
+        -2373.48
+       ],
+       "archive": [],
+       "di_z": 217.104,
+       "surfaces": [],
+       "ipr_terrain_z": 217.168
+      },
+      {
+       "s": 43.3,
+       "xy": [
+        3752.89,
+        -2372.25
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      },
+      {
+       "s": 47.5,
+       "xy": [
+        3757.12,
+        -2372.07
+       ],
+       "archive": [],
+       "di_z": 216.975,
+       "surfaces": [],
+       "ipr_terrain_z": 216.984
+      },
+      {
+       "s": 49.3,
+       "xy": [
+        3758.88,
+        -2372.1
+       ],
+       "archive": [],
+       "di_z": null,
+       "surfaces": [],
+       "ipr_terrain_z": null
+      }
+     ]
+    }
+   ],
+   "options": [
+    "hold the radius",
+    "follow the data",
+    "unsure"
+   ],
+   "answer_explanations": {
+    "hold the radius": "The rails must meet, so the radius still gives way at the junction (427 m); add 'Discard the outliers' in the note to drop the points it misses first and fit the rest at the floor.",
+    "follow the data": "Keeps the rails joined at 427 m, as built."
+   },
+   "answer_previews": {
+    "hold the radius": {
+     "radius-50.0707-14.4776:track1": [
+      [
+       0.0,
+       216.585
+      ],
+      [
+       0.8,
+       216.599
+      ],
+      [
+       2.5,
+       216.629
+      ],
+      [
+       5.7,
+       216.691
+      ],
+      [
+       7.5,
+       216.729
+      ],
+      [
+       12.5,
+       216.854
+      ],
+      [
+       15.3,
+       216.933
+      ],
+      [
+       17.5,
+       216.993
+      ],
+      [
+       22.5,
+       217.107
+      ],
+      [
+       27.5,
+       217.167
+      ],
+      [
+       32.5,
+       217.167
+      ],
+      [
+       34.0,
+       217.161
+      ],
+      [
+       37.5,
+       217.136
+      ],
+      [
+       43.3,
+       217.059
+      ],
+      [
+       47.5,
+       216.996
+      ],
+      [
+       49.3,
+       216.974
+      ]
+     ]
+    },
+    "follow the data": {
+     "radius-50.0707-14.4776:track1": [
+      [
+       0.0,
+       216.585
+      ],
+      [
+       0.8,
+       216.599
+      ],
+      [
+       2.5,
+       216.629
+      ],
+      [
+       5.7,
+       216.691
+      ],
+      [
+       7.5,
+       216.729
+      ],
+      [
+       12.5,
+       216.854
+      ],
+      [
+       15.3,
+       216.933
+      ],
+      [
+       17.5,
+       216.993
+      ],
+      [
+       22.5,
+       217.107
+      ],
+      [
+       27.5,
+       217.167
+      ],
+      [
+       32.5,
+       217.167
+      ],
+      [
+       34.0,
+       217.161
+      ],
+      [
+       37.5,
+       217.136
+      ],
+      [
+       43.3,
+       217.059
+      ],
+      [
+       47.5,
+       216.996
+      ],
+      [
+       49.3,
+       216.974
+      ]
+     ]
+    }
+   }
+  }
+ ]
 }
