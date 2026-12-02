@@ -8,6 +8,8 @@ import os
 import sys
 import unittest
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ti_supports as T  # noqa: E402
 
@@ -29,6 +31,9 @@ class Frame:
 
     def to_jtsk(self, x, y):
         return -x, -y
+
+    def from_jtsk(self, e, n):
+        return -e, -n
 
 
 def point(i, lon, lat, layer=T.ADS, kod=T.POLE):
@@ -68,6 +73,56 @@ class Ask(unittest.TestCase):
         self.assertEqual((n, sorted(held)), (2, ["1", "2"]))
         with self.assertRaises(SystemExit):
             T.ask_at([(9, 0.0, 0.0)], {}, ask=lambda p, u: {"error": "x"}, pause=0)
+
+
+class Gaps(unittest.TestCase):
+    """The archive has no point at a support built since June 2024: the stretches of track with none near them, the
+    service's drawing along them, and the dots in it asked as poles are."""
+
+    def test_a_stretch_with_no_support_within_reach(self):
+        import shapely
+        lines = [shapely.LineString([(0, 0), (200, 0)])]
+        sup = np.array([(0.0, 10.0), (200.0, 10.0)])
+        self.assertEqual(T.gaps(lines, sup), [(0, 25.0, 175.0, 150.0)])           # (25 m reach from either support)
+        self.assertEqual(T.gaps(lines, np.vstack([sup, [(100.0, 0.0)]])), [])     # (a pole in the middle: two 50 m runs)
+        self.assertEqual(T.gaps(lines, np.zeros((0, 2))), [(0, 0.0, 200.0, 200.0)])
+
+    def test_the_drawings_along_a_stretch_shared_by_both_tracks(self):
+        import shapely
+        lines = [shapely.LineString([(0, 0), (200, 0)]), shapely.LineString([(0, 4), (200, 4)])]
+        st = [(0, 25.0, 175.0, 150.0), (1, 25.0, 175.0, 150.0)]
+        self.assertEqual(T.windows(st, lines), [(0.0, 0.0), (80.0, 0.0), (160.0, 0.0)])
+
+    def test_a_dot_of_the_drawing_and_its_place(self):
+        g = np.full((800, 800), 255, np.uint8)
+        g[400:404, 600:604] = 40          # (16 pixels: a support)
+        g[100:102, 100:102] = 40          # (4: a speck of a label)
+        self.assertEqual(T.dots(g, 1000.0, 2000.0), [(1040.4, 1999.6)])
+
+    def test_the_dots_near_a_track_and_off_the_archive_are_asked(self):
+        import shapely
+        g = np.full((800, 800), 255, np.uint8)
+        g[400:404, 600:604] = 40          # (local (-40.4, 0.4): on the track)
+        g[400:404, 500:504] = 40          # (local (-20.4, 0.4): the archive's support)
+        g[700:704, 600:604] = 40          # (local (-40.4, 60.4): 60 m off the track)
+        drawn, asked = [], []
+
+        def draw(params):
+            drawn.append(params)
+            return g
+
+        def ask(params, url):
+            asked.append(params)
+            return {"features": [support("JDCT (tram) - 512 03")]}
+        held = {"windows": {}, "found": {}}
+        lines = [shapely.LineString([(-100, 0), (100, 0)])]
+        n = T.ask_gaps([(0.0, 0.0)], Frame(), lines, np.array([(-20.4, 0.4)]), held, ask=ask, draw=draw, pause=0)
+        self.assertEqual((n, len(drawn), len(asked)), (1, 1, 1))
+        self.assertEqual(drawn[0]["bbox"], "-80.00,-80.00,80.00,80.00")
+        self.assertEqual(held["windows"], {"0,0": 3})
+        self.assertEqual(list(held["found"]), ["40.4,-0.4"])
+        self.assertEqual(T.what(held["found"]["40.4,-0.4"]), "numbered")
+        self.assertEqual(T.ask_gaps([(0.0, 0.0)], Frame(), lines, np.zeros((0, 2)), held, ask=ask, draw=draw, pause=0), 0)  # (drawn)
 
 
 class What(unittest.TestCase):
