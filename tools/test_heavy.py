@@ -224,9 +224,15 @@ class Alerts(unittest.TestCase):
         line = heavy.alert([ticket(1, warn="LATE ×2.6; 8 of 6 GB")], [], seen, 0, 720)
         self.assertRegex(line, r"^heavy jobs: job1 in \S+, running 12 min, expected 5: LATE ×2.6; 8 of 6 GB \(pid 1\)\. "
                                r"Its watch ends it past 4× its time and 30 min over, or at 2× its memory; "
-                               r"python -I tools/heavy.py --stop 1 ends it now$")
+                               r"python -I tools/heavy.py --stop 1 ends it now$")  # (a ticket from before #815's follow-up)
         self.assertIsNone(heavy.alert([ticket(1, warn="LATE ×2.6; 8 of 6 GB")], [], seen, 0, 780))  # (said once)
-        self.assertIsNotNone(heavy.alert([ticket(1, warn="LATE ×2.6"), ticket(2, warn="LATE ×3")], [], seen, 0, 780))  # (a new job's)
+        # (the warning says when the job will be stopped, and the line that it will be: the maintainer's condition, #815)
+        line = heavy.alert([ticket(1, warn="LATE ×2.6"), ticket(2, warn="LATE ×3.1, stopped at 35 min")], [], seen, 0, 780)
+        self.assertRegex(line, r"^heavy jobs: job2 in \S+, running 13 min, expected 5: LATE ×3.1, stopped at 35 min \(pid 2\)\. "
+                               r"It will be stopped automatically as its warning says, with everything it started, unless "
+                               r"it ends first; python -I tools/heavy.py --stop 2 ends it now$")
+        line = heavy.alert([ticket(3, warn="LATE ×2.2", watch=False)], [], seen, 0, 780)  # (--no-limit)
+        self.assertIn("(pid 3). Its watch stops nothing (--no-limit); python", line)
 
     def test_a_warned_job_that_others_wait_behind_holds_up_the_queue(self):
         seen = {}

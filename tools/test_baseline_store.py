@@ -720,13 +720,14 @@ class Rules(unittest.TestCase):
         return j
 
     def test_time_warns_past_twice_and_ends_past_four_times_and_half_an_hour_over(self):
+        # (the warning says when the job will be stopped: the maintainer's condition for the rule, #815)
         j = self.job(expect=300.0)
         self.assertEqual(j.verdict(500, 500, 1, 40, False), ([], None))  # (1.7×)
-        self.assertEqual(j.verdict(700, 700, 1, 40, False), (["LATE ×2.3"], None))
-        self.assertEqual(j.verdict(1300, 1300, 1, 40, False), (["LATE ×4.3"], None))  # (17 min over: not 30)
+        self.assertEqual(j.verdict(700, 700, 1, 40, False), (["LATE ×2.3, stopped at 35 min"], None))  # (5 + 30)
+        self.assertEqual(j.verdict(1300, 1300, 1, 40, False), (["LATE ×4.3, stopped at 35 min"], None))  # (not 30 over)
         self.assertEqual(j.verdict(2400, 2400, 1, 40, False)[1], "time: running 40 min, expected 5")
         j = self.job(expect=3000.0)  # (a long job: 4× is the bound, 50 min against 200)
-        self.assertIsNone(j.verdict(11000, 11000, 1, 40, False)[1])
+        self.assertEqual(j.verdict(11000, 11000, 1, 40, False), (["LATE ×3.7, stopped at 200 min"], None))
         self.assertEqual(j.verdict(12100, 12100, 1, 40, False)[1], "time: running 202 min, expected 50")
         with mock.patch.object(baseline_store.HeavyJob, "TIME_ENDS", False):  # (the rule as it was before calibration)
             self.assertEqual(self.job(expect=300.0).verdict(6000, 6000, 1, 40, False), (["LATE ×20"], None))
@@ -736,8 +737,8 @@ class Rules(unittest.TestCase):
     def test_memory_against_the_share(self):
         j = self.job(share={"gb": 6, "cores": 4})
         self.assertEqual(j.verdict(60, 60, 7, 40, False), ([], None))  # (1.17×)
-        self.assertEqual(j.verdict(120, 120, 8, 40, False), (["8 of 6 GB"], None))
-        self.assertEqual(j.verdict(180, 180, 13, 40, False), (["13 of 6 GB"], None))  # (over 2×: once)
+        self.assertEqual(j.verdict(120, 120, 8, 40, False), (["8 of 6 GB, stopped over 12 GB"], None))
+        self.assertEqual(j.verdict(180, 180, 13, 40, False), (["13 of 6 GB, stopped over 12 GB"], None))  # (over 2×: once)
         self.assertEqual(j.verdict(240, 240, 13, 40, False)[1], "memory: 13.0 GB held, 6 declared")  # (twice)
         j = self.job(share={"gb": 6, "cores": 4})
         self.assertIsNone(j.verdict(60, 60, 7, 3, False)[1])  # (over 1× with 3 GB free, KEEP 8: once)
@@ -748,7 +749,7 @@ class Rules(unittest.TestCase):
 
     def test_memory_of_a_job_alone_against_the_machine(self):
         j = self.job()
-        self.assertEqual(j.verdict(60, 60, 30, 7, False), (["7 GB free"], None))
+        self.assertEqual(j.verdict(60, 60, 30, 7, False), (["7 GB free, stopped under 4 GB free"], None))
         self.assertIsNone(j.verdict(120, 120, 30, 3, False)[1])
         self.assertEqual(j.verdict(180, 180, 30, 3, False)[1],
                          "memory: 3.0 GB left free on the machine, 30.0 GB held by this job, which runs alone")
@@ -853,7 +854,9 @@ class Watch(unittest.TestCase):
         p = self.watched("slow", "H.LATE = (2.0, 4.0, 2.0)\nexpect = 0.5\n" + KID)
         kid = int(p.stdout.readline())
         err = self.ended(p, "time: running 0 min, expected 0")
-        self.assertIn("slow warns: LATE ×", err)  # (its warning first, once)
+        # (its warning first, once, saying when it will be stopped: 2.5 s here)
+        self.assertRegex(err, r"slow warns: LATE ×[\d.]+, stopped at 0 min \(running 0 min, expected 0\)\. It will be "
+                              r"stopped automatically as said, with everything it started, unless it ends first\n")
         self.wait_for(lambda: not baseline_store.alive(kid), 5)
         rec, = baseline_store.history()
         self.assertEqual((rec["expect"], rec["pid"]), (0, p.pid))  # (round(0.5) s; the pid --alerts PID follows)
