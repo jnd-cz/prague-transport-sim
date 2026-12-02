@@ -184,7 +184,7 @@ export function buildPlatforms({ data, route, platforms, group, log, surveyed = 
       const at = p.stop ? p.rt.nearest(p.stop[0], p.stop[1]).s : p.s1 - 0.5;
       const o = p.rt.offset(at, p.side * (p.inner + 0.8)), h = p.rt.at(at);
       const zt = p.kerb !== null ? p.zs - 0.18 : ground.trackAt(o.x, o.y);
-      const sign = makeStopSign(p.name || '', false, p.unused ? [] : p.lines || [String(data.line)]);
+      const sign = makeStopSign(p.name || '', false, p.unused ? [] : p.lines || [String(data.line)], p.code ?? null);
       sign.position.set(o.x, zt + 0.18, -o.y);
       sign.rotation.y = Math.atan2(-h.hx, h.hy);
       group.add(sign);
@@ -199,6 +199,23 @@ export function buildPlatforms({ data, route, platforms, group, log, surveyed = 
       log.shelters?.rule.push({ platform: `${p.name} ${p.code ?? ''}`.trim(), variant: 'P.3' });
     }
   }
+}
+
+// Our stop's platform letter (GTFS platform_code, the circle on its sign: the maintainer on #940): of the platforms of
+// its name whose stretch along our route (`ours`, a route platform's own, its `also` on the route) takes in its stop
+// point within 15 m, the one whose GTFS point is nearest it (one OSM platform can carry two: Zahradní Město, Bílá labuť);
+// null where none (a terminus loop, a stop no platform was matched to: 7 of 174 on the five lines)
+function platformCode(data, route, st) {
+  const on = (p) => [p.ours, p.path === 'route' ? [p.s0, p.s1] : null, ...(p.also || []).filter((a) => a.path === 'route').map((a) => [a.s0, a.s1])]
+    .some((r) => r && st.s >= r[0] - 15 && st.s <= r[1] + 15);
+  const q = route.at(st.s);
+  let best = null, bd = Infinity;
+  for (const p of data.platforms || []) {
+    if (p.name !== st.name || !p.code || !on(p)) continue;
+    const d = p.stop ? Math.hypot(p.stop[0] - q.x, p.stop[1] - q.y) : 0;
+    if (d < bd) { best = p.code; bd = d; }
+  }
+  return best;
 }
 
 // One of our stops (src/platformRules.js stopOf): its stand-in platform, sign and shelter, into `group`, placed once from
@@ -220,7 +237,7 @@ export function buildStop({ stop, data, route, group, log, surveyed = [] }) {
   // the classic red Prague stop sign (zastávkový označník) where the tram front stops: at its pole where the build
   // knows it on our side, the maintainer's placed sign or the DTM's (#685), else half a metre past the stop point (a
   // Vienna-type stop's at the kerb, on the sidewalk's height)
-  const sign = makeStopSign(stop.name, stop.request, data.stops[stop.i].lines || [String(data.line)]);
+  const sign = makeStopSign(stop.name, stop.request, data.stops[stop.i].lines || [String(data.line)], platformCode(data, route, data.stops[stop.i]));
   const { sign: at, signOff: off } = data.stops[stop.i];
   if (off !== undefined) place(sign, route, at, off, 0.18, true, cm(N.zs));
   else place(sign, route, stop.target + 0.5, stop.vienna ? -(stop.kerb + 0.6) : -2.3, 0.18, true, cm(N.zs));
