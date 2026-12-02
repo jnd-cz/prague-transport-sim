@@ -106,5 +106,67 @@ class Rule(unittest.TestCase):
         self.assertEqual([C._round(v) for v in (0.5, 1.5, 2.5, -0.5)], [1, 2, 3, 0])
 
 
+def graph(*edges):
+    """A city graph of (node a, node b, [points])."""
+    xy = []
+    for _, _, ps in edges:
+        flat = [int(ps[0][0] * 1000), int(ps[0][1] * 1000)]
+        for p, q in zip(ps, ps[1:]):
+            flat += [int((q[0] - p[0]) * 1000), int((q[1] - p[1]) * 1000)]
+        xy.append(flat)
+    length = [int(1000 * sum(((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2) ** 0.5 for p, q in zip(ps, ps[1:]))) for _, _, ps in edges]
+    return {"edges": {"a": [e[0] for e in edges], "b": [e[1] for e in edges], "xy": xy, "length": length}}
+
+
+def flat(g):
+    return {"K": 1e9, "step": 1, "curvature": [[0] * (n // 1000 + 1) for n in g["edges"]["length"]]}
+
+
+class City(unittest.TestCase):
+    """The rule along the city graph's edges (#973)."""
+
+    Y = ((0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (200, 0)]), (1, 3, [(100, 0), (200, 20), (240, 28)]))
+
+    def runs(self, edges):
+        return C.runs([e[0] for e in edges], [e[1] for e in edges], [e[2] for e in edges])
+
+    def test_a_turnouts_stem_goes_on_into_its_straighter_leg(self):
+        # (the leg that turns off is the longest edge and is looked at first: it still does not take the stem)
+        self.assertEqual(self.runs(self.Y), [[(2, False)], [(0, False), (1, False)]])
+        drawn_back = (self.Y[0], (2, 1, [(200, 0), (100, 0)]), self.Y[2])
+        self.assertEqual(self.runs(drawn_back), [[(2, False)], [(0, False), (1, True)]])
+        # a sharp corner between two edges is the end of both runs; a loop edge is a run of its own
+        corner = ((0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (100, 90)]), (2, 2, [(100, 90), (130, 120), (70, 120), (100, 90)]))
+        self.assertEqual(sorted(self.runs(corner)), [[(0, False)], [(1, False)], [(2, False)]])
+
+    def test_a_pair_of_tracks_hangs_from_one_set_of_supports(self):
+        g = graph((0, 1, [(0, 0), (200, 0)]), (2, 3, [(200, -3), (0, -3)]))
+        recs = C.city_records(g, flat(g), [{"p": [[0, 0], [200, 0]], "w": 12.6}])
+        self.assertEqual({o["edge"] for o in recs}, {0})  # (the other track's stations lie beside the first's)
+        self.assertEqual(sorted({o["span"] for o in recs}), [8, 40, 72, 104, 136, 168, 200])
+        self.assertEqual(len(recs), 14)
+        self.assertEqual({(o["side"], o["lat"], o["y"] > 0) for o in recs}, {(1, 8.05, True), (-1, 8.05, False)})
+        # a third track 10 m further is not beside them: it carries its own
+        g = graph((0, 1, [(0, 0), (200, 0)]), (2, 3, [(200, -3), (0, -3)]), (4, 5, [(0, -13), (200, -13)]))
+        self.assertEqual({o["edge"] for o in C.city_records(g, flat(g), [])}, {0, 2})
+
+    def test_a_record_names_its_edge_and_the_span_along_it(self):
+        # (the second edge is drawn against the run: a facade north of the track, the run's left, is on that edge's right)
+        g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
+        recs = C.city_records(g, flat(g), [], [{"p": box(0, 3.5, 190, 20)}])
+        at = {(o["edge"], o["span"]): o for o in recs if o["kind"] == "wall_rosette"}
+        self.assertEqual(sorted(at), [(0, 8), (0, 40), (0, 72), (1, 32), (1, 64), (1, 96)])  # (the run's 104 m: 96 from that edge's start)
+        self.assertEqual({o["side"] for (e, _), o in at.items() if e == 0}, {1})
+        self.assertEqual({o["side"] for (e, _), o in at.items() if e == 1}, {-1})
+        self.assertTrue(all(o["y"] > 0 for o in at.values()))
+        self.assertEqual(len({o["id"] for o in recs}), len(recs))
+
+    def test_a_bridge_of_an_edge_drawn_against_the_run(self):
+        g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
+        recs = C.city_records(g, flat(g), [], spans=[[], [[20, 70]]])  # (the run's 130 to 180 m)
+        on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
+        self.assertEqual(on, [32, 32, 64, 64])  # (the run's 136 and 168 m; within 4 m of the bridge's ends counts)
+
+
 if __name__ == "__main__":
     unittest.main()

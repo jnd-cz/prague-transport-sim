@@ -192,10 +192,15 @@ class City(unittest.TestCase):
     def test_a_lines_records_against_the_citys(self):
         city = [self.rec("a"), self.rec("b", 5.0), self.rec("c", kind="signal"), self.rec("d", heading=90.0), self.rec("z")]
         line = [self.rec("a", 0.03), self.rec("b", 5.2), self.rec("c"), self.rec("d", heading=95.0),
-                self.rec("e", kind="bench", source="osm")]
+                self.rec("e", kind="bench", source="osm"), self.rec("z", 0.07, kind="catenary_pole", source="rule:placement")]
         r = F.check(city, line)
-        self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"]), (2, [("b", 0.2)], ["c"], 1))
+        self.assertEqual((r["same"], r["moved"], r["kind"], r["turned"], r["rule"]), (2, [("b", 0.2)], ["c"], 1, 1))
         self.assertEqual(r["missing"], {("bench", "dtmpoints"): 1} if False else {("bench", "osm"): 1})
+
+    def test_a_support_of_the_city_keeps_its_edge(self):
+        rec = {"id": "catenary_pole:rule:1,2", "kind": "catenary_pole", "x": 1.0, "y": 2.0, "mount": "ground", "source": "rule:placement",
+               "edge": 7, "span": 40.0, "side": -1, "lat": 8.05, "also": [[9, 3.5, 1, 4.2]]}
+        self.assertEqual(F.records(F.pack([rec])), [rec])
 
     def test_the_lines_answers_together_hold_each_object_once(self):
         import json

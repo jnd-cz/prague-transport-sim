@@ -70,5 +70,19 @@ class Roads(unittest.TestCase):
                          [{"at": [100.0, -98.0], "id": 1}, {"at": [200.0, -100.0], "id": 2, "level": 1}])
 
 
+class Buildings(unittest.TestCase):
+    def test_the_buildings_within_reach_as_a_line_has_them(self):
+        def house(i, y, **tags):
+            return {"id": i, "tags": tags, "geometry": [{"lat": x, "lon": v} for x, v in ((0, y), (10, y), (10, y + 10), (0, y + 10), (0, y))]}
+        ways = [house(1, -90, building="yes", **{"building:levels": "4"}), house(2, -90, building="garage"),
+                house(3, 300, building="yes"), house(4, -90, building="roof"), house(5, -90, building="yes", min_height="6"),
+                house(6, -90, highway="residential"), house(7, -90, building="church", height="31,5 m")]
+        out = C.buildings(ways, plain, TRACK, reach=25)
+        self.assertEqual([(b["id"], b["h"], b["k"]) for b in out], [(1, 14.3, "yes"), (2, 3.0, "garage"), (7, 31.5, "church")])
+        self.assertEqual(out[0]["p"], [[0, -90], [10, -90], [10, -80], [0, -80]])
+        self.assertEqual(C.height({"building": "house"}, 5), 9.0)       # (by its kind, the way's id varying the guess)
+        self.assertEqual(C.height({"building": "yes", "height": "tall"}, 7), 14.0)
+
+
 if __name__ == "__main__":
     unittest.main()

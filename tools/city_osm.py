@@ -6,8 +6,10 @@ round every track of the city's graph:
   track styles read which cross a track (tools/edge_styles.py), the tiles' street surfaces and the road, lane and
   footway graphs are built from them, their pieces joined at the tiles' edges by the nodes
   (docs/decisions/2026-11-29-city-data-model.md §3);
-- the crossing nodes on the tracks (OSM's level crossings and pedestrian crossings), as a line finds its `crossings`.
-The buildings and the water come with the tiles' inputs.
+- the crossing nodes on the tracks (OSM's level crossings and pedestrian crossings), as a line finds its `crossings`;
+- the buildings within a reach of a track, as a line's `buildings` (footprint, height, kind) with OSM's way: the
+  catenary's rule hangs its spans from the facades by the track (tools/catenary.py, #973); the tiles take the wider reach.
+The water comes with the tiles' inputs.
 
     python -P -E tools/city_osm.py          # the counts
 """
@@ -37,6 +39,9 @@ CAR = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", 
        "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
 LEVEL = {"tram_level_crossing", "level_crossing"}   # OSM's railway=* of a road across the track
 CROSSING_REACH = 15.0  # m from a track: the crossing nodes kept (a line takes them within 4 and 8 m of its path)
+BUILDING_REACH = 220.0  # m from a track (tools/build_line.py Q_BUILDINGS)
+LOW = {"garage", "garages", "shed", "kiosk", "hut", "service", "carport"}
+HOUSES = {"house", "detached", "semidetached_house", "bungalow"}
 
 
 def is_green(t):
@@ -154,6 +159,51 @@ def crossing_nodes(nodes, xy, tracks, reach=CROSSING_REACH):
         if len(tree.query(shapely.Point(x, y), predicate="dwithin", distance=reach)):
             out.append({"at": [round(x, 2), round(y, 2)], "id": n.get("id"), **({"level": 1} if t.get("railway") in LEVEL else {})})
     return out
+
+
+def height(t, way):
+    """A building's height in m as a line gives it (tools/build_line.py): OSM's `height`, its levels, else by its kind
+    (the way's id varies the guess)."""
+    h = None
+    try:
+        if "height" in t:
+            h = float(t["height"].split()[0].replace(",", "."))
+        elif "building:levels" in t:
+            h = float(t["building:levels"].split(";")[0]) * 3.2 + 1.5
+    except (ValueError, IndexError):
+        pass
+    if h is None:
+        kind = t.get("building")
+        h = 3.0 if kind in LOW else 7.0 + (way % 3) if kind in HOUSES else 22.0 if kind in ("church", "cathedral") else 14.0 + (way % 7) * 1.6
+    return round(min(h, 120), 1)
+
+
+def buildings(ways, xy, tracks, reach=BUILDING_REACH):
+    """The buildings within `reach` of `tracks`: a line's records ({p: ring, h, k}) with OSM's way (`id`). A roof, a
+    building site and a part that starts above the ground (an overhang, a passage) are left out, as on a line."""
+    tree = shapely.STRtree(tracks)
+    out = []
+    for e in ways:
+        t = e.get("tags", {})
+        if "building" not in t or t["building"] in ("roof", "construction", "no") or len(e.get("geometry") or []) < 3:
+            continue
+        if t.get("building:min_level") or t.get("min_height"):
+            continue
+        x, y = xy([g["lat"] for g in e["geometry"]], [g["lon"] for g in e["geometry"]])
+        pts = [(float(a), float(b)) for a, b in zip(x, y)]
+        r = ring(pts)
+        if len(r) < 3 or not len(tree.query(shapely.LineString(pts), predicate="dwithin", distance=reach)):
+            continue
+        out.append({"p": r, "h": height(t, e.get("id") or 0), "k": t["building"][:12], "id": e.get("id")})
+    return out
+
+
+def city_buildings(root=ROOT, reach=BUILDING_REACH):
+    """The buildings within `reach` of every track of data/city.graph.json, from the snapshot's OSM extract."""
+    from geo import Frame
+    import osm_local
+    _, tracks = city_tracks(root)
+    return buildings(osm_local.ways(lambda t: "building" in t), Frame().xy, tracks, reach)
 
 
 def city_tracks(root=ROOT):

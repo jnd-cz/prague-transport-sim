@@ -2036,6 +2036,13 @@ Review these when realism matters; most move into the build in M2.
   wall rosette, else bracket arms. The build stands them (`tools/catenary.py`, the feature layer's `catenary_pole`
   and `wall_rosette`, `rule:placement`, #14): on lines 9, 17, 22, 23 and 37 its 5,202 supports are the page's own
   to the float. The page still runs the rule for `route.kerbAt`, where the signals and signs mount.
+  **The city's** (`city_records`, #973) stand by the same rule along the graph's edges, joined into runs through the
+  switches (621 runs of the 2,404 edges, the longest 22 km), a station beside one a longer run carries taking none:
+  12,514 supports (10,628 poles, 1,886 rosettes) on 347 km of track, 36 per km. Within 17 m of a line's route they
+  are 8 to 35 % more than the line's own on lines 17, 22, 23 and 37 (1,319 to 1,217 on line 17, 753 to 557 on line
+  23): the branches, loops and depot tracks a route passes carry theirs too. Line 9's route runs both tracks, so its
+  own rule hangs a set of spans over each (1,662 supports to the city's 1,379). A line's support has a city's one 4
+  to 9 m away at the median: the spans start elsewhere, so the two sets are not the same places.
 - **Tram streets**: a road within 2.6 m of a track over 60 % of its length is widened 3.2 m per track.
 - **Cars' curve speeds** (`src/traffic.js` Path.curveSpeeds): 2.5 m/s² sideways on the circle through each lane point
   and its neighbours, 1 m apart. A few millimetres of noise reads as a curve there. The lanes' points rounded to the cm

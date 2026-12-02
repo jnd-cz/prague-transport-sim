@@ -27,7 +27,8 @@ city's files in a line's place (`city_place`): the graph's edges as the tracks, 
 the city's platforms and survey (data/city.platforms.json, data/city.dtm.json), OSM's nodes within CORRIDOR of a track,
 the survey's railings of the districts raw/dtm/ holds. The archive survey's points are raw/dtmpoints/city.json where
 that is fetched, else the lines' answers together (`city_points`): the objects along the five lines only, and the
-file says so (`points`). No catenary yet: its rule runs along a line's route. `--check` reads each built line's file
+file says so (`points`). The catenary's supports stand by the rule along the graph's edges, not a line's route
+(tools/catenary.py `city_records`), so they are the city's own and not a line's. `--check` reads each built line's file
 against it: a record of a line is in the city's with its id, kind and place, or listed with what differs.
 """
 import argparse
@@ -63,7 +64,7 @@ STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also')
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'edge', 'span', 'side', 'lat', 'also')
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -675,14 +676,36 @@ def city_place(root):
     return g['build'], {'paths': edges, 'tracks': [{'p': e} for e in edges], 'roads': roads, 'platforms': plats}, place['districts']
 
 
+SUPPORT_REACH = 25.0  # m from a track: the buildings the catenary's rule reads (it looks 22 m to each side)
+
+
+def city_supports(root, roads):
+    """The catenary's supports round every track of the graph (tools/catenary.py city_records)."""
+    import catenary
+    import city_osm
+    files = {}
+    for name in ('graph', 'curvature', 'structures'):  # (OSM's bridges: the survey's decks come after the lines' heights)
+        with open(os.path.join(root, 'data', f'city.{name}.json'), encoding='utf-8') as fh:
+            files[name] = json.load(fh)
+    for name in ('curvature', 'structures'):
+        if files[name].get('graph') != files['graph']['build']:
+            raise SystemExit(f"data/city.{name}.json is of graph {files[name].get('graph')}, the graph is {files['graph']['build']}")
+    return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
+                                 files['structures']['bridges'])
+
+
 def check(city, line):
     """A line's records against the city's (both as `records` gives them): {'same': n, 'moved': [(id, m)], 'kind': [ids],
-    'missing': {(kind, source): n}, 'turned': n}. Same: the id, the kind and the place within 5 cm."""
+    'missing': {(kind, source): n}, 'turned': n, 'rule': n}. Same: the id, the kind and the place within 5 cm. What
+    stands by a rule along the line's route (`rule`: the catenary's supports) is the line's own: the city's stand by
+    the same rule along its edges, at other places."""
     by = {o['id']: o for o in city}
-    out = {'same': 0, 'moved': [], 'kind': [], 'missing': {}, 'turned': 0}
+    out = {'same': 0, 'moved': [], 'kind': [], 'missing': {}, 'turned': 0, 'rule': 0}
     for o in line:
         c = by.get(o['id'])
-        if c is None:
+        if o['source'].startswith('rule:'):
+            out['rule'] += 1
+        elif c is None:
             k = (o['kind'], o['source'])
             out['missing'][k] = out['missing'].get(k, 0) + 1
         elif c['kind'] != o['kind']:
@@ -706,14 +729,14 @@ def city_main(a):
             doc = json.load(fh)
         city = records(doc['groups'])
         print(f"data/{CITY_OUT} (graph {doc['graph']}, the survey's points of {doc['points']}): {len(city)} records")
-        print('| line | records | the same | moved over 5 cm | another kind | turned over 1° | not in the city\'s |\n|---|---|---|---|---|---|---|')
+        print('| line | records | the same | moved over 5 cm | another kind | turned over 1° | by a rule along its route | not in the city\'s |\n|---|---|---|---|---|---|---|---|')
         for q in sorted(glob.glob(os.path.join(a.root, 'data', 'line*.features.json')), key=lambda q: (len(q), q)):
             ln = re.fullmatch(r'line(\d+)\.features\.json', os.path.basename(q)).group(1)
             with open(q, encoding='utf-8') as fh:
                 recs = records(json.load(fh)['groups'])
             r = check(city, recs)
             miss = ', '.join(f'{n} {k} ({s})' for (k, s), n in sorted(r['missing'].items(), key=lambda kv: -kv[1])) or 'none'
-            print(f"| {ln} | {len(recs)} | {r['same']} | {len(r['moved'])} | {len(r['kind'])} | {r['turned']} | {miss} |")
+            print(f"| {ln} | {len(recs)} | {r['same']} | {len(r['moved'])} | {len(r['kind'])} | {r['turned']} | {r['rule']} | {miss} |")
         return
     import osm_local
     if not osm_local.available():
@@ -730,7 +753,7 @@ def city_main(a):
     inside = lambda lat, lon: near(*frame.xy(lat, lon))  # noqa: E731
     osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
     out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
-                                       survey_railings(None, a.root, line, districts))
+                                       survey_railings(None, a.root, line, districts), city_supports(a.root, line['roads']))
     out['graph'], out['points'], out['fetched'] = build, what, raw['fetched']
     out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', counts, checks={'merged': out['merged']})},
                                       facts={'features': states})
@@ -741,7 +764,7 @@ def city_main(a):
     for g in out['groups']:
         kinds[g['kind']] = kinds.get(g['kind'], 0) + len(g['id'])
     print(f"the city (graph {build}; the survey's points of {what}): " + ', '.join(f'{v} {k}' for k, v in sorted(kinds.items(), key=lambda kv: -kv[1]))
-          + f"; {out['merged']} merged; {out['holesPassed']} shelter-sized holes with no stop by them; no catenary yet -> data/{CITY_OUT} "
+          + f"; {out['merged']} merged; {out['holesPassed']} shelter-sized holes with no stop by them -> data/{CITY_OUT} "
           f"({os.path.getsize(out_path) / 1e6:.1f} MB)")
 
 
