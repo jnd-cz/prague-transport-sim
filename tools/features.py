@@ -3,6 +3,8 @@
 
     python -P -E tools/features.py --line 17                 # the line's file, from the snapshot and the built survey
     python -P -E tools/features.py --line 17 --geojson OUT   # the records as GeoJSON (EPSG:5514), for a review; no game input
+    python -P -E tools/features.py --city                    # data/city.features.json: round every track of the graph (#973)
+    python -P -E tools/features.py --city --check            # the written city file against each built line's
 
 A record: `id` (the source's own, the same on every line that sees the object), `kind`, `x`, `y` (the city frame, m),
 `heading` (compass degrees, clockwise from north, the way the object's front, its model's +Z, faces) with `headingFrom`
@@ -19,6 +21,15 @@ footprints (data/lineN.dtm.json, tools/zps_shelters.py) and holes in its sidewal
 baskets, bicycle parking, bollards, post boxes, advertising columns; the snapshot's extract), and what stands by the
 game's rules: the catenary's poles and wall rosettes (tools/catenary.py, which reads data/lineN.geo.json's retaining
 walls). The design: docs/decisions/2026-11-28-feature-layer.md.
+
+**The city's** (`--city`, #973, #715 step 4): the same records round every track of the city's graph, once, from the
+city's files in a line's place (`city_place`): the graph's edges as the tracks, the roads round them (tools/city_osm.py),
+the city's platforms and survey (data/city.platforms.json, data/city.dtm.json), OSM's nodes within CORRIDOR of a track,
+the survey's railings of the districts raw/dtm/ holds. The archive survey's points are raw/dtmpoints/city.json where
+that is fetched, else the lines' answers together (`city_points`): the objects along the five lines only, and the
+file says so (`points`). The catenary's supports stand by the rule along the graph's edges, not a line's route
+(tools/catenary.py `city_records`), so they are the city's own and not a line's. `--check` reads each built line's file
+against it: a record of a line is in the city's with its id, kind and place, or listed with what differs.
 """
 import argparse
 import json
@@ -46,14 +57,19 @@ DTMP = {
     736750: 'phone_booth', 606650: 'transformer', 408170: 'fountain',
 }
 WALL = {'signal_on_building', 'stop_sign_on_building', 'light_on_building'}  # (the survey's "on a building" codes)
+ADS_LAYER = 'DTMP_CUR_TMISZNAK_ADS_B'  # the archive's second point layer (tools/city_points.py): its objects are numbered apart
 # one shaft is often recorded twice, under two networks' codes: one cover per MERGE m (each way) of a kind
 MERGED = {'manhole', 'gutter_inlet', 'hydrant_cap', 'hydrant', 'valve_cap'}
 MERGE = 0.3
+# the archive's two layers hold many objects twice (of the second layer's lights on poles round the city's tracks 13,966
+# of 39,420 lie within 0.1 m of a first-layer one, 23,101 within 1 m; of its manholes 25,342 of 44,176 within 0.5 m and
+# 506 more within 1 m, #973): a second-layer point this near a first-layer one of its kind is that object
+TWIN, TWIN_COVER = 1.0, 0.5  # m: a standing object (a light is recorded at its lamp or at its pole); a cover
 STREET = {'gutter_inlet'}  # (kinds that lie along the nearest street)
 CELL = 20.0  # m: the street segments are looked up by their middle's cell, the cell around a point and its eight neighbours
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
-COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also')
+COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'edge', 'span', 'side', 'lat', 'also')
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -251,16 +267,37 @@ def path_boxes(path):
 
 
 def survey_points(raw, to_xy):
-    """The archive survey's points as records. raw: raw/dtmpoints/lineN.json; to_xy(lat, lon) -> the city frame."""
+    """The archive survey's points as records. raw: raw/dtmpoints/lineN.json; to_xy(lat, lon) -> the city frame. A point
+    of the archive's second layer (`layer`, the city's answer) has `dtmp:ads:` before its number."""
     out = []
     for f in raw['features']:
         kind = DTMP.get(f['attributes']['ctmtp_kod'])
         if not kind or 'geometry' not in f:
             continue
         x, y = to_xy(f['geometry']['y'], f['geometry']['x'])
-        out.append({'id': f"dtmp:{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
+        out.append({'id': f"dtmp:{'ads:' if f.get('layer') == ADS_LAYER else ''}{f['attributes']['objectid']}", 'kind': kind, 'x': round(x, 2), 'y': round(y, 2),
                     'mount': 'wall' if kind in WALL else 'ground', 'source': 'dtmpoints'})
     return out
+
+
+def twins(recs):
+    """(kept, dropped count): the records without those of the archive's second layer (`dtmp:ads:`) that have a
+    first-layer record of their kind within TWIN m (TWIN_COVER for a cover)."""
+    first = {}
+    for o in recs:
+        if o['id'].startswith('dtmp:') and not o['id'].startswith('dtmp:ads:'):
+            first.setdefault((o['kind'], math.floor(o['x']), math.floor(o['y'])), []).append(o)
+    kept, dropped = [], 0
+    for o in recs:
+        if o['id'].startswith('dtmp:ads:'):
+            r = TWIN_COVER if o['kind'] in MERGED else TWIN
+            i, j = math.floor(o['x']), math.floor(o['y'])
+            if any(math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= r
+                   for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in first.get((o['kind'], i + di, j + dj), ())):
+                dropped += 1
+                continue
+        kept.append(o)
+    return kept, dropped
 
 
 def merge(recs, kinds=MERGED, r=MERGE):
@@ -318,11 +355,17 @@ def shelters(footprints, tracks):
     ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y])."""
     pts = [p for t in tracks for p in t]
     out = []
+    if len(pts) > 20000:  # (the city's tracks: the same nearest point, the first of equals, found at once)
+        import numpy as np
+        arr = np.array([p[:2] for p in pts], float)
+        nearest = lambda s: tuple(arr[int(np.argmin((arr[:, 0] - s['x']) ** 2 + (arr[:, 1] - s['y']) ** 2))])  # noqa: E731
+    else:
+        nearest = lambda s: min(pts, key=lambda p: (p[0] - s['x']) ** 2 + (p[1] - s['y']) ** 2)[:2]  # noqa: E731
     for s in footprints:
         along = math.radians(s['bearing'])  # (the long side, from the x axis)
         nx, ny = -math.sin(along), math.cos(along)
         if pts:
-            px, py = min(pts, key=lambda p: (p[0] - s['x']) ** 2 + (p[1] - s['y']) ** 2)[:2]
+            px, py = nearest(s)
             if (px - s['x']) * nx + (py - s['y']) * ny < 0:
                 nx, ny = -nx, -ny
         e, n = round((s['x'] + ORIGIN[0]) / 2) * 2, round((s['y'] + ORIGIN[1]) / 2) * 2  # (S-JTSK, to 2 m: no source ID)
@@ -503,17 +546,18 @@ def railing_modules(lines, areas, tracks):
     return out
 
 
-def survey_railings(line_id, root, line):
-    """The survey's railings (ZPS KR `Zábradlí`) within 40 m cells around the line's tracks: [(ID, [(x, y, z) ...])]."""
+def survey_railings(line_id, root, line, districts=None):
+    """The survey's railings (ZPS KR `Zábradlí`) within 40 m cells around the line's tracks: [(ID, [(x, y, z) ...])].
+    districts: these packages, not the line's (the city's: those raw/dtm/ holds)."""
     import gpkg
     from dtm_packages import DTM, HOLD, select_packages
     from geo import Frame
-    if line_id not in DTM or line_id in HOLD:
+    if districts is None and (line_id not in DTM or line_id in HOLD):
         return []
     F = Frame()
     cells = {(int(p[0] // 40) + dx, int(p[1] // 40) + dy) for t in line['tracks'] for p in t['p'] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
     keep, out, seen = gpkg.near(cells, 40, (F.E0, F.N0)), [], set()
-    for package in select_packages(root, districts=DTM[line_id]):
+    for package in select_packages(root, districts=districts if districts is not None else DTM[line_id]):
         for t in gpkg.layers(package.kr):
             if not t.endswith('_Zábradlí'):
                 continue
@@ -569,9 +613,10 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
     each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings), the
     catenary's supports by the game's rule (tools/catenary.py records)."""
-    pts, dropped = merge(survey_points(raw, to_xy))
+    pts, twin = twins(survey_points(raw, to_xy))
+    pts, dropped = merge(pts)
     along_streets(pts, line['roads'])
-    paths = [line['path'], line.get('pathBack') or []]
+    paths = line.get('paths') or [line['path'], line.get('pathBack') or []]  # (the city's: every edge of the graph)
     shel = shelters((dtm or {}).get('shelters', ()), paths)
     faces = [t['p'] for t in line.get('tracks', [])] + [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')]
     holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
@@ -584,7 +629,9 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     if len(set(ids)) != len(ids):
         raise ValueError('two features with one id')
     counts = [sum(o['source'] == s for o in recs) for s in sources.LAYERS['furniture']]
-    return {'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed}, counts, states
+    # (`twins` only where the answer holds both layers: a line's file stays as it was)
+    return ({'version': VERSION, 'groups': pack(recs), 'merged': dropped, 'holesPassed': passed} | ({'twins': twin} if twin else {}),
+            counts, states)
 
 
 def geojson(recs, line):
@@ -612,13 +659,163 @@ def transit(frame):
     return stops, sh
 
 
+CITY_OUT = 'city.features.json'
+
+
+def city_points(root):
+    """(the archive survey's points round the city's tracks as a raw answer, what they are): raw/dtmpoints/city.json
+    where it is fetched, else the lines' answers together, each object once (`objectid`): the five lines' corridors."""
+    import glob
+    import re
+    p = os.path.join(root, 'raw', 'dtmpoints', 'city.json')
+    if os.path.exists(p):
+        with open(p, encoding='utf-8') as fh:
+            return json.load(fh), 'the network'
+    feats, fetched, lines = {}, [], []
+    for q in sorted(glob.glob(os.path.join(root, 'raw', 'dtmpoints', 'line*.json'))):
+        m = re.fullmatch(r'line(\d+)\.json', os.path.basename(q))
+        if not m:
+            continue
+        with open(q, encoding='utf-8') as fh:
+            raw = json.load(fh)
+        lines.append(m.group(1))
+        fetched.append(raw['fetched'])
+        for f in raw['features']:
+            feats.setdefault(f['attributes']['objectid'], f)
+    return {'fetched': max(fetched) if fetched else None, 'features': list(feats.values())}, 'lines ' + ', '.join(sorted(lines, key=int))
+
+
+def city_place(root):
+    """The city in a line's place (#973): (the graph's build, what compile_line reads of a line's file, the survey's
+    districts raw/dtm/ holds). The tracks and `paths` are the graph's edges, the roads the city's with OSM's ids
+    (tools/city_osm.py), the platforms the city's with the timetable's stops bound (tools/city_platforms.py)."""
+    import city_osm
+    import city_platforms
+    import dtm
+    import track_graph
+    with open(os.path.join(root, 'data', 'city.graph.json'), encoding='utf-8') as fh:
+        g = json.load(fh)
+    edges = [[list(q[:2]) for q in track_graph.edge_points(g, i)] for i in range(len(g['edges']['a']))]
+    build, roads, _ = city_osm.city_roads(root)
+    built, plats = city_platforms.load_joined(root)
+    for name, b in (('the roads', build), ('data/city.platforms.json', built)):
+        if b != g['build']:
+            raise SystemExit(f"{name} are of graph {b}, the graph is {g['build']}: tools/city_platforms.py first")
+    place = dtm.city_place(root)
+    return g['build'], {'paths': edges, 'tracks': [{'p': e} for e in edges], 'roads': roads, 'platforms': plats}, place['districts']
+
+
+SUPPORT_REACH = 25.0  # m from a track: the buildings the catenary's rule reads (it looks 22 m to each side)
+
+
+def city_supports(root, roads):
+    """The catenary's supports round every track of the graph (tools/catenary.py city_records)."""
+    import catenary
+    import city_osm
+    files = {}
+    for name in ('graph', 'curvature', 'structures'):  # (OSM's bridges: the survey's decks come after the lines' heights)
+        with open(os.path.join(root, 'data', f'city.{name}.json'), encoding='utf-8') as fh:
+            files[name] = json.load(fh)
+    for name in ('curvature', 'structures'):
+        if files[name].get('graph') != files['graph']['build']:
+            raise SystemExit(f"data/city.{name}.json is of graph {files[name].get('graph')}, the graph is {files['graph']['build']}")
+    return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
+                                 files['structures']['bridges'])
+
+
+def check(city, line, inside=None):
+    """A line's records against the city's (both as `records` gives them): {'same': n, 'moved': [(id, m)], 'kind': [ids],
+    'missing': {(kind, source): n}, 'inside': n, 'turned': n, 'rule': n}. Same: the id, the kind and the place within
+    5 cm. What stands by a rule along the line's route (`rule`: the catenary's supports) is the line's own: the city's
+    stand by the same rule along its edges, at other places. `inside`: of the missing, those inside(x, y) the city's
+    corridor, where the city should have them (a line's boxes reach hundreds of metres from a track where its route
+    runs diagonally: what it has out there is not the city's)."""
+    by = {o['id']: o for o in city}
+    out = {'same': 0, 'moved': [], 'kind': [], 'missing': {}, 'inside': 0, 'turned': 0, 'rule': 0}
+    for o in line:
+        c = by.get(o['id'])
+        if o['source'].startswith('rule:'):
+            out['rule'] += 1
+        elif c is None:
+            k = (o['kind'], o['source'])
+            out['missing'][k] = out['missing'].get(k, 0) + 1
+            out['inside'] += bool(inside and inside(o['x'], o['y']))
+        elif c['kind'] != o['kind']:
+            out['kind'].append(o['id'])
+        elif math.hypot(c['x'] - o['x'], c['y'] - o['y']) > 0.05:
+            out['moved'].append((o['id'], round(math.hypot(c['x'] - o['x'], c['y'] - o['y']), 2)))
+        else:
+            out['same'] += 1
+            out['turned'] += 'heading' in o and abs((c.get('heading', o['heading']) - o['heading'] + 180) % 360 - 180) > 1.0
+    return out
+
+
+def city_main(a):
+    """--city: the city's file, or with --check the written one against each built line's."""
+    import glob
+    import re
+    from geo import Frame
+    out_path = os.path.join(a.root, 'data', CITY_OUT)
+    if a.check:
+        with open(out_path, encoding='utf-8') as fh:
+            doc = json.load(fh)
+        city = records(doc['groups'])
+        print(f"data/{CITY_OUT} (graph {doc['graph']}, the survey's points of {doc['points']}): {len(city)} records")
+        with open(os.path.join(a.root, 'data', 'city.graph.json'), encoding='utf-8') as fh:
+            g = json.load(fh)
+        import track_graph
+        inside = near_paths([track_graph.edge_points(g, i) for i in range(len(g['edges']['a']))])
+        print(f'| line | records | the same | moved over 5 cm | another kind | turned over 1° | by a rule along its route | not in the city\'s '
+              f'| of them within {CORRIDOR:.0f} m of a track |\n|---|---|---|---|---|---|---|---|---|')
+        for q in sorted(glob.glob(os.path.join(a.root, 'data', 'line*.features.json')), key=lambda q: (len(q), q)):
+            ln = re.fullmatch(r'line(\d+)\.features\.json', os.path.basename(q)).group(1)
+            with open(q, encoding='utf-8') as fh:
+                recs = records(json.load(fh)['groups'])
+            r = check(city, recs, inside)
+            miss = ', '.join(f'{n} {k} ({s})' for (k, s), n in sorted(r['missing'].items(), key=lambda kv: -kv[1])) or 'none'
+            print(f"| {ln} | {len(recs)} | {r['same']} | {len(r['moved'])} | {len(r['kind'])} | {r['turned']} | {r['rule']} | {miss} | {r['inside']} |")
+        return
+    import osm_local
+    if not osm_local.available():
+        raise SystemExit('no raw/osm/praha.osm.pbf: run python -I tools/snapshot.py fetch')
+    frame = Frame()
+    build, line, districts = city_place(a.root)
+    raw, what = city_points(a.root)
+    with open(os.path.join(a.root, 'data', 'city.dtm.json'), encoding='utf-8') as fh:
+        dtm = json.load(fh)
+    if dtm.get('graph') != build:
+        raise SystemExit(f"data/city.dtm.json is of graph {dtm.get('graph')}, the graph is {build}: tools/dtm.py --city first")
+    truth = json.load(open(os.path.join(a.root, 'data', 'truth.json'), encoding='utf-8'))
+    near = near_paths(line['paths'])
+    inside = lambda lat, lon: near(*frame.xy(lat, lon))  # noqa: E731
+    osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
+    out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
+                                       survey_railings(None, a.root, line, districts), city_supports(a.root, line['roads']))
+    out['graph'], out['points'], out['fetched'] = build, what, raw['fetched']
+    out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', counts, checks={'merged': out['merged']})},
+                                      facts={'features': states})
+    out['attribution'] = sources.attribution(out['provenance'])
+    with replacing(out_path, 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
+    kinds = {}
+    for g in out['groups']:
+        kinds[g['kind']] = kinds.get(g['kind'], 0) + len(g['id'])
+    print(f"the city (graph {build}; the survey's points of {what}): " + ', '.join(f'{v} {k}' for k, v in sorted(kinds.items(), key=lambda kv: -kv[1]))
+          + f"; {out['merged']} merged, {out.get('twins', 0)} in both of the archive's layers; {out['holesPassed']} shelter-sized holes with no stop by them -> data/{CITY_OUT} "
+          f"({os.path.getsize(out_path) / 1e6:.1f} MB)")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--line', default='17')
+    ap.add_argument('--city', action='store_true', help='the city\'s file, round every track of the graph (data/city.features.json)')
+    ap.add_argument('--check', action='store_true', help='with --city: the written file against each built line\'s; writes nothing')
     ap.add_argument('--geojson', help='write the records as GeoJSON here instead of the line\'s file')
     ap.add_argument('--root', default=ROOT, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    if a.city:
+        return city_main(a)
     from geo import Frame
     data = lambda name: os.path.join(a.root, 'data', f'line{a.line}.{name}')  # noqa: E731
     line = json.load(open(data('json'), encoding='utf-8'))
