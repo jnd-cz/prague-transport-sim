@@ -29,6 +29,17 @@ ones: level), and each edge keeps within the rule's ramp from it (CANT_MAX per 3
 the leg leaves with the junction's tilt and comes level over some metres. Tracks that only cross at a node share
 nothing: one's cross level is the other's grade. `asRead` keeps each edge's values before that.
 
+**One surface where tracks lie together** (`surface`; the maintainer, #971: a depot can tilt, but the common area of many
+tracks side by side is a smooth plane without bumps). The rule reads a track against the one track beside it, so in a
+depot's throat or a wide junction each track had its own answer: one leg tilted 30-42 mm between neighbours at 0 and
+19 (Vozovna Pankrác). Where TRACKS and more tracks lie side by side over SPREAD m, on paved or unmarked track off the
+spans, a track's cross level is the fall across it of one plane through the rails' own tops within REACH m (nearer
+ones counting more, SIGMA; only tracks within a yard's fall of this one, STEP0 + FALL x the distance: not another
+terrace), level under FLANK. Only where the tracks side by side read apart by over BUMP as the rule has them: where
+they agree, the rule's own reading stays (calibrated on DI's crossings, anchored at them, answered in review). The
+plane is the tracks' own heights: it is as good as they are (Vozovna Střešovice's
+yard, where DI's heights lie level across a ground that falls half a metre, #971).
+
 A line's and the edges' differ where (DEVELOPING.md has the numbers):
 - the line has no route of its own beside it (another line's track, a loop): the line stays level, the pair tilts;
 - the rule's limits are met by a hair: a fall of 0.98 % in the line and 1.02 % on the edge (LEVEL 1 %), a plane's
@@ -293,6 +304,86 @@ def join(levels, length, passes, slope=SLOPE, step=CL.STEP):
     return out
 
 
+REACH, SIGMA, SPREAD, TRACKS = 12.0, 5.0, 5.0, 3  # m, m, m, tracks: the surface round a point (`surface`)
+STEP0, FALL = 0.12, 0.04  # m, and m a metre: a track farther off this one in height is on another surface
+APART, ALONG = 1.0, 3.0   # m: tracks this far apart across are two (a switch's legs are one); the tracks counted lie
+                          # within this far along
+BUMP = 0.010              # m: tracks side by side whose cross levels, as read, lie farther apart than this are a bump
+
+
+def surface(city, levels, step=CL.STEP):
+    """(the edges' cross levels with the samples in a common area replaced by the surface's fall across the track, the
+    metres replaced). levels: each edge's as read (None: level); a sample is in a common area where TRACKS and more
+    tracks lie side by side over SPREAD m round it, on track the rule holds on (not grass or ballast, not by a span), and
+    is replaced where those tracks' readings there lie over BUMP apart."""
+    from scipy.spatial import cKDTree
+    T = city.T
+    px, py, pz, pc, pu, pv = [], [], [], [], [], []
+    for e, line in enumerate(T.lines):
+        L = T.length[e]
+        for t in np.arange(0.0, L + 1e-9, city.step):
+            z = city.height(e, float(t))
+            if z is not None:
+                q = line.interpolate(float(t))
+                a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
+                m = math.hypot(b.x - a.x, b.y - a.y) or 1
+                px.append(q.x)
+                py.append(q.y)
+                pz.append(z)
+                pc.append(level_at(levels[e], float(t), step, L))
+                pu.append((b.x - a.x) / m)
+                pv.append((b.y - a.y) / m)
+    if not px:
+        return list(levels), 0.0
+    px, py, pz, pc, pu, pv = (np.array(x) for x in (px, py, pz, pc, pu, pv))
+    tree = cKDTree(np.c_[px, py])
+    out, metres = [], 0.0
+    for e, line in enumerate(T.lines):
+        L = T.length[e]
+        n = int(L / step) + 2
+        ts = np.minimum(np.arange(n) * step, L)
+        open_bed = [(a, b) for a, b, st, *_ in (city.styles[e] if city.styles else ()) if st in CL.OPEN_BED]
+        spans = [(a - CL.NEAR_SPAN, b + CL.NEAR_SPAN) for a, b in (city.spans[e] if city.spans else ())]
+        v = np.array([level_at(levels[e], float(t), step, L) for t in ts])
+        got = False
+        for k, t in enumerate(ts):
+            z0 = city.height(e, float(t))
+            if z0 is None or any(a <= t <= b for a, b in open_bed + spans):
+                continue
+            q = line.interpolate(float(t))
+            a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
+            dx, dy = b.x - a.x, b.y - a.y
+            m = math.hypot(dx, dy) or 1
+            dx, dy = dx / m, dy / m
+            idx = np.array(tree.query_ball_point((q.x, q.y), REACH))
+            ox, oy, oz = px[idx] - q.x, py[idx] - q.y, pz[idx]
+            d = np.hypot(ox, oy)
+            keep = np.abs(oz - z0) <= STEP0 + FALL * d
+            ox, oy, oz, d, idx = ox[keep], oy[keep], oz[keep], d[keep], idx[keep]
+            lat = -ox * dy + oy * dx
+            beside = np.abs(ox * dx + oy * dy) <= ALONG
+            here = np.sort(lat[beside])
+            if len(here) < TRACKS or here[-1] - here[0] < SPREAD or 1 + int((np.diff(here) > APART).sum()) < TRACKS:
+                continue
+            # (the tracks' readings there, as this edge is drawn: a track drawn the other way reads the other sign)
+            as_ours = pc[idx[beside]] * np.sign(pu[idx[beside]] * dx + pv[idx[beside]] * dy)
+            if max(as_ours.max(), v[k]) - min(as_ours.min(), v[k]) <= BUMP:
+                continue
+            w = np.exp(-d * d / (4 * SIGMA ** 2))  # (the square root of the weight: the fit squares it)
+            co = np.linalg.lstsq(np.c_[np.ones(len(d)), ox, oy] * w[:, None], oz * w, rcond=None)[0]
+            c = float(np.clip(-(-co[1] * dy + co[2] * dx) * CL.GAUGE, -CANT_MAX, CANT_MAX))
+            v[k] = c if abs(c) >= CL.FLANK * CL.GAUGE else 0.0
+            got = True
+            metres += step if k < n - 1 else 0.0
+        if got:
+            v = CL.ramp(v, SLOPE * step)
+            ints = [int(round(x * 1e5)) for x in v]
+            out.append(ints if any(ints) else None)
+        else:
+            out.append(levels[e])
+    return out, metres
+
+
 def steps(levels, passes, limit=0.002):
     """The passes where the two edges' cross level at their node differs by over `limit` m: [(metres, edge, end, edge,
     end)], the largest first."""
@@ -398,7 +489,9 @@ def main():
         if (k + 1) % 200 == 0:
             print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
     read, length = levels, city.T.length
-    levels = join(read, length, P)
+    levels, common = surface(city, read)
+    print(f"one surface where {TRACKS} and more tracks lie together: {common / 1000:.1f} km of track take its fall; {time.time() - t0:.0f} s", flush=True)
+    levels = join(levels, length, P)
     tilted = sum(sum(1 for x in v if abs(x) >= 200) for v in levels if v) * CL.STEP / 1000
     print(f"the tracks' cross level ({city.build}): {sum(1 for v in levels if v)} edges tilt, {tilted:.1f} km by 2 mm and more; "
           f"{time.time() - t0:.0f} s")

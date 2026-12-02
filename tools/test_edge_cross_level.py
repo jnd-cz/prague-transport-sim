@@ -118,5 +118,46 @@ class Join(unittest.TestCase):
         self.assertEqual((got[0][-3:], got[2][:3], X.steps(got, passes)), ([0, 83, 83], [1417, 2083, 2750], []))
 
 
+class Surface(unittest.TestCase):
+    """Four tracks 3.5 m apart west to east on a yard that falls 2 % to the south (30 mm across a track), a fifth alone
+    60 m north of them."""
+
+    def yard(self, tops=None):
+        ys = [0.0, 3.5, 7.0, 10.5, 70.0]
+        T = track_paths.Tracks(graph([[(0, y), (60, y)] for y in ys], []), [1] * 5)
+        tops = tops or [100.0 + .02 * y for y in ys]
+        c = types.SimpleNamespace(T=T, step=2.0, z=[[round(z * 1000)] * 32 for z in tops], styles=[[] for _ in ys],
+                                  spans=[[] for _ in ys])
+        c.height = lambda e, t: X.City.height(c, e, t)
+        return c
+
+    def test_every_track_of_a_yard_takes_its_fall(self):
+        # as read: one track tilted 45 mm the wrong way, its neighbours level
+        read = [None, [-4500] * 32, None, None, [2000] * 32]
+        got, metres = X.surface(self.yard(), read)
+        for e in range(4):   # (the left rail the higher one, heading east: -30 mm)
+            self.assertTrue(all(abs(v + 3000) <= 2 for v in got[e]), got[e][:4])
+        self.assertEqual(got[4], read[4])   # (a track alone keeps what the rule read)
+        self.assertEqual(metres, 4 * 62.0)
+        # where the four read alike, within BUMP, the rule's own reading stays
+        alike = [[-2000] * 32, [-2500] * 32, [-2000] * 32, [-2800] * 32, None]
+        self.assertEqual(X.surface(self.yard(), alike), (alike, 0.0))
+
+    def test_a_track_on_another_terrace_is_not_of_the_surface(self):
+        # the fourth track a metre up: three are left side by side, and the plane is theirs
+        c = self.yard([100.0, 100.07, 100.14, 101.21, 101.4])
+        got, _ = X.surface(c, [None, [4000] * 32, None, None, None])
+        self.assertTrue(all(abs(v + 3000) <= 2 for v in got[1]))
+        self.assertIsNone(got[3])   # (two tracks are no common area: its own reading stays)
+
+    def test_open_track_and_a_level_yard_stay(self):
+        c = self.yard()
+        c.styles[1] = [[0.0, 60.0, "ballast", "lidar"]]
+        read = [[4000] * 32, None, None, None, None]
+        self.assertIsNone(X.surface(c, read)[0][1])
+        flat = self.yard([100.0, 100.007, 100.014, 100.021, 100.0])   # (0.2 % across: under FLANK)
+        self.assertEqual(X.surface(flat, read)[0][:4], [None] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()
