@@ -312,8 +312,10 @@ def of_line(ln, root=ROOT, lidar=None, box=None):
     if lidar is None:
         import wall_lines
         lidar = wall_lines.ipr_lidar()
-    p = os.path.join(root, "data", f"line{ln}.dtm.json")
-    D = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"areas": []}
+    import place_files
+    p = place_files.data(root, ln, "dtm.json")
+    D = (place_files.HELD[str(ln)][1] if str(ln) in place_files.HELD
+         else json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {"areas": []})
     if box is None and D["areas"]:
         xy = np.array([q[:2] for a in D["areas"] for q in a["r"]], float)
         bounds = (*xy.min(0), *xy.max(0))

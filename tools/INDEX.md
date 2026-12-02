@@ -100,6 +100,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `osm_validate.py` (-P -E)
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy queu… · DEVELOPING.md › The project overview
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
+- `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto with th… · DEVELOPING.md › Which places a ground change runs
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps

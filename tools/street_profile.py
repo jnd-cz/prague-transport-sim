@@ -1642,7 +1642,8 @@ def lod2_plan(ln, root=ROOT):
     """IPR's LOD2 buildings of a line in plan (data/lineN.geo.json `buildings`, .bld.bin: registration.py), bridges left
     out: an STRtree of their triangles, or None."""
     import shapely
-    p = os.path.join(root, "data", f"line{ln}.geo.json")
+    import place_files
+    p = place_files.data(root, ln, "geo.json")
     if not os.path.exists(p):
         return None
     tab = json.load(open(p, encoding="utf-8")).get("buildings")
