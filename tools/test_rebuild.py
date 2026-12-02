@@ -554,7 +554,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         ["all 12 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
+                         ["all 13 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
