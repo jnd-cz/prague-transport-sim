@@ -31,6 +31,8 @@ to its right at every point:
   #770): one with heights by its outline, one on the lidar's ground by its low side's edge;
 - Geoportál's retaining walls are wall lines too where the survey has none within GEO_NEAR (geoportal_lines, #765),
   their top from their own height over the foot (retained);
+- the outlines of the survey's footings under a bridge's end, where its deck lands on the ground, are wall lines
+  (deck_lines, #996): an abutment's foot, the build leaving the footing areas out (tools/zps_layers.py, #548);
 - a stretch is cut where its line turns by over TURN, and a piece under PIECE between two turns is none: a side is
   read square to the line, so at a corner it is another ground, and smoothed round the corner it was carried there.
   At the Modřany abutment's corner (line 17 (-2392.7, -9250.8)) the wall's line jogs 0.5 m before it runs along the
@@ -493,19 +495,117 @@ def geoportal_lines(ln, root=ROOT, box=None, survey=()):
     return out, hs
 
 
-def _dtm(ln, root):
-    """data/lineN.dtm.json's areas (kept while the file is the same one)."""
+DECK_EDGE = 1.5  # m round a deck: still under its edge (ground_mesh.DECK_EDGE)
+DECK_NEAR = 15.0  # m: a deck's outline points this near a structure line's point give the deck's level over it
+LAND_AT = (2.5, 3.0, 3.5)  # m out of a deck's edge: where IPR's raster is read for the ground it lands on (FIT's, past the smear)
+LAND = 1.0  # m: a deck's edge with the raster out of it this near its own height lands there (a bridge's end)
+END_IN = 5.0  # m in from a deck's landing edge: where an abutment's foot lies under it (Slánská's 2.3 m)
+COVER_SHARE = 0.6  # a deck landing along more of its outline is a cover at grade (a street over a passage), no bridge
+
+
+def landing(ring, lidar):
+    """Where a deck's outline (a ring [[x, y, z]]) lands on the ground: its runs (MIN_LEN or longer) along which IPR's
+    raster LAND_AT out of it stands within LAND of the outline's own height, as [(n, 3)]; and the share of its
+    outline that lands."""
+    P = np.array([q[:3] for q in ring if len(q) >= 3 and q[2] is not None], float)
+    if len(P) < 3:
+        return [], 0.0
+    P = np.vstack([P, P[:1]])
+    if float((P[:-1, 0] * P[1:, 1] - P[1:, 0] * P[:-1, 1]).sum()) < 0:
+        P = P[::-1]  # (anticlockwise: the deck to the left, out of it to the right)
+    S = sample(P)
+    if len(S) < 2:
+        return [], 0.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        out = np.nanmedian(np.stack([np.asarray(lidar(S[:, 0] - S[:, 3] * o, S[:, 1] - S[:, 4] * o), float)
+                                     for o in LAND_AT]), 0)
+    with np.errstate(invalid="ignore"):
+        on = np.abs(out - S[:, 2]) <= LAND
+    d = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(S[:, 0]), np.diff(S[:, 1])))])
+    return [S[a:b + 1, :3] for a, b in runs(on, d)], float(on.mean())
+
+
+def deck_lines(ln, root=ROOT, box=None, lidar=None):
+    """The outlines of the survey's footings at a deck (data/lineN.dtm.json `footings`, tools/dtm.py at_decks) under a
+    bridge's end: within END_IN in from the edge where a deck (an area of level 1 and above but a roof) lands on the
+    ground (landing) or DECK_EDGE out of it, STEP or more under the deck's level (its outline's median height within
+    DECK_NEAR). Their runs there, MIN_LEN or longer, [(n, 3)] with the survey's heights (#996).
+    Where a deck lands on an abutment the survey has the abutment as a footing area (layer 010000018303, which the
+    build leaves out of its areas, tools/zps_layers.py) whose outline runs along the street's edge under the deck's
+    end at the street's level and along the deck's end at the deck's: Slánská's road bridge, line 9 (-8265, -1440), from
+    339.4-340.8 m to 346.7-346.9 m 2.3 m apart. With no line there the street's edge took IPR's raster, which smears
+    the face over a metre and more: under the deck's end the ground rose 2 m in the last metre before the face and stood
+    in teeth of 1-2 m along it, the raster's cells of the footing read with the street's.
+    - The footing's other side, along the deck's end at the deck's level, is the deck's edge and no foot: taken too,
+      the strip between the two lines took the street's level where IPR's raster in it was the nearer to the street's,
+      and the stretch along the foot began 4 m in from the footing's west corner, a bump of 0.7 m on the sidewalk.
+    - The footings only, not every structure outline (the technical map's `Hranice_stavby`): under the Magistrála by
+      Hlavní nádraží (line 9 (1075, -338)) those at the bridges' ends made 23 m of stretches off the survey's walls,
+      and one pulled the car park on its wall's top (area 232, 205.5 m, its height open on #788) down to IPR's 199.5 m
+      under the deck. Under the whole of a deck they made 365 m, and the place's steep faces went from 394 to 719 m².
+    - A deck landing along COVER_SHARE or more of its outline is a cover at grade, a street over a passage (covers.py),
+      and gives none: a bridge lands at its ends.
+    - stretches() takes their runs off the survey's own wall lines (within PAIR, off_survey): there the wall is
+      surveyed once already.
+    A pier in a level road makes no stretch (no step across it)."""
+    import shapely
+    import place_files
+    from ipr_dtm import FILLS
+    decks = [a for a in _dtm(ln, root) if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3]
+    feet = [f for f in _dtm(ln, root, "footings") if f.get("l", 0) == 0 and len(f.get("r") or []) >= 3]
+    if not decks or not feet:
+        return []
+    key = (place_files.data(root, ln, "dtm.json"), id(feet), os.path.getmtime(FILLS) if os.path.exists(FILLS) else None)
+    if deck_lines.kept[0] != key:
+        lidar = lidar or ipr_lidar()
+        from scipy.spatial import cKDTree
+        polys, ends = [], []
+        for a in decks:
+            g = shapely.Polygon([q[:2] for q in a["r"]])
+            polys.append(g if g.is_valid else shapely.make_valid(g))
+            land, share = landing(a["r"], lidar)
+            if share < COVER_SHARE:
+                ends += [shapely.LineString(q[:, :2]).buffer(END_IN) for q in land]
+        out = []
+        if ends:
+            Z = shapely.intersection(shapely.union_all(ends), shapely.union_all(polys).buffer(DECK_EDGE))
+            shapely.prepare(Z)
+            V = np.array([q[:3] for a in decks for q in a["r"] if len(q) >= 3 and q[2] is not None], float)
+            tree = cKDTree(V[:, :2])
+            for f in feet:
+                p = np.array([[v if v is not None else np.nan for v in q[:3]] for q in f["r"] + f["r"][:1]], float)
+                if not Z.intersects(shapely.LineString(p[:, :2])):
+                    continue
+                S = sample(p)
+                if len(S) < 2:
+                    continue
+                top = np.array([np.median(V[n, 2]) if n else np.nan for n in tree.query_ball_point(S[:, :2], DECK_NEAR)])
+                with np.errstate(invalid="ignore"):
+                    on = shapely.contains_xy(Z, S[:, 0], S[:, 1]) & (S[:, 2] <= top - STEP)
+                dd = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(S[:, 0]), np.diff(S[:, 1])))])
+                out += [S[a:b + 1, :3].copy() for a, b in runs(on, dd)]
+        deck_lines.kept = (key, out)
+    return [p for p in deck_lines.kept[1] if _reaches(p, box)]
+
+
+deck_lines.kept = (None, [])
+
+
+def _dtm(ln, root, part="areas"):
+    """data/lineN.dtm.json's areas, or another of its lists (`footings`; kept while the file is the same one)."""
     import place_files
     if str(ln) in place_files.HELD:   # (a tile's slice: its survey is held, not a file)
-        return place_files.HELD[str(ln)][1].get("areas", [])
+        return place_files.HELD[str(ln)][1].get(part) or []
     path = place_files.data(root, ln, "dtm.json")
     if not os.path.exists(path):
         return []
     key = (path, os.path.getmtime(path))
     if _dtm.kept[0] != key:
         with open(path, encoding="utf-8") as f:
-            _dtm.kept = (key, json.load(f).get("areas") or [])
-    return _dtm.kept[1]
+            d = json.load(f)
+        _dtm.kept = (key, {"areas": d.get("areas") or [], "footings": d.get("footings") or []})
+    return _dtm.kept[1].get(part) or []
 
 
 _dtm.kept = (None, [])
@@ -608,7 +708,8 @@ def stretches(ln, root=ROOT, box=None, lidar=None, extra=(), stairs=None):
     walls, sides = strip_lines(ln, root, box, src + areas, lidar)
     known = src + wall_outlines(ln, root, box, strips=True) + [p for p, g in zip(*strips(ln, root, box)) if g]
     geo, hs = geoportal_lines(ln, root, box, known)
-    lines = src + walls + geo
+    # (and an abutment's foot under a deck's end where the survey has no wall line within PAIR: the same wall, #996)
+    lines = src + walls + geo + off_survey(deck_lines(ln, root, box, lidar), known, PAIR)
     out = of_lines(lines + list(extra), lidar, areas, set(range(len(lines), len(lines) + len(extra))),
                    {len(src) + len(walls) + k: h for k, h in enumerate(hs)},
                    {len(src) + k: v for k, v in enumerate(sides) if v}, raised={k for k, v in enumerate(lv) if v >= 1})
