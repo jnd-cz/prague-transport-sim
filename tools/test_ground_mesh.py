@@ -1622,6 +1622,17 @@ class Border(unittest.TestCase):
 
 
 class Faces(unittest.TestCase):
+    def test_a_lattice_lines_ends_are_on_the_um(self):
+        # (an outline no lattice line meets at a grid point: every end is a crossing GEOS computed)
+        g = shapely.Polygon([(0.137, 0.211), (23.713, 1.409), (21.301, 17.823), (2.559, 19.017)])
+        for got in (gm.lattice(g), gm.lattice(g, 1.0), gm.bends(g, lambda x, y: 2.0 * np.sin(x))):
+            c = shapely.get_coordinates(got)
+            self.assertGreater(len(c), 8)
+            np.testing.assert_array_equal(c, np.round(c, 6))
+        # (and where they were: a crossing moves by less than a µm)
+        raw = shapely.get_coordinates(gm.lattice(g))
+        self.assertTrue(g.buffer(2e-6).covers(shapely.MultiPoint(raw)))
+
     def test_distant_line_keeps_the_diagonal_and_height_of_a_lattice_face(self):
         # A 5 m cell with four heights like the lidar green on line 23. Two entries per tree node reproduce
         # the changed order of a real tile's spatial query with only one line outside this cell.

@@ -1156,9 +1156,19 @@ def lowered_heights(px, py, z, zroad, low, width, ramp):
     return out
 
 
+def on_um(g):
+    """g with its coordinates on the µm. A lattice line ends where it crosses a piece's outline, and that point goes to
+    the mm when the faces are noded (tile_faces). GEOS cuts a line as long as the piece's bounds, and a piece reaching
+    past the build's box is cut by it: the crossing's last bits went by the box, and one half a mm between two grid
+    points went to either. Of the lines' 558 tiles five had such a vertex 1 mm apart from 200 m round the tile and
+    from a ring of tiles (e-1486_n-2081: (453.256, 75.0) or (453.257, 75.0) from the tile's corner, #715). On the µm
+    first the bits are gone, as the pieces' own are (ground_partition.on_grid)."""
+    return shapely.transform(g, lambda c: np.round(c, 6))
+
+
 def lattice(g, step=None):
     """Lines every `step` m (SURVEY_LATTICE) in x and in y on the tiles' grid (S-JTSK, geo.on_grid), inside g (None when
-    none crosses it)."""
+    none crosses it), their ends on the µm (on_um)."""
     step = step or SURVEY_LATTICE
     x0, y0, x1, y1 = g.bounds
     xs = np.arange(on_grid(x0, step, 0), x1, step)
@@ -1166,7 +1176,7 @@ def lattice(g, step=None):
     segs = [((x, y0 - 1), (x, y1 + 1)) for x in xs.tolist()] + [((x0 - 1, y), (x1 + 1, y)) for y in ys.tolist()]
     if not segs:
         return None
-    return shapely.intersection(shapely.MultiLineString(segs), g)
+    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
 
 
 LATTICE_FINE = 1.0  # m: a lattice cell its surface bends in is cut to this
@@ -1213,7 +1223,7 @@ def bends(g, at, step=None, fine=LATTICE_FINE, tol=LATTICE_BEND):
             segs.append(((cx, cy + k * fine), (cx + step, cy + k * fine)))
     if not segs:
         return None
-    return shapely.intersection(shapely.MultiLineString(segs), g)
+    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
 
 
 BED_OVER = 2.0  # m: a survey area this far under the bed over it in plan is under a structure, not on the bed (#761; the
@@ -2886,7 +2896,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
                 # smooth, line 37 s 2348 (3397, 3), and the seams of 10 cm rose 441 -> 536 on that line, #770)
                 g = bends(q["g"], under_at) if by_walls is not None and by_walls.intersects(q["g"]) else None
                 if g is not None and not g.is_empty:
-                    g = g.intersection(by_walls)
+                    g = on_um(g.intersection(by_walls))
             else:
                 kd = "road" if q["c"] in STREETS_ROAD else "sidewalk"
                 g = bends(q["g"], lambda px, py, kd=kd: streets.at(kd, px, py))
@@ -2905,7 +2915,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             f = stairs_flight(D["areas"][q["area"]], stairs)[1]
             g = profile_lines(f, q["g"]) if isinstance(f, FlightProfile) else None
             if g is not None and not g.is_empty:
-                lines.append(g)
+                lines.append(on_um(g))
     for k, q in enumerate(pieces["bed"]):
         lines.append(q["g"].boundary)
         owners.append(("bed", k, q["g"]))
