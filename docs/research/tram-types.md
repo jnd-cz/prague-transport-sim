@@ -359,7 +359,7 @@ procedures [S, k-report, 2026-01].
 | T3R.P mass | 16 t (DPP textbook) · 16,250 kg (Freml, Plzeň) · 17.3 t (DPP 2026) · 17.33 t (Krupička) | DPP 2026 |
 | T3 mass | 17.0 t (1977 book; eltroll2) · 18.1 t (imhd, Bratislava) | per type |
 | KT4SU mass | 19.5 t (strassenbahn-online) · 20.3 t (depo.vn.ua) | [?] |
-| T3 brake steps 1–4 | 133–143 … 238–262 A (Soviet table) · 160 / 211 / 262 / 306 A (`src/tr37.js`, inferred from the wiring diagram) | check ČKD part 19 |
+| T3 brake steps 1–4 | 133–143 … 238–262 A (Ivanov 1977, Table 9) · 160 / 211 / 262 / 306 A (`src/tr37.js`, inferred from the wiring diagram) | Ivanov's: ČKD's parts are silent, a ride favours it (§ 2, #1007) |
 | brake preparation | 40 A (CVAG) · 30–60 A (Soviet table; Rozvodiuk) · 50–70 or 60–80 A (DDR forums) · 50 A (`src/tr37.js`) | a per-car setting [D] |
 | T4D steps | brake 6 the rear track brakes and 7 all, or 5 rear and 6 emergency; four or six shunt steps (forum posts) | [?] |
 | T3R.P containers | CDC 100B for all (round 1) · CDC 100B and 100BP (Cegelec's lists) | Cegelec |
