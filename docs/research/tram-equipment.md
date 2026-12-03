@@ -14,9 +14,10 @@ gearbox or coupler. One body, bogie, gear, motor curve and KE 13 pantograph serv
 pivots, disc brakes and 44 kW motors the T3R.PLF too. What varies car by car (door leaves, a cab A/C box, VM or PR-1
 tyres, a DT-01 or DT-06) now has counted shares, so the game can draw a realistic mix. New for the driving model: ČKD's
 sheet settles the TE 022 at 40 kW; the type tables give the T6A5's and KT8D5.RN2P's gear ratios; their T3SU brake
-currents are Ivanov's relay table, which the ride of 7290 favours over the model's inferred steps (§12). The displays and announcements can
-follow PID's binding rules, although the commonest unit, Apex's "DT-06", is in no public source. Missing: wheel-profile
-drawings, a sourced coupling height, the DT-06's screens, Stemmann Fb 500 data, colours confirmed by photos, any
+currents are Ivanov's relay table, which the ride of 7290 favours over the model's inferred steps (§12). The displays
+and announcements can follow PID's binding rules; the commonest unit, Apex's DT-06, is known from a 2023 contract, a
+2013 cab photo and a fan's simulator, not a manual (§10.1). Missing: wheel-profile drawings, a sourced coupling height,
+the DT-06's screens as fitted in a T3R.P, Stemmann Fb 500 data, colours confirmed by photos, any
 recording of equipment sounds. DPP's procurement records and the project's own rides are the best routes to them.
 
 Tags as in [tram-types.md](tram-types.md): **[S]** stated by the cited source, **[D]** derived (the basis is given),
@@ -482,8 +483,37 @@ https://www.buse.cz/; https://www.bobek.cz/buse/; https://wiki.taktpraha.cz/proj
 TESLA-VÚST's radio sector) [S]. The fan site's split is in §1.2: **DT-06** on most rebuilt Tatras and 33 of 44 14T,
 **DT-01** on the older cars, **DT-04** on the 15T [S]. The PID list names **DT-09** (IBIS + Ethernet; T3R.P, T3R.PLF,
 KT8D5.RN2P, 14T, 15T) and **DT-10** (Ethernet; 52T, delivered by Apex through Škoda in 2025), both uncertified because
-neither yet meets PID's rules for stop announcements and switching displays to the next stop. **No description, photo
-or manual of "DT-06", DT-09 or DT-10 was found** [?]; Apex lists only DT 01–04.
+neither yet meets PID's rules for stop announcements and switching displays to the next stop. Apex lists only DT
+01–04; no datasheet or manual of DT-06, DT-09 or DT-10 was found [?].
+
+**DT-06 is Apex's own type name** (focused search, #1007) [S]: DPP bought "50 ks palubních počítačů DT06 pro tramvajové
+vozy" from Apex for 2,140,000 Kč without VAT (contract 0005660023, 29 June 2023, one bid; its technical annex 1 is not
+published: `equipment/ois-displays/dt06-smlouvy/KS_palubni_pocitace_tram_smlouva25009155.pdf`, annex 2 beside it).
+Liberec ordered a "DT06/LTE" in 2025 (`DPMLJ_0280_objednavka_DT06_LTE_smlouva32048268.pdf`), which fits the ex-Liberec
+T2R 6003 and 6004 carrying one; DPP's works repaired a DT06 for Strausberg in 2026. DPP's 2023 passenger-counting annex
+puts "palubní počítač APEX" on Ethernet (IBIS as fallback) in T3R.PLF, KT8D5.RN2P and 15T, giving GPS position, NTP
+time, line and stop numbers (`DPP_APC_priloha1_specifikace_dila_soubor32668583.pdf`). How DT-06 relates to PID's DT-09
+is not stated [?]; a later generation or the certified name of the same unit [E].
+
+**What the DT-06 looks like** [S photo; field reading D]: KT8D5.RN2P 9072's cab on 18 August 2013
+(`dt06-commons/kt8d5rn2p-9072-cab-2013.jpg`, crop `crop_KT8D5RN2P_9072_2013_apex_touch_unit.jpg`, CC BY-SA 3.0) shows a
+compact dark-grey "APEX" unit set into the left of the desk: a landscape colour touch screen (about 7 in [E]), a
+touch-memory contact, a speaker grille and a USB port with a blue lamp; the buttons ZAPNUTÍ ŘÍZENÍ, VYPNUTÍ ŘÍZENÍ,
+VZAD, PLOŠINA below it. The screen: "Hostivařská", a clock and date, "Nádr. Hostivař", "422" "422" (announcer and
+orientation codes [D]), "Terminál podřízený", "22/103" (line/run [D]), "9072", buttons Dispečer, an icon, a green
+"Vyhlaš" and an "X" box (no switch set [D]). "Terminál podřízený" on unattended cabs (also on the DT-01 of a T3SUCS in
+2011, `dt06-commons/t3sucs-cab-2011.jpg`) suggests the inactive cab's or second car's unit follows the driving one [E].
+No photo of a DT-06 in a T3R.P or 14T cab was found [?].
+
+**A fan's simulator of the DT-06** (YouTube 3KEipxzmIy4, "PP APEX DT-06 – Tramvaje Praha (DPP) – malá ukázka", channel
+"MHD praha", 4 Nov 2024, 3 min; watched, not saved) [S video; how far it copies the real unit ?]: log-in "Přihlášení"
+with "Kód řidiče" and a keypad, "Potvrzení"; the main screen with "Příští zastávka", "Cílová zastávka", "Hlásič",
+"Orientace", a line for the departure time and stop ("19:01 Sídliště Řepy") or "Zátah – jízda bez cestujících",
+"Linka / pořadí" ("10/315", "0/83" for a depot run), "Ev. číslo", buttons Dispečer, Menu, Vyhlaš (orange) and a green
+"A"; "Hlášení" with eight canned announcements (Porucha, Omluva za zpoždění, Konečná zastávka, Trvalá změna linky,
+Vyčkáváme na odj. dle JŘ, Přepravní kontrola, Přestup na metro, Přerušen provoz metra); "Změna linky a pořadí" with a
+keypad. Its fields match the DT 04's and the 9072 photo's. DPP's 2017 exam (q. 175): the inverse line number of a depot
+run is set by entering 1000 + the line number in "Orientace" mode [S].
 
 **DT 01–03, the keypad units** [S Apex]: a black frame with a **yellow-green monochrome LCD, 4 lines × 20 characters**
 (up to 5 × 25); dispatcher keys on top, red "! Tíseň !", blue "Dopravní dispečer", yellow "Vlakový dispečer", white
@@ -562,7 +592,7 @@ blind gong + "linka" + line + "směr" + destination. **The voice: Dagmar Hazdrov
 since autumn 2022**, about 1,600 recordings, each stop with rising and falling intonation (PID, 28 Jul 2022). Apex's
 ICU 10 plays them; the driver's duty is rules-d1-2.md D12-S5.
 
-**Missing [?]:** DT-06, DT-09, DT-10 screens and keys; the gong recordings; PID's fonts; BUSE disc pitch and colour in
+**Missing [?]:** the DT-06's screens beyond one 2013 photo and a fan's simulator, the DT-09 and DT-10; the gong recordings; PID's fonts; BUSE disc pitch and colour in
 Prague; panel-fitting years; the DORIS protocol.
 
 ## 11. What the game can use first
@@ -637,7 +667,7 @@ What to photograph, measure and record in the field for these gaps: [tram-photos
 |---|---|
 | Wheel profiles (VM, PR-1, PR-K, K100), worn limits | DPP's contract annex 2 drawings (DPP or Pražská strojírna); Holič 2010 (https://theses.cz/id/dycjpr?lang=en); Zelenka's "Kolo–kolejnice" study; Pražská strojírna's 2023 report (https://dfjp.upce.cz/en/publikace-detail/39887980); spkv.upce.cz in a browser |
 | Coupling height, swing, head | measuring or calibrated photos; ČKD's 1982 T3 mechanical manual (print); Efremov 1970 (held, `books/efremov-1970-teoriya-mekhanicheskogo-oborudovaniya.djvu`, needs a DjVu decoder) |
-| DT-06, DT-09, DT-10 screens | cab photos or videos (a Prague driver's YouTube channel, per Echo24); the held `dpp/oskar-15t-2011.pdf` (unread); Apex or DPP |
+| DT-06, DT-09, DT-10 screens | cab photos (tram-photos.md tier 4); the DT06 contract's unpublished annex 1 (DPP); cab-ride videos (a Prague driver's YouTube channel, per Echo24); the held `dpp/oskar-15t-2011.pdf` (unread); Apex |
 | 52T collector, motor, gearbox, coupler, bogies, magnets | a future DPP 52T textbook; the fan site's "?" fields; Škoda; DP kontakt |
 | Fb 500, Lekov dimensions, KE 13M as built, roof positions | Stemmann's 2004 Wayback pages; DPP tender Z2022-005444 (pantographs for 15T and KT8, a search summary) on Tenderarena; Wabtec; Alfa Union; photos |
 | Door heights, widths, tones | measuring; rides; decoding the held GSM file |
