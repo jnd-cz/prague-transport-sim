@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The passengers' cabin and boarding logic (#249 step 1): python -P -E tools/test_passengers.py (its own server on a free port).
+"""The passengers' saloon and boarding logic (#249 step 1): python -P -E tools/test_passengers.py (its own server on a free port).
 
-On the game's hybrid T3 (assets/t3h/tatra-t3-hybrid-nc.glb), in a page: the passenger lab's preparation (tools/cabin/)
+On the game's hybrid T3 (assets/t3h/tatra-t3-hybrid-nc.glb), in a page: the passenger lab's preparation (tools/saloon/)
 finds the 24 seats, the three doors with three entry levels each and the cab's exclusion, tied to the file's SHA-256; its
 packings have no overlapping body outlines but the dense rows (the lab's nominal-110 stress, 53 pairs); the lab's timing
-scenarios (tools/cabin/passenger-timing.js: every packing filled and emptied, 10 out / 10 in, both exit policies, with its
+scenarios (tools/saloon/passenger-timing.js: every packing filled and emptied, 10 out / 10 in, both exit policies, with its
 checks: no place taken twice, counts conserved, both streams of every door used together, doorway places last in and
 first out) pass and give the lab's recorded times (tests/passenger-timing.json of street-life-boarding v14, revision 10),
-so the modules brought into src/passengers/ work as they did there. A short search (tools/cabin/packing-search.js) gives
+so the modules brought into src/passengers/ work as they did there. A short search (tools/saloon/packing-search.js) gives
 a packing with no overlapping outlines and at least the lab's adaptive count, the same twice for one seed. With the
 game's alighting pace (src/passengers/exit-flow.js GAME_PACE) a full car empties before it fills, on the lab's packing
 and on the search's, everyone out and the places free, approaching alighters of a door 0.50 m apart and more and one
@@ -38,10 +38,10 @@ LAB = {"aligned": {"full": {"boardingDoorClear": 35.325, "boardingSettled": 43.5
 PAGE = """async () => {
   const bytes = async (u) => (await fetch(u)).arrayBuffer();
   const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const { input } = await import('/tools/cabin/body-footprint.js');
-  const { prepareLayout } = await import('/tools/cabin/prepare-layout.js');
-  const { prepareFloor } = await import('/tools/cabin/prepare-floor.js');
-  const { passengerTiming } = await import('/tools/cabin/passenger-timing.js');
+  const { input } = await import('/tools/saloon/body-footprint.js');
+  const { prepareLayout } = await import('/tools/saloon/prepare-layout.js');
+  const { prepareFloor } = await import('/tools/saloon/prepare-floor.js');
+  const { passengerTiming } = await import('/tools/saloon/passenger-timing.js');
   const { convexOverlap } = await import('/src/passengers/packing-geometry.js');
   const m = await bytes('/assets/t3h/tatra-t3-hybrid-nc.glb'), p = await bytes('/assets/people/person-near.glb'), sha = await hex(m);
   input.person = p; input.personSha = await hex(p);
@@ -50,7 +50,7 @@ PAGE = """async () => {
     cab: layout.exclusions.map((e) => e.id) };
   const opts = { packings: [{ search: { id: 'search', moves: 150, seed: 7 } }, { search: { id: 'again', moves: 150, seed: 7 } }] };
   const { files } = await prepareFloor(layout, m, sha, opts);
-  const L = files['t3-cabin-layout.json'];
+  const L = files['t3-saloon-layout.json'];
   out.packings = Object.fromEntries(L.standing.configurations.map((c) => {
     let pairs = 0;
     for (let i = 0; i < c.places.length; i++) for (let j = i + 1; j < c.places.length; j++) if (convexOverlap(c.places[i].footprintWorld, c.places[j].footprintWorld)) pairs++;
@@ -62,11 +62,11 @@ PAGE = """async () => {
   // alighters of a door and two on one stream's steps
   const { GAME_PACE } = await import('/src/passengers/exit-flow.js');
   const { createBoardingController } = await import('/src/passengers/boarding-state.js');
-  const { createPassengerTests } = await import('/tools/cabin/passenger-tests.js');
-  const { selectCabinPacking } = await import('/src/passengers/cabin-space.js');
+  const { createPassengerTests } = await import('/tools/saloon/passenger-tests.js');
+  const { selectSaloonPacking } = await import('/src/passengers/saloon-space.js');
   out.game = {};
   for (const id of ['adaptive', 'search']) {
-    const c = createBoardingController(selectCabinPacking(L, id), { exitPace: GAME_PACE }), t = createPassengerTests(c);
+    const c = createBoardingController(selectSaloonPacking(L, id), { exitPace: GAME_PACE }), t = createPassengerTests(c);
     t.startFull();
     let n = 0, approach = Infinity, stairs = Infinity;
     while (t.report().status === 'running' && n++ < 40000) {
@@ -155,7 +155,7 @@ def main():
                "approach": round(g["approach"], 3), "stairs": round(g["stairs"], 3)} for k, g in r["game"].items()})
     if fails:
         sys.exit("; ".join(fails))
-    print("passenger cabin: the game's T3 gives the lab's layout, packings and times; the search packs at least as many; with the "
+    print("passenger saloon: the game's T3 gives the lab's layout, packings and times; the search packs at least as many; with the "
           "game's pace a full car empties before it fills: pass")
 
 

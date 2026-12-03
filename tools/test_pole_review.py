@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/pole_review.py: the track no support of the overhead line is known along, a card a window, and the answers
+into data/truth.json (#277), on a track of one edge.
+
+    python -P -E tools/test_pole_review.py
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pole_review as P  # noqa: E402
+import ti_supports as T  # noqa: E402
+
+
+class Frame:
+    def to_jtsk(self, x, y):
+        return -x - 740000.0, -y - 1040000.0
+
+
+def sources(**kw):
+    out = {k: np.zeros((0, 2)) for k in ("archive", "service", "osm", "lamp", "placed")}
+    out.update({k: np.asarray(v, float).reshape(-1, 2) for k, v in kw.items()})
+    return out
+
+
+class Cards(unittest.TestCase):
+    # (a track 400 m east from x 0, poles at both ends: the gap from 25 to 375 m, in the grid's squares of 140 m)
+    lines = [shapely.LineString([(0, 10), (400, 10)])]
+
+    def test_a_card_a_square_the_gap_passes_through(self):
+        S = sources(archive=[(0, 12), (400, 12)], osm=[(150, 15)])
+        st = T.gaps(self.lines, P.known({k: v for k, v in S.items() if k != "osm"}))
+        self.assertEqual(st, [(0, 25.0, 375.0, 350.0)])
+        c = P.cards(self.lines, st, S, Frame(), names=lambda x, y: "Test")
+        self.assertEqual([q["x"] for q in c], [70.0, 210.0, 350.0])            # (the squares 0-140, 140-280, 280-420)
+        self.assertEqual([q["id"] for q in c], ["poles@-740070,-1040070", "poles@-740210,-1040070", "poles@-740350,-1040070"])
+        self.assertEqual([q["title"] for q in c], ["115 m near Test", "140 m near Test", "95 m near Test"])
+        self.assertEqual(c[0]["place_options"], {P.POLES: "many"})
+        first = {(m["x"], m["color"]) for m in c[0]["marks"]}
+        self.assertEqual(first, {(0.0, P.COLORS["archive"]), (150.0, P.COLORS["osm"]), (25.0, P.COLORS["gap"])})
+
+    def test_a_track_under_a_roof_needs_no_support(self):
+        hall = shapely.box(100, 0, 300, 20)
+        covered = P.roofs(self.lines, [[]], [hall, shapely.box(1000, 1000, 1010, 1010)])
+        st = T.gaps(self.lines, np.array([(0, 12), (400, 12)], float), covered=covered)
+        self.assertEqual(st, [(0, 25.0, 100.0, 75.0), (0, 300.0, 375.0, 75.0)])   # (the hall's 200 m left out)
+        covered = P.roofs(self.lines, [[[150.0, 250.0]]], [])                   # (a tunnel from 150 to 250 m)
+        self.assertEqual(T.gaps(self.lines, np.array([(0, 12), (400, 12)], float), covered=covered), [(0, 25.0, 145.0, 120.0), (0, 255.0, 375.0, 120.0)])
+
+    def test_a_bridges_lamp_posts_carry_the_wire(self):
+        lamps = np.array([(200, 14), (200, 80)], float)
+        self.assertEqual(P.bridge_lamps(lamps, self.lines, [[[180.0, 260.0]]]).tolist(), [[200.0, 14.0]])
+        self.assertEqual(len(P.bridge_lamps(lamps, self.lines, [[]])), 0)
+
+
+class Import(unittest.TestCase):
+    def test_the_newest_answer_of_each_card_into_the_truth(self):
+        with tempfile.TemporaryDirectory() as root:
+            for d in ("data", os.path.join("reports", "review"), os.path.join("reports", "reviews")):
+                os.makedirs(os.path.join(root, d))
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"readers": {}, "tractionPoles": {"note": "n", "poles": [{"id": "poles@a", "x": 1, "y": 1, "source": "old"}],
+                                                            "walls": []}}, f, indent=1)
+            cards = [{"id": "poles@a", "x": 70.0, "y": 70.0}, {"id": "poles@b", "x": 210.0, "y": 70.0},
+                     {"id": "poles@c", "x": 350.0, "y": 70.0}, {"id": "poles@d", "x": 490.0, "y": 70.0}]
+            with open(os.path.join(root, P.SET), "w", encoding="utf-8") as f:
+                json.dump({"findings": cards}, f)
+            items = {"1": {"kind": P.KIND, "id": "poles@a", "v": P.POLES, "t": 2, "px": 60, "py": 65, "pts": [[60, 65], [95.5, 66]]},
+                     "2": {"kind": P.KIND, "id": "poles@a", "v": P.UNSURE, "t": 1},
+                     "3": {"kind": P.KIND, "id": "poles@b", "v": P.WALLS, "t": 1},
+                     "4": {"kind": P.KIND, "id": "poles@c", "v": P.POLES, "t": 1, "px": 300, "py": 70},   # (one point: held)
+                     "5": {"kind": "other", "id": "poles@d", "v": P.WALLS, "t": 1}}
+            with open(os.path.join(root, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
+                json.dump({"items": items}, f)
+            P.do_import(root=root)
+            with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+                t = json.load(f)
+            sec, readers = t["tractionPoles"], t["readers"]
+        self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]], [("poles@a", 60.0, 65.0), ("poles@a", 95.5, 66.0)])
+        self.assertEqual([(q["id"], q["x"]) for q in sec["walls"]], [("poles@b", 210.0)])
+        self.assertEqual(sec["note"], "n")
+        self.assertEqual(readers, {"tractionPoles": P.READER})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Our set's passengers drawn (#249 step 3): the people of the passenger core (src/passengers/consist.js) as records for
 // the figures (src/people.js), drawing only: it reads the core and writes nothing back, so a seeded run counts the same
-// with or without it. Only a model whose manifest names its cabin (`passengers`; today the hybrid T3's, assets/passengers/).
+// with or without it. Only a model whose manifest names its saloon (`passengers`; today the hybrid T3's, assets/passengers/).
 //
 // The frames (the maintainer's rules for #249): a passenger on the car (its floor or its entry steps) is drawn in the
 // car's own frame, a child of its model's node, so they sway, pitch and lean with the body and are hidden with it (the cab
@@ -46,7 +46,7 @@ export class PassengerView {
 
   // the records of our set's passengers for this frame (src/people.js sync's): { recs, cars: the car nodes }; model: our
   // set's model, posed for this frame; gameView: its crowd's places; shows: the model shows passengers (its manifest's
-  // `passengers`: working doors, a saloon and a cabin measured from it, accepted by the maintainer; docs/vehicles.md)
+  // `passengers`: working doors, a saloon and the saloon's layout measured from it (assets/passengers/), accepted by the maintainer; docs/vehicles.md)
   sync(game, model, gameView, shows = true) {
     const recs = this.recs;
     recs.length = 0;
@@ -70,7 +70,7 @@ export class PassengerView {
         if (!s) { s = { spot: null, off: null, walked: 0, last: null, n: null, shirt: null }; this.seen.set(a.id, s); }
         const who = a.who || null; // (a runner's or a walker's figure goes on: their record's key)
         const r = { key: who || s.key || a.id, parent: null, local: null, m: new THREE.Matrix4(), x: 0, y: 0, z: 0, shirt: null, n: 0, shown: true, pax: null };
-        // the car-local pose (the figure faces +X, as the cabin's frame; scaled to the cabin's fit, as the lab drew them)
+        // the car-local pose (the figure faces +X, as the saloon's frame; scaled to the saloon's fit, as the lab drew them)
         this._q.setFromAxisAngle(UP, a.heading ?? 0);
         const local = new THREE.Matrix4().compose(this._p.set(a.x, a.y, a.z), this._q, this._s.set(fit.x, fit.y, fit.z));
         // (#942: one the core moves faster than a walk, a runner to the steps, runs)

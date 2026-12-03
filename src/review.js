@@ -52,7 +52,8 @@ const ORTHO_CREDIT = 'Ortofoto: IPR Praha (CC BY 4.0)';
 const TRACK_COLORS = { di: '#ff8c1a', osm: '#e040fb', dtmp: '#ffe14a', ortho: '#7cff6b' };
 const options = (f) => f.options || (f.kind === 'trackheight' ? OPTIONS.trackheight : f.src === 'kerbs' || f.kind.startsWith('kerb') ? OPTIONS.kerb : f.src === 'seams' ? OPTIONS.seam : OPTIONS.file);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// how many points an answer places on the map: one (#258), two (a platform's ends, #967), or none
+// how many points an answer places on the map: one (#258), two (a platform's ends, #967), 'many' (the poles along a
+// stretch, #277: placed until the answer's button is pressed again), or none
 const placesOf = (f, o) => (o && f?.placeOptions?.[o]) || (o && o === f?.placeOption ? 1 : 0);
 
 // the kerb review list in the survey's provenance: wherever the stamp put it
@@ -333,10 +334,14 @@ body.review #gl { touch-action: none }
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.go) this.select(Math.max(0, Math.min(this.list.length - 1, this.cur + +b.dataset.go)));
+      if (this.placing?.n === 'many') {   // (its own button saves the points placed; another answer drops them)
+        if (this.placing.b === b) { this._placedMany(); return; }
+        this.placing = null;
+      }
       const opt = b.dataset.v ? options(this.list[this.cur])[+b.dataset.v] : null, n = b.dataset.place ? 1 : placesOf(this.list[this.cur], opt);
       if (n) {
         this.placing = { f: this.list[this.cur], v: b.dataset.place ? null : opt, n, pts: [], b }; b.classList.add('on');
-        b.textContent = n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
+        b.textContent = n === 'many' ? 'Click each one on the map, then here to save' : n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
         return;
       }
       if (b.dataset.copy) navigator.clipboard?.writeText(location.href).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Copy failed'; });
@@ -577,7 +582,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   _record(f, v, note, extra = null) {
     const w = this.where(f.x, f.y), old = this.verdicts.get(fid(f));
     if (this.todo) this.kept.add(fid(f));
-    const placed = extra || (v && old?.px !== undefined ? { px: old.px, py: old.py, ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}) } : {});
+    const placed = extra || (v && old?.px !== undefined ? { px: old.px, py: old.py, ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}),
+      ...(old.pts ? { pts: old.pts } : {}) } : {});
     this.verdicts.set(fid(f), { v, note, src: f.src, kind: f.kind, x: +f.x.toFixed(2), y: +f.y.toFixed(2), mag: +f.mag.toFixed(2),
       info: f.info, street: w.street, stop: w.stop, s: w.s, at: location.search.match(/at=([^&]*)/)?.[1], ...placed, ...(f.id ? { id: f.id } : {}),
       ...(f.kind === 'trackheight' ? { decision_id: f.id, span_ids: f.decision.span_ids, span_sha256: f.span_sha256 } : {}) });
@@ -635,6 +641,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   _placedText(f) {
     const r = this._answer(f);
     if (r?.px === undefined) return '';
+    if (r.pts) return `${r.pts.length} placed`;
     return r.px2 !== undefined ? `placed at x ${r.px}, y ${r.py} and x ${r.px2}, y ${r.py2} (${Math.hypot(r.px2 - r.px, r.py2 - r.py).toFixed(1)} m apart)`
       : `placed at x ${r.px}, y ${r.py} (${Math.hypot(r.px - f.x, r.py - f.y).toFixed(1)} m from the pin)`;
   }
@@ -649,6 +656,14 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     const hit = new THREE.Vector3();
     if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(f.z ?? 0)), hit)) { this.placing = null; this._redraw(); return; }
     P.pts.push([+hit.x.toFixed(2), +(-hit.z).toFixed(2)]);
+    if (P.n === 'many') {
+      const t = this.$('rvPlaced');
+      P.b.textContent = `${P.pts.length} placed: click the next, or here to save`;
+      if (t) t.textContent = `${P.pts.length} placed, the last at x ${P.pts.at(-1)[0]}, y ${P.pts.at(-1)[1]}`;
+      this._highlight(f);
+      this._render();
+      return;
+    }
     if (P.pts.length < P.n) {
       const t = this.$('rvPlaced');
       P.b.textContent = 'Now click the other end';
@@ -664,6 +679,20 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this._render();
   }
 
+  // the end of an answer of many points (#277): saved as pts, the first also as px, py (what a page without it reads);
+  // pressed again with none placed, nothing is saved
+  _placedMany() {
+    const P = this.placing, f = P.f;
+    this.placing = null;
+    if (P.pts.length) {
+      const [px, py] = P.pts[0];
+      this._record(f, P.v, this.$('rvNote')?.value.trim() || '', { px, py, pts: P.pts });
+    }
+    this._redraw();
+    this._highlight(f);
+    this._render();
+  }
+
   _highlight(f) {
     if (this.hl) { this.group.remove(this.hl); this.hl.traverse((o) => o.geometry?.dispose()); }
     if (this.heightMarker) this.heightMarker.visible = false;
@@ -671,7 +700,10 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     // the finding's other points, and a point placed as its answer: a thin pin and a ring each
     const r0 = this._answer(f);
     const marks = [...(f.marks || []), ...(r0?.px !== undefined ? [{ x: r0.px, y: r0.py, color: '#c070ff' }] : []),
-      ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: '#c070ff' }] : [])];
+      ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: '#c070ff' }] : []),
+      // (an answer of many points: the rest of them; while placing them, those placed so far)
+      ...(r0?.pts || []).slice(1).map(([x, y]) => ({ x, y, color: '#c070ff' })),
+      ...(this.placing?.f === f ? this.placing.pts.map(([x, y]) => ({ x, y, color: '#e8b0ff' })) : [])];
     for (const m of marks) {
       const z = this.ground.at(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6).translate(0, 2, 0), mat);

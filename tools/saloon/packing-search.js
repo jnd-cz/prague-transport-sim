@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// #249 step 1: a longer search for standing places than the lab's adaptive packing (tools/cabin/adaptive-packing.js, 24 scan
+// #249 step 1: a longer search for standing places than the lab's adaptive packing (tools/saloon/adaptive-packing.js, 24 scan
 // orders and 40 local refills, kept only when they add a place), by the same rules: a body's padded outline (the Idle
-// cycle's convex XZ projection, tools/cabin/body-footprint.js) wholly on free floor (the 2 cm grid's circulation and
+// cycle's convex XZ projection, tools/saloon/body-footprint.js) wholly on free floor (the 2 cm grid's circulation and
 // standing pockets, categories 5 and 6) and no two outlines overlapping (convexOverlap, exact). The search: the lab's best
 // scan order as the start, then many local moves, each taking the places within a random radius of a random place away and
 // filling the hole again, the candidates there swept from a random side (jitter: m of noise on the sweep); a move is kept when the count does not fall (a move

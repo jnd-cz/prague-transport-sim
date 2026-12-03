@@ -34,6 +34,9 @@ const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
 
 // (the points a step reads once and lets go: Path.at's out)
 const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
+// a walker's place (its point beside its walk, p the walk's point there): the walkers' step's own (_updateWalkers)
+const walkPoint = () => ({ x: 0, y: 0, p: { x: 0, y: 0, hx: 0, hy: 0 } });
+const WALK_AT = walkPoint(), WALK_AHEAD = walkPoint(), WALK_HERE = walkPoint();
 
 // A polyline with arc length lookups (for roads and footways).
 class Path {
@@ -395,7 +398,9 @@ export class Traffic {
   inLane(x, y) {
     const cx = Math.floor(x / 4), cy = Math.floor(y / 4);
     for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) {
-      for (const q of this.laneGrid.get(i * 100003 + j) || []) if (Math.abs(q[0] - x) < 1.6 && Math.abs(q[1] - y) < 1.6 && Math.hypot(q[0] - x, q[1] - y) < 1.6) return true;
+      const cell = this.laneGrid.get(i * 100003 + j);
+      if (!cell) continue;
+      for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < 1.6 && Math.abs(q[1] - y) < 1.6 && Math.hypot(q[0] - x, q[1] - y) < 1.6) return true; }
     }
     return false;
   }
@@ -737,7 +742,7 @@ export class Traffic {
     // the mouth of a junction, lanes that touch)
     for (const o of live) {
       const p = o.path.at(o.s, PA);
-      obstacles.push({ car: o, x: p.x, y: p.y, z: o.z, hx: p.hx, hy: p.hy, l: o.half, w: o.halfW, vx: p.hx * (o.vNow ?? 0), vy: p.hy * (o.vNow ?? 0) });
+      this._box(obstacles, p.x, p.y, o.z, p.hx, p.hy, o.half, o.halfW, p.hx * (o.vNow ?? 0), p.hy * (o.vNow ?? 0), undefined, o, undefined, undefined);
     }
     // first pass: what each car sees ahead; of a circle of cars waiting for each other, one goes (_letGo): it no longer
     // sees one of them crossing its way (two cars seeing each other on crossing paths both waited), nor follows one
@@ -779,7 +784,8 @@ export class Traffic {
         let gap = null, vLead = 0, lead = null;
         for (const o of live) {
           if (o === c) continue;
-          for (const [path, off] of seq) {
+          for (let k = 0; k < seq.length; k++) {
+            const path = seq[k][0], off = seq[k][1];
             if (o.path !== path) continue;
             const d = off + o.s - o.half - c.half;
             if (d > -2 && (path !== c.path || o.s > c.s) && (gap === null || d < gap)) { gap = d; vLead = o.vNow ?? 0; lead = o; }
@@ -933,8 +939,8 @@ export class Traffic {
         }
         // slow down for curves and turns ahead (braking at 3 m/s2), across the junction too
         let vCurve = Infinity;
-        for (const [path, off] of seq) {
-          const vm = path.curveSpeeds();
+        for (let k = 0; k < seq.length; k++) {
+          const path = seq[k][0], off = seq[k][1], vm = path.curveSpeeds();
           for (let i = 0; i < path.p.length; i++) {
             const d = off + path.s[i];
             if (d < -1 || d > 30) continue;
@@ -969,10 +975,10 @@ export class Traffic {
           if (a === 'amber' && c.lightGo !== lane && c.lightHold !== lane && front < (v * v) / 6 + v) c.lightGo = lane;
           if (a !== 'green' && c.lightGo !== lane && (front > -0.5 || c.lightHold === lane)) { lGap = Math.max(0, front) + 8; c.lightHold = lane; } // (following() halts 8 m short)
         }
-        const terms = { lead: following(gap, vLead), junction: jStop === null ? Infinity : following(jStop, 0), tram: following(xGap, 0), light: following(lGap, 0), curve: vCurve };
-        const vt = Math.min(c.v, ...Object.values(terms));
-        // (what holds the car, for the stuck scene)
-        const why = vt < 0.3 ? Object.keys(terms).find((k) => terms[k] === vt) || 'speed' : null;
+        const tLead = following(gap, vLead), tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = following(xGap, 0), tLight = following(lGap, 0);
+        const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve);
+        // (what holds the car, for the stuck scene: the first of these that sets vt)
+        const why = vt < 0.3 ? (tLead === vt ? 'lead' : tJunction === vt ? 'junction' : tTram === vt ? 'tram' : tLight === vt ? 'light' : vCurve === vt ? 'curve' : 'speed') : null;
         plans.set(c, { vt, lead, why, waitFor: why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (keepClear ? kcFor : yieldAi || tram) : null });
       }
     }
@@ -1328,7 +1334,9 @@ export class Traffic {
 
   // a car's bumper gap to car l on its way (its paths ahead, _seq), or null where l is not on it
   _gapTo(o, l) {
-    for (const [path, off] of this._seq(o)) {
+    const seq = this._seq(o);
+    for (let k = 0; k < seq.length; k++) {
+      const path = seq[k][0], off = seq[k][1];
       if (l.path !== path) continue;
       const d = off + l.s - l.half - o.half;
       return d > -2 && (path !== o.path || l.s > o.s) ? d : null;
@@ -1363,23 +1371,31 @@ export class Traffic {
   }
 
   // Everything a car must not drive into, as boxes with a velocity: the cars of our tram and of the
-  // AI trams, and the walkers.
+  // AI trams, and the walkers. The list and its boxes are the step's own, filled again each step (#723: nothing keeps one
+  // past the step; _obstacleAhead copies what it reports); _box adds one, every field set.
   _pathObstacles() {
-    const out = [], g = this.game, tram = g.tram;
+    const out = (this._obstacles ||= []), g = this.game, tram = g.tram;
+    out.length = 0; this._boxes ||= []; this._nBoxes = 0;
     // (our tram's cars placed by the running gear as the AI trams' are, #602: before, a box on the track's tangent at the
     // car's middle less 0.6 m, which a car beside a tight curve's ends did not see)
     const at = (q) => { const p = this.route.at(q); return [p.x, p.y, this.ground.profile.height(q), 0]; };
     for (const b of tramBoxes(tram.s, tram.cars || 1, at)) {
-      out.push({ x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, l: 7.2, w: 1.3, vx: b.hx * tram.v, vy: b.hy * tram.v, what: 'our tram' });
+      this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * tram.v, b.hy * tram.v, 'our tram', undefined, undefined, undefined);
     }
     for (const t of [...this.ahead, ...this.oncoming]) {
       if ((t.alpha ?? 0) < 0.3 || !t.boxes) continue;
-      for (const b of t.boxes) out.push({ x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, l: 7.2, w: 1.3, vx: b.hx * t.v, vy: b.hy * t.v, what: 'tram', tram: t });
+      for (const b of t.boxes) this._box(out, b.x, b.y, b.z, b.hx, b.hy, 7.2, 1.3, b.hx * t.v, b.hy * t.v, 'tram', undefined, undefined, t);
     }
     for (const w of this.slots || []) {
-      if (w && w.alpha > 0.5 && w.x !== undefined) out.push({ x: w.x, y: w.y, z: w.z, hx: 1, hy: 0, l: 0.4, w: 0.4, vx: 0, vy: 0, walker: w, what: 'walker' });
+      if (w && w.alpha > 0.5 && w.x !== undefined) this._box(out, w.x, w.y, w.z, 1, 0, 0.4, 0.4, 0, 0, 'walker', undefined, w, undefined);
     }
     return out;
+  }
+  _box(out, x, y, z, hx, hy, l, w, vx, vy, what, car, walker, tram) {
+    const o = (this._boxes[this._nBoxes++] ||= {});
+    o.x = x; o.y = y; o.z = z; o.hx = hx; o.hy = hy; o.l = l; o.w = w; o.vx = vx; o.vy = vy;
+    o.what = what; o.car = car; o.walker = walker; o.tram = tram;
+    out.push(o);
   }
 
   // the first obstacle on a car's path within 40 m: gap to it (bumper to bumper) and its speed
@@ -1397,8 +1413,8 @@ export class Traffic {
     if (!near.length) return null;
     for (let d = 2; d <= 40; d += 2) {
       let q = null;
-      for (const [path, off] of seq) {
-        const ls = d - off;
+      for (let k = 0; k < seq.length; k++) {
+        const path = seq[k][0], ls = d - seq[k][1];
         if (ls >= 0 && ls <= path.length) { q = path.at(ls, PB); break; }
       }
       if (!q) return null;
@@ -1605,14 +1621,16 @@ export class Traffic {
       const w = this.slots[i];
       if (!w) continue;
       w.why = null; w.waitFor = null; // (what it waits for: only at the kerb, _kerbWait)
-      const pos = (s) => {
-        const p = w.walk.path.at(s), off = w.walk.off + w.side;
-        return { x: p.x + p.hy * off, y: p.y - p.hx * off, p };
+      // (its place at s: into the step's own objects, WALK_*, no garbage a walker, #723; fresh ones where given none)
+      const pos = (s, out = walkPoint()) => {
+        const p = w.walk.path.at(s, out.p), off = w.walk.off + w.side;
+        out.x = p.x + p.hy * off; out.y = p.y - p.hx * off;
+        return out;
       };
       let x, y, hx, hy;
       if (w.door) {
         // stepping out of a building onto the footway (or back in), at walking pace
-        const d = w.door, f = pos(w.s), L = Math.hypot(f.x - d.x, f.y - d.y) || 1;
+        const d = w.door, f = pos(w.s, WALK_AT), L = Math.hypot(f.x - d.x, f.y - d.y) || 1;
         d.t = Math.min(1, d.t + (dt * w.v) / L);
         const u = d.out ? d.t : 1 - d.t;
         x = d.x + (f.x - d.x) * u; y = d.y + (f.y - d.y) * u;
@@ -1622,7 +1640,7 @@ export class Traffic {
           w.door = null;
         }
       } else {
-        const ahead = pos(w.s + w.dir * 1.5);
+        const ahead = pos(w.s + w.dir * 1.5, WALK_AHEAD);
         // (it may have spawned past the end)
         if (w.s > w.walk.path.length) { w.s = w.walk.path.length; w.dir = -1; }
         if (w.s < 0) { w.s = 0; w.dir = 1; }
@@ -1630,7 +1648,7 @@ export class Traffic {
         // where it stands (one walking along a track keeps on: turning back there flipped it every frame and it stood
         // in a car's way for good, line 23 s 662, #366), but never while standing in a car lane (finish crossing first:
         // a walker turning back and forth there blocked the cars). One with nowhere to go leaves (_turnBack, below).
-        const here = pos(w.s), end = w.s + w.dir < 0 || w.s + w.dir > w.walk.path.length;
+        const here = pos(w.s, WALK_HERE), end = w.s + w.dir < 0 || w.s + w.dir > w.walk.path.length;
         let dA;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
@@ -1693,7 +1711,7 @@ export class Traffic {
           if (!a || w.waitKerb || Math.hypot(here.x - a.x, here.y - a.y) > STILL_R) w.still = { x: here.x, y: here.y, t: 0 };
           else if ((a.t += dt) > STILL_T) this._leave(w, here, 'stuck');
         }
-        const pp = pos(w.s);
+        const pp = pos(w.s, WALK_AT);
         x = pp.x; y = pp.y; hx = pp.p.hx * w.dir; hy = pp.p.hy * w.dir;
       }
       w.x = x; w.y = y; w.hx = hx; w.hy = hy;

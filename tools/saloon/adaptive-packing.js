@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/adaptive-packing.mjs (sha256 bd89520d320d4976), run in a page
-// (tools/cabin.py) instead of Node: imports from tools/cabin and src/passengers. Otherwise as it was (#249 step 1).
+// (tools/saloon.py) instead of Node: imports from tools/saloon and src/passengers. Otherwise as it was (#249 step 1).
 import {inflate} from './body-footprint.js';
 import {transformFootprint,convexOverlap,bounds,boundsOverlap} from '../../src/passengers/packing-geometry.js';
 export function adaptivePacking(layout,floor,body,{id='adaptive',padding=.008,trials=24}={}){

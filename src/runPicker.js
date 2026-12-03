@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The run picker (#985 step 3): every tram trip of the chosen day with its vehicle's run (src/gtfsRuns.js, read in its
+// worker with the trips' stops), irregular ones too (short turns, pull-outs and pull-ins, diversions), listed
+//   'line': by line, then run number, then departure (a run's trips one after another);
+//   'hour': by departure from the first stop;
+//   'stop': the trips calling at a stop, any line, by their time there.
+// Each says where it can be driven: here (the line's world has its route: the trip's timetable row), on another built
+// line (data/lines.json: the same line from the same first stop), or not yet (the decision record of 2026-11-29 §2:
+// a route the built world does not cover is listed with its reason). Pure: src/main.js draws it.
+
+// the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
+// head, group, run, digit, nth, of, night }]
+export function tripRows(got) {
+  const runOf = new Map();
+  for (const r of got.runs) {
+    r.trips.forEach((id, k) => runOf.set(id, { r, k }));
+    for (const v of r.vehicles) for (const id of v.trips) runOf.get(id).digit = v.digit ?? r.digit;
+  }
+  return got.trips.map(([id, line, from, dep, to, arr, head], i) => {
+    const x = runOf.get(id);
+    return { i, id, line, from, dep, to, arr, head, group: x?.r.group ?? line, run: x?.r.number ?? null,
+      digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night };
+  });
+}
+
+const lineKey = (l) => [Number.isFinite(+l) ? +l : 1e9, l];
+
+// the rows in the mode's order; 'stop' keeps those calling at `stop` (a stop's name), each with `at` (its time there)
+// and `si` (the call's place in the trip); `line` ('' for all) keeps one line's
+export function pickRows(rows, got, { mode = 'line', line = '', stop = '' } = {}) {
+  let out = line ? rows.filter((r) => r.line === line) : rows.slice();
+  if (mode === 'stop') {
+    const n = got.names?.indexOf(stop) ?? -1;
+    if (n < 0) return [];
+    const hits = [];
+    for (const r of out) {
+      const c = got.calls[r.i];
+      for (let k = 0; k < c.length; k += 2) if (c[k] === n) { hits.push({ ...r, at: c[k + 1], si: k / 2 }); break; }
+    }
+    return hits.sort((a, b) => a.at - b.at || cmpLine(a, b));
+  }
+  if (mode === 'hour') return out.sort((a, b) => a.dep - b.dep || cmpLine(a, b));
+  return out.sort((a, b) => cmpLine(a, b) || (a.run ?? 1e9) - (b.run ?? 1e9) || a.dep - b.dep);
+}
+
+function cmpLine(a, b) {
+  const x = lineKey(a.group), y = lineKey(b.group);
+  return x[0] - y[0] || x[1].localeCompare(y[1]);
+}
+
+// where a trip is driven: { here: timetable row } on this page's line, { line } another built line's, or { not: true }.
+// `here`: Map(`${line}|${first stop}|${dep}` -> row) of this page's timetable; `built`: data/lines.json's lines.
+export function whereDriven(r, here, built) {
+  const k = here.get(`${r.line}|${r.from}|${r.dep}`);
+  if (k !== undefined) return { here: k };
+  const l = built.find((b) => b.line === r.line && b.from === r.from && (b.then || b.to === r.to));
+  return l ? { line: l.line } : { not: true };
+}
+
+export function hereIndex(line, firstStop, timetable) {
+  const m = new Map();
+  timetable.forEach((row, k) => m.set(`${line}|${firstStop}|${row[0]}`, k));
+  return m;
+}
+
+// the stops' names of the day's trips, sorted (for the stop field's list)
+export function stopNames(got) {
+  return [...new Set(got.names || [])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'cs'));
+}
+
+export function hm(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
