@@ -232,13 +232,43 @@ def platforms(city, box, surface=None):
 OSM = ("roads", "buildings", "green")   # (tools/city_osm.py's layers a slice takes, as a line's of the same names)
 
 
-def osm_layers(city):
+def osm_cache(city):
+    """Where the city's OSM layers are kept once read: a file by the OSM extract (osm_local.base_id), the graph's build
+    and tools/city_osm.py's text, beside osm_local's index (TRAMDATA_CACHE, else raw/osm/). Reading the three layers
+    from the extract took 128 s a process (2026-12-03), nearly a tile's build."""
+    import hashlib
+    import osm_local
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "city_osm.py"), "rb") as f:
+        code = hashlib.sha256(f.read()).hexdigest()[:8]
+    cache = os.environ.get("TRAMDATA_CACHE")
+    d = os.path.join(cache, "city-osm") if cache else os.path.join(osm_local.DIR, "city-osm")
+    return os.path.join(d, f"{osm_local.base_id()}-{city.graph['build']}-{code}.pickle")
+
+
+def osm_layers(city, cache=True):
     """The city's OSM layers round its tracks (tools/city_osm.py: the roads and footways, the buildings, the green),
-    read once: {name: [records, each with its points `p`]} and each record's box."""
+    read once: {name: [records, each with its points `p`]} and each record's box. Kept in a file (osm_cache) for the
+    next process; cache=False reads the extract and writes none."""
     if "osm" not in city._kept:
-        import city_osm
-        _, roads, _ = city_osm.city_roads(city.root)
-        got = {"roads": roads, "buildings": city_osm.city_buildings(city.root), "green": city_osm.city_green(city.root)}
+        import pickle
+        path = osm_cache(city) if cache else None
+        got = None
+        if path and os.path.exists(path):
+            try:
+                with open(path, "rb") as f:
+                    got = pickle.load(f)
+            except (OSError, EOFError, pickle.UnpicklingError):
+                got = None
+        if got is None:
+            import city_osm
+            _, roads, _ = city_osm.city_roads(city.root)
+            got = {"roads": roads, "buildings": city_osm.city_buildings(city.root), "green": city_osm.city_green(city.root)}
+            if path:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                tmp = f"{path}.{os.getpid()}.part"
+                with open(tmp, "wb") as f:
+                    pickle.dump(got, f, protocol=pickle.HIGHEST_PROTOCOL)
+                os.replace(tmp, path)   # (whole or not at all: several tiles' processes may write it at once)
         city._kept["osm"] = {k: (v, np.array([[min(q[0] for q in r["p"]), min(q[1] for q in r["p"]), max(q[0] for q in r["p"]),
                                                 max(q[1] for q in r["p"])] for r in v]).reshape(-1, 4)) for k, v in got.items()}
     return city._kept["osm"]
