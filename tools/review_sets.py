@@ -14,6 +14,9 @@ a file without findings, is not). Its title, issue and lines come from the file 
 `about`, `issue`, `line` or `lines`), else from its findings (`line`, `lines_near`), else from its name
 (`stop-signs-17.json`: line 17), else from KNOWN; what is still unknown is listed with the set.
 
+A set by rule and sample (#729, tools/review_rule.py) carries its classes: its entry counts them and the findings
+their rules decide without a card (`classes`, `byRule`), and lists what does not add up (`problems`).
+
 The kerb review lists are sets too (#334), though no file holds them: they lie in each line's survey data
 (tools/kerbs.py), where review mode reads them, so they always match the published build. Their entries carry the
 findings' ids, for the page to count answers without loading a 10 MB survey file for each line.
@@ -27,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import board  # noqa: E402  (gh, git and the PRs' question sections)
+import review_rule  # noqa: E402  (a set's classes, #729)
 
 FOLDER = os.path.join(ROOT, "reports", "review")
 OUT = os.path.join(FOLDER, "index.json")
@@ -86,7 +90,36 @@ def describe(name, d, known_lines):
     title = d.get("title") or k.get("title") or (d.get("about") if isinstance(d.get("about"), str) else None)
     unknown = [what for what, v in (("issue", issue), ("lines", lines)) if not v]
     return {"file": f"reports/review/{name}", "title": title, "issue": issue, "waitsFor": MOVED.get(issue, issue),
-            "lines": lines, "findings": len(fs), "unknown": unknown, **({"readBy": READ_BY[name]} if name in READ_BY else {})}
+            "lines": lines, "findings": len(fs), "unknown": unknown, **({"readBy": READ_BY[name]} if name in READ_BY else {}),
+            **by_rule(d)}
+
+
+def by_rule(d):
+    """A set by rule and sample (#729, tools/review_rule.py): its classes with cards, the findings its rules decide
+    without a card, and what is wrong with its classes; {} for a set of a card a finding."""
+    cs = d.get("classes")
+    if not isinstance(cs, list):
+        return {}
+    leaves = [c for c in cs if isinstance(c, dict) and not c.get("into")]
+    problems = review_rule.check(d)
+    return {"classes": len(leaves), "byRule": sum(c.get("byRule", 0) for c in leaves if isinstance(c.get("byRule"), int)),
+            **({"problems": problems} if problems else {})}
+
+
+def stubs(folder=FOLDER):
+    """The files in the folder with an empty list of findings: a set with no card left is deleted, not kept empty
+    (#729: eight such stubs on 2026-11-18)."""
+    out = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".json") and name != "index.json":
+            try:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(d, dict) and d.get("findings") == []:
+                out.append(name)
+    return out
 
 
 def sets(folder=FOLDER, known_lines=None):

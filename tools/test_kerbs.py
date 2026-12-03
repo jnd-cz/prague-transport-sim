@@ -57,6 +57,27 @@ class Decks(unittest.TestCase):
         self.assertEqual(walk["r"][-1][2], Z + 2.9)
         self.assertEqual((r["decks"]["parapetPointsLaid"], r["decks"]["higherKept"]), (0, 2))
 
+    def test_a_kerb_line_the_decks_model_parted_steps_from_the_road(self):
+        # (tools/zps_decks.py lays each area on its bridge's model by itself: Krejcárek's sidewalks, line 37)
+        road, walk = self.deck(back=0.2)
+        walk["r"][2][2] = Z + 0.05   # over the road's point
+        walk["r"][3][2] = Z - 0.20   # under it
+        road["r"][5][2] = Z + 0.04   # the road's own point moved
+        r = kerbs.apply([road, walk], lambda x, y: Z - 9.0)
+        self.assertEqual([walk["r"][i][2] for i in (2, 3)], [round(Z + kerbs.KERB, 3)] * 2)
+        self.assertEqual(walk["r"][5][2], round(Z + 0.04 + kerbs.KERB, 3))
+        self.assertEqual((sum(walk["k"][0]), r["decks"]["apart"]), (10, 0))
+        self.assertTrue(all(p[2] in (Z, Z + 0.04) for p in road["r"]))  # (the road stays)
+
+    def test_another_structures_edge_at_the_same_place_is_no_kerb(self):
+        road, walk = self.deck(back=0.2)
+        walk["r"][4][2] = Z + 1.5    # (a footbridge's edge over the road's point, both off level 0)
+        r = kerbs.apply([road, walk], lambda x, y: Z - 9.0)
+        self.assertEqual(walk["r"][4][2], Z + 1.5)
+        self.assertEqual(r["decks"]["apart"], 1)
+        self.assertEqual(sum(walk["k"][0]), 8)   # (the two edges at that point are no kerb)
+        self.assertEqual(walk["r"][3][2], round(Z + kerbs.KERB, 3))
+
     def test_levels_do_not_mix_and_platforms_keep_their_heights(self):
         road, walk = self.deck()
         road["l"] = 2  # (a road on another deck shares no kerb with this one)

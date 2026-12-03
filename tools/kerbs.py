@@ -316,11 +316,18 @@ DECK_PARAPET = 0.3  # m: on a deck, a raised area's point this far over its own 
 # a ramp or another structure's edge the area meets (lines 9 and 17: 1.9-3.7 m over the kerb, 9 points), kept
 DECK_PARAPET_MAX = 1.3
 DECK_REACH = 8.0  # m: the kerb edge a raised area's other point is held to lies within this (a sidewalk's width)
+# m: a raised area's point and the carriageway's at the same place are one kerb line when their heights lie within this.
+# The decks' pass (tools/zps_decks.py) lays each area's points on its bridge's model by itself, so the two part: at
+# Krejcárek (line 37) the sidewalks' 229 points lay -0.30 to +0.25 m off the road's, and own height + KERB left 121 of
+# them off the step, 34 under the road. Farther (line 37: 5 points 0.5-1.6 m over, lines 9 and 17: 0.3-0.7 m under,
+# 2.8 m over) is another structure's edge at the same place: no kerb there
+DECK_SAME = 0.3
 
 
 def decks(areas):
     """Kerbs off level 0 (#979), in place: a raised area (sidewalk, island, median) sharing points with a carriageway of
-    its own level gets the kerb step at them, as on the ground; its other points more than DECK_PARAPET over the nearest
+    its own level gets the kerb step at them: the carriageway's height there (the one nearest its own, within DECK_SAME)
+    and KERB over it; its other points more than DECK_PARAPET over the nearest
     kerb point (DECK_REACH), and no more than DECK_PARAPET_MAX, are laid to it. Off level 0 the lidar is the ground under the deck, so the line is taken for
     the foot, the survey's rule along sidewalks (#21), with no terrain to decide: on Čechův most (line 17) the kerb line
     lies at the rails' and the road's height on every section, and the sidewalk's other edge, the only other height the
@@ -333,22 +340,34 @@ def decks(areas):
             for r in _rings(a):
                 for p in r:
                     if p[2] is not None:
-                        carr.setdefault((p[0], p[1], a["l"]), []).append(p)
-    count, laid, held, high = Counter(), 0, Counter(), 0
+                        carr.setdefault((p[0], p[1], a["l"]), []).append(p[2])
+    count, laid, held, high, apart = Counter(), 0, Counter(), 0, 0
+
+    def foot(p, level):
+        """The carriageway's height at a raised area's point (the nearest its own, within DECK_SAME), or None."""
+        zs = carr.get((p[0], p[1], level))
+        if not zs or p[2] is None:
+            return None
+        z = min(zs, key=lambda z: abs(z - p[2]))
+        return z if abs(z - p[2]) <= DECK_SAME else None
     for a in areas:
         if a["l"] == 0 or a["c"] not in RAISED:
             continue
         rings = _rings(a)
-        shared = [[(p[0], p[1], a["l"]) in carr and p[2] is not None for p in r] for r in rings]
+        feet = [[foot(p, a["l"]) for p in r] for r in rings]
+        shared = [[z is not None for z in f] for f in feet]
         if not any(any(s) for s in shared):
             continue
         if a["c"] == "platform":
             count[(a["c"], "kept", "deck")] += 1
             continue
+        apart += sum(1 for r, s in zip(rings, shared) for p, si in zip(r, s) if not si and p[2] is not None and (p[0], p[1], a["l"]) in carr)
         a["k"] = [[1 if s[i] and s[(i + 1) % len(s)] else 0 for i in range(len(s))] for s in shared]
         kerb = [p for r, s in zip(rings, shared) for p, si in zip(r, s) if si]
-        for p in kerb:
-            p[2] = round(p[2] + KERB, 3)
+        for r, f in zip(rings, feet):
+            for p, z in zip(r, f):
+                if z is not None:
+                    p[2] = round(z + KERB, 3)
         tree = STRtree([Point(p[0], p[1]) for p in kerb])
         for r, s in zip(rings, shared):
             for p, si in zip(r, s):
@@ -364,7 +383,7 @@ def decks(areas):
                     laid += 1
         count[(a["c"], "foot", "deck")] += 1
     return {"areas": {"/".join(k): v for k, v in sorted(count.items())}, "parapetPointsLaid": laid,
-            "parapetOverKerb": dict(sorted(held.items())), "higherKept": high}
+            "parapetOverKerb": dict(sorted(held.items())), "higherKept": high, "apart": apart}
 
 
 def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_nodes=()):

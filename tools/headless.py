@@ -160,8 +160,14 @@ def judge(check, r):
             bad.append(f"stuck at {round(r['stuck'])}")
         if r.get("signalPenalty"):
             bad.append(f"signal penalty {r['signalPenalty']}")
+        # (#32: the trams take the leg a switch lies in. The AI trams' route requests set theirs: one against an AI tram's
+        # route is the graph's fault. Ours is the driver's, its contact passed the wrong way, as main's switch penalty)
+        sw = r.get("switches") or {}
+        if (sw.get("theirs") or {}).get("wrong"):
+            bad.append(f"{sw['theirs']['wrong']} switches against an AI tram's route")
         more = (f"yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
-                f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}/{r.get('inPathBack')}")
+                f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}/{r.get('inPathBack')}"
+                + (f", switches {sw['ours']['passed']}+{sw['theirs']['passed']}, wrong {sw['ours']['wrong']}" if sw else ""))
     elif check == "redruns":
         if r.get("stuck") is not None:
             bad.append(f"stuck at {round(r['stuck'])}")
@@ -276,7 +282,7 @@ def load_places():
     return json.load(open(PLACES, encoding="utf-8")) if os.path.exists(PLACES) else {}
 # counts that are problems when they rise (the rest are context: yields, junction phases, holds)
 # (#602: cars inside our tram's body and standing in a tram's path, judged against main's spread until main has none)
-BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "inPathBack"},
+BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "inPathBack", "switchesWrong", "aiSwitchesWrong"},
        "stops": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
        "load10": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
        "load90": {"stuck", "flipsFree", "short", "over", "late", "lateStops", "overspeed", "paxProblems"},
@@ -286,7 +292,7 @@ BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "in
        "winter": {"stuck", "hits", "signalPenalty", "flipsFree", "short", "over", "late", "lateStops", "slideSecs", "emergencies", "overspeed", "paxProblems"},
        "redruns": {"stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"}}
 # per seed: problems that must not appear on any seed (the rest are judged against the seed spread)
-HARD = {"u3": {"stuck", "hits", "red", "signalPenalty"},
+HARD = {"u3": {"stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong"},
         "stops": {"stuck", "flipsFree", "paxProblems"},
         "load10": {"stuck", "flipsFree", "paxProblems"},
         "load90": {"stuck", "flipsFree", "paxProblems"},
@@ -312,7 +318,11 @@ def counts(check, r):
                 "closeCuts": r.get("closeCuts"), "green": j.get("green"), "amber": j.get("amber"),
                 **{"heads " + k: (w.get("chainHeads") or {}).get(k, 0) for k in ("car", "light", "tram", "our tram", "walker")},
                 **{"let go " + k: (w.get("circlesLetGo") or {}).get(k, 0) for k in ("rules", "followers", "tangled")},
-                "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0)}
+                "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0),
+                # (#32: the facing switches driven over on the graph by our tram and the AI trams, each in the leg its
+                # request set; ours stood at against the route, the driver's contact passed the wrong way; the AI trams')
+                **({"switches": sw["ours"]["passed"] + sw["theirs"]["passed"], "switchesWrong": sw["ours"]["wrong"],
+                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if (sw := r.get("switches")) else {})}
     if check == "redruns":
         return {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
     if check in STOPS_LIKE:

@@ -59,6 +59,13 @@ async function reviewSets() {
   }
 }
 
+// how many review cards wait for an issue (#729): its sets' unanswered findings; none: its questions are in its text
+function cardsOf(sets, n) {
+  if (!Array.isArray(sets)) return '';
+  const k = sets.filter((s) => s.waitsFor === n).reduce((a, s) => a + s.c.waiting, 0);
+  return k ? [' · ', h('span', { class: 'wait', 'data-cards': String(k) }, `${k} card${k === 1 ? '' : 's'} wait`)] : [' · ', h('span', { class: 'dim', 'data-cards': '0' }, 'no review cards')];
+}
+
 function waiting(sets) {
   const w = snap.waiting;
   const q = w.questions.map((p) => h('div', { class: 'card' },
@@ -76,7 +83,7 @@ function waiting(sets) {
   fill('ov-waiting', h('h2', {}, `Waiting for you${n ? ` (${n})` : ''}`),
     h('h3', {}, 'PRs ready to merge'), w.readyPrs.length ? h('ul', {}, w.readyPrs.map((p) => h('li', {}, gh('pull', p.pr), ' ', p.title))) : none('none'),
     h('h3', {}, 'Questions in PRs'), q.length ? q : none('none'),
-    h('h3', {}, 'Issues labelled needs-user'), w.needsUser.length ? h('ul', {}, w.needsUser.map((i) => h('li', {}, gh('issues', i.number), ' ', i.title))) : none('none'),
+    h('h3', {}, 'Issues labelled needs-user'), w.needsUser.length ? h('ul', {}, w.needsUser.map((i) => h('li', {}, gh('issues', i.number), ' ', i.title, cardsOf(sets, i.number)))) : none('none'),
     h('h3', {}, 'Review findings'), setList);
 }
 

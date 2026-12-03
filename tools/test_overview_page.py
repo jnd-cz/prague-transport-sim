@@ -96,13 +96,17 @@ def main():
         # an old snapshot, and text with markup in it
         old = copy.deepcopy(snap)
         old["time"] = time.time() - 20 * 60
-        old["waiting"]["needsUser"] = [{"number": 1, "title": EVIL}]
+        # (#729: an issue labelled needs-user says how many review cards wait for it; one with none says so)
+        asked = next((s["waitsFor"] for s in index["sets"] if s["waitsFor"] and s["findings"] and not s.get("readBy")), None)
+        old["waiting"]["needsUser"] = [{"number": 1, "title": EVIL}] + ([{"number": asked, "title": "Cards"}] if asked else [])
         old["board"]["rows"] = old["board"]["rows"][:1] + [{**old["board"]["rows"][0], "issueTitle": EVIL, "branch": EVIL}]
         page, errors = open_page(b, {"width": 390, "height": 844}, old)
         check("an old snapshot shows red, saying why", page.get_attribute("#status", "class") == "old"
               and "the build PC is off or its loop stopped" in page.inner_text("#status"))
         check("markup in the data stays text", page.locator("img").count() == 0 and EVIL in page.inner_text("#ov-waiting")
               and not page.evaluate("() => window.pwned"))
+        cards = page.eval_on_selector_all("#ov-waiting [data-cards]", "es => es.map((e) => +e.dataset.cards)")
+        check(f"each needs-user issue says how many cards wait for it ({cards})", cards[:1] == [0] and (not asked or (len(cards) == 2 and cards[1] > 0)))
         check("no page errors", not errors)
         b.close()
     server.shutdown()

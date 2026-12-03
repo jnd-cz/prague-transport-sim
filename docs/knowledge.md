@@ -729,6 +729,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     2026-12-02, 133 raised areas on decks (lines 9 / 17 / 22 / 23 / 37: 22 / 46 / 10 / 11 / 43) and 134 points laid,
     123 of them on line 17; Čechův's sidewalks then stand +0.03 m over the rails at the kerb (-0.07 before) and +0.22 at
     most at the back (+0.79).
+  - The kerb's step is counted from the carriageway's height at the shared point, not from the raised area's own:
+    the decks' pass (`tools/zps_decks.py`) lays each area's points on its bridge's model by itself, and the two part.
+    At Krejcárek (line 37) the sidewalks' points lay -0.30 to +0.25 m off the road's, so own height + KERB left 121 of
+    the line's 235 deck kerb points off the step, 26 of them under the road (the data of 2026-12-03). With the road's
+    height + KERB, 229 of 235 stand 10 cm over it (lines 9 / 17 / 22 / 23: 152 of 154, 440 of 441, 56 of 56, 86 of
+    86). A point more than 0.3 m from the carriageway's (`DECK_SAME`; 9 points on the five lines, up to 2.8 m) is
+    another structure's edge at the same place: it keeps its height and is no kerb.
   - A span from OSM's bridge or the survey's level-1 bed includes the walled ramps up to the bridge: IPR's bare
     earth lies 0.0-0.4 m under the rails there and 2.3-14 m under the spans' bridges (`line_structures.py`
     `ramps`). The ramps stay spans: off a span, the street flush pulls the street beside a walled ramp up to the
@@ -1595,6 +1602,26 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
 
 - Tatra T3 figures (ČKD pamphlet, unverified): 16 t empty, 4 × 40 kW, ~39 kN, 1.8 m/s² service accel and
   brake, 5 m/s² emergency, 24 seated + 86 standing.
+- **The trams run on the city's track graph** (#32; `src/trackGraph.js`, `src/graphRoute.js`, `src/trackPlace.js`): a
+  tram's place is an edge of `data/city.graph.json`, the metres along it and its direction, on its route's pieces (the
+  line file's `route`); `s` is its view, so the game, the autopilot and the panel read `s` as before. `s` is added up
+  from the metres driven, as before: recomputed from the edge's metres it was ~1e-12 m off, which flipped a threshold a
+  frame early and moved line 17's seeds 4 and 5 (inside main's spread); added up, they equal main's. At a node the tram
+  takes the leg the switch lies in (one against the route stops it at the tip: the wrong switch), and pushes a switch it
+  trails through over to its own leg. A switch is keyed by its trunk (an edge end with two or more passes); a route
+  request (the contact, IRC, an AI tram within 80 m) sets it unless a tram stands over it. The facing and trailing
+  switches and the crossings along a route are read from the graph's nodes and passes: the line files' on all five
+  lines (`tools/test_graph_route.py`). A line's two routes share no switch on the five lines, so only the AI trams ahead
+  of ours set the switches it meets. Signals, stops and road crossings still come from the line file at `s`: the graph's
+  stop points are not the stop rules' (a few metres apart, up to 85 m at Hercovka).
+- **A tram's route is its timetable shape's** (#32 step 3; `src/routeFile.js`): `data/city.routes.json`'s edges for the
+  GTFS shapes the line's drawn route was made from (lines 17, 22, 23, 37 one shape each way; line 9 a run, L9V2 then L10V3,
+  back L10V2 then L9V1, each next shape starting on the edge the last ends on). Their edges are the line file's
+  `route` pieces, the metres to 5 mm (the route file rounds to 0.01 m); added up they stay within 0.07 m of the drawn `s`,
+  so each piece takes the drawn route's `s` (the world is drawn along it until #31). A shape that runs along part of it
+  (L9V2 alone: the first 34 of 83 edges) is driven there; one that leaves it says where, and the run picker lists its
+  trips as leaving the built track: in the pinned feed (all its days) 2 trips of line 17 (L17V35), 5 of line 22 and 1 of
+  line 23 have a timetable row's first stop and departure but another shape.
 - **The T3's electric system** (#351): `src/tr37.js`, `src/electric.js`, read from ČKD's manuals in
   `docs/research/prazsketramvaje/t3-accelerator.md` § 9. Nothing but the pilot motor moves the accelerator, the relay in
   every mode. The wire's resistances and no-load voltage are assumed; nothing found measures them.

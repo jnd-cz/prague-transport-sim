@@ -11,6 +11,7 @@ import { placeUnit } from './articulated.js';
 import { junctionTurns } from './indicators.js';
 import { t as tx } from './i18n.js'; // (t is the trams' loop variable here)
 import { aiLineCurrent } from './electric.js';
+import { TrackPlace } from './trackPlace.js';
 import { carTypeOf } from './carTypes.js';
 import { circles, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
 
@@ -100,6 +101,9 @@ function timeTo(d, v, vEnd) {
 // AI trams run AI_UNDER m/s under it, as our autopilot catching up, swiftly up to the
 // limit (#242); the oncoming trams ran at 0.85 of it.
 const AI_UNDER = 0.2;
+// m: how far ahead an AI tram asks the switches it faces for its route's legs (a route request, #32): the radio's reach
+// of our IRC (src/game.js irc), so one refused (a tram over it) is still seen in time to stop before it
+const AI_REQUEST = 80;
 function limitSpeed(lim, s, len) {
   let v = Math.min(lim.at(s), lim.at(s - len)) / 3.6;
   for (let d = 5; d < 300; d += 5) v = Math.min(v, Math.sqrt((lim.at(s + d) / 3.6) ** 2 + 2 * 0.7 * Math.max(0, d - 5)));
@@ -310,7 +314,7 @@ export class Traffic {
     // where passengers cross a car lane (ours: Vienna-type, theirs: a platform with a kerb), where they indicate
     // right; the stops' names in order, for a T3M's side display
     this.lampWays = {
-      ahead: { turns: junctionTurns(route, game.data.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target),
+      ahead: { turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target),
         stops: game.stops.map((st) => ({ s: st.target, name: st.name })) },
       back: { turns: [], kerb: [], stops: [] },
     };
@@ -1782,6 +1786,26 @@ export class Traffic {
       alpha: 0, length: T3.length * cars + COUPLING_GAP * (cars - 1) };
   }
 
+  // An AI tram's place on the city's track graph (#32), on `route`'s route over it where the line has one: it runs over
+  // the graph's switches as ours does, each counted in the game's `aiSwitchLog` (src/trackPlace.js log)
+  _place(t, route) {
+    if (!route?.graphRoute) return;
+    t.place = new TrackPlace(route.graphRoute, t.s, t.length);
+    t.place.log = this.game.aiSwitchLog;
+  }
+
+  // Its route request: the switches it faces within AI_REQUEST m asked for its route's legs. It stops before one that
+  // stays against it (a tram over it), and at one it stands at the tip of (src/trackPlace.js blocked).
+  _switchStop(t, stop) {
+    if (!t.place) return;
+    const against = t.place.requestAhead(AI_REQUEST);
+    if (t.place.blocked !== null) stop(t.s, 'switch');
+    else if (against !== null) {
+      if (t.switchWait !== against) { t.switchWait = against; this.game.aiSwitchLog.waits++; }
+      stop(against - 1, 'switch');
+    }
+  }
+
   // (its fleet numbers back to the dealer; the drawing drops its model once it is in neither list)
   _tramGone(t) {
     this.game.opts.dealer?.give(t.dealt?.numbers);
@@ -1805,7 +1829,9 @@ export class Traffic {
       const st = g.stops.find((x) => x.target > tram.s + 700 && x.target < tram.s + 1300 && x.i > g.nextStop);
       const other = st && this._otherLine(st.i, 1);
       if (other && !this.ahead.some((t) => Math.abs(t.s - st.target) < 60)) {
-        this.ahead.push({ ...this._newTram(other.line), endS: other.endS, s: st.target, v: 0, dwell: 10 + this.rand() * 15, lastStop: st.i });
+        const t = { ...this._newTram(other.line), endS: other.endS, s: st.target, v: 0, dwell: 10 + this.rand() * 15, lastStop: st.i };
+        this._place(t, this.route);
+        this.ahead.push(t);
       }
     }
     const profile = this.ground.profile;
@@ -1850,6 +1876,7 @@ export class Traffic {
       // a car on the track ahead (along it, or crossing it: it gives way to our tram only)
       for (const c of g.carsOnTrack || []) if (c.s > t.s) stop(c.s - c.car.half - 0.3 - 4, 'car on track', c.car);
       for (const c of g.carsCrossing || []) if (c.s > t.s) stop(c.s - 6, 'crossing car', c.car);
+      this._switchStop(t, stop);
       // (on its braking curve it brakes as hard as it takes to stop at the point, as _updateOncoming)
       let aStop = Infinity;
       if (close && t.dwell > 8) t.dwell = 6 + (t.dwell % 2); // (only boarding while we close in)
@@ -1867,7 +1894,7 @@ export class Traffic {
       const a = Math.max(-1.3, Math.min(1.0, (vt - t.v) * 0.8, aStop));
       t.a = a;
       t.v = Math.max(0, t.v + a * dt);
-      t.s += t.v * dt;
+      t.s = t.place ? t.place.advance(t.v * dt) : t.s + t.v * dt;
       t.leaving = t.s - tram.s > 1000 || t.s > this.route.length - 20 || (t.endS !== null && t.s > t.endS);
       this._tramFade(t, dt, t.leaving);
       this._tramState(t, this.route, (s) => profile.height(s), dt);
@@ -1908,7 +1935,9 @@ export class Traffic {
       // (not within braking distance of a red stop line: it appears already moving)
       const redAhead = this.game.signals.some((sig) => sig.backCross !== undefined && sig.backState !== 'go' && sig.backCross - 6 - n?.s > -2 && sig.backCross - 6 - n?.s < 80);
       if (other && n && n.d < 25 && !redAhead && !this.oncoming.some((t) => Math.abs(t.s - n.s) < 120)) {
-        this.oncoming.push({ ...this._newTram(other.line), endS: other.endS, s: n.s, v: 7, dwell: 0, served: new Set() });
+        const t = { ...this._newTram(other.line), endS: other.endS, s: n.s, v: 7, dwell: 0, served: new Set() };
+        this._place(t, br);
+        this.oncoming.push(t);
       }
     }
     if (!this.backLimits) this.backLimits = br.speedLimits([], this.game.opts.speedFacts.past);
@@ -1925,6 +1954,7 @@ export class Traffic {
       for (const c of this.carsOnBack || []) if (c.s > t.s) stop(c.s - c.car.half - 0.3 - 4, 'car on track', c.car);
       // keep a distance to the oncoming tram in front
       for (const o of this.oncoming) if (o !== t && o.s > t.s) stop(o.s - o.length - 2, 'tram', o);
+      this._switchStop(t, stop);
       // junction signals: the opposite direction has GO together with our straight phase; a tram
       // that can still stop comfortably when its GO starts blinking (or is red) waits at its stop
       // line, and keeps waiting for that signal until it shows GO again. One that cannot is in the
@@ -1967,7 +1997,7 @@ export class Traffic {
       const a = Math.max(-1.3, Math.min(1.0, (vt - t.v) * 0.8, aStop));
       t.a = a;
       t.v = Math.max(0, t.v + a * dt);
-      t.s += t.v * dt;
+      t.s = t.place ? t.place.advance(t.v * dt) : t.s + t.v * dt;
       const p = br.at(t.s), me = this.route.at(tram.s);
       // past the last stop it shares with our line it turns off
       const ourS = t.endS !== null ? this.route.nearestOnHeading(p.x, p.y, -p.hx, -p.hy)?.s : null;

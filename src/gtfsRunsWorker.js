@@ -4,7 +4,7 @@
 // In: { id, buffer: the zip's ArrayBuffer (transferred), date: 'YYYY-MM-DD' or null (the feed's first day), orFirstDay
 // (a date the feed does not cover falls back to its first day), facts: data/truth.json vehicleRuns }.
 // Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s, last stop's name, arrival s,
-// headsign], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
+// headsign, shape id], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
 // [name index, departure s, ...], ms } or { id, error }.
 import { readFeed, vehicleRuns } from './gtfsRuns.js';
 
@@ -14,7 +14,7 @@ self.onmessage = async ({ data }) => {
     const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay, stopTimes: !!data.calls });
     const runs = vehicleRuns(feed, data.facts);
     const active = feed.trips.filter((t) => t.active), name = (id) => feed.stops.get(id)?.name ?? '';
-    const trips = active.map((t) => [t.id, t.line, name(t.first), t.dep, name(t.last), t.arr, t.head ?? '']);
+    const trips = active.map((t) => [t.id, t.line, name(t.first), t.dep, name(t.last), t.arr, t.head ?? '', t.shape ?? '']);
     const out = { id: data.id, date: feed.date, runs, trips };
     if (data.calls) {
       const index = new Map(), names = [];

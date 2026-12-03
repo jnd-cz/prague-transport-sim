@@ -156,7 +156,9 @@ book: the positions are not fixed (*нефиксированные*), i.e. no de
 
 - Five selectable electric brake steps ([ckd03] p. 6; [ckd24] p. 14; [rubook]) [A]. Only the step-5
   current is documented (340–360 A, at ≈25° in the test). Steps 1–4: inferred from the wiring
-  diagram as 160 / 211 / 262 / 306 A (8.2).
+  diagram as 160 / 211 / 262 / 306 A (8.2). Ivanov 1977's relay table states them as 133–143 /
+  162–178 / 200–220 / 238–262 A, and a ride's accelerometer favours it ([tram-types.md](../tram-types.md)
+  § 2, #1007).
 - The electric brake works above about 4 km/h; below it the motor shoe brake (*motorová čelisťová
   brzda*) stops the car by itself ([ckd03] p. 6–7) [A]. DP Praha: comes in by itself at 5–3 km/h
   ([ucebnice] via [t3.md](t3.md)) [B].

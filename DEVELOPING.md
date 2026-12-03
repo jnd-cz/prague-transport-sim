@@ -190,10 +190,10 @@ curve holds 500 m as near the data as it can. Only rails that would not meet at 
 `"outliers": "drop"` (the note "Discard the outliers") the points it misses the band at are dropped, worst first, and
 it is fitted to the rest; `follow the data` given since the floor's date lets it go below 500 m there (one given before
 gives way only to the floor). An answered place leaves the list; `reports/line-heights.json` lists the dropped points.
-`python -P -E tools/stepped_review.py reports/headless` (after `headless.py --checks lint`) writes
-`reports/review/stepped-curves.json`: every curve the `steppedCurves` check flags, with its step's size (the corner over
-5 m beyond the curve's own, and how far the track leaves the smooth curve of its flanks); `smooth into one curve`
-(`trackSources.steppedAnswers`, read by `tools/di_network.py`) frees DI's vertices within 10 m of the place.
+The curves drawn in steps (the `steppedCurves` check) were reviewed in #368: `smooth into one curve`
+(`trackSources.steppedAnswers`, read by `tools/di_network.py`, stated on DI's own lines by `tools/stepped_review.py`'s
+`stepped_places`, the check's rule) frees DI's vertices within 10 m of the place. The set's writer went with its last
+place (#729).
 
 After a rebuild: `python -I tools/snapshot.py data-publish --note "…"` and commit `data/MANIFEST.json`.
 
@@ -665,7 +665,8 @@ SwiftShader, saying so, where there is none.
 
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
-evaluated with `eval` once it has to poll, and the page refuses it. `page.evaluate` takes either. A new inline script in
+evaluated with `eval` once it has to poll, and the page refuses it (true at its first check it passes, so a slow load
+fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
 a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
@@ -848,7 +849,9 @@ lines, the issues' titles and states, the PRs' questions) is built at each deplo
 `tools/review_sets.py`; locally, `python -I tools/review_sets.py` writes it. A set names its issue and
 lines in the file (`issue`, `line`, or per finding `line` / `lines_near`); `KNOWN` there covers the
 tools that do not write them yet. The kerb review lists are listed there too, under #142, though they lie in each
-line's survey data, not in a file.
+line's survey data, not in a file. A set by rule and sample (Review findings files, below) shows how many more of its
+findings its rules decide. The project overview gives each issue labelled `needs-user` the number of cards that wait
+for it (#729).
 
 ### The project overview
 
@@ -914,7 +917,8 @@ edges); `--import` takes the answers into `data/truth.json` `grassReview`, and g
 `?line=9&review=reports/review/stairs-9.json` asks what kind of stairs stand where the ground draws a survey stairs area
 steeper than 1:1, and at the places #447's thread named (`python -P -E tools/stairs_review.py`, which prints the stairs
 per line, one flight or not and how steep; `--table` alone); `--import` takes the kinds into `data/truth.json`
-`stairsReview`, keyed by a point inside the area.
+`stairsReview`, keyed by a point inside the area. Its five sets were answered and imported, and deleted with #447 closed
+(#729); a new run writes a set only for places not answered.
 `?line=17&review=reports/review/sidewalk-walls-17.json` asks at which level a walkway meets a wall where the survey's
 heights there and IPR's lidar part by over 1 m (#653; `python -P -E tools/sidewalk_walls_review.py`, which prints the
 metres per line and kind; `--table` alone, `--list N` each kind's longest stretches); `--import` takes the answers into
@@ -1169,7 +1173,16 @@ go into a "Findings" section of the PR.
 - The file names its `issue` and `line` (or `lines`): the review directory (`reviews.html`, #288) lists it under
   them, and lists the sets of closed issues apart.
 - A set whose issue is closed while findings wait is deleted (maintainer, 2026-11-05), unless a build reads it
-  (`tools/review_sets.py` `READ_BY`: deleting one broke the build, #416).
+  (`tools/review_sets.py` `READ_BY`: deleting one broke the build, #416). A set with no card left is deleted by its tool,
+  not written empty (#729: eight such stubs on 2026-11-18; `test_review_sets.py` holds it).
+- **By rule and sample** (#729, `tools/review_rule.py`): where the findings fall into classes the build can decide by a
+  rule, the set names each class's rule and shows 10-20 cards a class (`SAMPLE`, a fixed sample by the keys' hashes);
+  the rest of the class follows the rule, and the set records each class's counts (`classes`: members, answered,
+  against, cards, `byRule`). An answer against a class's rule splits it by the tool's next key and samples each part
+  again; with no key left, every member of the part is asked. The card says its class's rule and counts, the review
+  directory how many findings the rules decide. Over the whole network a card a finding grows four to seven times.
+  A set per line keeps one sample over the lines (`restrict` counts each line's file). The first: the bed troughs
+  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge.
 
 ### Page checks and tests
 
