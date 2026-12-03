@@ -1090,9 +1090,11 @@ the pinned #291 and only proposes.
     alone queued ahead of it (`HeavyJob.BACKFILL`), and would read the output before it is written.
 - Each job says once whom it waits for (three jobs named at most, then "and N more") and when it is estimated to
   start, the board's estimate: `21:00 heavy jobs: dtm 9 waits for city terrain in transport-game-996, running 0 min,
-  expected 60 (shared: 15 GB, 8 cores); starts ~22:00`. It says so again only when the jobs ahead change or the
-  estimate moves 10 min or more (`HeavyJob.wait_line`, #1019: before, every 5 min, and on 2026-12-03 `dtm 9` printed
-  32 nearly equal lines of 300+ characters in 161 min). Every `heavy jobs:` and `heavy.py:` line starts with its
+  expected 60 (shared: 15 GB, 8 cores); starts ~22:00`. It says so again only when the first job it waits for
+  changes, what a shared job waits for beside them changes, or the estimate moves 10 min or more
+  (`HeavyJob.wait_line`, #1019: before, every 5 min, and on 2026-12-03 `dtm 9` printed 32 nearly equal lines of 300+
+  characters in 161 min). The jobs behind the first come and go, a session's short jobs one after another: what they
+  change shows in the estimate. Every `heavy jobs:` and `heavy.py:` line starts with its
   clock time, and `heavy.py`'s last line says the run as its record keeps it: `done in 1 h 30 min (expected 1 h 35
   min), exit 0, peak 11 GB, CPU 2 h 20 min`. The board lists the queue a job a line, this checkout's marked `*`.
   Each job sizes its pages and builds by the memory free when its turn comes

@@ -1055,7 +1055,10 @@ class HeavyJob:
         return beside if self.why else []
 
     def _key(self, ahead):
-        return frozenset(j["pid"] for j in ahead), self.why[:5]
+        """What a wait is said again for: the first job it waits for, and what a shared job waits for beside them. The
+        jobs behind the first come and go (on 2026-12-03 23:38-23:42 a session's short jobs, one after another, changed
+        the set four times in 4 min, the estimate the same): what they change shows in the estimate."""
+        return (ahead[0]["pid"] if ahead else None), self.why[:5]
 
     def start_estimate(self, now=None):
         """When this waiting job is estimated to start (epoch s, None: not known): schedule()'s, as the board shows it."""
@@ -1065,8 +1068,8 @@ class HeavyJob:
 
     def wait_line(self, ahead, start, now):
         """The line that says whom this job waits for, or None when it was said (#1019: once, not every 5 min). Said
-        again when the jobs ahead change, what a shared job waits for beside them changes, or the estimated start moves
-        SLIP s or more. At most NAMES jobs are named; then 'and N more'."""
+        again when the first job it waits for changes, what a shared job waits for beside them changes (_key), or the
+        estimated start moves SLIP s or more. At most NAMES jobs are named; then 'and N more'."""
         key = self._key(ahead)
         # (not known, or the estimate says now: the jobs ahead are due, which is no news)
         soon = start is None or start <= now + self.POLL

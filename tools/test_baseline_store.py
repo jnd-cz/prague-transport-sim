@@ -373,15 +373,21 @@ class Messages(unittest.TestCase):
         lines = self.wait_log([self.ticket("a", 1, expect=1800, kind="a.py", watch=True)])
         self.assertEqual([re.search(r"starts ~(\S+)", x)[1] for x in lines], ["12:30", "14:00"])
 
-    def test_a_wait_is_said_again_when_the_jobs_ahead_change_and_names_three(self):
+    def test_a_wait_is_said_again_when_the_first_job_ahead_changes_and_names_three(self):
         j = baseline_store.HeavyJob("b", wait=False, kind="b.py")
         five = [self.ticket(f"a{i}", i, expect=600) for i in range(5)]
         self.assertTrue(j.wait_line(five[:1], None, self.noon).endswith("; its start is not known"))
         self.assertIsNone(j.wait_line(five[:1], None, self.noon + 60))
-        line = j.wait_line(five, self.noon + 3000, self.noon + 120)
+        line = j.wait_line(five, self.noon + 3000, self.noon + 120)  # (an estimate where there was none)
         self.assertRegex(line, r"waits for a0 in .*; a1 in .*; a2 in [^;]* and 2 more; starts ~12:50$")
         self.assertIsNone(j.wait_line(five, self.noon + 3500, self.noon + 180))  # (moved 8 min: under SLIP)
         self.assertIsNotNone(j.wait_line(five, self.noon + 3700, self.noon + 240))  # (11 min from what was said)
+        # (the jobs behind the first come and go, a session's short jobs one after another: no news)
+        self.assertIsNone(j.wait_line(five[:2] + five[3:], self.noon + 3700, self.noon + 300))
+        self.assertIsNone(j.wait_line(five[:3], self.noon + 3700, self.noon + 360))
+        self.assertRegex(j.wait_line(five[1:], self.noon + 3700, self.noon + 420), r"waits for a1 in ")  # (a0 ended)
+        j.why = "memory (2 GB free to share, 4 needed)"
+        self.assertRegex(j.wait_line(five[1:], self.noon + 3700, self.noon + 480), r"waits for memory .* beside a1 in ")
 
     def test_the_suite_with_the_page_tests_runs_by_day_another_kind_as_long_is_held(self):
         def job(kind, expect=None):
