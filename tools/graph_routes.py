@@ -88,17 +88,29 @@ def gtfs():
 
 
 def edge_map(net, g):
-    """{network edge: (graph edge, flipped)}. The graph numbers its nodes by their places and its edges by their nodes
-    (tools/track_graph.py; no two edges share a pair of nodes), so the map follows from the nodes alone. A KeyError: the
-    graph is of another network."""
+    """{network edge: (graph edge, flipped)} of the edges the graph holds. The graph numbers its nodes by their places
+    and its edges by their nodes (tools/track_graph.py; no two edges share a pair of nodes), so the map follows from the
+    nodes' places (`nodes.xy`, mm): the network's nodes at the graph's places, numbered as the graph numbers them. An
+    edge the graph left out (a funicular's, track_graph.funicular, #988) has a node the graph lacks and no entry; the
+    graph's numbering moved with those nodes, and the batch's rebuild stopped on it (2026-12-03). A KeyError: the graph
+    is of another network."""
     mm = lambda v: int(round(v * 1000))  # noqa: E731
-    used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b")})
-    num = {n: i for i, n in enumerate(sorted(used, key=lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]), n)))}
+    at = lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]))  # noqa: E731
+    xy = g["nodes"]["xy"]
+    places = {(xy[2 * i], xy[2 * i + 1]) for i in range(len(xy) // 2)}
+    used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b") if at(ed[k]) in places})
+    num = {n: i for i, n in enumerate(sorted(used, key=lambda n: (*at(n), n)))}
+    if len(num) != len(xy) // 2:
+        raise KeyError(f"the graph's {len(xy) // 2} nodes are not the network's {len(num)} at their places")
     index = {(a, b): i for i, (a, b) in enumerate(zip(g["edges"]["a"], g["edges"]["b"]))}
     out = {}
     for e, ed in net.edges.items():
+        if ed["a"] not in num or ed["b"] not in num:
+            continue   # (an edge the graph left out)
         a, b = num[ed["a"]], num[ed["b"]]
         out[e] = (index[(min(a, b), max(a, b))], a > b)
+    if len(out) != len(index):
+        raise KeyError(f"{len(index) - len(out)} of the graph's edges are none of the network's")
     return out
 
 

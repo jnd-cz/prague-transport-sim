@@ -52,12 +52,24 @@ class OnNetwork(unittest.TestCase):
             7: {"a": "p", "b": "q", "line": LineString([(100, 0), (50, 0.5), (0, 0)])},
             8: {"a": "p", "b": "r", "line": LineString([(100, 0), (100, 51)])}})
         # the graph: nodes q 0, p 1, r 2; edge 0 = q-p (network 7 turned round), edge 1 = p-r (network 8)
-        g = {"edges": {"a": [0, 1], "b": [1, 2], "xy": [[0, 0, 100000, 0], [100000, 0, 0, 50000]]}, "passes": [0, 1, 1, 0]}
+        g = {"nodes": {"xy": [0, 0, 100000, 0, 100000, 50000]},
+             "edges": {"a": [0, 1], "b": [1, 2], "xy": [[0, 0, 100000, 0], [100000, 0, 0, 50000]]}, "passes": [0, 1, 1, 0]}
         return net, g
 
     def test_the_graph_numbers_the_network_edges_by_their_nodes(self):
         net, g = self.graph()
         self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+
+    def test_an_edge_the_graph_left_out_has_no_graph_edge(self):
+        # (a funicular's edge 9 on nodes of its own west of the rest, #988: the graph numbers its nodes without them)
+        from shapely.geometry import LineString
+        net, g = self.graph()
+        net.nodes.update({"s": {"xy": (-500.0, 0.0)}, "t": {"xy": (-500.0, 300.0)}})
+        net.edges[9] = {"a": "s", "b": "t", "line": LineString([(-500, 0), (-500, 300)])}
+        self.assertEqual(R.edge_map(net, g), {7: (0, True), 8: (1, False)})
+        del net.edges[8]   # (a graph of another network: one of its edges is none of the network's)
+        with self.assertRaises(KeyError):
+            R.edge_map(net, g)
 
     def test_pieces_turned_and_scaled_to_the_network_lines(self):
         net, g = self.graph()
