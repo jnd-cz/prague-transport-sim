@@ -372,6 +372,24 @@ def keyed(P):
     return sorted(map(tuple, np.round(P, 6).tolist()))
 
 
+class UntaggedWays(unittest.TestCase):
+    def test_a_way_is_read_from_the_extract_once(self):
+        import tempfile
+        asked = []
+
+        def read(ids):
+            asked.append(sorted(ids))
+            return {7: [(50.1, 14.4), (50.2, 14.5)], 9: [(50.3, 14.6), (50.4, 14.7)]}   # (8: not in the extract)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "index", "untagged-ways.json")
+            first = gp.untagged_ways({7, 8}, path, read)
+            self.assertEqual(first, {7: [[50.1, 14.4], [50.2, 14.5]]})
+            self.assertEqual(gp.untagged_ways({7, 8}, path, read), first)      # (from the file, the missing one too)
+            self.assertEqual(gp.untagged_ways({8, 9}, path, read), {9: [[50.3, 14.6], [50.4, 14.7]]})
+            self.assertEqual(asked, [[7, 8], [9]])
+            self.assertEqual(gp.untagged_ways(set(), path, read), {})
+
+
 class Grid(unittest.TestCase):
     def test_a_needle_of_float_noise_is_gone_on_the_grid(self):
         # (building 1174's plot in lattice-cell's tile, #812: a needle 9.4 m long, its base a few 1e-13 m wide)

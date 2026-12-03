@@ -443,15 +443,48 @@ def _way_xy(ids, F):
                 continue
             ll = np.asarray(c[co[i]:co[i + 1]], float).reshape(-1, 2)
             _WAYS[w] = np.column_stack(F.xy(ll[:, 0], ll[:, 1]))
-        if rest:
-            import osmium
-            refs = {o.id: [n.ref for n in o.nodes] for o in osmium.FileProcessor(osm_local.PRAHA, osmium.osm.WAY) if o.id in rest}
-            ll = osm_local.node_coords({r for v in refs.values() for r in v})
-            for w, rr in refs.items():
-                p = np.array([ll[r] for r in rr if r in ll], float)
-                if len(p) >= 2:
-                    _WAYS[w] = np.column_stack(F.xy(p[:, 0], p[:, 1]))
+        for w, p in untagged_ways(rest).items():
+            p = np.asarray(p, float).reshape(-1, 2)
+            if len(p) >= 2:
+                _WAYS[w] = np.column_stack(F.xy(p[:, 0], p[:, 1]))
     return {w: _WAYS[w] for w in ids if w in _WAYS}
+
+
+def untagged_ways(ids, path=None, read=None):
+    """{id: [[lat, lon]]} of ways the extract's index leaves out (untagged), kept in a file beside the index
+    (`path`: untagged-ways.json in its folder) once read. Reading them is a pass over the extract's ways and one over
+    its nodes, 16 s; the water's rule asks for the member ways of every water multipolygon of the extract (139 of 279
+    untagged), so every build paid it, a tile's from 200 m a quarter of its time (#715). `read(ids)` -> the same for
+    ways not kept yet (the two passes); a way the extract lacks is kept as none."""
+    from atomic import replacing
+    ids = set(ids)
+    if not ids:
+        return {}
+    if path is None:
+        import osm_local
+        path = os.path.join(osm_local._index_dir(), "untagged-ways.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            kept = {int(k): v for k, v in json.load(f).items()}
+    except (OSError, ValueError):
+        kept = {}
+    new = ids - set(kept)
+    if new:
+        got = (read or _read_ways)(new)
+        kept.update({w: [list(map(float, q)) for q in got.get(w, [])] for w in new})
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with replacing(path, "w", encoding="utf-8") as f:
+            json.dump({str(k): v for k, v in sorted(kept.items())}, f)
+    return {w: kept[w] for w in ids if kept[w]}
+
+
+def _read_ways(ids):
+    """{id: [(lat, lon)]} of the extract's ways `ids`: a pass over its ways, one over its nodes."""
+    import osm_local
+    import osmium
+    refs = {o.id: [n.ref for n in o.nodes] for o in osmium.FileProcessor(osm_local.PRAHA, osmium.osm.WAY) if o.id in ids}
+    ll = osm_local.node_coords({r for v in refs.values() for r in v})
+    return {w: [ll[r] for r in rr if r in ll] for w, rr in refs.items()}
 
 
 def _wet(t):
