@@ -226,13 +226,38 @@ def platforms(city, box, surface=None):
     return out
 
 
-def slice_of(city, e, n, ring=RING, surface=None, survey=True):
-    """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}."""
+OSM = ("roads", "buildings", "green")   # (tools/city_osm.py's layers a slice takes, as a line's of the same names)
+
+
+def osm_layers(city):
+    """The city's OSM layers round its tracks (tools/city_osm.py: the roads and footways, the buildings, the green),
+    read once: {name: [records, each with its points `p`]} and each record's box."""
+    if "osm" not in city._kept:
+        import city_osm
+        _, roads, _ = city_osm.city_roads(city.root)
+        got = {"roads": roads, "buildings": city_osm.city_buildings(city.root), "green": city_osm.city_green(city.root)}
+        city._kept["osm"] = {k: (v, np.array([[min(q[0] for q in r["p"]), min(q[1] for q in r["p"]), max(q[0] for q in r["p"]),
+                                                max(q[1] for q in r["p"])] for r in v]).reshape(-1, 4)) for k, v in got.items()}
+    return city._kept["osm"]
+
+
+def osm_in(city, box):
+    """{name: the records of the city's OSM layer whose points' box reaches into the box}."""
+    out = {}
+    for k, (recs, b) in osm_layers(city).items():
+        hit = np.nonzero((b[:, 0] <= box[2]) & (b[:, 2] >= box[0]) & (b[:, 1] <= box[3]) & (b[:, 3] >= box[1]))[0] if len(b) else []
+        out[k] = [recs[int(i)] for i in hit]
+    return out
+
+
+def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False):
+    """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}, and with
+    `osm` the city's OSM layers in the box (OSM: roads, buildings, green)."""
     box = box_of(e, n, ring)
     return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
-            "platforms": platforms(city, box, surface)}
+            "platforms": platforms(city, box, surface), **(osm_in(city, box) if osm else {})}
 
 
 def z_at(t, s):
@@ -285,7 +310,7 @@ def as_line(sl):
     step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
     return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "heights": {"step": step},
             "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])],
-            "platforms": sl.get("platforms") or []}
+            "platforms": sl.get("platforms") or [], **{k: sl[k] for k in OSM if k in sl}}
 
 
 def beds_against(sl, line_beds, e, n):
