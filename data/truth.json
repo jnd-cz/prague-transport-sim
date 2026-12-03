@@ -5695,8 +5695,148 @@
   ]
  },
  "bedTroughReview": {
-  "note": "The user's answers to the bed trough review (reports/review/bed-troughs-N.json, tools/bed_troughs.py, #548), by the place's lat/lon: `real` is a ditch or a cutting (the trough measure leaves it), `wall` a retaining wall missing there, `ours` our ground sunk around the bed.",
+  "note": "The user's answers to the bed trough review (reports/review/bed-troughs-N.json, tools/bed_troughs.py, #548), by the place's lat/lon: `real` is a ditch or a cutting (the trough measure leaves it), `wall` a retaining wall missing there, `ours` our ground sunk around the bed, `unsure` not known from the imagery (kept for its note; not asked again).",
   "answers": [
+   {
+    "id": "trough-50.06678-14.34027",
+    "line": "9",
+    "place": [
+     50.066783,
+     14.340267
+    ],
+    "answer": "wall",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.06737-14.34183",
+    "line": "9",
+    "place": [
+     50.067367,
+     14.341825
+    ],
+    "answer": "wall",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.06854-14.35427",
+    "line": "9",
+    "place": [
+     50.068543,
+     14.354274
+    ],
+    "answer": "unsure",
+    "note": "shelter footprint",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07003-14.37122",
+    "line": "9",
+    "place": [
+     50.070032,
+     14.371222
+    ],
+    "answer": "ours",
+    "note": "looks like unfilled base for road sign gantry across the road",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07191-14.41828",
+    "line": "9",
+    "place": [
+     50.071912,
+     14.418283
+    ],
+    "answer": "unsure",
+    "note": "there is a kerb, normal sidewalk, then further there is a wall in front of the green patch",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07244-14.40825",
+    "line": "9",
+    "place": [
+     50.072436,
+     14.408251
+    ],
+    "answer": "unsure",
+    "note": "red line of survey looks strangely underground here, should be normal sruface zebra crossing",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07714-14.44103",
+    "line": "9",
+    "place": [
+     50.077141,
+     14.441031
+    ],
+    "answer": "unsure",
+    "note": "extended kerb of a tram stop",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07727-14.45219",
+    "line": "9",
+    "place": [
+     50.07727,
+     14.452194
+    ],
+    "answer": "ours",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07769-14.45793",
+    "line": "9",
+    "place": [
+     50.077695,
+     14.457934
+    ],
+    "answer": "unsure",
+    "note": "looks like inverted stop platform, would it be filled if driven line was here (full network then solves this)",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07791-14.46136",
+    "line": "9",
+    "place": [
+     50.077907,
+     14.461362
+    ],
+    "answer": "unsure",
+    "note": "stairs down to underpass and metro vestibule",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.07883-14.43263",
+    "line": "9",
+    "place": [
+     50.078833,
+     14.432628
+    ],
+    "answer": "unsure",
+    "note": "this was pedestrian underpass but it's too far off the mapped world",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.08264-14.40452",
+    "line": "9",
+    "place": [
+     50.08264,
+     14.404517
+    ],
+    "answer": "unsure",
+    "note": "looks like  parking space",
+    "source": "user, bed trough review (reports/review/bed-troughs-9.json), 2026-11-21 (#548)"
+   },
+   {
+    "id": "trough-50.08909-14.46850",
+    "line": "37",
+    "place": [
+     50.089088,
+     14.468502
+    ],
+    "answer": "unsure",
+    "note": "pedestrian crossing with stop platform which is not rendered here",
+    "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
+   },
    {
     "id": "trough-50.09070-14.47586",
     "line": "37",
@@ -5707,6 +5847,17 @@
     "answer": "ours",
     "note": "green grassy area which is level with sidewalk around it",
     "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
+   },
+   {
+    "id": "trough-50.09244-14.38711",
+    "line": "23",
+    "place": [
+     50.09244,
+     14.387109
+    ],
+    "answer": "unsure",
+    "note": "Part of open ballast track",
+    "source": "user, bed trough review (reports/review/bed-troughs-23.json), 2026-11-13 (#548)"
    },
    {
     "id": "trough-50.09262-14.38928",
@@ -5731,6 +5882,17 @@
     "source": "user, bed trough review (reports/review/bed-troughs-23.json), 2026-11-13 (#548)"
    },
    {
+    "id": "trough-50.09483-14.47436",
+    "line": "37",
+    "place": [
+     50.094833,
+     14.474363
+    ],
+    "answer": "unsure",
+    "note": "hole for a stop shelter",
+    "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
+   },
+   {
     "id": "trough-50.10245-14.47607",
     "line": "37",
     "place": [
@@ -5750,6 +5912,28 @@
     ],
     "answer": "ours",
     "note": "sunk island around zebra crossing",
+    "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
+   },
+   {
+    "id": "trough-50.10615-14.52897",
+    "line": "37",
+    "place": [
+     50.106154,
+     14.528974
+    ],
+    "answer": "unsure",
+    "note": "sloping terrain",
+    "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
+   },
+   {
+    "id": "trough-50.10618-14.53760",
+    "line": "37",
+    "place": [
+     50.106175,
+     14.537605
+    ],
+    "answer": "unsure",
+    "note": "stairs toward pedestrian underpass",
     "source": "user, bed trough review (reports/review/bed-troughs-37.json), 2026-11-14 (#548)"
    }
   ]

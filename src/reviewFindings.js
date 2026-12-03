@@ -11,10 +11,23 @@ export const fid = (f) => f.kind === 'trackheight' ? `${f.src}|trackheight|${f.i
 // reads: a track-height decision renamed by a rebuilt queue keeps its answer, #379), the newer of the two
 export const answerOf = (f, page) => f.recorded?.v && (!page?.v || (f.recorded.t || 0) > (page.t || 0)) ? f.recorded : page;
 
+// A set by rule and sample (#729, tools/review_rule.py): {class: its entry} of the classes with cards, and what the
+// rules decide without a card. (tools/city_stops_review.py writes `stops` for `members` and no `byRule`.)
+export function setClasses(json) {
+  const cs = Array.isArray(json?.classes) ? json.classes.filter((c) => c && typeof c.class === 'string') : null;
+  if (!cs) return null;
+  const leaves = cs.filter((c) => !c.into?.length);
+  const num = (v) => (Number.isFinite(v) ? v : 0);
+  return { rule: typeof json.rule === 'string' ? json.rule : '', byRule: leaves.reduce((a, c) => a + num(c.byRule), 0),
+    classes: Object.fromEntries(leaves.map((c) => [c.class, { class: c.class, rule: String(c.rule ?? ''), members: num(c.members ?? c.stops),
+      answered: num(c.answered), against: num(c.against), cards: num(c.cards), byRule: num(c.byRule), ...(c.parent ? { parent: String(c.parent) } : {}) }])) };
+}
+
 // every object with numeric x and y in a findings file; its kind from the keys above it
 export function fileFindings(json, label) {
-  const out = [], skip = new Set(['places', 'checks', 'result', 'review', 'findings', 'bad']);
+  const out = [], skip = new Set(['places', 'checks', 'result', 'review', 'findings', 'bad', 'classes']);
   const opts = Array.isArray(json?.options) ? json.options.map(String) : undefined;
+  const ruled = setClasses(json);
   const walk = (o, kind) => {
     if (Array.isArray(o)) { for (const v of o) walk(v, kind); return; }
     if (!o || typeof o !== 'object') return;
@@ -34,6 +47,7 @@ export function fileFindings(json, label) {
         options: Array.isArray(o.options) ? o.options.map(String) : opts, ...(typeof o.place_option === 'string' ? { placeOption: o.place_option } : {}),
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
+        ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
         ...(marks?.length ? { marks } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}) });
       return;
