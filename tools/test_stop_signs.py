@@ -82,6 +82,8 @@ class StopSigns(unittest.TestCase):
             narrowed = [n for n in names if n["scale"] < 1]
             print(f"line {line}: {len(names)} names, {len(two)} in two rows, {len(narrowed)} narrowed "
                   f"(least {min(n['scale'] for n in names):.2f}), smallest {min(n['size'] for n in names)} px")
+            for n in sorted(narrowed, key=lambda n: n["scale"]):
+                print(f"  narrowed {n['scale']:.2f}: {' / '.join(n['rows'])}")
             for n in names:
                 with self.subTest(line=line, name=n["name"]):
                     self.assertEqual(" ".join(n["rows"]).replace(" ✋", ""), n["text"])  # (every word, in order)
