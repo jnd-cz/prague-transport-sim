@@ -1350,6 +1350,33 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     levels' banks, 30 m for the covers' cut, 4 m for the thin strips, 18 m (LIMIT + NEAR) for the passages a cover
     looks at, a platform's length for its plane. Ties are settled by place or by meaning, never by an order the box
     sets, and every snap to the grid goes through the µm.
+- **A tile's ground from the city: its margin, blocks, what a process reads** (#715, measured 2026-12-03 and 04 with
+  `tools/city_ground.py` on the 561 tiles the five lines list; the numbers are in PR #1010).
+  - **200 m round a tile stand for the ring of tiles.** A tile built from 200 m round it was the same as from the
+    ring on 539 of 558 tiles; from 100 m on 32 of 34, from 50 m on 20 of 34 (84 cm at the most: a wall's two sides).
+    What reads farther is named and guarded: a level's banks (`WATER_FAR`, 500 m: a box's water is read that far past
+    it, or a pond drawn as two areas had half its banks and stood 58 cm off). The others differ by a vertex or two,
+    1 mm to a few cm apart, 4.6 cm in height at the most; their cause is not found (not the lattice lines' ends, not
+    the grid of the pieces the rows are cut by: both tried on those tiles).
+  - **Blocks.** N x N tiles built as one box with the margin round the block give the same tiles as each built alone
+    (3 x 3 at Anděl: 9 of 9) for less work: the box built is 3.2 times a tile's kept area alone, 1.6 times for 3 x 3.
+    A block's time went with the square of what it holds in four steps until 2026-12-04 (a tree of every wall
+    segment made per line, the covers' places gone through per asking, a mask over every corner per survey area, each
+    bed row cut by the whole beds' outline): a 6 x 6 block took 66 s a tile against 38 s for 3 x 3. Memory does not
+    limit a block: 11.6 GB at the most for 6 x 6 (11.6 km²).
+  - **A line cut by a piece is cut without the piece's grid** (`ground_mesh.free`). GEOS keeps a geometry's mm grid
+    and, cutting a line by it, adds points along the line by the whole geometry, its far parts too: of 1,477 lines cut
+    by an area 1.2 km long, 33 came out another way once the area was cut 100 m from the nearest of them, up to 4 cm
+    apart. Without the grid, and rounded to the µm, none.
+  - **What a build's process read of the whole city**, whatever its box: the terrain's cache key hashed 5 GB of
+    rasters (11-13 s; kept by size and time of change now), the water's rule read 139 untagged ways of the extract's
+    multipolygons by two passes over it (15-16 s; kept beside the index), `city.dtm.json` and `city.zps.json` were
+    parsed whole (1.0 GB, 13 s; read by box, `tools/boxed.py`), every roof of `city.bld.bin` went into a tree (0.5 GB;
+    those over the build's areas). A tile from 200 m: 39.9 -> 8.6 s on a quiet tile, 2.9 -> 1.9 GB held at Anděl.
+  - **The seams.** A wall standing on the tiles' line belongs to one tile (its triangles' centres): 99 of 904 shared
+    sides hold one height more in one tile, in the lines' published tiles as well. The ground's extent is the city's
+    tiles (`city_tiles.REACH` from a track), each whole: taken from the tracks in a slice's own box, two neighbours
+    at the city's edge ended at different places.
 - **Where walls stand** (#697, measured 2026-11-19 on the five lines; asked by the maintainer: where the open data
   puts real walls rather than blends between heights). Four sources, best first:
   - *The survey's wall areas* (`lineN.dtm.json` class `wall`): used since #653. They lie under only 2-5 % of the
