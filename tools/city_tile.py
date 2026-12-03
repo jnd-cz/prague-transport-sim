@@ -162,7 +162,17 @@ def track(city, e, surface=None):
 
 
 def areas(city, box):
-    """The survey's areas (data/city.dtm.json) whose ring reaches into the box, with their index in the file."""
+    """The survey's areas (data/city.dtm.json) whose ring reaches into the box, with their index in the file. Read by
+    box where the machine keeps the file's cut (tools/boxed.py): parsed whole it is 0.5 GB and 2.4 s of every build's
+    process, and its 69,079 boxes 3 s more (#715)."""
+    name = "city.dtm.json"
+    if name not in city._kept:
+        import boxed
+        got = boxed.read(os.path.join(city.root, "data", name), "areas", boxed.ring_box, box)
+        if got is not None:
+            if got[0].get("graph") not in (None, city.graph["build"]):
+                raise SystemExit(f"data/{name} is of graph {got[0].get('graph')}, the graph is {city.graph['build']}")
+            return got[1]
     key = "area boxes"
     if key not in city._kept:
         city._kept[key] = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]

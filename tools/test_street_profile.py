@@ -654,6 +654,36 @@ class WalkwayAtAWall(unittest.TestCase):
         self.assertEqual(t.ok(np.array([5.0, 25.0, 50.0]), np.array([2.0, 2.0, 2.0])).tolist(), [True, False, False])
 
 
+class Roofs(unittest.TestCase):
+    def test_the_buildings_in_plan_whole_or_those_reaching_a_box(self):
+        import json
+        import tempfile
+        import shapely
+        q = 0.05
+        tri = lambda x, y: [[x, y, 0], [x + 4, y, 0], [x, y + 4, 0]]  # noqa: E731
+        # (two chunks 2 km apart; the first holds a building, a bridge (left out) and a second building 20 m on)
+        chunks, raw, at = [], b"", 0
+        for o, tris, kinds in (((0.0, 0.0, 200.0), [tri(1, 1), tri(8, 8), tri(21, 1)], [0, 1, 0]), ((2000.0, 0.0, 200.0), [tri(2, 2)], [0])):
+            v = np.round(np.array(tris, float).reshape(-1, 3) / q).astype("<i2")
+            chunks.append({"o": list(o), "v": at, "n": len(v), "b": [3] * len(tris), "k": kinds})
+            raw += v.tobytes()
+            at += len(v)
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+                f.write(raw)
+            whole = sp.lod2_plan("9", d)
+            self.assertEqual(len(whole.geometries), 3)
+            near = sp.lod2_plan("9", d, (0.0, 0.0, 10.0, 10.0))
+            self.assertEqual(len(near.geometries), 1)       # (the first chunk's first building; not the one 20 m on)
+            for p, n in (((2.0, 2.0), 1), ((9.0, 9.0), 0), ((22.0, 2.0), 0)):
+                self.assertEqual(len(near.query(shapely.Point(p), predicate="within")), n)
+                self.assertEqual(len(whole.query(shapely.Point(p), predicate="within")), 1 if p != (9.0, 9.0) else 0)
+            self.assertIsNone(sp.lod2_plan("9", d, (500.0, 500.0, 600.0, 600.0)))
+
+
 class CitySquares(unittest.TestCase):
     def test_a_long_tunnel_is_cut_to_the_squares_tiles_and_their_window(self):
         import shapely

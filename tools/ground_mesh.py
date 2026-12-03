@@ -299,10 +299,12 @@ def survey_edges(ln, box=None, root=ROOT):
     path = place_files.data(root, ln, "zps.json")
     if not os.path.exists(path):
         return []
-    key = (path, os.path.getmtime(path))
+    # (the city's file by box, tools/boxed.py: parsed whole it is 0.26 GB and 1.5 s of every build's process, #715)
+    by_box = box is not None and str(ln) == place_files.CITY
+    key = (path, os.path.getmtime(path), tuple(box) if by_box else None)
     if survey_edges.kept[0] != key:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
+        import boxed
+        d = boxed.load(path, "lines", boxed.line_box, box if by_box else None)
         out = []
         for r in d["lines"]:
             k = STAIRS_EDGES.get(d["kinds"][r[0]])
@@ -2869,7 +2871,13 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
                      wall_lines.source_lines(ln, box=box.bounds), box.bounds, log, span_decks(L) or shapely.Polygon())
     # (the stairs' own heights, and their sides where the ground beside steps: wall lines too, #447)
     import street_profile
-    stairs = StairsHeights(D, survey_edges(ln, box.bounds), lidar_raw, lidar_w, street_profile.lod2_plan(ln, ROOT))
+    # (the roofs are asked about a point inside a survey area: of the city's, those over the build's areas alone)
+    import place_files
+    over = None
+    if str(ln) == place_files.CITY and D.get("areas"):
+        r = np.array([q[:2] for a in D["areas"] for q in a["r"]], float)
+        over = (r[:, 0].min(), r[:, 1].min(), r[:, 0].max(), r[:, 1].max())
+    stairs = StairsHeights(D, survey_edges(ln, box.bounds), lidar_raw, lidar_w, street_profile.lod2_plan(ln, ROOT, over))
     sides = stairs_sides(ln, D, stairs, box.bounds)
     walls = wall_stretches = wall_lines.stretches(ln, box=box.bounds, lidar=lidar_w, extra=abut, stairs=sides)
     log(f"  {len(abut)} abutment lines, {len(walls)} wall stretches ({sum(bool(w.get('stairs')) for w in walls)} on "

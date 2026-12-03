@@ -392,10 +392,12 @@ def source_lines(ln, root=ROOT, box=None, levels=False):
     if not os.path.exists(path):
         return ([], []) if levels else []
     # (kept while the file is the same one: a line's street squares each ask for their own box, #786)
-    key = (path, os.path.getmtime(path))
+    # (the city's file by box, tools/boxed.py: parsed whole it is 0.26 GB and 1.9 s of every build's process, #715)
+    by_box = box is not None and str(ln) == place_files.CITY
+    key = (path, os.path.getmtime(path), tuple(box) if by_box else None)
     if source_lines.kept[0] != key:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
+        import boxed
+        d = boxed.load(path, "lines", boxed.line_box, box if by_box else None)
         lines = []
         k = d["kinds"].index(KIND) if KIND in d["kinds"] else None
         for r in d["lines"] if k is not None else ():

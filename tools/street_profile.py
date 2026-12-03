@@ -1645,9 +1645,10 @@ class TrustedWalks:
         return out
 
 
-def lod2_plan(ln, root=ROOT):
+def lod2_plan(ln, root=ROOT, box=None):
     """IPR's LOD2 buildings of a line in plan (data/lineN.geo.json `buildings`, .bld.bin: registration.py), bridges left
-    out: an STRtree of their triangles, or None."""
+    out: an STRtree of their triangles, or None. box (x0, y0, x1, y1): those reaching it alone (the city's file holds
+    2.6 million triangles: as polygons in a tree 0.5 GB and 3.6 s of every build's process, #715)."""
     import shapely
     import place_files
     p = place_files.data(root, ln, "geo.json")
@@ -1660,6 +1661,8 @@ def lod2_plan(ln, root=ROOT):
     tris = []
     for ch in tab["chunks"]:
         v = np.frombuffer(raw, dtype="<i2", count=ch["n"] * 3, offset=ch["v"] * 6).reshape(-1, 3) * tab["q"] + ch["o"]
+        if box is not None and len(v) and (v[:, 0].max() < box[0] or v[:, 0].min() > box[2] or v[:, 1].max() < box[1] or v[:, 1].min() > box[3]):
+            continue
         start = 0
         for bi, cnt in enumerate(ch["b"]):
             if ch.get("k", [0] * len(ch["b"]))[bi] == 0:
@@ -1668,6 +1671,8 @@ def lod2_plan(ln, root=ROOT):
     if not tris:
         return None
     T = np.concatenate(tris)
+    if box is not None:
+        T = T[(T[:, :, 0].max(1) >= box[0]) & (T[:, :, 0].min(1) <= box[2]) & (T[:, :, 1].max(1) >= box[1]) & (T[:, :, 1].min(1) <= box[3])]
     area = np.abs((T[:, 1, 0] - T[:, 0, 0]) * (T[:, 2, 1] - T[:, 0, 1]) - (T[:, 2, 0] - T[:, 0, 0]) * (T[:, 1, 1] - T[:, 0, 1]))
     T = T[area > 0.02]
     return shapely.STRtree(shapely.polygons(np.concatenate([T, T[:, :1]], 1))) if len(T) else None
