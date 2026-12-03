@@ -26,10 +26,10 @@ export function fileFindings(json, label) {
       const k = [kind, o.kind].filter(Boolean).join(': ') || label;
       // (marks: other points to show with it, {x, y, label, color}; pick: the answer may be a point placed
       // on the map, #258; place_options: the answers that place points, and how many, one or two: a platform's
-      // two ends, #967)
+      // two ends, #967; "many": the poles along a stretch, #277)
       const marks = Array.isArray(o.marks) ? o.marks.filter((m) => typeof m?.x === 'number' && typeof m?.y === 'number') : undefined;
       const places = o.place_options && typeof o.place_options === 'object'
-        ? Object.fromEntries(Object.entries(o.place_options).map(([a, n]) => [String(a), +n === 2 ? 2 : 1])) : null;
+        ? Object.fromEntries(Object.entries(o.place_options).map(([a, n]) => [String(a), n === 'many' ? 'many' : +n === 2 ? 2 : 1])) : null;
       out.push({ src: 'file', kind: k, x: o.x, y: o.y, mag: typeof o.mag === 'number' ? o.mag : 1, info: o.info || o.msg || '',
         options: Array.isArray(o.options) ? o.options.map(String) : opts, ...(typeof o.place_option === 'string' ? { placeOption: o.place_option } : {}),
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
