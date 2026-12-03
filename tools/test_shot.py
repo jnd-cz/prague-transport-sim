@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Screenshot controls and isolation: python -P -E tools/test_shot.py."""
 from contextlib import nullcontext
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -61,13 +62,16 @@ requestAnimationFrame(frame);
 </script>'''
 
 
-def fake(seen=None, key=None, calls=None):
-    """A capture for main()'s tests: a red picture a camera; seen gets each call's `key`, calls its cameras."""
+def fake(seen=None, key=None, calls=None, kws=None):
+    """A capture for main()'s tests: a red picture a camera; seen gets each call's `key`, calls its cameras, kws its line
+    and keywords."""
     def fake_capture(browser, root, line, s, view, dst, timeout, cams=None, **kwargs):
         if seen is not None:
             seen.append(kwargs.get(key))
         if calls is not None:
             calls.append(cams)
+        if kws is not None:
+            kws.append({'line': line, 's': s, 'view': view, **kwargs})
         out = []
         for d, _ in cams or [(dst, None)]:
             Image.new('RGB', (1280, 720), 'red').save(d)
@@ -263,7 +267,7 @@ class Shots(unittest.TestCase):
             for side in ('current', 'reference', 'pair'):
                 self.assertTrue((output / f'{stem}-{cam}-{side}.png').is_file(), (cam, side))
         with Image.open(output / f'{stem}-grid.png') as g:
-            self.assertEqual(g.size, (2560, 4 * (720 + shot.BAR)))  # (a camera a row: current | reference)
+            self.assertEqual(g.size, (2560, 4 * (720 + shot.CAPTION + shot.BAR)))  # (a camera a row: current | reference)
         self.assertEqual((report['picture'], len(report['shots'])), (f'{stem}-grid.png', 4))
         self.assertTrue((output / f'{stem}.json').is_file())
 
@@ -302,6 +306,83 @@ class Shots(unittest.TestCase):
                 shot.main(['--line', '17', '--s', '0', *bad], self.root)
             self.assertEqual(e.exception.code, 2, bad)
             capture_.assert_not_called()
+
+
+class Views(unittest.TestCase):
+    """#1020: the review page's views from shot.py, the same on both sides; a place's sections; the caption."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'data').mkdir()
+        (self.root / 'data' / 'truth.json').write_text(json.dumps({'groundPlaces': {
+            'note': 'the places', 'liben-deck': {'line': '37', 'at': [5947.0, 694.0], 'reach': 60, 'sections': [
+                {'name': 'along the deck', 'from': [5915, 662], 'to': [5979, 726]},
+                {'name': 'across it', 'from': [5930, 710], 'to': [5965, 675]}]}}}), encoding='utf-8')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_main(self, args):
+        calls, kws = [], []
+        with patch.object(shot, 'git', return_value='abcdef0123'), patch.object(shot, 'capture', fake(calls=calls, kws=kws)), \
+             patch.object(shot, 'checkout', return_value=nullcontext(self.root)), \
+             patch.object(shot, 'sync_playwright', return_value=nullcontext()), \
+             patch.object(shot.gpu, 'launch', return_value=(MagicMock(), 'fake')):
+            report = shot.main([*args, '--out', str(self.root / 'out')], self.root)
+        return report, calls, kws
+
+    def test_the_views_reach_both_sides(self):
+        report, calls, kws = self.run_main(['--line', '37', '--view', 'review', '--at', '5947,694', '--hide', 'buildings',
+                                            '--xray', 'decks', '--mark', '5947,694:under the deck', '--path', '5935,684;5947,694',
+                                            '--heights', 'dem', '--section', '5915,662,5979,726,3', '--ref', 'origin/main'])
+        want = '&hide=buildings&xray=decks&mark=5947,694:under%20the%20deck&path=5935,684;5947,694&heights=dem'
+        self.assertEqual([k['page_view'] for k in kws], [want, want])
+        self.assertEqual(report['page_view'], want)
+        # (the camera, then the section after it; the reference: the camera's pose, the section's own)
+        self.assertEqual([sorted(c) for _, c in calls[0]], [['dist', 'pitch', 'yaw'], ['label', 'section', 'slug']])
+        self.assertEqual(calls[1][1][1], {'section': [5915, 662, 5979, 726, 3]})
+        self.assertIn('pose', calls[1][0][1])
+        self.assertTrue((self.root / 'out' / 'line37-review-at5947_694-sec1-pair.png').is_file())
+
+    def test_from_stands_and_looks_at_the_point_given(self):
+        report, calls, kws = self.run_main(['--line', '37', '--view', 'review', '--at', '5960,700,207', '--from', '5925,672,206'])
+        self.assertEqual(kws[0]['page_view'], '&from=5925,672,206')
+        self.assertEqual(kws[0]['target'], {'x': 5960, 'y': 700, 'yaw': 0, 'z': 207})
+        self.assertEqual(calls[0][0][1]['slug'], 'from')
+        self.assertTrue((self.root / 'out' / 'line37-review-at5960_700-from5925_672_206-from-current.png').is_file())
+        for bad in (['--from', '5925,672,206'], ['--at', '1,2', '--from', '1,2'], ['--at', '1,2', '--orbit', '2', '--from', '1,2,3']):
+            with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit) as e:
+                shot.main(['--line', '37', '--view', 'review', *bad], self.root)
+            self.assertEqual(e.exception.code, 2, bad)
+            capture_.assert_not_called()
+        with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit):
+            shot.main(['--line', '37', '--s', '0', '--hide', 'decks'], self.root)  # (cab: no review views)
+
+    def test_a_place_gives_its_line_place_and_a_picture_a_section(self):
+        report, calls, kws = self.run_main(['--place', 'liben-deck'])
+        self.assertEqual((kws[0]['line'], kws[0]['view'], kws[0]['target']['x']), (37, 'review', 5947))
+        self.assertEqual([c['label'] for _, c in calls[0]], ['along the deck', 'across it'])
+        self.assertEqual(calls[0][0][1]['section'], [5915, 662, 5979, 726, 2.0])
+        self.assertTrue((self.root / 'out' / 'line37-liben-deck-review-grid.png').is_file())
+        with self.assertRaises(SystemExit):
+            shot.main(['--place', 'nowhere'], self.root)
+
+    def test_the_caption_says_what_and_where_north_lies(self):
+        p = self.root / 'a.png'
+        Image.new('RGB', (1280, 720), 'black').save(p)
+        shot.caption(p, ['line 37 · at 1, 2 · y0p45d60', 'current abc1234 · data 2026-12-03c'],
+                     {'at': [640, 360], 'north': [640, 300], 'east': [700, 360]})
+        with Image.open(p) as im:
+            self.assertEqual(im.size, (1280, 720 + shot.CAPTION))
+            strip = im.crop((0, 720, 1280, 720 + shot.CAPTION)).convert('L')
+            self.assertGreater(sum(1 for v in strip.crop((0, 0, 400, shot.CAPTION)).tobytes() if v > 128), 200)  # (the text)
+            # (north straight up the picture: the arrow's shaft is upright in the strip's last 34 px)
+            x = 1280 - 34
+            self.assertTrue(all(strip.getpixel((x, y)) > 128 for y in range(720 + shot.CAPTION // 2 - 10 - 720,
+                                                                              720 + shot.CAPTION // 2 + 10 - 720)))
+            # (10 m are 60 px at the target: a 10 m bar, under 120 px long)
+            bar = [x for x in range(1280 // 2, 1280 - 60) if strip.getpixel((x, 32)) > 128]
+            self.assertTrue(55 <= len(bar) <= 70, len(bar))
 
 
 class SameCheckout(unittest.TestCase):

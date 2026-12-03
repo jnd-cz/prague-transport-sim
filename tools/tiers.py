@@ -35,10 +35,10 @@ DRAWN = "lint,surfaces,crossing,canted"
 KINDS = [
     ("docs", ("*.md", "docs/*", ".claude/*", ".github/*", "LICENSE", "ruff.toml", "CLAUDE.md"),
      "nothing; the PR says so", "all"),
-    ("review", ("src/review.js", "src/reviewFindings.js", "src/reviewIndex.js", "src/verdicts.js",
-                "src/trackHeightProfile.js", "reviews.html", "reports/review/*", "tools/test_review.py",
+    ("review", ("src/review.js", "src/reviewFindings.js", "src/reviewIndex.js", "src/verdicts.js", "src/reviewView.js",
+                "src/trackHeightProfile.js", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
-     "tools/test_review.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
+     "tools/test_review.py, tools/test_review_view.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js",
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "tools/test_run_picker.py",

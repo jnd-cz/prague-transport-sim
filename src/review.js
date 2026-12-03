@@ -6,6 +6,7 @@
 //   ?review=reports/x.json      plus every {x, y} in that file (lint, headless results, a hand-made list)
 //   &at=x,y,yaw,pitch,dist      the camera (the address follows it, so a place can be bookmarked or sent)
 //   &todo                       only the findings without an answer (the review directory, reviews.html)
+//   &from, &hide, &xray, &section, &mark, &path, &heights: views for a picture or a link (src/reviewView.js, #1020)
 // Mouse, as in the game's free cameras (#342): drag turns and tilts, right-drag (or Shift-drag) moves, wheel zooms,
 // click a marker selects it.
 // Touch: one finger pans, two fingers pinch, twist and tilt (move up / down together), tap a marker.
@@ -17,6 +18,7 @@ import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
 import { fid, loadFindings, answerOf } from './reviewFindings.js';
+import { ReviewView, parseView, orbitOf } from './reviewView.js';
 
 const CARR = new Set(['road', 'tram', 'parking']), RAISED = new Set(['sidewalk', 'island', 'median', 'platform']);
 const STREETS = new Set([...CARR, ...RAISED, 'paved', 'cycle']);
@@ -129,8 +131,18 @@ function grouped(pts) {
 export { loadFindings };
 
 export class Review {
-  constructor({ scene, camera, canvas, data, route, ground, world, url = '', at = null }) {
+  constructor({ scene, camera, canvas, data, route, ground, world, url = '', at = null, renderer = null }) {
     Object.assign(this, { scene, camera, canvas, data, route, ground, world, dtm: ground.dtm });
+    // (the address's views, #1020: &from=…&at=x,y,z stands at a point and looks at another, as the orbit camera
+    // that does so; the address keeps them until the camera is moved by hand)
+    this.view = parseView(location.search);
+    this.views = new ReviewView(this, renderer, this.view);
+    if (this.view.from) {
+      const [lx, ly, lz] = this.view.look;
+      this.lookZ = lz ?? ground.at(lx, ly);
+      at = orbitOf(this.view.from, [lx, ly, this.lookZ]);
+      this.fixedView = true;
+    }
     this.findings = [];
     this.list = [];
     this.cur = -1;
@@ -176,13 +188,20 @@ export class Review {
       if (this.findings.some((f) => f.kind === 'trackheight')) this._loadOtherAnswers();
       if (at) {
         [this.T.x, this.T.y, this.yaw, this.pitch, this.dist] = at;
-        this.T.z = ground.at(this.T.x, this.T.y);
+        this.T.z = this.lookZ ?? ground.at(this.T.x, this.T.y);
         this.atPlace = true; // (the place the address names, until a finding is picked: the answers arriving chose the first)
         this._render();
         this._note(`${this.list.length} findings: tap a pin or choose one in the list`);
       }
       else if (this.list.length) this.select(0);
       else { const p = route.at(0); this.T = { x: p.x, y: p.y, z: ground.at(p.x, p.y) }; }
+      // (the address's views over the place: its marks, its height layer, its section, its parts hidden)
+      const v = this.view;
+      this.views.marks();
+      if (v.heights) this.views.heights(v.heights);
+      if (v.section) this.views.setSection(v.section);
+      if (v.hide.length || v.xray.length) this._applyLayers();
+      this.dirty = true;
     });
   }
 
@@ -759,8 +778,10 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       c.set(CLASS_COLORS[cls] || '#888');
       for (const p of t) { tri.push(p[0], p[2] + 0.2, -p[1]); tcol.push(c.r, c.g, c.b); }
     });
+    // (decks hidden or seen through, &hide / &xray: their survey areas, those over the ground, are left out too, #1020)
+    const decks = !this.view.hide.includes('decks') && !this.view.xray.includes('decks');
     for (const a of this.dtm.areas) {
-      if (a.c === 'wall' || a.c === 'roof') continue;
+      if (a.c === 'wall' || a.c === 'roof' || (!decks && a.l > 0)) continue;
       a.box ??= bbox(a.ring);
       const [x0, y0, x1, y1] = a.box;
       if (x1 < tx - NEAR || x0 > tx + NEAR || y1 < ty - NEAR || y0 > ty + NEAR) continue;
@@ -835,6 +856,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       else if (o.userData.part === 'trees' || o.userData.part === 'catenary') o.visible = L.trees;
     }
     this.$('rvLegend').style.display = L.classes ? '' : 'none';
+    this.views?.applyParts(); // (&hide, &xray: after the layers, which show the buildings and the trees)
   }
 
   // ------------------------------------------------------------------ camera and input
@@ -954,6 +976,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   }
 
   _pan(dx, dy) {
+    this.fixedView = false;
     const k = (2 * this.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / this.canvas.clientHeight;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), f = k / Math.max(0.35, Math.sin(this.pitch));
     this.T.x += -c * dx * k + s * dy * f;
@@ -962,11 +985,12 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   }
 
   _turn(dyaw, dpitch) {
+    this.fixedView = false;
     this.yaw += dyaw;
     this.pitch = Math.max(0.12, Math.min(1.55, this.pitch + dpitch));
   }
 
-  _zoom(k) { this.dist = Math.max(6, Math.min(1500, this.dist * k)); }
+  _zoom(k) { this.fixedView = false; this.dist = Math.max(6, Math.min(1500, this.dist * k)); }
 
   _input() {
     const cv = this.canvas, ptr = new Map();
@@ -1108,6 +1132,9 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       this.dirty = false;
       this.urlWait = 0.5;
       const p = new URLSearchParams(location.search), d = (v) => Math.round((v * 180) / Math.PI);
+      // (a view from the address stays as it was given until the camera is moved by hand; a section's is its own)
+      if (this.fixedView || this.views.section) return;
+      p.delete('from');
       p.set('at', [this.T.x.toFixed(1), this.T.y.toFixed(1), d(this.yaw), d(this.pitch), Math.round(this.dist)].join(','));
       history.replaceState(null, '', `?${p.toString().replace(/%2C/g, ',').replace(/%2F/g, '/')}`);
     }

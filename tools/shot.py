@@ -45,6 +45,7 @@ import shutil
 import threading
 import time
 import tempfile
+import urllib.parse
 
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import Error as PlaywrightError, sync_playwright
@@ -110,6 +111,7 @@ HOOKS = {'game': ['window.game.route.at', 'window.game.route.heading', 'window.g
 OPTIONAL = {'game': {'window.run.trafficView.dispose': "its traffic's cars are not taken off"}}
 BAR = 36  # label strip above the pair
 JPG_MAX = 200_000  # (bytes: a picture for docs/reviews/, DEVELOPING.md)
+CAPTION = 50  # (px: the strip under every picture, #1020: what it shows, from which commit and data, north and metres)
 
 
 def missing(page, names):
@@ -125,7 +127,9 @@ def require(page, part):
 
 
 def cam_name(c):
-    """A review camera in a file name: 'y110p8d20' (yaw and pitch in degrees, distance in m)."""
+    """A review camera in a file name: 'y110p8d20' (yaw and pitch in degrees, distance in m); a section its own ('sec1')."""
+    if 'section' in c or 'from' in c:
+        return c.get('slug') or ('section' if 'section' in c else 'from')
     return f"y{c['yaw']:g}p{c['pitch']:g}d{c['dist']:g}"
 
 
@@ -155,11 +159,13 @@ def font(size=20):
 
 
 def capture(browser, root, line, s, view, output, timeout, pose=None, target=None, dist=60, pitch=45, picks=(), plain=False, weather='dry',
-            overlay=None, params='', drawn=False, cams=None):
+            overlay=None, params='', drawn=False, cams=None, page_view=''):
     """One page load, one picture or several. cams: [(output, camera)] for several, each camera a review camera
     ({'yaw', 'pitch', 'dist'}: degrees and m round the target) or {'pose': a captured camera} (a reference locked to
-    the current one's); then a list of the pictures' infos is returned, else the one picture's info. A review view
-    with a target (--at) opens the review page at once, without the game's menu (#1020)."""
+    the current one's) or {'section': [x1, y1, x2, y2, w]} (a side view of a slab, src/reviewView.js); then a list of
+    the pictures' infos is returned, else the one picture's info. A review view with a target (--at) opens the review
+    page at once, without the game's menu (#1020). page_view: the review page's view parameters (page_view), on both sides ('&hide=decks',
+    '&from=x,y,z': then the target is the point looked at, its z given or the ground's)."""
     single = cams is None
     if single:
         cams = [(output, {'pose': pose} if pose else ({'yaw': target['yaw'], 'pitch': pitch, 'dist': dist}
@@ -212,7 +218,9 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
             if view == 'review':
                 c = first if 'yaw' in first else {'yaw': target['yaw'], 'pitch': pitch, 'dist': dist}
                 at = f"{target['x']},{target['y']},{c['yaw']},{c['pitch']},{c['dist']}"
-                page.goto(f'{url}/?line={line}&seed=158{keep}&review&at={at}', timeout=remaining())
+                if 'from=' in page_view:  # (stand at `from`, look at the target: its height given, else the ground's)
+                    at = f"{target['x']},{target['y']}" + (f",{target['z']}" if target.get('z') is not None else '')
+                page.goto(f'{url}/?line={line}&seed=158{keep}&review&at={at}{page_view}', timeout=remaining())
                 page.wait_for_function('() => window.review', timeout=remaining())
                 require(page, 'review')
                 page.evaluate('''() => { window._shotReady = false;
@@ -240,6 +248,12 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
             out = []
             for dst, cam in cams:
                 cam = cam or {}
+                if 'section' in cam:  # (a side view of a slab along a line: the page's own, src/reviewView.js)
+                    x1, y1, x2, y2, w = cam['section']
+                    if not page.evaluate('() => !!window.review.views?.setSection'):
+                        raise RuntimeError("the page draws no sections (src/reviewView.js, #1020): the reference is older")
+                    page.evaluate('''s => { window.review.views.setSection({a: [s[0], s[1]], b: [s[2], s[3]], w: s[4]});
+                      window.review.dirty = true; }''', [x1, y1, x2, y2, w])
                 if 'yaw' in cam and view == 'review':  # (the review's own camera round the target)
                     page.evaluate('''c => { const R = window.review;
                       R.yaw = c.yaw * Math.PI / 180; R.pitch = c.pitch * Math.PI / 180; R.dist = c.dist;
@@ -266,6 +280,8 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                 }''', cam.get('pose'))
                 if not info['canvas_visible']:
                     raise RuntimeError('the scene canvas is hidden; refusing a blank screenshot')
+                # (the caption's north and metres: where the target and points 10 m from it lie, src/reviewView.js)
+                info['scale'] = page.evaluate('() => window.review?.views?.scale?.() ?? null')
                 if plain:  # (the window round the captured camera and the route ahead, waited for: src/groundFile.js)
                     page.evaluate('''async () => {
                       const g = window.groundTiles, cam = window.review ? window.review.camera : window.camera;
@@ -293,13 +309,53 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                 if errors:
                     raise RuntimeError('; '.join(errors))
                 inputs = [*sorted((root / 'data').glob(f'line{line}.*')), root/'data/truth.json', root/'data/MANIFEST.json']
-                info.update(target_xy=target, review_camera=cam if 'yaw' in cam else None, page_errors=errors,
+                info.update(target_xy=target, review_camera=cam if 'yaw' in cam else None, section=cam.get('section'),
+                            page_errors=errors,
                             image_sha256=digest(dst), settings={'viewport':[1280,720], 'seed':158, 'trip_index':0, 'weather':weather},
                             data_sha256={p.name: digest(p) for p in inputs if p.is_file()})
                 out.append(info)
             return out[0] if single else out
     finally:
         context.close()
+
+
+def caption(path, lines, scale):
+    """A strip under the picture (#1020): its lines of text on the left; on the right a scale bar of round metres and
+    a north arrow (a section: the bar along its line, and its line's bearing), from `scale` (src/reviewView.js
+    ReviewView.scale: where the target and the points 10 m from it lie in the picture); without it the text alone."""
+    with Image.open(path) as im:
+        out = Image.new('RGB', (im.width, im.height + CAPTION), '#20242b')
+        out.paste(im, (0, 0))
+        y0 = im.height
+    d, f = ImageDraw.Draw(out), font(15)
+    for k, t in enumerate(lines[:2]):
+        d.text((10, y0 + 13 + k * 20), t, fill='white', font=f, anchor='lm')
+    if scale:
+        side, at = bool(scale.get('section')), scale['at']
+        to = scale.get('along' if side else 'east')
+        per = math.dist(at, to) / 10 if to else 0  # (pixels a metre at the target)
+        cx, cy = out.width - 34, y0 + CAPTION // 2
+        if per > 0:
+            m = next((m for m in (1, 2, 5, 10, 20, 50, 100, 200, 500) if m * per >= 60), 500)
+            x1 = out.width - 80
+            x0, yb = max(out.width // 2, x1 - m * per), y0 + 32
+            d.line([(x0, yb), (x1, yb)], fill='white', width=3)
+            for x in (x0, x1):
+                d.line([(x, yb - 6), (x, yb + 2)], fill='white', width=2)
+            d.text(((x0 + x1) / 2, yb - 12), f'{m} m' + ('' if side else ' at the target'), fill='white', font=font(13), anchor='mm')
+        if side:
+            d.text((cx, cy), f"{scale['heading']}°", fill='white', font=f, anchor='mm')
+            d.text((cx, cy + 15), 'bearing', fill='#aab', font=font(10), anchor='mm')
+        elif scale.get('north'):
+            dx, dy = scale['north'][0] - at[0], scale['north'][1] - at[1]
+            r = math.hypot(dx, dy)
+            if r > 1e-6:
+                ux, uy = dx / r, dy / r
+                tip, tail = (cx + ux * 15, cy + uy * 15), (cx - ux * 15, cy - uy * 15)
+                d.line([tail, tip], fill='white', width=3)
+                d.polygon([tip, (tip[0] - ux * 8 - uy * 6, tip[1] - uy * 8 + ux * 6), (tip[0] - ux * 8 + uy * 6, tip[1] - uy * 8 - ux * 6)], fill='white')
+                d.text((cx + ux * 25, cy + uy * 25), 'N', fill='white', font=font(12), anchor='mm')
+    out.save(path)
 
 
 def combine(current, reference, output, labels):
@@ -348,10 +404,36 @@ def jpg(src, dst, limit=JPG_MAX):
             im = im.resize((round(im.width * 0.85), round(im.height * 0.85)), Image.LANCZOS)
 
 
+def snapshot_of(checkout_root):
+    """The data snapshot a checkout's data/MANIFEST.json names ('2026-12-03c'), or '?'."""
+    try:
+        with open(Path(checkout_root) / 'data' / 'MANIFEST.json', encoding='utf-8') as f:
+            return json.load(f).get('snapshot') or '?'
+    except (OSError, ValueError):
+        return '?'
+
+
+def place_of(root, name):
+    """A ground place of data/truth.json (groundPlaces, tools/ground_place.py) by its name; KeyError with the names."""
+    with open(Path(root) / 'data' / 'truth.json', encoding='utf-8') as f:
+        places = {k: v for k, v in json.load(f).get('groundPlaces', {}).items() if isinstance(v, dict)}
+    if name not in places:
+        raise KeyError(f"no ground place {name!r} in data/truth.json (groundPlaces): {', '.join(sorted(places))}")
+    return places[name]
+
+
+def numbers(text, n, m=None):
+    """'1,2,3' as n to m floats, or ValueError."""
+    v = [float(x) for x in str(text).split(',')]
+    if not n <= len(v) <= (m or n) or not all(math.isfinite(x) for x in v):
+        raise ValueError(text)
+    return v
+
+
 def main(argv=None, root=ROOT):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--line', type=int, required=True)
-    ap.add_argument('--s', type=float, required=True)
+    ap.add_argument('--line', type=int, help='the line (with --place, the place\'s)')
+    ap.add_argument('--s', type=float, help='the route position (not needed by a review view with --at or --place)')
     ap.add_argument('--view', choices=('cab', 'chase', 'review'), default='cab')
     ap.add_argument('--ref', help='reference directory or git revision, drawn at the same cameras (none unless given; '
                     'before #1020 origin/main)')
@@ -362,12 +444,26 @@ def main(argv=None, root=ROOT):
     ap.add_argument('--name', help='the files\' name before -current, -reference, -pair, -grid (default from the line, s, '
                     'view, place and camera)')
     ap.add_argument('--jpg', action='store_true', help=f'JPEGs of at most {JPG_MAX // 1000} KB, as docs/reviews/ takes them')
-    ap.add_argument('--at', help='review: the place to look at, X,Y in the local frame (default the route at s)')
+    ap.add_argument('--at', help='review: the place to look at, X,Y in the local frame (default the route at s); with '
+                    '--from X,Y,Z, the point looked at (its height, else the ground\'s)')
     ap.add_argument('--dist', type=float, default=60, help='review: the camera\'s distance in m (default 60)')
     ap.add_argument('--pitch', type=float, default=45, help='review: degrees down from level (default 45)')
     ap.add_argument('--yaw', type=float, default=0, help='review with --at: the heading looked along, degrees')
     ap.add_argument('--cams', help='review: several cameras from one page load, "yaw,pitch,dist;…" (degrees, m)')
     ap.add_argument('--orbit', type=int, help='review: N cameras round the place, from --yaw on, at --pitch and --dist')
+    # (#1020: the review page's views, src/reviewView.js, on both sides)
+    ap.add_argument('--from', dest='from_', help='review: stand at X,Y,Z and look at --at (under a deck: Z under it)')
+    ap.add_argument('--hide', help='review: the world\'s parts left out, e.g. decks,buildings (src/reviewView.js PARTS)')
+    ap.add_argument('--xray', help='review: the world\'s parts drawn see-through, e.g. decks')
+    ap.add_argument('--section', action='append', help='review: a side view of a slab X1,Y1,X2,Y2[,W] (W m wide, '
+                    'default 2), square on, with a grid of heights; one picture each, from one page load')
+    ap.add_argument('--mark', action='append', help='review: a pin X,Y[,Z]:label (repeatable)')
+    ap.add_argument('--path', action='append', help='review: a line laid on the ground, "X1,Y1;X2,Y2;…" (repeatable)')
+    ap.add_argument('--heights', nargs='?', const='z', choices=('z', 'dem', 'survey'),
+                    help='review: the ground coloured by its height (z), or by its height over the line\'s bare-earth grid '
+                    '(dem) or over the survey (survey), with a legend')
+    ap.add_argument('--place', help='review: a ground place of data/truth.json (groundPlaces) by name: its line, --at and '
+                    'overlay (reports/places/NAME/overlay, where built), and a section picture for each of its sections')
     ap.add_argument('--plain', action='store_true', help='the current checkout without ?keepgeo: the ground as a player sees it (#30)')
     ap.add_argument('--ref-plain', action='store_true', help='the reference without ?keepgeo')
     ap.add_argument('--vehicle', help='the tram model picked in the menu (assets/vehicles.json; default the first)')
@@ -381,6 +477,26 @@ def main(argv=None, root=ROOT):
     ap.add_argument('--drawn', action='store_true', help='review: as the game draws the place, without the surface classes, '
                     'kerbs, seams and track line painted over it, in both pictures')
     a = ap.parse_args(argv)
+    sections, place = [], None
+    if a.place:
+        try:
+            place = place_of(root, a.place)
+        except (KeyError, OSError, ValueError) as e:
+            ap.error(f'--place: {e}')
+        a.view = 'review'
+        a.line = a.line or int(place['line'])
+        a.at = a.at or f"{place['at'][0]},{place['at'][1]}"
+        built = root / 'reports' / 'places' / a.place / 'overlay'
+        if a.overlay is None and built.is_dir():
+            a.overlay = built
+        sections = [{'section': [*sec['from'], *sec['to'], 2.0], 'slug': f'sec{k + 1}', 'label': sec.get('name', f'section {k + 1}')}
+                    for k, sec in enumerate(place.get('sections') or [])]
+    if a.line is None:
+        ap.error('--line, or --place')
+    review_only = [o for o, v in (('--from', a.from_), ('--hide', a.hide), ('--xray', a.xray), ('--section', a.section),
+                                  ('--mark', a.mark), ('--path', a.path), ('--heights', a.heights)) if v]
+    if review_only and a.view != 'review':
+        ap.error(f"{', '.join(review_only)}: the review view's, not cab's or chase's")
     if a.drawn and a.view != 'review':
         ap.error('--drawn takes the review view\'s layers off: cab and chase have none')
     if a.overlay and not a.overlay.is_dir():
@@ -389,42 +505,69 @@ def main(argv=None, root=ROOT):
         ap.error('--weather: the review view paints the surface classes and draws no weather; --view cab or chase shows it')
     if (a.cams or a.orbit) and a.view != 'review':
         ap.error('--cams and --orbit place the review view\'s camera: cab and chase follow the tram')
-    if a.cams and a.orbit:
-        ap.error('--cams or --orbit, not both')
+    if sum(bool(x) for x in (a.cams, a.orbit, a.from_)) > 1:
+        ap.error('one of --cams, --orbit and --from (--section adds its pictures after theirs)')
     if a.orbit is not None and a.orbit < 1:
         ap.error('--orbit takes a number of cameras, 1 or more')
+    if a.from_ and not a.at:
+        ap.error('--from needs --at, the point looked at')
     one = a.out.suffix.lower() in ('.png', '.jpg', '.jpeg')  # (--out a file: the one picture that sums the run up)
     if a.out.suffix and not one:
         ap.error('--out is a folder, or a .png or .jpg file')
     want_jpg = a.jpg or (one and a.out.suffix.lower() != '.png')
     cams = None
-    if a.cams:
-        try:
+    try:
+        if a.cams:
             cams = parse_cams(a.cams)
-        except ValueError as e:
-            ap.error(f'--cams takes "yaw,pitch,dist;…" with a distance over 0: not "{e}"')
-    elif a.orbit:
-        cams = orbit(a.orbit, a.yaw, a.pitch, a.dist)
+        elif a.orbit:
+            cams = orbit(a.orbit, a.yaw, a.pitch, a.dist)
+        if a.section:  # (the sections' pictures after the others, from the same page load)
+            sections = [{'section': [*v[:4], v[4] if len(v) > 4 and v[4] > 0 else 2.0], 'slug': f'sec{k + 1}',
+                         'label': f'section {k + 1}'} for k, v in enumerate(numbers(t, 4, 5) for t in a.section)]
+        frm = numbers(a.from_, 3) if a.from_ else None
+        for m in a.mark or []:
+            numbers(m.partition(':')[0], 2, 3)
+        for p in a.path or []:
+            [numbers(q, 2) for q in p.split(';')]
+    except ValueError as e:
+        ap.error(f'a camera, section, --from, --mark or --path is not well formed: "{e}"')
+    q = functools.partial(urllib.parse.quote, safe=',;:.-')
+    page_view = ''.join([f'&from={q(a.from_)}' if frm else '', f'&hide={q(a.hide)}' if a.hide else '',
+                         f'&xray={q(a.xray)}' if a.xray else '', *(f'&mark={q(m)}' for m in a.mark or []),
+                         *(f'&path={q(p)}' for p in a.path or []), f'&heights={a.heights}' if a.heights else ''])
     snapshot.require_current_data(str(root))  # (#835; a reference revision's data is fetched from the store)
     if a.ref and Path(a.ref).is_dir():
         snapshot.require_current_data(str(Path(a.ref).resolve()))
     at = None
     if a.at:
         try:
-            x, y = (float(v) for v in a.at.split(','))
+            v = numbers(a.at, 2, 3 if frm else 2)
         except ValueError:
-            ap.error('--at takes X,Y')
-        at = {'x': x, 'y': y, 'yaw': a.yaw}
-    if a.line <= 0 or not math.isfinite(a.s) or a.s < 0 or not math.isfinite(a.timeout) or a.timeout <= 0:
+            ap.error('--at takes X,Y' + (' or X,Y,Z' if frm else ''))
+        at = {'x': v[0], 'y': v[1], 'yaw': a.yaw, **({'z': v[2]} if len(v) > 2 else {})}
+    if a.s is None and not (a.view == 'review' and at):
+        ap.error('--s, or a review view with --at or --place')
+    s = 0.0 if a.s is None else a.s
+    if a.line <= 0 or not math.isfinite(s) or s < 0 or not math.isfinite(a.timeout) or a.timeout <= 0:
         ap.error('s must be finite and nonnegative; timeout must be finite and positive')
     if cams is None and a.view == 'review' and at:  # (the camera is known before the page: it goes into the name)
-        cams = [{'yaw': a.yaw, 'pitch': a.pitch, 'dist': a.dist}]
+        if frm:
+            cams = [{'from': frm, 'slug': 'from', 'label': f'from {frm[0]:g}, {frm[1]:g}, {frm[2]:g}'}]
+        elif not sections or not a.place:  # (a place's sections alone, unless a camera is asked for)
+            cams = [{'yaw': a.yaw, 'pitch': a.pitch, 'dist': a.dist}]
+    if sections:
+        cams = (cams or []) + sections
     folder = a.out.parent if one else a.out
     folder.mkdir(parents=True, exist_ok=True)
-    stem = a.name or (f'line{a.line}-s{a.s:g}-{a.view}' + (f"-at{at['x']:g}_{at['y']:g}" if at else '') + ''.join(f'-{x}' for x in (a.vehicle, a.livery, a.weather if a.weather != 'dry' else None, re.sub(r'[^\w.,]+', '_', a.params), 'drawn' if a.drawn else None) if x)
+    stem = a.name or (f'line{a.line}' + (f'-{a.place}' if a.place else '') + (f'-s{a.s:g}' if a.s is not None else '') + f'-{a.view}'
+                      + (f"-at{at['x']:g}_{at['y']:g}" if at and not a.place else '')
+                      + (f"-from{frm[0]:g}_{frm[1]:g}_{frm[2]:g}" if frm else '')
+                      + ''.join(f'-{x}' for x in (a.vehicle, a.livery, a.weather if a.weather != 'dry' else None, re.sub(r'[^\w.,]+', '_', a.params), 'drawn' if a.drawn else None) if x)
                       + (f'-{cam_name(cams[0])}' if cams and len(cams) == 1 else ''))
     names = [stem] if not cams or len(cams) == 1 else [f'{stem}-{cam_name(c)}' for c in cams]
     picks = (('#optModel', a.vehicle), ('#optLivery', a.livery or ''))
+    where = a.place or (f"at {at['x']:g}, {at['y']:g}" if at else f's {s:g}')
+    labels = [c.get('label') or cam_name(c) for c in cams] if cams else ['']
     try:
         reference_rev = (git(root, 'rev-parse', '--verify', a.ref + '^{commit}')
                          if a.ref and not Path(a.ref).is_dir() else None)
@@ -434,24 +577,33 @@ def main(argv=None, root=ROOT):
             # (both pictures drawn the same way, on the GPU where there is one, #411)
             browser, renderer = gpu.launch(pw)
             try:
-                nows = capture(browser, root, a.line, a.s, a.view, currents[0], a.timeout, target=at, dist=a.dist,
+                nows = capture(browser, root, a.line, s, a.view, currents[0], a.timeout, target=at, dist=a.dist,
                                pitch=a.pitch, picks=picks, plain=a.plain, weather=a.weather,
                                overlay=a.overlay and a.overlay.resolve(), params=a.params, drawn=a.drawn,
-                               cams=list(zip(currents, cams or [None])))
+                               cams=list(zip(currents, cams or [None])), page_view=page_view)
+                commit = git(root, 'rev-parse', 'HEAD')
+                changes = git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'data/truth.json', 'data/MANIFEST.json')
                 report = {'line': a.line, 's': a.s, 'view': a.view, 'renderer': renderer, 'current': nows[0], 'params': a.params,
-                          'current_commit': git(root, 'rev-parse', 'HEAD'),
-                          'working_changes': git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'data/truth.json', 'data/MANIFEST.json')}
+                          'page_view': page_view, 'place': a.place, 'current_commit': commit, 'working_changes': changes,
+                          'current_data': snapshot_of(root)}
                 if len(nows) > 1:
                     report['shots'] = [{'name': n, 'current': x} for n, x in zip(names, nows)]
-                labels = [cam_name(c) for c in cams] if cams else ['']
+                # (#1020: what each picture shows, under it)
+                said = f'{commit[:7]}' + (' with changes' if changes else '')
+                for c, x, lab in zip(currents, nows, labels):
+                    caption(c, [f'line {a.line} · {where} · {lab or a.view}',
+                                f"current {said}{' ?' + a.params if a.params else ''} · data {report['current_data']}"], x.get('scale'))
                 main_picture = currents[0]
                 if a.ref:
                     refs = [work / f'{n}-reference.png' for n in names]
                     with checkout(root, reference_rev or a.ref, a.cache, a.line) as other:
-                        theirs = capture(browser, other, a.line, a.s, a.view, refs[0], a.timeout, target=nows[0]['target_xy'],
+                        theirs = capture(browser, other, a.line, s, a.view, refs[0], a.timeout, target=nows[0]['target_xy'],
                                          dist=a.dist, pitch=a.pitch, picks=picks, plain=a.ref_plain, weather=a.weather,
-                                         drawn=a.drawn, cams=[(r, {'pose': x['camera']}) for r, x in zip(refs, nows)])
+                                         drawn=a.drawn, page_view=page_view,
+                                         cams=[(r, {k: c[k] for k in ('section',)} if c and 'section' in c else {'pose': x['camera']})
+                                               for r, x, c in zip(refs, nows, cams or [None])])
                         report['reference'] = theirs[0]
+                        report['reference_data'] = snapshot_of(other)
                         for sh, x in zip(report.get('shots', []), theirs):
                             sh['reference'] = x
                         if reference_rev is None:
@@ -464,14 +616,18 @@ def main(argv=None, root=ROOT):
                     report['reference_spec'] = a.ref
                     if not Path(a.ref).is_dir():
                         report['reference_commit'] = reference_rev
+                    theirs_said = f"reference {a.ref} ({(report.get('reference_commit') or '?')[:7]})"
+                    for r, x, lab in zip(refs, theirs, labels):
+                        caption(r, [f'line {a.line} · {where} · {lab or a.view}', f"{theirs_said} · data {report['reference_data']}"],
+                                x.get('scale'))
                     sides = ['Current checkout' + (f' ?{a.params}' if a.params else ''), f'Reference: {a.ref}']
                     for n, c, r, lab in zip(names, currents, refs, labels):
                         main_picture = work / f'{n}-pair.png'
-                        combine(c, r, main_picture, [f'{s}  {lab}'.rstrip() for s in sides])
+                        combine(c, r, main_picture, [f'{side}  {lab}'.rstrip() for side in sides])
                     if len(names) > 1:
                         main_picture = work / f'{stem}-grid.png'
-                        grid([(p, f'{s}  {lab}') for c, r, lab in zip(currents, refs, labels)
-                              for p, s in ((c, sides[0]), (r, sides[1]))], main_picture, 2)
+                        grid([(p, f'{side}  {lab}') for c, r, lab in zip(currents, refs, labels)
+                              for p, side in ((c, sides[0]), (r, sides[1]))], main_picture, 2)
                 elif len(names) > 1:
                     main_picture = work / f'{stem}-grid.png'
                     grid(list(zip(currents, labels)), main_picture, math.ceil(math.sqrt(len(names))))
