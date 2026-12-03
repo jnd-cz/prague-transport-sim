@@ -105,7 +105,7 @@ def main():
             t0 = time.time()
             url = f"http://127.0.0.1:{server.server_port}/?line={args.line}&review=test-findings.json"
             page.goto(url, timeout=180000)
-            page.wait_for_function("window.review", timeout=180000)
+            page.wait_for_function("() => window.review", timeout=180000)
             r = page.evaluate("""async () => {
               const R = window.review;
               await R.ready;
@@ -235,13 +235,13 @@ def main():
             # the answer as a reviewer gives it: a note, then the button
             page.fill("#rvNote", "kerb about 12 cm")
             page.click("#rvCard button[data-v='1']")
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             r["next"] = page.evaluate("window.review.list[window.review.cur].info")
             r["saved"] = json.load(open(saved, encoding="utf-8")) if os.path.exists(saved) else None
             # another device: no local storage, the answer comes from the server
             page.evaluate("localStorage.clear()")
             page.goto(url, timeout=180000)
-            page.wait_for_function("window.review", timeout=180000)
+            page.wait_for_function("() => window.review", timeout=180000)
             r["back"] = page.evaluate("""async () => {
               const R = window.review;
               await R.ready;
@@ -269,13 +269,13 @@ def main():
             }""")
             page.click("#rvCard button[data-place]")
             page.mouse.click(place["x"], place["y"])
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             got = json.load(open(saved, encoding="utf-8"))
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "60 m east"), {})
             r["place"] = {**{k: place[k] for k in ("legend", "button", "marks")}, "v": rec.get("v"), "px": rec.get("px"), "py": rec.get("py")}
             # then an answer button: the placed point stays with it (it was dropped, line 22's stop signs, #258)
             page.click("#rvCard button[data-v='0']")
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             got = json.load(open(saved, encoding="utf-8"))
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "60 m east"), {})
             r["place"]["after"] = {"v": rec.get("v"), "px": rec.get("px")}
@@ -292,14 +292,14 @@ def main():
             }""")
             page.click("#rvCard button[data-v='1']")
             page.mouse.click(todo["x"], todo["y"])
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             seen = "() => { const R = window.review; return { listed: R.list.some((f) => f.info === '90 m east'), card: R.$('rvCard').textContent.includes('90 m east') }; }"
             todo["placed"] = page.evaluate(seen)
             got = json.load(open(saved, encoding="utf-8"))
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "90 m east"), {})
             todo["placed"].update(v=rec.get("v"), px=rec.get("px"))
             page.click("#rvCard button[data-v='0']")
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             todo["answered"] = page.evaluate(seen)
             page.evaluate("() => { const R = window.review; R.todo = false; R._fill(); }")
             r["todo"] = todo
@@ -316,7 +316,7 @@ def main():
             page.mouse.click(*two["a"])
             two["between"] = page.evaluate("() => ({ placing: !!window.review.placing, text: window.review.$('rvPlaced')?.textContent || '' })")
             page.mouse.click(*two["b"])
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             got = json.load(open(saved, encoding="utf-8"))
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "120 m east"), {})
             two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
@@ -327,8 +327,8 @@ def main():
             with open(os.path.join(tmp, 'line22.json'), 'w', encoding='utf-8') as out:
                 json.dump({'items': {'file|trackheight|other-bridge': {'v': 'unsure', 't': 1}}}, out)
             page.goto(f'http://127.0.0.1:{server.server_port}/?line={args.line}&review=height-findings.json',timeout=180000)
-            page.wait_for_function('window.review',timeout=180000)
-            page.wait_for_function('window.review.otherAnswersReady',timeout=30000)
+            page.wait_for_function('() => window.review',timeout=180000)
+            page.wait_for_function('() => window.review.otherAnswersReady',timeout=30000)
             r['height'] = page.evaluate('''async () => {
               const R=window.review; await R.ready;
               R.$('rvFilter').value='file|'; R._fill();
@@ -377,7 +377,7 @@ def main():
                 overlapSpread:Math.max(...overlapPath)-Math.min(...overlapPath), overlapDots};
             }''')
             page.click("#rvCard button[data-v='0']")
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length",timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length",timeout=20000)
             r['heightNext'] = page.evaluate('window.review.list[window.review.cur].id')
             r['heightSaved'] = json.load(open(saved,encoding='utf-8'))
             # (#379: an answer data/truth.json records shows on its card, without the page's remove button)

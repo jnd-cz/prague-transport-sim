@@ -37,11 +37,11 @@ def main():
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.add_init_script('window.headless = true')
             page.goto(f'{url}/?line={a.line}&seed=79',timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')",timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')",timeout=180000)
             menu_ui.select(page, '#optTemp','autumn')
             menu_ui.select(page, '#selTrip',index=0)
             page.click('#btnStart')
-            page.wait_for_function('window.game && window.mirror',timeout=60000)
+            page.wait_for_function('() => window.game && window.mirror',timeout=60000)
             page.evaluate('''() => {
               game.tram.s = Math.min(5064,game.route.length); game.tram.v=0; game.tram.a=0; game.paused=true;
               run.trafficView.dispose(); traffic.update=()=>{}; window.headless=false;

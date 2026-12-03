@@ -78,7 +78,7 @@ def main():
             page.route(f"{AUTHOR}/**", lambda route: route.fulfill(status=200, body=author[route.request.url]) if route.request.url in author
                        else route.fulfill(status=404))
             page.goto(f"{base}/?line={args.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.click("#btnVehicles")
 
             def send(zip_bytes=None, url=None, host=False):
@@ -159,7 +159,7 @@ def main():
                 page.route("**/assets/catalogue.json", lambda route: route.fulfill(status=200, path=cat))
                 page.route(f"**/{e['url']}", lambda route: route.fulfill(status=200, body=hosted, content_type="application/zip"))
                 page.goto(f"{base}/?line={args.line}", timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 page.click("#btnVehicles")
                 page.wait_for_selector("#pkgCatalogue button:not([disabled])", timeout=60000)
                 page.click("#pkgCatalogue button")

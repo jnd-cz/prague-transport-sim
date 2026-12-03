@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Its own files only, no inline code but its styles (#713; tools/test_csp.py holds it) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overview · Tatra T3 Prague</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">

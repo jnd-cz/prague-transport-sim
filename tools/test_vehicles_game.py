@@ -81,7 +81,7 @@ PICK = r"""async (id) => {
 
 # the menu's Sounds row (#636): shown, its options and its pick
 SOUNDS = "(() => { const s = document.getElementById('optSounds'); return { hidden: document.getElementById('soundsRow').hidden, options: [...s.options].map((o) => [o.value, o.text]), value: s.value }; })()"
-MENU = "!document.getElementById('menu').classList.contains('hidden')"
+MENU = "() => !document.getElementById('menu').classList.contains('hidden')"
 
 
 def serve(body):

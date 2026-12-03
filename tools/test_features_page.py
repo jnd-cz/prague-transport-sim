@@ -100,9 +100,9 @@ def pages(context, url, line, fails):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)[:200]))
     page.goto(f"{url}/?line={line}", timeout=180000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world", timeout=180000)
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world", timeout=180000)
     page.click("#btnStart")
-    page.wait_for_function("window.game && window.scene", timeout=120000)
+    page.wait_for_function("() => window.game && window.scene", timeout=120000)
     off = page.evaluate(PAGE)
     counts = off["drawn"].get("counts") or {}
     if not counts or sorted(v for v in counts.values() if v) != off["drawn"]["meshes"]:  # (as built: the near batches then show the near ones)

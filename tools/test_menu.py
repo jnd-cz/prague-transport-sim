@@ -34,7 +34,7 @@ WHERE = {"drive": ["selLine", "selStop", "selTrip"],
          "controls": ["optControls", "keyList", "padView"],
          "data": ["optKeep", "optPerfSend", "btnReset"],
          "about": ["attrib", "btnNews"]}
-MENU = "!document.getElementById('menu').classList.contains('hidden')"
+MENU = "() => !document.getElementById('menu').classList.contains('hidden')"
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -108,7 +108,7 @@ class Menu(unittest.TestCase):
         page.keyboard.press("ArrowRight")
         self.assertEqual(page.evaluate("menu.tab"), "drive", "round to the first")
         page.evaluate("location.hash = '#settings/controls'")
-        page.wait_for_function("menu.tab === 'controls'", timeout=5000)
+        page.wait_for_function("() => menu.tab === 'controls'", timeout=5000)
 
     def test_kept_settings_and_reset(self):
         page = self.open()
@@ -162,7 +162,7 @@ class Menu(unittest.TestCase):
         page.click("#tabDrive")
         page.select_option("#selTrip", index=0)
         page.click("#btnStart")
-        page.wait_for_function("window.game && !document.body.classList.contains('loading') && document.body.classList.contains('shift')", timeout=120000)
+        page.wait_for_function("() => window.game && !document.body.classList.contains('loading') && document.body.classList.contains('shift')", timeout=120000)
         was = page.evaluate("game.doorState")
         page.keyboard.press("d")
         page.wait_for_timeout(300)
@@ -175,7 +175,7 @@ class Menu(unittest.TestCase):
         page = self.open()
         page.select_option("#selTrip", index=0)
         page.click("#btnStart")
-        page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=120000)
+        page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=120000)
         page.keyboard.press("p")
         page.wait_for_selector("#btnSettings:visible", timeout=5000)
         page.click("#btnSettings")
@@ -187,13 +187,13 @@ class Menu(unittest.TestCase):
         page.select_option("#optScale", "0.75")
         self.assertIn("0.75", page.evaluate("localStorage.getItem('tram.gfx')"), "the drawing's change applies mid-shift")
         page.keyboard.press("Escape")
-        page.wait_for_function("document.getElementById('menu').classList.contains('hidden')", timeout=5000)
+        page.wait_for_function("() => document.getElementById('menu').classList.contains('hidden')", timeout=5000)
         self.assertTrue(page.evaluate("game.paused"), "Back leaves the shift paused")
         page.wait_for_selector("#pausePanel.show", timeout=5000)
         self.assertFalse(page.evaluate("document.getElementById('optWeather').disabled"), "enabled again after Back")
         page.click("#btnSettings")
         page.click("#btnBack")
-        page.wait_for_function("document.getElementById('menu').classList.contains('hidden')", timeout=5000)
+        page.wait_for_function("() => document.getElementById('menu').classList.contains('hidden')", timeout=5000)
         self.assertEqual(page.errors, [])
 
     def test_submit_links_to_the_guide(self):

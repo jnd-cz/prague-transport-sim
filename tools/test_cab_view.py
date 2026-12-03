@@ -71,9 +71,9 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             r = page.evaluate(PLACE)
             page.wait_for_timeout(3000)  # (the old view eased towards its heading)
             r.update(page.evaluate(MEASURE))

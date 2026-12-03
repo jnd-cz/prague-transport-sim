@@ -63,9 +63,9 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{port}/?line={args.line}", timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             ev = lambda js: page.evaluate(js)  # noqa: E731
             # (the pad is read once a frame: wait for a few)
             frames = lambda: ev("new Promise((ok) => { let n = 0; const f = () => (++n >= 4 ? ok() : requestAnimationFrame(f)); requestAnimationFrame(f); })")  # noqa: E731
@@ -149,10 +149,10 @@ def main():
             page = ctx.new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{port}/?line={args.line}", timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             menu_ui.select(page, "#optControls", "advanced")
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             pedals = lambda: ev("[window.game.tram.eq.pedal.drive, window.game.tram.eq.pedal.brake]")  # noqa: E731
             a = r["advanced"] = {"mode": ev("window.game.tram.eq.mode")}
             pad(buttons={0: 1})

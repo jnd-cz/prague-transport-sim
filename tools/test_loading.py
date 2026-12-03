@@ -118,7 +118,7 @@ def messages(pw, check):
             for pattern, handler in routes.items():
                 page.route(pattern, handler)
             page.goto(f"{base}/?line=23")
-            page.wait_for_function("['Cannot start', 'Nelze spustit'].includes(document.getElementById('loadPct')?.textContent)", timeout=60000)
+            page.wait_for_function("() => ['Cannot start', 'Nelze spustit'].includes(document.getElementById('loadPct')?.textContent)", timeout=60000)
             if shot:
                 page.wait_for_timeout(1000)  # (the other files in their rows)
                 page.screenshot(path=shot)
@@ -171,7 +171,7 @@ def messages(pw, check):
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{url}/?line=23")
-            page.wait_for_function("document.getElementById('loading').classList.contains('hidden')", timeout=240000)
+            page.wait_for_function("() => document.getElementById('loading').classList.contains('hidden')", timeout=240000)
             check("a normal load says nothing", page.locator("#loadPct").inner_text() != "Cannot start" and not errors)
             page.evaluate("setTimeout(() => { throw new Error('after the load'); })")
             page.wait_for_timeout(300)

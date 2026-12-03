@@ -132,7 +132,7 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
             keep = '' if plain else '&keepgeo'  # (plain: the ground's tiles round the camera only, as a player loads, #30)
             keep += ''.join(f'&{q}' for q in params.split('&') if q)  # (--params: a drawing switch, src/gfx.js)
             page.goto(f'{url}/?line={line}&seed=158{keep}', timeout=remaining())
-            page.wait_for_function("document.getElementById('loading')?.classList.contains('hidden') && "
+            page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden') && "
                                    "!document.getElementById('menu')?.classList.contains('hidden')", timeout=remaining())
             menu_ui.select(page, '#optWeather', weather)
             menu_ui.select(page, '#optObst', 'off')
@@ -147,7 +147,7 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                     menu_ui.select(page, sel, value)
                     page.dispatch_event(sel, 'change')
             page.click('#btnStart', timeout=remaining())
-            page.wait_for_function('window.game && window.camera', timeout=remaining())
+            page.wait_for_function('() => window.game && window.camera', timeout=remaining())
             require(page, 'game')
             point = page.evaluate('''s => {
               const g = window.game;
@@ -161,11 +161,11 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
             if view == 'review':
                 at = f"{target['x']},{target['y']},{target['yaw']},{pitch},{dist}"
                 page.goto(f'{url}/?line={line}&seed=158{keep}&review&at={at}', timeout=remaining())
-                page.wait_for_function('window.review', timeout=remaining())
+                page.wait_for_function('() => window.review', timeout=remaining())
                 require(page, 'review')
                 page.evaluate('''() => { window._shotReady = false;
                   window.review.ready.then(() => { window._shotReady = true; }); }''')
-                page.wait_for_function('window._shotReady', timeout=remaining())
+                page.wait_for_function('() => window._shotReady', timeout=remaining())
                 page.add_style_tag(content=HIDE)
                 if drawn:  # (the place as the game draws it: none of the review's own layers over it, #13)
                     page.evaluate('''() => { const R = window.review;

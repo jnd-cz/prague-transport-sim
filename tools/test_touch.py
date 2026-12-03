@@ -34,7 +34,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-FULL = "!!(document.fullscreenElement || document.webkitFullscreenElement)"
+FULL_IS = "!!(document.fullscreenElement || document.webkitFullscreenElement)"
+FULL, NOT_FULL = f"() => {FULL_IS}", f"() => !{FULL_IS}"  # (functions: the page's policy runs no eval, #713)
 # (Safari on an iPhone: a page has no Fullscreen API)
 SAFARI = """for (const k of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, k, { get: () => false });
 delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen;"""
@@ -56,7 +57,7 @@ def menu(browser, port, line, script):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{port}/?line={line}", timeout=180000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
     return ctx, page, errors
 
 
@@ -104,11 +105,11 @@ def shift(browser, port, line, vp, mobile, before=None, script=None):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{port}/?line={line}", timeout=180000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
     if before:
         before(page)
     page.click("#btnStart")
-    page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+    page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
     return ctx, page, errors
 
 
@@ -193,7 +194,7 @@ def main():
             page.wait_for_function(FULL, timeout=5000)
             fs["in"], fs["leave"] = page.evaluate(FULL), page.text_content("#btnFs")
             page.tap("#btnFs")
-            page.wait_for_function("!" + FULL, timeout=5000)
+            page.wait_for_function(NOT_FULL, timeout=5000)
             fs["out"] = not page.evaluate(FULL)
             r["pauseFs"] = fs
             r["phoneErrors"] = errors[:3]
@@ -204,14 +205,14 @@ def main():
                 page.tap("#fsAsk button[data-a='1']")
                 page.wait_for_function(FULL, timeout=5000)
                 page.evaluate("document.exitFullscreen()")
-                page.wait_for_function("!" + FULL, timeout=5000)
+                page.wait_for_function(NOT_FULL, timeout=5000)
             ctx, page, errors = shift(browser, port, args.line, (844, 390), True, yes)
             page.wait_for_function(FULL, timeout=5000)
             r["fullAgain"] = page.evaluate(FULL)
             page.wait_for_timeout(300)
             r["layout"] = {"844x390": layout(page)}
             page.evaluate("document.exitFullscreen()")  # (a full-screen window can't be resized)
-            page.wait_for_function("!" + FULL, timeout=5000)
+            page.wait_for_function(NOT_FULL, timeout=5000)
             page.set_viewport_size({"width": 740, "height": 360})
             page.wait_for_timeout(300)
             r["layout"]["740x360"] = layout(page)
