@@ -180,7 +180,7 @@ def profile_lines(f, g):
     nx, ny = -f.u[1], f.u[0]
     segs = [((f.cx + f.u[0] * v - nx * L, f.cy + f.u[1] * v - ny * L), (f.cx + f.u[0] * v + nx * L, f.cy + f.u[1] * v + ny * L))
             for v in t[keep].tolist()]
-    return shapely.intersection(shapely.MultiLineString(segs), g)
+    return shapely.intersection(shapely.MultiLineString(segs), free(g))
 
 
 def stairs_flight(a, stairs):
@@ -1158,6 +1158,16 @@ def lowered_heights(px, py, z, zroad, low, width, ramp):
     return out
 
 
+def free(g):
+    """g with no grid of its own, its vertices where they are. A piece is on the mm grid (ground_partition.on_grid)
+    and GEOS keeps that grid with it: a line cut by such a piece comes out with points the cut adds along it, and
+    where they fall goes by the whole piece, its far parts too. Of 1,477 lines 12 m long cut by an area 1.2 km long,
+    33 came out another way once the area was cut by a box 100 m from the nearest of them, up to 4 cm apart; without
+    the grid, and on the µm (on_um), none (tools/test_ground_mesh.py). A piece reaching past the build's box is cut by
+    it, so a row across the beds or a lattice line could end by the box (#715)."""
+    return shapely.set_precision(g, 0.0)
+
+
 def on_um(g):
     """g with its coordinates on the µm. A lattice line ends where it crosses a piece's outline, and that point goes to
     the mm when the faces are noded (tile_faces). GEOS cuts a line as long as the piece's bounds, and a piece reaching
@@ -1172,6 +1182,7 @@ def lattice(g, step=None):
     """Lines every `step` m (SURVEY_LATTICE) in x and in y on the tiles' grid (S-JTSK, geo.on_grid), inside g (None when
     none crosses it), their ends on the µm (on_um)."""
     step = step or SURVEY_LATTICE
+    g = free(g)
     x0, y0, x1, y1 = g.bounds
     xs = np.arange(on_grid(x0, step, 0), x1, step)
     ys = np.arange(on_grid(y0, step, 1), y1, step)
@@ -1193,6 +1204,7 @@ def bends(g, at, step=None, fine=LATTICE_FINE, tol=LATTICE_BEND):
     sidewalk level to the quay wall's top, 8 m over the lower quay) crossed a 5 m cell as one straight slope from the
     kerb down, #697."""
     step = step or SURVEY_LATTICE
+    g = free(g)
     x0, y0, x1, y1 = g.bounds
     gx, gy = on_grid(x0, step, 0) - step, on_grid(y0, step, 1) - step
     nx, ny = int(math.ceil((x1 - gx) / step)), int(math.ceil((y1 - gy) / step))
@@ -2488,6 +2500,7 @@ def rail_lines(beds, outline):
     the bed where a track's style changes (bed_surface.Beds.style_runs), and every bed's edges inside the outline (at a
     fork, a switch, between paired tracks), so each face lies in one style (Beds.style_at)."""
     out = []
+    outline = free(outline)   # (and so the rows, the rails and the beds' edges end where they cross it)
     runs = beds.style_runs()
     for k, rows in enumerate(beds.rows):
         if len(rows) < 2:
@@ -2505,8 +2518,60 @@ def rail_lines(beds, outline):
     out += bed_edges(beds, outline)
     if not out:
         return []
-    clipped = shapely.intersection(np.array(out, dtype=object), outline)
+    clipped = on_um(clip_lines(np.array(out, dtype=object), outline))
     return [g for g in shapely.get_parts(clipped) if g.geom_type == "LineString" and g.length > 1e-3]
+
+
+CLIP_CELL, CLIP_SHORT = 200.0, 25.0  # m: the cells an area is cut into for its short lines; a line this long at most is one
+
+
+def clip_lines(lines, area, cell=None, short=None):
+    """shapely.intersection(lines, area) for many lines and one large area: a line no longer than `short` (CLIP_SHORT,
+    either way of its box) against the area within the `cell` (CLIP_CELL) its box's centre lies in and `short` round
+    it, a longer one against the whole. GEOS reads the whole area for every line: the beds' rows, 5 m long, against
+    the beds' outline of the whole box took the square of what the box holds, 22 s for 3 x 3 tiles and 293 s for
+    6 x 6 (#715). A line lies half of `short` or more inside its cell's piece, so what it meets there is the area's
+    own outline: the same points, within a crossing's last bits (on the µm the same, on_um). The area with no grid
+    of its own (free): with one, GEOS adds points along a line by the whole area, and a cell's piece gives others."""
+    cell, short = cell or CLIP_CELL, short or CLIP_SHORT
+    lines = np.asarray(lines, dtype=object)
+    out = np.empty(len(lines), dtype=object)
+    if not len(lines):
+        return out
+    b = shapely.bounds(lines)
+    few = ((b[:, 2] - b[:, 0]) <= short) & ((b[:, 3] - b[:, 1]) <= short) & np.isfinite(b).all(1)
+    if (~few).any():
+        out[~few] = shapely.intersection(lines[~few], area)
+    if not few.any():
+        return out
+    ix = np.floor((b[:, 0] + b[:, 2]) / 2 / cell).astype(np.int64)
+    iy = np.floor((b[:, 1] + b[:, 3]) / 2 / cell).astype(np.int64)
+    at = {}
+    for k in np.nonzero(few)[0].tolist():
+        at.setdefault((int(ix[k]), int(iy[k])), []).append(k)
+
+    def cut(g, i0, j0, i1, j1):
+        """g (the area within cells i0..i1, j0..j1 and `short` round them) down to each wanted cell's piece."""
+        want = [c for c in at if i0 <= c[0] <= i1 and j0 <= c[1] <= j1]
+        if not want or g.is_empty:
+            for c in want:
+                out[at[c]] = shapely.intersection(lines[at[c]], g)
+            return
+        if i0 == i1 and j0 == j1:
+            out[at[(i0, j0)]] = shapely.intersection(lines[at[(i0, j0)]], g)
+            return
+        if i1 - i0 >= j1 - j0:
+            m = (i0 + i1) // 2
+            halves = ((i0, j0, m, j1), (m + 1, j0, i1, j1))
+        else:
+            m = (j0 + j1) // 2
+            halves = ((i0, j0, i1, m), (i0, m + 1, i1, j1))
+        for h in halves:
+            if any(h[0] <= c[0] <= h[2] and h[1] <= c[1] <= h[3] for c in want):
+                cut(g.intersection(shapely.box(h[0] * cell - short, h[1] * cell - short, (h[2] + 1) * cell + short, (h[3] + 1) * cell + short)), *h)
+    cs = list(at)
+    cut(area, min(c[0] for c in cs), min(c[1] for c in cs), max(c[0] for c in cs), max(c[1] for c in cs))
+    return out
 
 
 def across(x, y, nx, ny, off):
@@ -2559,6 +2624,19 @@ def bed_edges(beds, outline):
                 c = np.vstack(([ends[0]] if ends[0] else []) + [c] + ([ends[1]] if ends[1] else [])) if any(ends) else c
             out.append(shapely.LineString(c))
     return out
+
+
+def by_key(keys, mask):
+    """[(key, the indexes where `mask` holds and keys is that key, ascending)], the keys ascending: what a mask per key
+    picks, found once. A mask over every corner for each area took the square of what the box holds: the heights of a
+    6 x 6 block 932 s, 7 times a 3 x 3's for 3 times the area (#715)."""
+    idx = np.flatnonzero(mask)
+    if not len(idx):
+        return []
+    o = np.argsort(keys[idx], kind="stable")
+    idx, ks = idx[o], keys[idx][o]
+    cut = np.flatnonzero(ks[1:] != ks[:-1]) + 1
+    return [(k.item(), g) for k, g in zip(ks[np.concatenate([[0], cut])], np.split(idx, cut))]
 
 
 def mm_points(x, y):
@@ -2904,7 +2982,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
                 # smooth, line 37 s 2348 (3397, 3), and the seams of 10 cm rose 441 -> 536 on that line, #770)
                 g = bends(q["g"], under_at) if by_walls is not None and by_walls.intersects(q["g"]) else None
                 if g is not None and not g.is_empty:
-                    g = on_um(g.intersection(by_walls))
+                    g = on_um(g.intersection(free(by_walls)))
             else:
                 kd = "road" if q["c"] in STREETS_ROAD else "sidewalk"
                 g = bends(q["g"], lambda px, py, kd=kd: streets.at(kd, px, py))
@@ -3163,23 +3241,23 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     need = np.isnan(zs)
     lifted = np.zeros(len(m), bool)
     is_wall = np.zeros(len(m), bool)
-    for a in np.unique(sa[need]).tolist():
-        mm = need & (sa == a)
+    cxm, cym = cx[m], cy[m]
+    for a, mm in by_key(sa, need):
         segs = ring_segments(D["areas"][a]) if wall_like(D["areas"][a]) else None
         if segs is not None and len(segs) and wall_width(D["areas"][a]) > WALL_WIDE:  # (a battered face, #653)
-            zs[mm] = across_outline(segs, cx[m][mm], cy[m][mm])
+            zs[mm] = across_outline(segs, cxm[mm], cym[mm])
         elif segs is not None and len(segs):  # (a wall: between its sides, #653; upright where they part, #697)
             c3 = fc[m[mm] // 3].mean(1)
-            zs[mm], lifted[mm] = wall_face(segs, cx[m][mm], cy[m][mm], c3[:, 0], c3[:, 1])
+            zs[mm], lifted[mm] = wall_face(segs, cxm[mm], cym[mm], c3[:, 0], c3[:, 1])
             is_wall[mm] = True
         elif D["areas"][a]["c"] == "paved" and wall_width(D["areas"][a]) <= THIN_WALL and len(ring_segments(D["areas"][a])):
             # (a paved strip, a parapet's or a wall's top in plan: between its two sides, each side's corners at that
             # side's own heights. Triangulated, a strip 0.2 m across and 194 m long with 15 points a side gave corners
             # on one side the other side's height: the wall under Modřanská škola's platform, line 17 (-2479.7, -8445),
             # area 7924, its inner side at 198.69 m and 198.31 m by turns, a toothed ledge, #786)
-            zs[mm] = across_outline(ring_segments(D["areas"][a]), cx[m][mm], cy[m][mm])
+            zs[mm] = across_outline(ring_segments(D["areas"][a]), cxm[mm], cym[mm])
         else:
-            zs[mm] = surface.at(a, cx[m][mm], cy[m][mm])
+            zs[mm] = surface.at(a, cxm[mm], cym[mm])
     # (a paved yard meets a sidewalk on their shared edge: on its outline's plane, which ran between far points, line 23
     # s 557 (-2564.4, 434.0) stood 0.33 m under the sidewalk there, its nearest surveyed point 4 m off, a step with its
     # wall. Its plane shifts to the sidewalk's at the edge, faded over 3 m inward; per corner (the street surface, the
@@ -3198,10 +3276,10 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         cen = fc[m[wet] // 3].mean(1)
         in_osm[np.flatnonzero(wet)] = shapely.contains_xy(G["water"], cen[:, 0], cen[:, 1])
         zs[in_osm] = water_level(m[in_osm])
-    for a in np.unique(sa[wet & ~in_osm]).tolist():
+    for a, mm in by_key(sa, wet & ~in_osm):
         zr = [q[2] for q in D["areas"][a]["r"] if q[2] is not None]
         if zr:
-            zs[wet & ~in_osm & (sa == a)] = sorted(zr)[int(len(zr) * WATER_LEVEL)]
+            zs[mm] = sorted(zr)[int(len(zr) * WATER_LEVEL)]
     # (a lowered kerb at a crossing (tools/kerbs.py's stretches, #303): a raised area's corner on the kerb, shared with the
     # carriageway, stands the stretch's height over the road beside it, ramped back to the plain kerb along it. The
     # street surface is a smooth fit 1 m in from the kerbs and carries none: line 37's 352 sites stood 9 cm over the road
@@ -3298,9 +3376,8 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     if on_lidar.any():
         k = np.round(cx[m] * Q).astype(np.int64) * 10_000_000_000 + np.round(cy[m] * Q).astype(np.int64)
         shared = on_lidar & np.isin(k, k[~on_lidar])
-        for a in np.unique(sa[shared]).tolist():
-            mm = shared & (sa == a)
-            zown[m[mm]] = surface.at(a, cx[m][mm], cy[m][mm])
+        for a, mm in by_key(sa, shared):
+            zown[m[mm]] = surface.at(a, cxm[mm], cym[mm])
     # (a raised area across a track, its axis in it, is a crossing: within the beds' outline it lies flush with the rails,
     # its kerb at the outline's edge. #512's sidewalk stood 8-21 cm over the rails at line 37's stops; the 11 raised
     # areas over line 37's rails all cross a track. One beside a track keeps its height, as on the page: world.js RAISED,

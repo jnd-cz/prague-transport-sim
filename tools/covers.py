@@ -274,7 +274,15 @@ class Covers:
         x, y = np.asarray(x, float), np.asarray(y, float)
         out = np.full(x.shape, np.nan)
         fx, fy, fo = x.ravel(), y.ravel(), out.reshape(-1)
-        for p in self.places:
+        if not self.places or not fx.size or not (np.isfinite(fx) & np.isfinite(fy)).any():
+            return out
+        # (the places whose zone's box reaches the points', by a tree of the boxes: asked 63,000 times a 4 x 4 block's
+        # build, each asking went through every place of the box, 11 times a 2 x 2's time for 3 times the area, #715)
+        if getattr(self, "_boxes", (0, None))[0] != len(self.places):
+            self._boxes = (len(self.places), shapely.STRtree([shapely.box(*q["zone"].bounds) for q in self.places]))
+        reach = shapely.box(np.nanmin(fx) - near, np.nanmin(fy) - near, np.nanmax(fx) + near, np.nanmax(fy) + near)
+        for i in np.sort(self._boxes[1].query(reach)).tolist():
+            p = self.places[i]
             if level is not None and p["level"] != level:
                 continue
             x0, y0, x1, y1 = p["zone"].bounds

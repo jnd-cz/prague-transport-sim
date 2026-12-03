@@ -1622,6 +1622,51 @@ class Border(unittest.TestCase):
 
 
 class Faces(unittest.TestCase):
+    def test_the_indexes_per_key_as_a_mask_per_key_picks_them(self):
+        rng = np.random.default_rng(3)
+        keys, mask = rng.integers(0, 40, 5000), rng.random(5000) < 0.6
+        got = gm.by_key(keys, mask)
+        self.assertEqual([k for k, _ in got], np.unique(keys[mask]).tolist())
+        for k, idx in got:
+            np.testing.assert_array_equal(idx, np.flatnonzero(mask & (keys == k)))
+        self.assertTrue(all(isinstance(k, int) for k, _ in got))
+        self.assertEqual(gm.by_key(keys, np.zeros(5000, bool)), [])
+
+    def _area_and_lines(self):
+        """An area like the beds' outline (bands with holes over 1.2 km, on the mm grid and keeping it) and 3,000 lines
+        up to 12 m long across it."""
+        rng = np.random.default_rng(5)
+        bands = [shapely.LineString([(0, 60 * k), (300, 60 * k + 37.5), (700, 60 * k - 20.25), (1200, 60 * k + 11.125)]).buffer(4.0, quad_segs=3)
+                 for k in range(6)]
+        holes = shapely.union_all([shapely.Point(x, y).buffer(1.5, quad_segs=2) for x, y in rng.uniform(0, 1200, (400, 2)) * [1, 0.3]])
+        area = shapely.set_precision(shapely.set_precision(shapely.union_all(bands).difference(holes), 1e-6), 0.001)
+        c = rng.uniform(0, 1, (3000, 2)) * [1200, 360] - [0, 30]
+        d = rng.uniform(-6, 6, (3000, 2))
+        return area, np.array([shapely.LineString([p - q, p, p + q * [1, 0.7]]) for p, q in zip(c, d)], dtype=object)
+
+    def test_many_short_lines_clipped_by_a_large_area_cell_by_cell_as_by_the_whole(self):
+        area, lines = self._area_and_lines()
+        area = gm.free(area)
+        lines = np.concatenate([lines, np.array([shapely.LineString([(-10, 0), (1210, 5)]), shapely.LineString([(100, -40), (130, 400)])],
+                                                dtype=object)])   # (two long ones)
+        same = lambda g: [q.wkb for q in shapely.normalize(gm.on_um(g))]  # noqa: E731
+        whole = shapely.intersection(lines, area)
+        for cell in (200.0, 55.0):
+            self.assertEqual(same(gm.clip_lines(lines, area, cell)), same(whole))   # (on the µm the same lines, bit for bit)
+        self.assertGreater(sum(not g.is_empty for g in whole), 300)
+        self.assertEqual(len(gm.clip_lines([], area)), 0)
+
+    def test_a_line_cut_by_a_piece_without_its_grid_ends_the_same_whatever_the_piece_holds_far_off(self):
+        area, lines = self._area_and_lines()
+        self.assertEqual(float(shapely.get_precision(area)), 0.001)
+        near = np.array([g.bounds[2] < 600 for g in lines])   # (the lines 100 m or more from where a box cuts the area)
+        same = lambda g: [q.wkb for q in shapely.normalize(gm.on_um(g))]  # noqa: E731
+        box = shapely.box(-100, -100, 700, 500)
+        kept = sum(a != b for a, b in zip(same(shapely.intersection(lines[near], area)), same(shapely.intersection(lines[near], area.intersection(box)))))
+        self.assertGreater(kept, 10)   # (with the grid kept: 33 of 1,477 with GEOS 3.14.1, the reason for free())
+        loose = gm.free(area)
+        self.assertEqual(same(shapely.intersection(lines[near], loose)), same(shapely.intersection(lines[near], loose.intersection(box))))
+
     def test_a_lattice_lines_ends_are_on_the_um(self):
         # (an outline no lattice line meets at a grid point: every end is a crossing GEOS computed)
         g = shapely.Polygon([(0.137, 0.211), (23.713, 1.409), (21.301, 17.823), (2.559, 19.017)])
