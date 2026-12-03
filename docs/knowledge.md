@@ -1614,6 +1614,14 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   lines (`tools/test_graph_route.py`). A line's two routes share no switch on the five lines, so only the AI trams ahead
   of ours set the switches it meets. Signals, stops and road crossings still come from the line file at `s`: the graph's
   stop points are not the stop rules' (a few metres apart, up to 85 m at Hercovka).
+- **A tram's route is its timetable shape's** (#32 step 3; `src/routeFile.js`): `data/city.routes.json`'s edges for the
+  GTFS shapes the line's drawn route was made from (lines 17, 22, 23, 37 one shape each way; line 9 a run, L9V2 then L10V3,
+  back L10V2 then L9V1, each next shape starting on the edge the last ends on). Their edges are the line file's
+  `route` pieces, the metres to 5 mm (the route file rounds to 0.01 m); added up they stay within 0.07 m of the drawn `s`,
+  so each piece takes the drawn route's `s` (the world is drawn along it until #31). A shape that runs along part of it
+  (L9V2 alone: the first 34 of 83 edges) is driven there; one that leaves it says where, and the run picker lists its
+  trips as leaving the built track: in the pinned feed (all its days) 2 trips of line 17 (L17V35), 5 of line 22 and 1 of
+  line 23 have a timetable row's first stop and departure but another shape.
 - **The T3's electric system** (#351): `src/tr37.js`, `src/electric.js`, read from ČKD's manuals in
   `docs/research/prazsketramvaje/t3-accelerator.md` § 9. Nothing but the pilot motor moves the accelerator, the relay in
   every mode. The wire's resistances and no-load voltage are assumed; nothing found measures them.
