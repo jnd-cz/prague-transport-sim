@@ -2095,6 +2095,11 @@ def sidewalk_measures(ctx, walk_z, road_z, box, raw=False):
 CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads (each whole; the rules read up to REACH
 # 15 m across a centreline and SW_REACH 15 m across a sidewalk, a square's own streets and no further)
 _CITY = {}
+# (a worker of the city's build: 2.0 GB with the city's survey read, and each square leaves about 0.09 GB in it (a
+# context of its own a square: 5.1 GB after 35 squares, 2026-12-03). Twelve workers counted at 1 GB each took the
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. So a worker ends after CITY_TASKS squares, and
+# the workers are counted at CITY_WORKER_GB)
+CITY_WORKER_GB, CITY_TASKS = 5.0, 25
 
 
 def city_inputs(box=None, root=ROOT):
@@ -2553,9 +2558,10 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     import place_files
     L = None if str(ln) == CITY else json.load(open(os.path.join(root, "data", f"line{ln}.json"), encoding="utf-8"))
     sq = squares(L, cell, root)
-    jobs = jobs or sysinfo.workers(1.0, most=os.cpu_count() or 4)
+    city = str(ln) == CITY
+    jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
     if jobs > 1:
-        ex = sysinfo.pool(min(jobs, len(sq)), _wide_init, ln)
+        ex = sysinfo.pool(min(jobs, len(sq)), _wide_init, ln, tasks=CITY_TASKS if city else None)
         results = list(ex.map(build_square, [ln] * len(sq), [cell] * len(sq), sq))
         ex.shutdown()
     else:

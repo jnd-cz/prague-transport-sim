@@ -60,17 +60,18 @@ def workers(gb_each, most=4):
     return max(1, n)
 
 
-def pool(n, initializer, *payload):
+def pool(n, initializer, *payload, tasks=None):
     """A process pool of n workers, each calling initializer(*payload) at its start, the payload pickled once into a
     temporary file (outside the checkout) that they load. A spawned worker gets its arguments pickled for it alone: the
     heights' staging gave 12 workers 115 MB that took 2.7 s each to pickle, one after another (#516). The file goes
-    when the pool shuts down."""
+    when the pool shuts down. tasks: a worker ends after that many and a new one takes its place (what a task leaves
+    in its process goes with it)."""
     import pickle
     import tempfile
     fd, path = tempfile.mkstemp(prefix="pool-", suffix=".pickle")
     with os.fdopen(fd, "wb") as f:
         pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
-    return Pool(path, n, initializer=_load, initargs=(path, initializer))
+    return Pool(path, n, initializer=_load, initargs=(path, initializer), **({"max_tasks_per_child": tasks} if tasks else {}))
 
 
 def _load(path, initializer):

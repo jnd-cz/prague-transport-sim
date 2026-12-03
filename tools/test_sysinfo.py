@@ -23,6 +23,10 @@ def _ask(i):
     return len(_GOT["big"]), _GOT["small"][i]
 
 
+def _pair(i):
+    return _GOT["big"], _GOT["small"]
+
+
 class Pool(unittest.TestCase):
     def test_workers_load_the_payload_and_the_file_goes(self):
         before = set(glob.glob(os.path.join(tempfile.gettempdir(), "pool-*.pickle")))
@@ -34,6 +38,8 @@ class Pool(unittest.TestCase):
         self.assertFalse(any(os.path.exists(f) for f in files))
 
     def test_workers(self):
+        with sysinfo.pool(2, _keep, "a", "b", tasks=1) as ex:   # (a worker a task: each loads the payload itself)
+            self.assertEqual(list(ex.map(_pair, range(4))), [("a", "b")] * 4)
         self.assertGreaterEqual(sysinfo.workers(1.0, most=3), 1)
         self.assertLessEqual(sysinfo.workers(1.0, most=3), 3)
 
