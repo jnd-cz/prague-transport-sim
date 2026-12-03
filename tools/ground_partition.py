@@ -859,7 +859,10 @@ def partition(ln, mesh=None, threads=8, windows=(), geometry=False, within=None)
         P = shapely.union_all([q["g"] for q in plots])
     # (OSM's water with its islands, whole: its banks give its level, ground_mesh.py; its pieces in the box under the
     # classes above, #632)
-    W = osm_water(box, F)
+    # (a box cut out of the line's or the city's ground takes the water reaching within WATER_FAR of it: a level reads
+    # the banks that far from its point (WaterLevels), and the box of a tile with 100 m round it left out the far part
+    # of a pond drawn as two areas, its level 58 cm off the ring's, tile e-1488_n-2092, #715. A line's own box as it was)
+    W = osm_water(box.buffer(WATER_FAR, join_style="mitre") if within is not None else box, F)
     cuts = water_cuts(W, F) if not W.is_empty else []
     Wp = polygonal(W.intersection(box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
     water = [{"g": g} for g in shapely.get_parts(Wp) if g.geom_type == "Polygon" and g.area > SLIVER]
