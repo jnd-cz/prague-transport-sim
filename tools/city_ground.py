@@ -54,11 +54,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 from geo import tile_box, tile_name  # noqa: E402
 
-# (the trials of 2026-12-03 on e-1487_n-2089: 5.3 GB at the most, reached building its 35 street squares (2.0 GB
-# before them); the city's OSM layers read in 128 s; the builds of 700, 900 and 1,500 m boxes 87, 75 and 144 s, the
-# first with what a process reads once; a street square 26 s on a quiet machine, 54 s beside other jobs)
-CITY_GB = 5.5
-BEFORE_S, BUILD_S, SQUARE_S = 140.0, (50.0, 95.0), 40.0  # s: before the builds; a build: (any box, more for a ring's); a street square
+# (47 tiles, 2026-12-03, with the city's street file and the OSM layers' cache: 3.0 GB at the median, 4.4 at the most
+# (Anděl); 6 s before the builds; a build of 700, 900 and 1,500 m boxes 36, 43 and 71 s at the median, a process's
+# first 20 s more. A street square built here 26 s on a quiet machine, 54 s beside other jobs, and 5 GB a process)
+CITY_GB = 4.5
+BEFORE_S, BUILD_S, SQUARE_S = 30.0, (25.0, 50.0), 40.0  # s: before the builds; a build: (any box, more for a ring's); a street square
 NEAR_ROUTE = 60.0  # m from a line's route: its copy holds the tracks this near (its survey 80 m)
 JOBS = 8
 # (a line of ground_mesh.build's log that ends a step, by what it holds: the first that matches names it)
