@@ -83,14 +83,14 @@ if (figures) for (const f of PEOPLE_FILES) load.prefetch(f);
 // the street vehicles' models (#250); ?boxcars keeps the box cars
 const carModels = !params.has('boxcars');
 if (carModels) for (const f of CAR_FILES) load.prefetch(f);
-// the T3's cabin the passengers use, whichever model is drawn (#249: tools/cabin.py --game; src/passengers/consist.js)
-const CABIN = 'assets/passengers/t3-cabin.json';
-load.prefetch(CABIN);
+// the T3's saloon the passengers use, whichever model is drawn (#249: tools/saloon.py --game; src/passengers/consist.js)
+const SALOON = 'assets/passengers/t3-saloon.json';
+load.prefetch(SALOON);
 // (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
 // 300 before); the bar shares them with the downloads by time)
 load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the line's files: src/lineFiles.js)
-const cabin = await (await load.get(CABIN)).json();
+const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
 // the maintainer's facts (data/truth.json): track styles set how high top of rail stands over the surface
 const truth = await loadHeightFacts();
@@ -580,7 +580,7 @@ async function start(extra = {}, o = menuOpts()) {
   if (run) { run.gameView.dispose(); run.trafficView.dispose(); }
   weather.apply(o.weather, world);
   sWas = null; carry = 0; between.clear(); // (the steps start afresh with the shift: fixedSteps, drawnS, src/between.js)
-  run = createRun({ scene, data, route, ground, audio, cabin }, {
+  run = createRun({ scene, data, route, ground, audio, saloon }, {
     ...o, seed, dealer, toutAt: outdoorTemperature(o.temp), extra,
     facts: { substations: truth.substations?.list, speedFacts: speedFacts(truth), signFacts: signFacts(truth) },
   });

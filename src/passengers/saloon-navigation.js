@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), dist/traffic/cabin-navigation.js, as it was (sha256 19f19f2b85c6ccb6);
 // accepted by the maintainer as good enough for now (2026-10-27). #249 step 1: brought in unchanged; step 2 fits it to the game.
+// #943: changed: the passengers' cabin named saloon, its names and files (the lab's own names above kept).
 // #249 step 2: changed, for speed with the same ways: a floor cell's clearance worked out once, and a route's obstacles bucketed by
 // 0.5 m cells (a way round people took 30-50 ms; the game looks for one while it runs).
 import {transformFootprint,bounds} from './packing-geometry.js';
-import {pointInPolygon} from './cabin-space.js';
+import {pointInPolygon} from './saloon-space.js';
 export function pointPolygonDistance(x,z,polygon){if(pointInPolygon(x,z,polygon))return 0;let best=Infinity;for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz));}return best;}
 export function occupantFootprint(layout,a){const local=a.seatId?layout.navigation.seatedFootprint.polygon:(layout.standing.places.find(p=>p.id===a.standingId)?.footprintPolygon??layout.standing.bodyFootprint.polygon);return transformFootprint(local,a.x,a.z,a.heading);}
 // Root-core navigation, not full-body swept collision detection.
-export function createCabinNavigator(layout,{radius=.10,step=.06}={}){
- const data=layout.navigation;if(!data||data.assetSha256!==layout.assetSha256)throw new Error('Prepared cabin navigation/source hash required');const cat=new Uint8Array(data.nx*data.nz);let offset=0;for(let i=0;i<data.runs.length;i+=2){cat.fill(data.runs[i],offset,offset+data.runs[i+1]);offset+=data.runs[i+1];}if(offset!==cat.length)throw new Error('Invalid floor run lengths');
+export function createSaloonNavigator(layout,{radius=.10,step=.06}={}){
+ const data=layout.navigation;if(!data||data.assetSha256!==layout.assetSha256)throw new Error('Prepared saloon navigation/source hash required');const cat=new Uint8Array(data.nx*data.nz);let offset=0;for(let i=0;i<data.runs.length;i+=2){cat.fill(data.runs[i],offset,offset+data.runs[i+1]);offset+=data.runs[i+1];}if(offset!==cat.length)throw new Error('Invalid floor run lengths');
  const nx=Math.ceil(data.nx*data.cell/step),nz=Math.ceil(data.nz*data.cell/step),count=nx*nz,X=i=>data.xMin+(i%nx)*step+data.cell/2,Z=i=>data.zMin+Math.floor(i/nx)*step+data.cell/2,allowed=(x,z)=>{const ix=Math.floor((x-data.xMin)/data.cell),iz=Math.floor((z-data.zMin)/data.cell);if(ix<0||iz<0||ix>=data.nx||iz>=data.nz)return false;return [3,5,6].includes(cat[iz*data.nx+ix]);};
  const coreOffsets=[];for(let z=-Math.ceil(radius/data.cell);z<=Math.ceil(radius/data.cell);z++)for(let x=-Math.ceil(radius/data.cell);x<=Math.ceil(radius/data.cell);x++)if(Math.hypot(x*data.cell,z*data.cell)<=radius+data.cell*.7)coreOffsets.push([x*data.cell,z*data.cell]);
  // (#249: a floor cell's clearance worked out once: the core's offsets are whole cells, so it is the cell's)

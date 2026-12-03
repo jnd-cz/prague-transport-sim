@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), dist/traffic/boarding-state.js, as it was (sha256 9f980a96b335581d);
 // accepted by the maintainer as good enough for now (2026-10-27). #249 step 1: brought in unchanged; step 2 fits it to the game.
+// #943: changed: the passengers' cabin named saloon, its names and files (the lab's own names above kept).
 // #249: changed: exitPace passed to the exit flow (its PACE by default).
 // #249 step 2: changed, for the game (src/passengers/consist.js), each an option or a function the lab's scenarios do not call, so its
 // times hold: prepareStops (false: the exits prepared while the clock runs), keepEvents and onEvent (the events to a callback, not kept),
@@ -8,7 +9,7 @@
 // wish to stand though seats are free, and the game's tag), overflow (a boarder with no place left boards as counted: up the steps and
 // into the count), alight's nearest (the nearest to a door by walking first, the maintainer's rule) and counted (that many counted passengers
 // out first through the doors in turn), seatAboard (passengers on board at the start), reseat (a free seat to the nearest standing
-// passenger who does not wish to stand, round the others: cabin-navigation.js), abandon (boarders not yet on the steps leave the
+// passenger who does not wish to stand, round the others: saloon-navigation.js), abandon (boarders not yet on the steps leave the
 // queues), a walk's own speed, a boarder on the steps finishing the climb when the doors close, and an idle step that only counts time.
 // #249 step 4: changed, likewise: ready (before a stop, those to alight there go to their doors' doorway places) and alight's ids (the
 // ones chosen then alight, one still on the way from where they get to).
@@ -25,8 +26,8 @@ import {createPassengerCore,doorIsOpen} from './passenger-core.js';
 import {createExitFlow} from './exit-flow.js';
 import {planExitDoors} from './exit-routing.js';
 import {transformFootprint} from './packing-geometry.js';
-import {excludedFromPassengers} from './cabin-space.js';
-import {createCabinNavigator} from './cabin-navigation.js';
+import {excludedFromPassengers} from './saloon-space.js';
+import {createSaloonNavigator} from './saloon-navigation.js';
 const lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t),tau=Math.PI*2;
 const angle=(a,b,t)=>a+(((b-a+Math.PI)%tau+tau)%tau-Math.PI)*t;
 // Authored door channels and routes. This is deliberately not a crowd/navmesh solver.
@@ -186,7 +187,7 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  }
  // (#249: n passengers on board at the start, each in a free place: one who wishes to stand (stands()) on a standing place, the
  // others on a seat; standing places by the boarders' order of kinds, by the window first and the doorways last, one of a kind at
- // random (rand: the game's seeded stream). The number placed: the cabin may have fewer places left)
+ // random (rand: the game's seeded stream). The number placed: the saloon may have fewer places left)
  function seatAboard(n,{rand,stands=()=>false}){const phase=p=>p.phase==='doorway'?2:p.phase==='circulation'?1:0,pick=list=>list[Math.floor(rand()*list.length)];let k=0;
   for(;k<n;k++){const wish=stands(),seats=ledger.seats.filter(s=>s.status==='free'),free=standingLedger.seats.filter(s=>s.status==='free').map(s=>byStand.get(s.id)),best=free.length?Math.min(...free.map(phase)):0,standing=free.filter(p=>phase(p)===best);
    const seat=()=>seats.length?bySeat.get(pick(seats).id):null,stand=()=>standing.length?pick(standing):null,p=wish?stand()??seat():seat()??stand();if(!p)break;
@@ -205,7 +206,7 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  function reseat({speed=.8,limit=1,tries=3}={}){
   if(!layout.navigation)return 0;let n=0,left=tries;const standing=[...actors.values()].filter(a=>a.stage==='standing'&&a.standingId&&!a.stands&&!a.counted&&!a.toAlight&&!a.actions&&!a.exiting&&!a.yielding);if(!standing.length)return 0;
   const goalOf=s=>({x:s.anchor.x+s.forward.x*.23,z:Math.sign(s.anchor.z)*.45}),reach=s=>{const g=goalOf(s);return Math.min(...standing.map(a=>Math.hypot(a.x-g.x,a.z-g.z)));};
-  const free=ledger.seats.filter(s=>s.status==='free').map(s=>bySeat.get(s.id)).filter(s=>quietDoor(sectorOf(s.anchor.x))).sort((a,b)=>reach(a)-reach(b));if(!free.length)return 0;navigator??=createCabinNavigator(layout);
+  const free=ledger.seats.filter(s=>s.status==='free').map(s=>bySeat.get(s.id)).filter(s=>quietDoor(sectorOf(s.anchor.x))).sort((a,b)=>reach(a)-reach(b));if(!free.length)return 0;navigator??=createSaloonNavigator(layout);
   for(const s of free){if(n>=limit||left<=0)break;const goal=goalOf(s),near=standing.filter(a=>!a.actions).sort((a,b)=>Math.hypot(a.x-goal.x,a.z-goal.z)-Math.hypot(b.x-goal.x,b.z-goal.z)).slice(0,3);
    for(const a of near){if(left--<=0)break;const others=[...actors.values()].filter(b=>b!==a&&(b.stage==='seated'||b.stage==='standing')),route=navigator.route({x:a.x,z:a.z},goal,others);if(!route.path||!core.reserveSeat(a.id,[s.id]))continue;
     a.seatId=s.id;a.reseatFrom=a.standingId;a.actions=[...route.path.slice(1).map(p=>({type:'walk',x:p.x,y:layout.floorY,z:p.z,speed,free:true})),{type:'turn',heading:s.heading},{type:'sit',seat:s}];a.actionIndex=0;a.actionTime=0;a.actionStart=null;a.stage='walking';record('reseat-admitted',a);n++;break;}}
@@ -230,7 +231,7 @@ export function createBoardingController(layout,{vehicleId='T3-DEMO-01',exitPoli
  function startReady(){for(const a of actors.values()){if(a.readyAt==null||a.readyAt>time)continue;a.readyAt=null;if(!occupied(a)||a.actions)continue;
   const d=doors.find(d=>d.id===a.readyDoorId),seat=a.seatId?bySeat.get(a.seatId):null,from=seat?{x:seat.anchor.x+seat.forward.x*.23,z:Math.sign(seat.anchor.z)*.43}:{x:a.x,z:a.z},landing={x:innerX({x:d.x,door:d}),z:.37};
   const free=standingLedger.seats.filter(p=>p.status==='free').map(p=>byStand.get(p.id)).filter(p=>p.doorBufferId===d.id).sort((p,q)=>Math.hypot(p.x-landing.x,p.z-landing.z)-Math.hypot(q.x-landing.x,q.z-landing.z));
-  navigator??=createCabinNavigator(layout);const others=[...actors.values()].filter(b=>b!==a&&(b.stage==='seated'||b.stage==='standing'));
+  navigator??=createSaloonNavigator(layout);const others=[...actors.values()].filter(b=>b!==a&&(b.stage==='seated'||b.stage==='standing'));
   for(const p of free.slice(0,3)){const route=navigator.route(from,{x:p.x,z:p.z},others);if(!route.path)continue;if(!(seat?standingLedger.reserve(a.id,[p.id]):standingLedger.reserveMove(a.id,p.id)))continue;
    const walk=q=>({type:'walk',x:q.x,y:layout.floorY,z:q.z,speed:readySpeed,free:true});
    a.readyFrom=seat?{seat:seat.id}:{place:a.standingId};a.readyPlace=p.id;a.doorId=d.id;

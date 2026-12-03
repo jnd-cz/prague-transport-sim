@@ -456,7 +456,7 @@ export function makeRiggedSet(id, root, line, cars, dest, run, collector, fleet 
       if (!clip) continue;
       const a = mixer.clipAction(clip); a.play(); a.paused = true; act[name] = a;
     }
-    const doorNames = []; // (each clip's door: Front, Middle, Rear on the hybrid T3, as the passengers' cabin names them)
+    const doorNames = []; // (each clip's door: Front, Middle, Rear on the hybrid T3, as the passengers' saloon layout names them)
     for (const d of rig.doors || []) if (act[d.clip]) { doorClips.push(act[d.clip]); doorNames.push(d.name); }
     car.userData.rig = {
       mixer, act, doorClips, doorNames, collectorClip: act[rig.pantograph?.clip], doors: -1, collector: -1, braking: null, track: -1,

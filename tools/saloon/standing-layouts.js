@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/standing-layouts.mjs (sha256 05f9427daa823977), run in a page
-// (tools/cabin.py) instead of Node: no change but the name. Otherwise as it was (#249 step 1).
+// (tools/saloon.py) instead of Node: no change but the name. Otherwise as it was (#249 step 1).
 // Offline rectangular footprint experiments on the classified source floor.
 export function prepareStandingLayouts(layout, floor, regions) {
  const width=.558,depth=.357,cell=floor.cell,{nx,nz,xMin,zMin,cat}=floor;
