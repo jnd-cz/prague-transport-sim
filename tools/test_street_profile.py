@@ -649,5 +649,28 @@ class WalkwayAtAWall(unittest.TestCase):
         self.assertEqual(t.ok(np.array([5.0, 25.0, 50.0]), np.array([2.0, 2.0, 2.0])).tolist(), [True, False, False])
 
 
+class CitySquares(unittest.TestCase):
+    def test_a_long_tunnel_is_cut_to_the_squares_tiles_and_their_window(self):
+        import shapely
+        import covers
+        from geo import tile_box, tile_index
+        box = [(0.0, 0.0), (300.0, 300.0)]
+        long_way = shapely.LineString([(-5000.0, 150.0), (5000.0, 150.0)])   # (a road tunnel through the square)
+        far_way = shapely.LineString([(4000.0, 4000.0), (4100.0, 4000.0)])   # (one in the survey area's box, far off)
+        near_way = shapely.LineString([(100.0, 100.0), (120.0, 100.0)])
+        got = sp.ways_by_square([long_way, far_way, near_way], box)
+        self.assertEqual(len(got), 2)
+        (e0, e1), (n0, n1) = tile_index([-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND], [-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND])
+        a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
+        r = covers.WINDOW + covers.LIMIT + covers.NEAR + 2 * covers.STEP
+        x0, _, x1, _ = got[0].bounds
+        self.assertAlmostEqual(x0, a[0] - r)
+        self.assertAlmostEqual(x1, b[2] + r)
+        self.assertLess(got[0].length, 2500.0)
+        self.assertTrue(got[1].equals(near_way))
+        # (what a cover reads of a passage: the tiles' windows and the passage's reach lie inside the cut)
+        self.assertGreaterEqual(-sp.CITY_ROUND - x0, covers.WINDOW + covers.LIMIT)
+
+
 if __name__ == "__main__":
     unittest.main()

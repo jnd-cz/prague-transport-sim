@@ -2151,6 +2151,8 @@ def context(ln, box=None):
     F, raw = Frame(), IprDtm()
     xy = np.array([q[:2] for a in dtm["areas"] for q in a["r"]], float).reshape(-1, 2)
     ways = covers.tunnel_ways((*xy.min(0), *xy.max(0))) if len(xy) else ()
+    if box is not None and str(ln) == CITY:
+        ways = ways_by_square(ways, box)
     ipr = covers.CoveredIpr(raw, covers.Covers(dtm, lambda x, y: np.asarray(raw.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float), ways=ways), F)
     walls = wall_areas(dtm)
 
@@ -2164,6 +2166,26 @@ def context(ln, box=None):
            # (a square of the city without a sidewalk in its survey has none: a line's survey always has some)
            "strip_edges": lambda box: strip_edges(ln, near_box(ctx, "walk", box), box, lidar) if walk is not None else (None, None)}
     return ctx
+
+
+def ways_by_square(ways, box):
+    """OSM's tunnel ways cut to what a square's covers read of them (tools/covers.py Covers): the world tiles reaching
+    within CITY_ROUND of the square `box` ((x0, y0), (x1, y1)), and round them the window a tile's cut is judged in and
+    the passage's reach (WINDOW, LIMIT, NEAR, two of its lattice's steps). A cover is looked for on a lattice over the
+    whole of each passage: with one area of the survey 1.35 km long in a square (-24, -20), the tunnels in its box
+    took Covers 41 s and 11 GB, for a square with no street; ten workers on such squares took the machine's memory
+    (2026-12-03). Cut so, that square takes 1 s and what it reads within its tiles' windows is the same."""
+    import shapely
+    import covers
+    from geo import tile_box, tile_index
+    (e0, e1), (n0, n1) = tile_index([box[0][0] - CITY_ROUND, box[1][0] + CITY_ROUND], [box[0][1] - CITY_ROUND, box[1][1] + CITY_ROUND])
+    a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
+    r = covers.WINDOW + covers.LIMIT + covers.NEAR + 2 * covers.STEP
+    clip = shapely.box(a[0] - r, a[1] - r, b[2] + r, b[3] + r)
+    out = []
+    for w in ways:
+        out += [g for g in shapely.get_parts(w.intersection(clip)).tolist() if g.geom_type == "LineString" and g.length > 0]
+    return out
 
 
 def class_area(dtm, classes):
