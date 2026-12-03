@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The routes over the city's track graph on the page (#32: src/trackGraph.js, src/graphRoute.js, src/trackPlace.js):
+
+    python -P -E tools/test_graph_route.py           # the five lines
+    python -P -E tools/test_graph_route.py 17        # one
+
+On every line, the route of the line file (data/lineN.json `route.path` and `.pathBack`) over data/city.graph.json:
+- its pieces lead each into the next through one of the graph's passes;
+- the facing switches, trailing switches and crossings the page reads from the graph's nodes and passes are the line
+  file's (`switches`, `trackwork`, which the build found the same way, tools/di_network.py): each at the same `s` to
+  0.1 m, the same leg and side, the other leg's point within 0.2 m and the frog within 0.5 m;
+- a place driven along the route over its switches, each requested for the route's leg, stays on it with `s` within
+  1 mm of the route's; one switch set against the route stops it at the switch and counts it.
+"""
+import faulthandler
+import functools
+import http.server
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LINES = ("9", "17", "22", "23", "37")
+
+RUN = """async (line) => {
+  const { TrackGraph, checkGraph } = await import('/src/trackGraph.js');
+  const { GraphRoute } = await import('/src/graphRoute.js');
+  const { TrackPlace } = await import('/src/trackPlace.js');
+  const { Route } = await import('/src/route.js');
+  const graph = window.__graph ||= new TrackGraph(await (await fetch('/data/city.graph.json')).json());
+  const data = await (await fetch(`/data/line${line}.json`)).json();
+  checkGraph(data, graph);
+  const out = { line, fails: [] };
+  const fail = (m) => out.fails.push(m);
+  const route = new Route(data.path, data.pathExt);
+  const gr = new GraphRoute(graph, data.route.path);
+  if (data.pathBack?.length > 1) new GraphRoute(graph, data.route.pathBack); // (throws where a piece leads nowhere)
+  if (Math.abs(gr.length - route.length) > 0.01) fail(`route ${gr.length.toFixed(2)} m, the path ${route.length.toFixed(2)} m`);
+  const at = (s) => route.at(s);
+  // the facing switches
+  const fac = gr.facing(at), want = data.switches;
+  out.facing = [fac.length, want.length];
+  if (fac.length !== want.length) fail(`facing switches: ${fac.length} from the graph, ${want.length} in the line file`);
+  for (let i = 0; i < Math.min(fac.length, want.length); i++) {
+    const a = fac[i], b = want[i];
+    const what = [];
+    if (Math.abs(a.s - b.s) > 0.1) what.push(`s ${a.s}`);
+    if (a.routeDiverging !== b.routeDiverging) what.push(`routeDiverging ${a.routeDiverging}`);
+    if (a.routeSide !== b.routeSide) what.push(`routeSide ${a.routeSide}`);
+    if (Math.hypot(a.alt[0] - b.alt[0], a.alt[1] - b.alt[1]) > 0.2) what.push(`alt ${a.alt}`);
+    if ((a.frog ?? null) === null ? b.frog !== undefined : Math.abs(a.frog - (b.frog ?? -9)) > 0.5) what.push(`frog ${a.frog}`);
+    if (what.length) fail(`facing switch at s ${b.s} (${JSON.stringify(b)}): ${what.join(', ')}`);
+  }
+  // the trailing switches and the crossings
+  const tw = gr.trackwork(at), wt = data.trackwork;
+  out.trailing = [tw.trailing.length, wt.trailing.length];
+  out.crossings = [tw.crossings.length, wt.crossings.length];
+  if (tw.trailing.length !== wt.trailing.length) fail(`trailing switches: ${tw.trailing.length} from the graph, ${wt.trailing.length} in the line file`);
+  for (let i = 0; i < Math.min(tw.trailing.length, wt.trailing.length); i++) {
+    const a = tw.trailing[i], b = wt.trailing[i];
+    if (Math.abs(a.s - b.s) > 0.1 || a.fromDiverging !== b.fromDiverging ||
+        ((a.frog ?? null) === null ? b.frog !== undefined : Math.abs(a.frog - (b.frog ?? -9)) > 0.5)) fail(`trailing switch ${JSON.stringify(b)}: the graph's ${JSON.stringify(a)}`);
+  }
+  if (JSON.stringify(tw.crossings) !== JSON.stringify(wt.crossings)) {
+    const off = tw.crossings.filter((s) => !wt.crossings.some((t) => Math.abs(t - s) <= 0.1));
+    const miss = wt.crossings.filter((s) => !tw.crossings.some((t) => Math.abs(t - s) <= 0.1));
+    if (off.length || miss.length) fail(`crossings: the graph's not in the line file ${off}, the line file's not from the graph ${miss}`);
+  }
+  // a place driven over the route, each switch requested for the route's leg on the way (as a tram does)
+  const place = new TrackPlace(gr, 0, 30);
+  let maxErr = 0, steps = 0;
+  for (let s = 0; s < gr.length - 1; ) {
+    for (const p of gr.pieces) if (p.facing && p.s1 > place.s && p.s1 - place.s < 60) p.facing.request(p.leg);
+    const ds = 0.7 + (steps % 13) * 0.37;
+    place.advance(ds);
+    s += ds; steps++;
+    maxErr = Math.max(maxErr, Math.abs(place.s - s)); // (past the end it runs on, edge null)
+    const q = gr.placeAt(place.s);
+    if (q && (q.edge !== place.edge || Math.abs(q.off - place.off) > 1e-6)) { fail(`place at s ${place.s}: edge ${place.edge} ${place.off}, the route's ${q.edge} ${q.off}`); break; }
+  }
+  out.drive = { steps, maxErr, passed: place.log.passed, onRoute: place.log.onRoute, wrong: place.log.wrong };
+  if (maxErr > 1e-3) fail(`driven place: s off the route's by ${maxErr} m`);
+  const nFacing = gr.pieces.filter((p) => p.facing).length;
+  if (place.log.passed !== nFacing || place.log.onRoute !== nFacing || place.log.wrong) fail(`driven place: ${JSON.stringify(place.log)}, ${nFacing} facing switches on the route`);
+  // a switch set against the route: the place stops at it
+  const p = gr.pieces.find((q) => q.facing && !q.facing.over);
+  if (p) {
+    const other = p.facing.legs.find((z) => z !== p.leg);
+    p.facing.set = other;
+    const t = new TrackPlace(gr, Math.max(0, p.s1 - 5), 30);
+    t.advance(20);
+    out.wrongSwitch = { at: p.s1, stoppedAt: t.s, wrong: t.log.wrong };
+    if (Math.abs(t.s - p.s1) > 1e-6 || t.log.wrong !== 1) fail(`a switch set against the route at s ${p.s1}: the place went to ${t.s}, ${JSON.stringify(t.log)}`);
+    p.facing.set = p.leg;
+  }
+  return out;
+}"""
+
+
+def main():
+    lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
+    faulthandler.dump_traceback_later(600, exit=True)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    out = []
+    try:
+        with sync_playwright() as p:
+            browser = gpu.launch(p)[0]
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
+            for line in lines:
+                out.append(page.evaluate(RUN, line))
+            browser.close()
+    finally:
+        server.shutdown()
+        faulthandler.cancel_dump_traceback_later()
+    fails = [f"line {r['line']}: {m}" for r in out for m in r["fails"]]
+    for r in out:
+        print(json.dumps({k: v for k, v in r.items() if k != "fails"}))
+    if errors:
+        fails.append(f"page errors: {errors[:3]}")
+    if fails:
+        print("\n".join(fails[:40]))
+        sys.exit(f"graph routes: {len(fails)} failing")
+    print(f"graph routes: lines {', '.join(lines)}: the switches, trailing switches and crossings from the graph are the line files', a place driven over each stays on its route: pass")
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    main()

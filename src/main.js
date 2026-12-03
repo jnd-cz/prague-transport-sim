@@ -55,6 +55,7 @@ import { CAB_FOV, makeView, poseCamera, leadFront, poseMirror, previewSpot, prev
 import { Controls, controlMode } from './input.js';
 import { Sky, FAR_MARGIN, fetchForecast, outdoorTemperature } from './weather.js';
 import { loadLine } from './lineFiles.js';
+import { GraphRoute } from './graphRoute.js';
 import { People, PEOPLE_FILES, loadPeople } from './people.js';
 import { PassengerView } from './passengerView.js';
 import { Cars, CAR_FILES, loadCars } from './cars.js';
@@ -72,6 +73,7 @@ try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', 'ground.bin']) load.prefetch(`data/line${lineId}.${f}`);
+load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
 // the packages the player installed (#530, src/packages.js): checked and added after the repository's
@@ -113,6 +115,8 @@ if (params.has('notunnels')) data.roads = data.roads.filter((r) => !r.t);
 chainTunnels(data.roads); // road tunnels and bridges: heights between their real portals / abutments
 // the track beyond both termini as the build walked it, so a two-car set standing at the first stop is on rails
 const route = new Route(data.path, data.pathExt);
+// the line's route over the city's track graph, which the trams' places run on (src/graphRoute.js, #32)
+if (data.trackGraph) route.graphRoute = new GraphRoute(data.trackGraph, data.route.path);
 route.speedInfo = data.speed || null; // posted speeds and dedicated track (tools/osm_speeds.py)
 // the curves' radius and the banked curves as the build worked them out (tools/cant.py, #478)
 route.useBuilt(data.curvature.path, data.curvature.unit, data.cant, data.crossLevel && { ...data.crossLevel, c: data.crossLevel.path });
@@ -594,7 +598,7 @@ async function start(extra = {}, o = menuOpts()) {
   showLine(game.line);
   game.onLineChange = showLine;
   debugOverlay.reset();
-  Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, data.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
+  Object.assign(lamps, { indicate: null, high: false, held: false, turns: junctionTurns(route, game.switches), kerb: game.stops.filter((st) => st.vienna).map((st) => st.target) });
   game.lamps = lamps; // (the console and tests: the junction turns and kerb stops found, the lamps' state)
   controls.reset();
   window.game = game; // handy for debugging from the console
