@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A tram set's passengers (#249 step 2): python -P -E tools/test_consist.py (its own server on a free port).
 
-The game's cabin (assets/passengers/t3-cabin.json, tools/cabin.py --game) is the hybrid T3's (its assetSha256 the model's):
+The game's saloon (assets/passengers/t3-saloon.json, tools/saloon.py --game) is the hybrid T3's (its assetSha256 the model's):
 24 seats and 81 standing places, 105 shown, no two standing outlines overlapping, none in the cab. In a page, the set's
 passengers (src/passengers/consist.js) on two cars, by the maintainer's rules (#249):
 - a half-empty set's exchange (50 aboard, 15 off, 20 on): everyone across, the counts and places right (check()), the
@@ -24,7 +24,7 @@ passengers (src/passengers/consist.js) on two cars, by the maintainer's rules (#
 - (maintainer, 2026-11-29) those boarding wait beside their doors, no deeper than the stop allows, nobody within 0.9 m of a
   door's middle; two of the stop's crowd, behind and ahead of a door, each wait on their side of it; those getting off go
   straight out of their door to 3.1 m from the car's middle; the counts right.
-And tools/cabin.py's game_cabin keeps one packing and what the passenger modules read.
+And tools/saloon.py's game_saloon keeps one packing and what the passenger modules read.
 """
 import faulthandler
 import functools
@@ -38,7 +38,7 @@ import threading
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
-import cabin  # noqa: E402
+import saloon  # noqa: E402
 import gpu  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,14 +48,14 @@ PAGE = """async () => {
   const { createBoardingController } = await import('/src/passengers/boarding-state.js');
   const { transformFootprint, convexOverlap } = await import('/src/passengers/packing-geometry.js');
   const { rng } = await import('/src/random.js');
-  const L = await (await fetch('/assets/passengers/t3-cabin.json')).json();
+  const L = await (await fetch('/assets/passengers/t3-saloon.json')).json();
   const H = 1 / 30, out = {};
   const world = L.standing.places.map((p) => transformFootprint(p.footprintPolygon, p.x, p.z, p.heading));
   let pairs = 0;
   for (let i = 0; i < world.length; i++) for (let j = i + 1; j < world.length; j++) if (convexOverlap(world[i], world[j])) pairs++;
   let cab = null;
   try { createBoardingController(L); } catch (e) { cab = String(e); }
-  out.cabin = { sha: L.assetSha256, seats: L.seats.length, standing: L.standing.places.length, shown: L.capacity.shown, pairs, cab };
+  out.saloon = { sha: L.assetSha256, seats: L.seats.length, standing: L.standing.places.length, shown: L.capacity.shown, pairs, cab };
   const set = (load, seed = 1, cars = 2) => { const p = createConsist(L, { cars, crush: 160, rand: rng(seed) }); p.load(load); return p; };
   // (steps until everyone of tag 7 is across and nobody is to alight; the crossings' times)
   // (and 2 s more: the last ones in walk on from the head of the steps)
@@ -287,8 +287,8 @@ def importmap():
     return re.search(r'<script type="importmap">.*?</script>', html, re.S).group(0)
 
 
-def game_cabin_keeps():
-    """tools/cabin.py's game_cabin on a small layout: one packing, the fields read, the floats rounded"""
+def game_saloon_keeps():
+    """tools/saloon.py's game_saloon on a small layout: one packing, the fields read, the floats rounded"""
     place = {"id": "p1", "x": 1.23456789, "y": .89, "z": -.3, "heading": .5, "footprintPolygon": [[-.1, 0], [0, -.1], [.1, 0]],
              "footprintWorld": [[0, 0]], "footprintHalfExtents": {"x": .1, "z": .1}, "doorId": "Rear", "doorBufferId": None,
              "phase": "window", "priority": 0, "distanceFromDoor": 3}
@@ -300,7 +300,7 @@ def game_cabin_keeps():
                            "configurations": [{"id": "a", "places": [place]}, {"id": "b", "places": [place, place], "placement": {"count": 2}}]}}
     nav = {"schemaVersion": "0.1.0", "assetSha256": "ab", "cell": .02, "nx": 1, "nz": 1, "xMin": 0, "zMin": 0, "categories": [], "runs": [3, 1],
            "seatedFootprint": {"polygon": [[0, 0]]}, "method": "x"}
-    c = cabin.game_cabin(layout, nav, "b")
+    c = saloon.game_saloon(layout, nav, "b")
     # (off_floor: a 4 x 2 grid of 0.1 m cells, circulation but one fixture cell at x 0.2-0.3, z 0-0.1)
     grid = {"cell": .1, "nx": 4, "nz": 2, "xMin": 0, "zMin": 0, "categories": ["outside", "cab", "fixtures", "legroom", "edge margin",
             "circulation", "standing pockets"], "runs": [5, 2, 2, 1, 5, 5]}
@@ -309,7 +309,7 @@ def game_cabin_keeps():
     return (c["capacity"] == {"seats": 1, "standing": 2, "shown": 3} and c["standing"]["selected"] == "b"
             and "footprintWorld" not in c["standing"]["places"][0] and c["standing"]["places"][0]["x"] == 1.2346
             and "configurations" not in c["standing"] and "mesh" not in c["seats"][0] and c["navigation"]["runs"] == [3, 1]
-            and cabin.off_floor(grid, [on, off]) == [("off", ["fixtures"])])
+            and saloon.off_floor(grid, [on, off]) == [("off", ["fixtures"])])
 
 
 def main():
@@ -336,7 +336,7 @@ def main():
     finally:
         server.shutdown()
         faulthandler.cancel_dump_traceback_later()
-    c, h, s, w, k, d, f, y = r["cabin"], r["half"], r["stand"], r["reseat"], r["crush"], r["closed"], r["front"], r["ready"]
+    c, h, s, w, k, d, f, y = r["saloon"], r["half"], r["stand"], r["reseat"], r["crush"], r["closed"], r["front"], r["ready"]
     yl = y["late"]
     fl = f["lanes"]
     o = r["only"]
@@ -345,7 +345,7 @@ def main():
     ol = o["lanes"]
     share = s["standers"] / s["boarders"]
     want = {
-        "the cabin: the model's, 24 seats + 81 standing = 105, no outline overlapping another, none in the cab":
+        "the saloon: the model's, 24 seats + 81 standing = 105, no outline overlapping another, none in the cab":
             c["sha"] == sha and (c["seats"], c["standing"], c["shown"], c["pairs"], c["cab"]) == (24, 81, 105, 0, None),
         f"half empty: 15 off and 20 on in {h['t']} s, 55 aboard, the counts right ({h['check'][:1]})":
             h["n"] == 15 and h["outs"] == 15 and h["ins"] == 20 and h["aboard"] == 55 and not h["check"] and h["t"] < 60,
@@ -387,7 +387,7 @@ def main():
         f"the set rolls on 6 m: the {sh['n']} bound to it move back by {sh['moved']} m in their cars' frames, those aboard stay put, "
         f"then both get on in {sh['t']} s at their pace ({sh['fast']} fast steps), the counts right ({sh['check'][:1]})":
             sh["n"] == 2 and all(abs(m - 6) < 1e-6 for m in sh["moved"]) and sh["seated"] and sh["ins"] == 2 and sh["fast"] > 0 and not sh["check"],
-        "tools/cabin.py game_cabin: one packing and what is read; off_floor finds a place over a fixture": game_cabin_keeps(),
+        "tools/saloon.py game_saloon: one packing and what is read; off_floor finds a place over a fixture": game_saloon_keeps(),
     }
     fails += [k for k, ok in want.items() if not ok]
     for k, ok in want.items():

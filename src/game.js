@@ -156,9 +156,9 @@ export class Game {
     for (const w of this.switches) {
       if (w.contact < tram.panto && w.s > tram.s - 1) { w.passedContact = true; w.pos = w.required; this._showSwitch(w); }
     }
-    // the passengers (#249): the passenger lab's core for each car on the T3's cabin (src/passengers/consist.js), drawing from a
+    // the passengers (#249): the passenger lab's core for each car on the T3's saloon (src/passengers/consist.js), drawing from a
     // stream of their own (a passenger's draws leave the rules' and the traffic's as they were); the count is theirs
-    this.pax = createConsist(opts.cabin, { cars: tram.cars, crush: T3.crushCapacity, rand: rng((opts.seed ?? 12345) ^ 0x2490) });
+    this.pax = createConsist(opts.saloon, { cars: tram.cars, crush: T3.crushCapacity, rand: rng((opts.seed ?? 12345) ^ 0x2490) });
     this.paxProblems = []; // (what pax.check() found at the stops: none, or a count or a place gone wrong)
     // (#249) those coming to a stop while the tram stands there (_comeTo): a stream of their own, so the passengers', the rules'
     // and the traffic's draws stay as they were
@@ -1016,7 +1016,7 @@ export class Game {
     return st.p0 !== undefined && st.p1 - st.p0 >= 15 ? [st.p0, st.p1] : [st.target - Math.max(28, this.tram.length + 4), st.target + 2];
   }
 
-  // where a door of our set is along the track: car k (0 the front one), the door's id in the cabin (src/passengers/consist.js)
+  // where a door of our set is along the track: car k (0 the front one), the door's id in the saloon (src/passengers/consist.js)
   doorS(k, id) {
     const tr = this.tram, d = this.pax.cars[0].c.layout.doors.find((x) => x.id === id);
     return tr.s - (tr.length / tr.cars) * (k + 0.5) + (d?.x ?? 0);

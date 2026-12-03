@@ -148,7 +148,7 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   floorMat.map.wrapS = floorMat.map.wrapT = THREE.RepeatWrapping;
   floorMat.map.anisotropy = 8;
   const floorBox = (name, size, pos) => {
-    const m = box(cabin, name, size, pos, floorMat), a = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+    const m = box(interior, name, size, pos, floorMat), a = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
     for (let i = 0; i < a.count; i++) uv.setXY(i, (a.getX(i) + pos[0]) / .064, (a.getZ(i) + pos[2]) / .064);
     return m;
   };
@@ -159,7 +159,7 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   const lamp = material('Headlight_lens', '#eee6ce', .2, .12, { emissive: '#ffcb79', emissiveIntensity: .55 });
   const tail = material('Tail_lens', '#a91618', .3, 0, { emissive: '#b31111', emissiveIntensity: .2 });
   const amber = material('Indicator_lens', '#d47b20', .32);
-  const body = group(root, 'Body'), cabin = group(body, 'Interior'), detail = group(body, 'Exterior_details');
+  const body = group(root, 'Body'), interior = group(body, 'Interior'), detail = group(body, 'Exterior_details');
   const rig = { doors: [], bogies: [], wheelsets: [], couplers: [], wipers: [], pantograph: null };
 
   // Side walls are actual openings, with wheel recesses cut out of the lower skirt.
@@ -192,7 +192,7 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
           const c = u(z); if (c > start && c < a) s.holes.push(rr(c - .67, 1.75, 1.34, .88, .085));
         }
         plate(body, 'Side_wall', s, mat, sx, 0, 0, ry); start = b;
-        if (lo === .85) plate(cabin, 'Interior_wall', s, wallMat, sx - side * .035, 0, 0, ry);
+        if (lo === .85) plate(interior, 'Interior_wall', s, wallMat, sx - side * .035, 0, 0, ry);
       }
     }
     for (const z of windows) {
@@ -401,27 +401,27 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
     if (a > floorStart) floorBox('Floor_at_side', [.61, .08, a - floorStart], [-.85, .834, (a + floorStart) / 2]);
     floorStart = b;
   }
-  box(cabin, 'Underfloor_frame', [1.45, .25, 11.8], [.20, .65, 0], dark);
+  box(interior, 'Underfloor_frame', [1.45, .25, 11.8], [.20, .65, 0], dark);
   floorBox('Rear_platform_floor', [1.68, .08, .90], [0, .834, -6.21]);
-  for (const x of [-.40, .40]) box(cabin, 'Aisle_hatch_edge', [.015, .004, 9.5], [x, .876, -.25], chrome);
+  for (const x of [-.40, .40]) box(interior, 'Aisle_hatch_edge', [.015, .004, 9.5], [x, .876, -.25], chrome);
   for (const z of [-5, -3.2, -1.45, .25, 1.95, 3.6, 4.5]) {
-    box(cabin, 'Aisle_hatch_end', [.80, .004, .014], [0, .876, z], chrome);
+    box(interior, 'Aisle_hatch_end', [.80, .004, .014], [0, .876, z], chrome);
   }
   for (const sign of [-1, 1]) {
-    box(cabin, 'End_underframe_crossbeam', [1.50, .18, .14], [0, .65, sign * 6.08], dark);
-    for (const x of [-.63, .63]) box(cabin, 'End_underframe_side_member', [.10, .16, .80], [x, .59, sign * 6.35], dark);
+    box(interior, 'End_underframe_crossbeam', [1.50, .18, .14], [0, .65, sign * 6.08], dark);
+    for (const x of [-.63, .63]) box(interior, 'End_underframe_side_member', [.10, .16, .80], [x, .59, sign * 6.35], dark);
     box(detail, 'Life_guard', [1.47, .29, .10], [0, .20, sign * 6.55], rubber);
   }
-  for (const z of [-1.7, 0, 1.6]) box(cabin, 'Underfloor_cabinet', [1.3, .28, 1], [0, .46, z], dark);
+  for (const z of [-1.7, 0, 1.6]) box(interior, 'Underfloor_cabinet', [1.3, .28, 1], [0, .46, z], dark);
   for (const side of [-1, 1]) {
     const spans = side > 0 ? [[-5.90, 5.90]] : [[-4.60, -1.45], [-.05, 4.60]];
     for (const [a, b] of spans) {
-      box(cabin, 'Interior_sill', [.055, .07, b - a], [side * 1.19, 1.68, (a + b) / 2], cream);
-      box(cabin, 'Wall_kick_plate', [.012, .12, b - a], [side * 1.20, .95, (a + b) / 2], chrome);
-      box(cabin, 'Sill_red_insert', [.016, .027, b - a], [side * 1.155, 1.68, (a + b) / 2], red);
-      for (const y of [1.659, 1.701]) rod(cabin, 'Sill_trim', V(side * 1.145, y, a), V(side * 1.145, y, b), .006, chrome, 6);
+      box(interior, 'Interior_sill', [.055, .07, b - a], [side * 1.19, 1.68, (a + b) / 2], cream);
+      box(interior, 'Wall_kick_plate', [.012, .12, b - a], [side * 1.20, .95, (a + b) / 2], chrome);
+      box(interior, 'Sill_red_insert', [.016, .027, b - a], [side * 1.155, 1.68, (a + b) / 2], red);
+      for (const y of [1.659, 1.701]) rod(interior, 'Sill_trim', V(side * 1.145, y, a), V(side * 1.145, y, b), .006, chrome, 6);
     }
-    rod(cabin, 'Overhead_handrail', V(side * .68, 2.40, -5.6), V(side * .68, 2.40, 4.7), .016, poleMat);
+    rod(interior, 'Overhead_handrail', V(side * .68, 2.40, -5.6), V(side * .68, 2.40, 4.7), .016, poleMat);
   }
   const seats = [];
   function addSeat(x, z, facing = 'forward', base = 'pedestal') {
@@ -431,10 +431,10 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   for (const z of [-4.18, -3.43, -2.68, -1.93]) addSeat(-.84, z);
   for (const z of [.30, 1.00, 1.70, 2.40, 3.10]) addSeat(-.84, z);
   addSeat(-.84, 4.18, 'rearward', 'box');
-  cabin.userData.referenceCar = variant;
-  cabin.userData.passengerSeats = seats;
+  interior.userData.referenceCar = variant;
+  interior.userData.passengerSeats = seats;
   for (const [i, { x, z, facing, base }] of seats.entries()) {
-    const seat = group(cabin, `Passenger_seat_${i + 1}`, x, 0, z);
+    const seat = group(interior, `Passenger_seat_${i + 1}`, x, 0, z);
     if (facing === 'rearward') seat.rotation.y = Math.PI;
     // Thick rounded pads on a tubular frame, rather than a single fibreglass shell.
     const pad = (name, w, h, depth, position) => {
@@ -475,16 +475,16 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
   }
   for (const [x, zs] of [[.59, [-4.85, -2.69, -.53, 1.63, 3.79]], [-.59, [-4.4, -2.17, .07, 2.17, 4.44]]]) {
     for (const z of zs) {
-      rod(cabin, 'Aisle_stanchion', V(x, .877, z), V(x, 2.4, z), .014, poleMat);
-      rod(cabin, 'Stanchion_rail_joint', V(x, 2.4, z), V(Math.sign(x) * .68, 2.4, z), .015, poleMat);
+      rod(interior, 'Aisle_stanchion', V(x, .877, z), V(x, 2.4, z), .014, poleMat);
+      rod(interior, 'Stanchion_rail_joint', V(x, 2.4, z), V(Math.sign(x) * .68, 2.4, z), .015, poleMat);
       if (x > 0 && (z === -2.69 || z === 1.63)) {
-        box(cabin, 'Ticket_validator', [.095, .24, .12], [x - .050, 1.98, z], amber);
-        box(cabin, 'Validator_face', [.008, .09, .08], [x - .099, 2.02, z], rubber);
+        box(interior, 'Ticket_validator', [.095, .24, .12], [x - .050, 1.98, z], amber);
+        box(interior, 'Validator_face', [.008, .09, .08], [x - .099, 2.02, z], rubber);
       }
     }
   }
   for (const z of T3_PHOTO.doors) {
-    for (const dz of [-.77, .77]) rod(cabin, 'Door_stanchion', V(-.85, .9, z + dz), V(-.85, 2.55, z + dz), .018, poleMat);
+    for (const dz of [-.77, .77]) rod(interior, 'Door_stanchion', V(-.85, .9, z + dz), V(-.85, 2.55, z + dz), .018, poleMat);
     // The raised tread projects into the centre of the opening. Its clipped
     // corners leave a deeper bottom landing where the pairs fold at each jamb.
     floorBox('Entry_landing', [.715,.11,1.52], [-.8975,.335,z]);
@@ -496,24 +496,24 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
         p.setX(j,x); uv.setX(j,x/.064);
       }
       step.geometry.computeVertexNormals();
-      rod(cabin, 'Tread_edge', V(outerA,.633,z+a), V(outerB,.633,z+b), .007, steel, 6);
+      rod(interior, 'Tread_edge', V(outerA,.633,z+a), V(outerB,.633,z+b), .007, steel, 6);
     }
-    box(cabin, 'Landing_edge', [.016,.006,1.52], [-.551,.876,z], steel);
+    box(interior, 'Landing_edge', [.016,.006,1.52], [-.551,.876,z], steel);
     floorBox('Landing_riser', [.02,.242,1.52], [-.55,.753,z]);
     for (const dz of [-.78,.78]) floorBox('Stair_well_cheek', [.69,.594,.035], [-.91,.577,z+dz]);
-    box(cabin, 'Door_header', [.15,.085,1.46], [-1.16,2.691,z], cream);
-    mesh(cabin, 'Door_warning_lamp', new THREE.SphereGeometry(.045,12,6), amber,-1.06,2.70,z).scale.y=.55;
+    box(interior, 'Door_header', [.15,.085,1.46], [-1.16,2.691,z], cream);
+    mesh(interior, 'Door_warning_lamp', new THREE.SphereGeometry(.045,12,6), amber,-1.06,2.70,z).scale.y=.55;
   }
-  box(cabin, 'Driver_console', [1.40, .15, .56], [.1, 1.63, 6.16], dark);
-  box(cabin, 'Driver_seat', [.48, .12, .47], [.36, 1.30, 5.63], rubber);
-  box(cabin, 'Driver_seat_back', [.48, .50, .1], [.36, 1.60, 5.37], rubber);
+  box(interior, 'Driver_console', [1.40, .15, .56], [.1, 1.63, 6.16], dark);
+  box(interior, 'Driver_seat', [.48, .12, .47], [.36, 1.30, 5.63], rubber);
+  box(interior, 'Driver_seat_back', [.48, .50, .1], [.36, 1.60, 5.37], rubber);
   // Looking forward in 18532, the driver is behind the window-side panel; the gate is beside the entry.
   for (const [a, b] of [[-.55, .05], [.05, 1.16]]) {
-    box(cabin, 'Cab_partition_laminate', [b - a, .76, .035], [(a + b) / 2, 1.26, 4.89], wallMat);
-    plate(cabin, 'Cab_partition_glazing', rr(a, 1.64, b - a, .88, .018), glass, 0, 0, 4.89);
-    for (const y of [.89, 1.64, 2.52]) rod(cabin, 'Cab_frame', V(a, y, 4.89), V(b, y, 4.89), .016, chrome);
+    box(interior, 'Cab_partition_laminate', [b - a, .76, .035], [(a + b) / 2, 1.26, 4.89], wallMat);
+    plate(interior, 'Cab_partition_glazing', rr(a, 1.64, b - a, .88, .018), glass, 0, 0, 4.89);
+    for (const y of [.89, 1.64, 2.52]) rod(interior, 'Cab_frame', V(a, y, 4.89), V(b, y, 4.89), .016, chrome);
   }
-  for (const x of [-.55, .05, 1.16]) rod(cabin, 'Cab_jamb', V(x, .89, 4.89), V(x, 2.52, 4.89), .018, chrome);
+  for (const x of [-.55, .05, 1.16]) rod(interior, 'Cab_jamb', V(x, .89, 4.89), V(x, 2.52, 4.89), .018, chrome);
 
   // Each opening has two bi-fold pairs, outer hinge then inner hinge (four leaves).
   for (const [i, z] of T3_PHOTO.doors.entries()) {
@@ -835,7 +835,7 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
     }
   }
   tex.needsUpdate = true;
-  const assemblies = [body, cabin, detail, ...rig.doors.flatMap(d => [d.node, ...d.pairs.flatMap(p => [p.outer, p.inner])]),
+  const assemblies = [body, interior, detail, ...rig.doors.flatMap(d => [d.node, ...d.pairs.flatMap(p => [p.outer, p.inner])]),
     ...rig.bogies, ...rig.wheelsets, ...rig.couplers, ...rig.wipers.flatMap(w => [w.parent, w]),
     panto, head, ...arms.flatMap(a => [a.lower, a.upper])];
   assemblies.forEach(g => { g.userData.assembly = true; });

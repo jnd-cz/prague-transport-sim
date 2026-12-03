@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/prepare-cabin-layout.mjs (sha256 cf2e1f47f9d10b55), run in a page
-// (tools/cabin.py) instead of Node: the T3 model's bytes and hash given, the layout returned (prepareLayout). Otherwise as it was (#249 step 1).
-import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {excludedFromPassengers,sideFacing} from '../../src/passengers/cabin-space.js';
+// (tools/saloon.py) instead of Node: the T3 model's bytes and hash given, the layout returned (prepareLayout). Otherwise as it was (#249 step 1).
+// #943: changed: the passengers' cabin named saloon, its names and files (the lab's own names above kept).
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {excludedFromPassengers,sideFacing} from '../../src/passengers/saloon-space.js';
 // model: the T3's GLB bytes, sha: their SHA-256, assetId: its name in the layout
 export async function prepareLayout(model,sha,assetId){
 const gltf=await new GLTFLoader().parseAsync(model.slice(0),'');gltf.scene.updateMatrixWorld(true);

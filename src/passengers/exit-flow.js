@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), dist/traffic/exit-flow.js, as it was (sha256 776c708cc81c7d75);
 // accepted by the maintainer as good enough for now (2026-10-27). #249 step 1: brought in unchanged; step 2 fits it to the game.
+// #943: changed: the passengers' cabin named saloon, its names and files (the lab's own names above kept).
 // #249: changed: the alighting pace an option (PACE, the lab's values by default: the lab's times hold).
 // #249 step 2: changed: an alighter already on the steps when the door closes finishes the way out (the lab froze them there).
 // #249 (2026-11-26, Dveře I): changed: drop (exits not yet set off taken from their door's plans, for another door).
 // #249 (2026-11-29): changed: the pace's out (straight out of the door; the lab's sidestep and 5.8 m without it).
-import {createCabinNavigator,pointPolygonDistance} from './cabin-navigation.js';
-// Cooperative time/space reservations for the stationary cabin's authored exit routes.
+import {createSaloonNavigator,pointPolygonDistance} from './saloon-navigation.js';
+// Cooperative time/space reservations for the stationary saloon's authored exit routes.
 // No scene objects. Optional root-core/waiting-outline guard is a bounded experiment.
 // (#249: the alighting pace as an option, PACE the lab's values: walk m/s, foot s a transfer down the steps, gap and stairGap m
 // between centres, laneSteps the least planner steps between a lane's stair entries)
@@ -57,7 +58,7 @@ export function traceExit(a,c,layout,route=null,pace=PACE){
 function traceYield(a,path,target,layout,c){let p={x:a.x,y:a.y,z:a.z,heading:a.heading,distance:0,speed:0,motion:'Idle',legPose:null,poseBlend:null,phase:'yield',released:false,outside:false,egress:false};const frames=[p];for(const goal of path.slice(1)){const from=p,distance=Math.hypot(goal.x-p.x,goal.z-p.z),n=Math.max(1,Math.ceil(distance/.95/STEP));for(let i=1;i<=n;i++){const u=i/n;p={...p,x:lerp(from.x,goal.x,u),z:lerp(from.z,goal.z,u),y:layout.floorY,heading:turn(p.heading,Math.atan2(-(goal.z-from.z),goal.x-from.x),STEP*8),distance:from.distance+distance*u,speed:distance/n/STEP,motion:'Walk'};frames.push(p);}}const heading=p.heading;for(let i=1;i<=8;i++){p={...p,heading:turn(heading,target.heading,smooth(i/8)),speed:0,motion:'Idle'};frames.push(p);}for(const p of frames){const cx=Math.floor(p.x/.8),cz=Math.floor(p.z/.8);p.key=`${cx}:${cz}`;p.keys=[];for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)p.keys.push(`${x}:${z}`);}return {frames,entryIndex:Infinity,released:Infinity,outside:Infinity,egress:Infinity,channel:c};}
 export function createExitFlow(layout,channels,{pace=PACE,onRelease,onOutside,onEgress,onDepart,onAdmission,avoidWaiting=false,allActors=()=>[],onNeedYield,onYieldAdmission,onYieldComplete}={}){
  const groups=new Map(layout.doors.map(d=>[d.id,{time:0,table:new Map(),plans:new Map(),bufferRelease:0,assigned:[0,0],nextEntry:[0,0]}]));
- const pending=[],blockedPlans=new Map(),navigator=avoidWaiting?createCabinNavigator(layout):null;let detours=0,yields=0,wake=false;
+ const pending=[],blockedPlans=new Map(),navigator=avoidWaiting?createSaloonNavigator(layout):null;let detours=0,yields=0,wake=false;
  const stationary=a=>['seated','standing','exit queue','yield queue'].includes(a.stage)&&!a.exiting;
  function retryBlocked(){for(const [id,a]of blockedPlans){a.navigationBlocked=null;pending.push(a);}blockedPlans.clear();}
  function conflicts(group,trace,start){

@@ -1747,7 +1747,7 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   main's. Line 23's full car came down Chotkova 16 s behind main's and waited a whole cycle (108 s) at the signal main's passed. A
   run's length also moves 35–223 s from seed to seed, as the traffic reshuffles.
 - **The passengers at a stop** (#249 step 2, `src/passengers/consist.js`): each car runs the passenger lab's boarding controller
-  (`src/passengers/boarding-state.js`) on the T3's cabin (`assets/passengers/t3-cabin.json` from `tools/cabin.py --game`: 24 seats
+  (`src/passengers/boarding-state.js`) on the T3's saloon (`assets/passengers/t3-saloon.json` from `tools/saloon.py --game`: 24 seats
   and 81 standing places, 105 shown a car, the maintainer's choice; the floor behind the cab's partition by the front door
   is open floor, by the maintainer too: the lab took the cab's control panel by its box for a fixture there, and the front door
   keeps both its streams both ways), and the game's counts are theirs. A passenger is
@@ -1932,15 +1932,15 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   60 aboard): 24 queued at both cars' shut doors and the first car's 10 alighters through the front door alone in 40.4 s, the
   hand-over between the cars 0.03 m; on line 17 (`tools/test_people.py`) six at the shut doors walk to it, at most 0.11 m
   between drawn steps.
-- **The passengers drawn** (#249 step 3, `src/passengerView.js`, `src/people.js`; the detailed model only, whose cabin the core's
+- **The passengers drawn** (#249 step 3, `src/passengerView.js`, `src/people.js`; the detailed model only, whose saloon the core's
   is): a passenger on a car (its floor or entry steps, car-local z under the platform's edge, 1.33 m) is a child of the car's
-  model node, in the cabin's frame (+X forward, the figure scaled to the cabin's fit, 0.88 × 1 × 0.84), so they sway with the body
+  model node, in the saloon's frame (+X forward, the figure scaled to the saloon's fit, 0.88 × 1 × 0.84), so they sway with the body
   and are hidden with it in the cab view and drawn with it in the mirror; on the platform they are in the world on the car's frame
   without its lean. The lab's clips at the core's phase (Sit, TramStepUp, TramStepDown, sitting down blended from Idle) and on the
   steps its two-bone legs (thigh 0.43 m, shin 0.41 m). The distant ones on a car in its own batches, standing and seated
   (`person-seated-far.glb`). A boarder walks to the queue at 1.3 m/s from the nearest place of the stop crowd, which then stays
-  empty (the core has them queued at once: drawn only); an alighter walks on 3 s after the core lets them go. The cabin's
-  platform is the game's, 0.18 m over the rail (`tools/cabin.py --game`). A run counts the same with and without the figures
+  empty (the core has them queued at once: drawn only); an alighter walks on 3 s after the core lets them go. The saloon's
+  platform is the game's, 0.18 m over the rail (`tools/saloon.py --game`). A run counts the same with and without the figures
   (`tools/test_people.py`).
 - **Where the traction's energy goes** (#351, `--checks stops`: lineKWh, wasteKWh, brakeKWh; `tools/test_drives.py` in Wh): the
   starting resistors take 36 % of what the wire gives on a level test drive and 78 % holding 15 km/h in a slow street, almost all

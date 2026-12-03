@@ -26,7 +26,7 @@
   "moves": ["bogies", "wheels", "couplers", "collector", "lamps", "doors", "trackBrakes"],
   "levels": 2,
   "passengers": {
-    "cabin": "t3",
+    "saloon": "t3",
     "accepted": "the user, 2026-11-25, #249: 24 seats and 81 standing places, 105 a car (PR #858), the floor behind the cab open (PR #859), drawn (PR #860)"
   },
   "slots": { "body": ["Red_Hull"], "band": ["Beige", "Beige_wbackface"] },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A tram set's passengers (#249 step 2): the passenger lab's boarding controller (boarding-state.js) for each car, on the game's T3
-// cabin (assets/passengers/t3-cabin.json, tools/cabin.py --game: 24 seats and 81 standing places, the maintainer's 105 shown a car), behind the
+// saloon (assets/passengers/t3-saloon.json, tools/saloon.py --game: 24 seats and 81 standing places, the maintainer's 105 shown a car), behind the
 // game's counts (src/game.js). Everything here is in the cars' own frames, never the world's; nothing is drawn (step 3 draws it).
 //
 // The maintainer's rules (#249):
@@ -24,7 +24,7 @@
 // the game's crossings are (update's list) and what the autopilot waits for.
 import { createBoardingController } from './boarding-state.js';
 import { GAME_PACE } from './exit-flow.js';
-import { createCabinNavigator } from './cabin-navigation.js';
+import { createSaloonNavigator } from './saloon-navigation.js';
 
 export const STAND_SHARE = 0.2; // (the maintainer's rule, #249; revisited with journeys, #40)
 export const RESEAT_SPEED = 0.8; // m/s: a slow walk to a seat inside
@@ -39,7 +39,7 @@ export const READY_DIST = 100;
 export const READY_SPEED = 0.8;
 export const READY_GAP = 0.8;
 const RESEAT_EVERY = 1; // s between the looks for free seats
-const RESEAT_TRIES = 3; // ways looked for a look and a car (cabin-navigation.js: about a millisecond each)
+const RESEAT_TRIES = 3; // ways looked for a look and a car (saloon-navigation.js: about a millisecond each)
 // (2026-11-29) where those boarding wait (src/passengers/boarding-state.js aside, in the cars' frame: z m right of the car's middle,
 // x along it): rows 0.57, 1.17 and 1.77 m out from the platform's edge (1.33 m), no deeper than the stop allows (waitDepth); the
 // nearest 0.95 m from the door's middle (its leaves 0.73 m, those getting off 0.34 m either side of it, 0.28 m each of their
@@ -50,7 +50,7 @@ const RESEAT_TRIES = 3; // ways looked for a look and a car (cabin-navigation.js
 // sign walked up to 30 m back to it)
 const ASIDE = { rows: [1.9, 2.5, 3.1], first: 0.95, step: 0.6, cap: 1.95, front: 2.0, approach: 1.3 };
 
-// layout: the cabin; cars; crush: a car's declared capacity (src/tram.js T3.crushCapacity); rand: the game's seeded stream for the
+// layout: the saloon; cars; crush: a car's declared capacity (src/tram.js T3.crushCapacity); rand: the game's seeded stream for the
 // passengers (src/random.js)
 export function createConsist(layout, { cars, crush, rand }) {
   const shown = layout.seats.length + layout.standing.places.length, extra = Math.max(0, crush - shown);
@@ -65,7 +65,7 @@ export function createConsist(layout, { cars, crush, rand }) {
   let readied = null; // (#249 step 4: who alights at the stop ahead, chosen when it came near: { n, cars: [{ ids, counted }] })
   const room = (car) => crush - aboard(car) - incoming(car) + outgoing(car);
   // (the ways round the others to a freed seat, one grid for the cars: its ids are the cars' own)
-  const navigator = layout.navigation ? createCabinNavigator(layout) : null;
+  const navigator = layout.navigation ? createSaloonNavigator(layout) : null;
   for (let k = 0; k < cars; k++) {
     const car = { k, counted: 0, flight: 0 };
     car.c = createBoardingController(layout, {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/body-footprint.mjs (sha256 7a5da0964d26030d), run in a page
-// (tools/cabin.py) instead of Node: the person model's bytes and hash given (input.person, input.personSha). Otherwise as it was (#249 step 1).
+// (tools/saloon.py) instead of Node: the person model's bytes and hash given (input.person, input.personSha). Otherwise as it was (#249 step 1).
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // (what the Node tool read from files: the person model, src: assets/people/person-near.glb, the same bytes as the lab's)
 export const input={person:null,personSha:null};
