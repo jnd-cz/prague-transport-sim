@@ -60,6 +60,18 @@ class Slice(unittest.TestCase):
         self.assertEqual([t["edge"] for t in C.slice_of(c, E, N, ring=0)["tracks"]], [0])
         self.assertEqual((sl["tile"], sl["graph"]), (geo.tile_name(E, N), "test"))
 
+    def test_a_slices_ground_is_the_citys_tiles_in_its_box(self):
+        import city_tiles
+        c = city()
+        every = {tuple(t) for t in city_tiles.tiles(c.lines)}
+        for margin in (0, 200):   # (the same tiles whichever tracks the box holds: the tile's own box has edge 0 alone)
+            g = {tuple(t) for t in C.slice_of(c, E, N, margin=margin)["ground"]}
+            self.assertIn((E, N), g)
+            self.assertLessEqual(g, every)
+        far = C.slice_of(c, E + 3, N + 3, margin=0)   # (1.4 km from every track: a tile's side past the city's)
+        self.assertEqual((far["tracks"], far["ground"]), ([], []))
+        self.assertEqual(C.as_line(C.slice_of(c, E, N, margin=0))["ground"], C.slice_of(c, E, N, margin=0)["ground"])
+
     def test_an_edge_as_a_drawn_track(self):
         t = C.track(city(), 0)
         self.assertEqual(t["p"], [[X0 + 100, Y0 + 100], [X0 + 110, Y0 + 100], [X0 + 120, Y0 + 100]])

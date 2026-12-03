@@ -103,6 +103,19 @@ class City:
         _ = self.lines
         return sorted(int(k) for k in self._kept["tree"].query(shapely.box(*box), predicate="intersects"))
 
+    def ground(self, box):
+        """The city's tiles that reach into the box: [[e, n]] of those within city_tiles.REACH of a track, whole (the
+        city's ground, tools/street_profile.py city_area). A slice's ground is these and not what lies near the
+        tracks of its own box: a tile 1.1 km from the nearest track has none in its box and took the whole of it,
+        while its neighbour with that track in its margin took the 1.2 km arc round it, and the two ended at
+        different places along their shared side (10 of 904 sides of the lines' tiles, 162 points, #715)."""
+        _ = self.lines
+        (e0, e1), (n0, n1) = geo.tile_index([box[0], box[2]], [box[1], box[3]])
+        cells = [(e, n) for e in range(int(e0), int(e1) + 1) for n in range(int(n0), int(n1) + 1)]
+        sq = np.asarray([shapely.box(*geo.tile_box(e, n)) for e, n in cells], dtype=object)
+        hit = np.unique(self._kept["tree"].query(sq, predicate="dwithin", distance=city_tiles.REACH)[0])
+        return [list(cells[int(k)]) for k in hit]
+
 
 def runs(v):
     """A file's runs of one edge as [[from, to]] (each may carry more: a style, a source)."""
@@ -288,7 +301,7 @@ def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin
     `osm` the city's OSM layers in the box (OSM: roads, buildings, green). The box: the tile and `ring` tiles round it,
     or `margin` metres round it (box_of), or `box` as given (several tiles': tools/city_ground.py's blocks)."""
     box = box or box_of(e, n, ring, margin)
-    return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
+    return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"], "ground": city.ground(box),
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
             "platforms": platforms(city, box, surface), **(osm_in(city, box) if osm else {})}
@@ -342,7 +355,7 @@ def as_line(sl):
     """The slice in a line's shape with no route, as the ground's tools take one (tools/bed_surface.py Beds: every
     track by its own heights, lift, styles, bed and cross level)."""
     step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
-    return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "heights": {"step": step},
+    return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "ground": sl.get("ground"), "heights": {"step": step},
             "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])],
             "platforms": sl.get("platforms") or [], **{k: sl[k] for k in OSM if k in sl}}
 

@@ -104,8 +104,13 @@ def line_box(L):
 
 
 def line_area(L, reach=CORRIDOR):
-    """The line's ground: its box within `reach` of its route and its tracks (a polygon, simplified to CORRIDOR_SIMPLIFY)."""
-    lines = [shapely.LineString([p[:2] for p in L["path"]])] if len(L.get("path") or []) > 1 else []
+    """The line's ground: its box within `reach` of its route and its tracks (a polygon, simplified to CORRIDOR_SIMPLIFY).
+    A slice of the city's: the city's tiles in its box (`ground`, tools/city_tile.py City.ground), each whole."""
+    if L.get("ground") is not None:
+        from geo import tile_box
+        tiles = shapely.union_all([shapely.box(*tile_box(e, n)) for e, n in L["ground"]]) if L["ground"] else Polygon()
+        return polygonal(tiles.intersection(line_box(L)))
+    lines =[shapely.LineString([p[:2] for p in L["path"]])] if len(L.get("path") or []) > 1 else []
     lines += [shapely.LineString([p[:2] for p in t["p"]]) for t in L.get("tracks") or [] if len(t.get("p") or []) > 1]
     box = line_box(L) if L.get("terrain") or L.get("box") else None  # (a line without its 10 m grid: a test's fixture)
     if not lines:
@@ -352,6 +357,15 @@ def on_the_grid(qs):
 THIN_MARGIN = 4.0  # widths: round each tile the terrain is opened in (thin_parts)
 
 
+def opened(g, width):
+    """g opened by `width`: eroded by half of it and dilated back with mitred corners. GEOS's mitred dilation can
+    return a ring that crosses itself, and a difference against it throws: one tile's chunk of the lines' 561
+    (e-1497_n-2083, at (-5448.11, 1782.66)) failed that tile's build and its eight neighbours' from a ring of tiles
+    (#715). Made valid it covers the same area."""
+    o = g.buffer(-width / 2).buffer(width / 2, join_style="mitre")
+    return o if o.is_valid else polygonal(shapely.make_valid(o))
+
+
 def thin_parts(terrain, width=STRIP):
     """The terrain narrower than `width`: what an opening by width takes off it. Opened per tile (geo's) with
     THIN_MARGIN widths round it and the part within the tile kept, so a tile's strips read its terrain and that margin
@@ -375,7 +389,7 @@ def thin_parts(terrain, width=STRIP):
             # noise 300 m off made it, opened on the grid to a needle 6 m long and 0.5 mm wide along a plot's edge in
             # one box and to none in the other, stairs-beside-a-building (-2726.4, -1336.0), #812)
             chunk = shapely.normalize(shapely.set_precision(chunk, 0.0))
-            thin = chunk.difference(chunk.buffer(-width / 2).buffer(width / 2, join_style="mitre"))
+            thin = chunk.difference(opened(chunk, width))
             out.append(polygonal(on_grid(thin.intersection(sq))))
     # (its vertices on the grid but no grid of its own: GEOS keeps a geometry's grid, and an overlay whose first input
     # has one snap-rounds to it. The plots that took strips had it, and the union of the classes over the water bent
