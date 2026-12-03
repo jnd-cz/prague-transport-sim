@@ -501,6 +501,11 @@ LAND_AT = (2.5, 3.0, 3.5)  # m out of a deck's edge: where IPR's raster is read 
 LAND = 1.0  # m: a deck's edge with the raster out of it this near its own height lands there (a bridge's end)
 END_IN = 5.0  # m in from a deck's landing edge: where an abutment's foot lies under it (Slánská's 2.3 m)
 COVER_SHARE = 0.6  # a deck landing along more of its outline is a cover at grade (a street over a passage), no bridge
+# m out of a footing's outline: where IPR's raster (with the fills) is read for the ground at its foot. Of the 1,106 m
+# of footing runs under the five lines' bridge ends, a point within LAND of the raster there keeps 777 m (out 0.5-1.5 m:
+# 767, 1.5-2.5 m: 775, 2.5-3.5 m: 764): Slánská's foot 27 of 29 m, Krejcárek's abutment (line 37 (3981, 389)), its
+# outline under the approach road at 226.7-229.3 m and over the lower road's 222.6 m by 1.1-4.6 m, 6 of 71 m
+FOOT_AT = (1.0, 1.5, 2.0)
 
 
 def landing(ring, lidar):
@@ -548,6 +553,11 @@ def deck_lines(ln, root=ROOT, box=None, lidar=None):
       and gives none: a bridge lands at its ends.
     - stretches() takes their runs off the survey's own wall lines (within PAIR, off_survey): there the wall is
       surveyed once already.
+    - A foot has the ground beside it at its own height: IPR's raster FOOT_AT out of the footing within LAND of the
+      outline's. A footing's outline buried under the ground is none: at Krejcárek's south abutment (line 37 (3981,
+      389)) the outline runs 1-3 m under the approach road's 229.5-230 m and the green over the lower road, and taken
+      as wall lines it stood as a block 3-4 m high across the road where it meets the bridge, the place's walls from
+      72.8 to 140.4 m.
     A pier in a level road makes no stretch (no step across it)."""
     import shapely
     import place_files
@@ -577,12 +587,19 @@ def deck_lines(ln, root=ROOT, box=None, lidar=None):
                 p = np.array([[v if v is not None else np.nan for v in q[:3]] for q in f["r"] + f["r"][:1]], float)
                 if not Z.intersects(shapely.LineString(p[:, :2])):
                     continue
+                if float((p[:-1, 0] * p[1:, 1] - p[1:, 0] * p[:-1, 1]).sum()) < 0:
+                    p = p[::-1]  # (anticlockwise: the footing to the left, out of it to the right)
                 S = sample(p)
                 if len(S) < 2:
                     continue
                 top = np.array([np.median(V[n, 2]) if n else np.nan for n in tree.query_ball_point(S[:, :2], DECK_NEAR)])
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    out_z = np.nanmedian(np.stack([np.asarray(lidar(S[:, 0] - S[:, 3] * o, S[:, 1] - S[:, 4] * o), float)
+                                                   for o in FOOT_AT]), 0)
                 with np.errstate(invalid="ignore"):
-                    on = shapely.contains_xy(Z, S[:, 0], S[:, 1]) & (S[:, 2] <= top - STEP)
+                    on = (shapely.contains_xy(Z, S[:, 0], S[:, 1]) & (S[:, 2] <= top - STEP)
+                          & (np.abs(out_z - S[:, 2]) <= LAND))
                 dd = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(S[:, 0]), np.diff(S[:, 1])))])
                 out += [S[a:b + 1, :3].copy() for a, b in runs(on, dd)]
         deck_lines.kept = (key, out)

@@ -467,16 +467,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   deeper. `tools/ipr_pits.py` cuts such ramps on the streets to the level their rim gives, where the survey agrees,
   into the same fills (data of 2026-12-02: 421 class parts under decks, 83 cut, 2,077 cells; kept as the deck's top
   229, a cover or a bridge IPR kept, the share of the street under the deck 1 m or more under it 0.0-0.6 there and
-  0.86-1.0 at the ramps; the survey's level apart 77; no rim 32). `tools/bench/deck_ramps.py` counts what is left:
-  on the published ground of 2026-12-02 48 places the rule cuts stood 1 m or more over the survey, up to 9 m.
+  0.86-1.0 at the ramps; the survey's level apart 77; no rim 32). DMR 5G is no check there: at the 83 cut ramps'
+  highest cells it stands 1 m or more over the survey at 39 and within 0.5 m at 23, a ramp in the older lidar too. A
+  ramp stays where the raster has the street round it high as well: under the railway bridge at Nádraží Libeň, line 37
+  (5959, 688), its rim at 204.0 m and the survey's street at 202.9-203.5 m. `tools/bench/deck_ramps.py` counts what
+  is left: on the published ground of 2026-12-02 48 places the rule cuts stood 1 m or more over the survey, up to 9 m.
 - **The survey has a bridge's abutment as a footing** (layer 010000018303 `Patka, deska, monolit, pilíř`, no area of
   the world: a gantry's base in a road too, #548): at Slánská its outline runs along the sidewalk's back edge at the
   street's 339.4-340.8 m and along the deck's end at 346.7-346.9 m, 2.3 m apart, railings on its top at 348.1 m; no
   `Zeď` stands there. `tools/dtm.py` keeps the footings within 6.5 m of a deck as `footings` (line 9: 90, 17: 72,
   22: 64, 23: 38, 37: 114), and `wall_lines.deck_lines` makes the side of one under a bridge's end (within 5 m of the
-  edge where the deck lands on ground at its own level) that stands 0.7 m or more under the deck a wall line: the
-  ground stands at the street up to it. Not every structure outline: under the Magistrála by Hlavní nádraží they
-  made 365 m of stretches and pulled a car park on a wall's top (#788) down to IPR's raster under the deck.
+  edge where the deck lands on ground at its own level) that stands 0.7 m or more under the deck, with the ground
+  beside it at its height, a wall line: the ground stands at the street up to it. Not every structure outline: under
+  the Magistrála by Hlavní nádraží they made 365 m of stretches and pulled a car park on a wall's top (#788) down to
+  IPR's raster under the deck. Nor every footing's side: much of a footing's outline is buried. Of the 1,106 m of
+  runs under the five lines' bridge ends, 777 m have IPR's raster 1-2 m out of them within 1 m of their height;
+  Krejcárek's south abutment (line 37 (3981, 389)) has its outline 1-3 m under the approach road and the green over
+  the lower road, and taken whole it stood as a block 3-4 m high across the road at the bridge (6 of its 71 m stay).
 - **ČÚZK DMR 5G**: bare-earth lidar (embankments over underpasses are in it), 2 m TIN raster; the coarse
   10 m grid of a line, and the city mesh's fallback inside the city where IPR has no data.
 - **Prague DTM / ZPS survey** (street areas, kerbs, points): every district a line's 80 m corridor touches
