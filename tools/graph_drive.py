@@ -15,7 +15,18 @@ leaves by. Driving it as trams drive:
   route turns ("single": a bidirectional tram; "triangle": backing into the stop, tools/graph_routes.py `turn`), on a
   depot's tracks (OSM's `service=yard`, graph_routes.depot_edges), on the street track in front of a depot (an edge
   that passes onto a depot's track: Vozovna Strašnice reverses there to reach every track inside), and on a siding or
-  a spur (OSM's `service=siding`, `spur`: a stub for manipulation, which a tram reverses through to get back).
+  a spur (OSM's `service=siding`, `spur`: a stub for manipulation, which a tram reverses through to get back);
+- **backing over a depot's one-way track, or the one-way track in front of a depot**, against the way trams run on
+  it, onto the depot's track and nowhere else (`moves`, `back`): Vozovna Vokovice's fan of 22 edges opens onto the
+  depot's way out, which OSM tags one-way, and its halls are dead ends beyond: a tram that has left by it backs into
+  the fan (the maintainer's rule above, as at Motol and Strašnice; 2026-12-04, 709 m).
+
+**What is left outside** is told apart by what the graph shows at it (`left_kind`): `isolated` (no pass at either
+end: a piece of the source joined to nothing), `crossover` (a link between two tracks whose both ends pass only
+onto track that runs away from it, or only onto track that runs towards it: driven by reversing on the street, as
+a bidirectional tram turns), `behind a one-way track` (a siding, a spur or a dead end whose way in or out is a
+backing move over a one-way street track: Sídliště Řepy's spur), else `other`. A piece of several edges that pass
+only onto each other is `isolated` too (12 m of depot track across another at Vozovna Vokovice).
 
 **Not the trams' track in use** (`not_tram`): an edge of DI's that OSM has as no tram track in use along most of it:
 the Petřín funicular (`railway=funicular`: not the tram graph's, to be left out in its build), disused or abandoned
@@ -144,11 +155,34 @@ def reversals(G, routes, yard):
 REVERSE_M = 50.0   # m a reversal counts as in a way's length (a stop, the driver to the rear controls, slowly back)
 
 
-def way(G, starts, goal, stub_states, anywhere, bound=20000.0):
-    """The shortest way as trams drive (forward over the passes, reversing where trams may), from any of `starts`
-    [(edge, end it leaves by)] to a state for which goal((edge, end)) holds: (metres, reversals, [(edge, end), ...]) or
-    None within `bound` m. A start's own edge is not counted; each edge entered counts its length, each reversal
-    REVERSE_M."""
+def moves(G, s, stub_states, anywhere, back=None):
+    """Where a tram goes on from state s (an edge and the end it leaves by): [(the next state, whether it reversed)].
+    Forward over the passes onto edges it may run; a reversal on its own edge where trams reverse (`stub_states`,
+    `anywhere`). back: (the depots' edges and those in front of them, the depots' edges): on one of the first a tram
+    may also reverse against the way trams run on it, and backing so it passes onto depot track alone; it comes
+    onto one against its way by a reversal on it or from depot track."""
+    e, end = s
+    front, yard = back or ((), ())
+    out = []
+    if not G.runs(e, end):   # (backing over a one-way edge in front of a depot)
+        out += [((x, 1 - k), False) for x, k in G.next.get(s, ()) if x in yard and G.runs(x, 1 - k)]
+        out.append(((e, 1 - end), True))
+        return out
+    out += [((x, 1 - k), False) for x, k in G.next.get(s, ()) if G.runs(x, 1 - k)]
+    if e in yard:   # (backing out of depot track onto such an edge against its way: to reverse there and go on)
+        out += [((x, 1 - k), False) for x, k in G.next.get(s, ()) if not G.runs(x, 1 - k) and x in front]
+    if (s in stub_states or e in anywhere) and G.runs(e, 1 - end):
+        out.append(((e, 1 - end), True))
+    elif e in front:
+        out.append(((e, 1 - end), True))
+    return out
+
+
+def way(G, starts, goal, stub_states, anywhere, bound=20000.0, back=None):
+    """The shortest way as trams drive (moves(): forward over the passes, reversing where trams may), from any of
+    `starts` [(edge, end it leaves by)] to a state for which goal((edge, end)) holds: (metres, reversals, [(edge, end),
+    ...]) or None within `bound` m. A start's own edge is not counted; each edge entered counts its length, each
+    reversal REVERSE_M."""
     import heapq
     heap = [(0.0, 0, s, None) for s in starts if G.runs(*s)]
     heapq.heapify(heap)
@@ -164,12 +198,9 @@ def way(G, starts, goal, stub_states, anywhere, bound=20000.0):
             while prev[path[-1]] is not None:
                 path.append(prev[path[-1]])
             return dist, rev, path[::-1]
-        e, end = s
-        for x, k in G.next.get(s, ()):
-            if G.runs(x, 1 - k) and (x, 1 - k) not in done:
-                heapq.heappush(heap, (dist + G.len[x], rev, (x, 1 - k), s))
-        if (s in stub_states or e in anywhere) and G.runs(e, 1 - end) and (e, 1 - end) not in done:
-            heapq.heappush(heap, (dist + REVERSE_M + G.len[e], rev + 1, (e, 1 - end), s))
+        for t, turned in moves(G, s, stub_states, anywhere, back):
+            if t not in done:
+                heapq.heappush(heap, (dist + G.len[t[0]] + (REVERSE_M if turned else 0.0), rev + int(turned), t, s))
     return None
 
 
@@ -196,7 +227,7 @@ def depots(G, yard):
     return groups
 
 
-def depot_runs(G, routes, groups, stub_states, anywhere):
+def depot_runs(G, routes, groups, stub_states, anywhere, back=None):
     """Point 3: per timetable route whose start is a pull-out or whose end is a pull-in (graph_routes `turn` "depot"), the
     way from the nearest depot's halls onto its first edge, or from its last edge into a hall: [(route, which, depot
     number, metres, reversals or None)]."""
@@ -210,26 +241,22 @@ def depot_runs(G, routes, groups, stub_states, anywhere):
             e, d = legs[0][0], legs[0][1]
             target = (e, 1 if d > 0 else 0)
             starts = [(h, end) for h in hall_of for end in (0, 1) if len(G.ends[G.node(h, end)]) > 1]   # (leaving the hall)
-            w = way(G, starts, lambda s, t=target: s == t, stub_states, anywhere)
+            w = way(G, starts, lambda s, t=target: s == t, stub_states, anywhere, back=back)
             out.append((r["route"], r["shape"], "pull-out", hall_of.get(w[2][0][0]) if w else None, w[0] if w else None, w[1] if w else None))
         if turns[1:2] == ["depot"]:
             e, d = legs[-1][0], legs[-1][1]
             start = [(e, 1 if d > 0 else 0)]
-            w = way(G, start, lambda s: s[0] in hall_of and len(G.ends[G.node(*s)]) == 1, stub_states, anywhere)
+            w = way(G, start, lambda s: s[0] in hall_of and len(G.ends[G.node(*s)]) == 1, stub_states, anywhere, back=back)
             out.append((r["route"], r["shape"], "pull-in", hall_of.get(w[2][-1][0]) if w else None, w[0] if w else None, w[1] if w else None))
     return out
 
 
-def drive(G, stub_states, anywhere):
-    """The strongly connected parts of the states as trams drive: {state: part}, and the largest part's number."""
-    states = [(e, end) for e in range(G.n) for end in (0, 1) if G.runs(e, end)]
-    succ = {}
-    for s in states:
-        e, end = s
-        out = [(x, 1 - k) for x, k in G.next.get(s, ()) if G.runs(x, 1 - k)]
-        if (s in stub_states or e in anywhere) and G.runs(e, 1 - end):
-            out.append((e, 1 - end))
-        succ[s] = out
+def drive(G, stub_states, anywhere, back=None):
+    """The strongly connected parts of the states as trams drive (moves()): {state: part}, and the largest part's
+    number. With `back` the states include backing over a depot's one-way edges and those in front of it."""
+    front, yard = back or ((), ())
+    states = [(e, end) for e in range(G.n) for end in (0, 1) if G.runs(e, end) or e in front]
+    succ = {s: [t for t, _ in moves(G, s, stub_states, anywhere, back)] for s in states}
     index, low, onst, st, part = {}, {}, set(), [], {}
     idx = parts = 0
     for v0 in states:
@@ -266,6 +293,41 @@ def drive(G, stub_states, anywhere):
                     parts += 1
     big = Counter(part.values()).most_common(1)[0][0] if part else None
     return part, big
+
+
+def joined(G, e, among):
+    """The edges of `among` joined to e by passes through edges of `among`, e with them."""
+    seen, todo = set(), [e]
+    while todo:
+        x = todo.pop()
+        if x in seen:
+            continue
+        seen.add(x)
+        todo += [y for end in (0, 1) for y, _ in G.next.get((x, end), ()) if y in among and y not in seen]
+    return seen
+
+
+def left_kind(G, e, main_edges, stubby, left=()):
+    """What the graph shows at an edge outside the drivable network (the module's text): `isolated`, `crossover`,
+    `behind a one-way track` or `other`. stubby: the sidings, spurs and depot track (where a tram may reverse); left:
+    the edges outside (a piece of several edges joined to nothing but itself is isolated)."""
+    ends = [G.next.get((e, end), []) for end in (0, 1)]
+    piece = joined(G, e, set(left) | {e})
+    if not any(y in main_edges for x in piece for end in (0, 1) for y, _ in G.next.get((x, end), ())):
+        return "isolated"
+
+    def flows(x, k):
+        """+1 where trams on edge x run away from its end k, -1 towards it, 0 both ways."""
+        return 0 if not G.dirs[x] else (1 if G.runs(x, 1 - k) else -1)
+    met = [[flows(x, k) for x, k in nx if x in main_edges] for nx in ends]
+    if all(met) and all(len(nx) == len(m) for nx, m in zip(ends, met)):
+        a, b = set(met[0]), set(met[1])
+        if a == b and len(a) == 1 and 0 not in a:
+            return "crossover"
+    dead = [len(G.ends[G.node(e, end)]) == 1 for end in (0, 1)]
+    if e in stubby or any(dead):
+        return "behind a one-way track"
+    return "other"
 
 
 def switches(G, osm_switches=()):
@@ -388,7 +450,7 @@ def sidings(kinds):
     return {e for e, k in enumerate(kinds) if any(r == "tram" and s in ("siding", "spur") for r, s in k)}
 
 
-def print_way(G, g, groups, stub_states, anywhere, frm, to):
+def print_way(G, g, groups, stub_states, anywhere, frm, to, back=None):
     """--way: the way as trams drive from the tracks at one stop to another's (a depot's halls near it)."""
     import numpy as np
     import shapely
@@ -413,7 +475,7 @@ def print_way(G, g, groups, stub_states, anywhere, frm, to):
     else:
         tgt = near(to, 40.0)
         goal, what = (lambda s: s[0] in tgt), f"onto the tracks at {to}"
-    w = way(G, starts, goal, stub_states, anywhere)
+    w = way(G, starts, goal, stub_states, anywhere, back=back)
     if w is None:
         print(f"no way from {frm} {what}, as trams drive")
         return 1
@@ -446,7 +508,8 @@ def main():
     stubs, anywhere = reversals(G, rt["routes"], yard)
     kinds = osm_kinds(G, osm_railways())
     gone, side = not_tram(kinds), sidings(kinds)
-    part, big = drive(G, stubs, anywhere | side)
+    back = (set(anywhere), set(yard))
+    part, big = drive(G, stubs, anywhere | side, back)
     main_edges = {e for (e, _), p in part.items() if p == big}
     out_edges = sorted(set(range(G.n)) - main_edges - gone)
     km = sum(G.len) / 1000
@@ -460,21 +523,26 @@ def main():
           f"{sum(G.len[e] for e in out_edges):.0f} m")
     F = Frame()
     found = []
+    stubby = side | set(yard)
+    kind_of = {e: left_kind(G, e, main_edges, stubby, out_edges) for e in out_edges}
     for e in out_edges:
         mid = G.pts[e][len(G.pts[e]) // 2]
         why = [f"edge {e} end {end}: no pass" for end in (0, 1) if len(G.ends[G.node(e, end)]) >= 2 and not G.next.get((e, end))]
         found.append((mid[0], mid[1], e, why))
+    print("   by what the graph shows: " + ", ".join(f"{k} {n} edges ({sum(G.len[e] for e in out_edges if kind_of[e] == k):.0f} m)"
+                                                    for k, n in Counter(kind_of.values()).most_common()))
     for gr in places(found):
         x = sum(f[0] for f in gr) / len(gr)
         y = sum(f[1] for f in gr) / len(gr)
         la, lo = F.ll(x, y)
         why = [w for f in gr for w in f[3]]
-        print(f"   {len(gr):3d} edges, {sum(G.len[f[2]] for f in gr):5.0f} m at {float(la):.5f}, {float(lo):.5f}; one way: "
+        print(f"   {len(gr):3d} edges, {sum(G.len[f[2]] for f in gr):5.0f} m at {float(la):.5f}, {float(lo):.5f}: "
+              f"{', '.join(f'{k} {n}' for k, n in Counter(kind_of[f[2]] for f in gr).most_common())}; one way: "
               f"{dict(Counter(G.dirs[f[2]] for f in gr))}" + (f"; {'; '.join(why)}" if why else ""))
     groups = depots(G, yard)
     if a.way:
-        return print_way(G, g, groups, stubs, anywhere | side, *a.way)
-    runs = depot_runs(G, rt["routes"], groups, stubs, anywhere | side)
+        return print_way(G, g, groups, stubs, anywhere | side, *a.way, back=back)
+    runs = depot_runs(G, rt["routes"], groups, stubs, anywhere | side, back)
     ok = [r for r in runs if r[4] is not None]
     print(f"point 3, depot runs: {len(groups)} depots ({sum(len(h) for _, h in groups)} hall tracks); of {len(runs)} pull-outs and pull-ins "
           f"of the timetable's routes, {len(ok)} have a way to or from a hall, {sum(1 for r in ok if r[5])} of them reversing "
@@ -493,7 +561,7 @@ def main():
         h = Counter(int(t // 5) * 5 for t in turns)
         print("passes by turn:", ", ".join(f"{k}-{k + 5}: {h[k]}" for k in sorted(h)))
     if a.json:
-        rec = {"graph": g["build"], "outside": [{"edge": e, "why": w} for _, _, e, w in found],
+        rec = {"graph": g["build"], "outside": [{"edge": e, "kind": kind_of[e], "why": w} for _, _, e, w in found],
                "switches": [{"kind": k, "node": nd, "xy": [round(xy[0], 2), round(xy[1], 2)], "what": what} for k, nd, xy, what in sw]}
         with open(a.json, "w", encoding="utf-8", newline="\n") as f:
             json.dump(rec, f, ensure_ascii=False, indent=1)
