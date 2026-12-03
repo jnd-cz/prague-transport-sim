@@ -848,7 +848,9 @@ lines, the issues' titles and states, the PRs' questions) is built at each deplo
 `tools/review_sets.py`; locally, `python -I tools/review_sets.py` writes it. A set names its issue and
 lines in the file (`issue`, `line`, or per finding `line` / `lines_near`); `KNOWN` there covers the
 tools that do not write them yet. The kerb review lists are listed there too, under #142, though they lie in each
-line's survey data, not in a file.
+line's survey data, not in a file. A set by rule and sample (Review findings files, below) shows how many more of its
+findings its rules decide. The project overview gives each issue labelled `needs-user` the number of cards that wait
+for it (#729).
 
 ### The project overview
 
@@ -1169,7 +1171,14 @@ go into a "Findings" section of the PR.
 - The file names its `issue` and `line` (or `lines`): the review directory (`reviews.html`, #288) lists it under
   them, and lists the sets of closed issues apart.
 - A set whose issue is closed while findings wait is deleted (maintainer, 2026-11-05), unless a build reads it
-  (`tools/review_sets.py` `READ_BY`: deleting one broke the build, #416).
+  (`tools/review_sets.py` `READ_BY`: deleting one broke the build, #416). A set with no card left is deleted by its tool,
+  not written empty (#729: eight such stubs on 2026-11-18; `test_review_sets.py` holds it).
+- **By rule and sample** (#729, `tools/review_rule.py`): where the findings fall into classes the build can decide by a
+  rule, the set names each class's rule and shows 10-20 cards a class (`SAMPLE`, a fixed sample by the keys' hashes);
+  the rest of the class follows the rule, and the set records each class's counts (`classes`: members, answered,
+  against, cards, `byRule`). An answer against a class's rule splits it by the tool's next key and samples each part
+  again; with no key left, every member of the part is asked. The card says its class's rule and counts, the review
+  directory how many findings the rules decide. Over the whole network a card a finding grows four to seven times.
 
 ### Page checks and tests
 

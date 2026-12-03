@@ -26,7 +26,10 @@ import serve  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 FILE = {"options": ["right", "wrong"],
-        "checks": {"demo": {"places": [{"x": 0.0, "y": 0.0, "kind": "here", "mag": 5, "info": "the city origin"},
+        # (#729: a set by rule and sample, tools/review_rule.py: the first card one of its class's sample)
+        "classes": [{"class": "origin", "rule": "the origin is where it is", "members": 30, "answered": 0, "against": 0,
+                     "cards": 1, "byRule": 29}],
+        "checks": {"demo": {"places": [{"x": 0.0, "y": 0.0, "kind": "here", "mag": 5, "info": "the city origin", "class": "origin"},
                                        {"x": 30.0, "y": 0.0, "kind": "here", "mag": 4, "info": "30 m east"},
                                        # (#258: other points drawn with it, and an answer placed on the map)
                                        {"x": 60.0, "y": 0.0, "kind": "here", "mag": 3, "info": "60 m east", "pick": True,
@@ -133,7 +136,8 @@ def main():
               const links = [...document.querySelectorAll('#rvCard a')].map((a) => a.href);
               const panel = document.querySelector('#review').getBoundingClientRect();
               const buttons = [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent);
-              return { by, fileFilter, firstFilter, kerbIds, look: Math.hypot(gx - f.x, gy - f.y), lat: L.lat, lon: L.lon, links, buttons,
+              const rule = [R.$('rvRule')?.textContent || '', R.$('rvCount').textContent];
+              return { rule, by, fileFilter, firstFilter, kerbIds, look: Math.hypot(gx - f.x, gy - f.y), lat: L.lat, lon: L.lon, links, buttons,
                        panel: { top: panel.top, height: panel.height, width: panel.width },
                        heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null };
             }""")
@@ -471,6 +475,9 @@ def main():
         fails.append(f"the panel is not a bottom sheet on a phone: {r['panel']}")
     if r["pinClick"] != "30 m east":
         fails.append(f"a click on a pin's head selected {r['pinClick']!r}")
+    if not ("origin: the origin is where it is." in r["rule"][0] and "the other 29 follow the rule" in r["rule"][0]
+            and "29 more decided by the rule" in r["rule"][1]):
+        fails.append(f"a card of a set by rule does not show its class's rule and count (#729): {r['rule']}")
     if [b.split(" · ", 1)[-1] for b in r["buttons"]] != FILE["options"]:
         fails.append(f"answer buttons {r['buttons']}, not the file's options")
     items = list((r["saved"] or {}).get("items", {}).values())

@@ -114,6 +114,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `registration.py` (-P -E): Layer registration check (#8): how far each built layer sits from the survey, as an offset per layer.
 - `repo_health.py` (-I): The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): sizes, work in
 - `review.php` (host): Review verdicts on the web host (#136): tools/deploy.py uploads this as /review.php, behind the site… · DEVELOPING.md › The closed alpha
+- `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the r… · DEVELOPING.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that waits… · DEVELOPING.md › The review directory
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/ (#… · DEVELOPING.md › The limits against real rides
