@@ -1030,14 +1030,24 @@ the pinned #291 and only proposes.
   under 4). `headless.py` sizes its pages by what that leaves. A shared job goes before the alone jobs waiting ahead
   of it, and the shared ones queued behind the first of them, when 1.5× its expected time ends before the jobs
   running now are expected to end: those could not start sooner (`HeavyJob.BACKFILL`, #829; on 2026-11-23 three
-  shared jobs of 3-6 min waited an hour behind two test runs that waited for a shared one). With any of those times
-  not known it keeps its turn; one that runs over delays a job alone but never runs beside it. A ticket from a
+  shared jobs of 3-6 min waited an hour behind two test runs that waited for a shared one). A running job past its
+  expected time is taken to end at its kind's longest run over its median times that time, once that has passed at
+  its watch's end (`baseline_store.late_end`, #1019; before, a late job stopped all backfill, and on 2026-12-03 a
+  12-min ground place waited 106 min behind two suites that ran over). With any of those ends not known it keeps its
+  turn; one that runs over delays a job alone but never runs beside it. A ticket from a
   checkout older than #728 is a job alone, and such a checkout's jobs wait for every job as before. A tool becomes shared when its peak is measured
   and written at its `HeavyJob(...)`.
 - By day (07:00-23:00) a job expected over 30 min, or whose time is not known, waits for the night (#851; on 2026-11-24
   three 6-min test suites waited 27-97 min behind a 95-min job of #800, and #800's chains of 56-182 min ran by day).
   Its time is its `--expect`, its tool's plan (`headless.py`, `ground_place.py`), or the median of its kind's last
-  runs (`heavy.py --history`); a chain named for the first time has none, so state it. While it waits it stands
+  runs (`heavy.py --history`); a chain named for the first time has none, so state it. A stated time that the history
+  contradicts gives way to it, in one line: when 3 or more of the kind's last 10 runs stated the same time and their
+  median differs from it by 1.5× or more (`baseline_store.stated_or_history`, #1019: `test_all.py` stated 24 min
+  for `--browser`, its runs took 40-43; a time a tool works out per run differs from run to run, so it stands; a bare
+  `bash`'s runs are any work, so its stated time stands too). The suite with the page tests (`test_all.py
+  --browser`, ~41 min) runs by day all the same, as the check every branch runs before it is ready
+  (`baseline_store.DAY_KINDS`; the user, 2026-12-03, #1019: an exception for it before raising the limit
+  wholesale). While it waits it stands
   ahead of no other job, and the board shows it "held for the night". On the user's word it runs by day:
   `heavy.py --day`, or `TRAM_HEAVY_DAY=1` for a tool that takes its own turn; say so in the PR. A job already
   running at 07:00 runs on. With the machine left free by day the user may start the night early: `heavy.py --night`
@@ -1078,7 +1088,14 @@ the pinned #291 and only proposes.
     queued before it.
   - A shared step that reads a job alone's output stays in that job's chain. A shared job may start before a job
     alone queued ahead of it (`HeavyJob.BACKFILL`), and would read the output before it is written.
-- Each job prints whom it waits for, and sizes its pages and builds by the memory free when its turn comes
+- Each job says once whom it waits for (three jobs named at most, then "and N more") and when it is estimated to
+  start, the board's estimate: `21:00 heavy jobs: dtm 9 waits for city terrain in transport-game-996, running 0 min,
+  expected 60 (shared: 15 GB, 8 cores); starts ~22:00`. It says so again only when the jobs ahead change or the
+  estimate moves 10 min or more (`HeavyJob.wait_line`, #1019: before, every 5 min, and on 2026-12-03 `dtm 9` printed
+  32 nearly equal lines of 300+ characters in 161 min). Every `heavy jobs:` and `heavy.py:` line starts with its
+  clock time, and `heavy.py`'s last line says the run as its record keeps it: `done in 1 h 30 min (expected 1 h 35
+  min), exit 0, peak 11 GB, CPU 2 h 20 min`. The board lists the queue a job a line, this checkout's marked `*`.
+  Each job sizes its pages and builds by the memory free when its turn comes
   (`tools/sysinfo.py`). `TRAM_HEAVY_NOWAIT=1` runs one beside the others (it slows both).
 - A job in its own turn watches itself (#815; on 2026-11-22 a trace expected to take 5 min ran 100 min and held
   17 GB against the 6 it declared, and the job behind it waited 26 min). Once a minute it reads its process tree
@@ -1095,7 +1112,9 @@ the pinned #291 and only proposes.
   The time rule was calibrated on the history of 2026-11-22 to 12-02 (`HeavyJob.TIME_ENDS`): of 831 runs with an
   expected time the median ran 0.87× it and 99 % under 2.1×; the slowest that ended well ran 2.9× (a rebuild, 141
   min against 50) and 3.4× (a suite, 48 against 14); the one run past 4× and 30 min over was one its owner had
-  killed. `heavy.py --history` shows each kind's spread. A job without an expected time has no time rule.
+  killed. `heavy.py --history` shows each kind's spread, the median of its last 10 runs (the time a run is expected
+  to take) and, for a kind whose tool states its time, that time against the runs that stated it. A job without an
+  expected time has no time rule.
   A warning says when the job will be stopped (the maintainer's condition for the time rule, #815; a rebuild too):
   it goes on its ticket, which the board and a waiting job's line show (`…, running 12 min, expected 5 (shared: 6 GB,
   4 cores): LATE ×2.4, stopped at 35 min; 8 of 6 GB, stopped over 12 GB`), once into the job's output with "It will be

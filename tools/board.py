@@ -408,11 +408,25 @@ def eta(j, now):
     exp = f"expected {j['expect'] / 60:.0f} min" + (" from history" if j["expectFrom"] == "history" else "") if j["expect"] else ""
     if j["state"] == "running":  # (describe() names its expected time)
         src = " (expected from history)" if j["expectFrom"] == "history" else ""
-        return (", past its expected time" if j["late"] else f", ends ~{clock(j['finish'])}" if j["finish"] else "") + src
+        if j["late"]:  # (#1019: its end as the queue takes it, at its kind's spread or its watch's end)
+            by = j["finish"] and j["finish"] > now + 60
+            return ", past its expected time" + (f", taken to end by ~{clock(j['finish'])}" if by else "") + src
+        return (f", ends ~{clock(j['finish'])}" if j["finish"] else "") + src
     if not j["start"]:
         return ", start not known" + (f" ({exp})" if exp else "")
     return (f", starts ~{clock(j['start'])}" + (f", ends ~{clock(j['finish'])}" if j["finish"] else "")
             + f" ({exp or 'its time not known'})")
+
+
+def heavy_lines(scheduled, now, root=ROOT):
+    """The queue as the board prints it (#1019: one job a line, before #1019 one line of ~900 characters): 'Heavy jobs:
+    none', or the heading and each of schedule()'s jobs with describe()'s and eta()'s text, this checkout's marked."""
+    if not scheduled:
+        return "Heavy jobs: none"
+    here = os.path.normcase(os.path.normpath(root))
+    return "Heavy jobs (* this checkout's):\n" + "\n".join(
+        ("* " if os.path.normcase(os.path.normpath(j.get("root") or "")) == here else "  ")
+        + baseline_store.describe(j, now) + eta(j, now) for j in scheduled)
 
 
 def name(r):
@@ -444,10 +458,8 @@ def feedback_line(counts=None):
 def show(rs, issues, jobs, now):
     head = git("log", "-1", "--format=%h %s", "origin/main") or "?"
     print(f"origin/main {head[:90]}")
-    print("Heavy jobs: " + ("; ".join(baseline_store.describe(j, now) + eta(j, now)
-                                      for j in baseline_store.schedule(jobs, now, free=baseline_store._free_gb(),
-                                                                       parents=baseline_store.ticket_parents(jobs)))
-                            if jobs else "none"))
+    print(heavy_lines(baseline_store.schedule(jobs, now, free=baseline_store._free_gb(),
+                                              parents=baseline_store.ticket_parents(jobs)) if jobs else [], now))
     if early := baseline_store.early_night(now):  # (#851: the night started early on the maintainer's word)
         print(f"Night started early on the user's word at {time.strftime('%H:%M', time.localtime(early['from']))}, "
               f"until {time.strftime('%H:%M', time.localtime(early['until']))} (heavy.py --night off ends it)")
