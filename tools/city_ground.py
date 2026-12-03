@@ -45,8 +45,9 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   same tiles, measured at Anděl). Each tile's triangles, encoded as a line's file holds a tile (ground_mesh
   encode_tiles), go to reports/city-ground/TILE.bin with TILE.json: its layout, a digest of its mesh (mesh_digest:
   the same for the same triangles whatever their order), what stands in it (ground_place.measures), its border, the
-  block it came from and the code's commit. --resume leaves out a block whose tiles are all there from the same
-  block size and margin. --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
+  block it came from, the code's commit and the data's snapshot. --resume leaves out a block the last runs built
+  whole from the same block size, margin, commit and snapshot (reports/city-ground/blocks.json; never with the
+  tools changed since the commit). --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
   (local: the batch's rebuild publishes). --against compares each built tile with its report from a run alone
   (reports/places/city-TILE/place.json): the border from 200 m, and what stands in it.
 
@@ -344,6 +345,15 @@ def code_id():
         return ""
 
 
+def data_id(root=ROOT):
+    """The data a build reads, as far as the checkout names it: the manifest's snapshot."""
+    try:
+        with open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8") as f:
+            return json.load(f).get("snapshot") or ""
+    except (OSError, ValueError):
+        return ""
+
+
 def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads=4, out=None, log=print):
     """One block (blocks_of) built as one box and its tiles written to `out` (GROUND_DIR): the block's report
     {block, tiles (those with ground), seconds, peak GB, steps}."""
@@ -381,7 +391,7 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
     cen = V[F].mean(1) / gpl.Q
     te, tn = tile_index(cen[:, 0], cen[:, 1])
     covered = sorted({int(sl["areas"][i][0]) for i in built.get("covered") or []})   # (the city file's indexes)
-    code, done = code_id(), []
+    code, data, done = code_id(), data_id(), []
     for e, n in tiles:
         m = np.flatnonzero((te == e) & (tn == n))
         name = tile_name(e, n)
@@ -399,14 +409,15 @@ def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads
         rec = {"tile": name, "e": e, "n": n, "bytes": len(blob), "layout": lay["tiles"][0]["layout"],
                "digest": mesh_digest(V[used], fl, cls[m]), "built": gpl.measures(V[used], fl, cls[m], box),
                "border": border_of(V[used], box), "covered": covered,
-               "run": {"block": block, "margin": margin, "key": list(key), "tiles": len(tiles), "code": code}}
+               "run": {"block": block, "margin": margin, "key": list(key), "tiles": len(tiles), "code": code, "data": data}}
         with open(os.path.join(out, f"{name}.bin"), "wb") as f:
             f.write(blob)
         with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(rec, f, separators=(",", ":"), ensure_ascii=False)
         done.append(name)
     steps.done("the tiles written")
-    rep = {"block": list(key), "asked": [tile_name(e, n) for e, n in tiles], "tiles": done, "box m": [round(within[2] - within[0]), round(within[3] - within[1])],
+    rep = {"block": list(key), "asked": [tile_name(e, n) for e, n in tiles], "tiles": done, "run": [block, margin, code, data],
+           "box m": [round(within[2] - within[0]), round(within[3] - within[1])],
            "triangles": int(len(F)), "seconds": steps.seconds(), "peak GB": steps.rows[-1]["peak GB"], "steps": steps.rows, "build": st.rows}
     log(f"city block {key[0]}_{key[1]} ({len(tiles)} tiles, {rep['box m'][0]} x {rep['box m'][1]} m): {rep['seconds']:.0f} s, "
         f"{rep['peak GB']:.1f} GB at the most; {len(done)} tiles with ground, {len(F):,} triangles")
@@ -449,9 +460,15 @@ def build_blocks(tiles, a, out=None):
     out = out or sys.stdout
     blocks = blocks_of([city_tile.cell(t) for t in tiles], a.block)
     todo = []
+    code, data = code_id(), data_id()
+    blocks_done = set()
+    try:   # (the blocks a run built, their tiles with no ground too)
+        with open(os.path.join(GROUND_DIR, "blocks.json"), encoding="utf-8") as f:
+            blocks_done = {(tuple(r["block"]), tuple(r["asked"])) for r in json.load(f) if r.get("run") == [a.block, a.block_margin, code, data]}
+    except (OSError, ValueError):
+        pass
     for key, ts in blocks.items():
-        have = [built_tile(tile_name(e, n)) for e, n in ts]
-        if a.resume and all(h and h["run"]["block"] == a.block and h["run"]["margin"] == a.block_margin for h in have):
+        if a.resume and not code.endswith("+") and (key, tuple(tile_name(e, n) for e, n in ts)) in blocks_done:
             continue
         todo.append((key, ts))
     todo.sort(key=lambda b: (-len(b[1]), b[0]))
@@ -850,8 +867,14 @@ def main(argv=None):
                 print(f"{len(reps)} blocks built: {sum(t) / 3600:.1f} h together, {sum(t) / max(n, 1):.0f} s a tile with ground ({n}); a block "
                       f"{float(np.median(t)):.0f} s at the median, {max(t):.0f} at the most; {max(r['peak GB'] for r in reps):.1f} GB at the most",
                       flush=True)
+                try:  # (with the blocks of earlier runs that this one did not build again)
+                    with open(os.path.join(GROUND_DIR, "blocks.json"), encoding="utf-8") as f:
+                        now = {tuple(r["block"]) for r in reps}
+                        reps_all = [r for r in json.load(f) if tuple(r["block"]) not in now] + reps
+                except (OSError, ValueError):
+                    reps_all = reps
                 with open(os.path.join(GROUND_DIR, "blocks.json"), "w", encoding="utf-8", newline="\n") as f:
-                    json.dump(reps, f, indent=1)
+                    json.dump(reps_all, f, indent=1)
             if failed:
                 print(f"{len(failed)} blocks failed: {', '.join(failed)}", flush=True)
         if a.against:
