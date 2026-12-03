@@ -729,6 +729,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     2026-12-02, 133 raised areas on decks (lines 9 / 17 / 22 / 23 / 37: 22 / 46 / 10 / 11 / 43) and 134 points laid,
     123 of them on line 17; Čechův's sidewalks then stand +0.03 m over the rails at the kerb (-0.07 before) and +0.22 at
     most at the back (+0.79).
+  - The kerb's step is counted from the carriageway's height at the shared point, not from the raised area's own:
+    the decks' pass (`tools/zps_decks.py`) lays each area's points on its bridge's model by itself, and the two part.
+    At Krejcárek (line 37) the sidewalks' points lay -0.30 to +0.25 m off the road's, so own height + KERB left 121 of
+    the line's 235 deck kerb points off the step, 26 of them under the road (the data of 2026-12-03). With the road's
+    height + KERB, 229 of 235 stand 10 cm over it (lines 9 / 17 / 22 / 23: 152 of 154, 440 of 441, 56 of 56, 86 of
+    86). A point more than 0.3 m from the carriageway's (`DECK_SAME`; 9 points on the five lines, up to 2.8 m) is
+    another structure's edge at the same place: it keeps its height and is no kerb.
   - A span from OSM's bridge or the survey's level-1 bed includes the walled ramps up to the bridge: IPR's bare
     earth lies 0.0-0.4 m under the rails there and 2.3-14 m under the spans' bridges (`line_structures.py`
     `ramps`). The ramps stay spans: off a span, the street flush pulls the street beside a walled ramp up to the
