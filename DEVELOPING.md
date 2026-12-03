@@ -1180,6 +1180,8 @@ go into a "Findings" section of the PR.
   against, cards, `byRule`). An answer against a class's rule splits it by the tool's next key and samples each part
   again; with no key left, every member of the part is asked. The card says its class's rule and counts, the review
   directory how many findings the rules decide. Over the whole network a card a finding grows four to seven times.
+  A set per line keeps one sample over the lines (`restrict` counts each line's file). The first: the bed troughs
+  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge.
 
 ### Page checks and tests
 

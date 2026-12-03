@@ -35,13 +35,14 @@ def order(keys):
     return sorted(keys, key=lambda k: hashlib.sha1(str(k).encode("utf-8")).hexdigest())
 
 
-def plan(members, rules, verdicts=None, splits=None, n=SAMPLE):
+def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None):
     """(the classes for the set's file, {key: class} of the members that get a card, {key: class} of those the rule
     decides).
 
     members: {class: [key]}; rules: {class: the rule's text, or None: every member asked}; verdicts: {key: True (the
     answer keeps the rule), False (against it), None (unsure)} of the members answered; splits: {class: [(name,
-    key -> part)]}, coarse to fine, tried in turn where an answer goes against the rule."""
+    key -> part)]}, coarse to fine, tried in turn where an answer goes against the rule; leaf: a dict that gets every
+    member's class (the part it ended in), for `restrict`."""
     verdicts, splits = verdicts or {}, splits or {}
     classes, cards, by_rule = [], {}, {}
 
@@ -67,6 +68,8 @@ def plan(members, rules, verdicts=None, splits=None, n=SAMPLE):
         else:
             ask = order(open_)[:max(0, n - kept)]
         chosen = set(ask)
+        if leaf is not None:
+            leaf.update(dict.fromkeys(keys, name))
         for k in open_:
             (cards if k in chosen else by_rule)[k] = name
         classes.append({**entry, "cards": len(ask), "byRule": len(open_) - len(ask)})
@@ -74,6 +77,28 @@ def plan(members, rules, verdicts=None, splits=None, n=SAMPLE):
     for name, keys in members.items():
         one(name, list(keys), rules.get(name), list(splits.get(name, ())))
     return classes, cards, by_rule
+
+
+def restrict(classes, leaf, verdicts, cards, keys):
+    """The classes counted over `keys` only: a set of one line's findings out of a plan over the whole network (the
+    sample is the network's; each line's file counts its own members, so the files' counts add up to the plan's).
+    leaf: plan's; a class with no member among the keys is left out."""
+    keys = list(keys)
+    out = []
+    for c in classes:
+        name = c["class"]
+        ks = [k for k in keys if leaf.get(k) == name or str(leaf.get(k, "")).startswith(name + "/")]
+        if not ks:
+            continue
+        e = {k: v for k, v in c.items() if k not in ("members", "answered", "against", "cards", "byRule", "into")}
+        e.update(members=len(ks), answered=sum(k in verdicts for k in ks), against=sum(verdicts.get(k, True) is False for k in ks))
+        if c.get("into"):
+            e["into"] = [p for p in c["into"] if any(leaf.get(k) == p or str(leaf.get(k, "")).startswith(p + "/") for k in ks)]
+        else:
+            e["cards"] = sum(k in cards for k in ks)
+            e["byRule"] = e["members"] - e["answered"] - e["cards"]
+        out.append(e)
+    return out
 
 
 def check(doc):

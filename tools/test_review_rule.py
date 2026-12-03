@@ -73,6 +73,28 @@ class Plan(unittest.TestCase):
         self.assertEqual(set(cards), {"b", "c"})
 
 
+class Restrict(unittest.TestCase):
+    def test_each_lines_counts_add_up_to_the_networks(self):
+        keys = [f"{line}-{i}" for line in ("9", "17") for i in range(20)]
+        verdicts = {"9-0": True, "17-0": False}
+        leaf = {}
+        cs, cards, by_rule = R.plan({"c": keys}, {"c": "r"}, verdicts, {"c": [("line", lambda k: k.split("-")[0])]}, leaf=leaf)
+        self.assertEqual(set(leaf), set(keys))
+        per = {line: R.restrict(cs, leaf, verdicts, cards, [k for k in keys if k.startswith(line + "-")]) for line in ("9", "17")}
+        for line, got in per.items():
+            mine = [k for k in keys if k.startswith(line + "-")]
+            self.assertEqual(R.check({"classes": got, "findings": [{"class": cards[k]} for k in mine if k in cards]}), [], line)
+            self.assertEqual(got[0]["into"], [f"c/{line}"])
+        by = {c["class"]: c for c in per["9"]}
+        self.assertEqual((by["c/9"]["members"], by["c/9"]["answered"], by["c/9"]["cards"], by["c/9"]["byRule"]), (20, 1, R.SAMPLE - 1, 20 - R.SAMPLE))
+        self.assertEqual(sum(c["byRule"] for got in per.values() for c in got if "byRule" in c), len(by_rule))
+
+    def test_a_class_with_no_member_on_the_line_is_left_out(self):
+        leaf = {}
+        cs, cards, _ = R.plan({"a": ["x1", "x2"], "b": ["y1"]}, {"a": "r", "b": "s"}, leaf=leaf)
+        self.assertEqual([c["class"] for c in R.restrict(cs, leaf, {}, cards, ["x1", "x2"])], ["a"])
+
+
 class Check(unittest.TestCase):
     def test_a_set_without_classes_holds(self):
         self.assertEqual(R.check({"findings": [{"x": 1, "y": 2}]}), [])
