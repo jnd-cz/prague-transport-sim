@@ -1,11 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Minimal GeoPackage reader (no GDAL): layers, attributes and geometries decoded from the
-GPKG binary header + WKB. Enough for the DTM Praha open data (points, lines, polygons, Z)."""
+GPKG binary header + WKB. Enough for the DTM Praha open data (points, lines, polygons, Z). A JVF package of the same
+data (`.jvf.zip`, as ČÚZK's DMVS gives it) is read through its GeoPackage, converted once (tools/zps_jvf.py, #715)."""
 import sqlite3
 import struct
 
 
+def _source(path):
+    """A JVF package's GeoPackage, converted on first use (tools/zps_jvf.py); a GeoPackage as it is."""
+    if str(path).lower().endswith((".jvf.zip", ".jvf.xml")):
+        import zps_jvf
+        return zps_jvf.gpkg_of(path)
+    return path
+
+
 def layers(path):
+    path = _source(path)
     c = sqlite3.connect(path)
     out = {}
     for t, in c.execute("select table_name from gpkg_contents where data_type='features'"):
@@ -78,6 +88,7 @@ def features(path, table, where="", params=(), keep=None):
     (n, 4) array of their boxes (min x, min y, max x, max y) as GEOS reads them; one GEOS cannot read (NaN) is yielded
     (dtm.py and zps_source.py decode only what can reach the line, #517: of line 17's districts' 1.9 million line
     features, 8.7 % reach its corridor's cells, and decoding them all in Python was most of their reading)."""
+    path = _source(path)
     c = sqlite3.connect(path)
     gcol = c.execute("select column_name from gpkg_geometry_columns where table_name=?", (table,)).fetchone()[0]
     cols = [r[1] for r in c.execute(f'pragma table_info("{table}")')]

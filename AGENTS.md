@@ -107,8 +107,10 @@ things are done, and why a rule exists, is in the files it points to:
   background and let it wait; never run one around the queue. **A batch is queued at its start, its shared steps
   (counts, builds: `--shared GB,CORES`) apart from its alone ones (timings)**, so that they run beside other jobs
   (maintainer, 2026-11-24; DEVELOPING.md, Heavy jobs). **Never start a job detached** (`Start-Process`,
-  `start`, `nohup … &`): it ends as orphaned (#815). End a background command with something
-  after its last program (`; echo "exit $?"`), so that a stop reaches it.
+  `start`, `nohup … &`): it ends as orphaned (#815). A background command's program is `heavy.py` or the tool,
+  never a bare `bash script.sh` (a stop leaves that running), ended with `; echo "exit $?"`. **Beside each heavy job
+  run `python -I tools/heavy.py --alerts` in the background** and start it again after each line: it wakes you when
+  your job warns, holds others up or is ended by its watch (#815).
 - **The heaviest work runs at night** (23:00 to 07:00) or on the user's word (maintainer, 2026-11-21; from 23:00 since 2026-11-23): a rebuild of
   every line, a seeded compare of every line, a checkpoint's run. By day: the place loop, tests, one-line runs. The
   queue holds it to that (#851): by day a job expected over 30 min, or of unknown time (`--expect` states it), waits

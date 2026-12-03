@@ -686,7 +686,10 @@ class HeavyJob:
     WATCH = True  # (a job in its own turn watches itself; a test's own may not)
     EVERY, TICK = 60.0, 5.0  # (its tree read every EVERY s; a stop request looked for every TICK s)
     LATE = (2.0, 4.0, 1800.0)  # (warns past 2× its expected time; ends past 4× and at least 30 min over it…)
-    TIME_ENDS = False  # (…once a week of history has calibrated the rule, #815: until then it only warns)
+    # (…calibrated on the history of 2026-11-22 to 12-02, #815: of 831 runs with an expected time the median ran 0.87×
+    # it, 99 % under 2.1×, 4 over 4×, and one of those 30 min over, a run its owner had already killed (rc 143). The
+    # slowest that ended well: 2.9× (a rebuild, 141 min against 50) and 3.4× (a suite, 48 against 14))
+    TIME_ENDS = True
     OVER = (1.25, 2.0)  # (warns over 1.25× its declared memory; ends over 2×, or over 1× with the machine short)
     TWICE = 2  # (a memory breach ends the job when seen at this many looks in a row: not a moment's peak)
     RECORD = 60.0  # (a run this long or longer goes into the history; shorter ones only when their watch ended them)
@@ -760,7 +763,7 @@ class HeavyJob:
         (None: unknown) and whether the process that started it is gone. Moves the idle mark and the memory count.
 
         | rule   | warns                         | ends                                                          |
-        | time   | past LATE[0]× expected        | past LATE[1]× and LATE[2] s over it (only with TIME_ENDS)     |
+        | time   | past LATE[0]× expected        | past LATE[1]× and LATE[2] s over it (TIME_ENDS)               |
         | memory | over OVER[0]× its share's GB  | over OVER[1]×, or over 1× under KEEP / 2 free (TWICE in a row) |
         |        | alone: under KEEP free        | alone: under KEEP / 2 free (TWICE in a row)                   |
         | idle   | -                             | under IDLE_CPU s of CPU in IDLE s                             |
@@ -770,7 +773,10 @@ class HeavyJob:
         if self.expect_s:
             x = run / self.expect_s
             if x > self.LATE[0]:
-                warns.append(f"LATE ×{x:.0f}" if x >= 10 else f"LATE ×{x:.1f}")
+                # (the warning says when the job will be stopped, so that its owner and those waiting know: the
+                # maintainer agreed to the time rule on that condition, #815)
+                warns.append((f"LATE ×{x:.0f}" if x >= 10 else f"LATE ×{x:.1f}")
+                             + (f", stopped at {self.time_end() / 60:.0f} min" if self.TIME_ENDS and self.limits else ""))
                 if self.TIME_ENDS and x > self.LATE[1] and run - self.expect_s >= self.LATE[2]:
                     ends.append(f"time: running {run / 60:.0f} min, expected {self.expect_s / 60:.0f}")
         mine = self.share["gb"] if self.share else 0.0
@@ -778,12 +784,12 @@ class HeavyJob:
         breach = None
         if mine:
             if gb > self.OVER[0] * mine:
-                warns.append(f"{gb:.0f} of {mine:.0f} GB")
+                warns.append(f"{gb:.0f} of {mine:.0f} GB" + (f", stopped over {self.OVER[1] * mine:.0f} GB" if self.limits else ""))
             if gb > self.OVER[1] * mine or (short and gb > mine):
                 breach = (f"memory: {gb:.1f} GB held, {mine:.0f} declared"
                           + (f", {free:.1f} GB left free on the machine" if short else ""))
         elif not self.share and free is not None and free < self.KEEP:
-            warns.append(f"{free:.0f} GB free")
+            warns.append(f"{free:.0f} GB free" + (f", stopped under {self.KEEP / 2:.0f} GB free" if self.limits else ""))
             if short:
                 breach = f"memory: {free:.1f} GB left free on the machine, {gb:.1f} GB held by this job, which runs alone"
         self.over = self.over + 1 if breach else 0
@@ -797,6 +803,11 @@ class HeavyJob:
         if orphan:
             ends.append(f"orphan: the process that started it (pid {self.parent}) is gone")
         return warns, (ends[0] if ends and self.limits else None)
+
+    def time_end(self):
+        """The running time in s at which the time rule stops the job: past LATE[1]× its expected time and LATE[2] s
+        over it."""
+        return max(self.LATE[1] * self.expect_s, self.expect_s + self.LATE[2])
 
     def _orphan(self):
         """Whether the process that started this one is gone (Windows keeps its pid as this one's parent: the pid
@@ -834,7 +845,9 @@ class HeavyJob:
                 ran = f"running {(now - self.since) / 60:.0f} min"
                 exp = f", expected {self.expect_s / 60:.0f}" if self.expect_s else ""
                 mine = f", declared {self.share['gb']:.0f} GB" if self.share else ""
-                print(f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})", file=self.out, flush=True)
+                print(f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})"
+                      + (". It will be stopped automatically as said, with everything it started, unless it ends first"
+                         if self.limits and any("stopped" in w for w in warns) else ""), file=self.out, flush=True)
             self.warn = "; ".join(warns)
             self._write("running")  # (the board reads its warning and memory from the ticket)
 
@@ -858,7 +871,7 @@ class HeavyJob:
         wall = now - self.since
         if self.ended or wall >= self.RECORD:
             try:
-                _append({"kind": self.kind, "what": self.what, "root": ROOT, "t": round(self.since, 1),
+                _append({"kind": self.kind, "what": self.what, "root": ROOT, "pid": os.getpid(), "t": round(self.since, 1),
                          "wall": round(wall, 1), "cpu": round(totals[0] if totals else self.cpu, 1),
                          "gb": round(self.peak, 2), "commit": round(totals[1], 2) if totals else None,
                          "expect": self.expect_s and round(self.expect_s), "rc": self.rc, "ended": self.ended})

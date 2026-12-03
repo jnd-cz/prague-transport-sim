@@ -2,6 +2,7 @@
 """tools/heavy.py: a command in its turn among the heavy jobs, a tool's turn held until it exits, and the tools that are
 heavy jobs when run alone taking it (#536). python -I tools/test_heavy.py"""
 import ast
+import io
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -206,6 +208,94 @@ class Queue(unittest.TestCase):
         r = subprocess.run(self.heavy("--stop", str(other.pid)), env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1)
         self.assertIn("does not watch itself (its checkout is from before #815)", r.stderr)
+
+
+def ticket(pid, state="running", warn="", root=str(ROOT), **kw):
+    return {"what": f"job{pid}", "root": root, "pid": pid, "t": 0, "state": state, "since": 0, "expect": 300,
+            "warn": warn, "queue": baseline_store.QUEUE, **kw}
+
+
+class Alerts(unittest.TestCase):
+    """heavy.py --alerts: the owner of a misbehaving job hears of it while it runs (#815)."""
+    def test_news_is_a_new_warning_not_one_there_at_the_start(self):
+        seen = {}
+        self.assertIsNone(heavy.alert([ticket(1, warn="LATE ×2.1")], [], seen, 0, 600))  # (the first look: not news)
+        self.assertIsNone(heavy.alert([ticket(1, warn="LATE ×2.5")], [], seen, 0, 660))  # (the same rule)
+        line = heavy.alert([ticket(1, warn="LATE ×2.6; 8 of 6 GB")], [], seen, 0, 720)
+        self.assertRegex(line, r"^heavy jobs: job1 in \S+, running 12 min, expected 5: LATE ×2.6; 8 of 6 GB \(pid 1\)\. "
+                               r"Its watch ends it past 4× its time and 30 min over, or at 2× its memory; "
+                               r"python -I tools/heavy.py --stop 1 ends it now$")  # (a ticket from before #815's follow-up)
+        self.assertIsNone(heavy.alert([ticket(1, warn="LATE ×2.6; 8 of 6 GB")], [], seen, 0, 780))  # (said once)
+        # (the warning says when the job will be stopped, and the line that it will be: the maintainer's condition, #815)
+        line = heavy.alert([ticket(1, warn="LATE ×2.6"), ticket(2, warn="LATE ×3.1, stopped at 35 min")], [], seen, 0, 780)
+        self.assertRegex(line, r"^heavy jobs: job2 in \S+, running 13 min, expected 5: LATE ×3.1, stopped at 35 min \(pid 2\)\. "
+                               r"It will be stopped automatically as its warning says, with everything it started, unless "
+                               r"it ends first; python -I tools/heavy.py --stop 2 ends it now$")
+        line = heavy.alert([ticket(3, warn="LATE ×2.2", watch=False)], [], seen, 0, 780)  # (--no-limit)
+        self.assertIn("(pid 3). Its watch stops nothing (--no-limit); python", line)
+
+    def test_a_warned_job_that_others_wait_behind_holds_up_the_queue(self):
+        seen = {}
+        late, other = ticket(1, warn="LATE ×2.1"), ticket(9, root="C:/x/transport-game-979")
+        self.assertIsNone(heavy.alert([late, other], [], seen, 0, 600))
+        held = ticket(8, state="waiting", root="C:/x/transport-game-979", held=True)  # (waits for the night, not for it)
+        self.assertIsNone(heavy.alert([late, other, held], [], seen, 0, 660))
+        line = heavy.alert([late, other, held, ticket(7, state="waiting", root="C:/x/transport-game-979")], [], seen, 0, 720)
+        self.assertIn("(pid 1); 1 job waits for the queue: job7 in transport-game-979, waiting 12 min.", line)
+        self.assertIsNone(heavy.alert([late, ticket(7, state="waiting")], [], seen, 0, 780))  # (said once)
+        seen = {}
+        self.assertIsNone(heavy.alert([ticket(1)], [], seen, 0, 600))
+        self.assertIsNone(heavy.alert([ticket(1), ticket(7, state="waiting")], [], seen, 0, 660))  # (no warning: its turn)
+
+    def test_a_job_its_watch_ended_and_then_none_left(self):
+        seen = {}
+        self.assertIsNone(heavy.alert([ticket(1)], [], seen, 100, 600))
+        rs = [{"what": "old", "root": str(ROOT), "pid": 3, "t": 0, "wall": 50, "ended": "idle: …"},  # (before the start)
+              {"what": "theirs", "root": "C:/x/tg", "pid": 4, "t": 0, "wall": 500, "ended": "idle: …"},
+              {"what": "job1", "root": str(ROOT), "pid": 1, "t": 0, "wall": 3000, "ended": "time: running 50 min, expected 5"}]
+        self.assertEqual(heavy.alert([], rs, seen, 100, 3000),
+                         "heavy jobs: job1 was ended by its watch after 50 min: time: running 50 min, expected 5")
+        self.assertEqual(heavy.alert([], rs, seen, 100, 3000), f"heavy jobs: no heavy job of {ROOT.name} runs or waits")
+        seen = {}  # (none seen yet: a job started beside it takes its ticket a few seconds later)
+        self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, 0))
+        self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, heavy.GRACE - 1))
+        self.assertEqual(heavy.alert([ticket(5, root="C:/x/tg")], [], seen, 0, heavy.GRACE),
+                         f"heavy jobs: no heavy job of {ROOT.name} runs or waits")
+        self.assertEqual(heavy.alert([ticket(5, root="C:/x/tg")], rs, {}, 100, 0, pids=(4,)),
+                         "heavy jobs: theirs was ended by its watch after 8 min: idle: …")  # (a pid of any checkout)
+        self.assertIsNone(heavy.alert([ticket(5, root="C:/x/tg")], [], {}, 0, 0, pids=(5,)))
+
+    def test_alerts_waits_for_a_real_tickets_warning(self):
+        q = Queue("setUp")
+        q.setUp()
+        self.addCleanup(q.tearDown)
+        release = os.path.join(q.tmp.name, "release")
+        a = subprocess.Popen([sys.executable, "-I", "-c", HOLD, str(TOOLS), "a", release], env=q.env,
+                             stdout=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (open(release, "w").close(), a.wait(30), a.stdout.close()))
+        self.assertEqual(a.stdout.readline().strip(), "in")
+        path = os.path.join(q.locks, f"{a.pid}.lock")
+        looks = []
+
+        def look(_):  # (the watch's pause: its second look finds the job warned)
+            looks.append(1)
+            with open(path, encoding="utf-8") as f:
+                j = json.load(f)
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(j | {"warn": "LATE ×2.2"}, f)
+            os.replace(path + ".tmp", path)
+        out = io.StringIO()
+        with mock.patch.object(baseline_store, "LOCKS", q.locks):
+            self.assertEqual(heavy.alerts(out=out, sleep=look), 0)
+        self.assertEqual(len(looks), 1)
+        self.assertRegex(out.getvalue(), rf"^heavy jobs: a in \S+, running 0 min: LATE ×2.2 \(pid {a.pid}\)\. ")
+        clock, out = iter(range(0, 1000, 15)), io.StringIO()  # (no such job: said after GRACE s)
+        with mock.patch.object(baseline_store, "LOCKS", q.locks):
+            self.assertEqual(heavy.alerts([4242424], out=out, sleep=lambda s: None, clock=lambda: next(clock)), 0)
+        self.assertEqual(out.getvalue(), "heavy jobs: no heavy job of pid 4242424 runs or waits\n")
+        with mock.patch.object(heavy, "alerts", lambda pids: pids):
+            self.assertEqual(heavy.main(["--alerts", "12", "34"]), [12, 34])
+            self.assertEqual(heavy.main(["--alerts"]), [])
 
 
 def queuing(path):

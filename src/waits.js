@@ -37,13 +37,15 @@ export function whyOf(a, ours) {
   return a.stop?.why ?? null;
 }
 
-// the one agent a waits for, as noted (the default edges of the graph)
-const waitsFor = (a) => (a.waitFor ? [a.waitFor] : []);
+// the one agent a waits for, as noted (the default edges of the graph; NONE is never changed)
+const NONE = [];
+const waitsFor = (a) => (a.waitFor ? [a.waitFor] : NONE);
 
 // The graph of agents `as`, an edge from each to every agent next(a) lists (by default its .waitFor): its circles of two
 // or more, by Tarjan's algorithm (iterative: a chain may be long). A circle of one wait each is listed in the order of
 // its waits from the agent with the lowest id; one where an agent waits for two of it, by id (the same circle reads the
-// same way each step).
+// same way each step). An agent that waits for none is in no circle and is no root here: one that another's waits reach is
+// visited from there, a part of one as before (the same circles; most of the agents, the walkers, wait for none, #723).
 export function circles(as, next = waitsFor) {
   const index = new Map(), low = new Map(), on = new Set(), stack = [], out = [];
   let n = 0;
@@ -51,10 +53,12 @@ export function circles(as, next = waitsFor) {
   const id = (a) => a.id ?? 0;
   for (const root of as) {
     if (index.has(root)) continue;
-    const work = [[root, next(root), 0]];
+    const out0 = next(root);
+    if (!out0.length) continue;
+    const work = [[root, out0, 0]];
     index.set(root, n); low.set(root, n); n++; stack.push(root); on.add(root);
     while (work.length) {
-      const top = work[work.length - 1], [v, ws] = top;
+      const top = work[work.length - 1], v = top[0], ws = top[1];
       if (top[2] < ws.length) {
         const w = ws[top[2]++];
         if (!w || !inGraph.has(w)) continue;

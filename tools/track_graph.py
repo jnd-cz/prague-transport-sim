@@ -19,6 +19,11 @@ The file, column-wise as the feature layer (2026-11-28-feature-layer.md):
 - `passes`: [edge, end, edge, end, ...] four numbers a pass: a tram arriving by the first edge's end (0: its a, 1: its
   b) may leave the node by the second's. Each pass is listed once; it holds both ways.
 
+**Not the trams' track:** DI's records include the Petřín funicular, which is not the tram graph's (the maintainer,
+#988). An edge OSM has as `railway=funicular` along most of it, and as no tram way, is left out (`funicular`, 5 edges,
+584 m on 2026-12-02). Disused and abandoned track stays: whether it belongs depends on the place (Maniny – Palmovka is
+kept in the game).
+
 The numbers of nodes and edges are this build's (§1: no ID for a track edge across builds): nodes in the order of
 their (x, y), edges by (a, b) and then their first points. What must outlive a rebuild is keyed by its place.
 `build` is the CRC-32 of the graph's own lists: a file that names an edge names it with this build.
@@ -45,16 +50,62 @@ def mm(v):
     return int(round(v * MM))
 
 
-def graph(net, drawn=None):
+OVERLAP = 0.5   # of an edge within NEAR_OSM m of OSM's funicular: the funicular's
+NEAR_OSM = 3.0  # m
+
+
+def funicular(net, ways=None):
+    """The network's edges that are a funicular's track: within NEAR_OSM m of OSM's `railway=funicular` ways over OVERLAP
+    of their length, and of no `railway=tram` way so. `ways`: {railway: [city frame lines]}, else OSM's from the
+    snapshot's extract."""
+    import shapely
+    if ways is None:
+        ways = osm_lines(("funicular", "tram"))
+    if not ways.get("funicular"):
+        return set()
+    trees = {k: (shapely.STRtree(v), v) for k, v in ways.items() if v}
+
+    def along(line, kind):
+        if kind not in trees:
+            return 0.0
+        tree, ls = trees[kind]
+        zone = line.buffer(NEAR_OSM)
+        return sum(ls[int(i)].intersection(zone).length for i in tree.query(zone, predicate="intersects"))
+    out = set()
+    for e, ed in net.edges.items():
+        line = ed["line"]
+        if line.length > 0 and along(line, "funicular") >= OVERLAP * line.length and along(line, "tram") < OVERLAP * line.length:
+            out.add(e)
+    return out
+
+
+def osm_lines(kinds):
+    """{railway: [city frame lines]} of OSM's ways with those railway tags."""
+    import numpy as np
+    import shapely
+    import osm_local
+    from geo import Frame
+    F, out = Frame(), {k: [] for k in kinds}
+    for w in osm_local.ways(lambda t: t.get("railway") in kinds):
+        gm = w["geometry"]
+        x, y = F.xy([q["lat"] for q in gm], [q["lon"] for q in gm])
+        xs, ys = np.ravel(x), np.ravel(y)
+        if len(xs) > 1:
+            out[w["tags"]["railway"]].append(shapely.LineString(list(zip(xs, ys))))
+    return out
+
+
+def graph(net, drawn=None, leave=()):
     """The file's lists from a di_network.Network (or anything with its nodes, edges and passes), and the network's
     edge behind each of the file's (in its order). `drawn`: {edge: its fitted points from a to b} (di_network.Drawn),
-    else the network's lines."""
+    else the network's lines. `leave`: the network's edges left out (`funicular`), with their passes."""
     from shapely.geometry import LineString
-    used = sorted({ed[k] for ed in net.edges.values() for k in ("a", "b")})
+    edges = {e: ed for e, ed in net.edges.items() if e not in set(leave)}
+    used = sorted({ed[k] for ed in edges.values() for k in ("a", "b")})
     order = sorted(used, key=lambda n: (mm(net.nodes[n]["xy"][0]), mm(net.nodes[n]["xy"][1]), n))
     num = {n: i for i, n in enumerate(order)}
     rows = []
-    for e, ed in net.edges.items():
+    for e, ed in edges.items():
         line = LineString(drawn[e]) if drawn and e in drawn else ed["line"]
         coords = list(line.simplify(SIMPLIFY, preserve_topology=False).coords) if len(line.coords) > 2 else list(line.coords)
         a, b, flip = num[ed["a"]], num[ed["b"]], False
@@ -122,8 +173,8 @@ def drawn_points(net):
     return {e: geo.pts[e] for e in net.edges if e in geo.pts}, geo.report  # (by edge, from its a to its b)
 
 
-def write(net, path=OUT, drawn=None):
-    g, olds = graph(net, drawn)
+def write(net, path=OUT, drawn=None, leave=()):
+    g, olds = graph(net, drawn, leave)
     g = {"format": FORMAT, "build": build_id(g), **g}
     counts = [sum(s == k for s in g["edges"]["src"]) for k in SOURCES]
     g["provenance"] = sources.stamp("track_graph.py", {"edges": sources.entry("tracks", counts, "edges")},
@@ -147,7 +198,9 @@ def main():
     net = di_network.load_network()
     drawn, report = drawn_points(net)
     print(f"drawn: {len(drawn)} of {len(net.edges)} edges fitted; " + ", ".join(f"{k} {v if not isinstance(v, list) else len(v)}" for k, v in report.items()))
-    g, olds = write(net, drawn=drawn)
+    leave = funicular(net)
+    print(f"left out: {len(leave)} edges of a funicular, {sum(net.edges[e]['line'].length for e in leave):.0f} m")
+    g, olds = write(net, drawn=drawn, leave=leave)
     n, e = len(g["nodes"]["kind"]), len(g["edges"]["a"])
     km = sum(g["edges"]["length"]) / MM / 1000
     pts = sum(len(x) // 2 for x in g["edges"]["xy"])
