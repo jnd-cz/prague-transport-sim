@@ -42,7 +42,9 @@ export function densify(line, maxLen = 4) {
 }
 export const polyLength = (line) => line.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
 
-// Grid of line segments for fast "distance to the nearest X" queries (tracks, roads).
+// Grid of line segments for fast "distance to the nearest X" queries (tracks, roads). The queries walk the cells by
+// index: a destructuring for-of made garbage on every segment read (462 KB a step on line 17, the AI trams' track
+// heights, #723).
 export class SegmentIndex {
   constructor(cell = 10) { this.cell = cell; this.map = new Map(); }
   // (za, zb: the ends' heights, for heightAt)
@@ -64,7 +66,8 @@ export class SegmentIndex {
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const arr = this.map.get(i * 65536 + j);
       if (!arr) continue;
-      for (const [ax, ay, bx, by, hw] of arr) {
+      for (let k = 0; k < arr.length; k++) {
+        const e = arr[k], ax = e[0], ay = e[1], bx = e[2], by = e[3], hw = e[4];
         const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
         best = Math.min(best, Math.hypot(ax + dx * t - x, ay + dy * t - y) - hw);
@@ -79,7 +82,8 @@ export class SegmentIndex {
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const arr = this.map.get(i * 65536 + j);
       if (!arr) continue;
-      for (const [ax, ay, bx, by, hw] of arr) {
+      for (let k = 0; k < arr.length; k++) {
+        const e = arr[k], ax = e[0], ay = e[1], bx = e[2], by = e[3], hw = e[4];
         const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
         if (Math.hypot(ax + dx * t - x, ay + dy * t - y) - hw < r) return true;
@@ -95,7 +99,8 @@ export class SegmentIndex {
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const arr = this.map.get(i * 65536 + j);
       if (!arr) continue;
-      for (const [ax, ay, bx, by, , za, zb] of arr) {
+      for (let k = 0; k < arr.length; k++) {
+        const e = arr[k], ax = e[0], ay = e[1], bx = e[2], by = e[3], za = e[5], zb = e[6];
         const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
         const d = (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2;
@@ -111,7 +116,8 @@ export class SegmentIndex {
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       const arr = this.map.get(i * 65536 + j);
       if (!arr) continue;
-      for (const [ax, ay, bx, by, , za, zb] of arr) {
+      for (let k = 0; k < arr.length; k++) {
+        const e = arr[k], ax = e[0], ay = e[1], bx = e[2], by = e[3], za = e[5], zb = e[6];
         const low = Math.min(za, zb);
         if (z !== null && low >= z) continue;
         const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-9;

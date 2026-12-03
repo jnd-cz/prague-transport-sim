@@ -331,6 +331,64 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   141, the survey 11 of 14). On ordinary track the rail lies a median +1 cm over the lidar (p10 -7, p90 +18 cm). The
   lidar alone is no height for a funicular: Petřín's, held its whole length, took the hill's bare earth in steps of
   2-6 m. `held_settled`: held stretches over 60 m 81 -> 50 network-wide, 5 -> 0 on the lines' routes.
+- **A track leaving or joining another shares its height with it while they share their rails** (#971, 2026-12-02).
+  Pinned to the other track at the fork's point alone, each leg carried its own chain's curve from there: of the city
+  graph's 1,018 pairs of switch legs, compared every metre while their centres run within 0.4 m of each other (the
+  first 5-6 m of a turnout), 198 stood over 2 cm apart, 41 over 5 cm, 11 over 10 cm, the largest 41 cm
+  (`tools/bench/switch_legs.py`). `tools/line_heights.py` `alongside` pins the leg at the far end of that stretch too
+  (every 10 m back from it on a longer one): 3 pairs over 2 cm (28, 22, 21 mm), none over 5 cm, median 1 mm. What the
+  first 22 left over were: an end within reach of two through tracks that met only the nearer (I. P. Pavlova, 11 cm
+  between them beside it); a loop's track closing on itself, with no other chain to be pinned to (Výstaviště, Nádraží
+  Braník: 7 cm at the fork); two tracks touching within their length without crossing, drawn a millimetre apart
+  (Chotkovy sady, 5.6 cm); a stretch shared for 30 m pinned at its ends only. Pins every 2 m held to 5 mm asked for
+  curves a little under the floor (381-470 m) and sent 9 junctions to the radius review; one pin at the far end,
+  held to 7 mm, leaves 3 (427-469 m against the floor's margin of 475 m).
+- **An answer that holds the radius holds the floor of 500 m, not a turnout's design radius** (#971, 2026-12-02; the
+  maintainer on those three: 500 m has held so far and stays). The three were short connecting tracks pinned 6 to 8
+  times in 45-67 m (Čechův most, Kubánské náměstí, Vozovna Žižkov). Where an answer holds, the solve let the pins near
+  give 3 cm but kept the turnout's 1000 m between them, which no curve meets there; the solver, short of it, ended
+  under the floor as well (461, 429, 470 m), and the place came back to the review. Solved at the floor round the
+  place, the curve is at 500 m with the pins 0.0-0.4 mm off. Where pins alone ask for less (six in 25 m at
+  50.0502 N 14.4100 E: 418 m), the pins near weigh 100 against a data point's 1 in that solve, not 1000, within their
+  3 cm still: 496 m at once, where the rounds in which the tracks meet half way had gained 10 m each. The network
+  after it: no place in the radius review, 3 and 14 places at junctions for review (4 and 25), the switch legs as
+  they were (3 pairs over 2 cm, the largest 28 mm).
+- **Where an answer discards the outliers, DI's heights that the archive's record and the lidar both contradict go
+  first** (#971; `tools/line_heights.py` `DROP_OFF`, `DROP_AGREE`): over 0.2 m from each, where those two lie within
+  0.15 m of each other. Left to the rounds that drop the height farthest from that round's curve, the outliers still
+  in the curve drew it after them. Dvorce's loop track (three DI heights 0.25-0.5 m under both, 15-28 m from the
+  switch) lost two of them and the good height after them, kept the third at its band's edge, and was built with a
+  dip of 7 cm (11 cm once its first metres were held to the through track; the lint's `trackLevels` found it 0.35 m
+  under the through track 6 m beside it, now 0.14 m). At the junction at 50.0904 N 14.4682 E four tracks stood 14-20
+  cm over the lidar and the archive (the build before the rule) after four DI heights 25-51 cm over both; they lie 6-8
+  cm over the lidar. The
+  robust curve does not find such heights: at Dvorce it ran through the dip's first one and missed the good height
+  before it by 24 cm. Of the city's heights 288 m moved over 1 cm, at four places, each at an answer.
+- **Where the lidar lies with the survey's street under the track, an older archive record gives way from 0.2 m over
+  it and 0.1 m under it** (#971, 2026-12-02; the maintainer: trust the lidar where it is close to the survey, the
+  record is old and the track flush with the road). The street: the city survey's paved area at the track
+  (`data/city.dtm.json`: road, paved, parking; its tram body only under track known as paved, since it lies under
+  grass and ballast too), the lidar within 10 cm of it once its usual 2.4 cm over it is taken off (p10 -8.4, p90
+  +14.6 cm on paved track). Calibrated on numeric DI (paved, off structures, the record older than the flight, DI not
+  the archive's own height; staged 2026-12-01), DI nearer the lidar than the record:
+
+  | the record against the lidar | the lidar with the street | the street elsewhere or none |
+  |---|---|---|
+  | 10-15 cm over | 246 of 356 (69 %) | 174 of 267 |
+  | 15-20 cm over | 159 of 193 (82 %) | 219 of 321 |
+  | 20-30 cm over | 93 of 98 (95 %) | 100 of 161 (62 %) |
+  | 30-50 cm over | 26 of 26 | 53 of 53 |
+  | 10-15 cm under | 775 of 828 (94 %) | 409 of 462 |
+  | 15-20 cm under | 256 of 283 (90 %) | 257 of 283 |
+  | 20-30 cm under | 230 of 235 (98 %) | 212 of 253 |
+
+  With a paved area under it a track counts as flush whatever its construction is known as: a depot's yard has none
+  (Vozovna Střešovice's leg from the street, records of 1999 up to 0.56 m over the lidar, the tracks 6 m beside it on
+  the lidar). On the network 317 bins (1.6 km) more take the lidar, at 30 places. Vozovna Hloubětín keeps its
+  archive by a step answer: the 2023 flight has the rebuilt depot's building site, 0.6-1.2 m under rails that lie
+  level across the yard within 2 cm (the maintainer, #971: assumed unchanged until newer data). No such rule for
+  DI's heights: counted, the lidar and the survey both 20 cm and more off DI on 598 m at 20 places, several of them
+  track built about the flight's time or since (Divoká Šárka - Dědina; the maintainer, #971), where DI is the newer.
 - **An archive record states its survey year (`ROK`), which says whether it or the 2023 lidar is the newer** (#539,
   2026-11-22): `DAT_VZNIK` is the database's (2008-03-10 on the 1,892 records of 1999, 53.9 km), `ROK` the survey's.
   Records up to 2022 stand over 0.5 m over the lidar on 0-1.1 % of their points (those within 1.5 m of it), records of
@@ -657,6 +715,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   - Level-1 walkway areas sometimes carry the parapet's top as their surface: Krejcárek's tram areas 0.9-1.3 m over
     the rails, the strip at Modřanská škola (line 17) 0.61 m, Čechův most's sidewalks 0.66-0.73 m (really a kerb
     over the road). `flushDtm` lays them; a flat deck takes its parapets from them.
+  - A level-1 street's kerb line is its foot, as on the ground (#979): on Čechův most (line 17 s 12988-13175 since the
+    route of #950) it lies at the rails' and the road's height on all 11 sections every 15 m (-21 to +6 cm), and the
+    sidewalk's back edge, its only other height, is the parapet's plinth over the south third (+0.28 to +0.68 m over
+    the kerb line), +0.00 to +0.24 m elsewhere. Until #979 `tools/kerbs.py` passed over every area off level 0, so no
+    deck sidewalk had a step: it rose from the road's level to the parapet's. `kerbs.decks` gives them the kerb and lays
+    a point 0.3-1.3 m over its kerb to it (higher is a stair or another structure, kept): on the built data of
+    2026-12-02, 133 raised areas on decks (lines 9 / 17 / 22 / 23 / 37: 22 / 46 / 10 / 11 / 43) and 134 points laid,
+    123 of them on line 17; Čechův's sidewalks then stand +0.03 m over the rails at the kerb (-0.07 before) and +0.22 at
+    most at the back (+0.79).
   - A span from OSM's bridge or the survey's level-1 bed includes the walled ramps up to the bridge: IPR's bare
     earth lies 0.0-0.4 m under the rails there and 2.3-14 m under the spans' bridges (`line_structures.py`
     `ramps`). The ramps stay spans: off a span, the street flush pulls the street beside a walled ramp up to the

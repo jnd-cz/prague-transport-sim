@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The street survey's 3D lines as they come, for review mode's Source layer (#140) and the ground's stairs:
     python -P -E tools/zps_source.py --line 17      -> data/lineN.zps.json
+    python -P -E tools/zps_source.py --city         -> data/city.zps.json: the same round every track of the city's
+                                                       graph (#715 step 4, stage C), from the districts raw/dtm/ holds
 
 dtm.py turns the survey (ZPS) into areas with fitted heights; review mode shows those. This keeps the
 source next to them: every boundary line (Hranice_*), wall and terrain edge of the line's districts
@@ -35,6 +37,7 @@ from geo import Frame  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEEP = ("Hranice", "Zeď", "Terénní_hrana")
+CITY = "city"   # (tools/dtm.py CITY: the city in a line's place)
 
 
 def stairs_areas(path):
@@ -54,16 +57,20 @@ def in_stairs(stairs, loc):
     return stairs is not None and len(loc) >= 2 and len(stairs.query(shapely.LineString([p[:2] for p in loc]), predicate="within")) > 0
 
 
-def main(line_id):
+def corridor(points):
+    """dtm.py's corridor: 40 m cells, two around every point of the route (both directions) or of the city's tracks."""
+    return {(int(p[0] // 40) + dx, int(p[1] // 40) + dy) for p in points for dx in range(-2, 3) for dy in range(-2, 3)}
+
+
+def build(points, districts, dtm_path):
+    """{kinds, lines} round `points` (the corridor's) from the districts' packages; the step lines inside the level-0
+    stairs areas of the survey file `dtm_path`."""
     F = Frame()
-    line = json.load(open(os.path.join(ROOT, "data", f"line{line_id}.json"), encoding="utf-8"))
-    # (dtm.py's corridor: 40 m cells, two around every route point of both directions)
-    cells = {(int(p[0] // 40) + dx, int(p[1] // 40) + dy) for p in line["path"] + line.get("pathBack", [])
-             for dx in range(-2, 3) for dy in range(-2, 3)}
-    stairs = stairs_areas(os.path.join(ROOT, "data", f"line{line_id}.dtm.json"))
+    cells = corridor(points)
+    stairs = stairs_areas(dtm_path)
     kinds, out, seen = [], [], set()
     near = gpkg.near(cells, 40, (F.E0, F.N0))  # (a line's box can reach a corridor cell: decoded and asked vertex by vertex)
-    for package in select_packages(ROOT, districts=DTM[line_id]):
+    for package in select_packages(ROOT, districts=districts):
         for t, info in gpkg.layers(package.kr).items():
             name = t.split("#")[-1].split("_", 1)[-1]
             steps = name == STEPS
@@ -91,14 +98,27 @@ def main(line_id):
                         row += [round(x, 2), round(y, 2), round(z, 2) if z else None]
                     out.append(row)
 
-    res = {"kinds": kinds, "lines": out}
+    return {"kinds": kinds, "lines": out}
+
+
+def main(line_id):
+    if line_id == CITY:
+        import dtm
+        place = dtm.city_place(ROOT)   # (the graph's edges as points, the districts raw/dtm/ holds)
+        res = build(place["path"], place["districts"], os.path.join(ROOT, "data", "city.dtm.json"))
+        res["graph"] = place["graph"]
+        dst, what = os.path.join(ROOT, "data", "city.zps.json"), f"the city (graph {place['graph']}, {len(place['districts'])} districts)"
+    else:
+        line = json.load(open(os.path.join(ROOT, "data", f"line{line_id}.json"), encoding="utf-8"))
+        res = build(line["path"] + line.get("pathBack", []), DTM[line_id], os.path.join(ROOT, "data", f"line{line_id}.dtm.json"))
+        dst, what = os.path.join(ROOT, "data", f"line{line_id}.zps.json"), f"line {line_id}"
+    out, kinds = res["lines"], res["kinds"]
     res["provenance"] = sources.stamp("zps_source.py", {"lines": sources.single("streets", "zps", len(out))})
     res["attribution"] = sources.attribution(res["provenance"])
-    dst = os.path.join(ROOT, "data", f"line{line_id}.zps.json")
     with replacing(dst, "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False, separators=(",", ":"))
-    print(f"line {line_id}: {len(out)} source lines of {len(kinds)} kinds -> {dst} ({os.path.getsize(dst) / 1e6:.1f} MB)")
+    print(f"{what}: {len(out)} source lines of {len(kinds)} kinds -> {dst} ({os.path.getsize(dst) / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":
-    main(sys.argv[sys.argv.index("--line") + 1] if "--line" in sys.argv else "17")
+    main(CITY if "--city" in sys.argv else sys.argv[sys.argv.index("--line") + 1] if "--line" in sys.argv else "17")
