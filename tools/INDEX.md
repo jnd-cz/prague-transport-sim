@@ -133,7 +133,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `stairs_review.py` (-P -E): The survey's stairs as the ground draws them: measured per line, and the worst for the user's review (#… · DATA.md › Everyday use
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · DEVELOPING.md › The city's steps
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
-- `stepped_review.py` (-P -E): Review cards for the curves drawn in steps (#368): every place tools/lint.js `steppedCurves`… · DEVELOPING.md › The single steps
+- `stepped_review.py` (-I): tools/lint.js `steppedCurves`' rule in Python (#368, #672): where a polyline turns in a step wi… · DEVELOPING.md › The single steps
 - `stop_depots.py` (-P -E): The depot nearest by track to every tram platform (#985 step 5): data/city.depots.json, which the vehicle runs read
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
@@ -164,7 +164,6 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_profile.py` (-P -E): Vertical track profile: the smallest change to the selected rail heights that keeps every chang… · DEVELOPING.md › The step cache
 - `track_sources.py` (-P -E): Where a line's track did not come from DI (#20, #237). · DEVELOPING.md › Review mode
 - `track_span_evidence.py` (-P -E): Explicitly reviewed structure profiles; no proposal is applied automatically (#106). · DEVELOPING.md › Review mode
-- `track_steps.py` (-P -E): The places where the rail as built steps, for the maintainer's review (#344): reports/review/track-steps.json.
 - `track_structure_review.py` (-P -E): Group held heights into structure decisions, without approving a height (#106). · DEVELOPING.md › Review mode
 - `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of the maintainer's marks and the survey's
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.

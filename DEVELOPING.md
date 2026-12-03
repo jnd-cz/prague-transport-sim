@@ -190,10 +190,10 @@ curve holds 500 m as near the data as it can. Only rails that would not meet at 
 `"outliers": "drop"` (the note "Discard the outliers") the points it misses the band at are dropped, worst first, and
 it is fitted to the rest; `follow the data` given since the floor's date lets it go below 500 m there (one given before
 gives way only to the floor). An answered place leaves the list; `reports/line-heights.json` lists the dropped points.
-`python -P -E tools/stepped_review.py reports/headless` (after `headless.py --checks lint`) writes
-`reports/review/stepped-curves.json`: every curve the `steppedCurves` check flags, with its step's size (the corner over
-5 m beyond the curve's own, and how far the track leaves the smooth curve of its flanks); `smooth into one curve`
-(`trackSources.steppedAnswers`, read by `tools/di_network.py`) frees DI's vertices within 10 m of the place.
+The curves drawn in steps (the `steppedCurves` check) were reviewed in #368: `smooth into one curve`
+(`trackSources.steppedAnswers`, read by `tools/di_network.py`, stated on DI's own lines by `tools/stepped_review.py`'s
+`stepped_places`, the check's rule) frees DI's vertices within 10 m of the place. The set's writer went with its last
+place (#729).
 
 After a rebuild: `python -I tools/snapshot.py data-publish --note "…"` and commit `data/MANIFEST.json`.
 
@@ -916,7 +916,8 @@ edges); `--import` takes the answers into `data/truth.json` `grassReview`, and g
 `?line=9&review=reports/review/stairs-9.json` asks what kind of stairs stand where the ground draws a survey stairs area
 steeper than 1:1, and at the places #447's thread named (`python -P -E tools/stairs_review.py`, which prints the stairs
 per line, one flight or not and how steep; `--table` alone); `--import` takes the kinds into `data/truth.json`
-`stairsReview`, keyed by a point inside the area.
+`stairsReview`, keyed by a point inside the area. Its five sets were answered and imported, and deleted with #447 closed
+(#729); a new run writes a set only for places not answered.
 `?line=17&review=reports/review/sidewalk-walls-17.json` asks at which level a walkway meets a wall where the survey's
 heights there and IPR's lidar part by over 1 m (#653; `python -P -E tools/sidewalk_walls_review.py`, which prints the
 metres per line and kind; `--table` alone, `--list N` each kind's longest stretches); `--import` takes the answers into
