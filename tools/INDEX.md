@@ -117,6 +117,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the r… · DEVELOPING.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that waits… · DEVELOPING.md › The review directory
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
+- `ride_log.py` (-P -E): A ride's steady drive and brake steps from a phone's accelerometer and its GPS track, against the model's (#1016).
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/ (#… · DEVELOPING.md › The limits against real rides
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
