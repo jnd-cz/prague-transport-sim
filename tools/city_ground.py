@@ -26,8 +26,10 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
 
 Many tiles take one shared turn of the heavy jobs and build --jobs at once, each in a process of its own (its peak
 memory is the tile's; nothing is carried from one tile to the next), every 8th tile first so that a run cut short is
-still a sample of the whole. A failed tile is counted and the rest go on. The summary (reports/places/city-summary.json
-and a few lines) adds the reports up: the steps' times, the memory, the lines' differences, the margins' verdicts.
+still a sample of the whole. A failed tile is counted and the rest go on. --resume leaves out a tile with a report of
+the same ring and margin that holds the margins asked for. The summary (reports/places/city-summary.json, -margins
+with --margins, and a few lines) adds the reports up: the steps' times, the memory, the lines' differences, the
+margins' verdicts.
 """
 import argparse
 import json
@@ -223,6 +225,13 @@ def report_of(tile, margin=None):
         return None
 
 
+def fits(rep, run):
+    """Whether a tile's report is of this run: the same ring and margin, and every margin the run asks for (a report
+    with more margins holds the ring's build too)."""
+    got = (rep or {}).get("run")
+    return bool(got) and "steps" in rep and (got["ring"], got["margin"]) == (run["ring"], run["margin"]) and set(run["margins"]) <= set(got["margins"])
+
+
 def one(job):
     """A tile in a worker process (many()): (its name, whether it ran, all it printed, a failure's traceback too)."""
     import contextlib
@@ -406,14 +415,14 @@ def main(argv=None):
         if not a.streets and not has_streets():
             raise SystemExit("city_ground: no data/city.streets.json (street_profile.py --city, a rebuild step): each tile "
                              "would build its own street squares, 26 s a square; --streets to do so")
-        todo = [t for t in tiles if not (a.resume and (report_of(t, a.margin) or {}).get("run") == run)]
+        todo = [t for t in tiles if not (a.resume and fits(report_of(t, a.margin), run))]
         print(f"{len(tiles)} tiles, {len(tiles) - len(todo)} with a report of this run left out", flush=True)
         if todo:
             failed = many(todo, a)
-    reps = [r for r in (report_of(t, a.margin) for t in tiles) if r and r.get("run") == run and "steps" in r]
+    reps = [r for r in (report_of(t, a.margin) for t in tiles) if fits(r, run)]
     s = summary(reps)
     s["run"], s["failed"] = run, failed
-    name = "city-summary" + ("" if a.margin is None else f"-m{a.margin:g}") + ".json"
+    name = "city-summary" + ("" if a.margin is None else f"-m{a.margin:g}") + ("-margins" if a.margins else "") + ".json"
     with open(os.path.join(ROOT, "reports", "places", name), "w", encoding="utf-8", newline="\n") as f:
         json.dump(s, f, indent=1, ensure_ascii=False)
     print("\n".join(summary_lines(s)), flush=True)

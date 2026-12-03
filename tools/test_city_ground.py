@@ -148,6 +148,15 @@ class TheSummary(unittest.TestCase):
         self.assertIn("100 m against the ring: 1 of 2 tiles the same", text)
         self.assertIn("line 9: 2 tiles, 80.0 % of its vertices the same", text)
 
+    def test_a_report_with_more_margins_is_of_the_run_too(self):
+        rep = {"run": {"ring": 1, "margin": None, "margins": [100.0, 200.0]}, "steps": []}
+        self.assertTrue(cg.fits(rep, {"ring": 1, "margin": None, "margins": []}))
+        self.assertTrue(cg.fits(rep, {"ring": 1, "margin": None, "margins": [100.0]}))
+        self.assertFalse(cg.fits(rep, {"ring": 1, "margin": None, "margins": [50.0]}))
+        self.assertFalse(cg.fits(rep, {"ring": 1, "margin": 100.0, "margins": []}))
+        self.assertFalse(cg.fits(None, {"ring": 1, "margin": None, "margins": []}))
+        self.assertFalse(cg.fits({"tile": "old"}, {"ring": 1, "margin": None, "margins": []}))
+
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
         self.assertEqual((s["tiles"], s["seconds"], s["lines"]), (0, {"n": 0}, {}))
