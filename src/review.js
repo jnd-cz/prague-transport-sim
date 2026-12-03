@@ -52,6 +52,10 @@ const ORTHO_CREDIT = 'Ortofoto: IPR Praha (CC BY 4.0)';
 const TRACK_COLORS = { di: '#ff8c1a', osm: '#e040fb', dtmp: '#ffe14a', ortho: '#7cff6b' };
 const options = (f) => f.options || (f.kind === 'trackheight' ? OPTIONS.trackheight : f.src === 'kerbs' || f.kind.startsWith('kerb') ? OPTIONS.kerb : f.src === 'seams' ? OPTIONS.seam : OPTIONS.file);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// a card of a set by rule and sample (#729, tools/review_rule.py): its class's rule, and what the rule decides
+const ruleText = (c) => `<b>${esc(c.class)}</b>: ${c.rule ? `${esc(c.rule)}.` : 'no rule:'} `
+  + (c.byRule ? `A sample of the class's ${c.members}: ${c.cards} card${c.cards === 1 ? '' : 's'}, ${c.answered} answered; the other ${c.byRule} follow the rule unless an answer goes against it, which splits the class and asks again.`
+    : `Every one of the class's ${c.members} is asked.`);
 // how many points an answer places on the map: one (#258), two (a platform's ends, #967), 'many' (the poles along a
 // stretch, #277: placed until the answer's button is pressed again), or none
 const placesOf = (f, o) => (o && f?.placeOptions?.[o]) || (o && o === f?.placeOption ? 1 : 0);
@@ -379,7 +383,8 @@ body.review #gl { touch-action: none }
     this.list = all.filter((f) => !this.todo || !this._answer(f)?.v || this.kept.has(fid(f))).sort((a, b) => b.mag - a.mag);
     const height = this.findings.filter((f) => f.kind === 'trackheight');
     const across = height.length ? ` · track heights: ${height.filter((f) => this._answer(f)?.v).length} / ${height.length} answered across lines${this.otherAnswersReady ? '' : ' (loading or offline)'}` : '';
-    this.$('rvCount').textContent = `${all.filter((f) => this.verdicts.get(fid(f))?.v).length} / ${all.length} done${across}`;
+    const ruled = [...new Map(all.filter((f) => f.cls).map((f) => [f.cls.class, f.cls])).values()].reduce((a, c) => a + c.byRule, 0);
+    this.$('rvCount').textContent = `${all.filter((f) => this.verdicts.get(fid(f))?.v).length} / ${all.length} done${ruled ? ` · ${ruled} more decided by the rule` : ''}${across}`;
     this.$('rvList').innerHTML = this.list.slice(0, 400).map((f, i) => {
       const w = this.where(f.x, f.y);
       const r = this._answer(f);
@@ -433,6 +438,7 @@ body.review #gl { touch-action: none }
     this.$('rvCard').innerHTML = `
 <div><span class="kind">${esc(f.kind)}</span> <span class="dim">(${f.src}, ${this.cur + 1} / ${this.list.length})</span></div>
 <div>${esc(f.info)}</div>
+${f.cls ? `<div class="dim" id="rvRule">${ruleText(f.cls)}</div>` : ''}
 ${f.marks ? `<div class="dim">${f.marks.map((m) => `<span style="color:${esc(m.color || '#fff')}">●</span> ${esc(m.label || '')}`).join(' · ')}</div>` : ''}
 ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>

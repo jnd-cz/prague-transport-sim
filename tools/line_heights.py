@@ -1558,6 +1558,9 @@ def radius_review(chs, snapshot):
                     'answer_previews': previews})
     out.sort(key=lambda f: -f['mag'])
     dst = ROOT / 'reports' / 'review' / 'track-radius.json'
+    if not out:   # (a set with no card left goes, #729)
+        dst.unlink(missing_ok=True)
+        return out
     with replacing(dst, 'w', encoding='utf-8', newline='') as fh:
         json.dump({'schema': 1, 'snapshot': snapshot, 'issue': REVIEW_ISSUE,
                    'title': f'Track radius: where no curve of {floor:.0f} m fits the data',

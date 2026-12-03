@@ -54,6 +54,26 @@ class Index(unittest.TestCase):
         self.assertEqual((s["track-z.json"]["issue"], s["track-z.json"]["lines"], s["track-z.json"]["title"]), (106, ["17"], "Archived heights"))
         self.assertEqual(s["mystery.json"]["unknown"], ["issue", "lines"])
 
+    def test_a_set_by_rule_carries_its_classes_and_what_its_rules_decide(self):
+        # (#729, tools/review_rule.py: the split class has no cards of its own; its parts' byRule add up)
+        classes = [{"class": "c", "rule": "r", "members": 30, "answered": 1, "against": 1, "splitBy": "d", "into": ["c/a", "c/b"]},
+                   {"class": "c/a", "parent": "c", "rule": "r", "members": 10, "answered": 1, "against": 1, "cards": 9, "byRule": 0},
+                   {"class": "c/b", "parent": "c", "rule": "r", "members": 20, "answered": 0, "against": 0, "cards": 10, "byRule": 10}]
+        self.write("ruled.json", {"issue": 1, "line": "9", "classes": classes, "findings": [{"x": 1, "y": 2, "class": "c/a"}]})
+        self.write("wrong.json", {"issue": 1, "line": "9", "classes": [{"class": "c", "members": 5, "answered": 0, "cards": 1, "byRule": 1}],
+                                  "findings": [{"x": 1, "y": 2, "class": "c"}]})
+        self.write("plain.json", {"issue": 1, "line": "9", "findings": [{"x": 1, "y": 2}]})
+        s = self.sets()
+        self.assertEqual((s["ruled.json"]["classes"], s["ruled.json"]["byRule"], s["ruled.json"].get("problems")), (2, 10, None))
+        self.assertEqual(len(s["wrong.json"]["problems"]), 1)
+        self.assertNotIn("classes", s["plain.json"])
+
+    def test_a_file_with_no_finding_left_is_a_stub(self):
+        self.write("empty.json", {"issue": 1, "findings": []})
+        self.write("spans.json", {"spans": []})
+        self.write("a-9.json", {"issue": 1, "findings": [{"x": 1, "y": 2}]})
+        self.assertEqual(review_sets.stubs(self.folder), ["empty.json"])
+
     def test_build_without_github(self):
         self.write("a-9.json", {"issue": 1, "findings": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]})
         with mock.patch.object(review_sets, "lines_of", return_value=LINES):
@@ -111,6 +131,13 @@ class Committed(unittest.TestCase):
     def test_every_committed_set_names_its_issue_and_lines(self):
         unknown = [s["file"] for s in review_sets.sets() if s["unknown"]]
         self.assertEqual(unknown, [], "give the set's tool an issue and lines to write, or a KNOWN entry")
+
+    def test_no_committed_set_is_an_empty_stub(self):
+        # (#729: a tool whose set has no card left deletes the file)
+        self.assertEqual(review_sets.stubs(), [])
+
+    def test_every_committed_set_by_rule_adds_up(self):
+        self.assertEqual({os.path.basename(s["file"]): s["problems"] for s in review_sets.sets() if s.get("problems")}, {})
 
     def test_every_known_entry_is_a_set(self):
         names = {os.path.basename(s["file"]) for s in review_sets.sets()}

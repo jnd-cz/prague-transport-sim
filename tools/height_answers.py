@@ -2,7 +2,7 @@
 """The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 
 The answers (data/truth.json trackHeights radiusAnswers and stepAnswers, `load`) are this module's globals, read here by
-the rules and by line_heights' solver: whatever sets them (line_heights `main`, tools/track_steps.py, the tests in
+the rules and by line_heights' solver: whatever sets them (line_heights `main`, the tests in
 tools/test_line_heights.py) sets them on this module. `apply` runs the rules on the chains' 5 m bins before the smoother;
 `answer_at`, `ground_at` and `below_floor` answer the solver at a place; `staged_heights` stages the heights with the
 maintainer's reviewed spans as evidence.
