@@ -36,7 +36,7 @@ import placement as pl  # noqa: E402
 ROOT = cp.ROOT
 CITY = os.path.join(ROOT, "reports", "city_placement.city.json")  # (the city's file as the check built it)
 WINDOW = (-60.0, 120.0)   # m about a signal's s0 where its inputs are compared
-SAME_AT = 0.5             # m: a signal's stop line or a stop's sign this near is the same
+SAME_AT = 0.5             # m: a stop's sign or point this near is the same (a signal's stop line: cp.PLACE_TOL, as merged)
 PLAT_TOL = 2.0            # m: a platform's end this near is the same
 CROSS_TOL = 2.0           # m: a crossing this near is the same
 
@@ -157,7 +157,7 @@ def signal_case(s0, line_in, walk_in, own_same, notram_same=False):
 def same_signal(a, b):
     """(same stop line, same rule and flags) of two signals as dicts {at, rule, drop, demand, hang}."""
     flags = all(bool(a.get(k)) == bool(b.get(k)) for k in ("drop", "demand", "hang"))
-    return abs(a["at"] - b["at"]) <= SAME_AT and a.get("rule") == b.get("rule") and flags
+    return abs(a["at"] - b["at"]) <= cp.PLACE_TOL and a.get("rule") == b.get("rule") and flags
 
 
 def check_line(line, res, ex, ex_back):
