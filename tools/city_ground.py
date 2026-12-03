@@ -22,8 +22,8 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   within NEAR_ROUTE of the line's route apart from the ones past it. A line's copy holds the tracks within 60 m of
   its route and its survey 80 m round it, the tile every track and the survey of the whole box: past the route's
   reach the two differ by rule, near it they should not.
-- **border** and the summary's **seams**: the tile's vertices on each of its four sides, and over the tiles of a run
-  each shared side of two neighbours compared: where the two hold the same points at the same heights the tiles meet
+- **border** and the summary's **seams**: the tile's vertices on each of its four sides, per build, and over the tiles
+  of a run each shared side of two neighbours compared, per build: where the two hold the same points at the same heights the tiles meet
   without a gap.
 - **margins** (--margins): the tile built from M metres round it against the same tile built from the ring, the
   slice the same: what a rule reads farther than M m off shows as a vertex or a triangle in one build only. The
@@ -170,7 +170,8 @@ def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=Fa
     box = tile_box(e, n)
     rep = {"tile": tile, "run": {"ring": ring, "margin": margin, "margins": sorted(margins)},
            "slice": {k: len(sl.get(k) or []) for k in ("tracks", "areas", "platforms", *city_tile.OSM)},
-           "builds": builds, "built": gpl.measures(*mine, box), "border": border_of(mine[0], box), "lines": {}}
+           "builds": builds, "built": gpl.measures(*mine, box),
+           "border": {label: border_of(kept[label][0][0], box) for label, _ in boxes}, "lines": {}}
     if margins:
         rep["margins"] = {label: gpl.locality(kept[label][0], mine, kept[label][1]) for label, _ in boxes[:-1]}
     for ln in city_tiles.listed().get((e, n), []):
@@ -282,11 +283,12 @@ def border_of(V, box, q=1000):
     return out
 
 
-def seams(reps):
-    """The tiles' shared sides compared (their reports' `border`): {sides, the same, points in one tile only, points
-    at another height (the same place along the side in both, no height in common), not the same (the first few)}."""
+def seams(reps, label):
+    """The tiles' shared sides compared, of the builds `label` (their reports' `border`): {sides, the same, points in
+    one tile only, points at another height (the same place along the side in both, no height in common), not the
+    same (the first few)}."""
     import city_tile
-    by = {city_tile.cell(r["tile"]): r["border"] for r in reps if r.get("border")}
+    by = {city_tile.cell(r["tile"]): r["border"][label] for r in reps if label in (r.get("border") or {})}
     out = {"sides": 0, "the same": 0, "points in one tile only": 0, "points at another height": 0, "most cm": 0.0, "not the same": []}
     for (e, n), b in sorted(by.items()):
         for other, mine, theirs in (((e + 1, n), "E", "W"), ((e, n + 1), "N", "S")):
@@ -479,7 +481,7 @@ def summary(reps):
             d["points at another height"] += p["points"]
             d["max cm"] = max(d["max cm"], p["max cm"])
     out["steps"] = {k: spread(v) for k, v in steps.items()}
-    out["seams"] = seams(reps)
+    out["seams"] = {label: seams(reps, label) for label in sorted({k for r in reps for k in (r.get("border") or {})})}
     for d in out["builds"].values():
         d["seconds"], d["peak GB"] = spread(d["seconds"]), spread(d["peak GB"])
         d["steps"] = {k: spread(v) for k, v in d["steps"].items()}
@@ -500,10 +502,10 @@ def summary_lines(s):
         top = sorted(b["steps"].items(), key=lambda kv: -kv[1]["sum"])
         out.append(f"  the build, {label}: {b['seconds']['median']} s at the median, {b['peak GB']['median']} GB; "
                    + ", ".join(f"{k} {v['median']}" for k, v in top))
-    if s.get("seams", {}).get("sides"):
-        m = s["seams"]
-        out.append(f"  seams: {m['the same']} of {m['sides']} shared sides the same; on the others {m['points in one tile only']} points in "
-                   f"one tile only, {m['points at another height']} at another height (max {m['most cm']} cm)")
+    for label, m in (s.get("seams") or {}).items():
+        if m["sides"]:
+            out.append(f"  seams, {label}: {m['the same']} of {m['sides']} shared sides the same; on the others {m['points in one tile only']} "
+                       f"points in one tile only, {m['points at another height']} at another height (max {m['most cm']} cm)")
     for label, m in s["margins"].items():
         out.append(f"  {label} against the ring: {m['the same']} of {m['tiles']} tiles the same; in the others {m['triangles in one only']} "
                    f"triangles and {m['vertices in one only']} vertices in one only, {m['points at another height']} points at another "

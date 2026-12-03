@@ -176,16 +176,17 @@ class TheSummary(unittest.TestCase):
         ex0, ey0, ex1, ey1 = geo.tile_box(4, 5)
         east_same = mm((ex0, y0 + 10, 200000), (ex0, y0 + 20, 200500), (ex0, y0 + 20, 201500))
         east_off = mm((ex0, y0 + 10, 200030), (ex0, y0 + 20, 200500), (ex0, y0 + 20, 201500), (ex0, y0 + 30, 5))
-        reps = lambda east: [{"tile": geo.tile_name(3, 5), "border": b},  # noqa: E731
-                             {"tile": geo.tile_name(4, 5), "border": cg.border_of(east, (ex0, ey0, ex1, ey1))}]
-        s = cg.seams(reps(east_same))
+        reps = lambda east: [{"tile": geo.tile_name(3, 5), "border": {"200 m": b}},  # noqa: E731
+                             {"tile": geo.tile_name(4, 5), "border": {"200 m": cg.border_of(east, (ex0, ey0, ex1, ey1))}}]
+        self.assertEqual(cg.seams(reps(east_same), "ring 1")["sides"], 0)
+        s = cg.seams(reps(east_same), "200 m")
         self.assertEqual((s["sides"], s["the same"], s["not the same"]), (1, 1, []))
-        s = cg.seams(reps(east_off))
+        s = cg.seams(reps(east_off), "200 m")
         self.assertEqual((s["sides"], s["the same"], s["points in one tile only"], s["points at another height"], s["most cm"]), (1, 0, 1, 1, 3.0))
         self.assertEqual(s["not the same"][0]["tiles"], [geo.tile_name(3, 5), geo.tile_name(4, 5)])
         # (through a file: lists in place of tuples)
         import json
-        self.assertEqual(cg.seams(json.loads(json.dumps(reps(east_same))))["the same"], 1)
+        self.assertEqual(cg.seams(json.loads(json.dumps(reps(east_same))), "200 m")["the same"], 1)
 
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
