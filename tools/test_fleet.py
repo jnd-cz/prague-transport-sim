@@ -152,7 +152,7 @@ def main():
                 errors = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
                 page.goto(f"{base}/?line={args.line}", timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 if k == 0:
                     r["dealer"] = page.evaluate(DEALER)
                 g = page.evaluate(GAME, {"secs": args.secs, "seed": args.seed})

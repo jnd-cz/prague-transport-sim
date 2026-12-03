@@ -69,7 +69,7 @@ KINDS = [
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js", "src/loading.js", "src/hud.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
-                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/cameras.js", "src/input.js", "src/perfTest.js",
+                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "tools/frametime.py", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "

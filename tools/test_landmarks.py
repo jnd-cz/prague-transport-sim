@@ -69,12 +69,12 @@ def main():
             page.add_init_script("""{ const gc = HTMLCanvasElement.prototype.getContext;
               HTMLCanvasElement.prototype.getContext = function (t, o) { return gc.call(this, t, (t === 'webgl2' || t === 'webgl') ? { ...(o || {}), preserveDrawingBuffer: true } : o); }; }""")
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             def shift(weather):
                 page.evaluate(f"""(() => {{ const s = document.getElementById('selStop'); s.value = '16'; s.dispatchEvent(new Event('change'));
                   document.getElementById('optWeather').value = '{weather}'; }})()""")
                 page.click("#btnStart")
-                page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=180000)
+                page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=180000)
                 page.evaluate("window.game.paused = true")
                 page.wait_for_timeout(1000)
             # (the weather is set when a shift starts)
@@ -82,7 +82,7 @@ def main():
             snow = page.evaluate("""async () => { const lm = await import('/src/landmarks.js');
               return { far: Math.round(window.camera.far), fog: window.scene.fog.far, haze: lm.LANDMARK_UNIFORMS.uLandmarkFar.value }; }""")
             page.evaluate("document.getElementById('btnToMenu').click()")
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=30000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=30000)
             shift("dry")
             r = page.evaluate(PROBE)
             r["snow"] = snow

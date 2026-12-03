@@ -662,6 +662,11 @@ pictures (`tools/shot.py`, the mirror's screenshots, `tools/frametime.py --headl
 (`tools/test_*.py`, `browser = gpu.launch(p)[0]`, #463) draw on the GPU through `tools/gpu.py`, and fall back to
 SwiftShader, saying so, where there is none.
 
+The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
+`page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
+evaluated with `eval` once it has to poll, and the page refuses it. `page.evaluate` takes either. A new inline script in
+a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
+
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
 or stopping the existing listener; use `--port 0` to allocate a free port atomically. `--url` explicitly
 uses an already-running server.

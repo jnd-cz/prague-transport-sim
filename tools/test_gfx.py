@@ -91,7 +91,7 @@ def rule(page, fails):
 
 def menu(page, url, more=""):
     page.goto(f"{url}{more}", timeout=180000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world",
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world",
                            timeout=180000)
 
 
@@ -139,7 +139,7 @@ def pages(context, url, line, fails):
     menu_ui.select(page, "#optScale", "auto")
     with page.expect_navigation(timeout=180000):
         menu_ui.uncheck(page, "#optAA")
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world",
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world",
                            timeout=180000)
     s = page.evaluate(STATE)
     if s["aa"] or s["check"] or s["buffer"] != [1280, 720]:
@@ -151,8 +151,8 @@ def pages(context, url, line, fails):
     menu_ui.check(page, "#optAuto")
     page.click("#btnStart")
     try:
-        page.wait_for_function("window.renderer.getContext().drawingBufferWidth === 960", timeout=60000)
-        page.wait_for_function("window.gfx.auto.length === 2 && window.renderer.getContext().drawingBufferWidth === 1280", timeout=60000)
+        page.wait_for_function("() => window.renderer.getContext().drawingBufferWidth === 960", timeout=60000)
+        page.wait_for_function("() => window.gfx.auto.length === 2 && window.renderer.getContext().drawingBufferWidth === 1280", timeout=60000)
     except PlaywrightError:
         pass
     page.wait_for_timeout(300)  # (the frames after the step back)

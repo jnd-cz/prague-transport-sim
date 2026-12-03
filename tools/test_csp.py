@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The pages' Content-Security-Policy (#713): index.html (the game, its review mode and the package installer),
+overview.html and reviews.html. Without a browser: each page has one policy before anything it loads, no inline code but
+index.html's importmap, whose sha256 the policy names (a changed map needs its hash changed), and no handler attributes.
+In a browser: the game loads a line, starts a run and opens the packages' menu, review mode opens at a place, and the two
+review pages load, each with no violation of its policy; a script put into the page is refused (the policy holds).
+python -P -E tools/test_csp.py (its own server on a free port)."""
+
+import base64
+import faulthandler
+import functools
+import hashlib
+import http.server
+from pathlib import Path
+import re
+import sys
+import threading
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gpu  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = ["index.html", "overview.html", "reviews.html"]
+POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
+LINE = 17
+# (the violations as the page sees them, from its first script on)
+WATCH = """window.__csp = [];
+document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));"""
+# a script put into the page by a script: refused by the policy, and noted
+INJECT = """() => { window.__ran = false; const s = document.createElement('script'); s.textContent = 'window.__ran = true';
+  document.head.append(s); return new Promise((r) => setTimeout(() => r(window.__ran), 200)); }"""
+
+
+def text(page):
+    return (ROOT / page).read_bytes().decode("utf-8")
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+class Static(unittest.TestCase):
+    def test_one_policy_first(self):
+        for page in PAGES:
+            t = text(page)
+            m = list(POLICY.finditer(t))
+            self.assertEqual(len(m), 1, page)
+            first = min(i for i in (t.find("<script"), t.find("<link"), t.find("<style")) if i >= 0)
+            self.assertLess(m[0].start(), first, f"{page}: the policy comes after something it should cover")
+            policy = m[0].group(1)
+            for d in ("default-src 'self'", "object-src 'none'", "base-uri 'self'"):
+                self.assertIn(d, policy, page)
+            self.assertNotIn("'unsafe-eval'", policy, page)
+            self.assertNotRegex(policy, r"script-src[^;]*'unsafe-inline'", page)
+
+    def test_inline_code(self):
+        for page in PAGES:
+            t = text(page)
+            self.assertIsNone(re.search(r"<[a-z]+[^>]*\son[a-z]+=", t), f"{page}: a handler attribute")
+            inline = [(m.group(1), m.group(2)) for m in re.finditer(r"<script([^>]*)>(.*?)</script>", t, re.S)
+                      if "src=" not in m.group(1)]
+            for attrs, body in inline:
+                self.assertIn('type="importmap"', attrs, f"{page}: inline code")
+                digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode()
+                self.assertIn(f"'sha256-{digest}'", POLICY.search(t).group(1), f"{page}: the importmap's hash")
+
+
+class InTheBrowser(unittest.TestCase):
+    def test_no_violations(self):
+        if not (ROOT / "data" / f"line{LINE}.json").exists():
+            self.skipTest("no line data in data/ (snapshot.py data-fetch)")
+        faulthandler.dump_traceback_later(300, exit=True)
+        handler = functools.partial(Quiet, directory=ROOT)
+        seen = {}
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            browser, _ = gpu.launch(p, quiet=True)
+            try:
+                def visit(name, url, ready, then=None):
+                    page = browser.new_page(viewport={"width": 960, "height": 540})
+                    errors = []
+                    page.on("pageerror", lambda e: errors.append(str(e)))
+                    page.add_init_script(WATCH)
+                    page.goto(base + url, timeout=180000)
+                    page.wait_for_function(ready, timeout=240000, polling=500)
+                    if then:
+                        then(page)
+                    page.wait_for_timeout(1500)
+                    ran = page.evaluate(INJECT)
+                    csp = page.evaluate("window.__csp")
+                    page.close()
+                    seen[name] = {"csp": csp, "ran": ran, "errors": errors}
+
+                def game(page):
+                    # (the menu's Vehicles and add-ons tab: the installer, src/packagesMenu.js; then a run)
+                    page.click("#btnVehicles")
+                    page.wait_for_function("document.getElementById('pkgBody').childElementCount > 0", timeout=30000)
+                    page.evaluate("""async () => { window.headless = true;
+                      const run = await window.startRun({ seed: 1, startStop: 0, trip: 0, weather: 'dry', obstacles: 'normal',
+                        temp: 'autumn', autopilot: true });
+                      run.game.paused = false; for (let k = 0; k < 300; k++) run.step(1 / 30, null, window.camera); }""")
+                loaded = "() => document.getElementById('loading')?.classList.contains('hidden')"
+                visit("game", f"/index.html?line={LINE}", loaded, game)
+                visit("review", f"/index.html?line={LINE}&review", "() => window.review && window.review.T", None)
+                for page in ("overview.html", "reviews.html"):
+                    visit(page, f"/{page}", "() => document.readyState === 'complete'")
+            finally:
+                browser.close()
+                server.shutdown()
+        faulthandler.cancel_dump_traceback_later()
+        for name, r in seen.items():
+            with self.subTest(page=name):
+                print(f"{name}: {len(r['csp'])} violations noted {r['csp'][:4]}; an injected script ran: {r['ran']}")
+                # (the one script the test put in, refused: the only violation)
+                self.assertFalse(r["ran"])
+                self.assertEqual([v for v in r["csp"] if not v.startswith("script-src-elem inline")], [])
+                self.assertEqual(len([v for v in r["csp"] if v.startswith("script-src-elem inline")]), 1)
+                self.assertEqual([e for e in r["errors"] if "Content Security Policy" in e], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

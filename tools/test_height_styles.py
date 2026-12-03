@@ -130,7 +130,7 @@ class HeightStyles(unittest.TestCase):
         try:
             page.route('**/data/truth.json',lambda route:route.fulfill(status=404,body='missing'))
             page.goto(self.url+'/?line=37')
-            page.wait_for_function("document.getElementById('loadPct')?.textContent==='Cannot start'",timeout=30000)
+            page.wait_for_function("() => document.getElementById('loadPct')?.textContent==='Cannot start'",timeout=30000)
             self.assertTrue(page.locator('#loading').is_visible())
             self.assertIn('data/truth.json',page.locator('#loadStep').inner_text())
             self.assertIn('404',page.locator('#loadStep').inner_text())

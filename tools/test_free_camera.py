@@ -45,9 +45,9 @@ def main():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"http://127.0.0.1:{server.server_address[1]}/index.html?line={a.line}&inspect", timeout=300000)
-        page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+        page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
         page.click("#btnStart")
-        page.wait_for_function("window.inspect && window.inspect.active", timeout=120000)
+        page.wait_for_function("() => window.inspect && window.inspect.active", timeout=120000)
         page.evaluate("""() => { window.inspect.paused = true;
           window.addEventListener('contextmenu', (e) => { window.menuPrevented = e.defaultPrevented; }); }""")
 

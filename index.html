@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What the page may load and run (#713; tools/test_csp.py holds it): its own files; three.js from jsDelivr at its pinned
+     version and the importmap below by its hash (change the hash with the map); packages from any https address (the
+     installer's), the weather's and the orthophoto's hosts; files of installed packages as blob: URLs. No inline code. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.160.0/ 'sha256-yMaOCZteqXv9xxtDrCYbwQy+cq2p1VWGcy7yXG6Mw2E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://gs-pub.praha.eu; font-src 'self' https://cdn.jsdelivr.net/gh/amcchord/datto-d-din@e199c8441e758d6e492cd01ef52c3c67ba4bae26/; connect-src 'self' data: blob: https:; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- (added to the home screen it opens full screen, #485; Safari on an iPhone reads its own tags, not the manifest) -->
 <link rel="manifest" href="app.webmanifest">
@@ -388,19 +392,8 @@
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-<script>
-// a module that does not arrive stops the page before any of its code runs, the translations included (#371)
-function noCode() {
-  const cs = (navigator.language || '').toLowerCase().startsWith('cs');
-  document.getElementById('loadPct').textContent = cs ? 'Nelze spustit' : 'Cannot start';
-  document.getElementById('loadStep').textContent = cs ? 'Kód hry se nenačetl: zkontrolujte připojení a načtěte stránku znovu.' : "The game's code did not load: check the connection and reload the page.";
-}
-</script>
-<script type="module" src="src/main.js" onerror="noCode()"></script>
-<script type="module">
-  import { initAnnouncementMenu } from './src/audio.js';
-  import { getLang, onLangChange } from './src/i18n.js';
-  initAnnouncementMenu(getLang, onLangChange);
-</script>
+<script src="src/boot.js"></script>
+<script type="module" src="src/main.js"></script>
+<script type="module" src="src/announceMenu.js"></script>
 </body>
 </html>

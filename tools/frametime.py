@@ -70,7 +70,7 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
                 errors = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
                 page.goto(f"{base}/?line={line}" + "".join(f"&{q}" for q in params.split("&") if q), timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 r = page.evaluate("async (o) => { const { run } = await import('/tools/bench/frametime.js'); return await run(o); }",
                                   {"model": model, "frames": frames, "warm": warm, "fov": fov, "livery": livery or None, "traffic": traffic, "stop": stop, "ratio": ratio})
                 r["errors"] = errors[:3]

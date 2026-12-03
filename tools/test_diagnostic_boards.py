@@ -62,9 +62,9 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.click("#btnStart", no_wait_after=True)
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=120000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=120000)
             r["start"] = page.evaluate(STATE)
             page.keyboard.press("F8")
             r["f8"] = page.evaluate(STATE)

@@ -225,7 +225,7 @@ def main():
             if data and not args.synthetic:
                 for mode in ("", "&boxcars"):
                     page.goto(f"{base}/?line={args.line}{mode}", timeout=300000)
-                    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                     if mode:
                         r["boxcars"] = b = page.evaluate("({ cars: window.cars })")
                         if b["cars"] is not None:
@@ -233,7 +233,7 @@ def main():
                         continue
                     page.evaluate("document.getElementById('optAuto').checked = false")
                     page.click("#btnStart")
-                    page.wait_for_function("window.game && window.traffic && window.camera", timeout=60000)
+                    page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     if gm["shown"] == 0 or gm["cars"] < gm["shown"]:
                         fails.append(f"game: {gm['shown']} cars in view, {gm['cars']} drawn as models")

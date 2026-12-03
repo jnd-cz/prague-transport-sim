@@ -206,7 +206,7 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{base}/?line={args.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             d = page.evaluate(LOOKS)
             g = page.evaluate(GAME, {"secs": args.secs, "seed": args.seed})
             ctx.close()

@@ -39,13 +39,13 @@ def main():
             page = browser.new_page(viewport={'width':1280,'height':720}, device_scale_factor=1)
             page.add_init_script('window.headless = true')
             page.goto(f'{url}/?line={a.line}&seed=79', timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             menu_ui.select(page, '#selTrip', index=0)
             menu_ui.select(page, '#optTemp', 'autumn')
             menu_ui.select(page, '#optWeather', 'dry')
             menu_ui.select(page, '#optObst', 'off')
             page.click('#btnStart')
-            page.wait_for_function('window.game', timeout=60000)
+            page.wait_for_function('() => window.game', timeout=60000)
             page.bring_to_front()
             page.evaluate('''args => {
               window._mirrorBench = {done:false};
@@ -53,7 +53,7 @@ def main():
                 value => {window._mirrorBench = {done:true,value}},
                 e => {window._mirrorBench = {done:true,error:String(e)}});
             }''', {'s':a.s,'seconds':a.seconds,'rounds':a.rounds})
-            page.wait_for_function('window._mirrorBench.done', timeout=(a.seconds*a.rounds*2+60)*1000, polling=500)
+            page.wait_for_function('() => window._mirrorBench.done', timeout=(a.seconds*a.rounds*2+60)*1000, polling=500)
             result = page.evaluate('window._mirrorBench')
             if result.get('error'):
                 raise RuntimeError(result['error'])
