@@ -13,7 +13,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `autopilot.js` (page): Dev tool: drives a game headlessly (fixed time step) to exercise the gameplay rules. · DEVELOPING.md › Baselines
 - `baseline_store.py` (-I): Main's regression baseline in the data store, and the machine's heavy-job lock (#157). Stdlib only: · DEVELOPING.md › Baselines
 - `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges, bedsNear, b… · DEVELOPING.md › The city's steps
-- `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548).
+- `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · DEVELOPING.md › Review findings files
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
