@@ -1597,7 +1597,9 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   brake, 5 m/s² emergency, 24 seated + 86 standing.
 - **The trams run on the city's track graph** (#32; `src/trackGraph.js`, `src/graphRoute.js`, `src/trackPlace.js`): a
   tram's place is an edge of `data/city.graph.json`, the metres along it and its direction, on its route's pieces (the
-  line file's `route`); `s` is its view, so the game, the autopilot and the panel read `s` as before. At a node the tram
+  line file's `route`); `s` is its view, so the game, the autopilot and the panel read `s` as before. `s` is added up
+  from the metres driven, as before: recomputed from the edge's metres it was ~1e-12 m off, which flipped a threshold a
+  frame early and moved line 17's seeds 4 and 5 (inside main's spread); added up, they equal main's. At a node the tram
   takes the leg the switch lies in (one against the route stops it at the tip: the wrong switch), and pushes a switch it
   trails through over to its own leg. A switch is keyed by its trunk (an edge end with two or more passes); a route
   request (the contact, IRC, an AI tram within 80 m) sets it unless a tram stands over it. The facing and trailing

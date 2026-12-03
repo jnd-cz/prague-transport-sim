@@ -131,7 +131,8 @@ export class Game {
     // (its facing and trailing switches, the crossings) is read from it; its switches start in their first legs, as
     // every run's (the page keeps the graph). Line data without a route over it has the build's lists at s.
     const graph = data.trackGraph, gr = route.graphRoute;
-    this.aiSwitchLog = { passed: 0, onRoute: 0, wrong: 0 }; // (the AI trams' facing switches, src/trackPlace.js log)
+    this.aiSwitchLog = { passed: 0, onRoute: 0, wrong: 0, waits: 0 }; // (the AI trams' facing switches, src/trackPlace.js log;
+    // waits: a switch held against an AI tram within its request's reach, once per tram and switch)
     if (graph && gr) {
       graph.reset();
       const at = (s) => route.at(s);

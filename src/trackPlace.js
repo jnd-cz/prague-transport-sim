@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A tram's place on the city's track graph (#32; docs/decisions/2026-11-29-city-data-model.md §2): the edge it is on,
 // the metres along it from the edge's first node and the way it runs, held with the piece of its route (src/graphRoute.js)
-// it is on. Its route position `s` is a view, so what reads `s` reads it as before.
+// it is on. Its route position `s` is a view, so what reads `s` reads it as before. While the tram drives, `s` is
+// added up from the metres driven as before (#32): recomputed from the edge's metres it differed by ~1e-12 m, enough to
+// flip a threshold a frame early and move whole runs (line 17 seeds 4 and 5). The place's metres match it to rounding.
 //
 // Driving on (`advance`) goes over the graph: at a node with a switch faced, the tram takes the leg the switch lies in.
 // Where that is not the route's leg the tram stops at the switch's tip (`blocked`, counted as `wrong`): the game decides
@@ -51,6 +53,7 @@ export class TrackPlace {
   // drive ds m (route metres) on: forward over the graph, back along the route. Returns s.
   advance(ds) {
     if (ds < 0) return this._back(-ds);
+    const want = this._s + ds;
     const P = this.route.pieces, last = P.length - 1;
     while (ds > 0) {
       if (this.beyond < 0) { const t = Math.min(ds, -this.beyond); this.beyond += t; ds -= t; continue; }
@@ -78,11 +81,13 @@ export class TrackPlace {
       this.off = P[this.i].from;
     }
     this._sync();
+    if (this.blocked === null) this._s = want;
     this._release();
     return this._s;
   }
 
   _back(ds) {
+    const want = this._s - ds;
     const P = this.route.pieces;
     while (ds > 0) {
       if (this.beyond > 0) { const t = Math.min(ds, this.beyond); this.beyond -= t; ds -= t; continue; }
@@ -97,6 +102,7 @@ export class TrackPlace {
     }
     this.blocked = null;
     this._sync();
+    this._s = want;
     this._release();
     return this._s;
   }

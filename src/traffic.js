@@ -1800,7 +1800,10 @@ export class Traffic {
     if (!t.place) return;
     const against = t.place.requestAhead(AI_REQUEST);
     if (t.place.blocked !== null) stop(t.s, 'switch');
-    else if (against !== null) stop(against - 1, 'switch');
+    else if (against !== null) {
+      if (t.switchWait !== against) { t.switchWait = against; this.game.aiSwitchLog.waits++; }
+      stop(against - 1, 'switch');
+    }
   }
 
   // (its fleet numbers back to the dealer; the drawing drops its model once it is in neither list)

@@ -322,7 +322,7 @@ def counts(check, r):
                 # (#32: the facing switches driven over on the graph by our tram and the AI trams, each in the leg its
                 # request set; ours stood at against the route, the driver's contact passed the wrong way; the AI trams')
                 **({"switches": sw["ours"]["passed"] + sw["theirs"]["passed"], "switchesWrong": sw["ours"]["wrong"],
-                    "aiSwitchesWrong": sw["theirs"]["wrong"]} if (sw := r.get("switches")) else {})}
+                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if (sw := r.get("switches")) else {})}
     if check == "redruns":
         return {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
     if check in STOPS_LIKE:

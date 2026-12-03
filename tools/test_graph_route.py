@@ -80,9 +80,13 @@ RUN = """async (line) => {
     const ds = 0.7 + (steps % 13) * 0.37;
     place.advance(ds);
     s += ds; steps++;
-    maxErr = Math.max(maxErr, Math.abs(place.s - s)); // (past the end it runs on, edge null)
-    const q = gr.placeAt(place.s);
-    if (q && (q.edge !== place.edge || Math.abs(q.off - place.off) > 1e-6)) { fail(`place at s ${place.s}: edge ${place.edge} ${place.off}, the route's ${q.edge} ${q.off}`); break; }
+    if (place.s !== s) { fail(`place at s ${place.s}, driven ${s}`); break; }
+    // its edge metres against s (s is added up as driven; at a node the place may stand at one piece's end where the
+    // route's placeAt gives the next one's start, the same point)
+    if (place.beyond) continue;
+    const p = gr.pieces[place.i], sp = p.k ? p.s0 + (place.off - p.from) / p.k : p.s0;
+    maxErr = Math.max(maxErr, Math.abs(sp - s));
+    if (Math.abs(sp - s) > 1e-6) { fail(`place at s ${s}: edge ${place.edge} ${place.off} is s ${sp}`); break; }
   }
   out.drive = { steps, maxErr, passed: place.log.passed, onRoute: place.log.onRoute, wrong: place.log.wrong };
   if (maxErr > 1e-3) fail(`driven place: s off the route's by ${maxErr} m`);
