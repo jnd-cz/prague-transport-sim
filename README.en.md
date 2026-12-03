@@ -249,7 +249,10 @@ tram, dark glass is the game.
 ### Menu options
 
 The menu opens on **Drive** (the line, the stop to start at and the trip); Start and Help stay at its foot and the
-language at its top whatever the tab. The other tabs hold the settings, kept on this device:
+language at its top whatever the tab. **Pick a run from the timetable** lists every tram trip of the day with its run,
+by line and run, by time or by stop (every line through it), irregular ones too (short turns, pull-outs, pull-ins); a
+trip of this line sets the stop and the trip, one of another built line opens its world, the rest say their route is
+not built yet. The other tabs hold the settings, kept on this device:
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
   outdoor temperature.
@@ -258,7 +261,9 @@ language at its top whatever the tab. The other tabs hold the settings, kept on 
 - **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.
 - **Data:** keep the settings on this device; the performance summary after a shift (ask, always or never);
-  reset everything to the defaults (the language and the line stay).
+  reset everything to the defaults (the language and the line stay); the timetable for the run cards: PID's zip
+  (data.pid.cz/PID_GTFS.zip as you download it, or an older one), kept in the browser; a day is read from the
+  newest that covers it, else from the game's own.
 - **About:** version, credits and licences, what's new, the source code.
 
 During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,

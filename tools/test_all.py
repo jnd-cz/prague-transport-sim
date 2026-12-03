@@ -36,6 +36,7 @@ NEEDS = {
     "test_cab_view.py": "data/line17.json",
     "test_panel.py": "data/line17.json",
     "test_gamepad.py": "data/line17.json",
+    "test_run_picker.py": "data/line37.json",
 }
 
 

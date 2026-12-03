@@ -223,6 +223,36 @@ class Page(unittest.TestCase):
                          + [f"2026-01-{d:02d}:new" for d in range(5, 12)])
         self.assertEqual(got["left"], 0)
 
+    def test_the_run_picker_orders_and_places_the_days_trips(self):
+        path = os.path.join(self.tmp.name, "pick.zip")
+        T.make_feed(path)
+        got = self.page.evaluate("""async (facts) => {
+          const { readRuns } = await import('/src/runCards.js');
+          const P = await import('/src/runPicker.js');
+          const day = await readRuns(await (await fetch('/_feed/pick.zip')).arrayBuffer(), facts, '2026-01-05', { calls: true });
+          const rows = P.tripRows(day);
+          const ids = (mode, o = {}) => P.pickRows(rows, day, { mode, ...o }).map((r) => r.id);
+          // this page drives line 1 from Alfa (its timetable: t5 at 06:00); line 2 from Alfa is built elsewhere
+          const here = P.hereIndex('1', 'Alfa', [[360 * 60, 0]]);
+          const built = [{ line: '2', from: 'Alfa', to: 'Beta' }];
+          const where = Object.fromEntries(rows.map((r) => [r.id, P.whereDriven(r, here, built)]));
+          return { line: ids('line'), hour: ids('hour'), beta: ids('stop', { stop: 'Beta' }), one: ids('line', { line: '2' }),
+            at: P.pickRows(rows, day, { mode: 'stop', stop: 'Beta' }).map((r) => P.hm(r.at)), where,
+            t3: rows.find((r) => r.id === 't3'), names: P.stopNames(day) };
+        }""", T.FACTS)
+        # (group "1" holds lines 1 and 2; run 1 = t1-t4, run 3 (the observed gap) = t5, t6)
+        self.assertEqual(got["line"], ["t1", "t2", "t3", "t4", "t5", "t6"])
+        self.assertEqual(got["hour"], ["t1", "t2", "t5", "t3", "t6", "t4"])
+        self.assertEqual(got["beta"], ["t1", "t2", "t5", "t6", "t3", "t4"])  # (both of Beta's platforms)
+        self.assertEqual(got["at"], ["05:40", "05:50", "06:30", "06:45", "07:00", "07:00"])
+        self.assertEqual(got["one"], ["t3"])
+        self.assertEqual(got["where"]["t5"], {"here": 0})
+        self.assertEqual(got["where"]["t3"], {"line": "2"})
+        self.assertEqual(got["where"]["t1"], {"not": True})  # (line 1 from the depot: no built line starts there)
+        self.assertEqual((got["t3"]["group"], got["t3"]["run"], got["t3"]["digit"], got["t3"]["nth"], got["t3"]["of"]),
+                         ("1", 1, 3, 3, 4))
+        self.assertEqual(got["names"], ["Alfa", "Beta", "Depo"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

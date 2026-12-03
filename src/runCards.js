@@ -25,9 +25,9 @@ export function cardsFor(trips, runs, line, firstStop, timetable) {
   });
 }
 
-// Read a zip in the worker: resolves { date, runs, trips, ms }; `date` (YYYY-MM-DD) falls back to the feed's first day
-// when the zip does not cover it.
-export function readRuns(buffer, facts, date = null) {
+// Read a zip in the worker: resolves { date, runs, trips, ms } (with `calls`: also names and calls, the trips' stops,
+// src/gtfsRunsWorker.js); `date` (YYYY-MM-DD) falls back to the feed's first day when the zip does not cover it.
+export function readRuns(buffer, facts, date = null, { calls = false } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./gtfsRunsWorker.js', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }) => {
@@ -36,7 +36,7 @@ export function readRuns(buffer, facts, date = null) {
       else resolve(data);
     };
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'the timetable worker failed')); };
-    w.postMessage({ id: 1, buffer, date, orFirstDay: true, facts }, [buffer]);
+    w.postMessage({ id: 1, buffer, date, orFirstDay: true, facts, calls }, [buffer]);
   });
 }
 
