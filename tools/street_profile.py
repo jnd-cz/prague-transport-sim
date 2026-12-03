@@ -2097,8 +2097,9 @@ CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads 
 _CITY = {}
 # (a worker of the city's build: 2.0 GB with the city's survey read, and each square leaves about 0.09 GB in it (a
 # context of its own a square: 5.1 GB after 35 squares, 2026-12-03). Twelve workers counted at 1 GB each took the
-# machine's 64 GB in 4 minutes and the heavy job's watch ended them. So a worker ends after CITY_TASKS squares, and
-# the workers are counted at CITY_WORKER_GB)
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. So the city's squares go to a pool of their own
+# CITY_TASKS squares a worker at a time (a worker's squares vary: the batch bounds them), and the workers are counted
+# at CITY_WORKER_GB)
 CITY_WORKER_GB, CITY_TASKS = 5.0, 25
 
 
@@ -2561,9 +2562,14 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     city = str(ln) == CITY
     jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
     if jobs > 1:
-        ex = sysinfo.pool(min(jobs, len(sq)), _wide_init, ln, tasks=CITY_TASKS if city else None)
-        results = list(ex.map(build_square, [ln] * len(sq), [cell] * len(sq), sq))
-        ex.shutdown()
+        results, per = [], jobs * CITY_TASKS if city else len(sq)
+        for k in range(0, len(sq), per):
+            part = sq[k:k + per]
+            ex = sysinfo.pool(min(jobs, len(part)), _wide_init, ln)
+            results += list(ex.map(build_square, [ln] * len(part), [cell] * len(part), part))
+            ex.shutdown()
+            if city:
+                print(f"  {min(k + per, len(sq))} of {len(sq)} squares, {time.time() - t0:.0f} s", flush=True)
     else:
         _wide_init(ln)
         results = [build_square(ln, cell, ij) for ij in sq]
