@@ -88,6 +88,7 @@ from atomic import replacing  # noqa: E402
 from geo import Frame  # noqa: E402
 from gtfs_runs import pair_continuations  # noqa: E402
 from route import path_ext  # noqa: E402
+import placement  # noqa: E402
 import sources  # noqa: E402
 from stop_signs_review import pole, sign_state  # noqa: E402  (a stop sign fact's state, #670; its pole, #685)
 try:
@@ -949,40 +950,21 @@ def main():
     print(f"opposite route: {len(path_back)} nodes")
 
     # ---------------- crossings and signals
+    # (the rules and their reaches are tools/placement.py's, which the city's walks read too: tools/city_placement.py)
     pts_osm = overpass("points", Q_POINTS)
     sig_s, cross_s = [], []
     for e in pts_osm["elements"]:
         p = P(e["lat"], e["lon"])
         s, d, side = path.project(p)
-        if s is None:
+        kind = placement.point_kind(e.get("tags", {}))
+        if s is None or kind is None or d >= kind[1]:
             continue
-        t = e.get("tags", {})
-        if t.get("highway") == "traffic_signals" and d < 30:
-            sig_s.append(s)
-        elif t.get("railway") in ("tram_level_crossing", "level_crossing") and d < 4:
-            cross_s.append(s)
-        elif t.get("railway") in ("tram_crossing", "crossing") or t.get("highway") == "crossing":
-            if d < 8:
-                cross_s.append(s)
-    sig_s.sort()
-    clusters = []
-    for s in sig_s:
-        if clusters and s - clusters[-1][-1] < 45:
-            clusters[-1].append(s)
+        if kind[0] == "signal":
+            sig_s.append((s, e["id"]))
         else:
-            clusters.append([s])
-    signals = []
-    for c in clusters:
-        s0 = min(c) - 6
-        if s0 < 30 or s0 > path.length - 30:
-            continue
-        signals.append({"s": round(s0, 1), "cross": round((min(c) + max(c)) / 2, 1)})
-    cross_s.sort()
-    crossings = []
-    for s in cross_s:
-        if crossings and s - crossings[-1] < 25:
-            continue
-        crossings.append(round(s, 1))
+            cross_s.append(s)
+    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1)} for d in placement.raw_signals(sig_s, path.length)]
+    crossings = [round(s, 1) for s in placement.merged_crossings(cross_s)]
     print(f"signals: {len(signals)}, crossings: {len(crossings)}")
 
     # ---------------- GTFS
@@ -1219,55 +1201,14 @@ def main():
         buildings.append({"p": r, "h": round(min(h, 120), 1), "k": t.get("building", "yes")[:12]})
     print(f"buildings: {len(buildings)}")
 
-    widths = {"motorway": 16, "trunk": 14, "primary": 12, "secondary": 10, "tertiary": 8, "primary_link": 7,
-              "secondary_link": 7, "tertiary_link": 6, "trunk_link": 7, "residential": 6.5, "unclassified": 6,
-              "living_street": 5, "service": 4, "pedestrian": 6, "footway": 2.5}
     rjs = overpass("roads", Q_ROADS)
     roads = []
     for e in rjs["elements"]:
-        t = e.get("tags", {})
-        # (road tunnels are kept, flagged "t": the game runs their cars below ground and draws portals)
-        if "geometry" not in e or t.get("tunnel") == "building_passage" or t.get("area") == "yes":
+        if "geometry" not in e:
             continue
-        line = [P(g["lat"], g["lon"]) for g in e["geometry"]]
-        w = widths.get(t.get("highway"), 5)
-        if "lanes" in t:
-            try:
-                w = max(w, int(t["lanes"].split(";")[0]) * 3.2)
-            except ValueError:
-                pass
-        hw = t.get("highway")
-        road = {"p": [[round(x, 1), round(y, 1)] for x, y in line], "w": w,
-                "f": 1 if hw in ("footway", "pedestrian", "living_street") else 0,
-                "c": 1 if hw in ("motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
-                                 "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link")
-                and t.get("service") is None
-                and not any(t.get(k) in ("no", "private", "destination", "delivery")
-                            for k in ("access", "vehicle", "motor_vehicle", "motorcar")) else 0}
-        if hw == "footway" and t.get("footway") == "crossing" and (
-                t.get("crossing") in ("zebra", "marked", "uncontrolled", "traffic_signals", "pedestrian_signals")
-                or t.get("crossing:markings") not in (None, "no") or t.get("crossing_ref") == "zebra"):
-            road["z"] = 1  # painted pedestrian crossing (zebra)
-        if t.get("name"):
-            road["n"] = t["name"]  # street name: where a review finding is (src/review.js, #129)
-        if t.get("bridge") not in (None, "no"):
-            road["b"] = 1
-        if t.get("tunnel") == "yes":
-            road["t"] = 1
-        # lanes as tagged (the game drives one lane per direction unless these say more)
-        for tag, k in (("lanes", "ln"), ("lanes:forward", "lf"), ("lanes:backward", "lb")):
-            try:
-                n = int(str(t.get(tag, "")).split(";")[0])
-                if 0 < n < 9:
-                    road[k] = n
-            except ValueError:
-                pass
-        ow = t.get("oneway")
-        if ow in ("yes", "true", "1") or t.get("junction") == "roundabout":
-            road["o"] = 1
-        elif ow == "-1":
-            road["o"] = -1
-        roads.append(road)
+        road = placement.road(e.get("tags", {}), [P(g["lat"], g["lon"]) for g in e["geometry"]])
+        if road is not None:
+            roads.append(road)
     print(f"roads: {len(roads)}")
 
     gjs = overpass("green", Q_GREEN, optional=True)
