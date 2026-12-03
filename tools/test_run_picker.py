@@ -22,7 +22,7 @@ import tram_feed  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE = os.path.join(ROOT, "data", "tram.gtfs.zip")
-LOADED = "window.runCards && document.getElementById('pickList').options.length > 0"
+LOADED = "() => window.runCards && document.getElementById('pickList').options.length > 0"  # (a function: #1014)
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

@@ -99,7 +99,7 @@ class InTheBrowser(unittest.TestCase):
                 def game(page):
                     # (the menu's Vehicles and add-ons tab: the installer, src/packagesMenu.js; then a run)
                     page.click("#btnVehicles")
-                    page.wait_for_function("document.getElementById('pkgBody').childElementCount > 0", timeout=30000)
+                    page.wait_for_function("() => document.getElementById('pkgBody').childElementCount > 0", timeout=30000)
                     page.evaluate("""async () => { window.headless = true;
                       const run = await window.startRun({ seed: 1, startStop: 0, trip: 0, weather: 'dry', obstacles: 'normal',
                         temp: 'autumn', autopilot: true });

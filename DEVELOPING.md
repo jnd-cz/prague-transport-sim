@@ -665,7 +665,8 @@ SwiftShader, saying so, where there is none.
 
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
-evaluated with `eval` once it has to poll, and the page refuses it. `page.evaluate` takes either. A new inline script in
+evaluated with `eval` once it has to poll, and the page refuses it (true at its first check it passes, so a slow load
+fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
 a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
