@@ -260,6 +260,10 @@ def main():
     out.sort(key=lambda f: -f['mag'])
     doc = {'schema': 1, 'snapshot': staged['snapshot'], 'title': 'Track heights: where the rail as built steps', 'issue': 344,
            'lines': list(LINES), 'findings': out}
+    if not out:   # (a set with no card left goes, #729)
+        a.output.unlink(missing_ok=True)
+        print(f'no place: {a.output} deleted')
+        return
     with replacing(a.output, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(out)} places, {sum(f["mag"] >= 10 for f in out)} with a step of 10 cm or more: {a.output}')

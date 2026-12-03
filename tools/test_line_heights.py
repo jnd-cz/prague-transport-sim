@@ -1083,5 +1083,19 @@ class GraphHeights(unittest.TestCase):
             self.assertFalse((Path(d) / "out.json").exists())
 
 
+
+class RadiusReview(unittest.TestCase):
+    def test_no_place_left_deletes_the_set(self):
+        # (#729: an empty set was written at every rebuild and kept as a stub)
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            dst = Path(d) / 'reports' / 'review' / 'track-radius.json'
+            dst.parent.mkdir(parents=True)
+            dst.write_text('{"findings": []}', encoding='utf-8')
+            with mock.patch.object(lh, 'ROOT', Path(d)):
+                self.assertEqual(lh.radius_review([], 'snap'), [])
+            self.assertFalse(dst.exists())
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -191,6 +191,10 @@ def main():
     found = build(sys.argv[1])
     snap = (ROOT / 'snapshots' / 'CURRENT').read_text().strip()
     dst = ROOT / 'reports' / 'review' / 'stepped-curves.json'
+    if not found:   # (a set with no card left goes, #729)
+        dst.unlink(missing_ok=True)
+        print(f'{dst.relative_to(ROOT)}: no place, deleted')
+        return
     with replacing(dst, 'w', encoding='utf-8', newline='') as fh:
         json.dump({'schema': 1, 'snapshot': snap, 'issue': ISSUE, 'title': 'Curves drawn in steps',
                    'lines': sorted({n for c in found for n in c['lines_near']}, key=int), 'findings': found}, fh, ensure_ascii=False, indent=1)
