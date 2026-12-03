@@ -333,6 +333,11 @@
           <label><span data-i18n="data.perfSend"></span> <select id="optPerfSend"><option value="ask" data-i18n="data.ask"></option><option value="always" data-i18n="data.always"></option><option value="never" data-i18n="data.never"></option></select></label>
         </div>
         <p class="dim" data-i18n="data.perfAbout"></p>
+        <div class="grid">
+          <label><span data-i18n="data.gtfs"></span> <input type="file" id="optGtfs" accept=".zip,application/zip"></label>
+        </div>
+        <p class="dim" id="gtfsStatus"></p>
+        <div id="gtfsList"></div>
         <div class="btns"><button id="btnReset" data-i18n="data.reset" data-shift></button></div>
         <p class="dim" data-i18n="data.resetAbout"></p>
         <div id="clearRow" hidden>

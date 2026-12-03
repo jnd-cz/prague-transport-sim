@@ -495,6 +495,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "graph_structures": (["raw/in.txt"], "data/city.structures.json", True),
     "graph_routes": (["raw/in.txt"], "data/city.routes.json", True),
     "city_platforms": (["data/city.graph.json"], "data/city.platforms.json", True),
+    "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
@@ -554,7 +555,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         ["all 13 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
+                         ["all 14 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 

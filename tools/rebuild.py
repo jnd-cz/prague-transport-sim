@@ -19,7 +19,8 @@ it (zps_source --city: data/city.zps.json: the walls and the stairs' edges the g
 track styles of every edge with the rails' height over the bed (edge_styles: data/city.styles.json; it reads the
 survey and the lidar as it is, before ipr_pits), the bed of every edge (edge_beds: data/city.beds.json, #715 stage C; it reads the
 styles and the survey) and the placed objects round every track (features --city:
-data/city.features.json, #973; it reads the survey and the platforms). After the lines' heights, which write the city's with them, the
+data/city.features.json, #973; it reads the survey and the platforms), and the trams' part of the timetable for the page
+(tram_feed: data/tram.gtfs.zip, #985). After the lines' heights, which write the city's with them, the
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
 data/city.crosslevel.json): both read the built top of rail. Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
@@ -257,7 +258,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["edge_styles.py"], "edge_styles.log", "the track styles of every edge"),  # (the survey's areas; the lidar before ipr_pits)
         (["edge_beds.py"], "edge_beds.log", "the beds of every edge"),  # (the styles, the survey's areas; #715 stage C)
         (["edge_cant.py"], "edge_cant.log", "the cant of every edge"),  # (the speeds, platforms, roads, the routes' ends)
-        (["features.py", "--city"], "city_features.log", "the city's placed objects")]  # (the survey's shelters, the platforms; #973)
+        (["features.py", "--city"], "city_features.log", "the city's placed objects"),  # (the survey's shelters, the platforms; #973)
+        (["tram_feed.py"], "tram_feed.log", "the trams' timetable package")]  # (the page's runs and run cards, #985)
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge")]  # (the decks, the styles)

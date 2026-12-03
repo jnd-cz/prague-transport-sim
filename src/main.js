@@ -31,6 +31,9 @@ import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
+import { cardsFor, readRuns, pragueToday } from './runCards.js';
+import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor } from './timetables.js';
+import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
 import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
 import { runSeed } from './random.js';
@@ -355,6 +358,94 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
+
+// The run cards from the timetables (#985): the game's (data/tram.gtfs.zip, when the data has it) and those the player
+// loaded, kept in this browser (src/timetables.js). Today's runs come from the newest timetable that covers today, else
+// from the game's on its first day (the day the built lines' timetables are from); runNumber reads them for the line's
+// trips (src/runCards.js) from the next shift. The status line and the list are set as text (a file's own words).
+let gtfsMsg = ['data.gtfsAbout', {}], gameTimetable = null;
+const session = []; // (the timetables loaded where this browser keeps none: for this visit)
+const showGtfs = () => { $('gtfsStatus').textContent = t(gtfsMsg[0], gtfsMsg[1]); };
+const isoDay = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+const span = (tt) => `${isoDay(tt.start)} – ${isoDay(tt.end)}`;
+function listGtfs(kept) {
+  const box = $('gtfsList');
+  box.replaceChildren();
+  const row = (text, remove) => {
+    const p = document.createElement('div');
+    p.className = 'dim';
+    p.textContent = text;
+    if (remove) {
+      const b = document.createElement('button');
+      b.textContent = t('data.gtfsRemove');
+      b.addEventListener('click', remove);
+      p.append(' ', b);
+    }
+    box.append(p);
+  };
+  if (gameTimetable) row(`${t('data.gtfsGame')}: ${span(gameTimetable)}`);
+  for (const tt of kept) {
+    row(`${span(tt)} · ${(tt.size / 1e6).toFixed(1)} MB`, async () => {
+      if (tt.blob) session.splice(session.indexOf(tt), 1);
+      else await removeTimetable(tt.name).catch(() => {});
+      await applyCards();
+    });
+  }
+}
+async function applyCards() {
+  const kept = [...await listTimetables().catch(() => []), ...session];
+  listGtfs(kept);
+  const today = pragueToday();
+  let date = today, pick = timetableFor(gameTimetable ? [...kept, gameTimetable] : kept, today);
+  if (!pick) {
+    pick = gameTimetable ?? kept[0] ?? null;
+    date = pick && isoDay(pick.start);
+  }
+  if (!pick) { data.runs = undefined; gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
+  gtfsMsg = ['data.gtfsBusy', {}];
+  showGtfs();
+  try {
+    const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
+    const got = await readRuns(buffer, truth.vehicleRuns, date);
+    const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
+    data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
+    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards }; // (the console and tests)
+    gtfsMsg = ['data.gtfsDone', { date: got.date, from: pick === gameTimetable ? t('data.gtfsGame') : span(pick),
+      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1) }];
+  } catch (e) {
+    gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
+  }
+  showGtfs();
+}
+showGtfs();
+onLangChange(() => { showGtfs(); void applyCards(); });
+$('optGtfs').addEventListener('change', async () => {
+  const file = $('optGtfs').files?.[0];
+  if (!file) return;
+  gtfsMsg = ['data.gtfsBusy', {}];
+  showGtfs();
+  try {
+    const kept = await keepTimetable(await file.arrayBuffer());
+    if (!canKeep()) session.push(kept);
+  } catch (e) {
+    gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
+    showGtfs();
+    return;
+  }
+  $('optGtfs').value = '';
+  await applyCards();
+});
+// (the game's timetable, fetched beside the world: nothing waits for it)
+void (async () => {
+  try {
+    const res = await fetch('data/tram.gtfs.zip');
+    if (res.ok) {
+      const buffer = await res.arrayBuffer();
+      gameTimetable = { ...(await feedDays(buffer)), buffer, size: buffer.byteLength };
+    }
+  } catch { /* no timetable in the data: the placeholder cards */ }
+  await applyCards();
+})();
 
 // The run's options from the menu (#226): what start() and src/run.js createRun read; a bench starts a run with its own
 // over these (window.startRun), as clicking Start with the menu set that way
