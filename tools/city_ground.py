@@ -34,6 +34,22 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   its own (the same wherever the rules read no farther than the margin), and the block's seconds against the sum of
   the tiles' alone. Into reports/places/city-TILE-bN-mM/.
 
+    python -P -E tools/city_ground.py --city --build [--block 3] [--jobs 6]   # the city's ground: every tile within the
+                                                                    # network's reach, built in blocks of 3 x 3
+    python -P -E tools/city_ground.py --city --build --assemble     # and data/city.ground.bin and .json of the tiles built
+    python -P -E tools/city_ground.py --lines --build --against     # nothing built: each tile built in a block against
+                                                                    # the same tile built alone (its report)
+
+- **--build**: the tiles in blocks of --block x --block on a fixed grid (blocks_of: a block is its tiles' box with
+  --margin, 200 m, round it, built as one box; a 3 x 3 block takes 2.6 times less than its tiles alone and gives the
+  same tiles, measured at Anděl). Each tile's triangles, encoded as a line's file holds a tile (ground_mesh
+  encode_tiles), go to reports/city-ground/TILE.bin with TILE.json: its layout, a digest of its mesh (mesh_digest:
+  the same for the same triangles whatever their order), what stands in it (ground_place.measures), its border, the
+  block it came from and the code's commit. --resume leaves out a block whose tiles are all there from the same
+  block size and margin. --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
+  (local: the batch's rebuild publishes). --against compares each built tile with its report from a run alone
+  (reports/places/city-TILE/place.json): the border from 200 m, and what stands in it.
+
 Many tiles take one shared turn of the heavy jobs and build --jobs at once, each in a process of its own (its peak
 memory is the tile's; nothing is carried from one tile to the next), every 8th tile first so that a run cut short is
 still a sample of the whole. A failed tile is counted and the rest go on. --resume leaves out a tile with a report of
@@ -171,7 +187,8 @@ def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=Fa
     rep = {"tile": tile, "run": {"ring": ring, "margin": margin, "margins": sorted(margins)},
            "slice": {k: len(sl.get(k) or []) for k in ("tracks", "areas", "platforms", *city_tile.OSM)},
            "builds": builds, "built": gpl.measures(*mine, box),
-           "border": {label: border_of(kept[label][0][0], box) for label, _ in boxes}, "lines": {}}
+           "border": {label: border_of(kept[label][0][0], box) for label, _ in boxes},
+           "digest": {label: mesh_digest(*kept[label][0]) for label, _ in boxes}, "lines": {}}
     if margins:
         rep["margins"] = {label: gpl.locality(kept[label][0], mine, kept[label][1]) for label, _ in boxes[:-1]}
     for ln in city_tiles.listed().get((e, n), []):
@@ -270,6 +287,271 @@ def block_line(rep):
                   f"{loc['vertices']['only built']} / {loc['vertices']['only written']} vertices in one only, {p['points']} points at "
                   f"another height (max {p['max cm']} cm)")
     return s
+
+
+GROUND_DIR = os.path.join(ROOT, "reports", "city-ground")
+BLOCK, BLOCK_MARGIN = 3, 200.0
+# (a 3 x 3 block at Anděl, 2026-12-03: 340 s and 5.8 GB at the most beside other jobs, before a build read the
+# survey by box (1 GB less); sparse blocks take a third of it)
+BLOCK_GB, BLOCK_S = 6.0, (40.0, 30.0)   # a block's process; s: before and round a block's build, and a tile of it
+
+
+def city_tiles_all():
+    """The names of the city's tiles: those within the network's reach (tools/city_tiles.py), sorted."""
+    import city_tile
+    import city_tiles
+    return [tile_name(e, n) for e, n in sorted(city_tiles.tiles(city_tile.City(ROOT).lines))]
+
+
+def blocks_of(tiles, n=BLOCK):
+    """The tiles [(e, n)] by block on a fixed grid of n x n tiles: {(i, j): [(e, n)] sorted}. A tile always falls in
+    the same block; of a block the tiles asked for are built, in their own box."""
+    out = {}
+    for e, t in sorted(tiles):
+        out.setdefault((e // n, t // n), []).append((e, t))
+    return out
+
+
+def block_box(tiles, margin=BLOCK_MARGIN):
+    """The box (x0, y0, x1, y1) of a block's tiles with `margin` metres round them."""
+    b = np.array([tile_box(e, n) for e, n in tiles])
+    return (float(b[:, 0].min() - margin), float(b[:, 1].min() - margin), float(b[:, 2].max() + margin), float(b[:, 3].max() + margin))
+
+
+def mesh_digest(V, F, cls):
+    """A digest of a mesh (V mm, F, each triangle's class): the same for the same triangles of the same classes whatever
+    order they and their vertices come in (a tile from a block and the same tile built alone)."""
+    import hashlib
+    T = np.asarray(V, np.int64)[np.asarray(F, np.int64)]                      # (n, 3, 3)
+    if not len(T):
+        return hashlib.sha256(b"").hexdigest()[:16]
+    key = T[:, :, 0] * 4_000_000_007 + T[:, :, 1] * 1_000_003 + T[:, :, 2]  # (a corner's order within its triangle)
+    first = np.argmin(key, 1)
+    T = np.take_along_axis(T, ((first[:, None] + np.arange(3)) % 3)[:, :, None], 1)   # (turned to start at its least corner)
+    rows = np.column_stack([T.reshape(len(T), 9), np.asarray(cls, np.int64)])
+    rows = rows[np.lexsort(rows.T[::-1])]
+    return hashlib.sha256(np.ascontiguousarray(rows).tobytes()).hexdigest()[:16]
+
+
+def code_id():
+    """The checkout's commit, with `+` where the tools differ from it."""
+    import subprocess
+    try:
+        c = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "tools"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        return c + ("+" if dirty else "")
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def build_block(key, tiles, margin=BLOCK_MARGIN, block=BLOCK, mesh=None, threads=4, out=None, log=print):
+    """One block (blocks_of) built as one box and its tiles written to `out` (GROUND_DIR): the block's report
+    {block, tiles (those with ground), seconds, peak GB, steps}."""
+    import city_tile
+    import ground_mesh as gm
+    import ground_place as gpl
+    import place_files
+    from geo import tile_index
+    CITY = place_files.CITY
+    out = out or GROUND_DIR
+    os.makedirs(out, exist_ok=True)
+    within = block_box(tiles, margin)
+    city = city_tile.City(ROOT)
+    steps = Steps()
+    city_tile.osm_layers(city)
+    steps.done("the city's OSM layers read")
+    e0, n0 = tiles[0]
+    sl = city_tile.slice_of(city, e0, n0, surface=city_tile.terrain(), osm=True, box=within)
+    steps.done("the slice cut")
+    place_files.HELD[CITY] = (city_tile.as_line(sl), {"areas": [q for _, q in sl["areas"]]})
+    st = Steps()
+
+    def note(msg):
+        log(msg)
+        k = build_step(msg)
+        if k:
+            st.done(k)
+    try:
+        built = gm.build(CITY, mesh, threads, log=note, within=within)
+    finally:
+        place_files.HELD.pop(CITY, None)
+    st.done("the build's end")
+    steps.done("the build")
+    V, F, cls = built["V"], built["F"], built["cls"]
+    cen = V[F].mean(1) / gpl.Q
+    te, tn = tile_index(cen[:, 0], cen[:, 1])
+    covered = sorted({int(sl["areas"][i][0]) for i in built.get("covered") or []})   # (the city file's indexes)
+    code, done = code_id(), []
+    for e, n in tiles:
+        m = np.flatnonzero((te == e) & (tn == n))
+        name = tile_name(e, n)
+        for ext in ("bin", "json"):   # (a tile with no ground now: nothing of an earlier build left)
+            if os.path.exists(os.path.join(out, f"{name}.{ext}")):
+                os.remove(os.path.join(out, f"{name}.{ext}"))
+        if not len(m):
+            continue
+        used, fl = np.unique(F[m], return_inverse=True)
+        fl = fl.reshape(-1, 3)
+        blob, lay = gm.encode_tiles(V[used], fl, cls[m], built["draw"][m], built["area"][m])
+        if [t["name"] for t in lay["tiles"]] != [name]:
+            raise SystemExit(f"city {name}: its triangles encode as the tiles {[t['name'] for t in lay['tiles']]}")
+        box = tile_box(e, n)
+        rec = {"tile": name, "e": e, "n": n, "bytes": len(blob), "layout": lay["tiles"][0]["layout"],
+               "digest": mesh_digest(V[used], fl, cls[m]), "built": gpl.measures(V[used], fl, cls[m], box),
+               "border": border_of(V[used], box), "covered": covered,
+               "run": {"block": block, "margin": margin, "key": list(key), "tiles": len(tiles), "code": code}}
+        with open(os.path.join(out, f"{name}.bin"), "wb") as f:
+            f.write(blob)
+        with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(rec, f, separators=(",", ":"), ensure_ascii=False)
+        done.append(name)
+    steps.done("the tiles written")
+    rep = {"block": list(key), "asked": [tile_name(e, n) for e, n in tiles], "tiles": done, "box m": [round(within[2] - within[0]), round(within[3] - within[1])],
+           "triangles": int(len(F)), "seconds": steps.seconds(), "peak GB": steps.rows[-1]["peak GB"], "steps": steps.rows, "build": st.rows}
+    log(f"city block {key[0]}_{key[1]} ({len(tiles)} tiles, {rep['box m'][0]} x {rep['box m'][1]} m): {rep['seconds']:.0f} s, "
+        f"{rep['peak GB']:.1f} GB at the most; {len(done)} tiles with ground, {len(F):,} triangles")
+    return rep
+
+
+def built_tile(name, out=None):
+    """A built tile's record (GROUND_DIR/TILE.json), or None."""
+    try:
+        with open(os.path.join(out or GROUND_DIR, f"{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def one_block(job):
+    """A block in a worker process (build_blocks()): (its key's text, whether it ran, all it printed)."""
+    import contextlib
+    import io
+    import traceback
+    key, tiles, kw = job
+    buf, ok = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", newline="\n"), True
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        try:
+            rep = build_block(key, tiles, **kw)
+            print("REPORT " + json.dumps(rep))
+        except (Exception, SystemExit):
+            traceback.print_exc()
+            ok = False
+    buf.flush()
+    return f"{key[0]}_{key[1]}", ok, buf.buffer.getvalue().decode("utf-8", "replace")
+
+
+def build_blocks(tiles, a, out=None):
+    """The tiles' blocks built a.jobs at once in one shared turn of the heavy jobs, each in a process of its own, the
+    largest first: (the blocks' reports, the failed blocks' keys)."""
+    import multiprocessing
+    import city_tile
+    from baseline_store import HeavyJob
+    out = out or sys.stdout
+    blocks = blocks_of([city_tile.cell(t) for t in tiles], a.block)
+    todo = []
+    for key, ts in blocks.items():
+        have = [built_tile(tile_name(e, n)) for e, n in ts]
+        if a.resume and all(h and h["run"]["block"] == a.block and h["run"]["margin"] == a.block_margin for h in have):
+            continue
+        todo.append((key, ts))
+    todo.sort(key=lambda b: (-len(b[1]), b[0]))
+    print(f"{len(tiles)} tiles in {len(blocks)} blocks of {a.block} x {a.block}, {len(blocks) - len(todo)} left out (their tiles are there)",
+          file=out, flush=True)
+    if not todo:
+        return [], []
+    kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads)
+    total = sum(BLOCK_S[0] + BLOCK_S[1] * len(ts) for _, ts in todo)
+    n = max(1, min(a.jobs, len(todo)))
+    heavy = HeavyJob("city blocks", share={"gb": BLOCK_GB, "cores": 1}, expect=total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
+    reps, failed = [], []
+    with heavy:
+        room = heavy.room()
+        n = max(1, min(n, int(room["gb"] // BLOCK_GB), int(room["cores"])))
+        heavy.claim(gb=BLOCK_GB * n, cores=n)
+        heavy.expect(total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
+        print(f"{len(todo)} blocks, {n} at once", file=out, flush=True)
+        t0, done = time.time(), 0
+        with multiprocessing.get_context("spawn").Pool(n, maxtasksperchild=1) as pool:
+            for name, ok, text in pool.imap_unordered(one_block, [(k, ts, kw) for k, ts in todo]):
+                done += 1
+                lines = text.strip().splitlines()
+                got = next((ln[7:] for ln in lines if ln.startswith("REPORT ")), None)
+                if ok and got:
+                    reps.append(json.loads(got))
+                    last = next((ln for ln in reversed(lines) if ln.startswith("city block")), "")
+                else:
+                    failed.append(name)
+                    out.write(f"city block {name} FAILED:\n{text}")
+                    last = f"city block {name} failed"
+                print(f"[{done}/{len(todo)}, {(time.time() - t0) / 60:.0f} min] {last}", file=out, flush=True)
+    return reps, failed
+
+
+def assemble(tiles, out=None, root=ROOT):
+    """data/city.ground.bin and .json of the built tiles among `tiles` (names), a line's ground file's shape
+    (ground_mesh.write): (tiles written, those not built, the bytes)."""
+    import ground_mesh as gm
+    import sources
+    from atomic import replacing
+    from geo import ORIGIN
+    out = out or GROUND_DIR
+    parts, rows, off, missing, covered = [], [], 0, [], set()
+    for name in sorted(tiles):
+        rec = built_tile(name, out)
+        if rec is None:
+            missing.append(name)
+            continue
+        with open(os.path.join(out, f"{name}.bin"), "rb") as f:
+            b = f.read()
+        rows.append({"name": name, "e": rec["e"], "n": rec["n"], "offset": off, "bytes": len(b), "layout": rec["layout"]})
+        covered.update(rec.get("covered") or [])
+        parts.append(b)
+        off += len(b)
+    layout = {"tile": gm.TILE, "origin": list(ORIGIN), "unit": 1 / gm.Q, "vertices": int(sum(t["layout"]["vertices"] for t in rows)),
+              "classes": {c: int(sum(t["layout"]["classes"].get(c, 0) for t in rows)) for c in gm.CLASS_IDS}, "tiles": rows}
+    layout["triangles"] = int(sum(layout["classes"].values()))
+    for name in gm.LAYERS:
+        names = {}
+        for t in rows:
+            for c, v in (t["layout"].get(name) or {}).items():
+                names.setdefault(c, set()).update(v)
+        if names:
+            layout[name] = {c: sorted(v) for c, v in names.items()}
+    layout["covered"] = sorted(covered)
+    layout["provenance"] = sources.stamp("city_ground.py", {
+        "ground": sources.single("terrain", "ipr-dtm", layout["triangles"], "triangles: the city mesh (IPR), the survey, the beds, "
+                                 "the building plots, welded; built in blocks of tiles")})
+    layout["attribution"] = sources.attribution(layout["provenance"])
+    with replacing(os.path.join(root, "data", "city.ground.bin"), "wb") as fh:
+        fh.write(b"".join(parts))
+    with replacing(os.path.join(root, "data", "city.ground.json"), "w", encoding="utf-8") as fh:
+        json.dump(layout, fh, separators=(",", ":"), ensure_ascii=False)
+    return len(rows), missing, off
+
+
+def against_alone(tiles, label="200 m", out=None):
+    """Each built tile against the same tile's report from a run alone (report_of): {tiles (with both), border the same
+    (the block's against the build `label`'s), built the same (the mesh's digest against that build's; a report
+    without one: what stands in the tile against the alone run's last build), not the same (the first few)}."""
+    res = {"tiles": 0, "no report alone": 0, "border the same": 0, "built the same": 0, "not the same": []}
+    for name in sorted(tiles):
+        rec, rep = built_tile(name, out), report_of(name)
+        if rec is None:
+            continue
+        if not rep or label not in (rep.get("border") or {}):
+            res["no report alone"] += 1
+            continue
+        res["tiles"] += 1
+        b = {k: [list(v) for v in vs] for k, vs in rec["border"].items()} == {k: [list(v) for v in vs] for k, vs in rep["border"][label].items()}
+        # (the mesh's digest where the report alone has one: the same triangles; else what stands in the tile)
+        d = (rep.get("digest") or {}).get(label)
+        m = rec["digest"] == d if d else rec["built"] == rep["built"]
+        res["border the same"] += b
+        res["built the same"] += m
+        if not (b and m) and len(res["not the same"]) < 30:
+            res["not the same"].append({"tile": name, "border": bool(b), "built": bool(m),
+                                        "triangles": [rec["built"].get("triangles"), rep["built"].get("triangles")]})
+    return res
 
 
 def border_of(V, box, q=1000):
@@ -544,11 +826,45 @@ def main(argv=None):
     ap.add_argument("--summary", action="store_true", help="build nothing: the reports there are, counted")
     ap.add_argument("--mesh")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--city", action="store_true", help="every tile within the network's reach (tools/city_tiles.py)")
+    ap.add_argument("--build", action="store_true", help="the tiles' ground built in blocks and written (the module's text)")
+    ap.add_argument("--assemble", action="store_true", help="--build: data/city.ground.bin and .json of the tiles built")
+    ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     a = ap.parse_args(argv)
     a.margins = tuple(float(v) for v in a.margins.split(",") if v.strip())
-    tiles = list(dict.fromkeys(a.tiles + (lines_tiles(a.every) if a.lines else [])))
+    tiles = list(dict.fromkeys(a.tiles + (lines_tiles(a.every) if a.lines else []) + (city_tiles_all() if a.city else [])))
     if not tiles:
-        ap.error("a tile's name or --lines")
+        ap.error("a tile's name, --lines or --city")
+    if a.build:
+        a.block, a.block_margin = a.block or BLOCK, BLOCK_MARGIN if a.margin is None else a.margin
+        failed = []
+        if not a.against and not (a.assemble and a.summary):
+            import snapshot
+            snapshot.require_current_data(ROOT)
+            if not has_streets():
+                raise SystemExit("city_ground: no data/city.streets.json (street_profile.py --city, a rebuild step)")
+            reps, failed = build_blocks(tiles, a)
+            if reps:
+                t = [r["seconds"] for r in reps]
+                n = sum(len(r["tiles"]) for r in reps)
+                print(f"{len(reps)} blocks built: {sum(t) / 3600:.1f} h together, {sum(t) / max(n, 1):.0f} s a tile with ground ({n}); a block "
+                      f"{float(np.median(t)):.0f} s at the median, {max(t):.0f} at the most; {max(r['peak GB'] for r in reps):.1f} GB at the most",
+                      flush=True)
+                with open(os.path.join(GROUND_DIR, "blocks.json"), "w", encoding="utf-8", newline="\n") as f:
+                    json.dump(reps, f, indent=1)
+            if failed:
+                print(f"{len(failed)} blocks failed: {', '.join(failed)}", flush=True)
+        if a.against:
+            r = against_alone(tiles)
+            print(f"{r['tiles']} tiles built in a block and alone ({r['no report alone']} with no report alone): the border the same at "
+                  f"{r['border the same']}, what stands in the tile at {r['built the same']}", flush=True)
+            for row in r["not the same"]:
+                print(f"   {row['tile']}: border {'the same' if row['border'] else 'not the same'}, built {'the same' if row['built'] else 'not the same'} "
+                      f"(triangles {row['triangles'][0]} / {row['triangles'][1]})", flush=True)
+        if a.assemble:
+            n, missing, size = assemble(tiles)
+            print(f"data/city.ground.bin: {n} tiles, {size / 1e6:.1f} MB; {len(missing)} of the tiles asked for have no ground built", flush=True)
+        return 1 if failed else 0
     run = {"ring": a.ring, "margin": a.margin, "margins": sorted(a.margins)}
     failed = []
     if not a.summary:

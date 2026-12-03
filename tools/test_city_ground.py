@@ -4,6 +4,7 @@ Nothing is built here: the build itself is tools/ground_mesh.py's, tried on a ti
 
     python -P -E tools/test_city_ground.py
 """
+import json
 import os
 import sys
 import unittest
@@ -190,6 +191,67 @@ class TheSummary(unittest.TestCase):
         # (through a file: lists in place of tuples)
         import json
         self.assertEqual(cg.seams(json.loads(json.dumps(reps(east_same))), "200 m")["the same"], 1)
+
+    def test_tiles_fall_in_blocks_on_a_fixed_grid(self):
+        tiles = [(-1487, -2089), (-1486, -2089), (-1485, -2088), (-1484, -2088), (3, 5)]
+        b = cg.blocks_of(tiles, 3)
+        self.assertEqual(b, {(-496, -697): [(-1487, -2089), (-1486, -2089)], (-495, -696): [(-1485, -2088), (-1484, -2088)], (1, 1): [(3, 5)]})
+        self.assertEqual(cg.blocks_of(tiles[:1], 3), {(-496, -697): [(-1487, -2089)]})   # (the same block whatever else is asked)
+        x0, y0, x1, y1 = geo.tile_box(3, 5)
+        self.assertEqual(cg.block_box([(3, 5), (4, 6)], 200.0), (x0 - 200, y0 - 200, x1 + 500 + 200, y1 + 500 + 200))
+
+    def test_a_meshs_digest_does_not_go_by_the_order_of_its_triangles_or_vertices(self):
+        V = np.array([[0, 0, 5], [1000, 0, 5], [0, 1000, 7], [1000, 1000, 9]], np.int64)
+        F = np.array([[0, 1, 2], [1, 3, 2]])
+        cls = np.array([1, 2])
+        d = cg.mesh_digest(V, F, cls)
+        perm = np.array([2, 0, 3, 1])                       # (the vertices in another order, the triangles too, each turned)
+        inv = np.argsort(perm)
+        self.assertEqual(cg.mesh_digest(V[perm], inv[F][::-1][:, [1, 2, 0]], cls[::-1]), d)
+        self.assertNotEqual(cg.mesh_digest(V, F[:, [0, 2, 1]], cls), d)      # (a triangle facing the other way)
+        self.assertNotEqual(cg.mesh_digest(V, F, np.array([2, 1])), d)       # (the classes swapped)
+        moved = V.copy()
+        moved[3, 2] += 1
+        self.assertNotEqual(cg.mesh_digest(moved, F, cls), d)                # (a height 1 mm off)
+        self.assertEqual(len(cg.mesh_digest(V[:0], F[:0], cls[:0])), 16)
+
+    def test_built_tiles_join_into_a_file_and_stand_against_their_reports_alone(self):
+        import tempfile
+        from unittest import mock
+        import ground_mesh as gm
+        x0, y0, x1, y1 = geo.tile_box(3, 5)
+        with tempfile.TemporaryDirectory() as d:
+            out, root = os.path.join(d, "tiles"), os.path.join(d, "root")
+            os.makedirs(out)
+            os.makedirs(os.path.join(root, "data"))
+            for k, (e, n) in enumerate(((3, 5), (4, 5))):
+                bx = geo.tile_box(e, n)
+                V = np.array([[bx[0] + 10, bx[1] + 10, 200.0 + k], [bx[0] + 60, bx[1] + 10, 200.5], [bx[0] + 10, bx[1] + 60, 201.0]])
+                Vq = np.round(V * gm.Q).astype(np.int64)
+                F, cls = np.array([[0, 1, 2]]), np.array([gm.CLASS_IDS["terrain"]])
+                blob, lay = gm.encode_tiles(Vq, F, cls, np.array([""], dtype=object), np.array([""], dtype=object))
+                name = geo.tile_name(e, n)
+                with open(os.path.join(out, f"{name}.bin"), "wb") as f:
+                    f.write(blob)
+                with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as f:
+                    json.dump({"tile": name, "e": e, "n": n, "layout": lay["tiles"][0]["layout"], "covered": [7 + k], "digest": "d",
+                               "built": {"triangles": 1}, "border": cg.border_of(Vq, bx)}, f)
+            names = [geo.tile_name(3, 5), geo.tile_name(4, 5), geo.tile_name(9, 9)]
+            n, missing, size = cg.assemble(names, out, root)
+            self.assertEqual((n, missing), (2, [geo.tile_name(9, 9)]))
+            with open(os.path.join(root, "data", "city.ground.json"), encoding="utf-8") as f:
+                layout = json.load(f)
+            with open(os.path.join(root, "data", "city.ground.bin"), "rb") as f:
+                blob = f.read()
+            self.assertEqual((len(blob), layout["triangles"], layout["covered"], [t["name"] for t in layout["tiles"]]), (size, 2, [7, 8], names[:2]))
+            V, by = gm.decode(blob, layout)                  # (it decodes as a line's file does)
+            self.assertEqual((len(V), sum(len(f) for f in by.values())), (6, 2))
+            # (against the tiles' reports alone: one the same, one with another border)
+            alone = {names[0]: {"border": {"200 m": {k: [] for k in "WESN"}}, "built": {"triangles": 1}},
+                     names[1]: {"border": {"200 m": {"W": [[1, 2]], "E": [], "S": [], "N": []}}, "built": {"triangles": 1}}}
+            with mock.patch.object(cg, "report_of", side_effect=lambda t: alone.get(t)):
+                r = cg.against_alone(names, out=out)
+            self.assertEqual((r["tiles"], r["border the same"], r["built the same"], [x["tile"] for x in r["not the same"]]), (2, 1, 2, [names[1]]))
 
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
