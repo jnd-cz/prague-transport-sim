@@ -85,7 +85,10 @@ mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #100
   / 0.73 / 1.07 m/s² and the model's steps 0.33 / 0.59 / 0.77 / 0.93 / 1.11; coasting gives about 0.07 [D]. The two
   levels the drivers used most are the table's steps 1 and 2, which the model cannot make. **Verdict:** the table's
   140 / 170 / 210 / 250 A on steps 1–4, with ČKD's 350 A on step 5 [D]. The phone zeroed at a stand carries the
-  stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this.
+  stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this. Krupička 2017
+  (Tab. 1, p. 12, held) lists drive 220 / 290 / 360 / 420 / 480 max. A (ČKD: step 1 at 220–240, step 5 at 460–480)
+  and brake 140 / 170 / 210 / **350** / 360 max. A [S]: step 4 at 350 A beside step 5's 360 is probably 250 mistyped
+  [D].
 - The same site, data that confirm the model [S; agreement D]: the accelerator's 95 resistor elements total 3.614 Ω,
   short-circuited at position 75 (`accBrake` 3.614 Ω); TE 022 windings 0.1050 Ω at 20 °C (the model assumes 0.11 Ω);
   TE 022 hourly rating 45 kW at 150 A and 1,750 rpm, 320 kg; the relay LO holds the electric brake down to 120 A, reached
@@ -342,7 +345,9 @@ on 8 % descents) [S]; Linert 1975; the T2 leaflet. The ponorka 3005–3068: 2 ×
 in 2021–23 (DP kontakt 9/2023) [S]. Printed plans exist: S. Linert's 1974 drawing set *Československá železniční vozidla,
 řada 4 – Tramvajová vozidla* and Z. Maruna's 1974 *Modely tramvajových vozidel* (the ponorka, the "Krasin" trailer, a
 1926 Ringhoffer car) [S, a Tram-fórum topic on tram drawings]. TR 36: Mara 2001 p. 12 (NDK) and Mara's T2 book p. 106 (on
-site only). Krupička's chapter 2.1 "Odporová výzbroj TR–32, 36, 37" is held and unread [?]. A forum member who studies
+site only). Krupička's chapter 2.1 "Odporová výzbroj TR–32, 36, 37" (read 2026-12-03, #1007) gives the TR 37's step
+currents (§ 2) and the accelerator's contactor points, M2 at element 75 and the shunts F4, F1, F3, F2 at 80, 85, 90, 95
+(p. 14) [S]. A forum member who studies
 the T2 says no T2 driver handbook was ever printed; only the 1960s operating regulations gave brief T1 and T2 fault
 procedures [S, k-report, 2026-01].
 

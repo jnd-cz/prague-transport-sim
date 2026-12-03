@@ -23,12 +23,12 @@ hard (roof, underside, cab). Within a tier, take the types in this order:
 | Full side, both sides, square-on; front and rear square-on; front and rear three-quarter | blueprints; door positions; window and panel lines | every type and variant |
 | Front end close: lamps, indicators, wipers, mirror arms, number and its font, logos, bumper | detail models; the number plate | all; T3 and T3R.P first |
 | Exterior displays: front, side, rear, the line-number panel, the run-number panel; lit and dark | panel sizes, pixel pitch, positions (§ 10.3); the 14T's new left line-number panel | all; BUSE vs Bustec cars |
-| Coupled T3 pair from the side at coupler height, with a folding rule standing on the rail head | **coupling height** (525 mm in the eltroll2 drawing, 0.59 m in the game, no Czech source); coupler bar section (square or round); jumper cable route | T3, T3R.P, T3R.PLF + T3R.P |
+| Coupled T3 pair from the side at coupler height, with a folding rule standing on the rail head | **coupling height** (ČKD's T3R.F drawing 520 mm, eltroll2's T3SU 525 mm, the game 0.59 m; none measured on a Prague car); coupler bar section (square or round); jumper cable route | T3, T3R.P, T3R.PLF + T3R.P |
 | Coupler covers, closed and open; the towing coupler where one shows | how newer cars hide it (§ 5) | T3R.PLF, KT8D5.RN2P, 14T, 15T, 52T |
 | Doors closed and open, outside; the step; the push-buttons and their lamps | **door clear width and height** per type; folding vs plug; button positions | Tatra leaves, SKD, Dopp, Bode (14T), Ultimate (15T, 52T), IFE (T6A5) |
 | A door opening and closing, filmed from outside (5–10 s clips) | **door timing** and leaf path for the animation | one car of each door type |
 | Bogie from the side, low: wheels, frame, track-brake magnets, sanders, skirt | bogie models; magnet height (12 mm above the rail stated) | T3 family, T3R.PLF, KT8D5.RN2P, 14T, 15T, 52T |
-| Pantograph from the side, raised on the wire and lowered (depot, terminus) | geometry, colour (RAL 1003 yellow per the type tables, unconfirmed), lowered height | KE 13 (T3 family), Stemmann (15T, KT8D5.RN2P), Sécheron (KT8D5.RN2P 9104–9112), Lekov (14T), the 52T's (unknown) |
+| Pantograph from the side, raised on the wire and lowered (depot, terminus) | geometry, colour per car (mostly yellow, often orange on museum and retro cars: maintainer, #1007), lowered height | KE 13 (T3 family), Stemmann (15T, KT8D5.RN2P), Sécheron (KT8D5.RN2P 9104–9112), Lekov (14T), the 52T's (unknown) |
 | Livery boundaries: stripes, colour edges, the PID scheme | paint (§ 9); the PID scheme's red stripes | T3R.PLF (three groups disagree), KT8D5.RN2P, 14T, 52T |
 | Variants side by side | the counted mix (§ 1.1): cab A/C box or none on T3R.P, SKD vs Tatra doors, Dopp vs SKD on KT8D5.RN2P | T3R.P, KT8D5.RN2P |
 

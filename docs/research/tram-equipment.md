@@ -159,8 +159,13 @@ stays partly open. A harsh warning, and a three-tone gong after closing on later
 4.2.4.5: passenger buttons dark until released, green when released or requested, dark while open, dark or red while
 closing, flashing green in AUTOMAT.
 
-**Missing [?]:** doorway height, leaf widths and colours; the closing tone of any rebuilt or Škoda car; the 14T's door
-widths and times. The held fault recording `audio/oskar-porucha-blok-dveri.wav` (GSM 6.10, 58 s) is not decoded.
+**Tones.** Each type's door buzzer sounds different (maintainer, #1007). The sources name the signals but describe none
+[?]: the T3's buzzers (part 24 § 7), the T6A5's harsh warning and later gong, the 14T's gong-volume button, and on the
+15T a door warning and a tone for a ramp request (DPP's 2011 handbook, `dpp/oskar-15t-2011.pdf`). So each is taken
+from a recording (tram-photos.md, tier 5).
+
+**Missing [?]:** doorway height, leaf widths and colours; any door tone's pitch and rhythm; the 14T's door widths and
+times. The held fault recording `audio/oskar-porucha-blok-dveri.wav` (GSM 6.10, 58 s) is not decoded.
 
 ## 3. Current collectors
 
@@ -213,7 +218,11 @@ aluminium strips on a greased wire to carbon strips in double heads on a dry wir
 Ploughs carry bronze-edged strips 1 November–31 March, since the frost of 1 December 2014 stopped 16 of 22 lines.
 Arcing grows with ice (Leksa).
 
-**Missing [?]:** Fb 500 data; Lekov dimensions; the KE 13M as now built; roof positions; the colour (§12); the 52T's;
+**Colour.** Most are yellow; museum and retro cars from Střešovice often have them orange (maintainer, #1007). The
+type tables give RAL 1003 for the modern cars (§9). A car's colour is read from its photos.
+
+**Missing [?]:** Fb 500 data (not on Stemmann's 2003–2006 pages either, read 2026-12-03: Fb 700, 700S and 800 only);
+Lekov dimensions; the KE 13M as now built; roof positions; the colour (§12); the 52T's;
 any recording of a Prague pantograph.
 
 ## 4. Seats and saloon
@@ -261,8 +270,27 @@ DPP]: sand boxes under the first seats (T3SUCS), the battery switch under the la
 the benches (14T). Finishes: umakart and rubber floors on the old Tatras; yellow handrails and grey anti-slip floors on
 rebuilt cars; stainless poles on Škoda cars.
 
-**Missing [?]:** dimensions of the other seats; handrail and floor RAL codes; floor plans of the T3R.PLF, KT8D5.RN2P,
-14T, 52T.
+**Floor plans** [S]: ČKD's dimensioned type drawings show every seat in plan: `ckd/type-drawings/VT6A5.gif`,
+`VT3RF.gif` (the T3R.F, a T3 rebuilt for 1,524 mm gauge: single seats along both sides, doorways 1,200 mm),
+`VKT8D5.gif` and `VKT8D5N.gif` (the original KT8D5 and its low-floor middle). Škoda's 15T sheet (p. 2) has a side view
+and a plan in vector form, so it renders at any scale. None shows the T3R.P, T3R.PLF or KT8D5.RN2P as rebuilt, nor the
+14T or 52T [?]. The 2011 15T handbook's camera drawing (`dpp/oskar-15t-2011.pdf`) is too coarse to count seats.
+
+**PID's occupancy test of 2016** (`zkouska_obsaditelnosti_sbornik_2016.pdf` pp. 16–17, 22) [S], for boarding: people
+put into a standing car step by step.
+
+| Type | Standing m² | Seats | 90 % / 100 % of the peak standard | Measured maximum | Maker's maximum | Standing / m² at the maximum |
+|---|---|---|---|---|---|---|
+| T3R.P | 15.4 | 22 | 63 / 70 | 110 (125 in 2007) | 160 | 5.71 |
+| 14T | 24.2 | 67 | 117 / 130 | 205 | 279 | 5.70 |
+| 14T facelift | 27.3 | 67 | 117 / 130 | 220 | 279 | 5.60 |
+| 15T | 29.7 | 57 | 117 / 130 | 280 (packed) | 283 | 7.51 |
+
+The T3R.P felt full at 65, so the standard was to drop to 65 a car; the 14T held about 120 (its standard 130 → 120,
+kept off line 9); the facelift's transverse seats added about 9 %; the 15T felt full at about 140.
+
+**Missing [?]:** dimensions of the other seats; handrail and floor RAL codes; plans of the rebuilt Tatras, the 14T and
+the 52T.
 
 ## 5. Couplers
 
@@ -284,15 +312,17 @@ electrical head carrying 24 V and 600 V, so the rear car could run with its pant
 **3.5 km/h**; an adapter behind door 3 for a Prague coupler. The KT8D5 manual has a 75-contact head, 412 × 146 × 50 mm,
 6.3 kg (part 28); Prague's KT8D5s used the bar.
 
-**Height and swing.** This research found no coupling height or swing angle [?]. The project's one figure is 525 mm,
-from eltroll2's T3SU drawing ([tram-types.md](tram-types.md) §2, online, not held); the game's 0.59 m comes from other
-models (docs/knowledge.md, *The T3 and the network it runs on*). The apron is 120 mm above the rail (Ivanov § 13). The
-bar reaches past the body [D]: **T3 552 mm** ((15,104 − 14,000) / 2, as eltroll2 states), **T6A5 600 mm** (15,900 mm),
-**KT8D5.RN2P 470 mm** (31.24 m). Ivanov limits a T3 to R 15 m alone and R 18 m in a train; reverse curves need R 30 m
-or a 7 m straight [S]. On R 18 m the bar lies about **23° off each car's axis** (28° on R 15 m), so it needs about ±25°
+**Height and swing.** ČKD's type drawings give the bar's axis **520 mm above the rail on the T3R.F**
+(`ckd/type-drawings/VT3RF.gif`) and **about 545 mm on the T6A5** (`VT6A5.gif`) [S]. eltroll2's T3SU drawing gives 525 mm
+([tram-types.md](tram-types.md) §2, online, not held). So a T3's bar is at 520–525 mm, against the game's 0.59 m from
+other models (docs/knowledge.md, *The T3 and the network it runs on*) [D]; a tape on a Prague car settles it. No swing
+angle was found [?]. The apron is 120 mm above the rail (Ivanov § 13). The bar reaches past the body [D]: **T3 552
+mm** ((15,104 − 14,000) / 2, as eltroll2 states; ČKD's T3R.F drawing 472 mm, 14,944 mm over couplers), **T6A5 700 mm**
+(ČKD's drawing: 16,100 over couplers, 14,700 body; 600 from the 15,900 given elsewhere), **KT8D5.RN2P 470 mm** (31.24
+m). Ivanov limits a T3 to R 15 m alone and R 18 m in a train; reverse curves need R 30 m or a 7 m straight [S]. On R 18 m the bar lies about **23° off each car's axis** (28° on R 15 m), so it needs about ±25°
 of swing [D].
 
-**Missing [?]:** a sourced coupling height; swing limits; the head's dimensions; the 52T's coupler.
+**Missing [?]:** a coupling height measured on a Prague car; swing limits; the head's dimensions; the 52T's coupler.
 
 ## 6. Wheels and profiles
 
@@ -631,12 +661,34 @@ Prague; panel-fitting years; the DORIS protocol.
 The held equipment recordings are the door-fault file and a T6A5 chopper-tone imitation
 `audio/oskar-60hz-350hz-t6a5.ogg`.
 
+**What makes which sound** (asked by the maintainer, #1007):
+- **A T3 under power.** No source names the part [?]. The pitches above point to the gear mesh and the motors, whose
+  noise grows with torque. Drive runs at 220–480 A, braking at 140–250 A until step 5, so braking at the same speed
+  is quieter [D]. A recording's spectrum against the table above tells mesh from motor.
+- **The rebuilt cars** (Caletka's talk slides, `other/caletka-2007-tramvajove-vozy-ng.pdf`) [S]:
+  - the T3M buzzes: its TV1 chopper at 25–400 Hz;
+  - the T3R.P whistles: TV Progress analogue (8211–8321) more and all the time, digital (8322–8599) loudly only when
+    braking without regeneration;
+  - some cars have a software change that hisses instead.
+- **A T6A5 standing.** Its control and auxiliary circuits run from a static converter, and a 24 V fan cools the
+  choppers and blows their warm air into the saloon (textbook p. 2) [S].
+  - The KT8D5's converter, the 2-UKSBR-DB, is a thyristor unit: 600 V DC in, 26 V DC out, 3.9 kW, **400 Hz ± 20 %**
+    (set to 398–400 Hz at 600 V), noise class N75, no fan, under the car (parts 21, 22; Krupička p. 27) [S].
+  - Its PB13 transistor inverter (part 20) works at 50 ± 5 Hz [S]. With the wire off, it charges the choppers'
+    quenching capacitors from the 24 V battery and gives 220 V AC.
+  - Which converter the T6A5 of 1995 carries is not stated [?]. A 2-UKSBR would buzz at 400 Hz with harmonics rather
+    than whistle [D]. The pitch is read off a recording.
+- **Door tones**: §2.
+
 ## 12. Sources disagree
 
-- **T3 over couplers**: 15,104 mm (Ivanov) / 15.1 m (fan site) / 15,200 mm (DPP, en.wiki). Per car generation.
+- **T3 over couplers**: 15,104 mm (Ivanov) / 15.1 m (fan site) / 15,200 mm (DPP, en.wiki) / 14,944 mm (ČKD's T3R.F
+  drawing). Per car generation.
+- **T6A5 over couplers**: 16,100 mm (ČKD's drawing) / 15,900 mm. ČKD.
 - **T3SU brake steps**: the type tables' 140/170/210/250/340 A are the middles of Ivanov's relay table (Table 9,
   held), not a source of their own; `src/tr37.js` infers 160/211/262/306/350 A. ČKD's parts state only step 5; the
-  table and the ride of 7290 favour 140/170/210/250 A with ČKD's 350 (tram-types.md §2) [D].
+  table and the ride of 7290 favour 140/170/210/250 A with ČKD's 350 (tram-types.md §2) [D]. Krupička's Tab. 1 (p.
+  12) gives 140/170/210/**350**/360 max.: its step 4 beside step 5's 360 is probably 250 mistyped [D].
 - **TE 022**: 40 kW (ČKD) / 45 kW hourly (eltroll2, ru.wiki). 40 kW.
 - **T6A5 motor**: TE 023 A01 45 kW (imhd.sk) / TE 026A02 46.8 kW (cs.wiki) / TE 026/TDM5005 51.4 kW at 1,610 rpm (fan
   site). No primary source.
@@ -649,7 +701,8 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 - **14T pantograph**: EPDE 02-3100, 01-2600 (car fields) / "EPDE 11-2600" (type table, matching nothing). Car fields.
 - **KE 23/29 height**: 430/2,630 mm (data) / "430–2,830" (drawing, part 27).
 - **9048's pantograph**: KE 13M (fan site) / KE 23 or 29 as built. Photo.
-- **Pantograph colour**: RAL 1003 (type tables) / not stated (pantograph strand). Photo.
+- **Pantograph colour**: RAL 1003 (type tables) / not stated (pantograph strand). Mostly yellow, often orange on museum
+  and retro cars (maintainer, #1007): per car, from photos.
 - **8286's doors (2023)**: Dopp (fan site) / plastic SKD (seznam-autobusu.cz, https://seznam-autobusu.cz/vuz/95440).
   Photo.
 - **T3R.PLF livery**: cream-red (two groups) / wine-silver (plain group). Photo.
@@ -666,17 +719,17 @@ What to photograph, measure and record in the field for these gaps: [tram-photos
 | Gap | Where |
 |---|---|
 | Wheel profiles (VM, PR-1, PR-K, K100), worn limits | DPP's contract annex 2 drawings (DPP or Pražská strojírna); Holič 2010 (https://theses.cz/id/dycjpr?lang=en); Zelenka's "Kolo–kolejnice" study; Pražská strojírna's 2023 report (https://dfjp.upce.cz/en/publikace-detail/39887980); spkv.upce.cz in a browser |
-| Coupling height, swing, head | measuring or calibrated photos; ČKD's 1982 T3 mechanical manual (print); Efremov 1970 (held, `books/efremov-1970-teoriya-mekhanicheskogo-oborudovaniya.djvu`, needs a DjVu decoder) |
-| DT-06, DT-09, DT-10 screens | cab photos (tram-photos.md tier 4); the DT06 contract's unpublished annex 1 (DPP); cab-ride videos (a Prague driver's YouTube channel, per Echo24); the held `dpp/oskar-15t-2011.pdf` (unread); Apex |
+| Coupling height, swing, head | measuring or calibrated photos (ČKD's drawings give 520 mm on the T3R.F, about 545 on the T6A5: § 5); ČKD's 1982 T3 mechanical manual (print); Efremov 1970 (held, `books/efremov-1970-teoriya-mekhanicheskogo-oborudovaniya.djvu`: image-only scan, about 480 pages, no text layer; needs a DjVu decoder) |
+| DT-06, DT-09, DT-10 screens | cab photos (tram-photos.md tier 4); the DT06 contract's unpublished annex 1 (DPP); cab-ride videos (a Prague driver's YouTube channel, per Echo24); Apex. The 2011 15T handbook (read 2026-12-03) shows 9201's Apex screen of June 2010 with the DT-06's fields (Příští zastávka, Cílová zastávka, Linka hlásič, Orientace, DORIS, Ev. číslo; Dispečer, Menu, Vyhlaš) and names no unit |
 | 52T collector, motor, gearbox, coupler, bogies, magnets | a future DPP 52T textbook; the fan site's "?" fields; Škoda; DP kontakt |
-| Fb 500, Lekov dimensions, KE 13M as built, roof positions | Stemmann's 2004 Wayback pages; DPP tender Z2022-005444 (pantographs for 15T and KT8, a search summary) on Tenderarena; Wabtec; Alfa Union; photos |
+| Fb 500, Lekov dimensions, KE 13M as built, roof positions | DPP tender Z2022-005444 (pantographs for 15T and KT8, a search summary) on Tenderarena; Wabtec; Alfa Union; photos |
 | Door heights, widths, tones | measuring; rides; decoding the held GSM file |
 | A/C unit data and positions | Bahoza (ask; datasheet links 404); Thermo King on DirectIndustry (browser); Railway Gazette; invenio.nusl.cz thesis 257756 |
 | Seat dimensions | STER's catalogue; the UPM collection; Plastimat; measuring |
 | Motor curves, masses, tooth counts, the T2 ratio | Efremov 1970; Linert 1975 (held, `books/linert-1975-dopravni-prostredky.pdf`, not re-read); Linert 1996; Fojtík & Mara; DP Kontakt 10/2023; Riga's 7HLU 3436 manual (403) |
 | Decelerations, magnet friction, disc diameters | rides with an accelerometer; Kocourek 2015 (theses.cz) |
-| Equipment sounds | the project's rides, a microphone beside the accelerometer |
-| Fonts, disc pitch, fitting years, gongs, DORIS, handrail colours, floor plans | ROPID and PID; bobek.cz and Takt Praha hardware; DPP's tender annexes (TED 240933-2026, 241701-2026, Tenderarena); PID's held appearance manual (§9); photos |
+| Equipment sounds | the project's rides, a microphone beside the accelerometer; the T6A5's converter type (Bratislava and Košice still run T6A5s) |
+| Fonts, disc pitch, fitting years, gongs, DORIS, handrail colours, floor plans of the rebuilt Tatras, 14T and 52T | Škoda's 14T sheet, if one was published; | ROPID and PID; bobek.cz and Takt Praha hardware; DPP's tender annexes (TED 240933-2026, 241701-2026, Tenderarena); PID's held appearance manual (§9); photos |
 
 ## 14. Sites that refused scripts or failed (2026-12-03; none was bypassed)
 
@@ -684,7 +737,7 @@ What to photograph, measure and record in the field for these gaps: [tram-photos
 |---|---|---|
 | seznam-autobusu.cz | browser check answers scripts with HTTP 429 | the app's browser pane, opened by the maintainer; the check passed by itself |
 | lekov.cz | connection reset (curl, Python) | Wayback 2009, 2010 |
-| web.archive.org | HTTP 429 from about 11:06 | earlier captures; Stemmann's 2004 pages unread |
+| web.archive.org | HTTP 429 from about 11:06; answered again by 16:00 | Stemmann's 2003–2006 pages then read (no Fb 500); Apex's archive holds DT 01–04 sheets, no DT 05 or 06 |
 | prazsketramvaje.cz PDFs | "Access Forbidden" to curl | HTML via WebFetch; textbooks held |
 | spkv.upce.cz, dk.upce.cz; theses.cz | Anubis proof-of-work; bot check | not read (wheel–rail papers, Švarcr 2013, Kocourek 2015) |
 | vogelsitze.de; konvekta.com / .de, directindustry.com | TLS failure or refusal | Wayback; downloads.konvekta.de; a dealer's copy |
