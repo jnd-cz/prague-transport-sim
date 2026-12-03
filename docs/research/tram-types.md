@@ -51,9 +51,11 @@ every T3R.P has the CDC 100B container (§5).
 CVAG's report `raw/reference/papers/cvag-2025-smartram-schlussbericht.pdf` pp. 15–24 (how the T3D-M drives: 40 A brake
 preparation on releasing the drive pedal, a saw-tooth speed profile).
 
-**The T3's limiting-relay table** (eltroll2.ru's T3SU relay page, https://eltroll2.ru/tram/Tatra_T3SU_E8.php, image
-`Tatra_T3SU_E250.jpg`, typeset from a Soviet book the page does not name; online, not held) [S], beside the model's
-currents (`src/tr37.js`, car current):
+**The T3's limiting-relay table** (Ivanov 1977, Table 9, p. 137, PDF page 70 of
+`raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf`; eltroll2.ru's T3SU relay page,
+https://eltroll2.ru/tram/Tatra_T3SU_E8.php, shows the same table as image `Tatra_T3SU_E250.jpg` with the book's text, and
+mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #1007) [S], beside the model's currents
+(`src/tr37.js`, car current):
 
 | pedal position | regulating winding, V | relay setpoint drive / brake, A | car current drive / brake, A | model drive / brake, A |
 |---|---|---|---|---|
@@ -68,8 +70,22 @@ currents (`src/tr37.js`, car current):
   winding fed it picks up at 480–500 A; coasting, the preparation winding lowers it to 30–60 A [S, same page].
 - [D] Every drive step of the model, brake step 5 and the preparation current fall in the table's ranges. Brake steps
   1–4 lie 16–25 % above the middle of its ranges: the model infers them from the wiring diagram, since ČKD documents
-  only step 5 (t3-accelerator.md § 2.2). This table is the first source that states them. Check it against
-  `raw/reference/ckd-t3su/T3SU-19-Omezovaci.rele.RC.36.pdf` before changing the model; it may be a Soviet setting.
+  only step 5 (t3-accelerator.md § 2.2). This table is the only source that states them.
+- **Which brake currents hold** (#1007). ČKD sets three points in the car: drive step 1 at 220–240 A (resistor RGR),
+  drive step 5 at 460–480 A (the relay's spring) and brake step 5 at 340–360 A (`ckd-t3su/T3SU-26-Zkouseni.ve.voze.pdf`
+  p. 4); part 19 leaves the relay's setting to the works (`T3SU-19-Omezovaci.rele.RC.36.pdf` p. 4) and gives no
+  currents [S]. Brake steps 1–4 are in no ČKD part [?]. The table agrees with ČKD wherever both give a number (drive
+  1–5, brake 5, coasting) and reads as a setting specification, nominal ± 5 % [D]. The model's steps scale drive by
+  350 / 480; the same linear balance of the relay's coils misses drive step 1 by 26 % (t3-accelerator.md § 8.2) [D].
+  The phone fixed in T3SUCS 7290 (`rides/gForce_2026-11-07_16-44-38.csv`), aligned with its GPS track (offset 1 s,
+  correlation 0.55) and zeroed at each stand, reads the drive steps within about 0.1 m/s² of the model's. Its steady
+  braking (≥ 2 s within ± 0.05 m/s²) lies most often at 0.19–0.25 m/s² (8 pieces, several holding speed down a
+  descent) and 0.36–0.47 (10), then 0.65–0.71 (4) and 1.0 (1); 1.34–1.44 (3) adds the track or shoe brakes [S ride].
+  Through the model's own current–deceleration curve (40 passengers) the table's middles give about 0.22 / 0.38 / 0.59
+  / 0.73 / 1.07 m/s² and the model's steps 0.33 / 0.59 / 0.77 / 0.93 / 1.11; coasting gives about 0.07 [D]. The two
+  levels the drivers used most are the table's steps 1 and 2, which the model cannot make. **Verdict:** the table's
+  140 / 170 / 210 / 250 A on steps 1–4, with ČKD's 350 A on step 5 [D]. The phone zeroed at a stand carries the
+  stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this.
 - The same site, data that confirm the model [S; agreement D]: the accelerator's 95 resistor elements total 3.614 Ω,
   short-circuited at position 75 (`accBrake` 3.614 Ω); TE 022 windings 0.1050 Ω at 20 °C (the model assumes 0.11 Ω);
   TE 022 hourly rating 45 kW at 150 A and 1,750 rpm, 320 kg; the relay LO holds the electric brake down to 120 A, reached

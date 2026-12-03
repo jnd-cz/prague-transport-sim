@@ -14,7 +14,7 @@ gearbox or coupler. One body, bogie, gear, motor curve and KE 13 pantograph serv
 pivots, disc brakes and 44 kW motors the T3R.PLF too. What varies car by car (door leaves, a cab A/C box, VM or PR-1
 tyres, a DT-01 or DT-06) now has counted shares, so the game can draw a realistic mix. New for the driving model: ČKD's
 sheet settles the TE 022 at 40 kW; the type tables give the T6A5's and KT8D5.RN2P's gear ratios; their T3SU brake
-currents side with the Soviet relay table, not the model's inferred steps (§12). The displays and announcements can
+currents are Ivanov's relay table, which the ride of 7290 favours over the model's inferred steps (§12). The displays and announcements can
 follow PID's binding rules, although the commonest unit, Apex's "DT-06", is in no public source. Missing: wheel-profile
 drawings, a sourced coupling height, the DT-06's screens, Stemmann Fb 500 data, colours confirmed by photos, any
 recording of equipment sounds. DPP's procurement records and the project's own rides are the best routes to them.
@@ -604,8 +604,9 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 ## 12. Sources disagree
 
 - **T3 over couplers**: 15,104 mm (Ivanov) / 15.1 m (fan site) / 15,200 mm (DPP, en.wiki). Per car generation.
-- **T3SU brake steps**: the type tables' 140/170/210/250/340 A lie inside every range of the Soviet relay table
-  (tram-types.md §2), while `src/tr37.js` infers 160/211/262/306/350 A [D]. ČKD part 19 still decides.
+- **T3SU brake steps**: the type tables' 140/170/210/250/340 A are the middles of Ivanov's relay table (Table 9,
+  held), not a source of their own; `src/tr37.js` infers 160/211/262/306/350 A. ČKD's parts state only step 5; the
+  table and the ride of 7290 favour 140/170/210/250 A with ČKD's 350 (tram-types.md §2) [D].
 - **TE 022**: 40 kW (ČKD) / 45 kW hourly (eltroll2, ru.wiki). 40 kW.
 - **T6A5 motor**: TE 023 A01 45 kW (imhd.sk) / TE 026A02 46.8 kW (cs.wiki) / TE 026/TDM5005 51.4 kW at 1,610 rpm (fan
   site). No primary source.
