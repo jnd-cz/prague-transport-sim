@@ -184,6 +184,29 @@ class Vehicles(unittest.TestCase):
         self.assertEqual([x.night for x in t], [False, False, True])
 
 
+class ByTrack(unittest.TestCase):
+    """Rule 3's last step: a run with no depot in the feed at either end takes the nearest by track (step 5)."""
+
+    def test_a_run_without_a_depot_takes_the_nearest_allowed_by_track(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "feed.zip")
+            make_feed(path)
+            trips, stops, _ = V.load(path, MONDAY)
+        # run 2 (t5, t6) starts and ends at Alfa, no depot near: the table names a museum first, then Depo
+        facts = {**FACTS, "depots": FACTS["depots"] + [{"name": "Museum", "stop": "Beta", "digit": 6, "lines": ["23"]}],
+                 "track": {"A2": {"out": [["Museum", 900], ["Depo", 1200]]}, "A1": {"in": [["Depo", 1000]]}}}
+        res, *_ = V.runs(trips, stops, XY, facts)
+        r = res[1]
+        self.assertEqual([t.id for t in r["trips"]], ["t5", "t6"])
+        self.assertEqual((r["depot"], r["depotIn"], r["how"], r["digit"]), ("Depo", "Depo", "out:track in:track", 3))
+        self.assertEqual(res[0]["how"], "out:op7 in:op8")  # (a run with a depot in the feed keeps it)
+        # a line 23 run would take the museum
+        d = V.Depots(facts, stops, XY)
+        self.assertEqual(d.by_track("A2", "out", {"23"}), "Museum")
+        self.assertEqual(d.by_track("A2", "out", {"1", "23"}), "Depo")
+        self.assertIsNone(d.by_track("B1", "out", {"1"}))
+
+
 class Stitch(unittest.TestCase):
     """Rule 2 on hand-made pieces: one open end, candidate starts."""
 

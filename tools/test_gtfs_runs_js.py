@@ -94,11 +94,16 @@ class Page(unittest.TestCase):
                   ("o2", "R2", "WK", "", [("B2", 460, 1), ("A1", 490, 1)]),
                   ("o3", "R9", "WK", "", [("A2", 1400, 1), ("C1", 1450, 1)])]
         cases.append(("breaks", breaks, T.MONDAY))
-        for name, trips, date in cases:
+        # (and a depot by track for the run that has none: the table's first depot of its lines, #985 step 5)
+        track = {**T.FACTS, "depots": T.FACTS["depots"] + [{"name": "Museum", "stop": "Beta", "digit": 6, "lines": ["23"]}],
+                 "track": {"A2": {"out": [["Museum", 900], ["Depo", 1200]]}, "A1": {"in": [["Depo", 1000]]}}}
+        cases.append(("base", T.TRIPS, T.MONDAY, track))
+        for name, trips, date, *facts in cases:
+            facts = facts[0] if facts else T.FACTS
             path = os.path.join(self.tmp.name, f"{name}.zip")
             T.make_feed(path, trips)
-            d, py = python_runs(path, date, T.XY, T.FACTS)
-            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, T.FACTS)
+            d, py = python_runs(path, date, T.XY, facts)
+            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, facts)
             self.assertEqual(jd, d.isoformat())
             self.compare(f"{name} {d}", py, js)
             self.assertTrue(py, name)

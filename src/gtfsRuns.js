@@ -197,7 +197,17 @@ function makeDepots(facts, stops) {
     memo.set(stop, out);
     return out;
   };
-  return { gate, digit };
+  // the depot nearest by track to a platform (data/city.depots.json, tools/stop_depots.py; `way`: 'out' a pull-out to
+  // it, 'in' a pull-in from it) of those serving all of `lines` (a depot with `lines` in the facts serves only them)
+  const only = new Map(facts.depots.filter((d) => d.lines?.length).map((d) => [d.name, new Set(d.lines)]));
+  const track = facts.track || {};
+  const byTrack = (stop, way, lines) => {
+    for (const [name] of track[stop]?.[way] ?? []) {
+      if (place.has(name) && (!only.has(name) || [...lines].every((l) => only.get(name).has(l)))) return name;
+    }
+    return null;
+  };
+  return { gate, digit, byTrack };
 }
 
 // rule 1: the active trips cut where time goes back or an inactive trip lies between
@@ -267,7 +277,7 @@ function groupOf(line, facts) {
 // trips: [trip ids], vehicles: [{ trips, depot, depotIn, digit }], stitched: [[end trip, start trip]], pieces }
 export function vehicleRuns(feed, facts, opts = {}) {
   const gap = opts.gap ?? GAP;
-  const { gate, digit } = makeDepots(facts, feed.stops);
+  const { gate, digit, byTrack } = makeDepots(facts, feed.stops);
   const pcs = pieces(feed.trips);
   const nxt = stitch(pcs, feed.stops, opts);
   const followed = new Set(nxt.values());
@@ -285,12 +295,21 @@ export function vehicleRuns(feed, facts, opts = {}) {
     for (const i of c) if (pcs[i].length > pcs[place].length || (pcs[i].length === pcs[place].length && i < place)) place = i;
     const first = ts[0], last = ts[ts.length - 1];
     const outD = gate(first.first), inD = gate(last.last);
-    const how = [outD ? `out:${first.op0 === 7 ? 'op7' : 'gate'}` : '', inD ? `in:${last.op1 === 8 ? 'op8' : 'gate'}` : ''].filter(Boolean).join(' ') || 'none';
+    let how = [outD ? `out:${first.op0 === 7 ? 'op7' : 'gate'}` : '', inD ? `in:${last.op1 === 8 ? 'op8' : 'gate'}` : ''].filter(Boolean).join(' ') || 'none';
+    const lines = new Set(ts.map((t) => t.line));
+    let outT = null, inT = null;
+    if (!outD && !inD) { // (no depot in the feed at either end: the nearest by track, #985 step 5)
+      outT = byTrack(first.first, 'out', lines);
+      inT = byTrack(last.last, 'in', lines);
+      how = [outT ? 'out:track' : '', inT ? 'in:track' : ''].filter(Boolean).join(' ') || 'none';
+    }
+    const depot = outD || inD || outT || inT;
     const vs = vehicles(ts, gap).map((v) => {
       const vo = gate(v[0].first), vi = gate(v[v.length - 1].last);
-      return { trips: v.map((t) => t.id), depot: vo || vi || outD || inD, depotIn: vi || vo };
+      const vd = vo || vi || depot || byTrack(v[0].first, 'out', lines) || byTrack(v[v.length - 1].last, 'in', lines);
+      return { trips: v.map((t) => t.id), depot: vd, depotIn: vi || vo };
     });
-    out.push({ group, place, pieces: c.length, trips: ts.map((t) => t.id), vehicles: vs, depot: outD || inD, depotIn: inD || outD, how,
+    out.push({ group, place, pieces: c.length, trips: ts.map((t) => t.id), vehicles: vs, depot, depotIn: inD || outD || inT || outT, how,
       night: ts.some((t) => t.night) && !ts.every((t) => t.night),
       stitched: c.slice(1).map((b, k) => [pcs[c[k]][pcs[c[k]].length - 1].id, pcs[b][0].id]),
       start: first.dep, end: last.arr, first: first.first, last: last.last, lines: [...new Set(ts.map((t) => t.line))] });
