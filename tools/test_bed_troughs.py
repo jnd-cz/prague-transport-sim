@@ -139,6 +139,16 @@ class Import(unittest.TestCase):
         self.assertIn("2026-11-13", a["source"])
         self.assertEqual(truth["readers"]["bedTroughReview"], T.READER)
 
+    def test_an_answer_to_a_card_no_set_holds_now_is_taken_at_its_place(self):
+        # (#729: a set written again by rule and sample, or on a new build, has dropped the card answered on the host)
+        c = T.card("37", [900.0, 5.0, 0.5, 2, 0.1], Frame(), "near B")
+        (self.root / "reports" / "reviews" / "line37.json").write_text(json.dumps(
+            {"items": {c["id"]: {"id": c["id"], "kind": "bed trough", "v": T.UNSURE, "t": 1794592958642, "x": 900.0, "y": 5.0,
+                                 "note": "a shelter's footprint"}}}), encoding="utf-8")
+        T.do_import(["37"], "reports/reviews", Frame())
+        (a,) = json.loads((self.root / "data" / "truth.json").read_text(encoding="utf-8"))["bedTroughReview"]["answers"]
+        self.assertEqual((a["id"], a["answer"], a["line"], a["place"]), (c["id"], "unsure", "37", c["place"]))
+
 
 if __name__ == "__main__":
     unittest.main()

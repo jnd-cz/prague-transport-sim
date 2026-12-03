@@ -53,7 +53,7 @@ const TRACK_COLORS = { di: '#ff8c1a', osm: '#e040fb', dtmp: '#ffe14a', ortho: '#
 const options = (f) => f.options || (f.kind === 'trackheight' ? OPTIONS.trackheight : f.src === 'kerbs' || f.kind.startsWith('kerb') ? OPTIONS.kerb : f.src === 'seams' ? OPTIONS.seam : OPTIONS.file);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // a card of a set by rule and sample (#729, tools/review_rule.py): its class's rule, and what the rule decides
-const ruleText = (c) => `<b>${esc(c.class)}</b>: ${esc(c.rule)}. `
+const ruleText = (c) => `<b>${esc(c.class)}</b>: ${c.rule ? `${esc(c.rule)}.` : 'no rule:'} `
   + (c.byRule ? `A sample of the class's ${c.members}: ${c.cards} card${c.cards === 1 ? '' : 's'}, ${c.answered} answered; the other ${c.byRule} follow the rule unless an answer goes against it, which splits the class and asks again.`
     : `Every one of the class's ${c.members} is asked.`);
 // how many points an answer places on the map: one (#258), two (a platform's ends, #967), 'many' (the poles along a

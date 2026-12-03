@@ -39,7 +39,7 @@ REAL, WALL, OURS, UNSURE = ("a ditch or a cutting: the ground is right", "a reta
 ANSWER = {REAL: "real", WALL: "wall", OURS: "ours", UNSURE: "unsure"}
 # the classes, by how the ground 4 m out stands to the bed's edge (`rise`), and the answer each one's rule takes; the first
 # answers (2026-11, lines 9, 23 and 37): no trough answered a ditch; the two answered a wall missing had the ground 4 m
-# out 2.5 m up, and an unsure one at 1.5 m saw a wall beyond the sidewalk; the eight answered our ground had it within
+# out 2.5 m up, and an unsure one at 1.5 m saw a wall beyond the sidewalk; the seven answered our ground had it within
 # 30 cm, and the unsure ones there named a shelter's footprint, stairs to an underpass, a sign gantry's base, a kerb
 HIGH, LEVEL = 1.0, 0.5   # m
 NEAR = 10                # m off the line's route: a trough on its own track (the first split)
@@ -186,8 +186,10 @@ def cards(folder, lines, frame=None):
         print(f"line {line}: {len(cs)} cards of {len(mine)} places")
 
 
-def do_import(lines, reviews):
-    found, newest = {}, {}
+def do_import(lines, reviews, frame=None):
+    """Each card's newest answer into data/truth.json. An answer to a card no set holds now (a set written again since, by
+    rule and sample or on a new build, #729) is taken at its own place: the answer keeps the card's x, y."""
+    found, newest, gone = {}, {}, {}
     for line in lines:
         cp = ROOT / "reports" / "review" / f"bed-troughs-{line}.json"
         if cp.exists():
@@ -198,9 +200,20 @@ def do_import(lines, reviews):
             a = json.loads(ap.read_text(encoding="utf-8"))
             items = a.get("items", a) if isinstance(a, dict) else a
             for r in (items.values() if isinstance(items, dict) else items):
-                if r.get("kind") == "bed trough" and r.get("v") in ANSWER and r.get("id") in found:
+                if r.get("kind") == "bed trough" and r.get("v") in ANSWER and str(r.get("id", "")).startswith("trough-"):
                     if r["id"] not in newest or r.get("t", 0) > newest[r["id"]].get("t", 0):
                         newest[r["id"]] = r
+                        if r["id"] not in found and isinstance(r.get("x"), (int, float)) and isinstance(r.get("y"), (int, float)):
+                            gone[r["id"]] = (line, r["x"], r["y"])
+    newest = {i: r for i, r in newest.items() if i in found or i in gone}
+    if any(i not in found for i in newest):
+        if frame is None:
+            from geo import Frame
+            frame = Frame()
+        for i in newest:
+            if i not in found:
+                line, x, y = gone[i]
+                found[i] = {"line": line, "place": [round(float(v), 6) for v in frame.ll(x, y)]}
     truth_p = ROOT / "data" / "truth.json"
     sec = json.loads(truth_p.read_text(encoding="utf-8")).get("bedTroughReview", {})
     got = {a["id"]: a for a in sec.get("answers", [])}
