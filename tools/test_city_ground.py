@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/city_ground.py: a tile's run counted step by step, the tiles' order, the reports added up (#715 stage C5).
+Nothing is built here: the build itself is tools/ground_mesh.py's, tried on a tile by the tool.
+
+    python -P -E tools/test_city_ground.py
+"""
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_ground as cg  # noqa: E402
+import city_tile  # noqa: E402
+import geo  # noqa: E402
+import ground_place as gpl  # noqa: E402
+
+# (the build's log on the trial tile, 2026-12-03, its numbers shortened)
+LOG = """line city: partition in 39 s (peak 5.3 GB)
+  beds: 15152 rows, 13004 rail and row pieces on the ground, 6 s (peak 5.3 GB)
+  4 covers over passages, the raster cut out under 275 m2 (peak 5.3 GB)
+  abutment at (-1007.5, -1512.2): 2 bed ends [0.0, 0.0] m over the face, the ground 193.84 (peak 5.3 GB)
+  5 abutment lines, 307 wall stretches (25 on 116 stairs sides) (peak 5.3 GB)
+  166,307 lines, 9,095 whole triangles noded with them, 82 street and lidar pieces cut finer, 35 s (peak 5.3 GB)
+  177,350 faces in 9 squares, 6 s (peak 5.3 GB)
+  owners: 304 faces in no piece (0.270 m²) took the nearest's, 1 s (peak 5.3 GB)
+  579,989 face triangles, 2 s (peak 5.3 GB)
+  stairs: 26 on their own heights (144 outline points moved, StairsHeights), 12 at one level (peak 5.3 GB)
+  heights: 11 corners without one {'bed': 11}, 307 wall stretches hold 24,013 corners, 53 s (peak 5.3 GB)
+  550 stairs corners on their sides' stretches stand apart, 1,068 of stairs on their own flight (peak 5.3 GB)
+  weld: 295,981 points, 356,477 vertices, steps [('kerb', 91943)], 9 s (peak 5.3 GB)
+  128,601 wall triangles, 1 s (peak 5.3 GB)
+  edges checked, 1 s (peak 5.3 GB)
+  rails checked, 2 s (peak 5.3 GB)""".splitlines()
+
+
+def loc(tri=(0, 0), ver=(0, 0), points=0, cm=0.0, near=None, by=None):
+    p = {"points": points, "median cm": cm, "max cm": cm, "over 1 / 5 / 20 cm": [points, 0, 0]}
+    if near is not None:
+        p["near the route"] = {"points": near, "median cm": cm, "max cm": cm, "over 1 / 5 / 20 cm": [near, 0, 0]}
+        p["past it"] = {"points": points - near, "median cm": cm, "max cm": cm, "over 1 / 5 / 20 cm": [points - near, 0, 0]}
+    if by:
+        p["by what gave the height"] = {k: {"points": v, "max cm": cm} for k, v in by.items()}
+    return {"vertices": {"built": 100, "written": 100, "only built": ver[0], "only written": ver[1]},
+            "triangles": {"built": 50, "written": 50, "only built": tri[0], "only written": tri[1]},
+            "same %": 100.0 - ver[1], "points at another height": p}
+
+
+def report(tile, seconds, gb, lines=None, margins=None):
+    return {"tile": tile, "seconds": seconds, "peak GB": gb,
+            "steps": [{"what": "the slice cut", "s": 10.0, "peak GB": 1.0}, {"what": "35 street squares built", "s": 900.0, "peak GB": 2.0}],
+            "builds": {"ring 1": {"box m": 1500, "seconds": seconds - 10, "peak GB": gb,
+                                  "steps": [{"what": "partition", "s": 40.0, "peak GB": gb}, {"what": "heights", "s": 50.0, "peak GB": gb}]}},
+            "lines": {ln: {"locality": v} for ln, v in (lines or {}).items()}, "margins": margins or {}}
+
+
+class TheBuildsSteps(unittest.TestCase):
+    def test_each_line_of_the_log_names_its_step(self):
+        got = [cg.build_step(m) for m in LOG]
+        self.assertEqual(got, ["partition", "beds", "covers", None, "abutments and walls", "lines noded", "faces", "owners",
+                               "face triangles", "stairs", "heights", "stairs' sides", "weld", "wall triangles", "edge check",
+                               "rail check"])
+
+    def test_a_step_is_counted_from_the_end_of_the_one_before(self):
+        now = [100.0]
+        st = cg.Steps(clock=lambda: now[0], peak=lambda: 1.234)
+        now[0] = 103.0
+        st.done("a")
+        now[0] = 110.5
+        st.done("b")
+        self.assertEqual(st.rows, [{"what": "a", "s": 3.0, "peak GB": 1.23}, {"what": "b", "s": 7.5, "peak GB": 1.23}])
+        self.assertEqual(st.seconds(), 10.5)
+
+
+class TheBox(unittest.TestCase):
+    def test_a_margin_is_metres_round_the_tile(self):
+        x0, y0, x1, y1 = geo.tile_box(3, 5)
+        self.assertEqual(city_tile.box_of(3, 5, margin=100.0), (x0 - 100.0, y0 - 100.0, x1 + 100.0, y1 + 100.0))
+        self.assertEqual(city_tile.box_of(3, 5, margin=0.0), (x0, y0, x1, y1))
+        a, b = geo.tile_box(2, 4), geo.tile_box(4, 6)
+        self.assertEqual(city_tile.box_of(3, 5), (a[0], a[1], b[2], b[3]))
+
+    def test_a_smaller_box_is_expected_sooner(self):
+        ring, m100 = cg.expected(), cg.expected(margin=100.0)
+        self.assertLess(m100, ring)
+        self.assertAlmostEqual(ring, cg.BEFORE_S + cg.BUILD_S)
+        self.assertGreater(cg.expected(margins=(100.0, 200.0)), ring)
+        self.assertGreater(cg.expected(streets=True), ring + 30 * cg.SQUARE_S)
+
+
+class TheOrder(unittest.TestCase):
+    def test_every_eighth_tile_goes_first(self):
+        tiles = list(range(20))
+        got = cg.order(tiles)
+        self.assertEqual(got[:3], [0, 8, 16])
+        self.assertEqual(got[3:5], [4, 12])
+        self.assertEqual(sorted(got), tiles)
+
+
+class NearTheRoute(unittest.TestCase):
+    def test_the_points_at_another_height_are_counted_near_and_past(self):
+        V = np.array([[0, 0, 1000], [5000, 0, 1000], [5000, 5000, 1000], [0, 5000, 1000], [2500, 2500, 1000]], np.int64)
+        F = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])
+        C = np.zeros(4, int)
+        V2 = V.copy()
+        V2[4, 2] += 250   # (2.5, 2.5): near
+        V2[1, 2] += 30    # (5, 0): past
+        rep = gpl.locality((V2, F, C), (V, F, C), near=lambda xy: xy[:, 0] < 3.0)
+        p = rep["points at another height"]
+        self.assertEqual(p["points"], 2)
+        self.assertEqual((p["near the route"]["points"], p["near the route"]["max cm"]), (1, 25.0))
+        self.assertEqual((p["past it"]["points"], p["past it"]["max cm"]), (1, 3.0))
+
+    def test_no_point_moved_counts_none(self):
+        V = np.array([[0, 0, 1000], [5000, 0, 1000], [5000, 5000, 1000]], np.int64)
+        F = np.array([[0, 1, 2]])
+        p = gpl.locality((V, F, np.zeros(1, int)), (V, F, np.zeros(1, int)), near=lambda xy: xy[:, 0] < 3.0)["points at another height"]
+        self.assertEqual((p["points"], p["near the route"]["points"], p["past it"]["points"]), (0, 0, 0))
+
+
+class TheSummary(unittest.TestCase):
+    def test_the_same_is_no_vertex_and_no_triangle_in_one_only(self):
+        self.assertTrue(cg.same(loc()))
+        self.assertFalse(cg.same(loc(tri=(0, 1))))
+        self.assertFalse(cg.same(loc(ver=(1, 0))))
+
+    def test_the_reports_add_up(self):
+        reps = [report("a", 200.0, 5.0, {"9": loc(ver=(0, 10), points=8, cm=2.0, near=3, by={"bed": 6, "street": 2})},
+                       {"100 m": loc(), "200 m": loc()}),
+                report("b", 300.0, 6.0, {"9": loc(ver=(0, 30), points=4, cm=7.0, near=4, by={"bed": 4}), "17": loc()},
+                       {"100 m": loc(tri=(2, 3), ver=(1, 1), points=5, cm=4.0), "200 m": loc()})]
+        s = cg.summary(reps)
+        self.assertEqual((s["tiles"], s["seconds"]["median"], s["seconds"]["most"], s["peak GB"]["most"]), (2, 250.0, 300.0, 6.0))
+        self.assertEqual(s["steps"]["street squares built"]["n"], 2)
+        self.assertEqual(s["builds"]["ring 1"]["steps"]["partition"]["median"], 40.0)
+        nine = s["lines"]["9"]
+        self.assertEqual((nine["tiles"], nine["the same %"], nine["points at another height"]), (2, 80.0, 12))
+        self.assertEqual((nine["near the route"]["points"], nine["near the route"]["max cm"], nine["past it"]["points"]), (7, 7.0, 5))
+        self.assertEqual(list(nine["by what gave the height"].items())[0], ("bed", {"points": 10, "max cm": 7.0}))
+        self.assertEqual(nine["near the route"]["the worst tiles"], ["b", "a"])
+        self.assertEqual(s["lines"]["17"]["the same %"], 100.0)
+        m = s["margins"]["100 m"]
+        self.assertEqual((m["tiles"], m["the same"], m["triangles in one only"], m["vertices in one only"], m["max cm"]), (2, 1, 5, 2, 4.0))
+        self.assertEqual(m["not the same"][0]["tile"], "b")
+        self.assertEqual(s["margins"]["200 m"]["the same"], 2)
+        text = "\n".join(cg.summary_lines(s))
+        self.assertIn("100 m against the ring: 1 of 2 tiles the same", text)
+        self.assertIn("line 9: 2 tiles, 80.0 % of its vertices the same", text)
+
+    def test_no_report_is_an_empty_summary(self):
+        s = cg.summary([])
+        self.assertEqual((s["tiles"], s["seconds"], s["lines"]), (0, {"n": 0}, {}))
+        self.assertIn("0 tiles", cg.summary_lines(s)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -134,10 +134,19 @@ def middle(built, mid):
     return V[used], fl.reshape(-1, 3), built["cls"][m]
 
 
-def locality(mine, theirs, corners=None):
+def moved_by(moved):
+    """Points' moves (m) counted: {points, median cm, max cm, over 1 / 5 / 20 cm}."""
+    moved = np.asarray(moved, float)
+    return {"points": int(len(moved)), "median cm": round(float(np.median(moved)) * 100, 1) if len(moved) else 0,
+            "max cm": round(float(moved.max()) * 100, 1) if len(moved) else 0,
+            "over 1 / 5 / 20 cm": [int((moved > c / 100).sum()) for c in (1, 5, 20)]}
+
+
+def locality(mine, theirs, corners=None, near=None):
     """The place's build against the written file on the middle tiles (each (V mm, F, cls)): the vertices and triangles
     of one that the other lacks; the points both hold at another height, by what gave the build's vertex its height
-    (corners: the build's {x, y, z, label})."""
+    (corners: the build's {x, y, z, label}), and with `near` (which of points (n, 2) m lie near something: a line's
+    route, tools/city_ground.py) those near it apart from those past it."""
     (V, F, _), (W, G, _) = mine, theirs
     kv, kw = keys(V), keys(W)
     only_v, only_w = V[~np.isin(kv, kw)], W[~np.isin(kw, kv)]
@@ -158,10 +167,11 @@ def locality(mine, theirs, corners=None):
             moved.append(min(abs(v[2] - z) for z in zb[k]) / Q)
             where.append(v)
     moved = np.asarray(moved)
-    rep["points at another height"] = {
-        "points": int(len(both)), "median cm": round(float(np.median(moved)) * 100, 1) if len(moved) else 0,
-        "max cm": round(float(moved.max()) * 100, 1) if len(moved) else 0,
-        "over 1 / 5 / 20 cm": [int((moved > c / 100).sum()) for c in (1, 5, 20)]}
+    rep["points at another height"] = dict(moved_by(moved), points=int(len(both)))
+    if near is not None:
+        m = np.asarray(near(np.asarray(where, float).reshape(-1, 3)[:, :2] / Q), bool) if len(where) else np.zeros(0, bool)
+        rep["points at another height"]["near the route"] = moved_by(moved[m])
+        rep["points at another height"]["past it"] = moved_by(moved[~m])
     rep["points in one only"] = {"built": int((~np.isin(pa, pb)).sum()), "written": int((~np.isin(pb, pa)).sum())}
     if corners is not None and len(where):
         ck = keys(np.column_stack([np.round(corners["x"] * Q), np.round(corners["y"] * Q), np.round(corners["z"] * Q)]).astype(np.int64))
@@ -442,59 +452,6 @@ def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False
     return rep
 
 
-def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=False):
-    """A tile's ground built from the city's files (#715 stage C5): the tile's slice of the city in a line's shape
-    (tools/city_tile.py, its OSM layers too) held as the city's line (tools/place_files.py HELD) and built by
-    ground_mesh.build(within=the tile and `ring` tiles round it), then against each line's written copy of the tile
-    (locality: the vertices and triangles one has, the points at another height). Its report and the pictures into
-    reports/places/city-TILE/. A line's copy holds the tracks within 60 m of its route and its survey 80 m round it,
-    the tile every track and the survey of the whole box: beds and streets the line's copy has as terrain differ by
-    rule (the issue's expected differences)."""
-    import city_tile
-    import city_tiles
-    import ground_mesh as gm
-    import place_files
-    e, n = city_tile.cell(tile)
-    city = city_tile.City(ROOT)
-    t0 = time.time()
-    sl = city_tile.slice_of(city, e, n, ring, city_tile.terrain(), osm=True)
-    place_files.HELD[place_files.CITY] = (city_tile.as_line(sl), {"areas": [a for _, a in sl["areas"]]})
-    mid, within = [(e, n)], city_tile.box_of(e, n, ring)
-    try:
-        # (the city's street surface: its file, data/city.streets.* (street_profile --city, a rebuild step), else or with
-        # `streets` its squares over the box built here, 26 s a square)
-        if streets or not os.path.exists(place_files.data(ROOT, place_files.CITY, "streets.json")):
-            import street_profile
-            t1 = time.time()
-            gm.STREETS[place_files.CITY] = street_profile.rebuilt(place_files.CITY, within)
-            log(f"city {tile}: {len(gm.STREETS[place_files.CITY])} squares of the street surface in {time.time() - t1:.0f} s")
-        built = gm.build(place_files.CITY, mesh, threads, log=log, within=within)
-    finally:
-        place_files.HELD.pop(place_files.CITY, None)
-        gm.STREETS.pop(place_files.CITY, None)
-    mine = middle(built, mid)
-    box = tile_box(e, n)
-    rep = {"tile": tile, "ring": ring, "seconds": round(time.time() - t0, 1),
-           "slice": {k: len(sl.get(k) or []) for k in ("tracks", "areas", "platforms", *city_tile.OSM)},
-           "built": measures(*mine, box), "lines": {}}
-    for ln in city_tiles.listed().get((e, n), []):
-        theirs = written(ln, mid)
-        if theirs is not None:
-            rep["lines"][ln] = {"written": measures(*theirs, box), "locality": locality(mine, theirs, built.get("corners"))}
-    out = out or os.path.join(ROOT, "reports", "places", f"city-{tile}")
-    os.makedirs(out, exist_ok=True)
-    px = 4
-    gm.picture(place_files.CITY, box, os.path.join(out, "built.png"), px, by_class(*mine))
-    for ln in rep["lines"]:
-        gm.picture(ln, box, os.path.join(out, f"line{ln}.png"), px, by_class(*written(ln, mid)))
-    with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(rep, f, indent=1, ensure_ascii=False)
-    log(f"city {tile}: {rep['built']['triangles'] if 'triangles' in rep['built'] else ''} built in {rep['seconds']:.0f} s; "
-        + "; ".join(f"line {ln} {r['locality']['same %']} % of its vertices the same, "
-                    f"{r['locality']['points at another height']['points']} at another height" for ln, r in rep["lines"].items()))
-    return rep
-
-
 def estimate(name, rings=False):
     """A place's expected seconds: its last report's build time and a little for the measures, else PLACE_S."""
     try:
@@ -618,16 +575,7 @@ def main(argv=None):
     ap.add_argument("--locality", action="store_true", help="the fixed locality set (tools/ground_rules.py) with one "
                     "ring and with two: exit 1 unless each is 0 triangles and 0 heights differing (#865)")
     ap.add_argument("--rule", help="the places of these rules (tools/ground_rules.py RULES), comma-separated (#865)")
-    ap.add_argument("--city", help="a tile (e-1487_n-2089) built from the city's files, against each line's copy of it "
-                    "(#715 stage C5)")
     a = ap.parse_args(argv)
-    if a.city:
-        import snapshot
-        from baseline_store import HeavyJob
-        snapshot.require_current_data(ROOT)
-        with HeavyJob("city tile", share={"gb": PLACE_GB[0], "cores": 1}, expect=PLACE_S[1]):
-            city_run(a.city, a.ring, a.mesh, a.threads, streets=a.streets)
-        return 0
     import ground_rules as gr
     known = places()
     if a.list:

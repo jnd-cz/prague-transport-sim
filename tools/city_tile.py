@@ -61,8 +61,11 @@ def cell(name):
     return int(m.group(1)), int(m.group(2))
 
 
-def box_of(e, n, ring=RING):
-    """The local box (x0, y0, x1, y1) of the tile with `ring` tiles round it."""
+def box_of(e, n, ring=RING, margin=None):
+    """The local box (x0, y0, x1, y1) of the tile with `ring` tiles round it, or with `margin` metres round it."""
+    if margin is not None:
+        a = geo.tile_box(e, n)
+        return (a[0] - margin, a[1] - margin, a[2] + margin, a[3] + margin)
     a, b = geo.tile_box(e - ring, n - ring), geo.tile_box(e + ring, n + ring)
     return (a[0], a[1], b[2], b[3])
 
@@ -250,10 +253,11 @@ def osm_in(city, box):
     return out
 
 
-def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False):
+def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin=None):
     """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}, and with
-    `osm` the city's OSM layers in the box (OSM: roads, buildings, green)."""
-    box = box_of(e, n, ring)
+    `osm` the city's OSM layers in the box (OSM: roads, buildings, green). The box: the tile and `ring` tiles round it,
+    or `margin` metres round it (box_of)."""
+    box = box_of(e, n, ring, margin)
     return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
