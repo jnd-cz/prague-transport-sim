@@ -155,6 +155,9 @@ def locality(mine, theirs, corners=None, near=None):
            "triangles": {"built": len(F), "written": len(G), "only built": int((~np.isin(kt, ku)).sum()),
                          "only written": int((~np.isin(ku, kt)).sum())}}
     rep["same %"] = round(100 * (1 - len(only_w) / max(len(W), 1)), 3)
+    # (where: the first few of each, so that a handful of them can be looked at)
+    rep["vertices"]["only built at"] = (only_v[:5] / Q).tolist()
+    rep["vertices"]["only written at"] = (only_w[:5] / Q).tolist()
     # the same point in the plane at another height
     pa, pb = keys(only_v[:, :2]), keys(only_w[:, :2])
     both = np.intersect1d(pa, pb)

@@ -166,6 +166,27 @@ class TheSummary(unittest.TestCase):
         self.assertIn("; b: 2 / 3 triangles and 1 / 1 vertices in one only, 5 points at another height (max 4.0 cm)", text)
         self.assertNotIn("; a:", text)
 
+    def test_a_tiles_border_and_the_seams_between_neighbours(self):
+        x0, y0, x1, y1 = geo.tile_box(3, 5)
+        mm = lambda *rows: np.array([[round(x * 1000), round(y * 1000), z] for x, y, z in rows], np.int64)  # noqa: E731
+        west = mm((x1, y0 + 10, 200000), (x1, y0 + 20, 200500), (x1, y0 + 20, 201500), (x0 + 5, y0 + 5, 1), (x0, y0 + 7, 2))
+        b = cg.border_of(west, (x0, y0, x1, y1))
+        self.assertEqual(b["E"], [(round((y0 + 10) * 1000), 200000), (round((y0 + 20) * 1000), 200500), (round((y0 + 20) * 1000), 201500)])
+        self.assertEqual((len(b["W"]), b["S"], b["N"]), (1, [], []))
+        ex0, ey0, ex1, ey1 = geo.tile_box(4, 5)
+        east_same = mm((ex0, y0 + 10, 200000), (ex0, y0 + 20, 200500), (ex0, y0 + 20, 201500))
+        east_off = mm((ex0, y0 + 10, 200030), (ex0, y0 + 20, 200500), (ex0, y0 + 20, 201500), (ex0, y0 + 30, 5))
+        reps = lambda east: [{"tile": geo.tile_name(3, 5), "border": b},  # noqa: E731
+                             {"tile": geo.tile_name(4, 5), "border": cg.border_of(east, (ex0, ey0, ex1, ey1))}]
+        s = cg.seams(reps(east_same))
+        self.assertEqual((s["sides"], s["the same"], s["not the same"]), (1, 1, []))
+        s = cg.seams(reps(east_off))
+        self.assertEqual((s["sides"], s["the same"], s["points in one tile only"], s["points at another height"], s["most cm"]), (1, 0, 1, 1, 3.0))
+        self.assertEqual(s["not the same"][0]["tiles"], [geo.tile_name(3, 5), geo.tile_name(4, 5)])
+        # (through a file: lists in place of tuples)
+        import json
+        self.assertEqual(cg.seams(json.loads(json.dumps(reps(east_same))))["the same"], 1)
+
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
         self.assertEqual((s["tiles"], s["seconds"], s["lines"]), (0, {"n": 0}, {}))
