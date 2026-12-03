@@ -631,6 +631,8 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 
 ## 13. Missing, and where it could come from
 
+What to photograph, measure and record in the field for these gaps: [tram-photos.md](tram-photos.md).
+
 | Gap | Where |
 |---|---|
 | Wheel profiles (VM, PR-1, PR-K, K100), worn limits | DPP's contract annex 2 drawings (DPP or Pražská strojírna); Holič 2010 (https://theses.cz/id/dycjpr?lang=en); Zelenka's "Kolo–kolejnice" study; Pražská strojírna's 2023 report (https://dfjp.upce.cz/en/publikace-detail/39887980); spkv.upce.cz in a browser |
