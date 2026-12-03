@@ -4,7 +4,10 @@
     python -P -E tools/test_graph_route.py           # the five lines
     python -P -E tools/test_graph_route.py 17        # one
 
-On every line, the route of the line file (data/lineN.json `route.path` and `.pathBack`) over data/city.graph.json:
+On every line, the routes of the timetable's shapes (data/city.routes.json, src/routeFile.js) that the line file's drawn
+route (data/lineN.json `route.path` and `.pathBack`) was made from, over data/city.graph.json:
+- the shapes are found and their edges are the line file's, each piece at the drawn route's s; a route that leaves the
+  drawn one says where;
 - its pieces lead each into the next through one of the graph's passes;
 - the facing switches, trailing switches and crossings the page reads from the graph's nodes and passes are the line
   file's (`switches`, `trackwork`, which the build found the same way, tools/di_network.py): each at the same `s` to
@@ -33,14 +36,50 @@ RUN = """async (line) => {
   const { GraphRoute } = await import('/src/graphRoute.js');
   const { TrackPlace } = await import('/src/trackPlace.js');
   const { Route } = await import('/src/route.js');
+  const { RouteFile, lineRoutes } = await import('/src/routeFile.js');
   const graph = window.__graph ||= new TrackGraph(await (await fetch('/data/city.graph.json')).json());
+  const rf = window.__routes ||= new RouteFile(await (await fetch('/data/city.routes.json')).json(), graph);
   const data = await (await fetch(`/data/line${line}.json`)).json();
   checkGraph(data, graph);
   const out = { line, fails: [] };
   const fail = (m) => out.fails.push(m);
   const route = new Route(data.path, data.pathExt);
-  const gr = new GraphRoute(graph, data.route.path);
-  if (data.pathBack?.length > 1) new GraphRoute(graph, data.route.pathBack); // (throws where a piece leads nowhere)
+  // the routes from the route file: the timetable's shapes the drawn route was made from, their edges the line file's
+  // (the route file's metres to its rounding), each piece at the drawn route's s
+  const lr = lineRoutes(rf, data);
+  out.shapes = {};
+  for (const k of ['path', 'pathBack']) {
+    const r = lr[k], drawn = data.route[k];
+    if (!r) continue;
+    out.shapes[k] = r.shapes;
+    if (r.from !== 'routes') { fail(`${k}: the line file's route, not the route file's: ${r.why}`); continue; }
+    let worst = 0;
+    r.pieces.forEach((q, i) => {
+      const d = drawn[i];
+      if (q[0] !== d[0] || q[1] !== d[1] || q[4] !== d[4] || q[5] !== d[5]) fail(`${k} piece ${i}: ${q}, the line file's ${d}`);
+      worst = Math.max(worst, Math.abs(q[2] - d[2]), Math.abs(q[3] - d[3]));
+    });
+    out.shapes[k + 'Off'] = Math.round(worst * 1000) / 1000;
+  }
+  // a run's first shape alone runs along the drawn route's first part, to the s where its last edge ends
+  const parts = lr.path?.shapes ?? [];
+  if (parts.length > 1) {
+    const a = rf.along(rf.edgesOf(parts.slice(0, 1)).edges, data.route.path);
+    if (a.error) fail(`the run's first shape ${parts[0]}: ${a.error}`);
+    else {
+      const q = a.pieces[a.pieces.length - 1], d = data.route.path[a.pieces.length - 1];
+      out.part = [parts[0], a.pieces.length, q[5]];
+      if (q[4] !== d[4] || Math.abs(q[5] - (d[4] + (q[3] - d[2]) * (d[5] - d[4]) / (d[3] - d[2]))) > 1e-6) fail(`the run's first shape ends at s ${q[5]}, the drawn piece ${d}`);
+    }
+  }
+  // the other direction's route leaves the drawn one and says where
+  const back = rf.edgesOf(lr.pathBack?.shapes ?? []);
+  const off = back.edges ? rf.along(back.edges, data.route.path) : back;
+  if (!off.error) fail(`the other direction's route is driven along the drawn one`);
+  out.leaves = off.error;
+  if (!rf.edgesOf(['no-such-shape']).error) fail(`an unknown shape gives a route`);
+  const gr = new GraphRoute(graph, lr.path?.pieces ?? data.route.path);
+  if (data.pathBack?.length > 1) new GraphRoute(graph, lr.pathBack?.pieces ?? data.route.pathBack); // (throws where a piece leads nowhere)
   if (Math.abs(gr.length - route.length) > 0.01) fail(`route ${gr.length.toFixed(2)} m, the path ${route.length.toFixed(2)} m`);
   const at = (s) => route.at(s);
   // the facing switches

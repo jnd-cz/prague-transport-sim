@@ -141,7 +141,7 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
     const route = r[c.route_id];
     if (!tram.has(route)) return;
     const t = { id: r[c.trip_id], line: tram.get(route), service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
-      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
+      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), active: active.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
   });

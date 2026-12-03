@@ -74,6 +74,7 @@ if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId =
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', 'ground.bin']) load.prefetch(`data/line${lineId}.${f}`);
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
+load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
 // the packages the player installed (#530, src/packages.js): checked and added after the repository's
@@ -115,8 +116,9 @@ if (params.has('notunnels')) data.roads = data.roads.filter((r) => !r.t);
 chainTunnels(data.roads); // road tunnels and bridges: heights between their real portals / abutments
 // the track beyond both termini as the build walked it, so a two-car set standing at the first stop is on rails
 const route = new Route(data.path, data.pathExt);
-// the line's route over the city's track graph, which the trams' places run on (src/graphRoute.js, #32)
-if (data.trackGraph) route.graphRoute = new GraphRoute(data.trackGraph, data.route.path);
+// the line's route over the city's track graph, which the trams' places run on (src/graphRoute.js, #32): the route
+// file's for the timetable's shapes, along the drawn route's s (src/routeFile.js lineRoutes)
+if (data.trackGraph) route.graphRoute = new GraphRoute(data.trackGraph, data.trackRoutes.path.pieces);
 route.speedInfo = data.speed || null; // posted speeds and dedicated track (tools/osm_speeds.py)
 // the curves' radius and the banked curves as the build worked them out (tools/cant.py, #478)
 route.useBuilt(data.curvature.path, data.curvature.unit, data.cant, data.crossLevel && { ...data.crossLevel, c: data.crossLevel.path });
@@ -457,6 +459,16 @@ function fillPickLists() {
   dl.replaceChildren(...stopNames(day).map((n) => new Option(n)));
   if (!$('pickStop').value) $('pickStop').value = data.stops[+selStop.value]?.name ?? '';
 }
+// null where a shape's route (data/city.routes.json) runs along this line's drawn route, else why not (#32)
+const offDrawnOf = new Map();
+function offDrawn(shape) {
+  if (!data.routeFile) return null;
+  if (!offDrawnOf.has(shape)) {
+    const e = data.routeFile.edgesOf([shape]), a = e.error ? e : data.routeFile.along(e.edges, data.route.path);
+    offDrawnOf.set(shape, a.error ?? null);
+  }
+  return offDrawnOf.get(shape);
+}
 function renderPick() {
   const box = $('pickList'), mode = $('pickMode').value;
   $('pickStopBox').hidden = mode !== 'stop';
@@ -465,7 +477,7 @@ function renderPick() {
   const rows = pickRows(dayRows, day, { mode, line: $('pickLine').value, stop: $('pickStop').value.trim() });
   const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, not: 0 };
   const where = rows.map((r) => {
-    const w = whereDriven(r, here, lines);
+    const w = whereDriven(r, here, lines, offDrawn);
     count[w.here !== undefined ? 'here' : w.line ? 'other' : 'not']++;
     return w;
   });
@@ -476,8 +488,9 @@ function renderPick() {
     const text = mode === 'line'
       ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
       : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
-    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t('pick.notBuilt')}`;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
     const o = new Option(text + why, n);
+    if (w.why) o.title = w.why; // (where its route leaves the drawn one, src/routeFile.js)
     o.disabled = !!w.not;
     box.add(o);
   }
