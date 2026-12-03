@@ -108,6 +108,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
+- `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a window, the poles placed on
 - `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its t… · AGENTS.md › Branch, PR, merge
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · DEVELOPING.md › The whole chain
@@ -144,6 +145,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
+- `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS

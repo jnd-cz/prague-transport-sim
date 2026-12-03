@@ -1,0 +1,311 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The track no support of the overhead line is known along, for review (#277): a card a window, the poles placed on
+the orthophoto, and the answers into data/truth.json.
+
+    python -P -E tools/pole_review.py            # reports/review/pole-gaps.json
+    python -P -E tools/pole_review.py --import   # the answers (reports/reviews/line*.json) into data/truth.json
+
+**The supports known** (`known`): the archive's poles and wall brackets (raw/dtmpoints/city.json, of June 2024), the
+supports the TI map service drew in the archive's gaps (raw/dtm-ti-wms/supports.json `gaps`, tools/ti_supports.py
+--gaps: DPP's, numbered or not), OSM's catenary masts, the poles placed in this review (data/truth.json
+`tractionPoles`) and, on a bridge, the archive's lamp posts within REACH of its track: a bridge's lamp posts carry the
+wire (the maintainer, 2026-12-02, #277).
+
+**The gaps**: the city's track (data/city.graph.json) GAP m and more with no support known within REACH m
+(tools/ti_supports.py `gaps`), but for the track under a roof: inside a building of OSM's (a depot's hall) or in a
+tunnel of data/city.structures.json, where the wire hangs from the roof (2.3 and 1.3 km of the 17.6 km, 2026-12-02).
+**A card** a window: the squares of 2 HALF m of a grid that the gaps pass through, CELL_MIN m of them or more (the two
+tracks of a pair share theirs, neighbours do not overlap), keyed by its centre in S-JTSK to the metre: the review's
+orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
+`mag` the metres of gap in the window. The answers:
+- the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
+  holds the answer: they are placed again);
+- the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
+- unsure: held.
+The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import ti_supports as T  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SET = os.path.join("reports", "review", "pole-gaps.json")
+ISSUE, LINE, KIND = 277, "17", "pole gap"
+HALF = 70.0      # m: half a window's side (the review's orthophoto: a 150 m square round the target)
+CELL_MIN = 5.0   # m of gap in a window for a card
+MARKS = 100.0    # m round a window's centre: the supports shown on its card
+LAMP = 606560    # the archive's lamp post (tools/city_points.py)
+POLES = "the poles: click each on the map, then this button again to save"
+WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
+UNSURE = "unsure"
+COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
+          "gap": "#ff9e31"}
+LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
+          "osm": "OSM's catenary mast", "lamp": "a lamp post on a bridge (carries the wire)", "placed": "a pole you placed",
+          "gap": "a stretch with no support known begins or ends"}
+READER = ("tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import "
+          "writes it (#277)")
+NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
+        "each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame "
+        "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer.")
+
+
+def archive_points(raw, frame, kods):
+    """The archive's points of the kinds `kods` as an (n, 2) array in the city frame."""
+    pts = [(f["geometry"]["y"], f["geometry"]["x"]) for f in raw["features"]
+           if f["attributes"].get("ctmtp_kod") in kods and "geometry" in f]
+    if not pts:
+        return np.zeros((0, 2))
+    a = np.asarray(pts, float)
+    x, y = frame.xy(a[:, 0], a[:, 1])
+    return np.column_stack([np.ravel(x), np.ravel(y)])
+
+
+def service_points(doc, frame):
+    """The supports the map service drew in the gaps (DPP's) as an (n, 2) array in the city frame."""
+    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in ("numbered", "unnumbered", "NB", "ÚD")]
+    if not found:
+        return np.zeros((0, 2))
+    return np.array([[float(v) for v in frame.from_jtsk(r["e"], r["n"])] for r in found], float)
+
+
+def bridge_lamps(lamps, lines, bridges, reach=T.REACH):
+    """The lamp posts within `reach` of a track's bridge runs (`bridges`: per edge [[from, to], ...] m along it)."""
+    import shapely
+    from shapely.ops import substring
+    if not len(lamps):
+        return lamps
+    runs = [substring(lines[e], a, b) for e, rs in enumerate(bridges) for a, b, *_ in (rs or []) if b > a]
+    if not runs:
+        return np.zeros((0, 2))
+    tree = shapely.STRtree(runs)
+    near = tree.query(shapely.points(lamps), predicate="dwithin", distance=reach)[0]
+    return lamps[np.unique(near)]
+
+
+def roofs(lines, tunnels, buildings, reach=T.REACH):
+    """covered(points (n, 2)) -> which lie under a roof: in a building polygon (`buildings`, city frame) or within 1 m
+    of a tunnel's run of its track (`tunnels`: per edge [[from, to], ...] m along it)."""
+    import shapely
+    from shapely.ops import substring
+    tree = shapely.STRtree(lines)
+    near = [b for b in buildings if tree.query(b, predicate="dwithin", distance=reach).size]
+    tun = [substring(lines[e], a, b) for e, rs in enumerate(tunnels) for a, b, *_ in (rs or []) if b > a]
+    parts = near + [t.buffer(1.0) for t in tun]
+    if not parts:
+        return lambda p: np.zeros(len(p), bool)
+    roof = shapely.STRtree(parts)
+
+    def covered(p):
+        hit = roof.query(shapely.points(np.asarray(p, float)), predicate="within")[0]
+        out = np.zeros(len(p), bool)
+        out[hit] = True
+        return out
+    return covered
+
+
+def osm_buildings(frame):
+    """OSM's building polygons in the city frame (the local extract, tools/osm_local.py)."""
+    import osm_local
+    import shapely
+    out = []
+    for w in osm_local.ways(lambda t: "building" in t):
+        g = w["geometry"]
+        if len(g) < 4:
+            continue
+        x, y = frame.xy([q["lat"] for q in g], [q["lon"] for q in g])
+        poly = shapely.Polygon(np.column_stack([np.ravel(x), np.ravel(y)]))
+        if poly.is_valid and poly.area > 0:
+            out.append(poly)
+    return out
+
+
+def known(sources):
+    """All the supports of `sources` ({kind: (n, 2)}) as one (n, 2) array."""
+    parts = [v for v in sources.values() if len(v)]
+    return np.vstack(parts) if parts else np.zeros((0, 2))
+
+
+def tiles(pieces, half=HALF, step=2.0):
+    """The centres of the grid's squares of side 2 `half` that the lines `pieces` pass through, in their order."""
+    out, seen = [], set()
+    for p in pieces:
+        for v in np.append(np.arange(0.0, p.length, step), p.length):
+            q = p.interpolate(v)
+            key = (int(np.floor(q.x / (2 * half))), int(np.floor(q.y / (2 * half))))
+            if key not in seen:
+                seen.add(key)
+                out.append(((key[0] + 0.5) * 2 * half, (key[1] + 0.5) * 2 * half))
+    return out
+
+
+def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
+    """A card a window along the stretches (ti_supports.gaps), in the gaps' order (the longest first)."""
+    import shapely
+    from shapely.ops import substring
+    pieces = [substring(lines[e], a, b) for e, a, b, _ in stretches]
+    ends = [(p.coords[0], p.coords[-1]) for p in pieces]
+    out = []
+    for x, y in tiles(pieces, half):
+        box = shapely.box(x - half, y - half, x + half, y + half)
+        m = sum(p.intersection(box).length for p in pieces)
+        if m < CELL_MIN:
+            continue
+        e, n = (float(v) for v in frame.to_jtsk(x, y))
+        mk = []
+        for kind, pts in sources.items():
+            for px, py in pts[np.hypot(pts[:, 0] - x, pts[:, 1] - y) <= marks] if len(pts) else []:
+                mk.append({"x": round(float(px), 2), "y": round(float(py), 2), "label": LABELS[kind], "color": COLORS[kind]})
+        for a in ends:
+            for px, py in a:
+                if abs(px - x) <= half and abs(py - y) <= half:
+                    mk.append({"x": round(px, 2), "y": round(py, 2), "label": LABELS["gap"], "color": COLORS["gap"]})
+        where = f" near {names(x, y)}" if names else ""
+        out.append({"kind": KIND, "id": f"poles@{e:.0f},{n:.0f}", "title": f"{m:.0f} m{where}", "x": round(x, 2), "y": round(y, 2),
+                    "mag": round(m / 100, 2), "status": "review", "pick": True, "marks": mk,
+                    "options": [POLES, WALLS, UNSURE], "place_options": {POLES: "many"}, "place_option": POLES,
+                    "info": (f"{m:.0f} m of track in this {2 * half:.0f} m square{where} has no support of the overhead line known "
+                             f"within {T.REACH:.0f} m: the archive is of June 2024, and neither the map service nor OSM has one "
+                             f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto within "
+                             f"{2 * half:.0f} m of the pin, then press the answer's button again; the known supports are "
+                             f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts)."
+                             f" A page that keeps one point only keeps the first: such an answer is held.")})
+    return out
+
+
+def platform_names(root=ROOT):
+    """names(x, y): the name of the nearest platform (data/city.platforms.json), or None without the file."""
+    p = os.path.join(root, "data", "city.platforms.json")
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        pl = [q for q in json.load(f)["platforms"] if q.get("name")]
+    xy = np.array([np.mean(np.asarray(q["p"], float)[:, :2], 0) for q in pl])
+
+    def names(x, y):
+        return pl[int(np.argmin(np.hypot(xy[:, 0] - x, xy[:, 1] - y)))]["name"]
+    return names
+
+
+def load(root=ROOT):
+    """(lines, the supports by source, the frame, covered: the track under a roof) of the checkout's files."""
+    import city_tiles
+    import osm_local
+    from geo import Frame
+    F = Frame()
+    with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as f:
+        raw = json.load(f)
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
+        g = json.load(f)
+    with open(os.path.join(root, "data", "city.structures.json"), encoding="utf-8") as f:
+        st = json.load(f)
+    if st.get("graph") != g["build"]:
+        raise SystemExit(f"data/city.structures.json is of graph {st.get('graph')}, the graph is {g['build']}")
+    doc = {}
+    if os.path.exists(os.path.join(root, os.path.relpath(T.OUT, T.ROOT))):
+        with open(os.path.join(root, os.path.relpath(T.OUT, T.ROOT)), encoding="utf-8") as f:
+            doc = json.load(f)
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        placed = json.load(f).get("tractionPoles", {}).get("poles", [])
+    lines = city_tiles.edges(g)
+    ms = osm_local.nodes(lambda t: t.get("power") == "catenary_mast")
+    mx, my = F.xy([m["lat"] for m in ms], [m["lon"] for m in ms]) if ms else ([], [])
+    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F),
+               "osm": np.column_stack([np.ravel(mx), np.ravel(my)]) if ms else np.zeros((0, 2)),
+               "lamp": bridge_lamps(archive_points(raw, F, (LAMP,)), lines, st["bridges"]),
+               "placed": np.array([[q["x"], q["y"]] for q in placed], float).reshape(-1, 2)}
+    return lines, sources, F, roofs(lines, st["tunnels"], osm_buildings(F))
+
+
+def write_set(root=ROOT):
+    from atomic import replacing
+    lines, sources, F, covered = load(root)
+    st = T.gaps(lines, known(sources), covered=covered)
+    found = cards(lines, st, sources, F, platform_names(root))
+    path = os.path.join(root, SET)
+    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "title": "The overhead line's supports where no source has one",
+                   "findings": found}, fh, ensure_ascii=False, indent=1)
+        fh.write("\n")
+    tot = sum(ln.length for ln in lines)
+    print(f"{', '.join(f'{len(v)} {k}' for k, v in sources.items())} supports known; {len(st)} gaps of {T.GAP:.0f} m and more, "
+          f"{sum(r[3] for r in st) / 1000:.1f} km of {tot / 1000:.0f} km of track; {len(found)} cards -> {SET}")
+
+
+def newest_answers(folder, found):
+    """{card ID: the newest answer} of the cards `found` ({ID: card}) in every line's answers."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "line*.json"))):
+        with open(path, encoding="utf-8") as f:
+            a = json.load(f)
+        items = a.get("items", a) if isinstance(a, dict) else a
+        for r in (items.values() if isinstance(items, dict) else items):
+            if r.get("kind") == KIND and r.get("id") in found and r.get("v"):
+                if r["id"] not in out or r.get("t", 0) > out[r["id"]].get("t", 0):
+                    out[r["id"]] = r
+    return out
+
+
+def facts_of(card, r, source):
+    """{"poles": [...]} or {"walls": [...]} of an answer, or why it is held (a string)."""
+    if r["v"] == POLES:
+        if not r.get("pts"):
+            return "one point kept (a page without the answer of many points): place them again"
+        return {"poles": [{"id": card["id"], "x": round(float(x), 2), "y": round(float(y), 2), "how": "placed on the map",
+                           "source": source} for x, y in r["pts"]]}
+    if r["v"] == WALLS:
+        return {"walls": [{"id": card["id"], "x": card["x"], "y": card["y"], "source": source}]}
+    return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
+
+
+def do_import(root=ROOT, reviews=None):
+    """Each card's newest answer into data/truth.json `tractionPoles`, the facts of the cards answered again replaced."""
+    from city_stops_review import write_section
+    folder = reviews or os.path.join(root, "reports", "reviews")
+    truth_p = os.path.join(root, "data", "truth.json")
+    with open(truth_p, encoding="utf-8") as f:
+        sec = json.load(f).get("tractionPoles") or {"note": NOTE, "poles": [], "walls": []}
+    with open(os.path.join(root, SET), encoding="utf-8") as f:
+        found = {c["id"]: c for c in json.load(f)["findings"]}
+    n = 0
+    for i, r in sorted(newest_answers(folder, found).items()):
+        got = facts_of(found[i], r, f"maintainer, pole review ({SET}), {r.get('d') or r.get('t') or 'undated'} (#{ISSUE})")
+        if isinstance(got, str):
+            print(f"  held: {i}: {got}")
+            continue
+        for k in ("poles", "walls"):
+            sec[k] = [q for q in sec.get(k, []) if q["id"] != i] + got.get(k, [])
+        n += 1
+        print(f"  {i}: {r['v']}" + (f" ({len(got['poles'])} poles)" if "poles" in got else ""))
+    for k in ("poles", "walls"):
+        sec[k] = sorted(sec.get(k, []), key=lambda q: (q["id"], q["x"], q["y"]))
+    write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})
+    with open(truth_p, encoding="utf-8") as f:
+        readers = json.load(f)["readers"]
+    if "tractionPoles" not in readers:   # (the section's reader, tools/test_truth.py)
+        write_section(truth_p, "readers", {**readers, "tractionPoles": READER})
+    print(f"data/truth.json tractionPoles: {n} answers imported, {len(sec['poles'])} poles, {len(sec['walls'])} windows of wall brackets")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--import", dest="imp", action="store_true", help="the answers into data/truth.json")
+    ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.imp:
+        do_import(reviews=a.reviews)
+    else:
+        write_set()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
