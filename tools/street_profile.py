@@ -2177,11 +2177,7 @@ def ways_by_square(ways, box):
     (2026-12-03). Cut so, that square takes 1 s and what it reads within its tiles' windows is the same."""
     import shapely
     import covers
-    from geo import tile_box, tile_index
-    (e0, e1), (n0, n1) = tile_index([box[0][0] - CITY_ROUND, box[1][0] + CITY_ROUND], [box[0][1] - CITY_ROUND, box[1][1] + CITY_ROUND])
-    a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
-    r = covers.WINDOW + covers.LIMIT + covers.NEAR + 2 * covers.STEP
-    clip = shapely.box(a[0] - r, a[1] - r, b[2] + r, b[3] + r)
+    clip = shapely.box(*covers.window_of((box[0][0] - CITY_ROUND, box[0][1] - CITY_ROUND, box[1][0] + CITY_ROUND, box[1][1] + CITY_ROUND)))
     out = []
     for w in ways:
         out += [g for g in shapely.get_parts(w.intersection(clip)).tolist() if g.geom_type == "LineString" and g.length > 0]
