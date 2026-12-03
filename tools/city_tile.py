@@ -7,17 +7,29 @@
     python -P -E tools/city_tile.py --lines                  # the same over every tile the lines' ground files list
     python -P -E tools/city_tile.py --lines --beds [--every 10]   # the beds' surface (tools/bed_surface.py) from the
                                                              # slice against each line's, on every 10th tile
+    python -P -E tools/city_tile.py --lines --rules          # the rules a line's route keys: decks in plan, rock
+                                                             # tunnels, platforms, from the slice against each line's
 
-So far the tracks and the survey (the stage's first piece; the issue lists the rest):
+What a slice holds (the stage's first pieces; the issue lists the rest):
 
 - **A track is an edge** of the graph (data/city.graph.json) that reaches into the tile's box: its points `p`, its
   heights `zs` every 2 m from its first node (data/city.heights.json) with their gaps filled as a line's are
   (tools/line_heights.py `fill_gaps`: the lidar plus the edge's own lift, shifted to meet the heights at both sides),
-  its `lift` and `styles` (data/city.styles.json), its `bed` (data/city.beds.json, tools/edge_beds.py) and its
-  `spans` and `tunnels` (data/city.decks.json, data/city.structures.json) as runs in metres from its first node. A line's track is a chain of OSM's ways within
-  60 m of its route; a tile holds every track.
+  its `lift` and `styles` (data/city.styles.json), its `bed` (data/city.beds.json, tools/edge_beds.py), its `spans`,
+  `ramps` and `tunnels` (data/city.decks.json, data/city.structures.json) as runs in metres from its first node, and
+  its lean (`crossLevel`, `cant`). A line's track is a chain of OSM's ways within 60 m of its route; a tile holds
+  every track. A slice has no route: the rules a line's route keys read each track as its own (tools/ground_mesh.py
+  `paths_of`, `runs_of`; tools/ground_partition.py `_deck_context`).
 - **The survey** is the areas of data/city.dtm.json whose ring reaches into the box (a line's reach 80 m from its
   route).
+- **A platform** of data/city.platforms.json with a point in the box lies along its own track: the path trams run
+  on it, its edge continued 150 m either way (tools/track_paths.py), with its top of rail (`rail`), its ends `s0`,
+  `s1`, `side` and `far` along that path as a line's along its route (tools/placement.py `along`), and its stop type
+  (`vienna`, placement.vienna on the survey round it). tools/ground_mesh.py `platform_planes` lays its plane on it.
+  Of the five lines' 338 drawn platforms 325 are the slice's too, on the same side at 320 (the five apart drawn by a
+  line along the other path), of the same stop type at all 325. The 13 others are a line's stops with no OSM platform
+  (31 m back from the stop, 5 of them Vienna-type): the city flags them for review (tools/city_stops_review.py) and
+  a platform the maintainer gives is one of the city's (2026-12-02).
 
 The box is the tile with `ring` tiles round it (tools/ground_place.py `tiles_of`, tools/city_tiles.py `ring`): what a
 tile's build may read (docs/knowledge.md, What a tile's ground reads).
@@ -96,7 +108,7 @@ def runs(v):
 
 def track(city, e, surface=None):
     """Edge e as a drawn track: {edge, p, zs (m every `step` from its first node, None where nothing fills it), lift,
-    styles, bed, spans, tunnels, crossLevel, cant, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there,
+    styles, bed, spans, ramps, tunnels, crossLevel, cant, filled (m of heights that were gaps)}. `surface(xy)` -> the ground there,
     or None."""
     g, h, st = city.graph, city.file("city.heights.json"), city.file("city.styles.json")
     p = [[float(x), float(y)] for x, y in track_graph.edge_points(g, e)]
@@ -121,7 +133,8 @@ def track(city, e, surface=None):
            "filled": round(float(filled), 1)}
     if city.has("city.beds.json") and city.file("city.beds.json")["bed"][e]:
         out["bed"] = city.file("city.beds.json")["bed"][e]   # (tools/edge_beds.py: as a line's `tracks[].bed`)
-    for key, name, field in (("spans", "city.decks.json", "spans"), ("tunnels", "city.structures.json", "tunnels")):
+    for key, name, field in (("spans", "city.decks.json", "spans"), ("ramps", "city.decks.json", "ramps"),
+                             ("tunnels", "city.structures.json", "tunnels")):
         if city.has(name):
             out[key] = runs(city.file(name)[field][e])
     # (the rails' lean, + = the left rail lower as the edge is drawn: tools/edge_cross_level.py on paved track,
@@ -144,12 +157,82 @@ def areas(city, box):
     return [(int(i), A[int(i)]) for i in hit]
 
 
+PLATFORM_SURVEY = 15.0   # m round a platform's points: the survey its stop type is read from (placement.vienna: 12 m out)
+
+
+def chain_heights(city, seq, surface=None):
+    """The top of rail along a chain of edges ([(edge, dir)], tools/track_paths.py): (its points, heights every 2 m
+    from its start as the edges' own (track(): gaps filled where `surface` is given), the step)."""
+    kept = city._kept.setdefault("tracks", {})
+    pts, ends, zs_of = [], [0.0], []
+    for x, d in seq:
+        if x not in kept:
+            kept[x] = track(city, x, surface)
+        t = kept[x]
+        q = t["p"] if d > 0 else t["p"][::-1]
+        for v in q:
+            if not pts or pts[-1] != v:
+                pts.append(v)
+        ln = shapely.LineString(t["p"]).length
+        ends.append(ends[-1] + ln)
+        zs_of.append((t, d, ln))
+    step = kept[seq[0][0]]["step"]
+    out = []
+    for k in range(int(ends[-1] // step) + 1):
+        s = k * step
+        i = min(int(np.searchsorted(ends, s, side="right")) - 1, len(zs_of) - 1)
+        t, d, ln = zs_of[i]
+        u = s - ends[i]
+        out.append(z_at(t, u if d > 0 else ln - u))
+    return pts, out, step
+
+
+def platforms(city, box, surface=None):
+    """The city's platforms (data/city.platforms.json) with a point in the box, each along its own track as the ground
+    reads a line's (tools/placement.py place_platform; tools/ground_mesh.py platform_planes): {name, p, s0, s1, side,
+    vienna (the kerb's offset of a Vienna-type stop, or null), far, rail: {p, zs, step}}, `rail` the path of the track
+    it lies beside in the way trams run (tools/track_paths.py: the edge continued 150 m either way) with its top of rail.
+    s0, s1 and side are along that path, a platform farther than placement.NEAR from it on average, or shorter than
+    8 m or longer than 120 m along it, is left out (as a line's). The stop type is judged on the doors' side, from
+    the survey's areas within PLATFORM_SURVEY m of the platform."""
+    if not city.has("city.platforms.json") or not city.has("city.speeds.json"):
+        return []
+    import placement
+    import track_paths
+    if "track paths" not in city._kept:
+        city._kept["track paths"] = track_paths.Tracks(city.graph, city.file("city.speeds.json")["dir"])
+    T = city._kept["track paths"]
+    x0, y0, x1, y1 = box
+    out = []
+    for pl in city.file("city.platforms.json")["platforms"]:
+        if pl.get("edge") is None or not any(x0 <= q[0] < x1 and y0 <= q[1] < y1 for q in pl["p"]):
+            continue
+        rt, _ = T.path(pl["edge"])
+        proj = [rt.nearest(*q[:2]) for q in pl["p"]]
+        if any(v is None for v, _ in proj) or sum(d for _, d in proj) / len(proj) > placement.NEAR:
+            continue
+        at = placement.along(pl, rt, proj, rt)
+        if at is None:
+            continue
+        seq, _ = T.chain(pl["edge"])
+        pts, zs, step = chain_heights(city, seq, surface)
+        vienna = None
+        if at["side"] < 0 and city.has("city.dtm.json"):
+            xs, ys = [q[0] for q in pl["p"]], [q[1] for q in pl["p"]]
+            near = (min(xs) - PLATFORM_SURVEY, min(ys) - PLATFORM_SURVEY, max(xs) + PLATFORM_SURVEY, max(ys) + PLATFORM_SURVEY)
+            vienna = placement.vienna(rt, placement.Survey([a for _, a in areas(city, near)]), at["s0"], at["s1"])
+        out.append({"name": pl.get("name"), "p": pl["p"], "s0": at["s0"], "s1": at["s1"], "side": at["side"], "far": at["far"],
+                    "vienna": vienna, "rail": {"p": [list(q) for q in pts], "zs": zs, "step": step}})
+    return out
+
+
 def slice_of(city, e, n, ring=RING, surface=None, survey=True):
-    """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area])}."""
+    """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}."""
     box = box_of(e, n, ring)
     return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
-            "areas": areas(city, box) if survey and city.has("city.dtm.json") else []}
+            "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
+            "platforms": platforms(city, box, surface)}
 
 
 def z_at(t, s):
@@ -200,8 +283,9 @@ def as_line(sl):
     """The slice in a line's shape with no route, as the ground's tools take one (tools/bed_surface.py Beds: every
     track by its own heights, lift, styles, bed and cross level)."""
     step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
-    return {"line": "city", "tile": sl["tile"], "heights": {"step": step},
-            "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])]}
+    return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "heights": {"step": step},
+            "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])],
+            "platforms": sl.get("platforms") or []}
 
 
 def beds_against(sl, line_beds, e, n):
@@ -234,6 +318,43 @@ def beds_against(sl, line_beds, e, n):
     return out
 
 
+def rules_against(sl, line, e, n, lidar):
+    """The rules a line's route keys, from the slice against the line's, inside the middle tile (tools/ground_mesh.py):
+    {deck: [m2 of the line's decks in plan (span_decks), the slice's, both], rock: [the same of the rock tunnels'
+    corridors (rock_tunnels, TUNNEL_ACROSS either side)], platforms: [the line's drawn with a point in the tile, of
+    them the slice's too (by their points), the same side, the same stop type, the most metres apart along]}."""
+    import ground_mesh as gm
+    mid = shapely.box(*geo.tile_box(e, n))
+    mine = as_line(sl)
+
+    def areas(L):
+        d = gm.span_decks(L)
+        paths = gm.paths_of(L)
+        rock = [shapely.ops.substring(paths[k][0], max(a - gm.TUNNEL_OUT, 0.0), b + gm.TUNNEL_OUT).buffer(gm.TUNNEL_ACROSS, cap_style="flat")
+                for a, b, k in map(gm._run, gm.rock_tunnels(L, lidar))]
+        return (d.intersection(mid) if d is not None else shapely.Polygon(),
+                shapely.union_all(rock).intersection(mid) if rock else shapely.Polygon())
+    (da, ra), (db, rb) = areas(line), areas(mine)
+    out = {"deck": [da.area, db.area, da.intersection(db).area], "rock": [ra.area, rb.area, ra.intersection(rb).area]}
+    by_p = {tuple(tuple(q[:2]) for q in pf["p"]): pf for pf in mine["platforms"]}
+    n_ = same = side = kind = 0
+    apart = 0.0
+    for pf in line.get("platforms") or []:
+        if pf.get("path") is None or not any(mid.contains(shapely.Point(q[:2])) for q in pf["p"]):
+            continue
+        n_ += 1
+        c = by_p.get(tuple(tuple(q[:2]) for q in pf["p"]))
+        if c is None:
+            continue
+        same += 1
+        side += c["side"] == pf["side"]
+        a, b = pf.get("vienna"), c["vienna"]
+        kind += (a is None) == (b is None) and (a is None or abs(a - b) < 0.5)
+        apart = max(apart, abs((c["s1"] - c["s0"]) - (pf["s1"] - pf["s0"])))
+    out["platforms"] = [n_, same, side, kind, apart]
+    return out
+
+
 def terrain():
     from import_track_heights import Terrain
     T = Terrain()
@@ -259,6 +380,8 @@ def main():
     ap.add_argument("--against", action="store_true", help="the tracks against each line's that lists the tile")
     ap.add_argument("--lines", action="store_true", help="--against over every tile the lines' ground files list")
     ap.add_argument("--beds", action="store_true", help="the beds' surface from the slice against each line's")
+    ap.add_argument("--rules", action="store_true", help="the rules a line's route keys (decks, rock tunnels, platforms) "
+                                                         "from the slice against each line's")
     ap.add_argument("--every", type=int, default=1, help="--lines: every n-th tile")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -268,17 +391,35 @@ def main():
     if not cells:
         ap.error("a tile's name, or --lines")
     surface = terrain()
-    files, tot, beds, bt = {}, {}, {}, {}
+    files, tot, beds, bt, rt = {}, {}, {}, {}, {}
+    lidar = None
+    if a.rules:
+        import wall_lines
+        lidar = wall_lines.ipr_lidar()
     for e, n in cells:
         sl = slice_of(city, e, n, a.ring, surface, survey=not a.lines)
         if not a.lines:
             print(summary(sl))
-        if not (a.against or a.lines or a.beds):
+        if not (a.against or a.lines or a.beds or a.rules):
             continue
         for ln in listed.get((e, n), []):
             if ln not in files:
                 with open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8") as f:
                     files[ln] = json.load(f)
+            if a.rules:
+                r = rules_against(sl, files[ln], e, n, lidar)
+                t = rt.setdefault(ln, {"tiles": 0, "deck": np.zeros(3), "rock": np.zeros(3), "platforms": np.zeros(4), "apart": 0.0})
+                t["tiles"] += 1
+                t["deck"] += r["deck"]
+                t["rock"] += r["rock"]
+                t["platforms"] += r["platforms"][:4]
+                t["apart"] = max(t["apart"], r["platforms"][4])
+                if not a.lines:
+                    print(f"   line {ln}: decks in plan {r['deck'][0]:.0f} m2, the slice's {r['deck'][1]:.0f}, both {r['deck'][2]:.0f}; "
+                          f"rock tunnels {r['rock'][0]:.0f} / {r['rock'][1]:.0f} / {r['rock'][2]:.0f} m2; platforms {r['platforms'][0]}, "
+                          f"the slice's {r['platforms'][1]}, side {r['platforms'][2]}, stop type {r['platforms'][3]}, "
+                          f"{r['platforms'][4]:.1f} m apart at most")
+                continue
             if a.beds:
                 if ln not in beds:
                     import bed_surface
@@ -308,6 +449,15 @@ def main():
                 print(f"   line {ln}: its tracks {r['line_m']:.0f} m in the tile ({r['bed_m']:.0f} m with a bed), the city's {r['city_m']:.0f} m; "
                       f"{r['shared_m']:.0f} m of the line's on an edge; heights apart: median {np.median(d) * 1000:.0f} mm, "
                       f"over 1 cm {int((d > .01).sum()) * 2} m, the most {d.max() * 1000:.0f} mm")
+    if a.lines and a.rules:
+        print("| line | tiles | decks in plan: the line's | the slice's | both | rock tunnels: the line's | the slice's | both | "
+              "platforms | the slice's too | the same side | the same stop type | the most apart along |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for ln, t in sorted(rt.items(), key=lambda kv: (len(kv[0]), kv[0])):
+            d, r, p = t["deck"], t["rock"], t["platforms"]
+            print(f"| {ln} | {t['tiles']} | {d[0]:,.0f} m2 | {d[1]:,.0f} m2 | {d[2]:,.0f} m2 | {r[0]:,.0f} m2 | {r[1]:,.0f} m2 | {r[2]:,.0f} m2 | "
+                  f"{p[0]:.0f} | {p[1]:.0f} | {p[2]:.0f} | {p[3]:.0f} | {t['apart']:.1f} m |")
+        return 0
     if a.lines and a.beds:
         print("| line | tiles | points of its bed rows | on the slice's beds too | within 1 cm | 3 cm | 10 cm | the most | "
               "the rails' tilt within 2 mm | 5 mm | 10 mm |")

@@ -87,6 +87,40 @@ class Slice(unittest.TestCase):
         self.assertEqual((r["shared_m"], r["bed_m"]), (22.0, 20.0))
         self.assertLess(max(abs(v) for v in r["dz"]), 1e-6)
 
+    def test_a_platform_along_its_own_track(self):
+        # (a platform 40 m long right of two edges trams run east on, past their joint at 20 m: its path the two edges
+        # continued, its ends and side along it, its rail the edges' heights. A car lane between it and the track on the
+        # doors' side makes it a Vienna-type stop, its kerb 4.2 m out)
+        c = C.City(root=os.path.join(os.path.dirname(__file__), "no such checkout"))
+        g = graph((0, 1, [(X0 + 100, Y0 + 100), (X0 + 120, Y0 + 100)]), (1, 2, [(X0 + 120, Y0 + 100), (X0 + 160, Y0 + 100)]))
+        g["passes"] = [0, 1, 1, 0]
+        c._kept["city.graph.json"] = g
+        c._kept["city.heights.json"] = {"graph": "test", "step": 2.0, "z": [[200000 + 10 * k for k in range(11)], [200100 + 10 * k for k in range(21)]]}
+        c._kept["city.styles.json"] = {"graph": "test", "styles": [[], []], "lift": {"step": 2.0, "unit": 0.001, "v": [[], []]}}
+        c._kept["city.speeds.json"] = {"graph": "test", "dir": [1, 1]}
+        p = [[X0 + 110, Y0 + 97.5], [X0 + 150, Y0 + 97.5], [X0 + 150, Y0 + 95], [X0 + 110, Y0 + 95]]
+        c._kept["city.platforms.json"] = {"graph": "test", "platforms": [{"p": p, "name": "Test", "edge": 0, "side": -1},
+                                                                         {"p": [[X0 + 3000, Y0], [X0 + 3010, Y0]], "name": "Far", "edge": 1, "side": -1}]}
+        box = C.box_of(E, N)
+        (pf,) = C.platforms(c, box)                                           # (the far one has no point in the box)
+        self.assertEqual((pf["name"], pf["side"], pf["vienna"]), ("Test", -1, None))   # (no survey: an ordinary stop)
+        self.assertAlmostEqual(pf["s0"], 10.0, places=6)
+        self.assertAlmostEqual(pf["s1"], 50.0, places=6)
+        self.assertAlmostEqual(pf["far"], 5.0, places=6)
+        self.assertEqual(pf["rail"]["p"], [[X0 + 100, Y0 + 100], [X0 + 120, Y0 + 100], [X0 + 160, Y0 + 100]])
+        self.assertEqual(len(pf["rail"]["zs"]), 31)
+        self.assertLess(max(abs(z - (200.0 + 0.01 * k)) for k, z in enumerate(pf["rail"]["zs"])), 1e-6)
+        c._kept["city.dtm.json"] = {"graph": "test", "areas": [
+            {"r": [[X0 + 100, Y0 + 96.0, 1], [X0 + 160, Y0 + 96.0, 1], [X0 + 160, Y0 + 99.0, 1], [X0 + 100, Y0 + 99.0, 1]], "c": "road", "l": 0},
+            {"r": [[X0 + 100, Y0 + 90.0, 1], [X0 + 160, Y0 + 90.0, 1], [X0 + 160, Y0 + 96.0, 1], [X0 + 100, Y0 + 96.0, 1]], "c": "sidewalk", "l": 0}]}
+        (pf,) = C.platforms(c, box)
+        self.assertAlmostEqual(pf["vienna"], 4.2, places=6)
+        c._kept["city.speeds.json"] = {"graph": "test", "dir": [-1, -1]}      # (trams run west: the platform is on the left)
+        c._kept.pop("track paths")
+        (pf,) = C.platforms(c, box)
+        self.assertEqual((pf["side"], pf["vienna"]), (1, None))
+        self.assertEqual(pf["rail"]["p"][0], [X0 + 160, Y0 + 100])
+
     def test_a_file_of_another_graph_is_refused(self):
         c = city()
         del c._kept["city.styles.json"]
