@@ -67,6 +67,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `geoportal.py` (-P -E): Import Geoportál Praha (IPR Praha) open data for a built line: LOD2 3D buildings, retaining · DATA.md › Publishing
 - `gpkg.py` (-P -E): Minimal GeoPackage reader (no GDAL): layers, attributes and geometries decoded from the
 - `gpu.py` (-P -E, browser): Chromium's WebGL on the machine's GPU where it has one, else in software (#411). · DEVELOPING.md › Headless checks
+- `graph_drive.py` (-P -E): The city's track graph as trams drive it (#988): one drivable network, every switch connected.
 - `graph_routes.py` (-P -E): The tram routes of the pinned timetable over the city's track graph (#715 step 2; docs/decisions/2026-11-29-city-data-model.md §2…
 - `graph_structures.py` (-P -E): OSM's structures along the city's track graph (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §2).
 - `grass_review.py` (-P -E): OSM's grass over our track: candidates for the user's review, and how well the built styles' holes… · DEVELOPING.md › Review mode
@@ -170,6 +171,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps
+- `zps_jvf.py` (-P -E): DTM Praha's ZPS packages in JVF, read as the GeoPackage ones are (… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.
 - `zps_outline.py` (-P -E): The survey's street outlines where the survey and IPR's lidar disagree: a vertex the survey alone sets off takes the

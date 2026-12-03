@@ -202,6 +202,16 @@ Current pattern: `VS_CZ010_MOMC_<district>_<yyyymmdd>_ZPS_OPL|KR.gpkg.zip`.
 and state recorded in `raw/dtm/provenance.json` (in the `dtm` group) after each package. Packages
 pinned before #125 have no recorded URL.
 
+**JVF from ČÚZK's DMVS** (#715): the index lags with the GeoPackages (on 2026-12-02 the November month listed
+`kod_stazeni` for its GeoPackages empty in every district), while DMVS (`https://dmvs.cuzk.gov.cz`, Výdej dat DTM,
+Veřejné datové sady: state data of Hlavní město Praha) lists every district's survey as JVF on the same download
+server, `VS_CZ010_MOMC_<district>_<yyyymmdd>_ZPS_OPL.jvf.zip` and `_KR`. `python -I tools/dtm_packages.py --fetch
+--dmvs [--districts A,B]` fetches the missing pairs of DMVS's newest state into `raw/dtm/` with their URL and state in
+`provenance.json`. A district takes its GeoPackage pair where it has one and its JVF pair otherwise; the tools read
+a JVF package through `tools/zps_jvf.py`, which converts it once into a GeoPackage in the machine cache. Against the
+GeoPackage of the same district (Praha 13) every layer and every unchanged record's geometry is the same
+(`python -P -E tools/zps_jvf.py --compare`); the differences are listed in the tool.
+
 **A new month:** `python -I tools/dtm_packages.py --fetch --refresh` also takes every district whose
 local month is older than the index's newest; once a district's newer pair is complete, the older one
 leaves `raw/dtm/` (ZIPs, unzipped packages, provenance), so the snapshot published from it holds one
