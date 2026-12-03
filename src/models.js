@@ -1057,12 +1057,47 @@ export function makeSpeedSwitchSignal() {
   return g;
 }
 
+// The stop's name on the sign's name plate (#674, the user: "too small text for long names like Krematorium Motol, I
+// propose using two rows"; in capitals): `text` in capitals, `hand` the request hand after it (on its last row), `first`
+// the room of the row beside the platform's letter and `second` of the row under it (px of the plate's canvas, c its 2d
+// context). The largest of: one row at ONE down to NAME_MIN px; two rows split at a word at TWO down to NAME_MIN; else
+// the better of those at NAME_MIN narrowed (the glyphs' height kept) to NARROW at most; else smaller at NARROW.
+// Returns { size, rows, scale }. On the five lines (183 names) every one takes NAME_MIN or more (tools/test_stop_signs.py).
+export const NAME_MIN = 26, NAME_ONE = 34, NAME_TWO = 30, NARROW = 0.7;
+const NAME_FONT = (size) => `600 ${size}px Arial, sans-serif`;
+export function stopNameLayout(c, text, hand, first, second) {
+  const width = (t, size) => { c.font = NAME_FONT(size); return c.measureText(t).width; };
+  const words = text.split(' ').filter(Boolean), tail = hand ? ` ${hand}` : '';
+  const one = [text + tail];
+  const splits = [];
+  for (let k = 1; k < words.length; k++) splits.push([words.slice(0, k).join(' '), words.slice(k).join(' ') + tail]);
+  // (how far a layout's rows must be narrowed to fit at size: 1 where they fit)
+  const need = (rows, size) => Math.min(1, ...rows.map((r, i) => (i ? second : first) / width(r, size)));
+  for (let size = NAME_ONE; size >= NAME_MIN; size -= 2) if (need(one, size) >= 1) return { size, rows: one, scale: 1 };
+  for (let size = NAME_TWO; size >= NAME_MIN; size -= 2) {
+    // (of the splits that fit, the one whose fuller row has the most room left)
+    let best = null, bestFill = Infinity;
+    for (const rows of splits) {
+      const fill = Math.max(width(rows[0], size) / first, width(rows[1], size) / second);
+      if (fill <= 1 && fill < bestFill) { best = rows; bestFill = fill; }
+    }
+    if (best) return { size, rows: best, scale: 1 };
+  }
+  let rows = one, scale = need(one, NAME_MIN);
+  for (const s of splits) { const k = need(s, NAME_MIN); if (k > scale) { rows = s; scale = k; } }
+  if (scale >= NARROW) return { size: NAME_MIN, rows, scale };
+  let size = NAME_MIN;
+  while (size > 10 && need(rows, size) < NARROW) size -= 1;
+  return { size, rows, scale: Math.max(NARROW, need(rows, size)) };
+}
+
 // Prague tram stop post (zastávkový označník): a red frame column. From the top: the tram
 // stop sign (blue square with a white field and a black tram), the white name plate with the
-// zone letter and the lines serving the stop, a red panel, the timetable case and the red base
+// platform's letter and the lines serving the stop, a red panel, the timetable case and the red base
 // box with the electrical warning sticker. Faces +Z; origin at platform level.
+// code: the platform's letter in the circle (GTFS platform_code: A, B, ...; the maintainer on #940), none without one.
 let stopTopTex = null, timetableTex = null, baseTex = null;
-export function makeStopSign(name, request = false, lines = ['22']) {
+export function makeStopSign(name, request = false, lines = ['22'], code = null) {
   const g = new THREE.Group();
   const red = lambert(0xd5161e);
   const W = 0.56;
@@ -1103,22 +1138,27 @@ export function makeStopSign(name, request = false, lines = ['22']) {
   });
   panel(3.17, 0.58, red, 0.12);
   face(3.17, 0.54, stopTopTex);
-  // name plate with zone letter and lines
+  // name plate with the platform's letter and the lines: the name in capitals, on one row or two (stopNameLayout), the
+  // letter beside its first row
   const nameTex = canvasTexture(256, 220, (c, w, h) => {
     c.fillStyle = '#d5161e'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#f7f7f4'; c.fillRect(8, 8, w - 16, h - 16);
     c.fillStyle = '#222';
-    let size = 34;
-    const text = name + (request ? ' ✋' : '');
-    c.font = `600 ${size}px Arial, sans-serif`;
-    while (c.measureText(text).width > w - 70 && size > 14) { size -= 2; c.font = `600 ${size}px Arial, sans-serif`; }
     c.textBaseline = 'middle';
-    c.fillText(text, 18, 42);
-    c.strokeStyle = '#222'; c.lineWidth = 3;
-    c.beginPath(); c.arc(w - 30, 42, 15, 0, Math.PI * 2); c.stroke();
-    c.font = 'bold 20px Arial, sans-serif'; c.textAlign = 'center';
-    c.fillText('A', w - 30, 43);
-    c.fillStyle = '#ccc'; c.fillRect(16, 72, w - 32, 2);
+    const x0 = 14, letter = code ? String(code) : '';
+    const L = stopNameLayout(c, name.toLocaleUpperCase('cs'), request ? '✋' : '', (letter ? w - 51 : w - 14) - x0, w - 14 - x0);
+    const ys = L.rows.length === 1 ? [42] : [31, 31 + L.size + 3]; // (the second row's foot above the rule at 84)
+    c.font = NAME_FONT(L.size);
+    L.rows.forEach((r, i) => {
+      c.save(); c.translate(x0, ys[i]); c.scale(L.scale, 1); c.fillText(r, 0, 0); c.restore();
+    });
+    if (letter) {
+      c.strokeStyle = '#222'; c.lineWidth = 3;
+      c.beginPath(); c.arc(w - 30, ys[0], 15, 0, Math.PI * 2); c.stroke();
+      c.font = 'bold 20px Arial, sans-serif'; c.textAlign = 'center';
+      c.fillText(letter, w - 30, ys[0] + 1);
+    }
+    c.fillStyle = '#ccc'; c.fillRect(16, 84, w - 32, 2);
     c.fillStyle = '#222'; c.font = '40px Arial, sans-serif'; c.textAlign = 'left';
     const row = (arr, y) => arr.forEach((l, i) => c.fillText(l, 22 + i * 72, y));
     row(lines.slice(0, 3), 112);
