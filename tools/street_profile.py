@@ -2095,11 +2095,10 @@ def sidewalk_measures(ctx, walk_z, road_z, box, raw=False):
 CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads (each whole; the rules read up to REACH
 # 15 m across a centreline and SW_REACH 15 m across a sidewalk, a square's own streets and no further)
 _CITY = {}
-# (a worker of the city's build: 2.0 GB with the city's survey read, and each square leaves about 0.09 GB in it (a
-# context of its own a square: 5.1 GB after 35 squares, 2026-12-03). Twelve workers counted at 1 GB each took the
-# machine's 64 GB in 4 minutes and the heavy job's watch ended them. So the city's squares go to a pool of their own
-# CITY_TASKS squares a worker at a time (a worker's squares vary: the batch bounds them), and the workers are counted
-# at CITY_WORKER_GB)
+# (a worker of the city's build: 1.3 GB with the city's survey read, 2.8 GB steady and 4.0 at the most over six dense
+# squares (build_square clears each square's context), 2026-12-03. Counted at 1 GB each, twelve workers took the
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
+# a time: a line of progress a batch, and what a worker still gathers goes with it)
 CITY_WORKER_GB, CITY_TASKS = 5.0, 25
 
 
@@ -2472,7 +2471,21 @@ def build_square(ln, cell, ij, ctx=None):
     i, j = ij
     at, radius = ((i + 0.5) * cell, (j + 0.5) * cell), cell / 2
     box = [(at[0] - radius, at[1] - radius), (at[0] + radius, at[1] + radius)]
-    ctx = ctx or (context(CITY, box) if str(ln) == CITY else _WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln))
+    if ctx is None and str(ln) == CITY:
+        # (the city's square has a context of its own, and a context refers to itself (strip_edges): it stays in the
+        # process until a collection, about 1.5 GB a square. Six squares in a row: 5.3 GB at the most, 2.8 GB steady
+        # and 4.0 at the most with the context cleared and collected; a worker left alone passed 10 GB, 2026-12-03)
+        import gc
+        ctx = context(CITY, box)
+        try:
+            return _square(ln, cell, ij, ctx, at, radius, box)
+        finally:
+            ctx.clear()
+            gc.collect()
+    return _square(ln, cell, ij, ctx or (_WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln)), at, radius, box)
+
+
+def _square(ln, cell, ij, ctx, at, radius, box):
     cs, _, F, ipr, road = pilot(at, radius, ln, None, ctx)
     if not cs:
         return None
