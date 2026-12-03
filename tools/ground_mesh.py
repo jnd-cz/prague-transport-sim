@@ -395,7 +395,12 @@ class StairsHeights:
         g = shapely.Polygon([q[:2] for q in a["r"]])
         g = g if g.is_valid else shapely.make_valid(g)
         k = self.step_tree.query(g.buffer(STEP_IN), predicate="contains")
-        ls = [self.steps[j] for j in k]
+        # (in the lines' own order, not the tree's: a flight's step lines are as long as each other, `top` below is the
+        # first of the longest, and its direction turns the profile (a landing is level up to the next flight in the
+        # way the lines are counted). The tree's order follows every step line of the build: stairs 7578 at
+        # (686, -1047) came out sloping in its tile's build and level, 37 cm off, in a box 1,000 m wider to the west
+        # and the north, with 1,722 step lines in place of 647, #715)
+        ls = [self.steps[j] for j in sorted(k.tolist())]
         if len(ls) < STEPS_LEAST:
             return f
         top = max(ls, key=lambda s: s.length)
@@ -453,12 +458,20 @@ class StairsHeights:
         if f is not None:
             # (past the first and last step line, f's own heights down the axis: the lower 13 m of 1962 has no step
             # lines, and level at its first line's 229.2 m it stood 2.6 m over its foot)
+            # (the far end first: with both ends past their lines, the far one went in at the place counted before the
+            # near one was put in, one short of the end, and the profile ran back on itself. Stairs 7578 at (686, -1047),
+            # six step lines of which the two longest are drawn opposite ways, lay 0.15-0.47 m under their outline's top
+            # edge one way round and within 0.2 m the other, #715)
             s = (np.array([q[:2] for q in a["r"]], float) - c) @ u
-            for v, k in ((float(s.min()), 0), (float(s.max()), len(T))):
-                if (v < T[0] - STEP_IN) if k == 0 else (v > T[-1] + STEP_IN):
-                    q = c + u * v
-                    T.insert(k, v)
-                    Z.insert(k, float(flight_at(f, q[:1], q[1:])[0]))
+            lo, hi = float(s.min()), float(s.max())
+            if hi > T[-1] + STEP_IN:
+                q = c + u * hi
+                T.append(hi)
+                Z.append(float(flight_at(f, q[:1], q[1:])[0]))
+            if lo < T[0] - STEP_IN:
+                q = c + u * lo
+                T.insert(0, lo)
+                Z.insert(0, float(flight_at(f, q[:1], q[1:])[0]))
         p = FlightProfile(float(c[0]), float(c[1]), (float(u[0]), float(u[1])), T, Z)
         return p if self.steps_hold(a, g, p) else f
 

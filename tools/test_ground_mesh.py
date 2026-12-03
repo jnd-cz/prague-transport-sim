@@ -371,6 +371,43 @@ class Stairs(unittest.TestCase):
         s = gm.SurveySurface({"areas": [self.LEVEL]}, [0], sh)   # (the surface takes it: IPR's plane, then the steps)
         self.assertIsInstance(s.flights[0], gm.FlightProfile)
 
+    # (#715: stairs 7578 at (686, -1047), between a level foot and a street falling along them: six step lines, the upper
+    # ones shorter, the two longest as long as each other and drawn opposite ways)
+    FAN = {"c": "stairs", "l": 0, "r": [
+        [683.06, -1046.63, 220.82], [681.33, -1047.64, 220.84], [682.21, -1049.3, 221.8], [682.39, -1049.52, 221.8],
+        [686.02, -1047.37, 221.64], [685.87, -1047.1, 221.64], [689.52, -1044.93, 221.48], [689.35, -1044.67, 221.48],
+        [692.98, -1042.53, 221.32], [692.82, -1042.25, 221.32], [696.48, -1040.08, 221.18], [696.25, -1039.83, 221.18],
+        [695.82, -1039.02, 220.74], [689.96, -1042.5, 220.75]]}
+    FAN_STEPS = [[[681.51, -1047.99], [695.97, -1039.27]], [[696.12, -1039.56], [681.65, -1048.27]],
+                 [[681.78, -1048.54], [696.25, -1039.83]], [[692.82, -1042.25], [681.89, -1048.73]],
+                 [[682.02, -1048.97], [689.35, -1044.67]], [[685.87, -1047.1], [682.21, -1049.3]]]
+
+    def fan(self, order, far=()):
+        lines = [("step", np.array([[*q, 0.0] for q in self.FAN_STEPS[j]])) for j in order] + list(far)
+        sh = gm.StairsHeights({"areas": [self.FAN]}, lines, self.unseen)
+        return sh.stepped(self.FAN, gm.flight(self.FAN))
+
+    def test_a_flight_past_both_its_end_lines_runs_one_way(self):
+        f = self.fan(range(6))
+        self.assertIsInstance(f, gm.FlightProfile)
+        self.assertTrue((np.diff(f.t) > 0).all())   # (both ends went in: the far one was put one short of the end)
+        P = np.array(self.FAN["r"])
+        off = np.asarray(gm.flight_at(f, P[:, 0], P[:, 1]), float) - P[:, 2]
+        self.assertLess(np.abs(off).max(), 0.25)   # (0.47 m under the top edge before)
+        self.assertLess(abs(off[4]), 0.1)          # (the moved spot's corner, (686.02, -1047.37): 221.64 m)
+
+    def test_a_flights_steps_do_not_follow_the_order_they_come_in(self):
+        # (the first of the longest lines gives the profile its direction; the tree's order follows every step line of
+        # the build, and a box 1,000 m wider turned this flight round)
+        rng = np.random.default_rng(7)
+        P = np.array(self.FAN["r"])
+        ref = np.asarray(gm.flight_at(self.fan(range(6)), P[:, 0], P[:, 1]), float)
+        for order in ([0, 2, 1, 3, 4, 5], [5, 4, 3, 2, 1, 0]):
+            np.testing.assert_allclose(gm.flight_at(self.fan(order), P[:, 0], P[:, 1]), ref, atol=1e-9)
+        for n in (40, 700, 3000):
+            far = [("step", np.array([[x, y, 240.0], [x + 2.0, y, 240.0]])) for x, y in rng.uniform(1500, 4000, (n, 2))]
+            np.testing.assert_allclose(gm.flight_at(self.fan(range(6), far), P[:, 0], P[:, 1]), ref, atol=1e-9)
+
     @staticmethod
     def unseen(x, y):   # (IPR sees nothing there: the outline judges, steps_hold)
         return np.full(len(x), np.nan)
