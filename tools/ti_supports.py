@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
-line poles by number, the feeder points (`NB`), the section insulators (`ÚD`), and DPP's cables that end at a pole.
+line poles by number, the feeder points (`NB`, napájecí bod: DPP's power cable ends at 126 of the 127 asked; maintainer,
+#277), the section insulators (`ÚD`), and DPP's cables that end at a pole.
 
     python -P -E tools/ti_supports.py                       # what is held: poles asked, by what the answer says
     python -P -E tools/ti_supports.py --ask --box W,S,E,N --minutes 30   # asks the map service at the poles in the box
