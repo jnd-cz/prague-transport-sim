@@ -314,8 +314,10 @@ electrical head carrying 24 V and 600 V, so the rear car could run with its pant
 
 **Height and swing.** ČKD's type drawings give the bar's axis **520 mm above the rail on the T3R.F**
 (`ckd/type-drawings/VT3RF.gif`) and **about 545 mm on the T6A5** (`VT6A5.gif`) [S]. eltroll2's T3SU drawing gives 525 mm
-([tram-types.md](tram-types.md) §2, online, not held). So a T3's bar is at 520–525 mm, against the game's 0.59 m from
-other models (docs/knowledge.md, *The T3 and the network it runs on*) [D]; a tape on a Prague car settles it. No swing
+([tram-types.md](tram-types.md) §2, online, not held). Efremov 1970 draws the Tatra coupler (Fig. 7.3, pp. 173–175:
+forked head with a jaw, rod, U-shaped yoke, conical spring) without dimensions. So a T3's bar is at 520–525 mm,
+against the game's 0.59 m from other models (docs/knowledge.md, *The T3 and the network it runs on*) [D]; a tape on a
+Prague car settles it. No swing
 angle was found [?]. The apron is 120 mm above the rail (Ivanov § 13). The bar reaches past the body [D]: **T3 552
 mm** ((15,104 − 14,000) / 2, as eltroll2 states; ČKD's T3R.F drawing 472 mm, 14,944 mm over couplers), **T6A5 700 mm**
 (ČKD's drawing: 16,100 over couplers, 14,700 body; 600 from the 15,900 given elsewhere), **KT8D5.RN2P 470 mm** (31.24
@@ -418,7 +420,9 @@ and 10:39 bevel, 7.36, to 80 ‰; "hill" 9.36, 80–100 ‰, 50 km/h; the two-st
 type tables fill two gaps of tram-types.md §§4, 8 [S]: **T6A5 "PP 7,43 hypoidní s torzní vzpěrou"** (ru.wiki's
 two-stage box is the T6B5's); **KT8D5.RN2P "PP 7,36 s čelním a kuželovým soukolím"**, as the T3SU's 34/18 × 39/10 =
 7.367 [D, tooth counts unconfirmed]. The KT8D5 drives a TAP-24-8 tacho-alternator from each gearbox (12 slots, 4 poles;
-part 07). The T2's ratio is unknown [?]; no gear whine was ever measured [?].
+part 07). **The T-2's gear is two-stage, helical spur and bevel, 7.36** (Efremov 1970 p. 371) [S]; ČKD's K2 curves use
+8.77 and the T6B5's manual 7.36 (tram-types.md §§ 2, 4). Efremov's Table 5.4 (p. 143) measured the **T-3 at 85–91 dB
+inside and 88 dB outside at 10–40 km/h**; no gear whine of a Tatra was measured on its own [?].
 
 ### 8.3 Bogies and masses
 
@@ -662,9 +666,16 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
 `audio/oskar-60hz-350hz-t6a5.ogg`.
 
 **What makes which sound** (asked by the maintainer, #1007):
-- **A T3 under power.** No source names the part [?]. The pitches above point to the gear mesh and the motors, whose
-  noise grows with torque. Drive runs at 220–480 A, braking at 140–250 A until step 5, so braking at the same speed
-  is quieter [D]. A recording's spectrum against the table above tells mesh from motor.
+- **A T3 under power.** No source names the part for the T3 itself [?]. Efremov 1970 (pp. 142–143) says it for trams
+  in general [S]:
+  - starting and at low speed the motors and the gears dominate, at speed the wheels and the rail joints;
+  - measured spectra put the wheels at 170–210 Hz and the gearing at 350–700 Hz;
+  - a motor's noise comes from its ventilation, its armature in the bearings and its brushes;
+  - joints add 5–6 dB, worn track 4–5 dB inside and 10 dB outside; rubber-sprung wheels take 6–10 dB off.
+
+  The T3's hypoid mesh at 6.57·v Hz (394 Hz at 60 km/h) falls in that gear band [D]. Gear and motor noise grow with
+  torque. Drive runs at 220–480 A, braking at 140–250 A until step 5, so braking at the same speed is quieter [D].
+  A recording's spectrum against the table above tells mesh from motor.
 - **The rebuilt cars** (Caletka's talk slides, `other/caletka-2007-tramvajove-vozy-ng.pdf`) [S]:
   - the T3M buzzes: its TV1 chopper at 25–400 Hz;
   - the T3R.P whistles: TV Progress analogue (8211–8321) more and all the time, digital (8322–8599) loudly only when
@@ -676,8 +687,11 @@ The held equipment recordings are the door-fault file and a T6A5 chopper-tone im
     (set to 398–400 Hz at 600 V), noise class N75, no fan, under the car (parts 21, 22; Krupička p. 27) [S].
   - Its PB13 transistor inverter (part 20) works at 50 ± 5 Hz [S]. With the wire off, it charges the choppers'
     quenching capacitors from the 24 V battery and gives 220 V AC.
-  - Which converter the T6A5 of 1995 carries is not stated [?]. A 2-UKSBR would buzz at 400 Hz with harmonics rather
-    than whistle [D]. The pitch is read off a recording.
+  - The T6B5's manual of 1986 (UB26P, p115) names the same 2-UKSBR-DB at 400 Hz ± 20 % [S], so the T6 family carries
+    it. The T6A5 of 1995 most likely does too, which no source states [D].
+  - The TV3 chopper runs up to 400 Hz, at most 200 Hz continuously in drive and 100 Hz in braking (UB26P p19) [S]; the
+    held 60 → 350 Hz imitation fits that.
+  - So a standing T6A5 most likely hums at 400 Hz with its harmonics, the converter's [D]. A recording settles it.
 - **Door tones**: §2.
 
 ## 12. Sources disagree
@@ -719,14 +733,14 @@ What to photograph, measure and record in the field for these gaps: [tram-photos
 | Gap | Where |
 |---|---|
 | Wheel profiles (VM, PR-1, PR-K, K100), worn limits | DPP's contract annex 2 drawings (DPP or Pražská strojírna); Holič 2010 (https://theses.cz/id/dycjpr?lang=en); Zelenka's "Kolo–kolejnice" study; Pražská strojírna's 2023 report (https://dfjp.upce.cz/en/publikace-detail/39887980); spkv.upce.cz in a browser |
-| Coupling height, swing, head | measuring or calibrated photos (ČKD's drawings give 520 mm on the T3R.F, about 545 on the T6A5: § 5); ČKD's 1982 T3 mechanical manual (print); Efremov 1970 (held, `books/efremov-1970-teoriya-mekhanicheskogo-oborudovaniya.djvu`: image-only scan, about 480 pages, no text layer; needs a DjVu decoder) |
+| Coupling height, swing, head | measuring or calibrated photos (ČKD's drawings give 520 mm on the T3R.F, about 545 on the T6A5: § 5); ČKD's 1982 T3 mechanical manual (print); Efremov 1970 (held; read 2026-12-03 with DjVu.js: an undimensioned drawing only) |
 | DT-06, DT-09, DT-10 screens | cab photos (tram-photos.md tier 4); the DT06 contract's unpublished annex 1 (DPP); cab-ride videos (a Prague driver's YouTube channel, per Echo24); Apex. The 2011 15T handbook (read 2026-12-03) shows 9201's Apex screen of June 2010 with the DT-06's fields (Příští zastávka, Cílová zastávka, Linka hlásič, Orientace, DORIS, Ev. číslo; Dispečer, Menu, Vyhlaš) and names no unit |
 | 52T collector, motor, gearbox, coupler, bogies, magnets | a future DPP 52T textbook; the fan site's "?" fields; Škoda; DP kontakt |
 | Fb 500, Lekov dimensions, KE 13M as built, roof positions | DPP tender Z2022-005444 (pantographs for 15T and KT8, a search summary) on Tenderarena; Wabtec; Alfa Union; photos |
 | Door heights, widths, tones | measuring; rides; decoding the held GSM file |
 | A/C unit data and positions | Bahoza (ask; datasheet links 404); Thermo King on DirectIndustry (browser); Railway Gazette; invenio.nusl.cz thesis 257756 |
 | Seat dimensions | STER's catalogue; the UPM collection; Plastimat; measuring |
-| Motor curves, masses, tooth counts, the T2 ratio | Efremov 1970; Linert 1975 (held, `books/linert-1975-dopravni-prostredky.pdf`, not re-read); Linert 1996; Fojtík & Mara; DP Kontakt 10/2023; Riga's 7HLU 3436 manual (403) |
+| Motor curves, masses, tooth counts | Linert 1975 (held, `books/linert-1975-dopravni-prostredky.pdf`, not re-read); Linert 1996; Fojtík & Mara; DP Kontakt 10/2023; Riga's 7HLU 3436 manual (403) |
 | Decelerations, magnet friction, disc diameters | rides with an accelerometer; Kocourek 2015 (theses.cz) |
 | Equipment sounds | the project's rides, a microphone beside the accelerometer; the T6A5's converter type (Bratislava and Košice still run T6A5s) |
 | Fonts, disc pitch, fitting years, gongs, DORIS, handrail colours, floor plans of the rebuilt Tatras, 14T and 52T | Škoda's 14T sheet, if one was published; | ROPID and PID; bobek.cz and Takt Praha hardware; DPP's tender annexes (TED 240933-2026, 241701-2026, Tenderarena); PID's held appearance manual (§9); photos |

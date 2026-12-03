@@ -4,7 +4,8 @@ Research of 2026-12-01: read-only web research in two rounds, plus the documents
 2026-12-01r).
 
 **Verdict.** Besides the T3SUCS's TR 37, the project now holds the maker's equipment manuals of the KT8D5 (UA22P, in
-full), the K2 (UA 12) and the Soviet T6B5 (UB26P, a TV3 relative), all scans and not yet read, and the limits but not
+full), the K2 (UA 12) and the Soviet T6B5 (UB26P, a TV3 relative), all scans; the UA 12 and UB26P step tables were read
+on 2026-12-03 (#1007, §§ 2, 4), the UA22P's are not yet. It also holds the limits but not
 the step tables of the TV Progress choppers that drive more than half of Prague's fleet; every other type needs
 estimates, a ride or a book. **Build order:** the T2R first (the TR 37
 unchanged), then the TV Progress class on the T3 body (T3R.P, T3R.PLF), the T3M, the TV3 cars from their manual
@@ -26,7 +27,7 @@ every T3R.P has the CDC 100B container (§5).
 |---|---|---|---|---|---|---|
 | **T3, T3SU, T3SUCS** | 6101–6992, 7001–7292 → T3 6921, 6312 and T3SUCS 7290, 7122 ridden on line 23 | ČKD TR 37: pedals HG 14, drive 0–5, brake 0–7; accelerator 99 positions | 4 × TE 022 | `raw/reference/ckd-t3su/`; `raw/reference/books/ivanov-1977-tramvajnye-vagony-t3.pdf`; rides | brake steps 1–4 disagree with a Soviet table (§2) → ČKD part 19 | The existing model |
 | **T2R** | 6003, 6004 (DPP's since 2018) → retro line 23 | TR 37 from the T3 | 4 × 40 or 44 kW; wheels 640 mm, wheelbase 1,900 mm | `raw/reference/ckd/t2-leaflet.pdf`; rides of both cars | gear ratio, mass → fit to the rides | **Build now** |
-| **K2** | 1966 prototypes → 7000 (ex Bratislava) on lines 23, 42 since Feb 2023 | ČKD UA 12, an adapted TR 37: 2 pedals, more steps than the T3 (count [?]); whole accelerator used at starting | 4 × TE 022; a bogie's two in series, the bogies in parallel | `raw/reference/dpp/k2-7000-technicke-detaily.pdf`; ČKD's UA 12 manual in Russian `raw/reference/ckd/ua12-k2-elektrooborudovanie-ru.djvu` | reading the manual (unread); rides of 7000 or Bratislava's 317 | From the manual, once read |
+| **K2** | 1966 prototypes → 7000 (ex Bratislava) on lines 23, 42 since Feb 2023 | ČKD UA 12, an adapted TR 37: 2 pedals of 5 steps each, a push-button sixth; drive step 1 a manoeuvre step; an accelerator of 2 × 99 steps (§ 2) | 4 × TE 022; a bogie's two in series, the bogies in parallel | `raw/reference/dpp/k2-7000-technicke-detaily.pdf`; ČKD's UA 12 manual in Russian `raw/reference/ckd/ua12-k2-elektrooborudovanie-ru.djvu` (read 2026-12-03) | currents read off 1967 curves; rides of 7000 or Bratislava's 317 | From the manual |
 | **KT4** | prototypes tested 1973–74 → never in service | ČKD OA22, 101 positions; 5 pedal steps, step 1 240 A; 30–60 A preparation | 4 × TE 022(H), 40–45.5 kW [conflict] | `raw/reference/books/rozvodiuk-2017-energospozhyvannia.pdf`; `raw/reference/web/depo-vn/kt4su.html` | steps 2–5, brake steps → ČKD KT4SU manuals (not online), Köhler 2009 | Estimates; no Prague service |
 | **T3M** (T3M2-DVC) | 8005–8106 (1976–81), 8003 → 13 | ČKD TV1: two choppers, 25–400 Hz; pedals as set-points; ammeter 100–520 A drive, 80–360 A brake, 0 A coasting | 4 × TE 022 [D] | `raw/reference/DPP_ucebnice_T3.pdf`; Krupička; rides of 8088 | pedal-to-set-point map → NDK books; no TV1 manual is known | Estimates |
 | **T6A5** | 8601–8750 → retired 19 Jun 2021 | ČKD TV3, regulator GC 56P; hand lever 7 drive (130–550 A), 0, 7 brake (110–440 A), 8–9 rail brakes | 4 × TE 023 A01, 45 kW, 300 V, 175 A | `raw/reference/dpp/ucebnice_t6a5.pdf`; the UA22P set (same regulator family) | gear ratio | Build from the TV3 class |
@@ -111,8 +112,10 @@ probably a per-car relay setting.
 **T2R.** A T2 body and bogies with the T3's TR 37, so the equipment model carries over [S cs.wiki; round 1]. ČKD's
 leaflet `raw/reference/ckd/t2-leaflet.pdf`: tare about 17,500 kg, body 14,000 × 2,500 mm, bogie wheelbase 1,900 mm,
 640 mm rubber-sprung wheels, 4 × 44 kW at 300 V, 65 km/h [S]. With the T3's motors at the same speed the gear would be
-about 7.43 × 640 / 700 ≈ 6.8 [E]; no source gives the T2's ratio [?]. Fit it and the mass to the GPS and accelerometer
-rides of 6003 and 6004 in `raw/reference/rides/`.
+about 7.43 × 640 / 700 ≈ 6.8 [E]. Efremov 1970 (`books/efremov-1970-teoriya-mekhanicheskogo-oborudovaniya.djvu`, p.
+371, read 2026-12-03, #1007) gives the T-2's gearbox as two-stage, a helical spur pair and a bevel pair, **7.36** in all
+[S]: the Soviet cars' T-2, with nothing to say Prague's differ [D]. Fit the mass, and check the ratio, against the GPS
+and accelerometer rides of 6003 and 6004 in `raw/reference/rides/`.
 
 **K2.** Held: DPP's annex for car 7000 `raw/reference/dpp/k2-7000-technicke-detaily.pdf` (motor grouping; the whole
 accelerator in circuit at starting, unlike the T2 and T3; the motor-generator cools the front bogie's motors, the rear
@@ -122,7 +125,30 @@ bogie has its own fan; the unmotored middle bogie has disc and rail brakes) [S];
 repeats the annex's wording for the K2YU, so it is not an independent source [D].
 - Held since 2026-12-01: ČKD's Russian-language manual of the equipment set, "Комплект электрооборудования UA 12 для
   вагонов" (`raw/reference/ckd/ua12-k2-elektrooborudovanie-ru.djvu`, a DjVu scan, 14.9 MB, from eltroll2.ru's library),
-  the only source found of the UA 12's steps; not read yet [?]. Online, not held: Ivanov, Alpatkin, Ieropolsky,
+  the only source found of the UA 12's steps; read 2026-12-03 with DjVu.js (#1007; notes in the session's
+  `k2_ua12_manual.md`, pages are the DjVu file's) [S unless marked]:
+  - **Circuit.** A bogie's two TE 022 always in series, the two bogies always in parallel, no series–parallel switch;
+    both branches share one resistor chain (RM 0.7 Ω, RP 0.56 Ω, the accelerator's 2.65 Ω). The middle bogie has no
+    motors and brakes by its shoe brake (p11).
+  - **Accelerator OA 16.** A start takes two strokes of 99 steps, each 5 ± 0.5 s at 24 V (p68): the forward stroke cuts
+    the resistance out, the return stroke brings in four field-shunt steps. Braking uses both strokes, 198 steps.
+  - **Steps**, motor current read off ČKD's 1967 traction curves (pp. 15–18; gear 8.77 on them, wheels 700 mm), ± 5 A:
+
+    | Step | Drive pedal (of 40°) | Drive | Brake pedal | Brake |
+    |---|---|---|---|---|
+    | 1 | 7–20°, manoeuvre (RP stays in) | 180 A | 5–11.5° | 170 A |
+    | 2 | 20–25.5° | 280 A | 11.5–16° | 220 A |
+    | 3 | 25.5–32° | 335 A | 16–20.5° | 252 A |
+    | 4 | 32–36° | 420 A | 20.5–24° | 312 A |
+    | 5 | 36–40° | 480 A | 24–27°, parking | 362 A |
+    | 6 | push-button | 540 A | push-button | 404 A |
+
+  - **Braking.** Coasting holds about 40 A in the motors; the shoe brake takes over when the brake current falls below
+    120 ± 5 A (relay LO, p97), no speed stated; the middle bogie's shoe brake from brake step 2; the track brakes at
+    33°, 35° and 37°, rear, middle and front bogie. The line contactor's overload relay trips at 750 ± 20 A.
+  - **Unclear:** the switching table on p178 has labels that look swapped against the text, and one angle (BK8)
+    differs; the pantograph's section is missing from the scan.
+  Online, not held: Ivanov, Alpatkin, Ieropolsky,
   *Устройство и эксплуатация трамвая*, 2nd ed., covering the T-3 and K-2 (eltroll2.ru id 453) (§9.5).
 - A second original K2 runs: Bratislava's 317 (ČKD 1971, a historic car since 1994, never generally overhauled, out in
   April 2026) [S, https://imhd.sk/ba/vehicle/415/CKD-Tatra-K2-317]. Sarajevo's 90 K2YU (201–290, 1973–83) had UA 12;
@@ -253,10 +279,28 @@ p. 26) [S], so the UA22P manual documents the T6A5's regulator but for that unit
 about 2030, per its riders' forum) and Košice 29 (2020) [S]. The Soviet T6B5 (TV3 as UB26P), held since 2026-12-01:
 ČKD's *Электрооборудование трамвайного вагона T6B5 (T3M)* (`raw/reference/ckd/t6b5-elektrooborudovanie-1982-ru.pdf`,
 re-typeset; the file says 1982, the site's listing 1980) and ČKD's description, operation and repair of the UB26P, 1986
-(`raw/reference/ckd/t3msu-ub26p-1986-ru.djvu`, a scan), both unread; online, not held: N. Tanygin,
-*Электрооборудование вагона Т-3М* (Barnaul 1993; eltroll2.ru id 464). TE 023: 45 kW, 300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW
-at 3,910 min⁻¹ in Magdeburg's T6A2 sheet `raw/reference/operators/mvb-typenblatt-t6a2.pdf` [S]. Missing for both: the
-gear ratio (part 03 or the maintenance part 32 may give it [?]).
+(`raw/reference/ckd/t3msu-ub26p-1986-ru.djvu`, a scan). The UB26P manual was read on 2026-12-03 with DjVu.js (#1007;
+notes in the session's `t6b5_ub26p_manual.md`; DjVu pages) [S]:
+- **Regulator GC23P**, as the KT8D5's (p13, p176). A bogie's two TE 023 always in series.
+- **Steps**, per motor group (p22, checked on the page): drive **65 / 100 / 135 / 170 / 205 / 240 / 275 A**, set within
+  a stated tolerance; braking the same × 0.855 (p24), about 56–235 A; the car's maxima 550 A starting, 470 A braking
+  (p7). The current jumps to 40 A, then ramps at about 250 A/s; coasting leaves the fields at zero. The fields are
+  shunted (J2) from step 3.
+- **Braking.** The electric brake works to about 4 km/h; below it the mechanical brake applies by itself on brake steps
+  3–7, its stage 2 only on 6–7; step 7 is the pedal's latched parking position; two further steps put on the rear, then
+  the front track brakes, the second with the bell.
+- **Chopper** (p19, p377): current held within a band of about 48 A "at a variable frequency up to 400 Hz"; at most
+  200 Hz continuously in drive, 100 Hz in braking. Turn-off thyristor T2 with a 60 µH choke and a 60 µF capacitor; a 1
+  mH, 600 µF line filter; a 3 mH smoothing reactor per motor circuit.
+- **Static converter 2-UKSBR-DB**, as the KT8D5's: 400 Hz ± 20 % (p115, checked on the page), noise class N75, no fan.
+- **Motors** TE 023 (p84–85): 45 / 24 kW, 300 V, 175 / 100 A, 1,720 / 3,910 rpm, at most 4,350 rpm; gear 1:7.36 (p7,
+  p22).
+
+Online, not held: N. Tanygin, *Электрооборудование вагона Т-3М* (Barnaul 1993; eltroll2.ru id 464). TE 023: 45 kW,
+300 V, 175 A (https://imhd.sk/ba/vehicle-type-description/23/CKD-Tatra-T6); 45 kW at 3,910 min⁻¹ in Magdeburg's T6A2
+sheet `raw/reference/operators/mvb-typenblatt-t6a2.pdf` [S]. Gear ratio: the T6B5's 1:7.36 (UB26P p7); the T6A5's
+type table says 7.43 hypoid (tram-equipment.md § 8.2); the KT8D5's part 03 or the maintenance part 32 may give its own
+[?].
 
 ## 5. IGBT choppers: TV Progress (T3R.P, T3R.PV, T3R.PLF, KT8D5R.N2P)
 
@@ -525,7 +569,7 @@ one public request on both forums, with an offer to scan on site, may find more 
 | 3 | **T3M** (13) | the same body and motors; the rank-2 class without regeneration, 0 A coasting, roof resistors | the rides of 8088 are held; the cheapest second use of the class | a T3M parameter set |
 | 4 | **KT8D5** (original) and **T6A5** | a TV3 class: current steps per motor group, Gray-coded | up from rank 6: the maker's full manual is held, the only one besides the TR 37's; the T6A5's regulator is the same family and has its textbook; Košice still drives both | read parts 02, 10, 24-15, 24-23 and the switching programmes into a step table |
 | 5 | **KT8D5R.N2P** (60) | 4 × the rank-2 bogie class on the rank-4 body; a hand lever | in Prague today, but it needs both ranks before it | the lever's 7 + 7 steps on rank 2's set-points |
-| 6 | **K2** 7000 | the TR 37 logic, two parallel bogie branches | runs in Prague; ČKD's UA 12 manual is held (Russian, unread), so it may move up once read | read the manual into a step table; rides of 7000 |
+| 6 | **K2** 7000 | the TR 37 logic, two parallel bogie branches | runs in Prague; ČKD's UA 12 manual is read (§ 2, the step table from its curves), so it may move up | check the step table against rides of 7000 |
 | 7 | **15T, 14T, 52T** | the set-point idea only | controls documented, effort unknown | rides with an accelerometer |
 | 8 | **KT4** | the TR 37 structure; step 1 at 240 A | never in Prague service; steps 2–5 only in print | Köhler 2009 |
 | 9 | **Ponorka** 3062 | none: a direct-control class | the D 8 rules and the ratings held; resistances only in books | Linert 1996, Fojtík & Mara |
