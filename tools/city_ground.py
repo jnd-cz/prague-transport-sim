@@ -44,10 +44,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 from geo import tile_box, tile_name  # noqa: E402
 
-# (the trial of 2026-12-03, e-1487_n-2089 with one ring: 5.3 GB at the most; 1,136 s, 925 of them its 35 street
-# squares, about 160 the ground's steps and 50 before them)
+# (the trials of 2026-12-03 on e-1487_n-2089: 5.3 GB at the most, reached building its 35 street squares (2.0 GB
+# before them); the city's OSM layers read in 128 s; the builds of 700, 900 and 1,500 m boxes 87, 75 and 144 s, the
+# first with what a process reads once; a street square 26 s on a quiet machine, 54 s beside other jobs)
 CITY_GB = 5.5
-BEFORE_S, BUILD_S, SQUARE_S = 50.0, 160.0, 26.0  # s: before the build; the build of a ring's box; a street square
+BEFORE_S, BUILD_S, SQUARE_S = 140.0, (50.0, 95.0), 40.0  # s: before the builds; a build: (any box, more for a ring's); a street square
 NEAR_ROUTE = 60.0  # m from a line's route: its copy holds the tracks this near (its survey 80 m)
 JOBS = 8
 # (a line of ground_mesh.build's log that ends a step, by what it holds: the first that matches names it)
@@ -99,7 +100,7 @@ def expected(ring=1, margin=None, margins=(), streets=False):
     """A tile's expected seconds: before the build, each build by its box's area against a ring's, the street squares
     of the largest box where they are built here."""
     side = 500.0 * (2 * ring + 1) if margin is None else 500.0 + 2 * margin
-    s = BEFORE_S + sum(BUILD_S * ((500.0 + 2 * m) / 1500.0) ** 2 for m in margins) + BUILD_S * (side / 1500.0) ** 2
+    s = BEFORE_S + sum(BUILD_S[0] + BUILD_S[1] * (b / 1500.0) ** 2 for b in [500.0 + 2 * m for m in margins] + [side])
     return s + (SQUARE_S * (side / 300.0 + 1) ** 2 if streets else 0.0)
 
 

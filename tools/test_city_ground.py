@@ -84,7 +84,7 @@ class TheBox(unittest.TestCase):
     def test_a_smaller_box_is_expected_sooner(self):
         ring, m100 = cg.expected(), cg.expected(margin=100.0)
         self.assertLess(m100, ring)
-        self.assertAlmostEqual(ring, cg.BEFORE_S + cg.BUILD_S)
+        self.assertAlmostEqual(ring, cg.BEFORE_S + sum(cg.BUILD_S))
         self.assertGreater(cg.expected(margins=(100.0, 200.0)), ring)
         self.assertGreater(cg.expected(streets=True), ring + 30 * cg.SQUARE_S)
 
