@@ -57,6 +57,8 @@ const A_LAT = 0.8;
 // m a curve's limit starts before the radius asks for it: the 16 m estimate reads a curve's start late (its full radius
 // about 12 m in, where the transition is short), and the limit is for the front going in
 const CURVE_AHEAD = 5;
+// (distance's own nearest point, read and let go)
+const NEAR = { d: 0, s: 0 };
 
 export class Route {
   // `ext` = {before, after}: the track past the ends (the line data's `pathExt`), at negative s / past length
@@ -139,14 +141,15 @@ export class Route {
 
   // Nearest distance from (x, y) to the route (only accurate below ~40 m).
   distance(x, y) {
-    const n = this.nearest(x, y);
+    const n = this.nearest(x, y, NEAR);
     return n ? n.d : Infinity;
   }
 
   // Nearest point of the route to (x, y) within ~40 m: { d, s } or null. The nearest 4 m sample,
   // refined onto the chords to its neighbours (the sample alone was up to 2 m off: two tracks 0.4 m
-  // apart read 0.4-1.9 m, and the Letenská interlaced track fell apart into 3 m pieces).
-  nearest(x, y) {
+  // apart read 0.4-1.9 m, and the Letenská interlaced track fell apart into 3 m pieces). Into `out` when given (distance:
+  // the walkers ask it twice a step each, #723), else a new object.
+  nearest(x, y, out = null) {
     const cx = Math.floor(x / this.cell), cy = Math.floor(y / this.cell);
     let best = null, bd = Infinity;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
@@ -158,16 +161,18 @@ export class Route {
       }
     }
     if (!best) return null;
-    let out = { d: Math.sqrt(bd), s: best[2] };
-    for (const o of [-1, 1]) {
+    let od = Math.sqrt(bd), os = best[2];
+    for (let o = -1; o <= 1; o += 2) {
       const r = this.samples[best[3] + o];
       if (!r) continue;
       const ex = r[0] - best[0], ey = r[1] - best[1], l2 = ex * ex + ey * ey;
       if (l2 < 1e-9) continue;
       const t = Math.max(0, Math.min(1, ((x - best[0]) * ex + (y - best[1]) * ey) / l2));
       const d = Math.hypot(best[0] + ex * t - x, best[1] + ey * t - y);
-      if (d < out.d) out = { d, s: best[2] + (r[2] - best[2]) * t };
+      if (d < od) { od = d; os = best[2] + (r[2] - best[2]) * t; }
     }
+    if (!out) return { d: od, s: os };
+    out.d = od; out.s = os;
     return out;
   }
 
