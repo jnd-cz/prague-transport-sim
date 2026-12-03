@@ -283,11 +283,11 @@ def osm_in(city, box):
     return out
 
 
-def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin=None):
+def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin=None, box=None):
     """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}, and with
     `osm` the city's OSM layers in the box (OSM: roads, buildings, green). The box: the tile and `ring` tiles round it,
-    or `margin` metres round it (box_of)."""
-    box = box_of(e, n, ring, margin)
+    or `margin` metres round it (box_of), or `box` as given (several tiles': tools/city_ground.py's blocks)."""
+    box = box or box_of(e, n, ring, margin)
     return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],

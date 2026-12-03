@@ -157,6 +157,15 @@ class TheSummary(unittest.TestCase):
         self.assertFalse(cg.fits(None, {"ring": 1, "margin": None, "margins": []}))
         self.assertFalse(cg.fits({"tile": "old"}, {"ring": 1, "margin": None, "margins": []}))
 
+    def test_a_blocks_line_names_the_tiles_that_differ(self):
+        rep = {"tile": "a", "run": {"block": 2, "margin": 100.0},
+               "block": {"seconds": 120.0, "the tiles alone, seconds": 260.0, "tiles the same": 3, "tiles": 4},
+               "tiles": {"a": loc(), "b": loc(tri=(2, 3), ver=(1, 1), points=5, cm=4.0), "c": {"empty": True}, "d": loc()}}
+        text = cg.block_line(rep)
+        self.assertIn("block 2 x 2, 100 m: 120 s as one box, 260 s the tiles alone; 3 of 4 tiles the same", text)
+        self.assertIn("; b: 2 / 3 triangles and 1 / 1 vertices in one only, 5 points at another height (max 4.0 cm)", text)
+        self.assertNotIn("; a:", text)
+
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
         self.assertEqual((s["tiles"], s["seconds"], s["lines"]), (0, {"n": 0}, {}))

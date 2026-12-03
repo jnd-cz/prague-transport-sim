@@ -7,6 +7,8 @@
     python -P -E tools/city_ground.py e-1487_n-2089 --margin 100    # with 100 m round it only (its own time and memory)
     python -P -E tools/city_ground.py --lines [--every 8] [--jobs 8] [--resume]   # every tile the lines' files list
     python -P -E tools/city_ground.py --lines --summary             # the reports there are, counted
+    python -P -E tools/city_ground.py e-1487_n-2089 --block 2 --margin 100   # the 2 x 2 tiles from this one north and
+                                                                    # east built as one box, against each built alone
 
 A tile's slice of the city in a line's shape (tools/city_tile.py, its OSM layers too) is held as the city's line
 (tools/place_files.py HELD) and built by tools/ground_mesh.py `build(within=box)`, the box the tile with `ring` tiles
@@ -23,6 +25,11 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
 - **margins** (--margins): the tile built from M metres round it against the same tile built from the ring, the
   slice the same: what a rule reads farther than M m off shows as a vertex or a triangle in one build only. The
   builds run from the smallest box up, so each one's peak memory is its own.
+
+- **block** (--block N, with --margin): the N x N tiles from the named one built as one box, the margin round the
+  block, and each of them built alone from its own margin, the slice the same: each tile of the block's build against
+  its own (the same wherever the rules read no farther than the margin), and the block's seconds against the sum of
+  the tiles' alone. Into reports/places/city-TILE-bN-mM/.
 
 Many tiles take one shared turn of the heavy jobs and build --jobs at once, each in a process of its own (its peak
 memory is the tile's; nothing is carried from one tile to the next), every 8th tile first so that a run cut short is
@@ -180,6 +187,85 @@ def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=Fa
         json.dump(rep, f, indent=1, ensure_ascii=False)
     log(line_of(rep))
     return rep
+
+
+def block_run(tile, block, margin, mesh=None, threads=4, out=None, log=print, streets=False):
+    """The block x block tiles from `tile` north and east built as one box with `margin` metres round it, and each
+    built alone (the module's text): its report, also written to reports/places/city-TILE-bN-mM/place.json."""
+    import city_tile
+    import ground_mesh as gm
+    import ground_place as gpl
+    import place_files
+    CITY = place_files.CITY
+    e, n = city_tile.cell(tile)
+    tiles = [(e + i, n + j) for i in range(block) for j in range(block)]
+    a, b = city_tile.box_of(e, n, margin=margin), city_tile.box_of(e + block - 1, n + block - 1, margin=margin)
+    within = (a[0], a[1], b[2], b[3])
+    city = city_tile.City(ROOT)
+    steps = Steps()
+    city_tile.osm_layers(city)
+    steps.done("the city's OSM layers read")
+    sl = city_tile.slice_of(city, e, n, surface=city_tile.terrain(), osm=True, box=within)
+    steps.done("the slice cut")
+    place_files.HELD[CITY] = (city_tile.as_line(sl), {"areas": [q for _, q in sl["areas"]]})
+    builds, alone = {}, {}
+
+    def build(label, box):
+        st = Steps()
+
+        def note(msg):
+            log(msg)
+            k = build_step(msg)
+            if k:
+                st.done(k)
+        built = gm.build(CITY, mesh, threads, log=note, within=box)
+        st.done("the build's end")
+        builds[label] = {"box m": [round(box[2] - box[0]), round(box[3] - box[1])], "seconds": st.seconds(),
+                         "peak GB": st.rows[-1]["peak GB"], "steps": st.rows}
+        steps.done(f"the build, {label}")
+        return built
+    try:
+        if streets or not has_streets():
+            import street_profile
+            gm.STREETS[CITY] = street_profile.rebuilt(CITY, within)
+            steps.done(f"{len(gm.STREETS[CITY])} street squares built")
+        for t in tiles:   # (the tiles alone first, the smaller boxes: the block's peak memory after them is its own)
+            built = build(tile_name(*t), city_tile.box_of(*t, margin=margin))
+            alone[t] = (gpl.middle(built, [t]), built.get("corners"))
+            del built
+        whole = build("block", within)
+    finally:
+        place_files.HELD.pop(CITY, None)
+        gm.STREETS.pop(CITY, None)
+    rep = {"tile": tile, "run": {"block": block, "margin": margin}, "tiles": {},
+           "slice": {k: len(sl.get(k) or []) for k in ("tracks", "areas", "platforms", *city_tile.OSM)}, "builds": builds}
+    for t in tiles:
+        mine, corners = alone[t]
+        rep["tiles"][tile_name(*t)] = gpl.locality(gpl.middle(whole, [t]), mine, whole.get("corners")) if len(mine[1]) else {"empty": True}
+    steps.done("the block's tiles against their own builds")
+    single = sum(v["seconds"] for k, v in builds.items() if k != "block")
+    rep["block"] = {"seconds": builds["block"]["seconds"], "the tiles alone, seconds": round(single, 1),
+                    "tiles the same": sum(1 for v in rep["tiles"].values() if v.get("empty") or same(v)), "tiles": len(tiles)}
+    rep["steps"], rep["seconds"], rep["peak GB"] = steps.rows, steps.seconds(), steps.rows[-1]["peak GB"]
+    out = out or os.path.join(ROOT, "reports", "places", f"city-{tile}-b{block}-m{margin:g}")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(rep, f, indent=1, ensure_ascii=False)
+    log(block_line(rep))
+    return rep
+
+
+def block_line(rep):
+    b = rep["block"]
+    s = (f"city {rep['tile']} block {rep['run']['block']} x {rep['run']['block']}, {rep['run']['margin']:g} m: {b['seconds']:.0f} s "
+         f"as one box, {b['the tiles alone, seconds']:.0f} s the tiles alone; {b['tiles the same']} of {b['tiles']} tiles the same")
+    for k, loc in rep["tiles"].items():
+        if not loc.get("empty") and not same(loc):
+            p = loc["points at another height"]
+            s += (f"; {k}: {loc['triangles']['only built']} / {loc['triangles']['only written']} triangles and "
+                  f"{loc['vertices']['only built']} / {loc['vertices']['only written']} vertices in one only, {p['points']} points at "
+                  f"another height (max {p['max cm']} cm)")
+    return s
 
 
 def same(loc):
@@ -388,6 +474,8 @@ def main(argv=None):
     ap.add_argument("--every", type=int, default=1, help="--lines: every N-th of them")
     ap.add_argument("--ring", type=int, default=1)
     ap.add_argument("--margin", type=float, help="the box M metres round the tile in place of the ring")
+    ap.add_argument("--block", type=int, help="one tile, with --margin: the N x N tiles from it built as one box, against "
+                    "each built alone")
     ap.add_argument("--margins", default="", help="also built with these metres round the tile, each against the ring's (100,200)")
     ap.add_argument("--streets", action="store_true", help="the street surface's squares over the box built here, "
                     "whether the city's file is there or not")
@@ -407,6 +495,17 @@ def main(argv=None):
     if not a.summary:
         import snapshot
         snapshot.require_current_data(ROOT)
+        if a.block:
+            if len(tiles) != 1 or a.margin is None:
+                ap.error("--block takes one tile and --margin")
+            from baseline_store import HeavyJob
+            n2 = a.block * a.block
+            side = 500.0 * a.block + 2 * a.margin
+            est = BEFORE_S + n2 * expected(margin=a.margin) + BUILD_S[0] + BUILD_S[1] * (side / 1500.0) ** 2
+            est += SQUARE_S * (side / 300.0 + 1) ** 2 if a.streets or not has_streets() else 0.0
+            with HeavyJob("city tile", share={"gb": CITY_GB, "cores": 1}, expect=est):
+                block_run(tiles[0], a.block, a.margin, a.mesh, a.threads, streets=a.streets)
+            return 0
         if len(tiles) == 1:
             from baseline_store import HeavyJob
             with HeavyJob("city tile", share={"gb": CITY_GB, "cores": 1},
