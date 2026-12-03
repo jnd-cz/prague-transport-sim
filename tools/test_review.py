@@ -341,7 +341,7 @@ def main():
             many["between"] = page.evaluate("() => ({ placing: !!window.review.placing, button: window.review.placing?.b.textContent || '', "
                                             "marks: window.review.hl.children.length })")
             page.click("#rvCard button[data-v='0']")
-            page.wait_for_function("window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             got = json.load(open(saved, encoding="utf-8"))
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
             many.update(v=rec.get("v"), pts=rec.get("pts"), px=rec.get("px"), placing=page.evaluate("!!window.review.placing"),
