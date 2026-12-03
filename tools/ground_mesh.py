@@ -2400,10 +2400,10 @@ class Streets:
     the place of the file's."""
     NEAR = 2
 
-    def __init__(self, ln):
+    def __init__(self, ln, within=None):
         import street_profile
         try:
-            self.sq, self.meta = street_profile.read_streets(ln, ROOT)
+            self.sq, self.meta = street_profile.read_streets(ln, ROOT, within)
         except OSError:
             self.sq, self.meta = {}, None
         if STREETS.get(str(ln)):
@@ -2828,7 +2828,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     ti, tj = tile_index(tb[:, [0, 2]], tb[:, [1, 3]])
     whole = (ti[:, 0] == ti[:, 1]) & (tj[:, 0] == tj[:, 1])  # (inside one square: no square's border crosses it)
     lines, owners = [], []  # (owners: what the face inside a line's polygon is: (class, id))
-    streets = Streets(ln)
+    streets = Streets(ln, within)
     under_at = city_sampler(G)
     n_bent = 0
     # (the walls the survey has as lines, where the ground steps across them: their lines among the faces' lines, so

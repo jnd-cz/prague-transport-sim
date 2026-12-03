@@ -2643,15 +2643,21 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     return meta
 
 
-def read_streets(ln, root=ROOT):
+def read_streets(ln, root=ROOT, box=None):
     """data/lineN.streets.*: {(i, j): (x0, y1, road heights, sidewalk heights)} as side x side arrays (NaN off the class)
-    over the square from its north-west corner (x0, y1), and the .json."""
+    over the square from its north-west corner (x0, y1), and the .json. box (x0, y0, x1, y1): only the squares that
+    reach it or lie next to one that does (a square is 5.8 MB read: the city's 1,012 are 5.8 GB, a tile's box needs
+    a few dozen)."""
     import place_files
     meta = json.load(open(place_files.data(root, ln, "streets.json"), encoding="utf-8"))
     import zlib
     buf = open(place_files.data(root, ln, "streets.bin"), "rb").read()
     n, nb, out = meta["side"], (meta["side"] ** 2 + 7) // 8, {}
+    c = meta["cell"]
     for sq in meta["squares"]:
+        if box is not None and not (box[0] - c < (sq["i"] + 1) * c and sq["i"] * c < box[2] + c
+                                    and box[1] - c < (sq["j"] + 1) * c and sq["j"] * c < box[3] + c):
+            continue
         b = zlib.decompress(buf[sq["offset"]:sq["offset"] + sq["bytes"]])
         mr = np.unpackbits(np.frombuffer(b, np.uint8, nb, 0))[:n * n].astype(bool)
         mw = np.unpackbits(np.frombuffer(b, np.uint8, nb, nb))[:n * n].astype(bool)

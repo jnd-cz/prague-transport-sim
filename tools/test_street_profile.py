@@ -564,7 +564,12 @@ class Build(unittest.TestCase):
             finally:
                 sp.build_square, sp._wide_init = keep
             got, _ = sp.read_streets(99, root=root)
+            near, _ = sp.read_streets(99, root=root, box=(10.0, 610.0, 20.0, 620.0))
+            far, _ = sp.read_streets(99, root=root, box=(2000.0, 610.0, 2010.0, 620.0))
         self.assertEqual(sorted(got), [(0, 2), (1, 2), (2, 2)])
+        # (a box's squares: the one it lies in and the ones next to it)
+        self.assertEqual((sorted(near), sorted(far)), ([(0, 2), (1, 2)], []))
+        self.assertTrue(np.array_equal(near[(1, 2)][2], got[(1, 2)][2], equal_nan=True))
         self.assertEqual([q["road"] for q in meta["squares"]], [1700] * 3)
         x0, y1, r, w = got[(1, 2)]
         self.assertEqual((x0, y1), (300.0, 900.0))

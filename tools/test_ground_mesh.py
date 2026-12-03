@@ -981,7 +981,7 @@ class StreetsBuiltHere(unittest.TestCase):
         zw = np.full((n, n), np.nan)
         zw[0:10, 0:10] = 200.0   # (rows from the square's north-west corner)
 
-        def none(ln, root=None):
+        def none(ln, root=None, box=None):
             raise OSError("no file")
         keep = sp.read_streets
         sp.read_streets = none
