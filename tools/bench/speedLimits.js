@@ -34,7 +34,7 @@ function causes(game) {
     curve[i] = Math.min(curve[i], route.curveSpeed(m));
   }
   const switches = new Float32Array(n).fill(99);
-  for (const e of trackworkStretches(game.switches, game.data.trackwork, game.opts.speedFacts)) {
+  for (const e of trackworkStretches(game.switches, game.track.trackwork, game.opts.speedFacts)) {
     for (let m = Math.floor(e.from); m <= e.to; m++) {
       const i = Math.floor(m / STEP);
       if (i >= 0 && i < n) switches[i] = Math.min(switches[i], e.v);

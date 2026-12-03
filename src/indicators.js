@@ -9,7 +9,7 @@ const STOP_LEAD = 60;              // a stop's indicators: braking within this f
 
 // The turns at junctions along a route: each switch after which the route turns more than 30 deg within 40 m
 // (a crossover's S-bend comes back and does not count), to the turn's side, from LEAD m before the switch until
-// the heading has turned 80 % of the way (`switches`: the line's, src/game.js data.switches, { s })
+// the heading has turned 80 % of the way (`switches`: the route's facing ones, src/game.js game.switches, { s })
 export function junctionTurns(route, switches) {
   const out = [];
   for (const sw of switches || []) {

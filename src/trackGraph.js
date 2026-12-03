@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The city's track graph on the page (#32; docs/decisions/2026-11-29-city-data-model.md §2): data/city.graph.json as
+// tools/track_graph.py writes it, its switches as entities a route request sets, and the routes over it
+// (src/graphRoute.js) that the trams' places (src/trackPlace.js) run on.
+//
+// The file is column-wise: nodes `xy` (flat, mm of the city frame) and `kind`; edges `a`, `b` (node numbers), `length`
+// (mm) and `xy` (flat, mm, each point after the first the difference from the one before); `passes` [edge, end, edge,
+// end, ...]: a tram arriving by the first edge's end (0: its a, 1: its b) may leave the node by the second's, and back.
+//
+// A switch is keyed by its trunk: an edge's end with two or more passes. A tram leaving by the trunk end faces it and
+// takes the leg it is set to; one arriving by a leg trails through it and pushes it over to that leg (a trailable
+// switch, as the network's are). A request sets it unless a tram stands over it.
+
+const MM = 1000;
+
+// an edge's end as one number: edge * 2 + end (0: its a, 1: its b)
+export const endKey = (edge, end) => edge * 2 + end;
+
+export class Switch {
+  constructor(graph, trunk, legs) {
+    this.graph = graph;
+    this.trunk = trunk;          // endKey of the edge end it is faced from
+    this.legs = legs;            // endKeys of the edges' ends it leads into
+    this.node = graph.nodeAt(trunk);
+    this.set = legs[0];          // the leg it lies in
+    this.over = 0;               // trams over its blades (a request waits until none is)
+    this.requests = 0;           // requests that moved it
+  }
+
+  // set the switch to `leg` (an endKey of one of its legs) for a route: refused while a tram stands over it
+  request(leg) {
+    if (!this.legs.includes(leg)) throw new Error(`switch at node ${this.node}: ${leg} is not one of its legs`);
+    if (leg === this.set) return true;
+    if (this.over > 0) return false;
+    this.set = leg;
+    this.requests++;
+    return true;
+  }
+}
+
+export class TrackGraph {
+  // `g`: data/city.graph.json as read
+  constructor(g) {
+    if (g.format !== 1) throw new Error(`data/city.graph.json is of format ${g.format}, the page reads 1`);
+    this.build = g.build;
+    const xy = g.nodes.xy;
+    this.nodeX = new Float64Array(xy.length / 2);
+    this.nodeY = new Float64Array(xy.length / 2);
+    for (let i = 0; i < this.nodeX.length; i++) { this.nodeX[i] = xy[2 * i] / MM; this.nodeY[i] = xy[2 * i + 1] / MM; }
+    this.nodeKind = g.nodes.kind;
+    const E = g.edges;
+    this.a = E.a;
+    this.b = E.b;
+    this.length = Float64Array.from(E.length, (v) => v / MM);
+    this._xy = E.xy;
+    this._pts = new Array(E.a.length);
+    // the passes: from an edge's end, the ends a tram may go on by
+    this.passes = new Map();
+    const P = g.passes, add = (x, y) => { const l = this.passes.get(x); if (l) l.push(y); else this.passes.set(x, [y]); };
+    for (let i = 0; i < P.length; i += 4) {
+      const x = endKey(P[i], P[i + 1]), y = endKey(P[i + 2], P[i + 3]);
+      add(x, y);
+      if (y !== x) add(y, x);
+    }
+    this.switches = new Map(); // trunk endKey -> Switch
+    for (const [x, ys] of this.passes) if (ys.length > 1) this.switches.set(x, new Switch(this, x, ys));
+  }
+
+  get edgeCount() { return this.a.length; }
+
+  // every switch back in its first leg with nobody over it: a run starts on a graph of its own (the page keeps one
+  // graph for its runs, and a seeded run must not find the last one's switches)
+  reset() { for (const sw of this.switches.values()) { sw.set = sw.legs[0]; sw.over = 0; sw.requests = 0; } }
+
+  // the node at an edge's end (an endKey)
+  nodeAt(k) { return (k & 1) ? this.b[k >> 1] : this.a[k >> 1]; }
+
+  // the ends a tram leaving by edge end `k` may enter by
+  next(k) { return this.passes.get(k) || []; }
+
+  // the switch faced from edge end `k` (its trunk), or null
+  switchAt(k) { return this.switches.get(k) || null; }
+
+  // edge i's points in metres of the city frame, from its a to its b
+  points(i) {
+    let p = this._pts[i];
+    if (p) return p;
+    const f = this._xy[i];
+    let x = f[0], y = f[1];
+    p = [[x / MM, y / MM]];
+    for (let k = 2; k < f.length; k += 2) { x += f[k]; y += f[k + 1]; p.push([x / MM, y / MM]); }
+    return (this._pts[i] = p);
+  }
+
+  // the point `d` m along edge i from its end `end` (0: from a, 1: from b), clamped to the edge
+  pointAlong(i, end, d) {
+    const p = this.points(i), n = p.length;
+    let left = Math.max(0, d);
+    for (let k = 0; k < n - 1; k++) {
+      const a = end ? p[n - 1 - k] : p[k], b = end ? p[n - 2 - k] : p[k + 1];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (left <= l || k === n - 2) {
+        const t = l > 0 ? Math.min(1, left / l) : 0;
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      }
+      left -= l;
+    }
+    return end ? p[0] : p[n - 1];
+  }
+
+  // distance from (x, y) to edge i's line
+  distanceTo(i, x, y) {
+    const p = this.points(i);
+    let best = Infinity;
+    for (let k = 0; k < p.length - 1; k++) {
+      const a = p[k], b = p[k + 1], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)) : 0;
+      best = Math.min(best, Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y));
+    }
+    return best;
+  }
+}
+
+// The line's route was made against the graph build it names (data/lineN.json `route.graph`): a graph of another build
+// numbers its edges otherwise (the record §1, §6)
+export function checkGraph(data, graph) {
+  const want = data.route?.graph;
+  if (want && want !== graph.build) {
+    throw new Error(`line ${data.line}: its route is over graph build ${want}, data/city.graph.json is ${graph.build}: python -P -E tools/rebuild.py ${data.line}`);
+  }
+}

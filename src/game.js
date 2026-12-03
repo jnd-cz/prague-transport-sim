@@ -6,6 +6,8 @@
 // streets' cars, the driver with the switch iron and the leaf mash (leafSmears). Every rand() draw stays here.
 import { ADHESION, CAR_PITCH, PANTO_FROM_FRONT, T3 } from './tram.js';
 import { Route } from './route.js';
+import { GraphRoute } from './graphRoute.js';
+import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, placeStretches, stopPassPoints, trackworkStretches, withoutOwnPieces } from './speedRules.js';
 import { locateGradients, planSigns, smallRadiusCurves, withArrows } from './speedSigns.js';
 import { toLatLon } from './geo.js';
@@ -125,6 +127,19 @@ export class Game {
     this.backRoute?.useBuilt(data.curvature.pathBack, data.curvature.unit, null, // (its radius from the build; it has no cant)
       data.crossLevel?.pathBack && { ...data.crossLevel, c: data.crossLevel.pathBack });
     this.backRoute && (this.backRoute.ground = route.ground);
+    // the routes over the city's track graph (#32): our tram's place is on it, and what the graph holds along the route
+    // (its facing and trailing switches, the crossings) is read from it; its switches start in their first legs, as
+    // every run's (the page keeps the graph). Line data without a route over it has the build's lists at s.
+    const graph = data.trackGraph, gr = route.graphRoute;
+    this.aiSwitchLog = { passed: 0, onRoute: 0, wrong: 0, waits: 0 }; // (the AI trams' facing switches, src/trackPlace.js log;
+    // waits: a switch held against an AI tram within its request's reach, once per tram and switch)
+    if (graph && gr) {
+      graph.reset();
+      const at = (s) => route.at(s);
+      this.track = { switches: gr.facing(at), trackwork: { ...gr.trackwork(at), loops: data.trackwork?.loops || [] } };
+      tram.place = new TrackPlace(gr, 0, tram.length);
+      if (this.backRoute && data.route.pathBack?.length) this.backRoute.graphRoute = new GraphRoute(graph, data.route.pathBack);
+    } else this.track = { switches: data.switches, trackwork: data.trackwork || null };
     this._initStops();
     this._initSignals();
     this._initSwitches();
@@ -132,7 +147,7 @@ export class Game {
     this._initAdhesion();
     // restrictions: switches and crossings (D 1/2 § 25.4-5), and a local rule where OSM tags no speed. A slope itself sets
     // none (`gradient-no-speed`; maintainer, 2026-11-07: the steep descents are tagged in OSM)
-    const facts = opts.speedFacts, trackwork = data.trackwork || null;
+    const facts = opts.speedFacts, trackwork = this.track.trackwork;
     // (the opposite track's too: the oncoming trams take its curves by the same rule, #451)
     for (const r of [route, this.backRoute]) if (r) Object.assign(r, { speedTop: T3.vMax * 3.6, curveFloor: facts.smallRadius, curveAccel: facts.curveAccel });
     if (data.speed) route.speedInfo = { ...data.speed, osm: withoutOwnPieces(data.speed.osm, data.speed.step, this.switches, trackwork, facts) };
@@ -638,21 +653,40 @@ export class Game {
   _initSwitches() {
     // contacts of closely following switches keep their order and at least 4 m between them
     const contacts = [];
-    this.data.switches.forEach((d, k) => {
+    const list = this.track.switches;
+    list.forEach((d, k) => {
       let c = this._contactPos(d.s);
       const prev = contacts[k - 1];
-      if (k > 0 && c < prev + 4 && d.s - this.data.switches[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
+      if (k > 0 && c < prev + 4 && d.s - list[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
       contacts.push(c);
     });
-    this.switches = this.data.switches.map((d, k) => {
+    const gr = this.route.graphRoute;
+    this.switches = list.map((d, k) => {
       const required = d.routeDiverging ? 'diverging' : 'straight';
       const divSide = d.routeDiverging ? d.routeSide : (d.routeSide === 'left' ? 'right' : 'left');
       const speedSwitch = this._speedSwitchAt(d.s);
+      const pos = this.rand() < 0.5 ? 'straight' : 'diverging';
       const sw = {
-        ...d, required, divSide, speedSwitch,
-        pos: this.rand() < 0.5 ? 'straight' : 'diverging',
+        ...d, required, divSide, speedSwitch, pos,
         contact: contacts[k], passedContact: false, passed: false,
       };
+      // on the graph (#32): its position is the graph's switch's, which a route request sets (`pos` = asks for that
+      // leg: refused while a tram stands over it). The pieces after the first are the other forks of one crossover
+      // (within 3 m): the route's legs asked of them with it.
+      if (gr && d.pieces) {
+        const first = gr.pieces[d.pieces[0]], gsw = first.facing, alt = gsw.legs.find((z) => z !== first.leg);
+        const other = required === 'straight' ? 'diverging' : 'straight';
+        Object.defineProperty(sw, 'pos', {
+          enumerable: true,
+          get: () => (gsw.set === first.leg ? required : other),
+          set: (v) => {
+            gsw.request(v === required ? first.leg : alt);
+            for (const i of d.pieces.slice(1)) gr.pieces[i].facing.request(gr.pieces[i].leg);
+          },
+        });
+        Object.defineProperty(sw, 'graph', { value: gsw }); // (the graph's switch; not enumerable: the switches are logged)
+        sw.pos = pos;
+      }
       // Every facing switch is worked by an overhead contact: the driver passes under it with
       // current (turn) or coasting (straight), also right after a stop, at a signal or on a
       // gradient. Radio (IRC) control is only used where the data marks a switch as such.
@@ -711,7 +745,7 @@ export class Game {
   _initSigns() {
     const route = this.route, sp = route.speedInfo, top = Math.round(T3.vMax * 3.6);
     const posted = sp?.osm || [], pstep = sp?.step ?? 5;
-    const tw = this.data.trackwork || {};
+    const tw = this.track.trackwork || {};
     const trackwork = [...this.switches.map((w) => w.s), ...(tw.trailing || []).map((w) => w.s), ...(tw.crossings || [])];
     const turnAt = (s) => { const a = route.heading(s - 1, 1), b = route.heading(s + 1, 1); return a.hx * b.hy - a.hy * b.hx; };
     const smallRadius = smallRadiusCurves(route.length, (s) => route._radius(s), turnAt);
@@ -1418,9 +1452,11 @@ export class Game {
           this.audio.emit('switch.contact');
         }
       }
-      if (prevS < sw.s && tram.s >= sw.s) {
+      // (on the graph the tram took the leg the switch lies in, or stood at its tip where that is not the route's: #32)
+      const blocked = tram.place && tram.place.blocked !== null && sw.pieces?.includes(tram.place.blocked);
+      if ((prevS < sw.s && tram.s >= sw.s) || blocked) {
         sw.passed = true;
-        if (sw.pos !== sw.required) {
+        if (tram.place && sw.pieces ? blocked : sw.pos !== sw.required) {
           tram.s = sw.s - 0.3;
           tram.v = 0;
           tram.force = 0;

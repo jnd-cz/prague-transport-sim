@@ -7,6 +7,7 @@ import { widenTramStreets } from './streets.js';
 import { readFeatures } from './features.js';
 import { setLine } from './i18n.js';
 import { crc32 } from './buildId.js';
+import { TrackGraph, checkGraph } from './trackGraph.js';
 
 // load: the page's Loader (src/loading.js), its files asked for already; params: the page's address's
 export async function loadLine(load, lineId, params) {
@@ -29,6 +30,14 @@ export async function loadLine(load, lineId, params) {
       tag.style.cssText = 'position:fixed;left:50%;top:2px;transform:translateX(-50%);z-index:50;padding:1px 8px;font:12px monospace;color:#fff;background:#0009;pointer-events:none';
       document.body.appendChild(tag);
     } else console.warn(`no height profile ${name} for line ${lineId}: ${res.status}`);
+  }
+  // the city's track graph (data/city.graph.json, tools/track_graph.py), which the line's route (`route`) runs over and
+  // the trams' places are on (#32); line data built before the city's routes (#715 step 2) has no route over it
+  if (data.route) {
+    const g = await load.get('data/city.graph.json');
+    if (!g.ok) throw new Error(`line ${lineId}: no data/city.graph.json (tools/track_graph.py), which its route runs over`);
+    data.trackGraph = new TrackGraph(await g.json());
+    checkGraph(data, data.trackGraph);
   }
   setLine(data.line);
   // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees

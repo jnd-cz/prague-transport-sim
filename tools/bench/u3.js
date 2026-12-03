@@ -234,5 +234,8 @@ export async function run(seed = 1, opts = {}) {
     inPathAt: [...(R.inPath || new Map()).values()].slice(0, 30),
     yielded: yielded.size, crossedAhead: crossed.size, closeCuts: R.cuts.length, closeCutsBold: R.cuts.filter((c) => c.bold).length,
     bells: R.bells, hits: R.hits.length, collisions: R.hits, cuts: R.cuts, signalPenalty: game.penalties.signal || 0, signalEvents: R.sig || [], collisionPenalty: Math.round(game.penalties.collision || 0),
+    // #32: the facing switches driven over on the graph, ours and the AI trams': each in the leg its route request asked
+    // for (onRoute), or against it (wrong: the tram stood at its tip); null on a line without a route over the graph
+    switches: game.tram.place ? { ours: { ...game.tram.place.log }, theirs: { ...game.aiSwitchLog } } : null,
     also: also.map((w) => w.result(seed, R.stuck ?? null, R.stuckScene || null)) };
 }
