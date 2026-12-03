@@ -44,11 +44,11 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{srv.server_port}/?line={a.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.click("#btnStart", no_wait_after=True)
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=120000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=120000)
             page.keyboard.press("p")
-            page.wait_for_function("game.paused")
+            page.wait_for_function("() => game.paused")
             # (a point where it is the next limit the game names: lower than the limit before it, nothing nearer)
             nl = page.evaluate(f"""() => {{
               const g = game; g.opts.assist = true;
@@ -63,7 +63,7 @@ def main():
                 fails.append(f"line {a.line}: no stop's point limit ahead of any position tried")
             else:
                 page.keyboard.press("i")  # (the info screen)
-                page.wait_for_function("document.getElementById('assist').textContent.length > 0")
+                page.wait_for_function("() => document.getElementById('assist').textContent.length > 0")
                 page.wait_for_timeout(200)  # (the HUD redraws 30 times a second)
                 chip = [c for c in page.eval_on_selector_all("#assist .chip", "cs => cs.map(c => c.textContent)")
                         if f"{nl['v']} km/h" in c]

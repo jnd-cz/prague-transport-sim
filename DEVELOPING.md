@@ -241,6 +241,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
 | `graph_routes` (once) | `city.routes.json` | every shape the pinned timetable's tram trips run on, matched over the track graph's edges (never against the way trams run), its stops along it, and why a route is not drivable where it is not: no track, no connection (#715) |
+| `geoportal --city` (once) | `city.geo.json`, `city.bld.bin` | Geoportál's LOD2 buildings and Mosty 3D bridges, retaining walls and trees 220 m round every track of the graph, as a line's `geoportal` has them round its route (#715 step 4, stage C): 41,925 buildings and 181 bridges, 42 walls, 79,250 trees on graph 0ffcad51, from `raw/geoportal/city/` and the shared `raw/geoportal/cells/` |
 | `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
 | `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |
 | `zps_source --city` (once) | `city.zps.json` | the survey's lines round every track of the graph as a line's `zps.json` has them (walls, the stairs' outlines and step edges, boundaries, terrain edges): 619,300 lines of 15 kinds from the 17 districts held, 50.5 MB, 3 min. Every source line of the five lines is in it but 11 boundary lines of line 17's; all 6,262 of their wall lines (#715 step 4, stage C) |
@@ -263,6 +264,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
 | `edge_structures` (once, after the heights) | `city.decks.json` | every edge's spans, decks, walled ramps and the roads under it, from the built top of rail (`city.heights.json`, which `line_heights` writes with the lines') |
 | `edge_cross_level` (once, after the heights) | `city.crosslevel.json` | every edge's cross level, one value where edges meet (17 min) |
+| `street_profile --city` (once, after the cross level) | `city.streets.bin`, `.json` | the city's street surface, 2,580 squares of 300 m in a pool of 12 (about 1.5 h, estimated from 26 s a square): what a tile's ground reads (`ground_place.py --city`) |
 | `ground_mesh` (`--no-network`) | `lineN.ground.*` | after `street_profile`: the ground welded into one mesh (below, **Ground**); written only when the file decodes to the mesh built, its vertices and each class's triangles with their names, else the build fails (#702) |
 | `network` | `lineN.network.json` | on the ground file: the traffic's roads, lanes, walks, doors, the signals bound to the lanes (below, **The network**) |
 | `build_id` | the line's other files | the line's build ID, `data/lineN.json`'s CRC-32, into the provenance (`build`) of the files the page loads with it (`FILES`); the page computes the line file's and refuses a set of another build, or with a file that carries none, naming `rebuild.py N` (`src/buildId.js`, #702). A tool that writes one of those files stamps its provenance afresh, so a file built by hand after a rebuild carries none; a set where no file carries one (built before #702) is refused too (#829). `python -I tools/build_id.py --check N` lists them |
@@ -660,6 +662,11 @@ once a second in software as before; `--gpu` puts the pages' WebGL on the machin
 pictures (`tools/shot.py`, the mirror's screenshots, `tools/frametime.py --headless`) and every page test
 (`tools/test_*.py`, `browser = gpu.launch(p)[0]`, #463) draw on the GPU through `tools/gpu.py`, and fall back to
 SwiftShader, saying so, where there is none.
+
+The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
+`page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
+evaluated with `eval` once it has to poll, and the page refuses it. `page.evaluate` takes either. A new inline script in
+a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
 or stopping the existing listener; use `--port 0` to allocate a free port atomically. `--url` explicitly

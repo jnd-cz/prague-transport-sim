@@ -39,6 +39,14 @@ KINDS = [
                 "src/trackHeightProfile.js", "reviews.html", "reports/review/*", "tools/test_review.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
+    ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js",
+                   "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
+                   "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "tools/test_run_picker.py",
+                   "tools/stop_depots.py", "tools/test_stop_depots.py"),
+     # (the page module against the tool, #985)
+     "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
+     "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
+     "tools/test_run_picker.py (the picker in the game)", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -61,7 +69,7 @@ KINDS = [
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js", "src/loading.js", "src/hud.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
-                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/cameras.js", "src/input.js", "src/perfTest.js",
+                 "src/provenance.js", "src/buildId.js", "src/main.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "tools/frametime.py", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "

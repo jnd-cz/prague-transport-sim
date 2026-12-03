@@ -495,6 +495,8 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "graph_structures": (["raw/in.txt"], "data/city.structures.json", True),
     "graph_routes": (["raw/in.txt"], "data/city.routes.json", True),
     "city_platforms": (["data/city.graph.json"], "data/city.platforms.json", True),
+    "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
+    "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
@@ -554,7 +556,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         ["all 12 steps skipped", "all 12 steps skipped", "all 7 steps skipped", "all 3 steps skipped"])
+                         ["all 15 steps skipped", "all 12 steps skipped", "all 8 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -566,7 +568,7 @@ class ChainTest(unittest.TestCase):
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[2].endswith("ran street_profile; 6 skipped"), r)
+        self.assertTrue(r[2].endswith("ran street_profile, street_profile; 6 skipped"), r)  # (its tool changed: the line's step and the city's)
         self.assertTrue(r[3].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
@@ -625,7 +627,7 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
         self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
-        self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER], ["edge_structures.py", "edge_cross_level.py"])
+        self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER], ["edge_structures.py", "edge_cross_level.py", "street_profile.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
         self.assertEqual(len({log for _, log, _ in rebuild.CITY + rebuild.CITY_AFTER}), len(rebuild.CITY + rebuild.CITY_AFTER))
 

@@ -17,7 +17,6 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
-- `cabin.py` (-P -E, browser): The T3's cabin for the passengers (#249): python -P -E tools/cabin.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · DEVELOPING.md › The city's steps
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
@@ -67,6 +66,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `geoportal.py` (-P -E): Import Geoportál Praha (IPR Praha) open data for a built line: LOD2 3D buildings, retaining · DATA.md › Publishing
 - `gpkg.py` (-P -E): Minimal GeoPackage reader (no GDAL): layers, attributes and geometries decoded from the
 - `gpu.py` (-P -E, browser): Chromium's WebGL on the machine's GPU where it has one, else in software (#411). · DEVELOPING.md › Headless checks
+- `graph_drive.py` (-P -E): The city's track graph as trams drive it (#988): one drivable network, every switch connected.
 - `graph_routes.py` (-P -E): The tram routes of the pinned timetable over the city's track graph (#715 step 2; docs/decisions/2026-11-29-city-data-model.md §2…
 - `graph_structures.py` (-P -E): OSM's structures along the city's track graph (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §2).
 - `grass_review.py` (-P -E): OSM's grass over our track: candidates for the user's review, and how well the built styles' holes… · DEVELOPING.md › Review mode
@@ -107,6 +107,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
+- `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a window, the poles placed on
 - `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its t… · AGENTS.md › Branch, PR, merge
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · DEVELOPING.md › The whole chain
@@ -117,6 +118,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/ (#… · DEVELOPING.md › The limits against real rides
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
+- `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Report an issue
 - `session.py` (-I): An issue's session, started and finished the same way ever… · AGENTS.md › Start (one issue per session; `/issue N` does it in Claude Code)
 - `shot.py` (-P -E, browser): Render a paused view and the same camera in a reference checkout (#158). · DEVELOPING.md › Compare a view or rebuilt data
@@ -131,6 +133,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · DEVELOPING.md › The city's steps
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
 - `stepped_review.py` (-P -E): Review cards for the curves drawn in steps (#368): every place tools/lint.js `steppedCurves`… · DEVELOPING.md › The single steps
+- `stop_depots.py` (-P -E): The depot nearest by track to every tram platform (#985 step 5): data/city.depots.json, which the vehicle runs read
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
@@ -142,6 +145,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
+- `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
@@ -164,12 +168,15 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of the maintainer's marks and the survey's
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
+- `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut to its tram routes,
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
+- `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps
+- `zps_jvf.py` (-P -E): DTM Praha's ZPS packages in JVF, read as the GeoPackage ones are (… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.
 - `zps_outline.py` (-P -E): The survey's street outlines where the survey and IPR's lidar disagree: a vertex the survey alone sets off takes the

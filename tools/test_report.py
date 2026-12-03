@@ -39,9 +39,9 @@ def main():
             browser = gpu.launch(p)[0]
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             page.wait_for_timeout(1500)
             btn = page.is_visible("#rpBtn")
             page.keyboard.press("F9")
@@ -56,9 +56,9 @@ def main():
             page.fill("#rpNote", "the kerb floats here")
             page.select_option("#rpKind", "city")
             page.click("#rpSend")
-            page.wait_for_function("document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
+            page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
             msg = page.text_content("#rpMsg")
-            page.wait_for_function("!document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+            page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
             after = page.evaluate("window.game.paused")
             browser.close()
     finally:

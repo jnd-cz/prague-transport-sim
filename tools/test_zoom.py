@@ -37,9 +37,9 @@ def shift(browser, port, line, vp, mobile):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{port}/?line={line}", timeout=300000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
     page.click("#btnStart", no_wait_after=True)
-    page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=120000)
+    page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=120000)
     return ctx, page, errors
 
 
@@ -67,7 +67,7 @@ def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port, r, fails = server.server_port, {}, []
-    near = lambda v: f"Math.abs(window.camera.fov - {v}) < 0.3"  # noqa: E731
+    near = lambda v: f"() => Math.abs(window.camera.fov - {v}) < 0.3"  # noqa: E731
     try:
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]

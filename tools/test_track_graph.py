@@ -67,6 +67,20 @@ class Graph(unittest.TestCase):
         self.assertEqual(len(track_graph.edge_points(self.g, 1)), 3)
         self.assertLessEqual(track_graph.off(self.g, self.olds, self.net), track_graph.SIMPLIFY)
 
+    def test_an_edge_left_out_takes_its_passes_and_its_lone_node(self):
+        g, olds = track_graph.graph(self.net, leave={12})
+        self.assertEqual(sorted(olds), [10, 11])
+        self.assertEqual(len(g["nodes"]["kind"]), 3)                   # (node 4, the leg's end, is no one's now)
+        p = g["passes"]
+        self.assertEqual(len(p), 4)
+
+    def test_the_funicular_is_the_edge_along_osms_funicular_and_no_tram_way(self):
+        fun = [LineString([(0.5, -1.0), (-40.0, -11.0), (-80.0, -31.0)])]   # (along edge 12, a metre off)
+        tram = [LineString([(100.0, 1.0), (-100.0, 1.0)])]           # (along 10 and 11)
+        self.assertEqual(track_graph.funicular(self.net, {"funicular": fun, "tram": tram}), {12})
+        self.assertEqual(track_graph.funicular(self.net, {"funicular": fun + tram, "tram": tram}), {12})
+        self.assertEqual(track_graph.funicular(self.net, {"tram": tram}), set())
+
     def test_passes_follow_the_new_numbers_and_ends(self):
         # (old edge 10's start (the fork) is new edge 2's end 0; old 11's end 1 is new 0's end 1; old 12 was turned
         # round, so its start (the fork) is new 1's end 1)

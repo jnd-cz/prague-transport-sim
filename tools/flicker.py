@@ -46,7 +46,7 @@ def drive(browser, root, line, s, view, frames, step, params="", near=None, time
         with site(root) as url:
             more = "".join(f"&{q}" for q in params.split("&") if q)
             page.goto(f"{url}/?line={line}&seed=158&keepgeo{more}", timeout=left())
-            page.wait_for_function("document.getElementById('loading')?.classList.contains('hidden') && "
+            page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden') && "
                                    "!document.getElementById('menu')?.classList.contains('hidden')", timeout=left())
             menu_ui.select(page, "#optWeather", "dry")
             menu_ui.select(page, "#optObst", "off")
@@ -54,7 +54,7 @@ def drive(browser, root, line, s, view, frames, step, params="", near=None, time
                 menu_ui.select(page, "#selStop", index=0)
                 menu_ui.select(page, "#selTrip", index=0)
             page.click("#btnStart", timeout=left())
-            page.wait_for_function("window.game && window.camera", timeout=left())
+            page.wait_for_function("() => window.game && window.camera", timeout=left())
             require(page, "game")
             page.evaluate("""([s, last]) => {
               const g = window.game;

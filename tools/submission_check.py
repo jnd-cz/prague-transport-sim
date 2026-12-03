@@ -179,7 +179,7 @@ def run(row, out):
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.route(f"**{ADDRESS}", lambda route: route.fulfill(status=200, body=pack, content_type="application/zip"))
                 page.goto(f"http://127.0.0.1:{server.server_port}/?line=17", timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 report["packages"] = page.evaluate(INSTALL, ADDRESS)
                 found = manifests(pack)
                 for x in report["packages"]:

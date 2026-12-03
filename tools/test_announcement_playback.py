@@ -75,7 +75,7 @@ class AnnouncementPlayback(unittest.TestCase):
             requests = []
             page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
             page.goto(self.url + path)
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             option = page.locator('#optAnnouncementVoice option[value="browser"]')
             self.assertEqual(option.count(), 0)
             page.evaluate("""setVoices([
@@ -87,7 +87,7 @@ class AnnouncementPlayback(unittest.TestCase):
             menu_ui.select(page, "#optAnnouncementVoice", "browser")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
-            page.wait_for_function("spoken.length === 1")
+            page.wait_for_function("() => spoken.length === 1")
             self.assertEqual(page.evaluate("[spoken[0].text, spoken[0].voice.name, spoken[0].rate, spoken[0].volume]"),
                              ["Čechův most. Příští zastávka... Štrosmajerovo náměstí.", "Local Czech", 0.85, 1])
             page.evaluate("audio.setActive(false)")
@@ -107,7 +107,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("audio.announcements.approach(26, 99, false); audio.setMuted(false)")
             self.assertEqual(page.evaluate("spoken.length"), 3)
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 1)", self.stops)
-            page.wait_for_function("spoken.length === 4")
+            page.wait_for_function("() => spoken.length === 4")
             self.assertTrue(page.evaluate("spoken.at(-1).text.endsWith('Konečná zastávka, prosíme, vystupte.')"))
             self.assertEqual(requests, [])
             page.evaluate("setVoices([{name: 'English', lang: 'en-GB'}])")
@@ -122,12 +122,12 @@ class AnnouncementPlayback(unittest.TestCase):
             path = "/announcement-android-voice"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.goto(self.url + path)
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             page.evaluate("setVoices([{name: 'Android Czech', lang: 'cs-CZ', localService: true}])")
             menu_ui.select(page, "#optAnnouncementVoice", "browser")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 24)", self.stops)
-            page.wait_for_function("spoken.length === 1")
+            page.wait_for_function("() => spoken.length === 1")
             self.assertEqual(page.evaluate("spoken[0].text"), "Čechův most. Příští zastávka: Štrosmajerovo náměstí.")
             browser.close()
 
@@ -138,12 +138,12 @@ class AnnouncementPlayback(unittest.TestCase):
             path = "/announcement-cache"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.goto(self.url + path)
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             page.click("#start")
             for number, stops in self.lines.items():
                 page.evaluate("([number, stops]) => audio.announcements.prepareRun(number, stops, stops.length - 2)",
                               [number, stops])
-                page.wait_for_function("audio.announcements.source")
+                page.wait_for_function("() => audio.announcements.source")
                 self.assertEqual(page.evaluate("audio.announcements.run.calls.at(-1).at(-1)"), "terminus")
                 page.wait_for_function("""async () => {
                     const run = audio.announcements.run;
@@ -153,12 +153,12 @@ class AnnouncementPlayback(unittest.TestCase):
                     return [...run.segments.keys()].every(path => keys.has('/assets/announcements/' + path));
                 }""")
             page.reload()
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             page.click("#start")
             requests = []
             page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
             page.evaluate("stops => audio.announcements.prepareRun('diversion', stops, 0)", self.stops[-2:])
-            page.wait_for_function("audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.run.calls[0].includes('next')"), True)
             self.assertEqual(requests, [])
             browser.close()
@@ -171,16 +171,16 @@ class AnnouncementPlayback(unittest.TestCase):
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.route("**/announcements/**/*.ogg?*", lambda route: route.fulfill(body="unsupported audio"))
             page.goto(self.url + path)
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 2)", self.stops)
-            page.wait_for_function("audio.announcements.run.pack")
+            page.wait_for_function("() => audio.announcements.run.pack")
             page.evaluate("""async () => {
                 const run = audio.announcements.run;
                 if (!(await Promise.all([...run.preloads.values()].flatMap(v => [...v.values()]))).every(Boolean))
                   throw new Error('MP3 fallbacks did not decode');
             }""")
-            page.wait_for_function("audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.source")
             paths = page.evaluate("[...audio.announcements.run.segments.keys()]")
             for voice in ("aoede", "algieba", "sulafat"):
                 self.assertIn(f"{voice}/next.mp3", paths)
@@ -195,10 +195,10 @@ class AnnouncementPlayback(unittest.TestCase):
             path = "/announcement-test"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
             page.goto(self.url + path)
-            page.wait_for_function("window.audio")
+            page.wait_for_function("() => window.audio")
             page.click("#start")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, 1)", self.stops)
-            page.wait_for_function("audio.announcements.current?.i === 1 && audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.current?.i === 1 && audio.announcements.source")
             page.evaluate("""async () => {
                 const a = audio.announcements;
                 a.preload(3);  // reached stop 2's platform
@@ -221,7 +221,7 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("audio.setActive(false)")
             self.assertTrue(page.evaluate("!audio.announcements.source && audio.announcements.current.offset >= 0"))
             page.evaluate("audio.setActive(true)")
-            page.wait_for_function("audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.source")
             page.evaluate("audio.setMuted(true)")
             self.assertEqual(page.evaluate("audio.announcements.output.gain.value"), 0)
             page.evaluate("audio.setMuted(false)")
@@ -235,23 +235,23 @@ class AnnouncementPlayback(unittest.TestCase):
                 a.approach(3, 0, true);
             }""")
             self.assertEqual(page.evaluate("[...audio.announcements.run.seen]"), [1, 2, 3])
-            page.wait_for_function("audio.announcements.current?.voice === 'Algieba' && audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.current?.voice === 'Algieba' && audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.current.i"), 3)
             self.assertEqual(requests, [])
             page.context.set_offline(False)
             menu_ui.select(page, "#optAnnouncementVoice", "Sulafat")
             page.evaluate("stops => audio.announcements.prepareRun('17', stops, stops.length - 2)", self.stops)
-            page.wait_for_function("audio.announcements.source")
+            page.wait_for_function("() => audio.announcements.source")
             last = len(self.stops) - 1
             page.evaluate("i => audio.announcements.approach(i, 0, true)", last)
             page.evaluate("audio.setActive(false, true)")
             page.wait_for_function("i => audio.announcements.current?.i === i && audio.announcements.source", arg=last)
-            page.wait_for_function("!audio.announcements.current", timeout=20000)
+            page.wait_for_function("() => !audio.announcements.current", timeout=20000)
             page.evaluate("""() => {
                 audio.announcements.prepareRun('unknown', [{name: 'Uncatalogued stop'}], 0);
                 audio.setActive(true);
             }""")
-            page.wait_for_function("audio.announcements.run?.pack")
+            page.wait_for_function("() => audio.announcements.run?.pack")
             self.assertTrue(page.evaluate("!audio.announcements.source && !audio.announcements.run.calls[0].length"))
             browser.close()
 
@@ -267,14 +267,14 @@ class AnnouncementPlayback(unittest.TestCase):
             menu_ui.check(page, "#optAuto")
             page.evaluate("window.runSeed = 894")
             page.click("#btnStart")
-            page.wait_for_function("game.autopilot && game.audio.active", timeout=120000)
-            page.wait_for_function("game.audio.announcements.current?.i === 27 && game.audio.announcements.source")
+            page.wait_for_function("() => game.autopilot && game.audio.active", timeout=120000)
+            page.wait_for_function("() => game.audio.announcements.current?.i === 27 && game.audio.announcements.source")
             seen_at = page.evaluate(APPROACH, 28)
             self.assertEqual(seen_at["name"], "Nádraží Holešovice")
             self.assertEqual(seen_at["seen"], [27, 28])
             self.assertGreater(seen_at["distance"], 99)
             self.assertLessEqual(seen_at["distance"], 100)
-            page.wait_for_function("game.audio.announcements.current?.i === 28 && game.audio.announcements.source")
+            page.wait_for_function("() => game.audio.announcements.current?.i === 28 && game.audio.announcements.source")
             page.evaluate("""async () => {
                 for (let n = 0; n < 9000 && !game.stops[28].arrived; n++) run.step(1 / 30, null, null, false);
                 const voices = game.audio.announcements.run.preloads.get(29);
@@ -293,7 +293,7 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertEqual(ordinary["seen"], [27, 28, 29])
             self.assertGreater(ordinary["distance"], 49)
             self.assertLessEqual(ordinary["distance"], 50)
-            page.wait_for_function("game.audio.announcements.current?.i === 29 && game.audio.announcements.source")
+            page.wait_for_function("() => game.audio.announcements.current?.i === 29 && game.audio.announcements.source")
             page.context.set_offline(False)
             page.evaluate("""async () => {
                 const timing = document.querySelector('#optAnnouncementDistance');
@@ -307,7 +307,7 @@ class AnnouncementPlayback(unittest.TestCase):
             self.assertEqual(terminus["seen"], [35, 36])
             self.assertTrue(page.evaluate("game.stops[36].arrived"))
             page.evaluate("game.audio.setActive(false, true)")
-            page.wait_for_function("game.audio.announcements.current?.i === 36 && game.audio.announcements.source")
+            page.wait_for_function("() => game.audio.announcements.current?.i === 36 && game.audio.announcements.source")
             print(f"Seed 894 trigger distances: transfer {seen_at['distance']:.1f} m, "
                   f"ordinary {ordinary['distance']:.1f} m, terminus on arrival ({terminus['distance']:.1f} m).")
             browser.close()

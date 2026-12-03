@@ -31,6 +31,10 @@ import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
+import { cardsFor, readRuns, pragueToday } from './runCards.js';
+import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor, daysOf } from './timetables.js';
+import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
+import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
 import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
 import { runSeed } from './random.js';
@@ -79,14 +83,14 @@ if (figures) for (const f of PEOPLE_FILES) load.prefetch(f);
 // the street vehicles' models (#250); ?boxcars keeps the box cars
 const carModels = !params.has('boxcars');
 if (carModels) for (const f of CAR_FILES) load.prefetch(f);
-// the T3's cabin the passengers use, whichever model is drawn (#249: tools/cabin.py --game; src/passengers/consist.js)
-const CABIN = 'assets/passengers/t3-cabin.json';
-load.prefetch(CABIN);
+// the T3's saloon the passengers use, whichever model is drawn (#249: tools/saloon.py --game; src/passengers/consist.js)
+const SALOON = 'assets/passengers/t3-saloon.json';
+load.prefetch(SALOON);
 // (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
 // 300 before); the bar shares them with the downloads by time)
 load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the line's files: src/lineFiles.js)
-const cabin = await (await load.get(CABIN)).json();
+const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
 // the maintainer's facts (data/truth.json): track styles set how high top of rail stands over the surface
 const truth = await loadHeightFacts();
@@ -355,6 +359,179 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+if (params.has('from')) {
+  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  if (si >= 0) { selStop.value = si; fillTrips(); }
+}
+if (params.has('dep')) {
+  const k = data.timetable.findIndex((row) => row[0] === +params.get('dep'));
+  if (k >= 0) selTrip.value = k;
+}
+
+// The run cards from the timetables (#985): the game's (data/tram.gtfs.zip, when the data has it) and those the player
+// loaded, kept in this browser (src/timetables.js). Today's runs come from the newest timetable that covers today, else
+// from the game's on its first day (the day the built lines' timetables are from); runNumber reads them for the line's
+// trips (src/runCards.js) from the next shift. The status line and the list are set as text (a file's own words).
+let gtfsMsg = ['data.gtfsAbout', {}], gameTimetable = null;
+const session = []; // (the timetables loaded where this browser keeps none: for this visit)
+const showGtfs = () => { $('gtfsStatus').textContent = t(gtfsMsg[0], gtfsMsg[1]); };
+const isoDay = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+const span = (tt) => `${isoDay(tt.start)} – ${isoDay(tt.end)}`;
+function listGtfs(kept) {
+  const box = $('gtfsList');
+  box.replaceChildren();
+  const row = (text, remove) => {
+    const p = document.createElement('div');
+    p.className = 'dim';
+    p.textContent = text;
+    if (remove) {
+      const b = document.createElement('button');
+      b.textContent = t('data.gtfsRemove');
+      b.addEventListener('click', remove);
+      p.append(' ', b);
+    }
+    box.append(p);
+  };
+  if (gameTimetable) row(`${t('data.gtfsGame')}: ${span(gameTimetable)}`);
+  for (const tt of kept) {
+    row(`${span(tt)} · ${(tt.size / 1e6).toFixed(1)} MB`, async () => {
+      if (tt.blob) session.splice(session.indexOf(tt), 1);
+      else await removeTimetable(tt.name).catch(() => {});
+      await applyCards();
+    });
+  }
+}
+// (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
+let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [];
+async function applyCards() {
+  const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
+  listGtfs(kept);
+  const all = gameTimetable ? [...kept, gameTimetable] : kept;
+  const today = pragueToday();
+  let date = wantDay ?? today, pick = timetableFor(all, date);
+  if (!pick) {
+    pick = gameTimetable ?? kept[0] ?? null;
+    date = pick && isoDay(pick.start);
+  }
+  fillDays(all, date);
+  if (!pick) { data.runs = undefined; day = null; renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
+  gtfsMsg = ['data.gtfsBusy', {}];
+  showGtfs();
+  try {
+    const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
+    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true });
+    day = got;
+    dayRows = tripRows(got);
+    fillPickLists();
+    renderPick();
+    const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
+    data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
+    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards }; // (the console and tests)
+    gtfsMsg = ['data.gtfsDone', { date: got.date, from: pick === gameTimetable ? t('data.gtfsGame') : span(pick),
+      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1) }];
+  } catch (e) {
+    gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
+  }
+  showGtfs();
+}
+// The run picker (#985 step 3, src/runPicker.js): the day's trips by line and run, by time or by stop, each with where
+// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world.
+function fillDays(all, date) {
+  const sel = $('pickDay');
+  sel.replaceChildren();
+  for (const d of daysOf(all).keys()) sel.add(new Option(d, d));
+  sel.value = date ?? '';
+}
+function fillPickLists() {
+  const ln = $('pickLine'), was = ln.value || data.line;
+  ln.replaceChildren(new Option(t('pick.allLines'), ''));
+  const ls = [...new Set(dayRows.map((r) => r.line))].sort((a, b) => (+a || 1e9) - (+b || 1e9) || a.localeCompare(b));
+  for (const l of ls) ln.add(new Option(l, l));
+  ln.value = ls.includes(was) ? was : '';
+  const dl = $('pickStops');
+  dl.replaceChildren(...stopNames(day).map((n) => new Option(n)));
+  if (!$('pickStop').value) $('pickStop').value = data.stops[+selStop.value]?.name ?? '';
+}
+function renderPick() {
+  const box = $('pickList'), mode = $('pickMode').value;
+  $('pickStopBox').hidden = mode !== 'stop';
+  box.replaceChildren();
+  if (!day) { $('pickNote').textContent = t('pick.none'); pickShown = []; return; }
+  const rows = pickRows(dayRows, day, { mode, line: $('pickLine').value, stop: $('pickStop').value.trim() });
+  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, not: 0 };
+  const where = rows.map((r) => {
+    const w = whereDriven(r, here, lines);
+    count[w.here !== undefined ? 'here' : w.line ? 'other' : 'not']++;
+    return w;
+  });
+  pickShown = rows.slice(0, 500).map((r, n) => ({ r, w: where[n] }));
+  for (const [n, { r, w }] of pickShown.entries()) {
+    const run = r.run != null ? `${r.group}/${r.run}` : '–';
+    const time = hm(mode === 'stop' ? r.at : r.dep);
+    const text = mode === 'line'
+      ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
+      : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t('pick.notBuilt')}`;
+    const o = new Option(text + why, n);
+    o.disabled = !!w.not;
+    box.add(o);
+  }
+  $('pickNote').textContent = t('pick.note', { n: rows.length, ...count,
+    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' });
+}
+for (const id of ['pickMode', 'pickLine']) $(id).addEventListener('change', renderPick);
+$('pickStop').addEventListener('change', renderPick);
+$('pickDay').addEventListener('change', () => { wantDay = $('pickDay').value; void applyCards(); });
+$('pickList').addEventListener('change', () => {
+  const x = pickShown[+$('pickList').value];
+  if (!x) return;
+  const stop = $('pickMode').value === 'stop' ? $('pickStop').value.trim() : '';
+  if (x.w.here !== undefined) {
+    const si = stop ? data.stops.slice(0, -1).findIndex((st) => st.name === stop) : 0;
+    selStop.value = Math.max(0, si);
+    fillTrips();
+    selTrip.value = x.w.here;
+  } else if (x.w.line) {
+    try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
+    location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
+  }
+});
+showGtfs();
+onLangChange(() => { showGtfs(); listGtfs(keptNow); if (day) fillPickLists(); renderPick(); });
+$('optGtfs').addEventListener('change', async () => {
+  const file = $('optGtfs').files?.[0];
+  if (!file) return;
+  gtfsMsg = ['data.gtfsBusy', {}];
+  showGtfs();
+  try {
+    const kept = await keepTimetable(await file.arrayBuffer());
+    if (!canKeep()) session.push(kept);
+  } catch (e) {
+    gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
+    showGtfs();
+    return;
+  }
+  $('optGtfs').value = '';
+  await applyCards();
+});
+// (the game's timetable, fetched beside the world: nothing waits for it; and the depots nearest by track to each
+// platform, data/city.depots.json, for the runs the timetable gives no depot, #985 step 5)
+let depotTrack = null;
+void (async () => {
+  try {
+    const res = await fetch('data/city.depots.json');
+    if (res.ok) depotTrack = (await res.json()).stops;
+  } catch { /* none in the data: those runs have no depot */ }
+  try {
+    const res = await fetch('data/tram.gtfs.zip');
+    if (res.ok) {
+      const buffer = await res.arrayBuffer();
+      gameTimetable = { ...(await feedDays(buffer)), buffer, size: buffer.byteLength };
+    }
+  } catch { /* no timetable in the data: the placeholder cards */ }
+  await applyCards();
+})();
 
 // The run's options from the menu (#226): what start() and src/run.js createRun read; a bench starts a run with its own
 // over these (window.startRun), as clicking Start with the menu set that way
@@ -403,7 +580,7 @@ async function start(extra = {}, o = menuOpts()) {
   if (run) { run.gameView.dispose(); run.trafficView.dispose(); }
   weather.apply(o.weather, world);
   sWas = null; carry = 0; between.clear(); // (the steps start afresh with the shift: fixedSteps, drawnS, src/between.js)
-  run = createRun({ scene, data, route, ground, audio, cabin }, {
+  run = createRun({ scene, data, route, ground, audio, saloon }, {
     ...o, seed, dealer, toutAt: outdoorTemperature(o.temp), extra,
     facts: { substations: truth.substations?.list, speedFacts: speedFacts(truth), signFacts: signFacts(truth) },
   });

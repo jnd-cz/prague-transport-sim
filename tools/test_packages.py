@@ -303,13 +303,13 @@ def main():
 
     def open_menu(page):
         page.goto(f"{base}/?line={args.line}", timeout=300000)
-        page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+        page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
 
     def put(page, name, data):
         page.click("#btnVehicles")
         page.set_input_files("#pkgZip", files=[{"name": name, "mimeType": "application/zip", "buffer": data}])
         try:
-            page.wait_for_function("document.querySelectorAll('#pkgReport > div').length > 0", timeout=120000)
+            page.wait_for_function("() => document.querySelectorAll('#pkgReport > div').length > 0", timeout=120000)
         except Exception:
             print("no report; errors:", errors, page.evaluate("document.getElementById('pkgBody').innerText.slice(0, 600)"))
             raise
@@ -415,7 +415,7 @@ def main():
             need(VID in s["models"] and all(x["ok"] for x in s["state"]) and len(s["state"]) == 3, f"after a reload: {s}")
             # picked: it loads, credits itself and our tram runs as it, numbered from the fleet package
             menu_ui.select(page, "#optModel", VID)
-            page.wait_for_function(f"document.getElementById('attrib').textContent.includes({json.dumps(CREDIT)})", timeout=60000)
+            page.wait_for_function(f"() => document.getElementById('attrib').textContent.includes({json.dumps(CREDIT)})", timeout=60000)
             run = page.evaluate(START.replace("%CREDIT%", json.dumps(CREDIT)))
             print("drive:", run)
             need(run["vehicle"] == VID and run["kind"] == "gltf" and run["credit"], f"our tram as {run}")
@@ -424,7 +424,7 @@ def main():
             open_menu(page)
             page.click("#btnVehicles")
             page.click(f".pkgRow[data-id='{VID}'] button:has-text('Remove'), .pkgRow[data-id='{VID}'] button:has-text('Odebrat')")
-            page.wait_for_function(f"!document.querySelector(\".pkgRow[data-id='{VID}']\")", timeout=30000)
+            page.wait_for_function(f"() => !document.querySelector(\".pkgRow[data-id='{VID}']\")", timeout=30000)
             s = page.evaluate(STATE)
             print("after removing:", json.dumps(s))
             need(VID not in s["models"], f"{VID} still in the model menu after removing")

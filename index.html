@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What the page may load and run (#713; tools/test_csp.py holds it): its own files; three.js from jsDelivr at its pinned
+     version and the importmap below by its hash (change the hash with the map); packages from any https address (the
+     installer's), the weather's and the orthophoto's hosts; files of installed packages as blob: URLs. No inline code. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.160.0/ 'sha256-yMaOCZteqXv9xxtDrCYbwQy+cq2p1VWGcy7yXG6Mw2E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://gs-pub.praha.eu; font-src 'self' https://cdn.jsdelivr.net/gh/amcchord/datto-d-din@e199c8441e758d6e492cd01ef52c3c67ba4bae26/; connect-src 'self' data: blob: https:; media-src 'self' data: blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- (added to the home screen it opens full screen, #485; Safari on an iPhone reads its own tags, not the manifest) -->
 <link rel="manifest" href="app.webmanifest">
@@ -162,6 +166,7 @@
   #padView svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto 8px; }
   #menuPanels .keys kbd { justify-self: start; align-self: start; }
   #menuPanels select { max-width: 100%; }
+  #pickStop { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; } /* (as the selects) */
   @media (max-width: 520px) { #menuCard { padding: 12px 12px 10px; } #menuCard h1 { font-size: 20px; } #menuPanels .grid { grid-template-columns: 1fr; }
     #menuPanels .row label { flex: 1 1 100% !important; min-width: 0 !important; } .keys { grid-template-columns: auto 1fr; } }
   #pkgBody { font-size: 14px; line-height: 1.45; color: #dfe5da; overflow-wrap: anywhere; }
@@ -263,6 +268,17 @@
           <label><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
         </div>
         <p class="dim" data-i18n="menu.driveHint"></p>
+        <details id="pickBox">
+          <summary data-i18n="pick.title"></summary>
+          <div class="row">
+            <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
+            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour"></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
+            <label><span data-i18n="pick.line"></span><select id="pickLine" data-shift></select></label>
+            <label id="pickStopBox" hidden><span data-i18n="pick.stop"></span><input id="pickStop" list="pickStops" data-shift><datalist id="pickStops"></datalist></label>
+          </div>
+          <select id="pickList" size="12" style="width:100%;font-family:monospace" data-shift></select>
+          <p class="dim" id="pickNote"></p>
+        </details>
       </section>
       <section role="tabpanel" data-panel="gameplay" hidden>
         <div class="checks col">
@@ -333,6 +349,11 @@
           <label><span data-i18n="data.perfSend"></span> <select id="optPerfSend"><option value="ask" data-i18n="data.ask"></option><option value="always" data-i18n="data.always"></option><option value="never" data-i18n="data.never"></option></select></label>
         </div>
         <p class="dim" data-i18n="data.perfAbout"></p>
+        <div class="grid">
+          <label><span data-i18n="data.gtfs"></span> <input type="file" id="optGtfs" accept=".zip,application/zip"></label>
+        </div>
+        <p class="dim" id="gtfsStatus"></p>
+        <div id="gtfsList"></div>
         <div class="btns"><button id="btnReset" data-i18n="data.reset" data-shift></button></div>
         <p class="dim" data-i18n="data.resetAbout"></p>
         <div id="clearRow" hidden>
@@ -371,19 +392,8 @@
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-<script>
-// a module that does not arrive stops the page before any of its code runs, the translations included (#371)
-function noCode() {
-  const cs = (navigator.language || '').toLowerCase().startsWith('cs');
-  document.getElementById('loadPct').textContent = cs ? 'Nelze spustit' : 'Cannot start';
-  document.getElementById('loadStep').textContent = cs ? 'Kód hry se nenačetl: zkontrolujte připojení a načtěte stránku znovu.' : "The game's code did not load: check the connection and reload the page.";
-}
-</script>
-<script type="module" src="src/main.js" onerror="noCode()"></script>
-<script type="module">
-  import { initAnnouncementMenu } from './src/audio.js';
-  import { getLang, onLangChange } from './src/i18n.js';
-  initAnnouncementMenu(getLang, onLangChange);
-</script>
+<script src="src/boot.js"></script>
+<script type="module" src="src/main.js"></script>
+<script type="module" src="src/announceMenu.js"></script>
 </body>
 </html>

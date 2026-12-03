@@ -20,7 +20,7 @@ class AudioPause(unittest.TestCase):
                 page.goto(url + '/?line=23', timeout=180000)
                 page.wait_for_selector('#btnStart', state='visible', timeout=180000)
                 page.click('#btnStart')
-                page.wait_for_function('window.game && game.audio.master && game.audio.active', timeout=120000)
+                page.wait_for_function('() => window.game && game.audio.master && game.audio.active', timeout=120000)
                 def gain(value):
                     page.wait_for_function('(n) => Math.abs(game.audio.master.gain.value - n) < 0.001', arg=value, timeout=30000)
                 page.evaluate('game.tram.v = 5')
@@ -69,7 +69,7 @@ class AudioPause(unittest.TestCase):
                   return {finished:game.finished, failed:game.failed, crashes};
                 }''')
                 self.assertEqual(crash, {'finished':True, 'failed':True, 'crashes':1})
-                page.wait_for_function('game.finished && !game.audio.active', timeout=30000)
+                page.wait_for_function('() => game.finished && !game.audio.active', timeout=30000)
                 # (the end fades over 1.3 s so the crash plays out, src/audio.js setActive; a sampled gain raced the ramp on a
                 # busy machine drawing in software: 0 on 2026-11-08, #381)
                 self.assertEqual(page.evaluate('[game.audio.finishing, game.audio.muted]'), [True, False])

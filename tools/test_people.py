@@ -366,7 +366,7 @@ def main():
                 for mode in ("", "&boxpeople"):
                     # (one seed for both, so the two drives are the same run)
                     page.goto(f"{base}/?line={args.line}&seed=7{mode}", timeout=300000)
-                    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                     # (the page steps no game of its own: both drives are the test's steps only)
                     page.evaluate("document.getElementById('optAuto').checked = false; window.headless = true")
                     if mode:
@@ -374,14 +374,14 @@ def main():
                         if b["people"] is not None:
                             fails.append("?boxpeople: the figures loaded anyway")
                         page.click("#btnStart")
-                        page.wait_for_function("window.game && window.traffic && window.camera", timeout=60000)
+                        page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                         box = page.evaluate(GAME)["state"]
                         if box != r["game"]["state"]:
                             diff = [k for k in box if box[k] != r["game"]["state"].get(k)]
                             fails.append(f"game: the run differs with the figures and without them ({diff})")
                         continue
                     page.click("#btnStart")
-                    page.wait_for_function("window.game && window.traffic && window.camera", timeout=60000)
+                    page.wait_for_function("() => window.game && window.traffic && window.camera", timeout=60000)
                     r["game"] = gm = page.evaluate(GAME)
                     want = {
                         f"passengers: {gm['paxRecs']} drawn of {gm['drawable']}": gm["paxRecs"] >= gm["drawable"] > 0,

@@ -121,10 +121,59 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   0.6 m off the centre line).
 - **PID GTFS `block_id` links through-running trips only** (older notes said it had none): on
   2026-10-21 each of line 9's 427 blocks is one 9 trip and the 10 trip it becomes, and lines 17, 22,
-  23 and 37 have no `block_id` at all. It is not a vehicle's day (no run numbers, no depot runs).
+  23 and 37 have no `block_id` at all. `block_id` alone is not a vehicle's day; the file order is (next point).
   A two-line run pairs trips by it, never by time (#96): 195 of 200 line 9 arrivals at Nákladové
   nádraží Žižkov continue as line 10 with a 0 s gap; the old 2–25 min time window had paired 198, none
   in the same block. `tools/audit_run_timetable.py` checks a built run against the GTFS.
+- **`trips.txt` lists each vehicle's day in order, across lines** (#985, the user's hint): grouped by line, then day
+  type, then run. The tram trips active on a date, cut where time goes back or an inactive trip lies between, are the
+  runs (`tools/vehicle_runs.py`): 482 on 2026-10-21 and on 2026-12-02 (a feed with 597 trip IDs and 95 runs changed),
+  137 of them on two or three lines (9 ↔ 10 all day, 4 → 98/99 at night). Over every day type of the pinned feed,
+  1,500 such segments, none mixing trips active and inactive on a date. #103 had read it per route and found it fails
+  on 17 and 9: their vehicles change line. Checks that hold without exception on both feeds: every `block_id` pair
+  inside one run on adjacent trips (638), pull-outs and pull-ins only at a run's ends or at 49 midday depot breaks.
+  Without the order, chaining by terminus and time names the right successor for only 76 % of the joins and 85 of
+  482 runs: at busy termini trams of one line do not leave in the order they arrived.
+- **A line's runs in file order are its run numbers** (#985): against the real-time observation of 2026-10-30 (#26,
+  `data/truth.json` vehicleRuns), 9/10's 53 runs, 23's 4 and 37's 10 in place, 17's and 22's too once the numbers
+  missing from both (17: 18–20; 22: 38–40) are skipped; 140 of 142 depots agree (the other two pull out of Ústřední
+  dílny and were seen as Strašnice). Network-wide on 2026-12-02 (tram.mobilnitabla.cz at 08:23 and 17:26, the minutes
+  with the most trams listed (the user; its count changes minute by minute), each tram matched to a trip of that day's
+  feed by line, destination, next stop and the times less its delay: 445 of 448 and 455 of 466): the depot digit
+  agrees for 99 % (440, 449; the rest line 4's Radlická runs, which leave Motol, and replacements), the run number for
+  98 % and 96 %, and the observed numbers rise with the file order in 399 of 403 neighbouring pairs both times. Lines 5 and 6 share one sequence, as 9 and 10 do
+  (together 1–25). Runs that go on as a night line are filed after the day runs and numbered above them: 37's as 10,
+  but 13's and 31's in the 70s in an order the file does not give (31: 70 goes on as 98, 71 as 90, 72 as 92).
+- **A run number spans a depot break; the tram does not** (the user, #985: a run that goes in after the morning peak
+  and out again in the afternoon may get another tram, at the depot's choice). On 2026-10-21, 73 runs go into a depot
+  and out again 3-7.5 h later (42 by op 8 then op 7), 67 at the same depot. Counted as runs of their own they would
+  give 9/10 63 runs against the 53 numbers observed, 17 41 against 34, 22 48 against 41. `tools/vehicle_runs.py`
+  keeps one number and cuts the run into vehicle stretches at a pull-in, a pull-out or a gap over an hour (an
+  unpublished depot visit: line 4 waits 5.5 h at Radlická; 482 runs, 571 stretches). Observed on 2026-12-02 between
+  08:23 and 17:26: of the runs that crossed such a cut, 67 were on other cars and 8 on the same; within one stretch
+  356 kept their cars and 13 changed them: a broken tram replaced on the way (the user, #985), which no timetable shows.
+- **PID `stop_times.txt` `trip_operation_type`** (pid.cz/o-systemu/opendata): 1 regular, 7 pull-out (the rows from
+  the depot to the public part), 8 pull-in, 9 a positioning leg before the public part, 10 one after it. A pull-out
+  often starts at the first stop outside the depot (Hotel Golf for Motol, Nad Džbánem for Vokovice, Brusnice for
+  Střešovice): a depot is placed at its "Vozovna …" stop and a stop within 750 m of it is its gate. A run's depot:
+  the pull-out's, else the pull-in's (275 of 482 runs have both rows, 202 more a gate; 7 pull in elsewhere than
+  they left). Runs ending at an open terminus (Sídliště Řepy, Lehovec, Spořilov; evening and night runs among them)
+  drive in unpublished; there the depot nearest by track is the pull-out's on 111 of 133, in a straight line on 88.
+  Reversing inside a depot or right next to it is permitted (the user, 2026-12-02, #985): Motol is entered from the
+  west so (Sídliště Řepy → Motol's yard 3.6 km; with no reversing at all the graph's tracks gave 22.4). A run with no
+  depot in the feed at either end (5 on 2026-10-21: line 4's at Radlická and a night run) takes the depot nearest by
+  track to its platforms (`data/city.depots.json`, tools/stop_depots.py): Motol for line 4, as observed in service on
+  2026-12-02. Střešovice serves only line 23 (the user, #26) and is taken for no other line's run.
+- **The trams' part of PID's feed is an eighth of it** (#985): every tram route, every day type, shapes kept, 52 MB →
+  6.6 MB (`data/tram.gtfs.zip`, tools/tram_feed.py; today's feed of 2026-12-02: 5.0 MB). The page reads its runs in
+  0.7-0.9 s, the whole feed's in 2.3-2.7 s (a worker, headless Chromium on the 4-core Linux machine). A zip the player
+  loads is kept as such a cut in the browser (src/timetables.js); a day is read from the newest that covers it.
+- **Weekends come in pieces** (#985): every-day trips are stored once, inside the weekday run they belong to, so on a
+  weekend they are left as pull-out and evening pieces beside the weekend's own runs (Saturday 2026-12-05: 641
+  pieces, 215 stitched by terminus and time to 426 runs, 63 left starting at no depot against a weekday's 5). A
+  dated trip replacing one of a run is filed apart too (2026-12-14, line 2's pull-out of run 13). The stitching,
+  calibrated by cutting a weekday's runs where the service changes, rejoins 81 % of the cuts right; no tram turns at a
+  terminus in under 3 min (37 of 6,110 layovers at 3 min, 94 % at 6 or more).
 - **A two-line run's `pathBack` holds both directions** of the streets the run covers twice (9 → 10
   leaves Řepy and returns to it over the same tracks: s 0–8 km and 20–28 km): the closest piece of it can be our own track. Matching
   onto another route takes the heading into account (`Route.nearestOnHeading`); plain `nearest` there
@@ -1774,7 +1823,7 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   main's. Line 23's full car came down Chotkova 16 s behind main's and waited a whole cycle (108 s) at the signal main's passed. A
   run's length also moves 35–223 s from seed to seed, as the traffic reshuffles.
 - **The passengers at a stop** (#249 step 2, `src/passengers/consist.js`): each car runs the passenger lab's boarding controller
-  (`src/passengers/boarding-state.js`) on the T3's cabin (`assets/passengers/t3-cabin.json` from `tools/cabin.py --game`: 24 seats
+  (`src/passengers/boarding-state.js`) on the T3's saloon (`assets/passengers/t3-saloon.json` from `tools/saloon.py --game`: 24 seats
   and 81 standing places, 105 shown a car, the maintainer's choice; the floor behind the cab's partition by the front door
   is open floor, by the maintainer too: the lab took the cab's control panel by its box for a fixture there, and the front door
   keeps both its streams both ways), and the game's counts are theirs. A passenger is
@@ -1959,15 +2008,15 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   60 aboard): 24 queued at both cars' shut doors and the first car's 10 alighters through the front door alone in 40.4 s, the
   hand-over between the cars 0.03 m; on line 17 (`tools/test_people.py`) six at the shut doors walk to it, at most 0.11 m
   between drawn steps.
-- **The passengers drawn** (#249 step 3, `src/passengerView.js`, `src/people.js`; the detailed model only, whose cabin the core's
+- **The passengers drawn** (#249 step 3, `src/passengerView.js`, `src/people.js`; the detailed model only, whose saloon the core's
   is): a passenger on a car (its floor or entry steps, car-local z under the platform's edge, 1.33 m) is a child of the car's
-  model node, in the cabin's frame (+X forward, the figure scaled to the cabin's fit, 0.88 × 1 × 0.84), so they sway with the body
+  model node, in the saloon's frame (+X forward, the figure scaled to the saloon's fit, 0.88 × 1 × 0.84), so they sway with the body
   and are hidden with it in the cab view and drawn with it in the mirror; on the platform they are in the world on the car's frame
   without its lean. The lab's clips at the core's phase (Sit, TramStepUp, TramStepDown, sitting down blended from Idle) and on the
   steps its two-bone legs (thigh 0.43 m, shin 0.41 m). The distant ones on a car in its own batches, standing and seated
   (`person-seated-far.glb`). A boarder walks to the queue at 1.3 m/s from the nearest place of the stop crowd, which then stays
-  empty (the core has them queued at once: drawn only); an alighter walks on 3 s after the core lets them go. The cabin's
-  platform is the game's, 0.18 m over the rail (`tools/cabin.py --game`). A run counts the same with and without the figures
+  empty (the core has them queued at once: drawn only); an alighter walks on 3 s after the core lets them go. The saloon's
+  platform is the game's, 0.18 m over the rail (`tools/saloon.py --game`). A run counts the same with and without the figures
   (`tools/test_people.py`).
 - **Where the traction's energy goes** (#351, `--checks stops`: lineKWh, wasteKWh, brakeKWh; `tools/test_drives.py` in Wh): the
   starting resistors take 36 % of what the wire gives on a level test drive and 78 % holding 15 km/h in a slow street, almost all

@@ -322,7 +322,7 @@ def main():
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(f'http://127.0.0.1:{server.server_port}/tools/t3-model/?car={args.car}', timeout=60000)
-            page.wait_for_function('window.t3studio', timeout=60000)
+            page.wait_for_function('() => window.t3studio', timeout=60000)
             page.get_by_role('slider', name='Front doors', exact=True).focus()
             page.keyboard.press('End')
             assert page.evaluate('Math.abs(t3studio.model.rig.doors[0].pairs[0].outer.rotation.y) > 1.4')

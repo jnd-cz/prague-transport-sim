@@ -246,10 +246,10 @@ def main():
             fails += [f"synthetic: {k}" for k, ok in want.items() if not ok]
             if data and not args.synthetic:
                 page.goto(f"{base}/?line={args.line}", timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 page.evaluate("document.getElementById('optAuto').checked = false")
                 page.evaluate("document.getElementById('btnStart').click()")
-                page.wait_for_function("window.game && window.tramModel && window.camera", timeout=60000)
+                page.wait_for_function("() => window.game && window.tramModel && window.camera", timeout=60000)
                 page.wait_for_timeout(2000)
                 r["game"] = g = page.evaluate(GAME)
                 if not g["hybrid"]:
@@ -260,10 +260,10 @@ def main():
                     fails.append("game: the hybrid's credit is missing")
                 # the classic model, downloaded when picked
                 page.goto(f"{base}/?line={args.line}", timeout=300000)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
                 page.evaluate("document.getElementById('optAuto').checked = false; const o = document.getElementById('optModel'); o.value = 't3'; o.dispatchEvent(new Event('change'))")
                 page.evaluate("document.getElementById('btnStart').click()")
-                page.wait_for_function("window.game && window.tramModel && window.camera", timeout=120000)
+                page.wait_for_function("() => window.game && window.tramModel && window.camera", timeout=120000)
                 r["classic"] = c = page.evaluate("({ kind: window.tramModel.userData.kind, cars: window.tramModel.userData.cars.length, credit: /conflig/.test(document.getElementById('attrib').textContent) })")
                 if c["kind"] != "classic" or not c["credit"]:
                     fails.append(f"game: the classic model picked, got {c}")

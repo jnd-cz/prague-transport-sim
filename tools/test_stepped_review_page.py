@@ -81,7 +81,7 @@ class Agreement(unittest.TestCase):
             page = browser.new_page()
             page.goto(f"{url}/README.md")
             page.set_content(PAGE)
-            page.wait_for_function("!!window.steppedCurves", timeout=60_000)
+            page.wait_for_function("() => !!window.steppedCurves", timeout=60_000)
             flagged = 0
             for key, p in lines:
                 js = page.evaluate("(p) => window.steppedCurves({ data: { path: p } })", [list(q[:2]) for q in p])

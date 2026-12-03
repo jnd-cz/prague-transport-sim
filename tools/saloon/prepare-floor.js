@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/prepare-cabin-floor.mjs (sha256 4823b74541ccab48), run in a page
-// (tools/cabin.py) instead of Node: the layout, the T3 model and its hash given, the files returned (prepareFloor; the PNG left out);
-// more packings on request (opts.packings: the lab's adaptive one with other options, or tools/cabin/packing-search.js's). Otherwise as it was (#249 step 1).
+// (tools/saloon.py) instead of Node: the layout, the T3 model and its hash given, the files returned (prepareFloor; the PNG left out);
+// more packings on request (opts.packings: the lab's adaptive one with other options, or tools/saloon/packing-search.js's). Otherwise as it was (#249 step 1).
+// #943: changed: the passengers' cabin named saloon, its names and files (the lab's own names above kept).
 // #249 step 2: opts.cabFixtures false leaves out the fixtures that stand in the driver's cab (their box's centre in its exclusion): the
 // cab's control panel (Control_Panel_18, x 5.42-6.94 m) marked by its box the floor behind the cab's partition by the front door, which
 // is open floor, part of the circulation area (maintainer, #249). The lab's own files keep them (the default).
@@ -12,11 +13,11 @@ import {searchPacking} from './packing-search.js';
 import {loadBodyFootprint} from './body-footprint.js';
 import {prepareStandingLayouts} from './standing-layouts.js';
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {pointInPolygon,excludedFromPassengers} from '../../src/passengers/cabin-space.js';
+import {pointInPolygon,excludedFromPassengers} from '../../src/passengers/saloon-space.js';
 // layout: prepareLayout's, model: the T3's GLB bytes, sha: their SHA-256; opts.packings: more packings to make
 // (adaptivePacking's options), opts.navigationOnly as the Node tool's --navigation-only
 export async function prepareFloor(layout,model,sha,opts={}){const files={};
-if(sha!==layout.assetSha256)throw new Error('Cabin source hash mismatch');
+if(sha!==layout.assetSha256)throw new Error('Saloon source hash mismatch');
 const source=await new GLTFLoader().parseAsync(model.slice(0),'');source.scene.updateMatrixWorld(true);
 const meshes=[];source.scene.traverse(o=>{if(o.isMesh)meshes.push(o);});
 function triangles(o){const a=o.geometry.attributes.position,idx=o.geometry.index?.array??Array.from({length:a.count},(_,i)=>i),out=[];for(let i=0;i<idx.length;i+=3)out.push([0,1,2].map(j=>new T.Vector3().fromBufferAttribute(a,idx[i+j]).applyMatrix4(o.matrixWorld)));return out;}
@@ -53,7 +54,7 @@ function survey(cell){
 const coarse=survey(.02),fine=survey(.01),target=layout.capacity.scenarioStandingTarget;
 const runs=[];for(let i=0;i<coarse.cat.length;){let j=i+1;while(j<coarse.cat.length&&coarse.cat[j]===coarse.cat[i])j++;runs.push(coarse.cat[i],j-i);i=j;}
 const navigation={schemaVersion:'0.1.0',assetSha256:layout.assetSha256,cell:coarse.cell,nx:coarse.nx,nz:coarse.nz,xMin:coarse.xMin,zMin:coarse.zMin,categories:categoryNames,runs,seatedFootprint:await loadBodyFootprint(layout,'Sit',{minY:.55}),method:'Source floor classification; root paths admit legroom/circulation/pockets and exclude fixtures, cab, margin, outside. Body-core clearance is explicit in the runtime navigator.'};
-files['t3-cabin-navigation.json']=navigation;
+files['t3-saloon-navigation.json']=navigation;
 if(opts.navigationOnly)return {files,summary:{navigationCells:coarse.cat.length,runs:runs.length/2,seatedFootprint:navigation.seatedFootprint}};
 let remainder=target;for(const r of coarse.regions){r.standingTargetShare=target*r.free/coarse.freeArea;r.proportionalAllocation=Math.floor(r.standingTargetShare);remainder-=r.proportionalAllocation;}
 for(const r of [...coarse.regions].sort((a,b)=>(b.standingTargetShare%1)-(a.standingTargetShare%1)).slice(0,remainder))r.proportionalAllocation++;
@@ -61,7 +62,7 @@ for(const r of [...coarse.regions].sort((a,b)=>(b.standingTargetShare%1)-(a.stan
 const seedPlaces=structuredClone((layout.standing.studyPlaces??layout.standing.places).slice(0,6));
 const bodyFootprint=await loadBodyFootprint(layout);const configurations=[...prepareStandingLayouts(layout,coarse,regions),adaptivePacking(layout,coarse,bodyFootprint),adaptivePacking(layout,coarse,bodyFootprint,{id:'loose',padding:.028,trials:16}),...(opts.packings??[]).map(o=>o.search?searchPacking(layout,coarse,bodyFootprint,o.search):adaptivePacking(layout,coarse,bodyFootprint,o))];const doorClearances=finishStandingLayouts(layout,coarse,regions,configurations),selected=configurations.find(c=>c.id==='adaptive'),packed=selected.places;
 layout.schemaVersion='0.6.0';layout.standing.status='Prepared rotated body-outline and row candidates; static fit does not validate operational capacity';layout.standing.studyPlaces=seedPlaces;layout.standing.configurations=configurations;layout.standing.selected='adaptive';layout.standing.doorClearances=doorClearances;layout.standing.bodyFootprint=bodyFootprint;layout.standing.places=packed;layout.standing.studyPlaceLimit=packed.length;layout.standing.placement=selected.placement;
-files['t3-cabin-layout.json']=layout;
+files['t3-saloon-layout.json']=layout;
 const report={schemaVersion:'0.2.0',assetSha256:layout.assetSha256,units:{coordinates:'metres',area:'square metres',density:'people per square metre'},method:'2 cm centre-sampled union of source horizontal passenger-floor triangles (including sloped cab floor only inside its exclusion), clipped to convex hull of inner-wall cross-section at Y=1.4 m; checked against 1 cm sampling',assumptions:{driverCab:layout.exclusions,seatObstacles:'World XZ bounding boxes of all passenger seats, Control_Panel fixtures and six floor-mounted poles; conservative rectangular footprints',legroom:'With all 24 seats occupied: authored forward 0.18–0.56 m × ±0.26 m beside each source cushion anchor; union with fixture footprints',wallEdgeInsetMetres:margin,aisleWidthMetres:.60,doorCirculation:'Main-level door-width strips from Z=-0.30 to +0.85 m; lower steps excluded from stationary standing',regionSplit:'Nearest door by longitudinal X coordinate, not a measured passenger-demand split'},referenceCapacity:layout.capacity,stressPlacement:configurations.find(c=>c.id==='dense').placement,area:{deckFootprint:coarse.levelDeckArea,passengerDeck:coarse.levelDeckArea-coarse.areas.cab,...coarse.areas,freeIncludingCirculation:coarse.freeArea,lowerEntryTreads:coarse.lowerStepArea},resolutionCheck:{coarseMetres:.02,fineMetres:.01,freeAreaAtFineResolution:fine.freeArea,absoluteFreeAreaDifference:Math.abs(fine.freeArea-coarse.freeArea),categoryDifferences:Object.fromEntries(Object.keys(coarse.areas).map(k=>[k,Math.abs(coarse.areas[k]-fine.areas[k])]))},regions:coarse.regions,referenceLoad:{seated:layout.seats.length,standing:target,personsPerFreeSquareMetre:target/coarse.freeArea,squareMetresPerStandingPerson:coarse.freeArea/target,personsPerPocketSquareMetre:target/coarse.areas['standing pockets'],allocationMethod:'86 distributed proportionally to net point-floor area including circulation; descriptive load scenario, not fitted avatar locations'},densityScenarios:[2,4,6,8].map(density=>({density,standingByArea:Math.floor(coarse.freeArea*density),totalByArea:layout.seats.length+Math.floor(coarse.freeArea*density)})),limits:['Model-space estimate, not a surveyed floor plan or certified capacity calculation.','Floor holes, simplified furniture, convex wall outline and authored allowances affect results more than numerical sampling alone.','Free area is point-floor area, not a body-centre packing solution; disconnected slivers and seated feet/body shapes need further review.','Circulation is part of the high-load reference denominator; preserving it empty leaves only the standing pockets.','Reference capacity does not establish a comfort density or support 86 collision-free current avatars.']};
 files['t3-floor-space.json']=report;
 // Exact classified raster rendered as vector runs; no decorative geometry or guessed proportions.

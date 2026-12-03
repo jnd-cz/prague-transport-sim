@@ -946,6 +946,23 @@ class Platforms(unittest.TestCase):
         self.assertTrue(np.allclose(gm.platform_planes(self.L, x, -y, z, np.ones(len(x), bool))[0], z))  # (the other side)
         self.assertTrue(np.allclose(gm.platform_planes(self.L, x, y, z, np.zeros(len(x), bool))[0], z))  # (no raised corner)
 
+    def test_a_slices_platform_reads_its_own_track(self):
+        # (a tile's slice of the city has no route, #715: the platform carries its track's path and top of rail and takes
+        # the same plane; where its track has no heights its corners are left)
+        x, y = self.corners()
+        z = 200.0 + 0.01 * x + 0.20 + 0.01 * -y + 0.03 * np.sin(x)
+        ok = np.ones(len(x), bool)
+        pf = {k: v for k, v in self.L["platforms"][0].items() if k != "path"}
+        own = {"platforms": [dict(pf, rail={"p": self.L["path"], "zs": self.L["heights"]["path"], "step": 2.0})]}
+        a, ma = gm.platform_planes(self.L, x, y, z, ok)
+        b, mb = gm.platform_planes(own, x, y, z, ok)
+        self.assertTrue(np.allclose(a, b) and (ma == mb).all() and ma.any())
+        gap = list(self.L["heights"]["path"])
+        gap[30:] = [None] * (len(gap) - 30)   # (no heights past 60 m)
+        b, mb = gm.platform_planes({"platforms": [dict(pf, rail={"p": self.L["path"], "zs": gap, "step": 2.0})]}, x, y, z, ok)
+        self.assertTrue(mb[x < 59].any() and not mb[x > 61].any() and np.allclose(b[x > 61], z[x > 61]))
+        self.assertTrue(np.allclose(gm.platform_planes({"platforms": [dict(own["platforms"][0], vienna=3.2)]}, x, y, z, ok)[0], z))
+
     def test_a_bare_hole_in_a_sidewalk_is_its_own_ground(self):
         def ring(x0, y0, x1, y1):
             return [[x0, y0, 190.0], [x1, y0, 190.0], [x1, y1, 190.0], [x0, y1, 190.0]]

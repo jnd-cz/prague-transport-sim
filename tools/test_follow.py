@@ -75,10 +75,10 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}", timeout=300000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=300000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.evaluate("document.getElementById('optObst').value = 'off'; document.getElementById('optAuto').checked = false")
             page.click("#btnStart")
-            page.wait_for_function("window.game && window.traffic", timeout=60000)
+            page.wait_for_function("() => window.game && window.traffic", timeout=60000)
             r = page.evaluate(RUN)
             browser.close()
     finally:

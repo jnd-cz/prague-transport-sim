@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The T3's cabin for the passengers (#249): python -P -E tools/cabin.py [--model GLB] [--out DIR] [--packing JSON ...]
+"""The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 
-Runs the passenger lab's preparation (tools/cabin/, from street-life-boarding v14) in a page on a T3 model's GLB: the
+Runs the passenger lab's preparation (tools/saloon/, from street-life-boarding v14) in a page on a T3 model's GLB: the
 layout (the 24 seats from their meshes, the three doors and their entry steps from the floor, the cab's exclusion),
 then the floor (a 2 cm grid of the passenger deck, cab, fixtures, legroom, edge margin, circulation and standing
 pockets; the navigation grid) and the standing packings (aligned, staggered and dense rows; the adaptive body
-outlines). Writes the lab's files into DIR (default reports/249/cabin): t3-cabin-layout.json, t3-cabin-navigation.json,
+outlines). Writes the lab's files into DIR (default reports/249/saloon): t3-saloon-layout.json, t3-saloon-navigation.json,
 t3-floor-space.json, floor-space.svg, capacity-layout.svg, packing-<id>.svg, and summary.json.
---timing LAYOUT runs the lab's timing scenarios (tools/cabin/passenger-timing.js) on a layout instead: each packing
+--timing LAYOUT runs the lab's timing scenarios (tools/saloon/passenger-timing.js) on a layout instead: each packing
 filled and emptied, and 10 out / 10 in, both exit policies, with the lab's checks; writes DIR/passenger-timing.json.
 --expect FILE compares the timings with a recorded result (the lab's tests/passenger-timing.json).
 --alight LAYOUT fills every packing of a layout and empties it again with the game's alighting pace
@@ -15,8 +15,8 @@ filled and emptied, and 10 out / 10 in, both exit policies, with the lab's check
 --model defaults to the game's assets/t3h/tatra-t3-hybrid-nc.glb; the lab's own GLB with --lab-floor reproduces its files
 (without it the floor behind the cab's partition by the front door is open floor: the cab's control panel no longer marks
 it as a fixture by its box; maintainer, 2026-11-25). --packing adds an adaptive packing with those options
-(adaptivePacking's: id, padding, trials; {"search": {...}} the search's own, tools/cabin/packing-search.js).
---game LAYOUT writes the game's cabin, assets/passengers/t3-cabin.json: one packing (--packing-id, the maintainer's s16f by default: the
+(adaptivePacking's: id, padding, trials; {"search": {...}} the search's own, tools/saloon/packing-search.js).
+--game LAYOUT writes the game's saloon, assets/passengers/t3-saloon.json: one packing (--packing-id, the maintainer's s16f by default: the
 search with 16 headings on 2 cm, 3000 moves, seed 1, 105 people a car) and the navigation grid beside the layout;
 --packing-from LAYOUT2 takes the packing from another layout of the model, each place checked to stand on LAYOUT's open floor
 (the game's: the 81 places searched on the lab's floor, on the corrected one, where the same search packs 80).
@@ -43,9 +43,9 @@ PERSON = os.path.join(ROOT, "assets", "people", "person-near.glb")
 RUN = """async ([model, person, assetId, opts]) => {
   const bytes = async (u) => (await fetch(u)).arrayBuffer();
   const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const { input } = await import('/tools/cabin/body-footprint.js');
-  const { prepareLayout } = await import('/tools/cabin/prepare-layout.js');
-  const { prepareFloor } = await import('/tools/cabin/prepare-floor.js');
+  const { input } = await import('/tools/saloon/body-footprint.js');
+  const { prepareLayout } = await import('/tools/saloon/prepare-layout.js');
+  const { prepareFloor } = await import('/tools/saloon/prepare-floor.js');
   const m = await bytes(model), p = await bytes(person), sha = await hex(m);
   input.person = p; input.personSha = await hex(p);
   const { layout, summary } = await prepareLayout(m, sha, assetId);
@@ -76,10 +76,10 @@ def prepare(model, opts):
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.route(base + "/__cabin.html", lambda r: r.fulfill(
+            page.route(base + "/__saloon.html", lambda r: r.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
             page.route(base + "/__model.glb", lambda r: r.fulfill(content_type="model/gltf-binary", body=glb))
-            page.goto(base + "/__cabin.html")
+            page.goto(base + "/__saloon.html")
             page.set_default_timeout(1800000)
             asset = os.path.splitext(os.path.basename(model))[0] + "-" + hashlib.sha256(glb).hexdigest()[:8]
             out = page.evaluate(RUN, [base + "/__model.glb", base + "/assets/people/person-near.glb", asset, opts])
@@ -97,7 +97,7 @@ def write(path, text):
 
 
 TIMING = """async ([layout, v7]) => {
-  const { passengerTiming } = await import('/tools/cabin/passenger-timing.js');
+  const { passengerTiming } = await import('/tools/saloon/passenger-timing.js');
   const t0 = performance.now(), out = passengerTiming(layout, v7);
   return { ...out, cpuSeconds: (performance.now() - t0) / 1000 };
 }"""
@@ -114,9 +114,9 @@ def timing(layout, v7):
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.route(base + "/__cabin.html", lambda r: r.fulfill(
+            page.route(base + "/__saloon.html", lambda r: r.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
-            page.goto(base + "/__cabin.html")
+            page.goto(base + "/__saloon.html")
             page.set_default_timeout(3600000)
             out = page.evaluate(TIMING, [layout, v7])
             browser.close()
@@ -130,11 +130,11 @@ def timing(layout, v7):
 ALIGHT = """async ([layout, pace]) => {
   const flow = await import('/src/passengers/exit-flow.js');
   const { createBoardingController } = await import('/src/passengers/boarding-state.js');
-  const { createPassengerTests } = await import('/tools/cabin/passenger-tests.js');
-  const { selectCabinPacking } = await import('/src/passengers/cabin-space.js');
+  const { createPassengerTests } = await import('/tools/saloon/passenger-tests.js');
+  const { selectSaloonPacking } = await import('/src/passengers/saloon-space.js');
   const out = {};
   for (const config of layout.standing.configurations) {
-    const c = createBoardingController(selectCabinPacking(layout, config.id), { exitPace: pace ?? flow.GAME_PACE }), t = createPassengerTests(c);
+    const c = createBoardingController(selectSaloonPacking(layout, config.id), { exitPace: pace ?? flow.GAME_PACE }), t = createPassengerTests(c);
     t.startFull();
     let n = 0;
     while (t.report().status === 'running' && n++ < 40000) { c.update(0.025); t.update(); }
@@ -153,9 +153,9 @@ def alight(layout, pace):
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]
             page = browser.new_page()
-            page.route(base + "/__cabin.html", lambda r: r.fulfill(
+            page.route(base + "/__saloon.html", lambda r: r.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
-            page.goto(base + "/__cabin.html")
+            page.goto(base + "/__saloon.html")
             page.set_default_timeout(3600000)
             out = page.evaluate(ALIGHT, [layout, pace])
             browser.close()
@@ -169,7 +169,7 @@ def timings(result):
     return {k: {s: v[s]["timings"] for s in ("full", "mixed", "boardingDoorFull")} for k, v in result["configurations"].items()}
 
 
-GAME = os.path.join(ROOT, "assets", "passengers", "t3-cabin.json")
+GAME = os.path.join(ROOT, "assets", "passengers", "t3-saloon.json")
 GAME_PACKING = "s16f"  # (maintainer, #249: 105 people per car kept: the search, 16 headings on 2 cm)
 # m over the top of rail: the game's platforms (src/platforms.js), for the lab's fixed 0.23 at the doors (#249 step 2:
 # the lab's fixed 0.23 m platform becomes the game's surface at that door); it places the people only, no time
@@ -205,7 +205,7 @@ def off_floor(navigation, places, step=0.01):
             z = min(zs)
             while z <= max(zs):
                 inside = False
-                for i in range(len(poly)):  # (even-odd rule, as src/passengers/cabin-space.js pointInPolygon)
+                for i in range(len(poly)):  # (even-odd rule, as src/passengers/saloon-space.js pointInPolygon)
                     (xi, zi), (xj, zj) = poly[i], poly[i - 1]
                     if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
                         inside = not inside
@@ -219,8 +219,8 @@ def off_floor(navigation, places, step=0.01):
     return bad
 
 
-def game_cabin(layout, navigation, packing, source=None):
-    """The game's cabin (src/passengers/consist.js): one packing of a prepared layout and its navigation grid, what the
+def game_saloon(layout, navigation, packing, source=None):
+    """The game's saloon (src/passengers/consist.js): one packing of a prepared layout and its navigation grid, what the
     passenger modules read of them and nothing else (the other packings, the studies, the world outlines left out).
     source: another layout of the same model to take the packing from (one searched on an earlier floor), every place of it
     checked to stand on this layout's open floor"""
@@ -239,7 +239,7 @@ def game_cabin(layout, navigation, packing, source=None):
     places = [{k: p[k] for k in keep if k in p} for p in config["places"]]
     pl = config.get("placement", {})
     return rounded({
-        "about": "The T3 cabin the passengers use (#249), generated by tools/cabin.py --game from the passenger lab's preparation "
+        "about": "The T3 saloon the passengers use (#249), generated by tools/saloon.py --game from the passenger lab's preparation "
                  "on the model of assetSha256: never edit by hand.",
         "schemaVersion": layout["schemaVersion"], "assetId": layout["assetId"], "assetSha256": layout["assetSha256"],
         "axes": layout["axes"], "units": layout["units"], "floorY": layout["floorY"],
@@ -265,7 +265,7 @@ def game_cabin(layout, navigation, packing, source=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--model", default=MODEL, help="the T3's GLB (default: the game's hybrid)")
-    ap.add_argument("--out", default=os.path.join(ROOT, "reports", "249", "cabin"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "reports", "249", "saloon"))
     ap.add_argument("--packing", action="append", default=[], help="an adaptive packing's options as JSON")
     ap.add_argument("--navigation-only", action="store_true")
     ap.add_argument("--lab-floor", action="store_true", help="the lab's floor: the cab's fixtures mark the floor by their boxes")
@@ -273,21 +273,21 @@ def main():
     ap.add_argument("--expect", metavar="FILE", help="with --timing: a recorded result to compare with")
     ap.add_argument("--alight", metavar="LAYOUT", help="fill and empty every packing with the game's alighting pace")
     ap.add_argument("--pace", help="with --alight: another pace as JSON (src/passengers/exit-flow.js PACE's fields)")
-    ap.add_argument("--game", metavar="LAYOUT", help="write the game's cabin (assets/passengers/t3-cabin.json) from this layout and the "
-                    "t3-cabin-navigation.json beside it")
+    ap.add_argument("--game", metavar="LAYOUT", help="write the game's saloon (assets/passengers/t3-saloon.json) from this layout and the "
+                    "t3-saloon-navigation.json beside it")
     ap.add_argument("--packing-id", default=GAME_PACKING, help=f"with --game: the packing (default {GAME_PACKING})")
     ap.add_argument("--packing-from", metavar="LAYOUT", help="with --game: take the packing from this layout of the same model, "
                     "each place checked on the --game layout's open floor")
     args = ap.parse_args()
     if args.game:
         layout = json.load(open(args.game, encoding="utf-8"))
-        nav = json.load(open(os.path.join(os.path.dirname(os.path.abspath(args.game)), "t3-cabin-navigation.json"), encoding="utf-8"))
+        nav = json.load(open(os.path.join(os.path.dirname(os.path.abspath(args.game)), "t3-saloon-navigation.json"), encoding="utf-8"))
         source = json.load(open(args.packing_from, encoding="utf-8")) if args.packing_from else None
-        cabin = game_cabin(layout, nav, args.packing_id, source)
-        write(GAME, json.dumps(cabin, separators=(",", ":"), ensure_ascii=False) + "\n")
-        c = cabin["capacity"]
+        saloon = game_saloon(layout, nav, args.packing_id, source)
+        write(GAME, json.dumps(saloon, separators=(",", ":"), ensure_ascii=False) + "\n")
+        c = saloon["capacity"]
         print(f"{os.path.relpath(GAME, ROOT)}: {c['seats']} seats + {c['standing']} standing ({args.packing_id}) = {c['shown']}, "
-              f"{os.path.getsize(GAME) // 1024} KB, model {cabin['assetSha256'][:16]}")
+              f"{os.path.getsize(GAME) // 1024} KB, model {saloon['assetSha256'][:16]}")
         return
     if args.alight:
         out = alight(json.load(open(args.alight, encoding="utf-8")), json.loads(args.pace) if args.pace else None)
@@ -320,7 +320,7 @@ def main():
     out = prepare(args.model, opts)
     os.makedirs(args.out, exist_ok=True)
     for name, v in out["files"].items():
-        text = v if isinstance(v, str) else json.dumps(v, indent=2 if name == "t3-cabin-layout.json" or name == "t3-floor-space.json" else None, ensure_ascii=False)
+        text = v if isinstance(v, str) else json.dumps(v, indent=2 if name == "t3-saloon-layout.json" or name == "t3-floor-space.json" else None, ensure_ascii=False)
         write(os.path.join(args.out, name), text)
     summary = {"model": os.path.relpath(args.model, ROOT).replace("\\", "/"), "sha256": out["sha"], "layout": out["layoutSummary"], **out["summary"]}
     write(os.path.join(args.out, "summary.json"), json.dumps(summary, indent=1, ensure_ascii=False))

@@ -52,7 +52,7 @@ def menu(page, url, short):
     if short:
         page.add_init_script(f"window.perfTestMs = {short}")
     page.goto(url, timeout=180000)
-    page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+    page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
 
 
 PS = ("Get-CimInstance Win32_Process -Filter \"Name='{exe}'\" | Where-Object {{ $_.ExecutablePath -like '*ms-playwright*' }} | "
@@ -144,16 +144,16 @@ def switch(page, url, lines, times, address=False):
                     page.goto(f"{base}?line={ln}", timeout=180000)  # (as pasted into the address bar)
                 else:
                     menu_ui.select(page, "#selLine", ln)  # (a navigation: the page loads the other line's world)
-                page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+                page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
                 page.wait_for_timeout(3000)
                 w.step(f"round {r + 1}: line {ln} loaded")
             page.evaluate("document.getElementById('optAuto').checked = true")
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             page.wait_for_timeout(20000)
             w.step(f"round {r + 1}: line {ln} driven")
             page.evaluate("document.getElementById('btnToMenu').click()")
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
 
 
 # every frame of the page made to take MS ms at least (a busy wait before it runs), as on a slow machine
@@ -189,7 +189,7 @@ def canvas(page):
 def perf_test(page, timeout):
     page.evaluate("delete window.perfTestResult")  # (the last run's)
     menu_ui.click(page, "#btnPerfTest")
-    page.wait_for_function("window.perfTestResult", timeout=timeout)
+    page.wait_for_function("() => window.perfTestResult", timeout=timeout)
     return page.evaluate("window.perfTestResult")
 
 
@@ -266,17 +266,17 @@ def main():
             menu(page, url, 8000)
             # some driving, then a note: the machine, the load times and the log go with it
             page.click("#btnStart")
-            page.wait_for_function("window.game && document.body.classList.contains('shift')", timeout=60000)
+            page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             page.wait_for_timeout(4000)
             page.keyboard.press("F9")
             page.wait_for_selector("#rpBox.show")
             page.fill("#rpNote", "jerky here")
             page.click("#rpSend")
-            page.wait_for_function("document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
-            page.wait_for_function("!document.getElementById('rpBox').classList.contains('show')", timeout=8000)
+            page.wait_for_function("() => document.getElementById('rpMsg').textContent.includes('Sent as')", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('rpBox').classList.contains('show')", timeout=8000)
             page.keyboard.press("Escape")
             page.evaluate("document.getElementById('btnToMenu').click()")
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=20000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
             size = canvas(page)
             page.evaluate(BLACK)
             res = perf_test(page, 120000)
@@ -285,7 +285,7 @@ def main():
             black = page.evaluate("[window.blackFrames, window.drawnFrames]")
             card = page.text_content("#resultsCard")
             page.click("#ptSend")
-            page.wait_for_function("document.getElementById('ptSend').textContent.includes('Sent')", timeout=20000)
+            page.wait_for_function("() => document.getElementById('ptSend').textContent.includes('Sent')", timeout=20000)
             # frames held to 68 ms each (the maintainer's N100 nettop): the game still keeps real time (#609)
             page.click("#ptMenu")
             page.evaluate(SLOW.replace("MS", "68"))
@@ -302,14 +302,14 @@ def main():
               return { first, frames: s.frames, cpuMs: s.cpuMs, cpuP90: s.cpuP90 };
             }""")
             page.goto(url.split("?")[0] + "?line=9", timeout=180000)
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=180000)
             page.evaluate("document.getElementById('optModel').value = 'simple'")
             menu_ui.click(page, "#btnPerfRef")
-            page.wait_for_function("window.perfTestResult", timeout=240000)
+            page.wait_for_function("() => window.perfTestResult", timeout=240000)
             ref = page.evaluate("window.perfTestResult")
             ref_title = page.text_content("#resultsCard h1")
             page.click("#ptMenu")
-            page.wait_for_function("!document.getElementById('menu').classList.contains('hidden') && document.getElementById('selLine')", timeout=180000)
+            page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && document.getElementById('selLine')", timeout=180000)
             back = page.evaluate("new URLSearchParams(location.search).get('line')")
             browser.close()
     finally:

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/standing-priority.mjs (sha256 9838298cea068874), run in a page
-// (tools/cabin.py) instead of Node: imports from src/passengers. Otherwise as it was (#249 step 1).
+// (tools/saloon.py) instead of Node: imports from src/passengers. Otherwise as it was (#249 step 1).
 import {transformFootprint,convexOverlap,bounds} from '../../src/passengers/packing-geometry.js';
 export function finishStandingLayouts(layout,floor,regions,configurations){
  const zones=layout.doors.map(d=>({id:d.id,xMin:d.x-d.openingWidth/2-.15,xMax:d.x+d.openingWidth/2+.15,zMin:-.55,zMax:1.1}));
