@@ -23,7 +23,9 @@ data/city.features.json, #973; it reads the survey and the platforms), and the t
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
 data/city.depots.json, #985). After the lines' heights, which write the city's with them, the
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
-data/city.crosslevel.json): both read the built top of rail. Then per line:
+data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
+data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
+stage C). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -264,7 +266,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track")]  # (the graph, the platforms; #985 step 5)
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
-              (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge")]  # (the decks, the styles)
+              (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
+              (["street_profile.py", "--city"], "city_street_profile.log", "the city's street surface")]  # (the heights, decks)
 
 
 def city():

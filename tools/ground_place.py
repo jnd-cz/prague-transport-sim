@@ -442,7 +442,7 @@ def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False
     return rep
 
 
-def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print):
+def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=False):
     """A tile's ground built from the city's files (#715 stage C5): the tile's slice of the city in a line's shape
     (tools/city_tile.py, its OSM layers too) held as the city's line (tools/place_files.py HELD) and built by
     ground_mesh.build(within=the tile and `ring` tiles round it), then against each line's written copy of the tile
@@ -461,10 +461,13 @@ def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print):
     place_files.HELD[place_files.CITY] = (city_tile.as_line(sl), {"areas": [a for _, a in sl["areas"]]})
     mid, within = [(e, n)], city_tile.box_of(e, n, ring)
     try:
-        import street_profile   # (the city's street surface, its squares over the box: no file of the city's yet)
-        t1 = time.time()
-        gm.STREETS[place_files.CITY] = street_profile.rebuilt(place_files.CITY, within)
-        log(f"city {tile}: {len(gm.STREETS[place_files.CITY])} squares of the street surface in {time.time() - t1:.0f} s")
+        # (the city's street surface: its file, data/city.streets.* (street_profile --city, a rebuild step), else or with
+        # `streets` its squares over the box built here, 26 s a square)
+        if streets or not os.path.exists(place_files.data(ROOT, place_files.CITY, "streets.json")):
+            import street_profile
+            t1 = time.time()
+            gm.STREETS[place_files.CITY] = street_profile.rebuilt(place_files.CITY, within)
+            log(f"city {tile}: {len(gm.STREETS[place_files.CITY])} squares of the street surface in {time.time() - t1:.0f} s")
         built = gm.build(place_files.CITY, mesh, threads, log=log, within=within)
     finally:
         place_files.HELD.pop(place_files.CITY, None)
@@ -623,7 +626,7 @@ def main(argv=None):
         from baseline_store import HeavyJob
         snapshot.require_current_data(ROOT)
         with HeavyJob("city tile", share={"gb": PLACE_GB[0], "cores": 1}, expect=PLACE_S[1]):
-            city_run(a.city, a.ring, a.mesh, a.threads)
+            city_run(a.city, a.ring, a.mesh, a.threads, streets=a.streets)
         return 0
     import ground_rules as gr
     known = places()
