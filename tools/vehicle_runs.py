@@ -23,7 +23,9 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    the feed has as many runs as were observed. A run that goes on as a night line (routes.txt `is_night`) is filed
    after the day runs and numbered above them, but in the 70s on some lines in an order the file does not give
    (observed 2026-12-02, #985): it is numbered by order and marked `night`. Its depot is the pull-out's (op 7 or the first stop's gate), else the
-   pull-in's; the card's digit is the depot's.
+   pull-in's, else (no depot in the feed at either end) the depot nearest by track to its first platform for a pull-out,
+   else to its last for a pull-in (data/city.depots.json, tools/stop_depots.py; a depot serving only some lines is
+   taken only for those); the card's digit is the depot's.
 4. **Vehicles.** A run that goes into a depot and out again later (after the morning peak, or any pull-in followed by
    a pull-out) keeps its number, but the tram after the break is the depot's choice, perhaps another (the user, #985):
    the run is cut into vehicle stretches where a trip pulls in (op 8), where one pulls out (op 7), or where two trips
@@ -47,6 +49,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GTFS_ZIP = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 TRUTH = os.path.join(ROOT, "data", "truth.json")
+TRACK = os.path.join(ROOT, "data", "city.depots.json")  # the depots nearest by track to each platform (tools/stop_depots.py)
 GATE = 750.0     # m: a stop this near a depot's stop is where a vehicle leaves or enters the depot (#985 section 4)
 RADIUS = 400.0   # m: a terminus's arrival and departure platforms (p99 of the file's own joins: 213 m)
 GAP = 3600       # s: the longest layover a stitch bridges
@@ -162,9 +165,14 @@ def places(stops):
     return {s: (float(a), float(b)) for s, a, b in zip(ids, x, y)}
 
 
-def read_facts(path=TRUTH):
+def read_facts(path=TRUTH, track=TRACK):
+    """data/truth.json vehicleRuns, with `track` (data/city.depots.json's platforms) where the data has it."""
     with open(path, encoding="utf-8") as f:
-        return json.load(f)["vehicleRuns"]
+        facts = json.load(f)["vehicleRuns"]
+    if track and os.path.exists(track):
+        with open(track, encoding="utf-8") as f:
+            facts = {**facts, "track": json.load(f)["stops"]}
+    return facts
 
 
 class Depots:
@@ -172,6 +180,8 @@ class Depots:
 
     def __init__(self, facts, stops, xy):
         self.digit, self.place = {}, {}
+        self.lines = {d["name"]: set(d["lines"]) for d in facts["depots"] if d.get("lines")}
+        self.track = facts.get("track") or {}
         for d in facts["depots"]:
             pts = [xy[s] for s, v in stops.items() if v[0] == d["stop"] and s in xy]
             if pts:
@@ -185,6 +195,14 @@ class Depots:
         x, y = self.xy[stop]
         d, name = min((math.hypot(x - p[0], y - p[1]), k) for k, p in self.place.items())
         return name if d <= GATE else None
+
+    def by_track(self, stop, way, lines):
+        """The depot nearest by track to a platform (`way`: "out" a pull-out to it, "in" a pull-in from it) of those
+        serving all of `lines` (a depot with `lines` in the facts serves only them), or None."""
+        for name, _ in self.track.get(stop, {}).get(way, ()):
+            if name in self.place and (name not in self.lines or set(lines) <= self.lines[name]):
+                return name
+        return None
 
 
 def pieces(trips):
@@ -287,12 +305,19 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
         out_d, in_d = depots.gate(ts[0].first), depots.gate(ts[-1].last)
         how = ("out:" + ("op7" if ts[0].op0 == 7 else "gate") if out_d else "") + \
               (" in:" + ("op8" if ts[-1].op1 == 8 else "gate") if in_d else "")
+        lines = {t.line for t in ts}
+        out_t = in_t = None
+        if not (out_d or in_d):  # (no depot in the feed at either end: the nearest by track, step 5)
+            out_t, in_t = depots.by_track(ts[0].first, "out", lines), depots.by_track(ts[-1].last, "in", lines)
+            how = ("out:track" if out_t else "") + (" in:track" if in_t else "")
+        depot = out_d or in_d or out_t or in_t
         vs = []
         for v in vehicles(ts, depots, gap):
             vo, vi = depots.gate(v[0].first), depots.gate(v[-1].last)
-            vs.append({"trips": v, "depot": vo or vi or out_d or in_d, "depotIn": vi or vo})
-        out.append({"group": group, "place": place, "pieces": len(c), "trips": ts, "vehicles": vs, "depot": out_d or in_d,
-                    "depotIn": in_d or out_d, "how": how.strip() or "none",
+            vd = vo or vi or depot or depots.by_track(v[0].first, "out", lines) or depots.by_track(v[-1].last, "in", lines)
+            vs.append({"trips": v, "depot": vd, "depotIn": vi or vo})
+        out.append({"group": group, "place": place, "pieces": len(c), "trips": ts, "vehicles": vs, "depot": depot,
+                    "depotIn": in_d or out_d or in_t or out_t, "how": how.strip() or "none",
                     "stitched": [(pcs[a][-1].id, pcs[b][0].id) for a, b in zip(c, c[1:])]})
     out.sort(key=lambda r: r["place"])
     seq = collections.Counter()

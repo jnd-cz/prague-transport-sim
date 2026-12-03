@@ -132,6 +132,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `step_inputs.py` (-I): A build step's input that may be missing (#701). · DEVELOPING.md › The city's steps
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, a… · DEVELOPING.md › The step cache
 - `stepped_review.py` (-P -E): Review cards for the curves drawn in steps (#368): every place tools/lint.js `steppedCurves`… · DEVELOPING.md › The single steps
+- `stop_depots.py` (-P -E): The depot nearest by track to every tram platform (#985 step 5): data/city.depots.json, which the vehicle runs read
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.

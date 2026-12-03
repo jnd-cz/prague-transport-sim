@@ -159,6 +159,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the pull-out's, else the pull-in's (275 of 482 runs have both rows, 202 more a gate; 7 pull in elsewhere than
   they left). Runs ending at an open terminus (Sídliště Řepy, Lehovec, Spořilov; evening and night runs among them)
   drive in unpublished; there the depot nearest by track is the pull-out's on 111 of 133, in a straight line on 88.
+  Reversing inside a depot or right next to it is permitted (the user, 2026-12-02, #985): Motol is entered from the
+  west so (Sídliště Řepy → Motol's yard 3.6 km; with no reversing at all the graph's tracks gave 22.4). A run with no
+  depot in the feed at either end (5 on 2026-10-21: line 4's at Radlická and a night run) takes the depot nearest by
+  track to its platforms (`data/city.depots.json`, tools/stop_depots.py): Motol for line 4, as observed in service on
+  2026-12-02. Střešovice serves only line 23 (the user, #26) and is taken for no other line's run.
 - **The trams' part of PID's feed is an eighth of it** (#985): every tram route, every day type, shapes kept, 52 MB →
   6.6 MB (`data/tram.gtfs.zip`, tools/tram_feed.py; today's feed of 2026-12-02: 5.0 MB). The page reads its runs in
   0.7-0.9 s, the whole feed's in 2.3-2.7 s (a worker, headless Chromium on the 4-core Linux machine). A zip the player

@@ -54,6 +54,10 @@ class Picker(unittest.TestCase):
             page.route("**/data/tram.gtfs.zip", lambda route: route.fulfill(path=package))
             page.goto(f"{base}/index.html?line=37")
             page.wait_for_function(LOADED)
+            if os.path.exists(os.path.join(ROOT, "data", "city.depots.json")):
+                # (the depots nearest by track reach the page: line 4's Radlická runs get Motol, #985 step 5)
+                track = page.evaluate("window.runCards.runs.filter((r) => r.how.includes('track')).map((r) => [r.group, r.depot])")
+                self.assertIn(["4", "Motol"], track)
             page.evaluate("document.getElementById('pickBox').open = true")
             self.assertEqual(page.input_value("#pickLine"), "37")
             note = page.inner_text("#pickNote")

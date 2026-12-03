@@ -1,7 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
-  "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985)",
+  "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
   "stopPlaces": "tools/city_platforms.py: a misplaced stop bound at its place, the known ones named by --flags; tools/city_stops_review.py: no card where it settles a stop, the maintainer's word on the card where not; --import writes it (#967)",
@@ -10214,7 +10214,11 @@
    {
     "name": "Střešovice",
     "stop": "Vozovna Střešovice",
-    "digit": 6
+    "digit": 6,
+    "lines": [
+     "23"
+    ],
+    "linesSource": "the user, #26 (2026-10-30): Střešovice runs only the heritage line 23 (and the historic 4x lines, which are not in PID's GTFS); a depot nearest by track is taken only for a run of its lines (#985)"
    },
    {
     "name": "Vokovice",

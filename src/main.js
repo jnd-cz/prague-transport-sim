@@ -420,7 +420,7 @@ async function applyCards() {
   showGtfs();
   try {
     const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
-    const got = await readRuns(buffer, truth.vehicleRuns, date, { calls: true });
+    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true });
     day = got;
     dayRows = tripRows(got);
     fillPickLists();
@@ -515,8 +515,14 @@ $('optGtfs').addEventListener('change', async () => {
   $('optGtfs').value = '';
   await applyCards();
 });
-// (the game's timetable, fetched beside the world: nothing waits for it)
+// (the game's timetable, fetched beside the world: nothing waits for it; and the depots nearest by track to each
+// platform, data/city.depots.json, for the runs the timetable gives no depot, #985 step 5)
+let depotTrack = null;
 void (async () => {
+  try {
+    const res = await fetch('data/city.depots.json');
+    if (res.ok) depotTrack = (await res.json()).stops;
+  } catch { /* none in the data: those runs have no depot */ }
   try {
     const res = await fetch('data/tram.gtfs.zip');
     if (res.ok) {
