@@ -9,16 +9,16 @@
 // a route the built world does not cover is listed with its reason). Pure: src/main.js draws it.
 
 // the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
-// head, group, run, digit, nth, of, night }]
+// head, shape, group, run, digit, nth, of, night }]
 export function tripRows(got) {
   const runOf = new Map();
   for (const r of got.runs) {
     r.trips.forEach((id, k) => runOf.set(id, { r, k }));
     for (const v of r.vehicles) for (const id of v.trips) runOf.get(id).digit = v.digit ?? r.digit;
   }
-  return got.trips.map(([id, line, from, dep, to, arr, head], i) => {
+  return got.trips.map(([id, line, from, dep, to, arr, head, shape], i) => {
     const x = runOf.get(id);
-    return { i, id, line, from, dep, to, arr, head, group: x?.r.group ?? line, run: x?.r.number ?? null,
+    return { i, id, line, from, dep, to, arr, head, shape: shape || null, group: x?.r.group ?? line, run: x?.r.number ?? null,
       digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night };
   });
 }
@@ -48,11 +48,17 @@ function cmpLine(a, b) {
   return x[0] - y[0] || x[1].localeCompare(y[1]);
 }
 
-// where a trip is driven: { here: timetable row } on this page's line, { line } another built line's, or { not: true }.
-// `here`: Map(`${line}|${first stop}|${dep}` -> row) of this page's timetable; `built`: data/lines.json's lines.
-export function whereDriven(r, here, built) {
+// where a trip is driven: { here: timetable row } on this page's line, { line } another built line's, or { not: true,
+// why? }. `here`: Map(`${line}|${first stop}|${dep}` -> row) of this page's timetable; `built`: data/lines.json's lines;
+// `offDrawn(shape)`: null where the trip's route (its shape's, data/city.routes.json) runs along this line's drawn route,
+// else why not (src/routeFile.js along; #32): a trip of the timetable's row whose route leaves the built track is not
+// driven here.
+export function whereDriven(r, here, built, offDrawn = () => null) {
   const k = here.get(`${r.line}|${r.from}|${r.dep}`);
-  if (k !== undefined) return { here: k };
+  if (k !== undefined) {
+    const why = r.shape ? offDrawn(r.shape) : null;
+    return why ? { not: true, why } : { here: k };
+  }
   const l = built.find((b) => b.line === r.line && b.from === r.from && (b.then || b.to === r.to));
   return l ? { line: l.line } : { not: true };
 }

@@ -136,9 +136,11 @@ export class Game {
     if (graph && gr) {
       graph.reset();
       const at = (s) => route.at(s);
-      this.track = { switches: gr.facing(at), trackwork: { ...gr.trackwork(at), loops: data.trackwork?.loops || [] } };
+      this.track = { switches: gr.facing(at), trackwork: { ...gr.trackwork(at), loops: data.trackwork?.loops || [] },
+        // (where each route came from: the timetable's shapes in data/city.routes.json, or the line file's, and why)
+        routes: Object.fromEntries(Object.entries(data.trackRoutes || {}).map(([k, r]) => [k, { shapes: r.shapes, from: r.from, why: r.why }])) };
       tram.place = new TrackPlace(gr, 0, tram.length);
-      if (this.backRoute && data.route.pathBack?.length) this.backRoute.graphRoute = new GraphRoute(graph, data.route.pathBack);
+      if (this.backRoute && data.trackRoutes?.pathBack) this.backRoute.graphRoute = new GraphRoute(graph, data.trackRoutes.pathBack.pieces);
     } else this.track = { switches: data.switches, trackwork: data.trackwork || null };
     this._initStops();
     this._initSignals();
