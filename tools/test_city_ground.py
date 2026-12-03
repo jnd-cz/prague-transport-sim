@@ -184,6 +184,9 @@ class TheSummary(unittest.TestCase):
         s = cg.seams(reps(east_off), "200 m")
         self.assertEqual((s["sides"], s["the same"], s["points in one tile only"], s["points at another height"], s["most cm"]), (1, 0, 1, 1, 3.0))
         self.assertEqual(s["not the same"][0]["tiles"], [geo.tile_name(3, 5), geo.tile_name(4, 5)])
+        # (a wall on the tiles' line is one tile's: the other has its top's height alone at that place)
+        s = cg.seams(reps(mm((ex0, y0 + 10, 200000), (ex0, y0 + 20, 201500))), "200 m")
+        self.assertEqual((s["the same"], s["with a wall"], s["points in one tile only"], s["not the same"]), (0, 1, 0, []))
         # (through a file: lists in place of tuples)
         import json
         self.assertEqual(cg.seams(json.loads(json.dumps(reps(east_same))), "200 m")["the same"], 1)

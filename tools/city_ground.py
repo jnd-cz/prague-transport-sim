@@ -284,12 +284,15 @@ def border_of(V, box, q=1000):
 
 
 def seams(reps, label):
-    """The tiles' shared sides compared, of the builds `label` (their reports' `border`): {sides, the same, points in
-    one tile only, points at another height (the same place along the side in both, no height in common), not the
-    same (the first few)}."""
+    """The tiles' shared sides compared, of the builds `label` (their reports' `border`): {sides, the same, with a wall
+    (the same places, a height in common at each, and a second height in one tile: a wall standing on the tiles' line
+    is one tile's, by its triangles' centres; the lines' published tiles have them too, 28 of line 9's 283 sides),
+    points in one tile only, points at another height (the same place along the side in both, no height in common),
+    not the same (the first few of those with either)}."""
     import city_tile
     by = {city_tile.cell(r["tile"]): r["border"][label] for r in reps if label in (r.get("border") or {})}
-    out = {"sides": 0, "the same": 0, "points in one tile only": 0, "points at another height": 0, "most cm": 0.0, "not the same": []}
+    out = {"sides": 0, "the same": 0, "with a wall": 0, "points in one tile only": 0, "points at another height": 0, "most cm": 0.0,
+           "not the same": []}
     for (e, n), b in sorted(by.items()):
         for other, mine, theirs in (((e + 1, n), "E", "W"), ((e, n + 1), "N", "S")):
             if other not in by:
@@ -306,6 +309,9 @@ def seams(reps, label):
                 kc.setdefault(k, set()).add(z)
             one = len(set(ka) ^ set(kc))
             off = [min(abs(x - y) for x in ka[k] for y in kc[k]) for k in set(ka) & set(kc) if not ka[k] & kc[k]]
+            if not one and not off:
+                out["with a wall"] += 1
+                continue
             out["points in one tile only"] += one
             out["points at another height"] += len(off)
             out["most cm"] = max(out["most cm"], max(off, default=0) / 10.0)
@@ -504,8 +510,9 @@ def summary_lines(s):
                    + ", ".join(f"{k} {v['median']}" for k, v in top))
     for label, m in (s.get("seams") or {}).items():
         if m["sides"]:
-            out.append(f"  seams, {label}: {m['the same']} of {m['sides']} shared sides the same; on the others {m['points in one tile only']} "
-                       f"points in one tile only, {m['points at another height']} at another height (max {m['most cm']} cm)")
+            out.append(f"  seams, {label}: {m['the same']} of {m['sides']} shared sides the same, {m.get('with a wall', 0)} more with a wall "
+                       f"on the side; on the others {m['points in one tile only']} points in one tile only, "
+                       f"{m['points at another height']} at another height (max {m['most cm']} cm)")
     for label, m in s["margins"].items():
         out.append(f"  {label} against the ring: {m['the same']} of {m['tiles']} tiles the same; in the others {m['triangles in one only']} "
                    f"triangles and {m['vertices in one only']} vertices in one only, {m['points at another height']} points at another "
