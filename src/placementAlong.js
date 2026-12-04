@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What stands on the track, read along a route (#32 step 2, #34): data/city.placement.json (tools/city_placement.py,
+// #1025) places the signals, the stops, the crossings and the roads over the track per edge of the city's graph and
+// direction, each place [edge, m] (m along the edge from its first node) with `dir` (1 the way from the edge's first
+// node). Read along a route's pieces (src/graphRoute.js) they are the lists at `s` the line file holds for its own
+// direction, for any route and either direction. The reading is tools/city_placement_check.py's (`resolve`,
+// `walk_signals`, `on_walk`); tools/test_placement_along.py holds the two to the same lists.
+
+// pieces after (before) a signal's where a route's way out (in) is looked for (tools/city_placement.py AHEAD)
+export const AHEAD = 12;
+// m: a crossing this near after one is the same (tools/placement.py CROSSING_GAP)
+const CROSSING_GAP = 25;
+
+export class PlacementAlong {
+  // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
+  constructor(route) {
+    this.route = route;
+    this.on = new Map(); // `${edge},${dir}` -> [piece index]
+    route.pieces.forEach((p, k) => {
+      const key = `${p.edge},${p.dir}`;
+      if (!this.on.has(key)) this.on.set(key, []);
+      this.on.get(key).push(k);
+    });
+  }
+
+  // the piece passing (e, m) the way d, or -1
+  pieceAt(e, m, d) {
+    for (const k of this.on.get(`${e},${d}`) || []) {
+      const p = this.route.pieces[k];
+      if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) return k;
+    }
+    return -1;
+  }
+
+  // the route's s at the place (e, m) passed the way d, or null (the metres on from the piece's start, as the walks read)
+  sOf(e, m, d) {
+    const k = this.pieceAt(e, m, d);
+    if (k < 0) return null;
+    const p = this.route.pieces[k];
+    return p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1);
+  }
+
+  // the route's s at a place either way, or null
+  sEither(place) {
+    if (!place) return null;
+    return this.sOf(place[0], place[1], 1) ?? this.sOf(place[0], place[1], -1);
+  }
+
+  // A signal record as this route reads it: the way out (`leg`) or in (`from`) it takes where `ways` lists it, null where
+  // that way has none (tools/city_placement_check.py resolve).
+  resolve(rec) {
+    if (!rec.ways) return rec;
+    const [e, m] = rec.s0, P = this.route.pieces;
+    let seq = null, back = null;
+    for (const d of [1, -1]) {
+      const k = this.pieceAt(e, m, d);
+      if (k < 0) continue;
+      seq = new Set(P.slice(k + 1, k + 1 + AHEAD).map((p) => p.entry));
+      back = new Set(P.slice(Math.max(0, k - AHEAD), k).map((p) => p.exit));
+      break;
+    }
+    for (const w of rec.ways) {
+      const out = 'leg' in w && ((w.leg !== null && seq && seq.has(w.leg)) || (w.leg === null && !seq));
+      const inn = 'from' in w && back && back.has(w.from);
+      if (out || inn) {
+        if (w.none) return null;
+        const r = { ...rec };
+        for (const [k, v] of Object.entries(w)) if (k !== 'leg' && k !== 'from') r[k] = v;
+        return r;
+      }
+    }
+    return rec;
+  }
+
+  // The signals the route passes, by their s0, as the line file's `signals`: { id, s0, s (the stop line), cross, edge,
+  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule } at the route's s (tools/city_placement_check.py
+  // walk_signals: the record the route reads, its stop line passed the record's way).
+  signals(list) {
+    const out = [];
+    for (const { s0, at, r } of this.signalRecords(list)) {
+      const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule };
+      if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
+      for (const k of ['demand', 'drop', 'hang', 'head']) if (r[k] !== undefined) d[k] = r[k];
+      out.push(d);
+    }
+    return out.sort((a, b) => a.s0 - b.s0);
+  }
+
+  // [{ s0, at, r }]: the records the route reads (r: with the way it takes), their s0 and stop line at its s
+  signalRecords(list) {
+    const out = [];
+    for (const rec of list) {
+      const s0 = this.sEither(rec.s0);
+      if (s0 === null) continue;
+      const r = this.resolve(rec);
+      if (!r) continue;
+      const at = this.sEither(r.at);
+      if (at === null || this.sOf(r.at[0], r.at[1], r.dir) === null) continue;
+      out.push({ s0, at, r });
+    }
+    return out.sort((a, b) => a.s0 - b.s0);
+  }
+
+  // The stops whose stop point the route passes their way, by s, as the line file's `stops` (their `s` the stop point):
+  // { id, name, s, sign?, signSrc?, signOff?, p0?, p1?, side, off, request, vienna }.
+  stops(list) {
+    const out = [];
+    for (const st of list) {
+      const s = st.point && this.sOf(st.point[0], st.point[1], st.dir);
+      if (s === null || s === undefined) continue;
+      const d = { id: st.id, name: st.name, s, side: st.side, off: st.off, request: !!st.request, vienna: st.vienna ?? null };
+      if (st.sign) { d.sign = this.sEither(st.sign); d.signSrc = st.signSrc; if (st.signOff !== undefined) d.signOff = st.signOff; }
+      if (st.p0) d.p0 = this.sEither(st.p0);
+      if (st.p1) d.p1 = this.sEither(st.p1);
+      out.push(d);
+    }
+    return out.sort((a, b) => a.s - b.s);
+  }
+
+  // The crossings over the track the route meets, either way, as the line file's `crossings`: [s], every place of each
+  // on the route, one where several lie within CROSSING_GAP m after the first (tools/placement.py merged_crossings)
+  crossings(list) {
+    const found = [];
+    for (const c of list) for (const q of c.on) { const v = this.sEither(q); if (v !== null) found.push(v); }
+    found.sort((a, b) => a - b);
+    const out = [];
+    for (const s of found) if (!out.length || s - out[out.length - 1] >= CROSSING_GAP) out.push(s);
+    return out;
+  }
+
+  // The roads and footways over the track: [{ way, kind, s, half }] by s
+  roads(list) {
+    const out = [];
+    for (const r of list) {
+      const s = this.sEither(r.on);
+      if (s !== null) out.push({ way: r.way, kind: r.kind, s, half: r.half });
+    }
+    return out.sort((a, b) => a.s - b.s);
+  }
+}

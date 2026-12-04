@@ -146,6 +146,7 @@ things are done, and why a rule exists, is in the files it points to:
 |---|---|---|---|
 | stops, load10 | 9 seed 2; 17 `load10` seed 5 | one brake-to-drive change with nothing in front, 1.7 m before the stop point (Klamovka s 6091; Strossmayerovo náměstí s 14589) | #756 |
 | page load | lines without them | console 404s for optional sidecars (`line9.dtm.json`, `.signals`) | (expected) |
+| `test_ground_mesh` crack check | 9, 17, 22, 23 | 1 mm cracks at tile borders, a border crossing rounded to either mm in the two tiles: 9, 3, 9, 6 edges used once (batch I's data) | #1053 |
 
 ## Code and docs
 
