@@ -775,6 +775,8 @@ the real mirror at 1280×720, 3840×2160 and 390×844 in `reports/shots/mirror79
 ```bash
 python -P -E tools/shot.py --line 17 --s 5064 --view cab --ref origin/main
 python -P -E tools/shot.py --line 17 --s 5064 --view review --ref ../other-checkout
+python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --orbit 4 --pitch 20 --dist 40 --ref origin/main
+python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --cams "110,8,20;290,8,20" --jpg
 python -I tools/datadiff.py --line 17 dtm
 python -I tools/datadiff.py --line 17 zps --at=-2489,-8331 --radius 5
 python -I tools/datadiff.py --line 17 dtm --ref '5d6c427^'
@@ -785,8 +787,38 @@ Views: `cab` (default), `chase`, `review` (`--drawn`: from above as the game dra
 surface classes, kerbs, seams and track line over it). The tram is paused at `s`, traffic and HUD are hidden;
 review uses `&at=` at that route point. Both sides use the current view's exact camera, so a changed
 profile cannot move the comparison camera. It starts its own free-port servers, one view at a time.
-The reference defaults to `origin/main`: a git revision is exported temporarily with its published
-data from `TRAMDATA_CACHE`; a directory uses its working files. Neither checkout is modified.
+A reference is drawn only when `--ref` names one (#1020; before, `origin/main` by default): a git revision is
+exported temporarily with its published data from `TRAMDATA_CACHE`; a directory uses its working files. Neither
+checkout is modified. A hook a picture does without (`shot.OPTIONAL`) is skipped with one line when an older
+reference lacks it: `--ref alpha-4` renders.
+
+Several review cameras come from one page load a side (#1020): `--cams "yaw,pitch,dist;…"` (degrees, m round
+`--at`) or `--orbit N` (N headings from `--yaw` on, at `--pitch` and `--dist`). Each gives its picture (and pair),
+and a labelled grid holds them all: a camera a row, current beside reference. With `--at` the review page opens at
+once, without the game's menu and start. A review camera's file names carry it (`…-y110p8d20`); `--name` sets the
+name. `--out FILE.png` or `.jpg` writes only the picture that sums the run up (the grid, else the pair, else the
+picture) with its JSON beside it, and `--jpg` writes JPEGs of at most 200 KB, the size `docs/reviews/` takes.
+
+The review page takes its views from its address (`src/reviewView.js`, #1020), so the browser pane, `shot.py` and
+a link in a PR give the same view; `shot.py` passes them to both sides:
+
+| address | `shot.py` | what it shows |
+|---|---|---|
+| `&from=x,y,z&at=x,y[,z]` | `--from X,Y,Z --at X,Y[,Z]` | stand at a point, look at another (its height given, else the ground's): under a deck |
+| `&hide=decks,buildings` | `--hide …` | the world's parts left out: `decks` (the survey's surfaces over the ground and the bridge models), `buildings`, `trees`, `wires`, `roads`, `tracks`, `ground` |
+| `&xray=decks` | `--xray …` | the parts drawn see-through (in a section, solid) |
+| `&section=x1,y1,x2,y2[,w]` | `--section …` (repeatable) | a slab `w` m wide (default 2) along the line, square on from its side, with heights every metre and distances every 5 m; after the other pictures, from the same load |
+| `&mark=x,y[,z]:label` | `--mark …` (repeatable) | a pin with its label |
+| `&path=x1,y1;x2,y2;…` | `--path …` (repeatable) | a line laid on the ground |
+| `&heights[=z\|dem\|survey]` | `--heights [MODE]` | the ground coloured by its height, or by its height over the line's bare-earth grid (`data/lineN.json` terrain: DMR 5G of 2009-2013 every 10 m, not the IPR 1 m raster the ground is built from: a view of what stands over the land, not a check of the ground) or over the survey, with a legend |
+
+`shot.py --place NAME` takes a ground place of `data/truth.json` (`groundPlaces`): its line, `--at`, its overlay
+where `reports/places/NAME/overlay` is built, and a section picture for each of its sections. Every picture carries
+a caption strip: the line, the place and the camera; the commit and the data snapshot of its side; a scale bar of
+round metres at the target and a north arrow (a section: its line's bearing). Libeň's deck from under it and along
+its middle, from one command:
+`python -P -E tools/shot.py --line 37 --view review --at 5947,694 --yaw 132 --pitch 25 --dist 45 --xray decks
+--section 5915,662,5979,726,3`.
 
 `datadiff.py` compares working `dtm`, `zps` or `line` JSON with the SHA-256-verified published version
 named by `data/MANIFEST.json`, read from the machine cache. `--ref DIR|REV` selects another published
@@ -1030,14 +1062,24 @@ the pinned #291 and only proposes.
   under 4). `headless.py` sizes its pages by what that leaves. A shared job goes before the alone jobs waiting ahead
   of it, and the shared ones queued behind the first of them, when 1.5× its expected time ends before the jobs
   running now are expected to end: those could not start sooner (`HeavyJob.BACKFILL`, #829; on 2026-11-23 three
-  shared jobs of 3-6 min waited an hour behind two test runs that waited for a shared one). With any of those times
-  not known it keeps its turn; one that runs over delays a job alone but never runs beside it. A ticket from a
+  shared jobs of 3-6 min waited an hour behind two test runs that waited for a shared one). A running job past its
+  expected time is taken to end at its kind's longest run over its median times that time, once that has passed at
+  its watch's end (`baseline_store.late_end`, #1019; before, a late job stopped all backfill, and on 2026-12-03 a
+  12-min ground place waited 106 min behind two suites that ran over). With any of those ends not known it keeps its
+  turn; one that runs over delays a job alone but never runs beside it. A ticket from a
   checkout older than #728 is a job alone, and such a checkout's jobs wait for every job as before. A tool becomes shared when its peak is measured
   and written at its `HeavyJob(...)`.
 - By day (07:00-23:00) a job expected over 30 min, or whose time is not known, waits for the night (#851; on 2026-11-24
   three 6-min test suites waited 27-97 min behind a 95-min job of #800, and #800's chains of 56-182 min ran by day).
   Its time is its `--expect`, its tool's plan (`headless.py`, `ground_place.py`), or the median of its kind's last
-  runs (`heavy.py --history`); a chain named for the first time has none, so state it. While it waits it stands
+  runs (`heavy.py --history`); a chain named for the first time has none, so state it. A stated time that the history
+  contradicts gives way to it, in one line: when 3 or more of the kind's last 10 runs stated the same time and their
+  median differs from it by 1.5× or more (`baseline_store.stated_or_history`, #1019: `test_all.py` stated 24 min
+  for `--browser`, its runs took 40-43; a time a tool works out per run differs from run to run, so it stands; a bare
+  `bash`'s runs are any work, so its stated time stands too). The suite with the page tests (`test_all.py
+  --browser`, ~41 min) runs by day all the same, as the check every branch runs before it is ready
+  (`baseline_store.DAY_KINDS`; the user, 2026-12-03, #1019: an exception for it before raising the limit
+  wholesale). While it waits it stands
   ahead of no other job, and the board shows it "held for the night". On the user's word it runs by day:
   `heavy.py --day`, or `TRAM_HEAVY_DAY=1` for a tool that takes its own turn; say so in the PR. A job already
   running at 07:00 runs on. With the machine left free by day the user may start the night early: `heavy.py --night`
@@ -1078,7 +1120,16 @@ the pinned #291 and only proposes.
     queued before it.
   - A shared step that reads a job alone's output stays in that job's chain. A shared job may start before a job
     alone queued ahead of it (`HeavyJob.BACKFILL`), and would read the output before it is written.
-- Each job prints whom it waits for, and sizes its pages and builds by the memory free when its turn comes
+- Each job says once whom it waits for (three jobs named at most, then "and N more") and when it is estimated to
+  start, the board's estimate: `21:00 heavy jobs: dtm 9 waits for city terrain in transport-game-996, running 0 min,
+  expected 60 (shared: 15 GB, 8 cores); starts ~22:00`. It says so again only when the first job it waits for
+  changes, what a shared job waits for beside them changes, or the estimate moves 10 min or more
+  (`HeavyJob.wait_line`, #1019: before, every 5 min, and on 2026-12-03 `dtm 9` printed 32 nearly equal lines of 300+
+  characters in 161 min). The jobs behind the first come and go, a session's short jobs one after another: what they
+  change shows in the estimate. Every `heavy jobs:` and `heavy.py:` line starts with its
+  clock time, and `heavy.py`'s last line says the run as its record keeps it: `done in 1 h 30 min (expected 1 h 35
+  min), exit 0, peak 11 GB, CPU 2 h 20 min`. The board lists the queue a job a line, this checkout's marked `*`.
+  Each job sizes its pages and builds by the memory free when its turn comes
   (`tools/sysinfo.py`). `TRAM_HEAVY_NOWAIT=1` runs one beside the others (it slows both).
 - A job in its own turn watches itself (#815; on 2026-11-22 a trace expected to take 5 min ran 100 min and held
   17 GB against the 6 it declared, and the job behind it waited 26 min). Once a minute it reads its process tree
@@ -1095,7 +1146,9 @@ the pinned #291 and only proposes.
   The time rule was calibrated on the history of 2026-11-22 to 12-02 (`HeavyJob.TIME_ENDS`): of 831 runs with an
   expected time the median ran 0.87× it and 99 % under 2.1×; the slowest that ended well ran 2.9× (a rebuild, 141
   min against 50) and 3.4× (a suite, 48 against 14); the one run past 4× and 30 min over was one its owner had
-  killed. `heavy.py --history` shows each kind's spread. A job without an expected time has no time rule.
+  killed. `heavy.py --history` shows each kind's spread, the median of its last 10 runs (the time a run is expected
+  to take) and, for a kind whose tool states its time, that time against the runs that stated it. A job without an
+  expected time has no time rule.
   A warning says when the job will be stopped (the maintainer's condition for the time rule, #815; a rebuild too):
   it goes on its ticket, which the board and a waiting job's line show (`…, running 12 min, expected 5 (shared: 6 GB,
   4 cores): LATE ×2.4, stopped at 35 min; 8 of 6 GB, stopped over 12 GB`), once into the job's output with "It will be

@@ -324,6 +324,129 @@ class DayAndNight(unittest.TestCase):
         self.assertIn("long waits for the night (23:00): expected 40 min", out.getvalue())
 
 
+class Messages(unittest.TestCase):
+    """#1019: a wait said once with its start, readable times, the history over a stated time it contradicts, the day's
+    exception for the suite with the page tests, and backfill past a job that runs late."""
+    ROOT = "C:/x/transport-game-1"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        locks = mock.patch.object(baseline_store, "LOCKS", self.tmp.name)
+        locks.start()
+        self.addCleanup(locks.stop)
+        lt = time.localtime()
+        self.noon = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))
+
+    def ticket(self, what, pid, state="running", since=None, **kw):
+        since = self.noon if since is None else since
+        return {"what": what, "root": self.ROOT, "pid": pid, "t": since, "state": state, "since": since, "share": None,
+                "queue": baseline_store.QUEUE, **kw}
+
+    def wait_log(self, ahead, minutes=60):
+        """The lines a job waiting `minutes` behind `ahead` (running tickets) says, polled every POLL s and estimated
+        every LOOK s as HeavyJob.__enter__ does, on schedule()'s estimate of a queue of `ahead` and itself."""
+        me = self.ticket("b", 99, "waiting", kind="b.py")
+        j = baseline_store.HeavyJob("b", wait=False, kind="b.py", out=io.StringIO())
+        lines, start = [], None
+        for s in range(0, minutes * 60, int(j.POLL)):
+            now = self.noon + s
+            if s % j.LOOK == 0:
+                start = {x["pid"]: x for x in baseline_store.schedule(ahead + [me], now, records=[])}[99]["start"]
+            if line := j.wait_line(ahead, start, now):
+                lines.append(line)
+        return lines
+
+    def test_times_as_a_reader_takes_them(self):
+        self.assertEqual([baseline_store.span(s) for s in (40, 90, 720, 3600, 9653, 5400)],
+                         ["40 s", "2 min", "12 min", "1 h", "2 h 41 min", "1 h 30 min"])
+
+    def test_a_wait_of_an_hour_behind_one_job_is_said_once_with_its_start(self):
+        # (before #1019: every 300 s, 12 lines in this hour, each naming every job ahead)
+        lines = self.wait_log([self.ticket("a", 1, expect=3600, kind="a.py")])
+        self.assertEqual(len(lines), 1, lines)
+        self.assertRegex(lines[0], r"^heavy jobs: b waits for a in transport-game-1, running 0 min, expected 60; "
+                                   r"starts ~13:00$")
+
+    def test_a_wait_is_said_again_when_its_start_slips(self):
+        # (a, expected 30 min, runs on: at 30 min its end is taken at its watch's, 4x its time, and b's start slips)
+        lines = self.wait_log([self.ticket("a", 1, expect=1800, kind="a.py", watch=True)])
+        self.assertEqual([re.search(r"starts ~(\S+)", x)[1] for x in lines], ["12:30", "14:00"])
+
+    def test_a_wait_is_said_again_when_the_first_job_ahead_changes_and_names_three(self):
+        j = baseline_store.HeavyJob("b", wait=False, kind="b.py")
+        five = [self.ticket(f"a{i}", i, expect=600) for i in range(5)]
+        self.assertTrue(j.wait_line(five[:1], None, self.noon).endswith("; its start is not known"))
+        self.assertIsNone(j.wait_line(five[:1], None, self.noon + 60))
+        line = j.wait_line(five, self.noon + 3000, self.noon + 120)  # (an estimate where there was none)
+        self.assertRegex(line, r"waits for a0 in .*; a1 in .*; a2 in [^;]* and 2 more; starts ~12:50$")
+        self.assertIsNone(j.wait_line(five, self.noon + 3500, self.noon + 180))  # (moved 8 min: under SLIP)
+        self.assertIsNotNone(j.wait_line(five, self.noon + 3700, self.noon + 240))  # (11 min from what was said)
+        # (the jobs behind the first come and go, a session's short jobs one after another: no news)
+        self.assertIsNone(j.wait_line(five[:2] + five[3:], self.noon + 3700, self.noon + 300))
+        self.assertIsNone(j.wait_line(five[:3], self.noon + 3700, self.noon + 360))
+        self.assertRegex(j.wait_line(five[1:], self.noon + 3700, self.noon + 420), r"waits for a1 in ")  # (a0 ended)
+        j.why = "memory (2 GB free to share, 4 needed)"
+        self.assertRegex(j.wait_line(five[1:], self.noon + 3700, self.noon + 480), r"waits for memory .* beside a1 in ")
+
+    def test_the_suite_with_the_page_tests_runs_by_day_another_kind_as_long_is_held(self):
+        def job(kind, expect=None):
+            with mock.patch.dict(os.environ):
+                os.environ.pop(baseline_store.DAY, None)
+                return baseline_store.HeavyJob("j", wait=False, kind=kind, expect=expect)
+        self.assertEqual(job("test_all.py --browser", 2460).night_hold(self.noon, []), "")
+        self.assertEqual(job("test_all.py --browser --timeout").night_hold(self.noon, []), "")  # (no history yet)
+        self.assertIn("expected 41 min, over 30 by day", job("ground_place.py --all", 2460).night_hold(self.noon, []))
+        self.assertIn("expected 41 min", job("test_all.py", 2460).night_hold(self.noon, []))  # (the plain suite is no exception)
+
+    def test_the_history_over_a_stated_time_it_contradicts(self):
+        k = "test_all.py --browser"
+        rs = [{"kind": k, "wall": w, "rc": 0, "expect": 1440} for w in (2380, 2500, 2600, 2450)]
+        e, note = baseline_store.stated_or_history(k, 1440, rs)
+        self.assertEqual(e, 2475)
+        self.assertEqual(note, "states 24 min, the median of its last 4 runs that stated it is 41 min: the history's taken")
+        # (a record from #1019 on keeps the stated time apart from the one taken)
+        self.assertEqual(baseline_store.stated_or_history(k, 1440, [dict(r, stated=1440, expect=2475) for r in rs])[0], 2475)
+        self.assertEqual(baseline_store.stated_or_history(k, 1440, rs[:2]), (1440, ""))  # (too few runs)
+        self.assertEqual(baseline_store.stated_or_history(k, 2000, rs), (2000, ""))  # (other stated times: a tool's plan)
+        close = [dict(r, wall=1900) for r in rs]
+        self.assertEqual(baseline_store.stated_or_history(k, 1440, close), (1440, ""))  # (1.3x: within STATED)
+        self.assertEqual(baseline_store.stated_or_history(k, None, rs), (None, ""))
+        bash = [dict(r, kind="bash") for r in rs]  # (heavy.py -- bash any.sh: its runs are any work)
+        self.assertEqual(baseline_store.stated_or_history("bash", 1440, bash), (1440, ""))
+        out = io.StringIO()
+        with mock.patch.object(baseline_store, "history", return_value=rs):
+            j = baseline_store.HeavyJob("suite", wait=False, kind=k, expect=1440, out=out)
+            j.WATCH = False  # (no watch: this test's process stays out of a Job Object)
+            with j:
+                self.assertEqual((j.expect_s, j.stated), (2475, 1440))
+        self.assertRegex(out.getvalue(), r"^\d\d:\d\d heavy jobs: suite states 24 min, the median of its last 4 runs")
+
+    def test_a_running_job_past_its_time_ends_at_its_kinds_spread_or_its_watchs_end(self):
+        run = [{"since": 1000.0, "expect": 600.0, "kind": "a.py", "watch": True}]
+        # (no history: at its watch's end, 1000 + max(4 x 600, 600 + 1800))
+        self.assertEqual(baseline_store.late_end(run[0], 600.0, 2000.0, []), 3400.0)
+        self.assertTrue(baseline_store.backfills(600, run, 1.5, now=2000.0, records=[]))  # (2900 <= 3400)
+        self.assertFalse(baseline_store.backfills(1000, run, 1.5, now=2000.0, records=[]))  # (3500 > 3400)
+        rs = [{"kind": "a.py", "wall": w, "rc": 0} for w in (600, 600, 1500)]  # (its longest 2.5x its median)
+        self.assertEqual(baseline_store.late_end(run[0], 600.0, 2000.0, rs), 2500.0)
+        self.assertEqual(baseline_store.late_end(run[0], 600.0, 2600.0, rs), 3400.0)  # (that passed: the watch's)
+        self.assertIsNone(baseline_store.late_end(run[0], 600.0, 3500.0, rs))
+        self.assertIsNone(baseline_store.late_end(dict(run[0], watch=False), 600.0, 2600.0, rs))  # (not watched)
+        s = baseline_store.schedule([dict(run[0], what="a", root=self.ROOT, pid=1, t=1000.0, state="running")], 2000.0,
+                                    records=rs)
+        self.assertEqual((s[0]["late"], s[0]["finish"]), (True, 2500.0))
+
+    def test_the_end_line_says_what_its_record_keeps(self):
+        j = baseline_store.HeavyJob("j", wait=False, kind="j.py")
+        j.since, j.expect_s, j.peak, j.cpu = self.noon, 5700.0, 11.2, 8400.0
+        with mock.patch.object(baseline_store, "job_totals", return_value=None):
+            self.assertEqual(j.ended_line(0, self.noon + 5400),
+                             "done in 1 h 30 min (expected 1 h 35 min), exit 0, peak 11 GB, CPU 2 h 20 min")
+            j.expect_s, j.peak, j.cpu = None, 0.0, 0.0
+            self.assertEqual(j.ended_line(3, self.noon + 40), "done in 40 s, exit 3")
+
+
 class Queue(unittest.TestCase):
     """Heavy jobs take turns, first come first served (#280), in a lock folder of the test's own."""
     def setUp(self):
@@ -466,7 +589,7 @@ class Queue(unittest.TestCase):
         self.assertFalse(baseline_store.backfills(60, [], 1.5, now=2000.0, records=[]))
         self.assertFalse(baseline_store.backfills(60, run + [{"since": 1500.0, "kind": "new.py"}], 1.5, now=2000.0,
                                                   records=[]))
-        self.assertFalse(baseline_store.backfills(60, run, 1.5, now=4600.0, records=[]))  # (a past its time)
+        self.assertFalse(baseline_store.backfills(60, run, 1.5, now=4600.0, records=[]))  # (a past its time, its end not known)
         self.assertTrue(baseline_store.backfills(60, [{"since": 1000.0, "kind": "b.py"}], 1.5, now=1100.0,
                                                  records=[{"kind": "b.py", "wall": 900.0, "rc": 0}]))
 
@@ -600,7 +723,7 @@ class Queue(unittest.TestCase):
         b, _ = self.job("b", "b.HeavyJob.IDLE, b.HeavyJob.IDLE_CPU, b.HeavyJob.LOOK = 1.0, 2.0, 0.2")
         self.assertEqual(b.wait(30), 1)
         err = b.stderr.read()
-        self.assertRegex(err, r"b ends its wait after \d+ min: a in .*running \d+ min \(pid %d\)" % a.pid)
+        self.assertRegex(err, r"\d\d:\d\d heavy jobs: b ends its wait after \d+ (s|min): a in .*running \d+ min \(pid %d\)" % a.pid)
         self.assertIn("It does nothing", err)
         self.assertEqual(self.states(), [("a", "running")])  # (b's ticket went with it)
         open(release_a, "w").close()

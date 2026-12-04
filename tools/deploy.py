@@ -68,7 +68,8 @@ MANIFEST = ".deploy-manifest.json"
 PACKED_DIRS, PACKED_TYPES = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf")
 PACKED_SUFFIX = ".brotli"  # (not .br: the host's Apache takes that for the Breton language)
 HTACCESS = """# tools/deploy.py: the data and models exist here only as <name>.brotli, and every request for <name> gets that file;
-# the files keep their names between deploys, so revalidate
+# the files keep their names between deploys, so revalidate; the pages are framed only by the site's own (a page's
+# meta tag cannot say frame-ancestors, #1027; the rest of its Content-Security-Policy is in the page, #713)
 <IfModule mod_mime.c>
   AddType text/javascript .js
   AddType application/json .json
@@ -83,6 +84,7 @@ RewriteCond %{REQUEST_FILENAME}.brotli -f
 RewriteRule ^(.*)$ $1.brotli [L]
 <IfModule mod_headers.c>
   Header set Cache-Control "no-cache"
+  Header set Content-Security-Policy "frame-ancestors 'self'"
 </IfModule>
 <Files ".deploy-manifest.json">
   Require all denied
