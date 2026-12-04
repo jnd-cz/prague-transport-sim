@@ -82,7 +82,8 @@ KINDS = [
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/run.js",
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
-                    "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js"),
+                    "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
+                    "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/routeFile.js", "src/edgeLists.js"),
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
      "test_electric, test_drives", "the geometry checks"),
     # (a file of tools/bench/ goes by the checks that load it, bench_checks(): one a seeded check loads is "simulation",

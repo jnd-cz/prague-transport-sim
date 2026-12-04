@@ -77,6 +77,8 @@ export class Tram {
   constructor(cars = 1) {
     this.cars = cars;
     this.eq = new TR37(cars);
+    this.place = null;     // its place on the track graph (src/trackPlace.js, #32), set by the game: `s` is its view
+    this._s = 0;
     this.s = 0;            // front position along route (m)
     this.v = 0;            // m/s, negative when rolling back
     this.a = 0;            // m/s2
@@ -104,6 +106,12 @@ export class Tram {
     this.grade = 0;
     this.mu = ADHESION.dry;
   }
+
+  // the front's route position: a view of its place on the graph where it has one (the setter puts it there, past no
+  // switch: the start, a reset); `_move` drives it on over the graph's switches
+  get s() { return this.place ? this.place.s : this._s; }
+  set s(v) { if (this.place) this.place.seek(v); else this._s = v; }
+  _move(ds) { if (this.place) this.place.advance(ds); else this._s += ds; }
 
   get mass() { return T3.emptyMass * this.cars + this.passengers * T3.paxMass; }
   get inertia() { return this.mass + T3.rotMass * this.cars; } // what the forces accelerate
@@ -214,7 +222,7 @@ export class Tram {
     }
     this.vw = this.v;
     this.slip = this.slide = false; this.slideTime = 0;
-    this.s = Math.max(0, this.s + this.v * dt);
+    this._move(Math.max(-this.s, this.v * dt));
     this.a = acc;
     this.jerk = dt > 0 ? (acc - prevA) / dt : 0;
   }
@@ -242,7 +250,7 @@ export class Tram {
       v = v !== 0 && Math.sign(v1) !== Math.sign(v) && Math.abs(fD + fGrav) <= fB + fResist ? 0 : v1;
     }
     this.v = Math.max(-3, v); this.vw = vw;
-    this.s = Math.max(0, this.s + this.v * dt);
+    this._move(Math.max(-this.s, this.v * dt));
     // gripping again: the creep back under the peak, and the force the wheels now need within it
     const dv = vw - v, xi = Math.abs(dv) / Math.max(Math.abs(v), 1.5);
     const need = (fD - (Math.abs(v) > 0.01 ? fB * Math.sign(v) : 0)) * (mb / (mb + mr)) - (fGrav * mr) / (mb + mr);

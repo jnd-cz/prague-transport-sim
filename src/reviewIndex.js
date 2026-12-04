@@ -5,7 +5,7 @@
 // mode reads them (src/reviewFindings.js). A set's answers are stored under the line it was opened with,
 // so every line's store is read. A kerb list lies in the line's survey data, read by review mode (src/review.js):
 // its entry carries the findings' ids and its link opens the line's review mode, which starts on the kerbs.
-import { fileFindings, fid, answerOf } from './reviewFindings.js';
+import { fileFindings, fid, answerOf, setClasses } from './reviewFindings.js';
 import { readLineAnswers } from './verdicts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,11 +23,13 @@ export async function answers(lines) {
 
 // a set's findings and how many are answered (an answer with "unsure" counts, and is shown apart)
 export async function count(set, items) {
-  let found = set.ids?.map((id) => ({ id }));
+  let found = set.ids?.map((id) => ({ id })), ruled = null;
   if (!found) {
     const r = await fetch(set.file, { cache: 'no-store' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    found = fileFindings(await r.json(), set.file.split('/').pop()).map((f) => ({ id: fid(f), f }));
+    const json = await r.json();
+    found = fileFindings(json, set.file.split('/').pop()).map((f) => ({ id: fid(f), f }));
+    ruled = setClasses(json);
   }
   let answered = 0, unsure = 0, noted = 0;
   for (const { id, f } of found) {
@@ -35,7 +37,9 @@ export async function count(set, items) {
     if (a?.v) { answered++; if (a.v === 'unsure') unsure++; }
     if (a?.note) noted++;
   }
-  return { total: found.length, answered, unsure, noted, waiting: found.length - answered };
+  // (a set by rule and sample, #729: the findings its rules decide without a card, and its classes)
+  return { total: found.length, answered, unsure, noted, waiting: found.length - answered,
+    ...(ruled ? { byRule: ruled.byRule, classes: Object.keys(ruled.classes).length } : {}) };
 }
 
 const issueUrl = (repo, n) => `https://github.com/${repo}/issues/${n}`;
@@ -53,7 +57,9 @@ function setRow(set) {
     + `<i style="width:${(100 * c.unsure) / c.total}%;background:var(--unsure)"></i></div>`;
   const notes = [set.unknown?.length ? `<span class="bad">unknown: ${set.unknown.map(esc).join(', ')}</span>` : '',
     set.waitsFor !== set.issue && set.issue ? `filed under #${set.issue}, which was closed into #${set.waitsFor}` : '',
-    c?.noted ? `${c.noted} with a note` : ''].filter(Boolean).join(' · ');
+    c?.noted ? `${c.noted} with a note` : '',
+    // (a set by rule and sample, #729: the findings its rules decide without a card)
+    c?.classes ? `${c.byRule} more decided by the rule in ${c.classes} class${c.classes === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
   return `<div class="set"><div class="name">${esc(name(set))} <span class="dim">${esc(set.file.split('/').pop())}</span></div>
 <div class="counts">${counts}</div><div class="links">${links}</div>${bar}${notes ? `<div class="note dim">${notes}</div>` : ''}</div>`;
 }

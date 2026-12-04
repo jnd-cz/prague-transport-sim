@@ -1,8 +1,8 @@
 {
- "snapshot": "2026-12-03a",
- "built_at_commit": "f06cb14",
- "published": "2026-12-03 08:02",
- "note": "the graph without the funicular (#991), Geoportál round every track (#995), three districts' survey from JVF (#993); every line rebuilt (#715 batch)",
+ "snapshot": "2026-12-03c",
+ "built_at_commit": "bcd4c1a",
+ "published": "2026-12-03 18:30",
+ "note": "#985: the trams' timetable package (tools/tram_feed.py: data/tram.gtfs.zip, the pinned feed's trams, 6.6 MB) and the depots nearest by track to each platform (tools/stop_depots.py: data/city.depots.json on graph 40d6f444); no line rebuilt",
  "files": {
   "city.beds.json": {
    "size": 1803044,
@@ -27,6 +27,10 @@
   "city.decks.json": {
    "size": 56304,
    "sha256": "9019245c3127ad7a286bd43c8fa05d2ca8cde148f11b85ba3befd7fc7d136701"
+  },
+  "city.depots.json": {
+   "size": 92003,
+   "sha256": "b0f2c07d1fed1abc1e9e04dbb556d3a8f95433468d6252373bd36af1bd476f25"
   },
   "city.dtm.json": {
    "size": 68827537,
@@ -347,6 +351,10 @@
   "lines.json": {
    "size": 607,
    "sha256": "9bf666f493e62847ff37f64c7d02ebe30a4dc2dda0c6a4c204f812d2df99f834"
+  },
+  "tram.gtfs.zip": {
+   "size": 6566754,
+   "sha256": "b1a64df3ea66b03f429d0800d7952e3919137f9c140e3a8045e09c3d18e2971b"
   }
  }
 }
