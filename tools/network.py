@@ -1960,6 +1960,19 @@ class Network:
         for j, (p0, p1) in enumerate(ends):
             at.setdefault(find(p0), []).append((j, 0))
             at.setdefault(find(p1), []).append((j, 1))
+        # (the ends at a node moved to one point, their middle: ends joined within NODE m met up to 1 m apart, and a
+        # walker hopped across, #683, the user at Balabenka; a crossing's end or a stair's on its node stays put)
+        for members in at.values():
+            if len(members) < 2:
+                continue
+            fixed = [out[j]["path"].p[-1 if e else 0] for j, e in members if out[j].get("x") or out[j].get("under")]
+            pts = fixed or [out[j]["path"].p[-1 if e else 0] for j, e in members]
+            mx, my = float(np.mean([q[0] for q in pts])), float(np.mean([q[1] for q in pts]))
+            for j, e in members:
+                P = out[j]["path"].p.copy()
+                if hyp(P[-1 if e else 0][0] - mx, P[-1 if e else 0][1] - my) > 1e-6:
+                    P[-1 if e else 0] = (mx, my)
+                    out[j]["path"] = Path(P)
         for j, w in enumerate(out):
             w["links"] = [[(k, out[k]["path"].length if f else 0.0) for k, f in at[find(p)] if (k, f) != (j, e)]
                           for e, p in enumerate(ends[j])]
