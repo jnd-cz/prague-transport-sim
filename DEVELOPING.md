@@ -1242,7 +1242,9 @@ go into a "Findings" section of the PR.
   again; with no key left, every member of the part is asked. The card says its class's rule and counts, the review
   directory how many findings the rules decide. Over the whole network a card a finding grows four to seven times.
   A set per line keeps one sample over the lines (`restrict` counts each line's file). The first: the bed troughs
-  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge.
+  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge. The stairs flights a rule change
+  moved (`tools/stairs_review.py --flights --before <the build before>`, #1010): two builds' ground compared inside
+  each flight, those moved 0.5 m or more by whether they lie nearer their outline's heights than before.
 
 ### Page checks and tests
 
