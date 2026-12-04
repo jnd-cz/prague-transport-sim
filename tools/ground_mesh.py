@@ -1880,15 +1880,23 @@ def meet_lidar(x, y, zc, zf, lidar, area, held=None):
     if not (dl != 0).any():
         return zc, 0
     apart = 100.0 * MEET_FADE  # (a third coordinate: another area's corners are out of reach)
+    # (the MEET_NEAR nearest and every one as near as the last of them: of edge corners as near, the tree hands over
+    # some in an order that moves with every corner in it. A lattice corner on a lawn south of Braník (e-1482_n-2094,
+    # (1903, -3851)) had seven edge corners 1.339 m off, four of them to be shifted 0.23 m up and three 0.45 m down,
+    # and took four of the seven by the box: 211.773 m from 200 m round the tile, 211.742 from the ring, #715)
+    k = min(MEET_NEAR * 4, len(edge))
     d, i = cKDTree(np.column_stack([x[edge], y[edge], area[edge] * apart])).query(
-        np.column_stack([x[own], y[own], area[own] * apart]), k=min(MEET_NEAR, len(edge)), distance_upper_bound=MEET_FADE)
+        np.column_stack([x[own], y[own], area[own] * apart]), k=k, distance_upper_bound=MEET_FADE)
     d, i = d.reshape(len(own), -1), i.reshape(len(own), -1)
+    if k > MEET_NEAR:
+        d[d > d[:, MEET_NEAR - 1:MEET_NEAR] + 1e-9] = np.inf
     near = np.isfinite(d)
     w = np.where(near, 1.0 / np.maximum(d, 1e-3) ** 2, 0.0)
     dv = np.where(near, dl[np.minimum(i, len(edge) - 1)], 0.0)
     has = near.any(1)
     sh = np.zeros(len(own))
-    sh[has] = (w[has] * dv[has]).sum(1) / w[has].sum(1) * np.clip(1 - d[has, 0] / MEET_FADE, 0, 1)
+    # (summed in one order, by value: the same sum whatever order the tree gave them in)
+    sh[has] = np.sort(w[has] * dv[has], 1).sum(1) / np.sort(w[has], 1).sum(1) * np.clip(1 - d[has, 0] / MEET_FADE, 0, 1)
     out = zc.copy()
     out[own] += sh
     return out, int((np.abs(sh) > 0.005).sum())

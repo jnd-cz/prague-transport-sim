@@ -647,6 +647,25 @@ class Walls(unittest.TestCase):
         zf[0] = 298.986 - gm.MEET_STEP - 0.01
         self.assertEqual(gm.meet_lidar(x, y, zc, zf, lidar, area)[1], 0)
 
+    def test_edge_corners_as_near_all_count_whatever_their_order(self):
+        # (#715: a lattice corner of a lawn with ten edge corners 1 m off, more than MEET_NEAR, six to be moved 0.1 m up
+        # and four 0.2 m down: it took eight of them by the order a tree gave them, and that moved with the box)
+        a = np.linspace(0, 2 * np.pi, 10, endpoint=False)
+        ex, ey = np.cos(a), np.sin(a)
+        x = np.concatenate([[0.0], ex, ex])
+        y = np.concatenate([[0.0], ey, ey])
+        lidar = np.concatenate([[True], np.ones(10, bool), np.zeros(10, bool)])
+        area = np.concatenate([[7], np.full(10, 7), np.full(10, -1)])
+        zc = np.full(21, 200.0)
+        zf = zc.copy()
+        zf[1:11] = 200.0 + np.where(np.arange(10) % 3 == 0, -0.2, 0.1)
+        got = []
+        for o in (np.arange(21), np.concatenate([[0], np.arange(20, 0, -1)]), np.concatenate([[0], np.roll(np.arange(1, 21), 7)])):
+            out, _ = gm.meet_lidar(x[o], y[o], zc[o], zf[o], lidar[o], area[o])
+            got.append(round(float(out[0] - 200.0), 9))
+        self.assertEqual(len(set(got)), 1)
+        self.assertAlmostEqual(got[0], -0.02 * (1 - 1 / gm.MEET_FADE), places=9)
+
     def test_a_lidar_corner_a_wall_holds_keeps_the_walls_level(self):
         # (#770: line 37 (3389.13, -10.60), the cutting's wall north of Ohrada: the paved ground's corner on the wall's
         # line, held at the foot's 244.59 m; its area's own outline there 248.44 (the area runs behind the wall's top
