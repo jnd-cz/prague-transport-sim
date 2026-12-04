@@ -31,6 +31,24 @@ class Text(unittest.TestCase):
         self.assertEqual(bad, ["the title names #5, the text Part of #6"])
         self.assertEqual(pr_text.problems("Fix things (#5)", "Part of #6. Closes #5."), [])
 
+    def test_a_closing_word_before_an_issue_elsewhere_in_the_text_is_refused(self):
+        """#1027: GitHub closes an issue on these words anywhere in the text; PR #1004 said "Part of #713" and closed it."""
+        for text, n in (("Part of #713.\n\n1. Deploy it, and close #713 once `submit.php` is deployed.", "713"),
+                        ("Part of #723.\n\n*Recommendation: … then close #723 if the p99 holds.*", "723"),
+                        ("Part of #996.\n\nWith 3 answered, this PR closes #996 once tonight's places hold", "996"),
+                        ("Part of #5. Fixes: #9", "9"), ("Part of #5. RESOLVED jnd-cz/prague-transport-sim#9", "9"),
+                        ("Part of #5. It fixed #8.", "8")):
+            bad = pr_text.problems(f"A thing (#{n if n in ('713', '723', '996') else 5})", text)
+            self.assertEqual(len(bad), 1, (text, bad))
+            self.assertIn(f"closes #{n} on the merge", bad[0])
+            self.assertIn(f"write `Closes #{n}` if this pull request finishes it", bad[0])
+
+    def test_closes_n_as_written_and_closing_words_in_code_pass(self):
+        self.assertEqual(pr_text.problems("A (#602)", "Part of #602. Closes #884. A crossing car counts …"), [])  # (PR #923)
+        self.assertEqual(pr_text.problems("A (#800)", "Closes #800.\n\n\"Done when\" is met: this PR closes #800."), [])  # (PR #834)
+        self.assertEqual(pr_text.problems("A (#5)", "Part of #5. `pr_text.py` now refuses `close #713` in the text:\n"
+                                                    "```\nfixes #9\n```\nIt closes the gap of #5; the fix of #6 holds."), [])
+
     def test_the_events_pull_request_is_read(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "event.json")

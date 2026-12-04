@@ -303,6 +303,10 @@ class DeployTest(unittest.TestCase):
         for p in ("index.html", "feedback.php", "feedback/.htaccess", "submit.php", "submissions/.htaccess", "robots.txt", "version.json"):
             self.assertIn(p, on)
         self.assertIn("X-Robots-Tag", open(os.path.join(self.server, ".htaccess")).read())
+        # (#1027: framed only by the site's own pages, on the alpha and the test site; a meta tag cannot say it)
+        frame = """Header set Content-Security-Policy "frame-ancestors 'self'\""""
+        self.assertIn(frame, open(os.path.join(self.server, ".htaccess")).read())
+        self.assertIn(frame, deploy.site(deploy.git("rev-parse", "HEAD"), github=False)[".htaccess"].decode())
         self.assertEqual(open(os.path.join(self.server, "robots.txt")).read(), "User-agent: *\nDisallow: /\n")
         self.assertEqual(json.load(open(os.path.join(self.server, "version.json"), encoding="utf-8"))["tag"], "alpha-1")
         # the test site keeps them, and takes feedback too
