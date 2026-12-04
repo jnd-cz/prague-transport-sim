@@ -337,6 +337,23 @@ class Terrain(unittest.TestCase):
             self.assertAlmostEqual(b["new_area"], a["new_area"], places=6)
             self.assertEqual([round(g.area, 9) for _, g in b["remains"]], [round(g.area, 9) for _, g in a["remains"]])
 
+    def test_the_cover_by_fixed_squares_whatever_the_box_cut_off(self):
+        # (#715: a tile's triangles reach farther in one box than in another, and a piece the box cuts ends elsewhere;
+        # the cover is united square by square of COVER_CELL, so a triangle crossing the squares' lines is cut as by the
+        # whole cover, and the same whatever the box held of the pieces far from it)
+        x, y = np.array([30.0, 80.0, 80.0, 30.0, 30.0, 80.0]), np.array([30.0, 30.0, 80.0, 80.0, -400.0, -400.0])
+        T = np.array([[0, 1, 2], [0, 2, 3], [4, 5, 1]])
+        near = [shapely.box(45, 45, 60, 70), shapely.Polygon([(40, 52), (75, 49.37), (70, 55)])]
+        got = []
+        for cut_at in (-300.0, -380.0):
+            far = shapely.box(20, cut_at, 90, 40.5)   # (reaching the near triangles' tile, cut by the box at cut_at)
+            r = gp.cut_terrain(x, y, T, near + [far], shapely.box(0, cut_at, 100, 100), threads=1, geometry=True)
+            got.append(sorted(shapely.to_wkb(shapely.normalize(g)) for i, g in r["remains"] if i < 2))
+            whole = shapely.union_all(near + [far])
+            self.assertAlmostEqual(sum(g.area for i, g in r["remains"] if i < 2),
+                                   shapely.box(30, 30, 80, 80).difference(whole).area, delta=0.01)   # (on the mm grid)
+        self.assertEqual(got[0], got[1])
+
     def test_a_piece_along_the_tiles_cut_unites(self):
         # (vinohradska-raised-corridor, line 9: a plot reaching past the edge of the box its tile's cover is cut to
         # (y = -1464) and back twice; clip_by_rect's ring of it crossed itself there and the union failed, #812)

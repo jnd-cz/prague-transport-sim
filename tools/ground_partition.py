@@ -59,6 +59,7 @@ GAP = 0.01  # m: gaps between beds narrower than twice this are closed (bed_piec
 GAP_CELL, GAP_PAD = 200.0, 1.0  # m: the gaps closed square by square of the city's fixed grid, each with this round it (closed)
 SLIVER = 1e-4  # m²: pieces smaller than this are left out (float noise of the cuts)
 GRID = 1e-3  # m: the pieces' vertices on this grid, the ground file's (ground_mesh.Q)
+COVER_CELL = 50.0  # m: the cover a terrain triangle is cut by is united square by square of this fixed grid (cut_terrain)
 TILE = 500.0  # m: the terrain is cut in squares this size side by side (threads; the world's tiles are geo.TILE)
 GAUGE = 0.72  # m: a rail from the axis (track_beds.GAUGE)
 # (the line's ground reaches this far from its route and tracks: the fog ends at 950 m (src/weather.js SKY), nothing farther is
@@ -821,18 +822,31 @@ def cut_terrain(x, y, T, cover, box, threads=8, window=None, geometry=False):
     if isinstance(cover, (list, tuple)):
         pg = np.asarray([g for g in cover if not g.is_empty], dtype=object)
         ptree = shapely.STRtree(pg)
-        prank = ties.by_place(pg)
+
+        def cell_cover(i, j):
+            """The cover in one square of the fixed COVER_CELL grid: the pieces cut to it on the grid (not clip_by_rect:
+            its ring of a piece running along the box's edge from one touch to another crossed itself, and the union
+            failed, vinohradska-raised-corridor (2612.4, -1464)), united in an order by place."""
+            c = shapely.box(i * COVER_CELL, j * COVER_CELL, (i + 1) * COVER_CELL, (j + 1) * COVER_CELL)
+            k = ptree.query(c)
+            if not len(k):
+                return None
+            got = shapely.intersection(pg[k], c, grid_size=GRID)
+            got = got[~shapely.is_empty(got)]
+            got = got[np.argsort(ties.by_place(got), kind="stable")]
+            return polygonal(shapely.union_all(got, grid_size=GRID)) if len(got) else None
 
         def cover_of(bb):
-            # (a metre past the triangles' bounds, on whole metres: the clip's edges lie off every triangle)
-            bx = (math.floor(bb[0]) - 1, math.floor(bb[1]) - 1, math.ceil(bb[2]) + 1, math.ceil(bb[3]) + 1)
-            k = ptree.query(shapely.box(*bx))
-            if not len(k):
-                return Polygon()
-            k = k[np.argsort(prank[k], kind="stable")]
-            # (cut to the box on the grid, not clip_by_rect: its ring of a piece running along the box's edge from one
-            # touch to another crossed itself, and the union failed, vinohradska-raised-corridor (2612.4, -1464))
-            return polygonal(shapely.union_all(shapely.intersection(pg[k], shapely.box(*bx), grid_size=GRID), grid_size=GRID))
+            # (the squares of a fixed grid the triangles' bounds reach, each united on its own and then together. United
+            # over the triangles' bounds, the cover of a tile the build's box cuts held what the box held: e-1480_n-2085's
+            # neighbour to the south, cut at y 324 from 200 m round the tile and at 24 from the ring, united 66 and 73
+            # pieces, and its edge at the tiles' line moved 0.2 mm ((3288, 522.715) and (3288, 522.7148)): its triangles'
+            # remains there moved 0.25 mm and the tile's faces along the line held a vertex 11 m from the other's, #715.
+            # A square's pieces are the same in every box that holds the square)
+            i0, j0 = math.floor(bb[0] / COVER_CELL), math.floor(bb[1] / COVER_CELL)
+            i1, j1 = math.floor(bb[2] / COVER_CELL), math.floor(bb[3] / COVER_CELL)
+            got = [g for i in range(i0, i1 + 1) for j in range(j0, j1 + 1) for g in [cell_cover(i, j)] if g is not None and not g.is_empty]
+            return polygonal(shapely.union_all(got, grid_size=GRID)) if got else Polygon()
     else:
         def cover_of(bb):
             return shapely.clip_by_rect(cover, *bb)
