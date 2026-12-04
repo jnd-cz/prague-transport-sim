@@ -304,14 +304,17 @@ def closed(union, box, cell=GAP_CELL, pad=GAP_PAD):
     for i in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
         for j in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
             c = (i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)
-            g = shapely.clip_by_rect(union, c[0] - pad, c[1] - pad, c[2] + pad, c[3] + pad)
+            # (clip_by_rect, no overlay: its piece may touch itself along the square's side, made valid; e-1470_n-2084's
+            # 3 x 3 block's piece at (7980.33, 1210.69), cut by an overlay after the buffers, threw GEOS's non-noded
+            # intersection)
+            g = shapely.make_valid(shapely.clip_by_rect(union, c[0] - pad, c[1] - pad, c[2] + pad, c[3] + pad))
             if g.is_empty:
                 continue
             # (its rings from one start and one way round: buffered, the same piece with its rings started elsewhere, as
             # the union of a larger box starts them, came out 15 µm apart at that junction)
-            g = shapely.normalize(g).buffer(GAP, join_style="mitre")
+            g = shapely.normalize(polygonal(g)).buffer(GAP, join_style="mitre")
             g = shapely.normalize(g).buffer(-GAP, join_style="mitre")
-            g = shapely.normalize(polygonal(g.intersection(shapely.box(*c))))
+            g = shapely.normalize(polygonal(shapely.make_valid(shapely.clip_by_rect(g, *c))))
             if not g.is_empty:
                 out.append(g)
     return polygonal(shapely.union_all(out).intersection(box)) if out else Polygon()
