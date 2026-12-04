@@ -799,6 +799,27 @@ once, without the game's menu and start. A review camera's file names carry it (
 name. `--out FILE.png` or `.jpg` writes only the picture that sums the run up (the grid, else the pair, else the
 picture) with its JSON beside it, and `--jpg` writes JPEGs of at most 200 KB, the size `docs/reviews/` takes.
 
+The review page takes its views from its address (`src/reviewView.js`, #1020), so the browser pane, `shot.py` and
+a link in a PR give the same view; `shot.py` passes them to both sides:
+
+| address | `shot.py` | what it shows |
+|---|---|---|
+| `&from=x,y,z&at=x,y[,z]` | `--from X,Y,Z --at X,Y[,Z]` | stand at a point, look at another (its height given, else the ground's): under a deck |
+| `&hide=decks,buildings` | `--hide …` | the world's parts left out: `decks` (the survey's surfaces over the ground and the bridge models), `buildings`, `trees`, `wires`, `roads`, `tracks`, `ground` |
+| `&xray=decks` | `--xray …` | the parts drawn see-through (in a section, solid) |
+| `&section=x1,y1,x2,y2[,w]` | `--section …` (repeatable) | a slab `w` m wide (default 2) along the line, square on from its side, with heights every metre and distances every 5 m; after the other pictures, from the same load |
+| `&mark=x,y[,z]:label` | `--mark …` (repeatable) | a pin with its label |
+| `&path=x1,y1;x2,y2;…` | `--path …` (repeatable) | a line laid on the ground |
+| `&heights[=z\|dem\|survey]` | `--heights [MODE]` | the ground coloured by its height, or by its height over the line's bare-earth grid (`data/lineN.json` terrain: DMR 5G of 2009-2013 every 10 m, not the IPR 1 m raster the ground is built from: a view of what stands over the land, not a check of the ground) or over the survey, with a legend |
+
+`shot.py --place NAME` takes a ground place of `data/truth.json` (`groundPlaces`): its line, `--at`, its overlay
+where `reports/places/NAME/overlay` is built, and a section picture for each of its sections. Every picture carries
+a caption strip: the line, the place and the camera; the commit and the data snapshot of its side; a scale bar of
+round metres at the target and a north arrow (a section: its line's bearing). Libeň's deck from under it and along
+its middle, from one command:
+`python -P -E tools/shot.py --line 37 --view review --at 5947,694 --yaw 132 --pitch 25 --dist 45 --xray decks
+--section 5915,662,5979,726,3`.
+
 `datadiff.py` compares working `dtm`, `zps` or `line` JSON with the SHA-256-verified published version
 named by `data/MANIFEST.json`, read from the machine cache. `--ref DIR|REV` selects another published
 manifest. Reports in `reports/diffs/` give counts per area class/source kind, the absolute-height-change
