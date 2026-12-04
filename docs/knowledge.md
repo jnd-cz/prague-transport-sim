@@ -719,6 +719,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
       each).
     The paved yards have 941-2198 places a line, 73-212 thousand m2. The causes are the bench's geometric rules; they
     are not yet checked on pictures.
+  - **Where the tracks meet the road.** Of the surveyed track's 1 m stations within 15 m of a level-0 area, a road area
+    holds 49-74 % (no tram area drawn: embedded) and a tram area 12-44 % (lines 37 / 17 the most). A tram area's edge
+    within 6 m of a track, by the class across it, IPR's step 1 m out less 1 m in with the slope out to 3 m taken out
+    (a crossfall is no kerb):
+    - **tram | road** (1.9-11.2 km a line): flush within 3 cm on 18-59 %, the road 8 cm or more lower on 19-43 %
+      (medians -7.2 cm on line 37, -6.0 on 22, -2.8 on 9, -1.4 on 23, -0.1 on 17). The survey's shared line has one
+      height there on every line (a step of 8 cm or more on 0-0.2 %): it does not say whether the belt is raised;
+      IPR does.
+    - **tram | median, island, sidewalk** (a kerb by its class; the build stands the strip 0.10 m over the survey's
+      line on 69-100 %): IPR's median step +0.06 to +0.32 m.
+    - **tram | green**: +0.09 to +0.14 m on lines 9, 17, 22, 23 (the grass over the bed); -0.04 on line 37.
+    So the road's crossfall comes from the rails only where the track lies in the road area or in a tram area IPR
+    reads flush with it; beside a raised belt the road has its own, from IPR (maintainer, #1039). The raised edges are
+    not yet checked on pictures.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**
