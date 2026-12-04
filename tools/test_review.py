@@ -45,7 +45,9 @@ FILE = {"options": ["right", "wrong"],
                                        # (#277: an answer of many points, the poles along a stretch)
                                        {"x": 150.0, "y": 0.0, "kind": "here", "mag": 0.5, "info": "150 m east", "pick": True,
                                         "options": ["the poles: place each", "none here", "unsure"],
-                                        "place_options": {"the poles: place each": "many"}}]}}}
+                                        "place_options": {"the poles: place each": "many"},
+                                        # (#1046: the gap's track, drawn with the card)
+                                        "lines": [{"pts": [[140.0, 0.0], [160.0, 0.0]], "color": "#ff9e31"}, {"pts": [[1, 2]]}]}]}}}
 HEIGHT = {'findings':[{'kind':'trackheight','id':'bridge-test','x':0,'y':0,'mag':10,'status':'review',
     'info':'test bridge','decision':{'span_ids':['span-test'],'structure':{'kind':'bridge'}},
     'options':['archive profile ok','follows survey surface','other level (deck / under)','unsure'],
@@ -337,7 +339,7 @@ def main():
               R.T.x = f.x; R.T.y = f.y; R.yaw = 0; R.pitch = 1.4; R.dist = 40; R._render(); R.camera.updateMatrixWorld();
               const r = R.canvas.getBoundingClientRect(), at = (dx) => { const v = R.camera.position.clone().set(f.x + dx, f.z, -f.y).project(R.camera);
                 return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
-              return { at: [at(-6), at(0), at(6)], flat: R.layers.flat, world: R.world ? R.world.visible : null };
+              return { at: [at(-6), at(0), at(6)], flat: R.layers.flat, world: R.world ? R.world.visible : null, lines: (f.lines || []).length };
             }""")
             page.click("#rvCard button[data-v='0']")
             for q in many["at"]:
@@ -523,6 +525,8 @@ def main():
             or len(xs) != 3 or any(abs(a - b) > 1.5 for a, b in zip(xs, (144, 150, 156))) or any(abs(q[1]) > 1.5 for q in m["pts"])
             or m["px"] != xs[0] or m["text"] != "3 placed" or m["marks"] < 4):
         fails.append(f"an answer of many points placed on the map (want pts ≈ 144, 150, 156 at y ≈ 0, saved by the button): {m}")
+    if m.get("lines") != 1:
+        fails.append(f"a card's lines read (one of two: the other has one point, #1046): {m.get('lines')}")
     if not m["flat"] or m["world"] is not False:
         fails.append(f"a card placing many points opens on the flat photo, the world hidden (#1046): {m}")
     taken = [q[0] for q in m.get("taken") or []]

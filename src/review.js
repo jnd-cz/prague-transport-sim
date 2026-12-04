@@ -822,6 +822,13 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     ring.position.set(f.x, (this.layers.flat ? this._planeZ() : f.z) + 0.3, -f.y);
     ring.renderOrder = 7;
     this.hl.add(ring);
+    // (a finding's lines, as its marks on the photo: a pole gap's track with no support known, #1046)
+    for (const l of f.lines || []) {
+      const pts = (l.pts || []).map(([x, y]) => [x, y, this._markZ(x, y)]);
+      if (pts.length < 2) continue;
+      const o = new THREE.Mesh(band(pts, 0.9, 0.15), new THREE.MeshBasicMaterial({ color: l.color || '#ffffff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      o.renderOrder = 8; this.hl.add(o);
+    }
     // (flat, the city's track graph over the photo: where its tracks run against the photo's rails, #1046)
     const G = this.data.trackGraph;
     if (this.layers.flat && this.layers.track && G) {

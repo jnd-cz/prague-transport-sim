@@ -17,6 +17,8 @@ tunnel of data/city.structures.json, where the wire hangs from the roof (2.3 and
 **A card** a window: the squares of 2 HALF m of a grid that the gaps pass through, CELL_MIN m of them or more (the two
 tracks of a pair share theirs, neighbours do not overlap), keyed by its centre in S-JTSK to the metre: the review's
 orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
+its `lines` the gaps' track in its square (the page draws them: two ends close together are often one track's gap ending
+and the other's, the stretch running out of the square, #1046);
 `mag` the metres of gap in the window. The answers:
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
   holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
@@ -171,8 +173,15 @@ def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
                 if abs(px - x) <= half and abs(py - y) <= half:
                     mk.append({"x": round(px, 2), "y": round(py, 2), "label": LABELS["gap"], "color": COLORS["gap"]})
         where = f" near {names(x, y)}" if names else ""
+        runs = []
+        for p in pieces:
+            g = p.intersection(box)
+            for q in getattr(g, "geoms", [g]):
+                if q.geom_type == "LineString" and q.length > 0:
+                    runs.append({"pts": [[round(a, 2), round(b, 2)] for a, b in q.coords], "color": COLORS["gap"],
+                                 "label": "track with no support known"})
         out.append({"kind": KIND, "id": f"poles@{e:.0f},{n:.0f}", "title": f"{m:.0f} m{where}", "x": round(x, 2), "y": round(y, 2),
-                    "mag": round(m / 100, 2), "status": "review", "pick": True, "marks": mk,
+                    "mag": round(m / 100, 2), "status": "review", "pick": True, "marks": mk, "lines": runs,
                     "options": [POLES, WALLS, UNSURE], "place_options": {POLES: "many"}, "place_option": POLES,
                     "info": (f"{m:.0f} m of track in this {2 * half:.0f} m square{where} has no support of the overhead line known "
                              f"within {T.REACH:.0f} m: the archive is of June 2024, and neither the map service nor OSM has one "
@@ -211,10 +220,14 @@ def load(root=ROOT):
         st = json.load(f)
     if st.get("graph") != g["build"]:
         raise SystemExit(f"data/city.structures.json is of graph {st.get('graph')}, the graph is {g['build']}")
-    doc = {}
-    if os.path.exists(os.path.join(root, os.path.relpath(T.OUT, T.ROOT))):
-        with open(os.path.join(root, os.path.relpath(T.OUT, T.ROOT)), encoding="utf-8") as f:
-            doc = json.load(f)
+    # (the map service's supports are no snapshot's: tools/ti_supports.py --gaps writes them. Without them the set came
+    # out with 141 cards for 108, the 327 supports they hold unknown, #1046)
+    out = os.path.join(root, os.path.relpath(T.OUT, T.ROOT))
+    if not os.path.exists(out):
+        raise SystemExit(f"{os.path.relpath(out, root)} is missing: python -P -E tools/ti_supports.py --gaps writes it (or copy "
+                         "it from the checkout that has it)")
+    with open(out, encoding="utf-8") as f:
+        doc = json.load(f)
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         placed = json.load(f).get("tractionPoles", {}).get("poles", [])
     lines = city_tiles.edges(g)

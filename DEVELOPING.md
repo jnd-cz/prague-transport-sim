@@ -972,7 +972,8 @@ point on the track is asked for the sign's place beside it, as is a stop whose p
 (`track`: 10, the five lines' answers at a track pin and a survey sign on the centre line). An answer in a card's `place_options` places one point or two (`px2`,
 `py2`), or many (`"many"`, the poles of `tools/pole_review.py`, #277). Placing many starts from the points saved; one
 clicked again is taken away, and a point a source marks as placed (`#c070ff`) clicked is saved in `rm` to be taken
-away (#1046). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
+away (#1046). A card's `lines` are drawn with it (a pole gap's track with no support known in its square: two end marks
+close together are often both tracks' gap ending, the stretch running out of the square). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
 level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
 pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
 the photo and the pins stand on it.

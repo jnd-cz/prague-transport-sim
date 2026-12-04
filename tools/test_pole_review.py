@@ -44,6 +44,9 @@ class Cards(unittest.TestCase):
         self.assertEqual(c[0]["place_options"], {P.POLES: "many"})
         first = {(m["x"], m["color"]) for m in c[0]["marks"]}
         self.assertEqual(first, {(0.0, P.COLORS["archive"]), (150.0, P.COLORS["osm"]), (25.0, P.COLORS["gap"])})
+        # (the gap's track in each square, #1046: from its end at 25 m to the square's edge, through the next ones)
+        self.assertEqual([[q["pts"] for q in k["lines"]] for k in c],
+                         [[[[25.0, 10.0], [140.0, 10.0]]], [[[140.0, 10.0], [280.0, 10.0]]], [[[280.0, 10.0], [375.0, 10.0]]]])
 
     def test_a_track_under_a_roof_needs_no_support(self):
         hall = shapely.box(100, 0, 300, 20)
