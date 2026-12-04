@@ -1832,7 +1832,9 @@ class Rails(unittest.TestCase):
 
 class Built(unittest.TestCase):
     def test_every_built_line_has_no_t_junction_and_no_crack(self):
-        names = [f[4:-len(".ground.bin")] for f in sorted(os.listdir(os.path.join(ROOT, "data"))) if f.endswith(".ground.bin")]
+        # (the lines' files: data/city.ground.bin, the city's tiles assembled by tools/city_ground.py --assemble, is not one)
+        names = [f[4:-len(".ground.bin")] for f in sorted(os.listdir(os.path.join(ROOT, "data")))
+                 if f.startswith("line") and f.endswith(".ground.bin")]
         if not names:
             self.skipTest("no data/lineN.ground.bin: python -P -E tools/ground_mesh.py --line N")
         for ln in names:
