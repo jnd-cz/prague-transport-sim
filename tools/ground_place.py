@@ -246,8 +246,9 @@ def survey_at(ln, px, py):
     from geo import Frame
     from ipr_dtm import IprDtm
     if str(ln) not in _SURVEY:
+        import covers
         with open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8") as f:
-            _SURVEY[str(ln)] = survey_street.SurveyStreet(json.load(f), IprDtm(), Frame())
+            _SURVEY[str(ln)] = survey_street.SurveyStreet(json.load(f), IprDtm(), Frame(), covers=covers.of_line(ln))
     box = ((float(np.min(px)), float(np.min(py))), (float(np.max(px)), float(np.max(py))))
     return _SURVEY[str(ln)].at(box, np.asarray(px, float), np.asarray(py, float))
 

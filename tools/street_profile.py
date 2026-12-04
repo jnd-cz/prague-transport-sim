@@ -2158,8 +2158,9 @@ def context(ln, box=None):
     ipr = covers.CoveredIpr(raw, covers.Covers(dtm, lambda x, y: np.asarray(raw.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float), ways=ways), F)
     walls = wall_areas(dtm)
     import survey_street
-    survey = survey_street.SurveyStreet(dtm, raw, F, cover=cover) if SURVEY else None
-    survey_walk = survey_street.SurveyStreet(dtm, raw, F, cover=cover, classes=survey_street.WALKS) if SURVEY else None
+    survey = survey_street.SurveyStreet(dtm, raw, F, cover=cover, covers=ipr.covers) if SURVEY else None
+    survey_walk = (survey_street.SurveyStreet(dtm, raw, F, cover=cover, classes=survey_street.WALKS, covers=ipr.covers)
+                   if SURVEY else None)
 
     def lidar(x, y):
         return np.asarray(ipr.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float)

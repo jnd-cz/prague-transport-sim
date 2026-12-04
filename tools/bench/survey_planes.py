@@ -333,7 +333,7 @@ def run_line(ln, ipr, rails, box=None, top=8):
     except OSError:
         sq, meta = {}, None
     built = Built(sq, meta)
-    rule = Rule(areas)
+    rule = Rule(areas, ln)
 
     cand = [k for k, a in enumerate(areas) if a["l"] == 0 and a["c"] in PAVED and len(a["r"]) >= 3]
     polys = [zg.with_holes(areas[k]) for k in cand]
@@ -452,10 +452,12 @@ class Rule:
     """The rule's surface (tools/survey_street.py) at points, each read from its own square's box as the build reads
     it (the boxes' heights kept, float32)."""
 
-    def __init__(self, areas):
+    def __init__(self, areas, ln):
+        import covers
         ipr = IprDtm()
-        self.ss = {False: survey_street.SurveyStreet({"areas": areas}, ipr, F),
-                   True: survey_street.SurveyStreet({"areas": areas}, ipr, F, classes=survey_street.WALKS)}
+        cv = covers.of_line(ln)  # (IPR as street_profile reads it, with the covers over passages)
+        self.ss = {False: survey_street.SurveyStreet({"areas": areas}, ipr, F, covers=cv),
+                   True: survey_street.SurveyStreet({"areas": areas}, ipr, F, classes=survey_street.WALKS, covers=cv)}
         self.z = {}
 
     def at(self, x, y, walk=False):

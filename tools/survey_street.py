@@ -270,10 +270,13 @@ def crown(act, data, weight, ref=None, wave=None, hold=None):
 class SurveyStreet:
     """The survey's street surface over a line's (or a square's) carriageway areas (the module's docstring).
     ipr: an IprDtm (its cells, and its pits' and ramps' fills to leave out); frame: geo.Frame; cover: the decks and
-    level-1 areas as one geometry (street_profile.street_areas), or None to take them from the survey."""
+    level-1 areas as one geometry (street_profile.street_areas), or None to take them from the survey; covers: a
+    covers.Covers, IPR read with it as street_profile reads it (a street over a passage on its cover, not the floor
+    the raster shows: without it, line 17's street over an underpass took the floor 1 m down as a region off the
+    survey)."""
 
-    def __init__(self, dtm, ipr, frame, cover=None, classes=CARRIAGEWAY):
-        self.ipr, self.F = ipr, frame
+    def __init__(self, dtm, ipr, frame, cover=None, classes=CARRIAGEWAY, covers=None):
+        self.ipr, self.F, self.covers = ipr, frame, covers
         self.areas = [a for a in dtm["areas"] if a["l"] == 0 and a["c"] in classes and len(a["r"]) >= 3]
         self.polys = [with_holes(a) for a in self.areas]
         self.tree = shapely.STRtree(self.polys)
@@ -366,6 +369,8 @@ class SurveyStreet:
             j = np.floor(self.ipr.n0 - N).astype(np.int64)
             for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)):
                 z[self.filled(i + di, j + dj)] = np.nan
+        if self.covers is not None:
+            z = np.fmax(z, self.covers.at(np.asarray(x, float), np.asarray(y, float)))
         return z
 
     def filled(self, i, j):
@@ -466,6 +471,8 @@ class SurveyStreet:
             g = np.full(I.shape, np.nan)
             g[act] = ipr.cells(I[act], J[act])
             g[act & self.filled(I, J)] = np.nan
+            if self.covers is not None:  # (IPR as street_profile reads it: a street over a passage on its cover, #783)
+                g[act] = np.fmax(g[act], self.covers.at(cx[act], cy[act]))
             d = g - M
             w = np.isfinite(d) & (np.abs(np.where(np.isfinite(d), d, 0.0)) <= CROWN_PULL)
             cov = np.zeros(I.shape, bool)
