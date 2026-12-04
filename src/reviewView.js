@@ -6,9 +6,12 @@
 //                                 (orthographic), with a grid of heights in metres
 //   &mark=x,y[,z]:label           a pin with its label (repeatable); &path=x1,y1;x2,y2;…  a line laid on the ground
 //   &heights[=z|dem|survey]       the ground coloured by its height, or by its height over the line's bare-earth grid
-//                                 (data/lineN.json terrain) or over the survey's surface, with a legend
+//                                 (data/lineN.json terrain: DMR 5G, 2009-2013, every 10 m; not IPR's 1 m raster of 2023,
+//                                 which the ground is built from and the page does not load) or over the survey's
+//                                 surface, with a legend
 // Every height is the game's (m above sea level), every x, y the local frame's (m east, north).
 import * as THREE from 'three';
+import { Grid } from './terrain.js';
 
 // the world's meshes by their build part (src/world.js buildWorld). On a review page with the ground file the survey's
 // surfaces drawn by buildDtm ('DTM streets') are those over the ground: the decks, the roofs, the raised ways
@@ -243,7 +246,9 @@ export class ReviewView {
     this.heightMode = mode;
     if (!mode) { this.legend?.remove(); this.legend = null; return; }
     const top = (x, y) => (lk ? lk.height(x, y) : null) ?? g.at(x, y);
-    const value = mode === 'dem' ? (x, y, z) => z - g.terrain.height(x, y)
+    // ('dem': the grid's own height, not g.terrain.height, which the page points at the ground file's lookup where a
+    // tile is held, src/terrain.js useGroundLookup: that read 0 everywhere)
+    const value = mode === 'dem' ? (x, y, z) => z - Grid.prototype.height.call(g.terrain, x, y)
       : mode === 'survey' ? (x, y, z) => { const s = g.dtm?.heightAt?.(x, y) ?? lk?.survey?.(x, y)?.z; return Number.isFinite(s) ? z - s : null; }
         : (x, y, z) => z;
     const { x: cx, y: cy } = R.T, n = Math.round((2 * HEIGHT_R) / HEIGHT_STEP) + 1, pts = [], vals = [];
@@ -274,7 +279,7 @@ export class ReviewView {
     this.heightMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.heightMesh.renderOrder = 6;
     this.group.add(this.heightMesh);
-    this.heightAt = { mode, lo, hi, cells: got.length };
+    this.heightAt = { mode, lo, hi, cells: got.length, min: Math.min(...got), max: Math.max(...got) }; // (lo, hi: the colours')
     this._legend(mode, lo, hi);
     return this.heightAt;
   }
@@ -286,7 +291,7 @@ export class ReviewView {
     el.id = 'rvHeightLegend';
     el.style.cssText = 'position:absolute;right:12px;bottom:12px;padding:6px 10px;background:rgba(16,20,24,.8);color:#fff;'
       + 'font:12px sans-serif;border-radius:4px;pointer-events:none;z-index:5';
-    const what = { z: 'height (m)', dem: 'over the bare-earth grid (m)', survey: 'over the survey (m)' }[mode];
+    const what = { z: 'height (m)', dem: 'over the 10 m bare-earth grid (m)', survey: 'over the survey (m)' }[mode];
     const stops = [0, 0.25, 0.5, 0.75, 1], c = new THREE.Color();
     const grad = stops.map((t) => `#${(mode === 'z' ? heightColor(t, c) : diffColor(2 * t - 1, c)).getHexString()} ${t * 100}%`).join(',');
     const ends = mode === 'z' ? [lo.toFixed(1), hi.toFixed(1)] : [`−${DIFF}`, `+${DIFF}`];

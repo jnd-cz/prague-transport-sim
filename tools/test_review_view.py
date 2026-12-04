@@ -106,6 +106,11 @@ class Views(unittest.TestCase):
         self.assertEqual(p['trees']['hidden'], 0)
         self.assertEqual(r['heights']['mode'], 'dem')
         self.assertGreater(r['heights']['cells'], 1000)
+        # (over the 10 m grid itself, not over the ground file's lookup, which the page puts in terrain.height: that
+        # read 0 wherever a tile is held. The street under the deck lies metres under the grid's average of the cells)
+        h = r['heights']
+        print(f"dem: {h['min']:.2f} to {h['max']:.2f} m")
+        self.assertGreater(h['max'] - h['min'], 1)
         self.assertTrue(r['legend'])
         # the mark and the path where they are: their points on the screen hold their colours in the picture
         pts = page.evaluate('''() => {

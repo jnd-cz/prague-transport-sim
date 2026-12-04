@@ -258,7 +258,7 @@ def commands(found, base="origin/main", root=ROOT, ground=None):
         if any(p in TRAM for p in found["simulation"]):
             out += [f"python -I tools/test_all.py -k {t}" for t in ("test_traction", "test_electric", "test_drives")]
     if "drawing" in found:
-        out.append("python -P -E tools/shot.py ...  # main vs branch; python -P -E tools/frametime.py")
+        out.append("python -P -E tools/shot.py ... --ref origin/main  # main vs branch; python -P -E tools/frametime.py")
     if "tool" in found or "world" in found or "ground rule" in found:
         out.append("python -I tools/test_all.py  # the whole suite, before the PR is ready")
     return out

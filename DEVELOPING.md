@@ -810,7 +810,7 @@ a link in a PR give the same view; `shot.py` passes them to both sides:
 | `&section=x1,y1,x2,y2[,w]` | `--section …` (repeatable) | a slab `w` m wide (default 2) along the line, square on from its side, with heights every metre and distances every 5 m; after the other pictures, from the same load |
 | `&mark=x,y[,z]:label` | `--mark …` (repeatable) | a pin with its label |
 | `&path=x1,y1;x2,y2;…` | `--path …` (repeatable) | a line laid on the ground |
-| `&heights[=z\|dem\|survey]` | `--heights [MODE]` | the ground coloured by its height, or by its height over the line's bare-earth grid (`data/lineN.json` terrain) or over the survey, with a legend |
+| `&heights[=z\|dem\|survey]` | `--heights [MODE]` | the ground coloured by its height, or by its height over the line's bare-earth grid (`data/lineN.json` terrain: DMR 5G of 2009-2013 every 10 m, not the IPR 1 m raster the ground is built from: a view of what stands over the land, not a check of the ground) or over the survey, with a legend |
 
 `shot.py --place NAME` takes a ground place of `data/truth.json` (`groundPlaces`): its line, `--at`, its overlay
 where `reports/places/NAME/overlay` is built, and a section picture for each of its sections. Every picture carries
