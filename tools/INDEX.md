@@ -84,7 +84,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometry (#106). · DEVELOPING.md › Heavy jobs
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
-- `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867).
+- `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
@@ -193,6 +193,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py --cit… · DEVELOPING.md › The city's steps
 - `contactors.js` (page): Run by tools/test_sounds.py: real TR37 transitions, recorded before the audio frame (#590).
 - `crossingSlab.js` (page): Rendered pedestrian surfaces above rail heads, grouped in 20 m route sections (#146).
+- `deck_ramps.py` (-P -E): IPR's ramps under a deck's end, in the raster as the readers see it and in the written ground (#996).
 - `decks.py` (-P -E): The survey's decks against the structures that carry them, as built (#445). · DEVELOPING.md › Review mode
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges along its route (tools/edge_lists.py, #715 ste… · DEVELOPING.md › A line's route
 - `frametime.js` (page): Dev bench (not part of the game): the frame time and the draw calls with a tram model (#248, #250).

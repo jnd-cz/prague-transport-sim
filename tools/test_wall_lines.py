@@ -234,6 +234,42 @@ class Stretches(unittest.TestCase):
             self.assertTrue(surveyed.all())
             np.testing.assert_allclose(lvl, 200.0)
 
+    def test_a_footings_foot_at_a_bridges_end_is_a_wall_line(self):
+        # (Slánská, #996: a deck over a street at 340 m that lands at its north end on an approach at its own 346.8 m;
+        # the abutment's footing under that end, its foot along the street's edge at y = 17 and its side along the
+        # deck's end at y = 20, at the deck's level. A footing under the deck away from its end is no foot; under a
+        # cover that lands all round, none is)
+        import json
+        import tempfile
+        deck = {"c": "deck", "l": 1, "r": [[0, 0, 346.8], [30, 0, 346.8], [30, 20, 346.8], [0, 20, 346.8]]}
+        feet = [{"l": 0, "r": [[2, 17, 340.8], [28, 17, 339.4], [28, 20, 346.8], [2, 20, 346.8]]},
+                {"l": 0, "r": [[10, 4, 340.0], [14, 4, 340.0], [14, 6, 346.0], [10, 6, 346.0]]}]  # (a pier's, mid-deck)
+
+        def got(lidar):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, "data"))
+                with open(os.path.join(root, "data", "line99.dtm.json"), "w", encoding="utf-8") as f:
+                    json.dump({"areas": [deck], "footings": feet}, f)
+                wl.deck_lines.kept = (None, [])
+                return wl.deck_lines("99", root, lidar=lidar)
+
+        bridge = got(lambda x, y: np.where(np.asarray(y) > 20, 346.8, 340.0))
+        self.assertTrue(bridge)
+        P = np.vstack(bridge)
+        self.assertTrue((P[:, 1] > 15).all())  # (the pier's footing 15 m in from the deck's end: none)
+        self.assertFalse(((P[:, 1] > 19.9) & (P[:, 2] > 346.0)).any())  # (the side at the deck's end: the deck's edge)
+        foot = [p for p in bridge if np.allclose(p[0][:2], [2, 17])][0]
+        self.assertAlmostEqual(float(foot[0][2]), 340.8)
+        self.assertTrue(np.isclose(foot[:, 0], 28).any())  # (the whole foot, to its east corner)
+        self.assertEqual(got(lambda x, y: np.full(np.shape(x), 346.8)), [])  # (a cover at grade)
+        # (Krejcárek: the ground beside the footing's foot stands at the approach's level, the outline buried under it)
+        buried = got(lambda x, y: np.where(np.asarray(y) > 20, 346.8, np.where((np.asarray(y) > 13) & (np.asarray(x) > 0)
+                                                                                & (np.asarray(x) < 30), 346.5, 340.0)))
+        self.assertEqual(buried, [])
+        land, share = wl.landing(deck["r"], lambda x, y: np.where(np.asarray(y) > 20, 346.8, 340.0))
+        self.assertAlmostEqual(share, 0.3, places=1)
+        self.assertEqual(len(land), 1)
+
     def test_runs_close_small_gaps_and_drop_short_ones(self):
         d = np.arange(12.0)
         on = np.array([1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0], bool)

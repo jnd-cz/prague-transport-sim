@@ -147,6 +147,28 @@ class Build(unittest.TestCase):
         self.assertIn("no set written for the city", log.getvalue())
         self.assertFalse((self.root / "reports/review").exists())      # (the lines' review sets stay the lines')
 
+    def test_a_footing_is_no_area_and_kept_only_at_a_deck(self):
+        # (#996: the footings' layer, zps_layers.FOOTING, makes no area; with no deck near, no footing is kept)
+        src = self.package({ROAD: ("POLYGON", [(square(0), None)]), "Stavba#010000018303_Test": ("POLYGON", [(square(10), None)])},
+                           {ROAD_LINES: ("LINESTRING", [(square(0), 200.4)]),
+                            "Hranice_stavby#010000030002_Test": ("LINESTRING", [(square(10), 201.0)])})
+        out, log = self.build(src)
+        self.assertEqual([a["c"] for a in out["areas"]], ["road"])
+        self.assertEqual(out["footings"], [])
+        self.assertIn("footings at a deck (an abutment's foot, #996): 0", log)
+
+    def test_footings_at_a_deck_are_kept(self):
+        # (Slánská's abutment, #996: a footing under a deck's end is kept; one far from it, one on another level and
+        # one by a roof are not)
+        deck = {"c": "deck", "l": 1, "r": [[0, 0, 346.8], [30, 0, 346.8], [30, 20, 346.8], [0, 20, 346.8]]}
+        roof = {"c": "roof", "l": 1, "r": [[100, 0, 350], [110, 0, 350], [110, 10, 350]]}
+        near = {"l": 0, "r": [[2, 17, 340.8], [28, 17, 339.4], [28, 20, 346.8], [2, 20, 346.8]]}
+        off = {"l": 0, "r": [[2, 40, 340.0], [6, 40, 340.0], [6, 44, 340.0]]}
+        up = {"l": 1, "r": [[2, 5, 346.8], [6, 5, 346.8], [6, 9, 346.8]]}
+        by_roof = {"l": 0, "r": [[100, 2, 340], [104, 2, 340], [104, 6, 340]]}
+        self.assertEqual(dtm.at_decks([near, off, up, by_roof], [deck, roof]), [near])
+        self.assertEqual(dtm.at_decks([near], [roof]), [])
+
     def test_importing_it_builds_nothing(self):
         # (#703: its work in build() and main(); the rebuild runs it as a script)
         self.assertTrue(callable(dtm.build) and callable(dtm.main))
