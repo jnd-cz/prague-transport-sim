@@ -148,6 +148,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire in sr… · DEVELOPING.md › How the game's parts work
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
+- `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data

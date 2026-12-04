@@ -4,6 +4,7 @@
     python -P -E tools/bench/survey_planes.py [--lines 9,17,22,23,37] [--top 8] [--json reports/survey-planes.json]
     python -P -E tools/bench/survey_planes.py --line 37 --at=5959,688 [--reach 150]
     python -P -E tools/bench/survey_planes.py --place NAME      (data/truth.json groundPlaces)
+    ... [--crown-wave M] [--crown-pull M]   # the rule's crown (tools/survey_street.py) at another length or pull
 
 The survey's areas as built (data/lineN.dtm.json: tools/zps_ground.py's moves applied) of the street classes (PAVED), at
 level 0, read on IPR's 1 m cells inside each area, on solid ground only: no survey area of level 1 or more, OSM building,
@@ -39,8 +40,7 @@ import os
 import sys
 
 import numpy as np
-from scipy import ndimage, sparse
-from scipy.sparse.linalg import spsolve
+from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -50,6 +50,8 @@ import shapely  # noqa: E402
 import ipr_pits  # noqa: E402
 import osm_local  # noqa: E402
 import zps_ground as zg  # noqa: E402
+import survey_street  # noqa: E402
+from survey_street import Ring, bilinear, membrane, rings_at  # noqa: E402,F401
 from dtmp_tracks import archive_data, di_data  # noqa: E402
 from geo import Frame  # noqa: E402
 from ipr_dtm import IprDtm  # noqa: E402
@@ -70,6 +72,8 @@ PLACE, PLACE_CELLS = 0.3, 4  # m off, and the cells a place needs
 NEAR_OUTLINE = 1.5  # m: a place this near the outline is at the outline
 STEP = 0.5  # of a place's offset: IPR spanning this share round it (2 m) has a step there
 SOURCES = ("ipr", "tri", "smooth", "built")
+RULE_SOURCES = ("ipr", "smooth", "rule", "built")  # (the rule's surface: the carriageway only, its own windows)
+SQUARE = 300.0  # m: street_profile's squares, each of which reads the rule's surface of its own box
 NEAR_TRACK = 6.0  # m: a tram area's edge this near a track is the corridor's edge
 ACROSS = (1.0, 3.0)  # m either side of an edge: IPR's step over the first, less the slope out to the second
 FLUSH, KERB = 0.03, 0.08  # m: a step under FLUSH is flush, one of KERB or more a kerb
@@ -82,40 +86,6 @@ def arg(name, default=None):
         if a.startswith(name + "="):
             return a.split("=", 1)[1]
     return default
-
-
-class Ring:
-    """A ring's heights along it: a vertex without one takes the ring's, interpolated along it (None: no height)."""
-
-    def __init__(self, pts):
-        r = np.array([[q[0], q[1], math.nan if q[2] is None else q[2]] for q in pts], float)
-        if len(r) > 1 and (r[0, :2] == r[-1, :2]).all():
-            r = r[:-1]
-        self.xy = r[:, :2]
-        seg = np.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
-        self.cum = np.concatenate([[0.0], np.cumsum(seg)[:-1]])
-        self.L = float(seg.sum())
-        ok = np.isfinite(r[:, 2])
-        self.ok = ok.any() and self.L > 0 and len(r) >= 3
-        if self.ok:
-            self.z = np.interp(self.cum, self.cum[ok], r[ok, 2], period=self.L) if not ok.all() else r[:, 2]
-            self.line = shapely.LinearRing(self.xy)
-
-    def at(self, x, y):
-        """The ring's height at its nearest point to each (x, y), and the distance to it."""
-        p = shapely.points(x, y)
-        t = shapely.line_locate_point(self.line, p)
-        return np.interp(t, np.append(self.cum, self.L), np.append(self.z, self.z[0])), shapely.distance(self.line, p)
-
-
-def rings_at(rings, x, y):
-    """The nearest ring's height at the points, and the distance to it."""
-    best_z, best_d = np.full(len(x), np.nan), np.full(len(x), np.inf)
-    for r in rings:
-        z, d = r.at(x, y)
-        m = d < best_d
-        best_z[m], best_d[m] = z[m], d[m]
-    return best_z, best_d
 
 
 def tri_surface(poly, rings, x, y):
@@ -145,57 +115,6 @@ def tri_surface(poly, rings, x, y):
     za = Z[ti]
     out[pi] = za[:, 0] + l1 * (za[:, 1] - za[:, 0]) + l2 * (za[:, 2] - za[:, 0])
     return out
-
-
-def membrane(inside, rings, cx, cy):
-    """The Laplace equation on the cells inside (a grid mask, cell centres cx, cy), each outside neighbour at the
-    outline's height nearest to it: the smoothest surface through the outline, on the grid (NaN outside)."""
-    ny, nx = inside.shape
-    idx = np.full(inside.shape, -1, np.int64)
-    n = int(inside.sum())
-    idx[inside] = np.arange(n)
-    rows, cols, b = [np.arange(n)], [np.arange(n)], np.zeros(n)
-    diag = np.full(n, 4.0)
-    bx, by, bk = [], [], []
-    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-        jj, ii = np.nonzero(inside)
-        j2, i2 = jj + dj, ii + di
-        k = idx[jj, ii]
-        inb = (j2 >= 0) & (j2 < ny) & (i2 >= 0) & (i2 < nx)
-        nb = np.full(len(k), -1, np.int64)
-        nb[inb] = idx[j2[inb], i2[inb]]
-        m = nb >= 0
-        rows.append(k[m])
-        cols.append(nb[m])
-        bk.append(k[~m])
-        bx.append(cx[0, 0] + i2[~m] * (cx[0, 1] - cx[0, 0]) if nx > 1 else np.full((~m).sum(), cx[0, 0]))
-        by.append(cy[0, 0] + j2[~m] * (cy[1, 0] - cy[0, 0]) if ny > 1 else np.full((~m).sum(), cy[0, 0]))
-    bk = np.concatenate(bk)
-    bz = rings_at(rings, np.concatenate(bx), np.concatenate(by))[0]
-    np.add.at(b, bk, bz)
-    vals = [diag] + [-np.ones(len(r)) for r in rows[1:]]
-    A = sparse.csc_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
-    out = np.full(inside.shape, np.nan)
-    out[inside] = spsolve(A, b) if n > 1 else b / 4
-    return out
-
-
-def bilinear(G, x0, y0, x, y):
-    """A grid's value at points (G[j, i] at (x0 + i, y0 - j)), the finite corners' weights renormalised."""
-    fi, fj = x - x0, y0 - y
-    i0, j0 = np.floor(fi).astype(int), np.floor(fj).astype(int)
-    tx, ty = fi - i0, fj - j0
-    num, den = np.zeros(len(x)), np.zeros(len(x))
-    for di, dj, w in ((0, 0, (1 - tx) * (1 - ty)), (1, 0, tx * (1 - ty)), (0, 1, (1 - tx) * ty), (1, 1, tx * ty)):
-        i, j = i0 + di, j0 + dj
-        ok = (i >= 0) & (i < G.shape[1]) & (j >= 0) & (j < G.shape[0])
-        v = np.full(len(x), np.nan)
-        v[ok] = G[j[ok], i[ok]]
-        f = np.isfinite(v)
-        num[f] += w[f] * v[f]
-        den[f] += w[f]
-    with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(den > 0.05, num / den, np.nan)
 
 
 def box_mean(d, w, size):
@@ -385,7 +304,7 @@ def waves(z, cls, line, k):
 
 def waves_all(Z, cls, line, k):
     """waves() of every source over the same windows: a window counts only where every source has its samples."""
-    ok = np.all([np.isfinite(Z[s]) for s in SOURCES if s in Z], axis=0)
+    ok = np.all([np.isfinite(Z[s]) for s in Z], axis=0)
     return {s: waves(np.where(ok, Z[s], np.nan), cls, line, k) for s in Z}
 
 
@@ -413,6 +332,7 @@ def run_line(ln, ipr, rails, box=None, top=8):
     except OSError:
         sq, meta = {}, None
     built = Built(sq, meta)
+    rule = Rule(areas)
 
     cand = [k for k, a in enumerate(areas) if a["l"] == 0 and a["c"] in PAVED and len(a["r"]) >= 3]
     polys = [zg.with_holes(areas[k]) for k in cand]
@@ -431,13 +351,13 @@ def run_line(ln, ipr, rails, box=None, top=8):
         R = R[shapely.contains_xy(B, R[:, 2], R[:, 3])]
     r_area = assign(R[:, 2], R[:, 3])
     r_ok = solid(R[:, 2], R[:, 3])
-    rz = {s: np.full(len(R), np.nan) for s in SOURCES}
+    rz = {s: np.full(len(R), np.nan) for s in SOURCES + ("rule",)}
     near = shapely.contains_xy(B if B is not None else shapely.box(*shapely.MultiPoint(np.asarray(line["path"])).bounds).buffer(200),
                                rails[:, 2], rails[:, 3])
     T = rails[near]
     t_area = assign(T[:, 2], T[:, 3])
     t_ok = solid(T[:, 2], T[:, 3])
-    tz = {s: np.full(len(T), np.nan) for s in SOURCES}
+    tz = {s: np.full(len(T), np.nan) for s in SOURCES + ("rule",)}
 
     acc = {}  # class: {"tri": [d], "smooth": [d], "bands": [[short, mid, long] squares], "areas": [area medians]}
     places = []
@@ -473,12 +393,17 @@ def run_line(ln, ipr, rails, box=None, top=8):
         tr = np.full(inside.shape, np.nan)
         tr[inside] = tri_surface(poly, rings, cx[inside], cy[inside])
         c = a["c"]
-        A = acc.setdefault(c, {"tri": [], "smooth": [], "bands": [], "areas": [], "inward": [], "m2": 0.0})
+        A = acc.setdefault(c, {"tri": [], "smooth": [], "rule": [], "bands": [], "areas": [], "inward": [], "m2": 0.0})
         A["m2"] += poly.area
         d_sm = np.where(sol, sm - g, np.nan)
         d_tr = np.where(sol, tr - g, np.nan)
         A["tri"].append(d_tr[np.isfinite(d_tr)])
         A["smooth"].append(d_sm[np.isfinite(d_sm)])
+        if c in survey_street.CARRIAGEWAY:
+            ru = np.full(inside.shape, np.nan)
+            ru[sol] = rule.at(cx[sol], cy[sol])
+            d_ru = ru - g
+            A["rule"].append(d_ru[np.isfinite(d_ru)])
         w = np.isfinite(d_sm)
         if w.any():
             dist = np.min([shapely.distance(r.line, shapely.points(cx[w], cy[w])) for r in rings], axis=0)
@@ -501,21 +426,47 @@ def run_line(ln, ipr, rails, box=None, top=8):
             Zs["tri"][sel] = tri_surface(poly, rings, x, y)
             Zs["smooth"][sel] = bilinear(sm, cx[0, 0], cy[0, 0], x, y)
             Zs["built"][sel] = built.at("road" if c in ROAD else "sidewalk" if c == "sidewalk" else None, x, y)
+            if c in survey_street.CARRIAGEWAY:
+                Zs["rule"][sel] = rule.at(x, y)
     # waves along the route
     cls = np.array([areas[cand[ai]]["c"] if (ai >= 0 and ok) else None for ai, ok in zip(r_area, r_ok)], object)
-    for s in SOURCES:
+    for s in rz:
         rz[s] = np.where(r_ok, rz[s], np.nan)
-    W = waves_all(rz, cls, R[:, 0], R[:, 1])
+    W = waves_all({s: rz[s] for s in SOURCES}, cls, R[:, 0], R[:, 1])
+    W_rule = waves_all({s: rz[s] for s in RULE_SOURCES}, cls, R[:, 0], R[:, 1])
     W_nobuilt = waves_all({s: rz[s] for s in SOURCES if s != "built"}, cls, R[:, 0], R[:, 1])
     # the rails
-    for s in SOURCES:
+    for s in tz:
         tz[s] = np.where(t_ok & (t_area >= 0), tz[s], np.nan)
-    rail = {s: stats(tz[s] - T[:, 4]) for s in SOURCES}
+    rail = {s: stats(tz[s] - T[:, 4]) for s in tz}
     tcls = np.array(["rail" if (ai >= 0 and ok) else None for ai, ok in zip(t_area, t_ok)], object)
     rail_w = waves_all({s: tz[s] - T[:, 4] for s in SOURCES if s != "built"}, tcls, T[:, 0], T[:, 1])
     rail_wb = waves_all({s: tz[s] - T[:, 4] for s in SOURCES}, tcls, T[:, 0], T[:, 1])
+    rail_wr = waves_all({s: tz[s] - T[:, 4] for s in RULE_SOURCES}, tcls, T[:, 0], T[:, 1])
     te = tram_edges(areas, T, lambda x, y: ipr.sample(*F.to_jtsk(x, y)), B)
-    return report(ln, acc, places, W, W_nobuilt, rail, rail_w, rail_wb, solid.counts, nareas, top, te)
+    return report(ln, acc, places, (W, W_nobuilt, W_rule), rail, (rail_w, rail_wb, rail_wr), solid.counts, nareas, top, te)
+
+
+class Rule:
+    """The rule's surface (tools/survey_street.py) at points, each read from its own square's box as the build reads
+    it (the boxes' heights kept, float32)."""
+
+    def __init__(self, areas):
+        self.ss = survey_street.SurveyStreet({"areas": areas}, IprDtm(), F)
+        self.z = {}
+
+    def at(self, x, y):
+        out = np.full(len(x), np.nan)
+        I, J = np.floor(np.asarray(x) / SQUARE).astype(int), np.floor(np.asarray(y) / SQUARE).astype(int)
+        for key in set(zip(I.tolist(), J.tolist())):
+            if key not in self.z:
+                box = ((key[0] * SQUARE, key[1] * SQUARE), ((key[0] + 1) * SQUARE, (key[1] + 1) * SQUARE))
+                G = self.ss.grid(box)
+                self.z[key] = (G["x0"], G["y1"], G["z"].astype(np.float32))
+            m = (I == key[0]) & (J == key[1])
+            x0, y1, g = self.z[key]
+            out[m] = bilinear(g, x0, y1, np.asarray(x)[m], np.asarray(y)[m])
+        return out
 
 
 class Built:
@@ -572,7 +523,9 @@ def area_places(a, ci, k, d, w, med, g, cx, cy, rings):
     return out
 
 
-def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, te):
+def report(ln, acc, places, Ws, rail, rail_ws, counts, nareas, top, te):
+    W, Wnb, Wr = Ws
+    rail_w, rail_wb, rail_wr = rail_ws
     print(f"\n== line {ln}: {nareas} street areas read; cells left out: " + ", ".join(f"{k} {v:,}" for k, v in counts.items()))
     print(f"  {'class':9} {'m2':>9} {'cells':>8}  {'surface':7} {'median':>7} {'spread':>6} {'p5':>6} {'p95':>6} "
           f"{'<5cm':>5} {'<10cm':>5} {'<20cm':>5}   rms <5 m / 5-21 m / >21 m   areas |med| >0.1 / >0.3 m")
@@ -581,12 +534,12 @@ def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, 
 
     def total(classes):
         return {"m2": sum(acc[c]["m2"] for c in classes),
-                **{key: [x for c in classes for x in acc[c][key]] for key in ("tri", "smooth", "bands", "areas", "inward")}}
+                **{key: [x for c in classes for x in acc[c][key]] for key in ("tri", "smooth", "rule", "bands", "areas", "inward")}}
     groups = {"streets": total([c for c in order if c != "paved"]), "all": total(order)}  # (paved: yards, #638)
     for c in order + list(groups):
         A = acc[c] if c in acc else groups[c]
         row = {"m2": round(A["m2"])}
-        for s in ("tri", "smooth"):
+        for s in ("tri", "smooth", "rule"):
             d = np.concatenate(A[s]) if A[s] else np.zeros(0)
             st = stats(d)
             row[s] = st
@@ -614,7 +567,8 @@ def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, 
                   + ", ".join(f"{k} m {v[0]:+.3f}" for k, v in row["inward"].items()))
         out["classes"][c] = row
     print("  waves (lint streetWaviness on solid samples; every source over the same windows), over 8 cm / read:")
-    for label, WW in (("with the built street (road, tram, parking, sidewalk)", W), ("every street class (no built)", Wnb)):
+    for label, WW in (("with the built street (road, tram, parking, sidewalk)", W), ("every street class (no built)", Wnb),
+                      ("the carriageway, with the rule (road, tram, parking)", Wr)):
         cls = sorted({c for s in WW for c in WW[s]})
         tot = {s: [sum(WW[s][c][0] for c in WW[s]), sum(WW[s][c][1] for c in WW[s])] for s in WW}
         n = max(v[0] for v in tot.values()) if tot else 0
@@ -624,13 +578,13 @@ def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, 
             print(f"      {c:9} " + ", ".join(f"{s} {WW[s].get(c, [0, 0])[1]}/{WW[s].get(c, [0, 0])[0]}" for s in WW))
         out["waves"][label] = WW
     print("  the rails (source - top of rail on solid street cells): median, p5 / p95, within 10 cm; waves along the track")
-    for s in SOURCES:
+    for s in SOURCES + ("rule",):
         st = rail[s]
         if st:
-            ww = (rail_wb if s == "built" else rail_w)[s].get("rail", [0, 0])
+            ww = (rail_wr if s == "rule" else rail_wb if s == "built" else rail_w)[s].get("rail", [0, 0])
             print(f"    {s:7} {st['n']:6} stations  {st['median']:+.3f}  {st['p5']:+.2f} / {st['p95']:+.2f}  "
                   f"{st['within10']:5.1f} %   waves {ww[1]}/{ww[0]} ({ww[1] / max(ww[0], 1) * 100:.1f} %)")
-    out["railWaves"] = {"sources": rail_w, "withBuilt": rail_wb}
+    out["railWaves"] = {"sources": rail_w, "withBuilt": rail_wb, "withRule": rail_wr}
     n = sum(te["where"].values())
     print(f"  the track's 1 m stations within 15 m of a level-0 area ({n}), by the area holding them: " + ", ".join(
         f"{c} {v / n * 100:.1f} %" for c, v in sorted(te["where"].items(), key=lambda kv: -kv[1])[:6]))
@@ -669,6 +623,10 @@ def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, 
 
 def main():
     top = int(arg("--top", "8"))
+    if arg("--crown-wave"):  # (the rule's crown smoothing tried at another length, its calibration)
+        survey_street.CROWN_WAVE = float(arg("--crown-wave"))
+    if arg("--crown-pull"):
+        survey_street.CROWN_PULL = float(arg("--crown-pull"))
     ipr = IprDtm(fills=None)
     print("reading the surveyed tracks ...", flush=True)
     rails = rail_samples(di_data()[1] + archive_data()[2])

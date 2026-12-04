@@ -1,0 +1,493 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
+
+The calibration (tools/bench/survey_planes.py, docs/knowledge.md "The survey's planes against the lidar on solid
+ground") found the survey's outline within 20 cm of the lidar on 88-90 % of the street cells, but without the road's
+crown: a surface through the kerbs lies 4-8 cm under IPR more than 6 m in, and 2-5 cm under the rails. So the street's
+level is the survey's and its shape across is the lidar's (the maintainer, #1039):
+
+- **the level**: each carriageway area's membrane through its outline (the Laplace equation on IPR's 1 m cells, the
+  outline's height at the nearest point of its rings round them), level where the outline is, curving only as it does;
+- **the crown**: IPR less the membrane on open ground (not within COVER_EDGE of a deck or a level-1 area, not a pit's
+  or a ramp's fill, not more than CROWN_PULL off), smoothed (a curvature penalty halving waves of CROWN_WAVE m) over the
+  carriageway's cells together, held to 0 on the survey's lines (each area's boundary layer of cells), and towards 0
+  where there is no open ground (CROWN_HOLD): under a deck, over a passage and across a pit the survey's level holds.
+  Held on the lines, the crown lifts the inside between them and cannot carry IPR's own level along the street. A line
+  is freed where it is the other side's level: IPR EDGE_IN m in is EDGE_FREE or more off it, and IPR as far out is
+  nearer it (a raised belt's top seen from the road beside it);
+- **the lidar** where an area fails: its outline's heights off IPR read VERTEX_IN m inside it by more than AREA_OFF
+  as a whole (an area on another level, Kabešova's 1.8 m, #446), more than half of them off, or none. One outline
+  vertex off by more than VERTEX_OFF loses its height and takes its ring's, interpolated along it (a run of vertices on
+  a wall's line, #470).
+
+Where the track runs, the street's tracks govern its surface as before (street_profile.track_streets: the rails' level
+and tilt), and a raised bed's kerb is read from IPR itself (street_profile.raised_bed): the survey's line between a
+tram area and the road carries one height (the calibration: a step on 0-0.2 % of it), IPR a raised belt on 19-43 %.
+
+    python -P -E tools/survey_street.py --line 37 [--json PATH]   # the areas' verdicts: which take the lidar and why
+"""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import shapely  # noqa: E402
+
+CARRIAGEWAY = ("road", "tram", "parking")  # (street_profile's road surface: road and tram areas, the parking areas)
+MARGIN = 50.0  # m round a box over which the surface is solved: a membrane's pull along a 20 m street falls to
+# e^(-pi 50 / 20), 4e-4, across that; past it an area is cut with no condition (a square and its neighbour agree)
+COVER_EDGE = 1.0  # m round a deck or a level-1 area: IPR's 1 m cells smear a structure's edge over the next one
+CROWN_PULL = 0.3  # m: IPR further than this off the membrane is no crown (a pit, a hump, an object, a wall's smear)
+CROWN_WAVE = 10.0  # m: the crown's smoothing halves IPR's waves of this length (street_profile.JUNCTION_WAVE)
+CROWN_HOLD = 0.01  # the crown's pull towards 0 against the data's 1: past a few metres from open ground it fades
+STEP_CUT = 0.3  # m between neighbouring cells' membranes: a wall between two areas, the crown not carried across
+EDGE_IN = 1.5  # m in from an outline cell where IPR tells whether the line is this side's surface (past the smear)
+EDGE_FREE = 0.08  # m: IPR there this far off the membrane, and the line on the other side's: the crown free there
+HOLD = 1e4  # the weight holding the crown to 0 on the outline (against the data's 1)
+VERTEX_IN = (1.5, 2.0)  # m in from an outline vertex where IPR is read against it (past a kerb's or a wall's smear)
+VERTEX_OFF = 0.3  # m: a vertex further than this off IPR inside loses its height
+AREA_OFF = 0.3  # m: an area whose vertices' median is further than this off IPR takes the lidar
+AREA_VERTICES = 3  # vertices read at the least for an area's verdict
+GRIDS_KEPT = 4  # boxes' surfaces kept (a square's pilot, its junctions and its sidewalks read one box)
+
+
+class Ring:
+    """A ring's heights along it: a vertex without one takes the ring's, interpolated along it (None: no height)."""
+
+    def __init__(self, pts):
+        r = np.array([[q[0], q[1], math.nan if q[2] is None else q[2]] for q in pts], float)
+        if len(r) > 1 and (r[0, :2] == r[-1, :2]).all():
+            r = r[:-1]
+        self.xy = r[:, :2]
+        seg = np.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
+        self.cum = np.concatenate([[0.0], np.cumsum(seg)[:-1]])
+        self.L = float(seg.sum())
+        ok = np.isfinite(r[:, 2])
+        self.ok = ok.any() and self.L > 0 and len(r) >= 3
+        if self.ok:
+            self.z = np.interp(self.cum, self.cum[ok], r[ok, 2], period=self.L) if not ok.all() else r[:, 2]
+            self.line = shapely.LinearRing(self.xy)
+
+    def at(self, x, y):
+        """The ring's height at its nearest point to each (x, y), and the distance to it."""
+        p = shapely.points(x, y)
+        t = shapely.line_locate_point(self.line, p)
+        return np.interp(t, np.append(self.cum, self.L), np.append(self.z, self.z[0])), shapely.distance(self.line, p)
+
+
+def rings_at(rings, x, y):
+    """The nearest ring's height at the points, and the distance to it."""
+    best_z, best_d = np.full(len(x), np.nan), np.full(len(x), np.inf)
+    for r in rings:
+        z, d = r.at(x, y)
+        m = d < best_d
+        best_z[m], best_d[m] = z[m], d[m]
+    return best_z, best_d
+
+
+def membrane(inside, rings, cx, cy, beyond=None):
+    """The Laplace equation on the cells inside (a grid mask, cell centres cx, cy), each outside neighbour at the
+    outline's height nearest to it: the smoothest surface through the outline, on the grid (NaN outside). beyond: cells
+    of the area past the grid's cut (a mask like inside): no condition there, the surface runs on as it goes."""
+    ny, nx = inside.shape
+    idx = np.full(inside.shape, -1, np.int64)
+    n = int(inside.sum())
+    idx[inside] = np.arange(n)
+    rows, cols, b = [], [], np.zeros(n)
+    diag = np.zeros(n)
+    bx, by, bk = [], [], []
+    jj, ii = np.nonzero(inside)
+    k = idx[jj, ii]
+    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        j2, i2 = jj + dj, ii + di
+        inb = (j2 >= 0) & (j2 < ny) & (i2 >= 0) & (i2 < nx)
+        nb = np.full(len(k), -1, np.int64)
+        nb[inb] = idx[j2[inb], i2[inb]]
+        cut = np.zeros(len(k), bool)
+        if beyond is not None:
+            cut[inb] = beyond[j2[inb], i2[inb]] & (nb[inb] < 0)
+        m = nb >= 0
+        rows.append(k[m])
+        cols.append(nb[m])
+        diag[k[m]] += 1
+        d = ~m & ~cut
+        diag[k[d]] += 1
+        bk.append(k[d])
+        bx.append(cx[0, 0] + i2[d] * (cx[0, 1] - cx[0, 0]) if nx > 1 else np.full(d.sum(), cx[0, 0]))
+        by.append(cy[0, 0] + j2[d] * (cy[1, 0] - cy[0, 0]) if ny > 1 else np.full(d.sum(), cy[0, 0]))
+    bk = np.concatenate(bk)
+    bz = rings_at(rings, np.concatenate(bx), np.concatenate(by))[0]
+    np.add.at(b, bk, bz)
+    # (a part of an area with no outline in the grid, cut on every side: held weakly at its rings' mean, not singular)
+    eps = 1e-6
+    b += eps * float(np.mean(np.concatenate([r.z for r in rings])))
+    rows, cols = np.concatenate(rows), np.concatenate(cols)
+    A = sparse.csc_matrix((np.concatenate([diag + eps, -np.ones(len(rows))]),
+                           (np.concatenate([np.arange(n), rows]), np.concatenate([np.arange(n), cols]))), shape=(n, n))
+    out = np.full(inside.shape, np.nan)
+    out[inside] = spsolve(A, b) if n > 1 else b / max(diag[0] + eps, 1e-9)
+    return out
+
+
+def bilinear(G, x0, y0, x, y):
+    """A grid's value at points (G[j, i] at (x0 + i, y0 - j)), the finite corners' weights renormalised (NaN where they
+    weigh under 0.05: a point off the grid's finite cells)."""
+    fi, fj = x - x0, y0 - y
+    i0, j0 = np.floor(fi).astype(int), np.floor(fj).astype(int)
+    tx, ty = fi - i0, fj - j0
+    num, den = np.zeros(len(x)), np.zeros(len(x))
+    for di, dj, w in ((0, 0, (1 - tx) * (1 - ty)), (1, 0, tx * (1 - ty)), (0, 1, (1 - tx) * ty), (1, 1, tx * ty)):
+        i, j = i0 + di, j0 + dj
+        ok = (i >= 0) & (i < G.shape[1]) & (j >= 0) & (j < G.shape[0])
+        v = np.full(len(x), np.nan)
+        v[ok] = G[j[ok], i[ok]]
+        f = np.isfinite(v)
+        num[f] += w[f] * v[f]
+        den[f] += w[f]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0.05, num / den, np.nan)
+
+
+def links(act, ref=None, cut=STEP_CUT):
+    """The 4-neighbour pairs (a, b) of a grid's active cells (indices into the active cells' order), but those whose ref
+    differs by more than cut."""
+    idx = np.full(act.shape, -1, np.int64)
+    idx[act] = np.arange(int(act.sum()))
+    out = []
+    for sa, sb in (((slice(None), slice(None, -1)), (slice(None), slice(1, None))),
+                   ((slice(None, -1), slice(None)), (slice(1, None), slice(None)))):
+        both = act[sa] & act[sb]
+        if ref is not None:
+            with np.errstate(invalid="ignore"):
+                both &= ~(np.abs(ref[sa] - ref[sb]) > cut)
+        out.append(np.column_stack([idx[sa][both], idx[sb][both]]))
+    return np.concatenate(out) if out else np.zeros((0, 2), np.int64)
+
+
+def crown(act, data, weight, ref=None, wave=None, hold=None):
+    """A smooth field over the active cells: nearest `data` where `weight` > 0 under a curvature penalty halving waves of
+    `wave` m (the graph Laplacian squared, free at the cut: a straight slope costs nothing), held towards 0 by `hold`.
+    Cells whose ref differs by more than STEP_CUT are not joined. (NaN off the active cells.)"""
+    wave = CROWN_WAVE if wave is None else wave
+    hold = CROWN_HOLD if hold is None else hold
+    n = int(act.sum())
+    out = np.full(act.shape, np.nan)
+    if n == 0:
+        return out
+    P = links(act, ref)
+    a, b = P[:, 0], P[:, 1]
+    deg = np.bincount(a, minlength=n) + np.bincount(b, minlength=n)
+    Lap = sparse.csr_matrix((np.concatenate([-deg.astype(float), np.ones(2 * len(P))]),
+                             (np.concatenate([np.arange(n), a, b]), np.concatenate([np.arange(n), b, a]))), shape=(n, n))
+    lam = (wave / (2 * math.pi)) ** 4
+    w = np.where(np.isfinite(data[act]), weight[act], 0.0)
+    d = np.where(w > 0, data[act], 0.0)
+    A = (sparse.diags(w + hold) + lam * (Lap @ Lap)).tocsc()
+    out[act] = spsolve(A, w * d)
+    return out
+
+
+class SurveyStreet:
+    """The survey's street surface over a line's (or a square's) carriageway areas (the module's docstring).
+    ipr: an IprDtm (its cells, and its pits' and ramps' fills to leave out); frame: geo.Frame; cover: the decks and
+    level-1 areas as one geometry (street_profile.street_areas), or None to take them from the survey."""
+
+    def __init__(self, dtm, ipr, frame, cover=None, classes=CARRIAGEWAY):
+        self.ipr, self.F = ipr, frame
+        self.areas = [a for a in dtm["areas"] if a["l"] == 0 and a["c"] in classes and len(a["r"]) >= 3]
+        self.polys = [with_holes(a) for a in self.areas]
+        self.tree = shapely.STRtree(self.polys)
+        if cover is None:
+            cv = [with_holes(a) for a in dtm["areas"] if (a["l"] > 0 or a["c"] == "deck") and len(a["r"]) >= 3]
+            cover = shapely.union_all(cv) if cv else None
+        self.cover = None if cover is None or cover.is_empty else cover
+        if self.cover is not None:
+            shapely.prepare(self.cover)
+        self.fills = fill_keys(ipr)
+        self.verdicts = {}
+        self.grids = {}
+
+    # -- an area's verdict
+    def verdict(self, k):
+        """Area k's rings (with the heights the check leaves them) and its source: {"rings", "source": "survey" |
+        "lidar", "why", "dropped", "vertices", "off"}."""
+        if k in self.verdicts:
+            return self.verdicts[k]
+        a, poly = self.areas[k], self.polys[k]
+        rings_in = [a["r"]] + [h for h in a.get("h", []) if len(h) >= 3]
+        out = {"source": "survey", "why": "", "dropped": 0, "vertices": 0, "off": None}
+        rings, offs = [], []
+        for pts in rings_in:
+            r = [list(q) for q in pts]
+            if len(r) > 1 and r[0][:2] == r[-1][:2]:
+                r = r[:-1]
+            d = self.vertex_offsets(r, poly)
+            offs.append(d)
+            rings.append(r)
+        allo = np.concatenate(offs) if offs else np.zeros(0)
+        good = allo[np.isfinite(allo)]
+        out["vertices"] = int(len(good))
+        heights = sum(1 for r in rings for q in r if q[2] is not None)
+        if heights == 0:
+            out.update(source="lidar", why="no heights")
+        elif len(good) >= AREA_VERTICES and abs(float(np.median(good))) > AREA_OFF:
+            out.update(source="lidar", why="off", off=round(float(np.median(good)), 2))
+        else:
+            for r, d in zip(rings, offs):
+                for q, v in zip(r, d):
+                    if np.isfinite(v) and abs(v) > VERTEX_OFF and q[2] is not None:
+                        q[2] = None
+                        out["dropped"] += 1
+            if out["dropped"] * 2 > max(len(good), 1) and len(good) >= AREA_VERTICES:
+                out.update(source="lidar", why="most vertices off")
+        R = [Ring(r) for r in rings]
+        out["rings"] = [q for q in R if q.ok]
+        if out["source"] == "survey" and not R[0].ok:  # (the outer ring without a height left)
+            out.update(source="lidar", why="no heights")
+        self.verdicts[k] = out
+        return out
+
+    def vertex_offsets(self, r, poly):
+        """Each vertex's height less IPR inside the area at VERTEX_IN m along its bisector (their median; NaN where those
+        points leave the area, lie near a cover, on a fill, or IPR has none)."""
+        P = np.array([q[:2] for q in r], float)
+        z = np.array([math.nan if q[2] is None else q[2] for q in r], float)
+        n = len(P)
+        if n < 3:
+            return np.full(n, np.nan)
+        e1 = P - np.roll(P, 1, axis=0)
+        e2 = np.roll(P, -1, axis=0) - P
+        for e in (e1, e2):
+            e /= np.maximum(np.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
+        nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
+        flat = np.hypot(nb[:, 0], nb[:, 1]) < 1e-6
+        nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
+        nb /= np.maximum(np.hypot(nb[:, 0], nb[:, 1]), 1e-9)[:, None]
+        q = P + 0.5 * nb
+        nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
+        reads = []
+        for dist in VERTEX_IN:
+            q = P + dist * nb
+            v = self.lidar(q[:, 0], q[:, 1])
+            v[~shapely.contains_xy(poly, q[:, 0], q[:, 1]) | self.covered(q[:, 0], q[:, 1])] = np.nan
+            reads.append(v)
+        with np.errstate(invalid="ignore"):
+            R = np.array(reads)
+            m = np.where(np.isfinite(R).all(0), R.mean(0), np.nan)
+        return z - m
+
+    # -- IPR, the covers, the fills
+    def lidar(self, x, y):
+        """IPR at city points (bilinear), NaN where a corner is a fill."""
+        E, N = self.F.to_jtsk(np.asarray(x, float), np.asarray(y, float))
+        z = np.asarray(self.ipr.sample(E, N), float)
+        if len(self.fills):
+            i = np.floor(E - self.ipr.e0).astype(np.int64)
+            j = np.floor(self.ipr.n0 - N).astype(np.int64)
+            for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                z[self.filled(i + di, j + dj)] = np.nan
+        return z
+
+    def filled(self, i, j):
+        """Whether IPR's cells (i, j) are a fill (a pit's or a ramp's), not measured."""
+        if not len(self.fills):
+            return np.zeros(np.shape(i), bool)
+        key = np.asarray(i, np.int64) * 100003 + np.asarray(j, np.int64)
+        at = np.clip(np.searchsorted(self.fills, key), 0, len(self.fills) - 1)
+        return self.fills[at] == key
+
+    def covered(self, x, y):
+        if self.cover is None:
+            return np.zeros(len(np.atleast_1d(x)), bool)
+        return shapely.dwithin(self.cover, shapely.points(x, y), COVER_EDGE)
+
+    # -- the surface
+    def grid(self, box):
+        """The surface over a box ((x0, y0), (x1, y1)) and MARGIN round it, on IPR's 1 m cells: {"x0", "y1" (the first
+        cell's centre), "z" (NaN off the carriageway areas), "src" (1 survey, 2 lidar, 0 none), "crown"}."""
+        key = tuple(round(v, 3) for p in box for v in p)
+        if key in self.grids:
+            return self.grids[key]
+        ipr, F = self.ipr, self.F
+        (x0, y0), (x1, y1) = box
+        x0, y0, x1, y1 = x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN
+        E0, N1 = F.to_jtsk(x0, y1)
+        E1, N0 = F.to_jtsk(x1, y0)
+        i0, i1 = int(math.floor(float(E0) - ipr.e0)), int(math.ceil(float(E1) - ipr.e0))
+        j0, j1 = int(math.floor(ipr.n0 - float(N1))), int(math.ceil(ipr.n0 - float(N0)))
+        I, J = np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1))
+        cx, cy = F.from_jtsk(ipr.e0 + I, ipr.n0 - J)
+        cx, cy = np.asarray(cx, float), np.asarray(cy, float)
+        M = np.full(I.shape, np.nan)
+        src = np.zeros(I.shape, np.int8)
+        ny, nx = I.shape
+        gx0, gy0 = float(cx[0, 0]), float(cy[0, 0])  # (1 m cells: cell (i, j) at (gx0 + i, gy0 - j), on or off the grid)
+        clip = shapely.box(gx0 - 0.5, gy0 - ny + 0.5, gx0 + nx - 0.5, gy0 + 0.5)
+        edges = []  # (row, col, the point EDGE_IN m in) of each outline cell
+        for k in self.tree.query(clip, predicate="intersects"):
+            k = int(k)
+            v = self.verdict(k)
+            bx0, by0, bx1, by1 = self.polys[k].bounds
+            # (the area's window of the grid, and one cell round it: a neighbour past the grid's cut is the area's)
+            ia, ib = max(int(math.floor(bx0 - gx0)) - 1, -1), min(int(math.ceil(bx1 - gx0)) + 1, nx)
+            ja, jb = max(int(math.floor(gy0 - by1)) - 1, -1), min(int(math.ceil(gy0 - by0)) + 1, ny)
+            if ia >= ib or ja >= jb:
+                continue
+            ii, jj = np.arange(ia, ib + 1), np.arange(ja, jb + 1)
+            PX, PY = np.meshgrid(gx0 + ii, gy0 - jj)
+            inpoly = shapely.contains_xy(self.polys[k], PX, PY)
+            on = ((ii >= 0) & (ii < nx))[None, :] & ((jj >= 0) & (jj < ny))[:, None]
+            inside = inpoly & on
+            if not inside.any():
+                continue
+            sl = (slice(ja + 1, jb), slice(ia + 1, ib))  # (the window's inner cells on the grid)
+            win = inside[1:-1, 1:-1]
+            if v["source"] == "lidar":
+                src[sl][win] = 2
+                continue
+            m = membrane(inside, v["rings"], PX, PY, beyond=inpoly & ~on)[1:-1, 1:-1]
+            M[sl][win] = m[win]
+            src[sl][win] = 1
+            # (the cells on the outline, and the way in from each: the distance to the rings, signed, and its gradient)
+            lines = shapely.MultiLineString([np.vstack([r.xy, r.xy[:1]]) for r in v["rings"]])
+            D = shapely.distance(lines, shapely.points(PX, PY))
+            S = np.where(inpoly, D, -D)
+            gy_, gx_ = np.gradient(S)
+            # (the area's boundary layer: a cell inside with a neighbour outside the area, past the cut or not)
+            out4 = np.zeros(inpoly.shape, bool)
+            out4[1:, :] |= ~inpoly[:-1, :]
+            out4[:-1, :] |= ~inpoly[1:, :]
+            out4[:, 1:] |= ~inpoly[:, :-1]
+            out4[:, :-1] |= ~inpoly[:, 1:]
+            on_edge = (inside & out4)[1:-1, 1:-1]
+            if on_edge.any():
+                ux, uy = gx_[1:-1, 1:-1][on_edge], -gy_[1:-1, 1:-1][on_edge]
+                u = np.maximum(np.hypot(ux, uy), 1e-9)
+                rj, ri = np.nonzero(on_edge)
+                ex, ey = PX[1:-1, 1:-1][on_edge], PY[1:-1, 1:-1][on_edge]
+                edges.append(np.column_stack([rj + ja + 1, ri + ia + 1, ex + EDGE_IN * ux / u, ey + EDGE_IN * uy / u,
+                                              ex - EDGE_IN * ux / u, ey - EDGE_IN * uy / u]))
+        act = src == 1
+        z = np.full(I.shape, np.nan)
+        cr = np.full(I.shape, np.nan)
+        if act.any():
+            g = np.full(I.shape, np.nan)
+            g[act] = ipr.cells(I[act], J[act])
+            g[act & self.filled(I, J)] = np.nan
+            d = g - M
+            w = np.isfinite(d) & (np.abs(np.where(np.isfinite(d), d, 0.0)) <= CROWN_PULL)
+            if self.cover is not None:
+                w[act] &= ~self.covered(cx[act], cy[act])
+            w = w.astype(float)
+            # (the crown is 0 on the survey's lines, so the level along the street stays theirs: a crown free there
+            # carries IPR's own level along at every length the smoothing passes. A line that IPR reads EDGE_FREE or
+            # more off this side EDGE_IN m in, and nearer the other side's IPR EDGE_IN m out than this side's, is the
+            # other side's (a raised belt's top seen from the road, the road's level seen from the belt): free there.
+            # A level the survey and IPR merely disagree on stays the survey's)
+            held = np.zeros(I.shape, bool)
+            if edges:
+                Eg = np.concatenate(edges)
+                r, c = Eg[:, 0].astype(int), Eg[:, 1].astype(int)
+                d_in = bilinear(np.where(w > 0, d, np.nan), gx0, gy0, Eg[:, 2], Eg[:, 3])
+                out_z = self.lidar(Eg[:, 4], Eg[:, 5])
+                out_z[self.covered(Eg[:, 4], Eg[:, 5])] = np.nan
+                with np.errstate(invalid="ignore"):
+                    free = (np.abs(d_in) >= EDGE_FREE) & (np.abs(out_z - M[r, c]) < 0.5 * np.abs(d_in))
+                keep = ~free
+                held[r[keep], c[keep]] = True
+            held &= act
+            d = np.where(held, 0.0, d)
+            w = np.where(held, HOLD, w)
+            cr = crown(act, d, w, ref=M)
+            z[act] = M[act] + cr[act]
+        # (an area on the lidar is left to the raster as street_profile reads it, with its covers: Target's fallback)
+        out = {"x0": float(cx[0, 0]), "y1": float(cy[0, 0]), "z": z, "src": src, "crown": cr, "membrane": M,
+               "held": held if act.any() else np.zeros(I.shape, bool)}
+        while len(self.grids) >= GRIDS_KEPT:  # (a line's squares one after another: the last few kept, not all)
+            self.grids.pop(next(iter(self.grids)))
+        self.grids[key] = out
+        return out
+
+    def at(self, box, x, y):
+        """The surface at city points of a box's grid (NaN off the carriageway areas)."""
+        G = self.grid(box)
+        return bilinear(G["z"], G["x0"], G["y1"], np.asarray(x, float), np.asarray(y, float))
+
+    def target(self, box, fallback):
+        """An IprDtm-like sampler (sample(E, N) in S-JTSK) for a box: the surface on the carriageway areas, `fallback`
+        (the raster as street_profile reads it, with its covers) elsewhere."""
+        return Target(self, box, fallback)
+
+    def log(self):
+        """The verdict of every area: {"areas": n, "lidar": [{"c", "at", "why", "off"}], "dropped": vertices}."""
+        out = {"areas": len(self.areas), "lidar": [], "dropped": 0, "vertices": 0}
+        for k, a in enumerate(self.areas):
+            v = self.verdict(k)
+            out["dropped"] += v["dropped"]
+            out["vertices"] += v["vertices"]
+            if v["source"] == "lidar":
+                p = self.polys[k].representative_point()
+                out["lidar"].append({"c": a["c"], "at": [round(p.x, 1), round(p.y, 1)], "why": v["why"], "off": v["off"],
+                                     "m2": round(self.polys[k].area)})
+        return out
+
+
+class Target:
+    """street_profile's lidar for one square: the survey's surface where it has one, the raster elsewhere."""
+
+    def __init__(self, ss, box, fallback):
+        self.ss, self.box, self.fallback = ss, box, fallback
+
+    def sample(self, E, N):
+        E, N = np.asarray(E, float), np.asarray(N, float)
+        shape = E.shape
+        x, y = self.ss.F.from_jtsk(E.ravel(), N.ravel())
+        z = self.ss.at(self.box, np.asarray(x, float), np.asarray(y, float))
+        miss = ~np.isfinite(z)
+        if miss.any():
+            z[miss] = np.asarray(self.fallback.sample(E.ravel()[miss], N.ravel()[miss]), float)
+        return z.reshape(shape)
+
+
+def with_holes(a):
+    from shapely.geometry import Polygon
+    g = Polygon([p[:2] for p in a["r"]], [[p[:2] for p in h] for h in a.get("h", []) if len(h) >= 3])
+    return g if g.is_valid else g.buffer(0)
+
+
+def fill_keys(ipr):
+    """The cells IPR's reader fills (its pits and ramps, tools/ipr_pits.py) as sorted keys i * 100003 + j."""
+    f = getattr(ipr, "_fills", None) or {}
+    keys = [((tx * ipr.tw + c).astype(np.int64)) * 100003 + (ty * ipr.th + r).astype(np.int64)
+            for (tx, ty), (r, c, _) in f.items()]
+    return np.unique(np.concatenate(keys)) if keys else np.zeros(0, np.int64)
+
+
+def main(argv):
+    sys.stdout.reconfigure(encoding="utf-8")
+    from geo import Frame
+    from ipr_dtm import IprDtm
+    ln = argv[argv.index("--line") + 1]
+    dtm = json.load(open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8"))
+    ss = SurveyStreet(dtm, IprDtm(), Frame())
+    lg = ss.log()
+    by = {}
+    for q in lg["lidar"]:
+        by[q["why"]] = by.get(q["why"], 0) + 1
+    print(f"line {ln}: {lg['areas']} carriageway areas, {len(lg['lidar'])} on the lidar ({by}); "
+          f"{lg['dropped']} of {lg['vertices']} vertices read dropped")
+    for q in sorted(lg["lidar"], key=lambda q: -q["m2"])[:20]:
+        print(f"  {q['c']:8} {q['m2']:7} m2 at ({q['at'][0]}, {q['at'][1]}): {q['why']} {q['off'] if q['off'] is not None else ''}")
+    if "--json" in argv:
+        with open(argv[argv.index("--json") + 1], "w", encoding="utf-8", newline="\n") as f:
+            json.dump(lg, f, indent=1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

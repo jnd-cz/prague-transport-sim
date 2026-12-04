@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/survey_street.py's surface on a made-up street (#1018): the kerbs at the survey's heights and the crown from
+the lidar between them, the survey's level kept where the lidar stands off it as a whole, a vertex off the lidar left to
+its ring, an area off the lidar as a whole left to the lidar, the survey's level under a deck, and a raised belt's line
+freed on the road's side.
+
+    python -P -E tools/test_survey_street.py
+"""
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import survey_street as ss  # noqa: E402
+
+W, LEN = 14.0, 120.0  # m: a road 14 m wide from y 0 to 14, x 0 to 120
+CROWN = 0.08  # m: the crown at its middle over the kerbs
+
+
+def plane(x, y):
+    return 200.0 + 0.02 * np.asarray(x, float)
+
+
+def crowned(x, y):
+    """The road's ground: the plane, and a parabolic crown 0 at the kerbs, CROWN in the middle."""
+    t = np.clip(np.asarray(y, float) / W, 0.0, 1.0)
+    return plane(x, y) + 4 * CROWN * t * (1 - t)
+
+
+class Frame:
+    E0 = N0 = 0.0
+
+    def to_jtsk(self, x, y):
+        return np.asarray(x, float), np.asarray(y, float)
+
+    def from_jtsk(self, e, n):
+        return np.asarray(e, float), np.asarray(n, float)
+
+
+class Lidar:
+    """An IprDtm on 1 m cells centred on whole metres, its heights f(E, N)."""
+
+    def __init__(self, f):
+        self.f, self.e0, self.n0, self.tw, self.th, self._fills = f, -300.0, 300.0, 256, 256, {}
+
+    def cells(self, i, j):
+        return self.f(self.e0 + np.asarray(i, float), self.n0 - np.asarray(j, float))
+
+    def sample(self, E, N):
+        return self.f(np.asarray(E, float), np.asarray(N, float))
+
+
+def road(z=plane, pts=None, c="road"):
+    pts = pts or [(0.0, 0.0), (40.0, 0.0), (80.0, 0.0), (LEN, 0.0), (LEN, W), (80.0, W), (40.0, W), (0.0, W)]
+    return {"c": c, "l": 0, "r": [[x, y, float(z(x, y))] for x, y in pts]}
+
+
+BOX = ((20.0, -20.0), (100.0, 34.0))
+
+
+def surface(areas, f):
+    s = ss.SurveyStreet({"areas": areas}, Lidar(f), Frame())
+    return s, (lambda x, y: s.at(BOX, np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))))
+
+
+class Surface(unittest.TestCase):
+    def test_kerbs_and_crown(self):
+        _, at = surface([road()], crowned)
+        x = np.arange(30.0, 90.0, 1.0)
+        # (at the kerbs, the survey's line; in the middle, the crown the lidar shows, within 2 cm)
+        self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0)).max(), 0.02)
+        mid = at(x, np.full(len(x), W / 2))
+        self.assertLess(np.abs(mid - crowned(x, W / 2)).max(), 0.02)
+
+    def test_level_stays_the_surveys(self):
+        """The lidar 0.12 m over the survey everywhere, a slow wave along: the kerbs stay on the survey's level."""
+        _, at = surface([road()], lambda x, y: crowned(x, y) + 0.12 + 0.05 * np.sin(2 * math.pi * np.asarray(x) / 40.0))
+        x = np.arange(30.0, 90.0, 1.0)
+        self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0)).max(), 0.03)
+
+    def test_vertex_off(self):
+        a = road()
+        a["r"][1][2] += 1.0  # (the vertex at (40, 0) a metre up)
+        s, at = surface([a], crowned)
+        v = s.verdict(0)
+        self.assertEqual((v["source"], v["dropped"]), ("survey", 1))
+        self.assertLess(abs(at([40.0], [0.5])[0] - plane(40.0, 0.0)), 0.03)
+
+    def test_area_off(self):
+        s, at = surface([road(z=lambda x, y: plane(x, y) + 1.5)], crowned)
+        v = s.verdict(0)
+        self.assertEqual((v["source"], v["why"]), ("lidar", "off"))
+        self.assertTrue(np.isnan(at([60.0], [7.0])[0]))  # (left to the raster: street_profile's fallback)
+        self.assertEqual(len(s.log()["lidar"]), 1)
+
+    def test_under_a_deck(self):
+        """IPR 1 m high under a deck across the road from x 50 to 70: the survey's level there, crown and all fading."""
+        deck = {"c": "road", "l": 1, "r": [[50.0, -5.0, 206.0], [70.0, -5.0, 206.0], [70.0, 19.0, 206.0], [50.0, 19.0, 206.0]]}
+
+        def f(x, y):
+            x = np.asarray(x, float)
+            return crowned(x, y) + np.where((x > 48) & (x < 72), 1.0, 0.0)
+        _, at = surface([road(), deck], f)
+        x = np.arange(52.0, 69.0, 1.0)
+        for y in (0.5, W / 2, W - 0.5):
+            self.assertLess(np.abs(at(x, np.full(len(x), y)) - crowned(x, y)).max(), CROWN + 0.01)
+
+    def test_raised_belt(self):
+        """A tram belt (y 14-20) 0.12 m over the road, their shared line at the belt's top: the road's side is freed,
+        so the road's edge comes down to the lidar; its far kerb stays the survey's."""
+        belt = road(pts=[(0.0, W), (LEN, W), (LEN, 20.0), (0.0, 20.0)], z=lambda x, y: plane(x, y) + 0.12, c="tram")
+        r = road()
+        for q in r["r"]:
+            if q[1] == W:
+                q[2] += 0.12
+
+        def f(x, y):
+            y = np.asarray(y, float)
+            return plane(x, y) + np.where(y > W, 0.12, 0.0)
+        s, at = surface([r, belt], f)
+        x = np.arange(30.0, 90.0, 1.0)
+        near = at(x, np.full(len(x), W - 1.5))
+        self.assertLess(np.abs(near - plane(x, 0)).max(), 0.05)  # (the survey's line 0.12 over it, 1.5 m away)
+        self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0)).max(), 0.02)
+        G = s.grid(BOX)
+        self.assertGreater(int(G["held"].sum()), 0)
+
+
+class Membrane(unittest.TestCase):
+    def test_cut_runs_on(self):
+        """An area cut by the grid has no condition at the cut: a slope runs on through it."""
+        a = road(z=lambda x, y: 200.0 + 0.05 * x)
+        s, at = surface([a], lambda x, y: 200.0 + 0.05 * np.asarray(x, float))
+        x = np.arange(-25.0, -10.0, 1.0)  # (the box's margin ends 50 m past x 20: the area runs on past -30)
+        self.assertTrue(np.isfinite(at(x + 60, np.full(len(x), 7.0))).all())
+
+
+if __name__ == "__main__":
+    unittest.main()
