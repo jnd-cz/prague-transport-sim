@@ -265,6 +265,19 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the old where both had them (median 0, p90 2 cm): DI heights now reach 63-71 % of each line's path (were
   25-47 %). The old records at Podolské nábřeží run on through the new Dvorecký most junction, where the re-entries
   end at its switches. `di_tracks._latest` drops an older record lying on newer ones (1,057 city-wide).
+- **Where DI leaves track joined to nothing** (#934, #988's drivable-network check, 2026-12-04; graph 40d6f444, 8 edges
+  outside the drivable network, 0 after):
+  - A track surveyed again beside its old record: at Nádraží Holešovice the record of 2026-08-31 runs 0.24 m beside
+    that of 2026-01-20 for 37 m, its free end 0.44 m off it (the one such end over 0.2 m in the city). The old stretch
+    goes and the new joins the old where it comes off (`di_network._resurveyed`): line 17 runs over it.
+  - A branch DI ends short of its track: at Vysočanská 2.9 m short of the curve. The archive carries it on and OSM's
+    ways join there, 8.9 m on; joined along the archive where it runs within 8° of the track (`_branch_gaps`). Of the
+    five dead ends the archive closes in the city, OSM joins one; Smíchov's two links are OSM's disused track.
+  - Pieces that are no track a tram drives, and track lying there joined to nothing, by DI's record IDs in
+    `data/truth.json` `trackSources` (`droppedRecords`, `notInUse`): Vokovice's bogie track with its turntable,
+    Ústřední dílny's dual-gauge test track (three axes of one track, 0.14-0.45 m apart; one kept), a 2 m leftover at
+    Hloubětín's hall door; Smíchov's disconnected link (the maintainer, #934).
+  - OSM has 17.8 km of depot and yard track DI lacks (Hloubětín 3.2 km, Motol 2.8, Pankrác 2.7): #1037.
 - **DI's scatter and joints** (#237): a curve through DI's points within 2 cm reads a 25 m radius over 2 m from scatter
   alone, so a radius is read over 5 m and only a kink over 2 m. Record ends meeting at a fork lie up to 0.5 m apart
   (their mean up to 12 cm off the straight track), some record joints step sideways by up to 26 cm (Čechův most's
