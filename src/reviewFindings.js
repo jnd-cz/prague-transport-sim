@@ -41,6 +41,9 @@ export function fileFindings(json, label) {
       // on the map, #258; place_options: the answers that place points, and how many, one or two: a platform's
       // two ends, #967; "many": the poles along a stretch, #277)
       const marks = Array.isArray(o.marks) ? o.marks.filter((m) => typeof m?.x === 'number' && typeof m?.y === 'number') : undefined;
+      // (lines: polylines to show with it, {pts: [[x, y], ...], color, label}: a pole gap's track, #1046)
+      const lines = Array.isArray(o.lines) ? o.lines.filter((l) => Array.isArray(l?.pts) && l.pts.length > 1
+        && l.pts.every((q) => Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number')) : undefined;
       const places = o.place_options && typeof o.place_options === 'object'
         ? Object.fromEntries(Object.entries(o.place_options).map(([a, n]) => [String(a), n === 'many' ? 'many' : +n === 2 ? 2 : 1])) : null;
       out.push({ src: 'file', kind: k, x: o.x, y: o.y, mag: typeof o.mag === 'number' ? o.mag : 1, info: o.info || o.msg || '',
@@ -48,7 +51,7 @@ export function fileFindings(json, label) {
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
-        ...(marks?.length ? { marks } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
+        ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}) });
       return;
     }
