@@ -252,4 +252,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # (the yards' names: a rebuild's log is cp1252 under -E)
     sys.exit(main())
