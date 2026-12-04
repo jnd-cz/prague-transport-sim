@@ -1413,6 +1413,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     multipolygons by two passes over it (15-16 s; kept beside the index), `city.dtm.json` and `city.zps.json` were
     parsed whole (1.0 GB, 13 s; read by box, `tools/boxed.py`), every roof of `city.bld.bin` went into a tree (0.5 GB;
     those over the build's areas). A tile from 200 m: 39.9 -> 8.6 s on a quiet tile, 2.9 -> 1.9 GB held at Anděl.
+  - **A tile's key** (`tools/tile_keys.py`, 2026-12-04): what the block's process read, traced as a rebuild step's
+    (38 modules and 9 files besides the city's own at Anděl), and the city's files by place: each record hashed
+    without its index, a tile's sum of those within 200 m. The city's 866 tiles keyed in 34 s, 3.4 GB. An edge added
+    renumbers the edges after it and leaves their tiles' keys as they were; a change in a module the build imported,
+    in the raster or in a section of `truth.json` it read makes every tile stale.
   - **The seams.** A wall standing on the tiles' line belongs to one tile (its triangles' centres): 99 of 904 shared
     sides hold one height more in one tile, in the lines' published tiles as well. The ground's extent is the city's
     tiles (`city_tiles.REACH` from a track), each whole: taken from the tracks in a slice's own box, two neighbours
