@@ -293,6 +293,34 @@ class Graph(unittest.TestCase):
         st = walk_graph.stats({"walks": [nw.walk_record(w) for w in n.walks]})
         self.assertEqual(st["pieces"], 1)
 
+    def test_under_the_trams_bridge(self):
+        # (#683: the track on a bridge from s 40 to 60: a footway passing under it runs on whole, no crossing; one
+        # crossing the track at grade at s 20 has its part over the tracks a crossing)
+        rt = nw.Route([[0, 0], [100, 0]])
+        data = {"roads": [{"p": p, "w": 3, "f": 1, "c": 0} for p in
+                          ([[0, 6], [100, 6]], [[0, -6], [100, -6]], [[50, 6], [50, -6]], [[20, 6], [20, -6]])],
+                "bridges": [[40, 60]]}
+        n = nw.Network(data, FakeSurvey([]), rt, None)
+        xs = [round(w["path"].p[0][0]) for w in n.walks if w.get("x")]
+        self.assertEqual(xs, [20])
+        under = [w for w in n.walks if not w.get("x") and round(w["path"].p[0][0]) == 50 and round(w["path"].p[-1][0]) == 50]
+        self.assertEqual(round(sum(w["path"].length for w in under)), 12)
+
+    def test_platforms_walked_and_reached(self):
+        # (#683: a walk along each platform, its middle where OSM draws an area; a footway across the road ending at the
+        # platform, its part on the road a crossing to it)
+        data = {"roads": [{"p": [[0, -10], [60, -10]], "w": 2, "f": 1, "c": 0},
+                          {"p": [[30, -10], [30, 0], [30, 2]], "w": 2, "f": 1, "c": 0}],
+                "platforms": [{"p": [[10, 3], [50, 3], [50, 5], [10, 5]], "area": 1},
+                              {"p": [[10, 20], [50, 20]], "area": 0}]}
+        n = nw.Network(data, FakeSurvey([(-8, 1.9, "road")]), None, None)
+        plat = [w for w in n.walks if w.get("platform")]
+        # (the area's walk along y 4 from x 11 to 49, cut where the footway joins it; the line's whole)
+        self.assertEqual(sorted(round(w["path"].length) for w in plat), [19, 19, 40])
+        self.assertTrue(all(round(y) == 4 for w in plat if w["path"].length < 30 for _, y in w["path"].p.tolist()))
+        cut = [w for w in n.walks if w.get("x", {}).get("src") == "cut"]
+        self.assertTrue(cut and max(y for w in cut for _, y in w["path"].p.tolist()) >= 2, cut)
+
     def test_walkable(self):
         w = nw.walkable
         self.assertTrue(w({"highway": "steps"}))
