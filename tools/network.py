@@ -1955,6 +1955,17 @@ class Network:
             if not out[j]["link"]:
                 size[whole(p0)] = size.get(whole(p0), 0.0) + out[j]["path"].length
         keep = [j for j, (p0, _) in enumerate(ends) if size.get(whole(p0), 0.0) >= ISLAND]
+        # (a link walk between two places of one node, or a second between the same two nodes: dropped. #683: at a
+        # corner on line 23 two links 1.5 m long joined the same ends twice, and walkers flicked across them)
+        pairs, kept = set(), []
+        for j in keep:
+            if out[j]["link"]:
+                a, c = find(ends[j][0]), find(ends[j][1])
+                if a == c or (min(a, c), max(a, c)) in pairs:
+                    continue
+                pairs.add((min(a, c), max(a, c)))
+            kept.append(j)
+        keep = kept
         out, ends = [out[j] for j in keep], [ends[j] for j in keep]
         at = {}
         for j, (p0, p1) in enumerate(ends):
@@ -1973,6 +1984,11 @@ class Network:
                 if hyp(P[-1 if e else 0][0] - mx, P[-1 if e else 0][1] - my) > 1e-6:
                     P[-1 if e else 0] = (mx, my)
                     out[j]["path"] = Path(P)
+        for w in out:  # (no point twice in a row: a segment of no length gives a walker no heading)
+            P = w["path"].p
+            k = [0] + [i for i in range(1, len(P)) if hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) > 1e-3]
+            if len(k) < len(P):
+                w["path"] = Path(P[k] if len(k) > 1 else P[[0, -1]])
         for j, w in enumerate(out):
             w["links"] = [[(k, out[k]["path"].length if f else 0.0) for k, f in at[find(p)] if (k, f) != (j, e)]
                           for e, p in enumerate(ends[j])]
