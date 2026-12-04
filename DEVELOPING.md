@@ -775,6 +775,8 @@ the real mirror at 1280×720, 3840×2160 and 390×844 in `reports/shots/mirror79
 ```bash
 python -P -E tools/shot.py --line 17 --s 5064 --view cab --ref origin/main
 python -P -E tools/shot.py --line 17 --s 5064 --view review --ref ../other-checkout
+python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --orbit 4 --pitch 20 --dist 40 --ref origin/main
+python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --cams "110,8,20;290,8,20" --jpg
 python -I tools/datadiff.py --line 17 dtm
 python -I tools/datadiff.py --line 17 zps --at=-2489,-8331 --radius 5
 python -I tools/datadiff.py --line 17 dtm --ref '5d6c427^'
@@ -785,8 +787,17 @@ Views: `cab` (default), `chase`, `review` (`--drawn`: from above as the game dra
 surface classes, kerbs, seams and track line over it). The tram is paused at `s`, traffic and HUD are hidden;
 review uses `&at=` at that route point. Both sides use the current view's exact camera, so a changed
 profile cannot move the comparison camera. It starts its own free-port servers, one view at a time.
-The reference defaults to `origin/main`: a git revision is exported temporarily with its published
-data from `TRAMDATA_CACHE`; a directory uses its working files. Neither checkout is modified.
+A reference is drawn only when `--ref` names one (#1020; before, `origin/main` by default): a git revision is
+exported temporarily with its published data from `TRAMDATA_CACHE`; a directory uses its working files. Neither
+checkout is modified. A hook a picture does without (`shot.OPTIONAL`) is skipped with one line when an older
+reference lacks it: `--ref alpha-4` renders.
+
+Several review cameras come from one page load a side (#1020): `--cams "yaw,pitch,dist;…"` (degrees, m round
+`--at`) or `--orbit N` (N headings from `--yaw` on, at `--pitch` and `--dist`). Each gives its picture (and pair),
+and a labelled grid holds them all: a camera a row, current beside reference. With `--at` the review page opens at
+once, without the game's menu and start. A review camera's file names carry it (`…-y110p8d20`); `--name` sets the
+name. `--out FILE.png` or `.jpg` writes only the picture that sums the run up (the grid, else the pair, else the
+picture) with its JSON beside it, and `--jpg` writes JPEGs of at most 200 KB, the size `docs/reviews/` takes.
 
 `datadiff.py` compares working `dtm`, `zps` or `line` JSON with the SHA-256-verified published version
 named by `data/MANIFEST.json`, read from the machine cache. `--ref DIR|REV` selects another published
