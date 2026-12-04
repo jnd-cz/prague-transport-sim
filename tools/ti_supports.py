@@ -26,8 +26,9 @@ asked as a pole is, and the answers are kept under `gaps` in the same file, by t
 depots more supports stand, and a pole moved or added since 2024 beside an archive one leaves no gap): the same drawings
 along all of the graph's track, the windows the gaps drew skipped; a dot is asked unless it lies within KNOWN m of an
 archive pole the service was asked at (the second layer's) or of a dot asked before. Kept under `gaps` with the rest.
-The service has no wall brackets (its supports are poles; 8 of the archive's brackets in the centre asked on every TI
-layer within 20 m, 2026-12-04: only DPP's cable routes): the brackets stay the archive's (3,069, June 2024).
+The run of 2026-12-04 (1,392 drawings) found 761 supports more: 669 DPP's poles, 107 other owners' overhead line poles
+(the city's and THMP's 92, Správa železnic's 15), 298 hooks on buildings (`hák`, THMP's) and 6 wall brackets. At 8 of
+the archive's wall brackets in the centre the service has nothing on any layer within 20 m: its hooks are its own.
 """
 import argparse
 import json
@@ -57,6 +58,8 @@ SAMPLE = 5.0               # m between a track's samples
 WIN, WIN_PX = 80.0, 800    # m half a drawing's side and its pixels: 0.2 m a pixel, where the service draws supports
 DOT_DARK, DOT_MIN = 110, 12   # a support's dot in the drawing: grey under this, this many pixels or more (Veleslavín)
 KNOWN = 2.0                # m: a dot this near an archive support is that support
+TRACTION = "sloup trakčního vedení"
+HOOKS = {"hák", "nástěnná konzola"}   # a support on a building: where a span wire is tied
 
 
 def poles(raw, frame, box=None):
@@ -260,7 +263,8 @@ def ask_at(todo, held, ask=city_signs.ask, pause=1.0, until=None, log=None, save
 
 def what(rec):
     """What an answer says of the pole: 'ÚD', 'NB', 'numbered', 'unnumbered' (DPP's support without a number),
-    'other' (a support of another owner or kind alone), 'none'."""
+    'traction' (another owner's overhead line pole), 'hook' (a hook or bracket on a building), 'other' (a support of
+    another kind alone), 'none'."""
     sup = [f for f in rec["features"] if f.get("layer") == "sdil_st_ti_podp_zar"]
     dpp = [f for f in sup if OWNER in (f.get("nazevvlastnika") or "")]
     for f in dpp:
@@ -271,7 +275,14 @@ def what(rec):
             return "NB"
     if any((f.get("popisobjektu") or "").split(" - ", 1)[-1].strip() and " - " in (f.get("popisobjektu") or "") for f in dpp):
         return "numbered"
-    return "unnumbered" if dpp else "other" if sup else "none"
+    if dpp:
+        return "unnumbered"
+    kinds = {f.get("podpernezarizeni_t") for f in sup}
+    if TRACTION in kinds:   # (another owner's: the city's, THMP's, Správa železnic's; 107 along the track, 2026-12-04)
+        return "traction"
+    if kinds & HOOKS:       # (a building's: 298 hooks, THMP's, a median 9 m from a track, 2026-12-04)
+        return "hook"
+    return "other" if sup else "none"
 
 
 def cables(rec):

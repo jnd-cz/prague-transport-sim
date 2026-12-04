@@ -46,6 +46,8 @@ ISSUE, LINE, KIND = 277, "17", "pole gap"
 HALF = 70.0      # m: half a window's side (the review's orthophoto: a 150 m square round the target)
 CELL_MIN = 5.0   # m of gap in a window for a card
 MARKS = 100.0    # m round a window's centre: the supports shown on its card
+SERVICE_KINDS = ("numbered", "unnumbered", "NB", "ÚD", "traction", "hook")   # (the hooks on buildings: THMP's, a median
+                                                                          # 9 m from a track; span wires tied there, #277)
 LAMP = 606560    # the archive's lamp post (tools/city_points.py)
 POLES = "the poles: click each on the map, then this button again to save"
 WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
@@ -81,7 +83,7 @@ def archive_points(raw, frame, kods):
 
 def service_points(doc, frame):
     """The supports the map service drew in the gaps (DPP's) as an (n, 2) array in the city frame."""
-    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in ("numbered", "unnumbered", "NB", "ÚD")]
+    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in SERVICE_KINDS]
     if not found:
         return np.zeros((0, 2))
     return np.array([[float(v) for v in frame.from_jtsk(r["e"], r["n"])] for r in found], float)
