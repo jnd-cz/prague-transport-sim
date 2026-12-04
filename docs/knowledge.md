@@ -733,6 +733,79 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     So the road's crossfall comes from the rails only where the track lies in the road area or in a tram area IPR
     reads flush with it; beside a raised belt the road has its own, from IPR (maintainer, #1039). The raised edges are
     not yet checked on pictures.
+- **The streets are fitted to the survey's surface** (#1018, `tools/survey_street.py`, whose text holds the rule;
+  measured 2026-12-04 on main 0475e65's data). `street_profile.py` fits the road's profiles, crossfalls and junction
+  fill, and the sidewalks' walkways and fill, to it where IPR's raster was the target. The raised bed is still read
+  from IPR, whose step the survey's line between the tracks and the road does not carry. What shaped the rule:
+  - **A line drawn across a street holds no height.** Two of a street's areas meet along a line drawn straight from
+    kerb to kerb, under the crown. Held there, the crown cut a trough of 0.25 m across the road by Libeň, line 37
+    (6032, 808): 37 of 889 route samples were over 8 cm off their 21 m mean, where IPR had none. Each area's own
+    membrane through such a line dips along it, so the street's membrane is solved over its areas together. A line
+    between two of them holds no height, unless their own membranes differ across it by more than 0.3 m (a wall
+    between two levels).
+  - **An outline vertex off IPR leaves its segments free.** Interpolated along its ring instead, the run of a block's
+    hole along Plzeňská on Bertramka's hill (line 9, road 4761) took the hill's 213-219 m beside the road's 208.4 m. The
+    membrane there bulged 5 m, and line 9 had 92 route samples over 8 cm off their mean at (-2338, -1381).
+  - **The sidewalks read it too.** Under Libeň's railway deck the road on the survey's level lay 1.2 m under IPR. With
+    the road alone on it, the sidewalks beside it stood on IPR, and the street's largest step across was 3.32 m. With
+    the sidewalks on it too, the step was 0.14 m, a kerb (batch I's written file: 2.18 m).
+  - **The crown's smoothing** (CROWN_WAVE), on lines 37 / 17, by the share of the top of rail within 10 cm and the
+    lint's waves on roads (IPR 67.7 / 63.7 % and 33 / 285; the street as built 71.6 / 68.4 % and 107 / 113):
+
+    | smoothing | 5 m | 10 m | 20 m | 40 m |
+    |---|---|---|---|---|
+    | top of rail within 10 cm | 71.6 / 65.6 % | 74.1 / 70.5 % | 74.6 / 71.4 % | 64.2 / 67.8 % |
+    | waves on roads | 28 / 114 | 30 / 92 | 17 / 78 | 15 / 89 |
+
+    At 40 m the crown flattens, and the rails fall towards the membrane's 61.6 / 65.1 %. 20 m keeps most of a crown
+    14 m across (more than half in the test), not all of it.
+  - **The rule's surface on the five lines** (lines 9 / 17 / 22 / 23 / 37; the bench's `rule` source, the target the
+    streets are fitted to, not the built street):
+
+    | | rule | IPR | street as built (batch I) |
+    |---|---|---|---|
+    | top of rail within 10 cm | 75.7 / 72.2 / 82.4 / 88.3 / 73.1 % | 76.6 / 63.7 / 85.0 / 89.7 / 67.7 % | 78.8 / 68.4 / 86.7 / 90.8 / 71.6 % |
+    | median under the top of rail | 1.6-4.4 cm | 0.4-2.5 cm | 0.2-1.5 cm |
+    | waves on roads | 80 / 90 / 123 / 33 / 29 | 104 / 285 / 103 / 60 / 33 | 75 / 113 / 140 / 54 / 107 |
+    | waves on sidewalks | 156 / 482 / 187 / 25 / 94 | 439 / 776 / 277 / 66 / 117 | 217 / 634 / 185 / 28 / 115 |
+
+    Its open cells lie within 10 cm of IPR on 85-87 % of the roads and 73-80 % of the sidewalks (the membrane alone:
+    71-75 % and 60-68 %). Before open ground far off the membrane took IPR (below), its waves were fewer: on roads
+    55 / 68 / 132 / 38 / 22, on sidewalks 82 / 407 / 94 / 32 / 44. The regions bring IPR's own relief back, with
+    a slope over their 3 m blend.
+  - **Open ground far off the membrane takes IPR.** A sidewalk's outline can carry a level its inside does not have.
+    The ramp to an underpass at line 22 (-2780, 169) runs 2.4 m under the sidewalks' level its outline carries. Its
+    vertices off IPR were dropped and left free, and the membrane came out flat at that level, its floor's 1.85 m rise
+    gone. Four more walkway places broke a section the written file held. On open ground where IPR stands more than
+    0.3 m off the membrane over 20 m2 or more, IPR is the street, blended over 3 m.
+    - **The exception:** a region that touches a structure keeps the survey only where IPR stands over it, IPR's ramp
+      up to a deck's end (#996).
+    - **Under the survey, IPR is the ground.** The arm of Divadelní's road into the underpass by Národní divadlo, line 9
+      (-624, -562), has its line on a wall's top, its membrane 0.9 m over the floor IPR reads.
+  - **IPR as street_profile reads it, with the covers over passages** (covers.py, #783). Read bare, the passage's floor
+    under line 17's street over an underpass (-1446, -9086), and at (-2476, -7884), stood 1 m down as open ground off
+    the survey and became the street. That was 139 of line 17's 259 route samples over 8 cm off their mean; with the
+    covers, line 17's road waves fell from 229 to 90.
+  - **On the places** (`ground_place.py --rule survey-streets,walkways`, 27 places with their street squares rebuilt,
+    against batch I's written file):
+    - **Sections:** the written file breaks 4 (Libeň's two, Slánská's two), the rule 1. That one is the ramp down to
+      an underpass, line 22 (-5875, -212): across its floor 0.17 m off the chord for 0.15 (written 0.08), IPR's smear
+      of the west wall lifting the floor's edge 0.2 m.
+    - **Walls and faces:** walls over 0.3 m 3,392 -> 3,659 m, over 1 m 2,048 -> 2,178 m; steep faces that are no wall
+      1,289 -> 1,198 m2.
+    - **Libeň's rise** (229 -> 353 m) is the street on the survey's level. The road and sidewalks under the deck moved
+      down 0.89 m (median, 1,742 m2), and the new walls stand at the railway embankment (73 m) and the sidewalks' backs
+      (145 m), which still follow IPR under the deck.
+    - **Braník** (284 -> 325 m): the ramps up to the platform, on the survey's level within 0.1 m of IPR, stand 0.43 m
+      over the tram's bed beside them, which lies 0.15 m under IPR. IPR's own step there is 0.29 m, smeared over its
+      1 m cells. Not yet checked on pictures.
+    - **Slánská (+27 m), Národní divadlo (+18 m), Hlavní nádraží (+14 m):** the streets under and beside the decks
+      moved to the survey (median -0.34, +0.49 and -0.51 m before the region rule). Slánská and Hlavní nádraží lost
+      more walls than they gained (184 and 197 m only in the written file, 136 and 178 m only in the build).
+  - **Areas on the lidar:** an area off IPR by more than 0.3 m as a whole, or with more than half its vertices off.
+    Carriageway areas: 22 / 25 / 8 / 7 / 19 of 590 / 699 / 583 / 209 / 468. Sidewalks: 59 / 65 / 57 / 23 / 53 of
+    1236 / 1154 / 1064 / 448 / 736. Vertices off by more than 0.3 m: 3-4.5 % on the carriageway, 7-9 % on the sidewalks.
+    The streets file's `.json` lists them under `survey`.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**
