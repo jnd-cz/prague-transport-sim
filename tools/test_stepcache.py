@@ -174,5 +174,28 @@ class Threads(unittest.TestCase):
             sys.modules.pop("madepkg797", None)
 
 
+class Peak(unittest.TestCase):
+    def test_a_traced_step_records_the_most_memory_it_and_its_children_held(self):
+        """#1041: a step whose child holds 200 MB records a peak over 0.15 GB beside its seconds and CPU."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "tools"))
+            tool = os.path.join(root, "tools", "alloc.py")
+            with open(tool, "w", encoding="utf-8") as f:
+                f.write("import subprocess, sys\n"
+                        "subprocess.run([sys.executable, '-c', 'b = bytearray(200_000_000); b[::4096] = bytes(len(b[::4096]))'],"
+                        " check=True)\n")
+            record = os.path.join(root, "alloc.run")
+            env = dict(os.environ, TRAMDATA_CACHE=os.path.join(root, "cache"))
+            r = subprocess.run([sys.executable, "-P", "-E", os.path.join(TOOLS, "stepcache.py"), "trace", root, record, tool],
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            with open(record, encoding="utf-8") as f:
+                rec = json.load(f)
+        self.assertIn("peak_gb", rec)
+        self.assertGreater(rec["peak_gb"], 0.15)
+        self.assertLess(rec["peak_gb"], 4.0)
+
+
 if __name__ == "__main__":
     unittest.main()

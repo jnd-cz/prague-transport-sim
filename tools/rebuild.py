@@ -57,14 +57,17 @@ its outputs and log are put back as that run left them (tools/stepcache.py, #511
 rule runs the steps that read what changed. Its turn among the heavy jobs says what a full run takes, from each step's
 last recorded run (full_time, #815): its watch measures it against that. The steps side by side are keyed with data/lineN.json as build_line
 left it (what they read of it; the writers rewrite it meanwhile).
-Logs: reports/rebuild/lineN.<step>.log, summary in lineN.log (each step's seconds, or "skip", and why it ran),
-reports/rebuild/heights.log, heights.summary.log, ground.summary.log, validation.md. After it: python -I
-tools/snapshot.py data-publish.
+Logs: reports/rebuild/lineN.<step>.log, summary in lineN.log (each step's seconds, CPU seconds and the most memory it
+held at once, or "skip", and why it ran), reports/rebuild/heights.log, heights.summary.log, ground.summary.log,
+validation.md; reports/rebuild/timeline.jsonl, a line per step as it ends (where: a line or the city, the step, its
+start, seconds, CPU seconds, peak GB, exit or "skip"), from which the run's critical path and idle cores are read
+(#1041). After it: python -I tools/snapshot.py data-publish.
 """
 import os
 import subprocess
 import sys
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +82,8 @@ ALIAS = {"track": "build_line", "heights": "line_heights", "structures": "line_s
 CACHE = None  # (stepcache.Cache of ROOT, made by main)
 FORCE = set()  # steps that run whatever their records say ("*": all)
 CPU = []  # (the CPU seconds of each step run)
+TIMELINE = None  # (reports/rebuild/timeline.jsonl, opened by main: a line per step, #1041)
+TIMELINE_LOCK = threading.Lock()   # (lines and their steps side by side write it)
 # numpy's BLAS threads per step: by default one per core in every process, and with the steps and lines side by side
 # hundreds of them fought for 24 cores (an ADMM-sized inverse and 300 products, n 1200: 5.1 s against 0.08 s with 4
 # threads, #511). A line's steps run four at a time (and lines side by side), the heights alone. The same numbers
@@ -161,6 +166,7 @@ def run_step(label, st, log, phase0=None, phase="line", needs=(), declared=None)
     rec, why = (None, "--force" if "*" in FORCE else "--from") if FORCE & {"*", name} else CACHE.match(key, phase0, env, declared)
     if rec:
         CACHE.restore(rec, stepcache.relpath(ROOT, log))
+        timeline(label, st, t, None, "skip")
         return st[0], round(time.time() - t), "skip", f"as run {rec['when']}, {rec['secs']:.0f} s", key, rec, False
     tmp = CACHE.tmp_record(key)
     with open(log, "w", encoding="utf-8") as f:
@@ -168,7 +174,22 @@ def run_step(label, st, log, phase0=None, phase="line", needs=(), declared=None)
     rec = CACHE.save(key, tmp, log, declared) if r.returncode == 0 else None
     if rec:
         CPU.append(rec.get("cpu", 0))
+    timeline(label, st, t, rec, r.returncode)
     return st[0], round(time.time() - t), r.returncode, why, key, rec, True
+
+
+def timeline(label, st, t, rec, code):
+    """A step's line in reports/rebuild/timeline.jsonl as it ends: where (a line or the city), the step and its
+    arguments, its start (s since the epoch), seconds, CPU seconds and peak GB (its record's, tools/stepcache.py), exit or
+    "skip" (#1041)."""
+    if TIMELINE is None:
+        return
+    import json
+    row = {"where": label, "step": st[0][:-3], "args": st[1:], "start": round(t, 1), "secs": round(time.time() - t, 1),
+           "cpu": rec.get("cpu") if rec else None, "peak_gb": rec.get("peak_gb") if rec else None, "exit": code}
+    with TIMELINE_LOCK:
+        TIMELINE.write(json.dumps(row) + "\n")
+        TIMELINE.flush()
 
 
 def run_steps(line, sts, phase0=None, needs=()):
@@ -237,11 +258,13 @@ def rebuild(line):
 
 def summary(times):
     """A line per step: its seconds, the CPU seconds of its process when it ran (all its threads: CPU over seconds is the
-    cores it kept busy), and why it ran or what it was skipped for."""
+    cores it kept busy), the most memory it held at once (every process of it together, #1041), and why it ran or what
+    it was skipped for."""
     out = []
     for name, secs, code, why, _, rec, _ in times:
         cpu = f"cpu {rec.get('cpu', 0):5.0f} s  " if code != "skip" and rec else ""
-        out.append(f"{name:18s} {secs:5d} s  {cpu}{'skip  ' if code == 'skip' else f'exit {code}'}  ({why})\n")
+        gb = f"{rec['peak_gb']:5.1f} GB  " if code != "skip" and rec and rec.get("peak_gb") is not None else ""
+        out.append(f"{name:18s} {secs:5d} s  {cpu}{gb}{'skip  ' if code == 'skip' else f'exit {code}'}  ({why})\n")
     return "".join(out)
 
 
@@ -343,9 +366,11 @@ def city_mesh():
         pass
     log = os.path.join(ROOT, "reports", "rebuild", "city_terrain.log")
     print("the city mesh of the current inputs is not there: tools/city_terrain.py builds it (13 min, 15 GB)", flush=True)
+    t = time.time()
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", "city_terrain.py")], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT,
                            env=step_env("ground"))
+    timeline("city", ["city_terrain.py"], t, None, r.returncode)   # (no tracer: seconds only)
     if r.returncode:
         return None
     with contextlib.redirect_stdout(io.StringIO()):
@@ -464,6 +489,9 @@ def main():
     lines, par, force = got
     FORCE.update(force)
     CACHE = CACHE or stepcache.Cache(ROOT, stepcache.machine_dir())
+    global TIMELINE
+    os.makedirs(os.path.join(ROOT, "reports", "rebuild"), exist_ok=True)
+    TIMELINE = open(os.path.join(ROOT, "reports", "rebuild", "timeline.jsonl"), "w", encoding="utf-8", newline="\n")
     t0 = time.time()
     first = city()
     if "FAILED" in first:
