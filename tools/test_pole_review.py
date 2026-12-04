@@ -44,6 +44,9 @@ class Cards(unittest.TestCase):
         self.assertEqual(c[0]["place_options"], {P.POLES: "many"})
         first = {(m["x"], m["color"]) for m in c[0]["marks"]}
         self.assertEqual(first, {(0.0, P.COLORS["archive"]), (150.0, P.COLORS["osm"]), (25.0, P.COLORS["gap"])})
+        # (the gap's track in each square, #1046: from its end at 25 m to the square's edge, through the next ones)
+        self.assertEqual([[q["pts"] for q in k["lines"]] for k in c],
+                         [[[[25.0, 10.0], [140.0, 10.0]]], [[[140.0, 10.0], [280.0, 10.0]]], [[[280.0, 10.0], [375.0, 10.0]]]])
 
     def test_a_track_under_a_roof_needs_no_support(self):
         hall = shapely.box(100, 0, 300, 20)
@@ -86,6 +89,30 @@ class Import(unittest.TestCase):
         self.assertEqual([(q["id"], q["x"]) for q in sec["walls"]], [("poles@b", 210.0)])
         self.assertEqual(sec["note"], "n")
         self.assertEqual(readers, {"tractionPoles": P.READER})
+
+    def test_points_taken_away(self):
+        # (#1046: an answer placing again from its saved points drops one; another card's answer takes away a pole an
+        # earlier answer of a neighbour placed; every point taken away saves no poles, and is no held answer)
+        with tempfile.TemporaryDirectory() as root:
+            for d in ("data", os.path.join("reports", "review"), os.path.join("reports", "reviews")):
+                os.makedirs(os.path.join(root, d))
+            old = [{"id": "poles@a", "x": 60.0, "y": 65.0, "source": "old"}, {"id": "poles@a", "x": 95.5, "y": 66.0, "source": "old"},
+                   {"id": "poles@c", "x": 300.0, "y": 70.0, "source": "old"}]
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"readers": {}, "tractionPoles": {"note": "n", "poles": old, "walls": []}}, f, indent=1)
+            cards = [{"id": "poles@a", "x": 70.0, "y": 70.0}, {"id": "poles@b", "x": 210.0, "y": 70.0}, {"id": "poles@c", "x": 350.0, "y": 70.0}]
+            with open(os.path.join(root, P.SET), "w", encoding="utf-8") as f:
+                json.dump({"findings": cards}, f)
+            items = {"1": {"kind": P.KIND, "id": "poles@b", "v": P.POLES, "t": 3, "px": 200, "py": 70, "pts": [[200, 70]],
+                           "rm": [[95.5, 66.0]]},
+                     "2": {"kind": P.KIND, "id": "poles@c", "v": P.POLES, "t": 3, "pts": []}}
+            with open(os.path.join(root, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
+                json.dump({"items": items}, f)
+            P.do_import(root=root)
+            with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+                sec = json.load(f)["tractionPoles"]
+        self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]], [("poles@a", 60.0, 65.0), ("poles@b", 200.0, 70.0)])
+        self.assertEqual(P.facts_of(cards[2], {"v": P.POLES, "pts": []}, "s"), {"poles": [], "rm": []})
 
 
 if __name__ == "__main__":
