@@ -41,11 +41,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import geo  # noqa: E402
 
-FORMAT = 1
+FORMAT = 2   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
               "city.crosslevel.json", "city.cant.json", "city.speeds.json")
-OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json")
+OTHER_FILES = ("city.dtm.json", "city.zps.json", "city.platforms.json", "city.streets.json", "city.geo.json", "ipr.fills.json")
 BINARY = ("city.streets.bin", "city.bld.bin")
 PLACED = tuple(f"data/{n}" for n in ("city.graph.json", *EDGE_FILES, *OTHER_FILES, *BINARY))
 PLACED_UNDER = ("raw/osm/city-osm/",)   # (the OSM layers' file where no TRAMDATA_CACHE holds it: tools/city_tile.py osm_cache)
@@ -55,7 +55,7 @@ NOT_GROUND = ("data/MANIFEST.json",)
 NOT_CONTENT = ("provenance", "attribution", "graph")   # (a file's fields of no ground: graph, the graph's build id
                                                        # the files are checked against; the edges' content is keyed)
 PLATFORM_SURVEY = 15.0   # m round a platform: the survey its stop type is read from (tools/city_tile.py)
-SOURCES = ("edges", "areas", "lines", "platforms", "osm", "streets", "geo", "terrain", "ground", "fields")
+SOURCES = ("edges", "areas", "lines", "platforms", "osm", "streets", "geo", "fills", "terrain", "ground", "fields")
 KEYS = "keys.json"
 
 
@@ -256,12 +256,18 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
     ab, ah = np.zeros((0, 4)), np.zeros((0, 2), np.uint64)
     if "city.dtm.json" in data:
         d = data["city.dtm.json"]
-        A = d["areas"]
-        ab = np.array([_box(a["r"]) if a.get("r") else (np.inf,) * 4 for a in A], float).reshape(-1, 4)
-        ah = np.array([h128(a) for a in A], np.uint64).reshape(-1, 2)
-        S.add("areas", ab, ah[:, 0], ah[:, 1], reach)
-        _every_unplaced(S, "areas", ab, ah)
-        S.every("fields", *h128({"city.dtm.json": split_fields({k: v for k, v in d.items() if k != "areas"})[1]}))
+        # (every list of outlines is placed: the areas, and the footings batch I added; for the platforms' survey the
+        # areas alone, as city_tile.platforms reads them)
+        ringed = [k for k, v in d.items() if isinstance(v, list) and v and isinstance(v[0], dict) and "r" in v[0]]
+        for k in ringed:
+            A = d[k]
+            kb = np.array([_box(a["r"]) if a.get("r") else (np.inf,) * 4 for a in A], float).reshape(-1, 4)
+            kh = np.array([h128({k: a}) if k != "areas" else h128(a) for a in A], np.uint64).reshape(-1, 2)
+            S.add("areas", kb, kh[:, 0], kh[:, 1], reach)
+            _every_unplaced(S, "areas", kb, kh)
+            if k == "areas":
+                ab, ah = kb, kh
+        S.every("fields", *h128({"city.dtm.json": split_fields({k: v for k, v in d.items() if k not in ringed})[1]}))
     if "city.zps.json" in data:
         import boxed
         d = data["city.zps.json"]
@@ -286,10 +292,22 @@ def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
             survey = sorted("%016x%016x" % (int(ah[k, 0]), int(ah[k, 1])) for k in hit)
             pb.append(b)
             ph.append(h128({"platform": {k: v for k, v in pl.items() if k != "edge"}, "chain": chain, "survey": survey}))
+        # (the stop points, each by its place, its edge by that edge's own hash: batch I renumbered the edges, 429 to 426
+        # at the first point, and every tile's key changed with them)
+        for q in d.get("points") or []:
+            pts = [q[k] for k in ("on", "at") if q.get(k)]
+            if not pts:
+                continue
+            pb.append(_box(pts))
+            e = q.get("edge")
+            ph.append(h128({"point": {k: v for k, v in q.items() if k != "edge"},
+                            "edge": None if e is None else "%016x%016x" % tuple(int(v) for v in eh[e])}))
         if pb:
             ph = np.array(ph, np.uint64)
             S.add("platforms", np.array(pb), ph[:, 0], ph[:, 1], reach)
-        S.every("fields", *h128({"city.platforms.json": split_fields({k: v for k, v in d.items() if k != "platforms"})[1]}))
+        S.every("fields", *h128({"city.platforms.json": split_fields({k: v for k, v in d.items() if k not in ("platforms", "points")})[1]}))
+    if "ipr.fills.json" in data:
+        _add_fills(S, data["ipr.fills.json"], reach)
     for layer, recs in sorted((data.get("osm") or {}).items()):
         if recs:
             ob = np.array([_box(r["p"]) for r in recs])
@@ -324,6 +342,24 @@ def _every_unplaced(S, source, B, H):
     bad = ~np.isfinite(np.asarray(B, float)).all(1)
     for k in np.flatnonzero(bad):
         S.every(source, int(H[k, 0]), int(H[k, 1]))
+
+
+def _add_fills(S, d, reach):
+    """IPR's pits and ramps (data/ipr.fills.json, tools/ipr_pits.py), each record by its place: its point grown by the
+    spread of its raster cells (1 m each, [column, row, height]) either way. The file's other fields (what it says of
+    itself, the rule's numbers) are no input of the ground: its records are what the raster reads (tools/ipr_dtm.py)."""
+    B, H = [], []
+    for k, v in sorted(d.items()):
+        if not (isinstance(v, list) and v and isinstance(v[0], dict) and "x" in v[0]):
+            continue
+        for r in v:
+            c = np.array([q[:2] for q in r.get("cells") or []], float).reshape(-1, 2)
+            w = float(np.ptp(c, axis=0).max()) + 1.0 if len(c) else 1.0
+            B.append((r["x"] - w, r["y"] - w, r["x"] + w, r["y"] + w))
+            H.append(h128({k: r}))
+    if B:
+        H = np.array(H, np.uint64).reshape(-1, 2)
+        S.add("fills", np.array(B, float).reshape(-1, 4), H[:, 0], H[:, 1], reach)
 
 
 def _add_geo(S, d, blob, reach):
