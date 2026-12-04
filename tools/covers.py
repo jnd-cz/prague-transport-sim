@@ -169,6 +169,19 @@ def tunnel_ways(box):
     return out
 
 
+def window_of(box):
+    """The box (x0, y0, x1, y1) a box's covers are read in: the world tiles reaching it, and round them the window a
+    tile's cut is judged in and a passage's reach (WINDOW, LIMIT, NEAR, two of the lattice's steps). A cover is looked
+    for on a lattice over the whole of each passage, so a road tunnel that reaches into a tile's box took Covers 74 s
+    and 12 GB for it (tile e-1493_n-2099 from 200 m round it; a street square of the city 41 s and 11 GB, #715):
+    the passages are cut to this box first. What a point of the box reads lies within it."""
+    from geo import tile_box, tile_index
+    (e0, e1), (n0, n1) = tile_index([box[0], box[2]], [box[1], box[3]])
+    a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
+    r = WINDOW + LIMIT + NEAR + 2 * STEP
+    return (a[0] - r, a[1] - r, b[2] + r, b[3] + r)
+
+
 class Covers:
     """The covers of a line's survey D (lineN.dtm.json) over IPR's raster lidar(x, y) (local metres), ways OSM's
     tunnel ways there (tunnel_ways): `places`, each {"at" (the middle of each part of its zone), "zone", "tris",
@@ -182,7 +195,9 @@ class Covers:
         low = [_poly(a) for a in A if a.get("l", 0) == -1 and len(a["r"]) >= 3] + [w.buffer(WAY, cap_style="flat") for w in ways]
         if box is not None:
             b = shapely.box(*box).buffer(LIMIT + NEAR)
-            low = [p for p in low if p.intersects(b)]
+            clip = shapely.box(*window_of(box))
+            low = [q for p in low if p.intersects(b) for q in shapely.get_parts(p.intersection(clip)).tolist()
+                   if q.geom_type == "Polygon" and not q.is_empty]
         if not low:
             return
         over = {lv: _over(A, lv) for lv in UPPER}
@@ -259,7 +274,15 @@ class Covers:
         x, y = np.asarray(x, float), np.asarray(y, float)
         out = np.full(x.shape, np.nan)
         fx, fy, fo = x.ravel(), y.ravel(), out.reshape(-1)
-        for p in self.places:
+        if not self.places or not fx.size or not (np.isfinite(fx) & np.isfinite(fy)).any():
+            return out
+        # (the places whose zone's box reaches the points', by a tree of the boxes: asked 63,000 times a 4 x 4 block's
+        # build, each asking went through every place of the box, 11 times a 2 x 2's time for 3 times the area, #715)
+        if getattr(self, "_boxes", (0, None))[0] != len(self.places):
+            self._boxes = (len(self.places), shapely.STRtree([shapely.box(*q["zone"].bounds) for q in self.places]))
+        reach = shapely.box(np.nanmin(fx) - near, np.nanmin(fy) - near, np.nanmax(fx) + near, np.nanmax(fy) + near)
+        for i in np.sort(self._boxes[1].query(reach)).tolist():
+            p = self.places[i]
             if level is not None and p["level"] != level:
                 continue
             x0, y0, x1, y1 = p["zone"].bounds

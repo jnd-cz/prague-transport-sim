@@ -26,6 +26,8 @@ import math
 
 import numpy as np
 
+import ties
+
 GAUGE_HALF = 0.72  # m: a rail from the axis (world.js GAUGE_HALF)
 BED_BELOW = 0.006  # m: the bed under the surface level the style gives (src/heights.js BED_BELOW)
 SMOOTH = 1.5  # m: the tracks' drawn points (world.js buildWorld: densify(t.p, 1.5))
@@ -185,6 +187,12 @@ class Beds:
         self.index = np.concatenate([np.arange(len(sm)) for sm in self.smooth]) if tracks else np.zeros(0, int)
         allp = np.vstack(self.smooth) if tracks else np.zeros((0, 2))
         self.tree = cKDTree(allp)
+        # (each track's place among them by where it lies: a tie between tracks as near goes by it, not by the order the
+        # tree hands their points over, which moves with every track in the tree, #812. Three tracks meet at one point
+        # south of Hlubočepy (e-1475_n-2087, edges 1999, 2003, 2005): the edge of 2005's first row took the bed of 2003
+        # or of 1999, 1.15 m from both, by the box the tile was built in, and a block's tile stood 5 mm over its own)
+        self.trank = ties.rank(*np.array([[sm[0][0], sm[0][1], sm[-1][0], sm[-1][1], len(sm)] for sm in self.smooth]).T) \
+            if tracks else np.zeros(0, int)
         self.rows = [self._rows(k, step) for k in range(len(tracks))]
         self._lower_edges()
 
@@ -336,17 +344,19 @@ class Beds:
         return out
 
     def near_points(self, x, y, skip=-1):
-        """world.js nearPoints: each track's nearest point within NEAR m: [(track, index, distance)]."""
+        """world.js nearPoints: each track's nearest point within NEAR m: [(track, index, distance)], the nearest first,
+        tracks as near by their place (trank); of a track's points as near, the first along it."""
         best = {}
         for j in self.tree.query_ball_point((x, y), NEAR):
             k = int(self.owner[j])
             if k == skip:
                 continue
-            p = self.smooth[k][self.index[j]]
+            i = int(self.index[j])
+            p = self.smooth[k][i]
             d = math.hypot(p[0] - x, p[1] - y)
-            if d < NEAR and not (k in best and best[k][1] <= d):
-                best[k] = (int(self.index[j]), d)
-        return [(k, i, d) for k, (i, d) in best.items()]
+            if d < NEAR and not (k in best and (best[k][1], best[k][0]) <= (d, i)):
+                best[k] = (i, d)
+        return sorted(((k, i, d) for k, (i, d) in best.items()), key=lambda h: (h[2], int(self.trank[h[0]])))
 
     def other_rail(self, own, x, y):
         best = None

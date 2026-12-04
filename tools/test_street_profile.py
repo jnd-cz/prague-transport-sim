@@ -564,7 +564,12 @@ class Build(unittest.TestCase):
             finally:
                 sp.build_square, sp._wide_init = keep
             got, _ = sp.read_streets(99, root=root)
+            near, _ = sp.read_streets(99, root=root, box=(10.0, 610.0, 20.0, 620.0))
+            far, _ = sp.read_streets(99, root=root, box=(2000.0, 610.0, 2010.0, 620.0))
         self.assertEqual(sorted(got), [(0, 2), (1, 2), (2, 2)])
+        # (a box's squares: the one it lies in and the ones next to it)
+        self.assertEqual((sorted(near), sorted(far)), ([(0, 2), (1, 2)], []))
+        self.assertTrue(np.array_equal(near[(1, 2)][2], got[(1, 2)][2], equal_nan=True))
         self.assertEqual([q["road"] for q in meta["squares"]], [1700] * 3)
         x0, y1, r, w = got[(1, 2)]
         self.assertEqual((x0, y1), (300.0, 900.0))
@@ -647,6 +652,59 @@ class WalkwayAtAWall(unittest.TestCase):
         off = {"c": "sidewalk", "l": 0, "r": [[20, 0, 198.6], [30, 0, 198.6], [30, 4, 198.6], [20, 4, 198.6]]}
         t = sp.TrustedWalks({"areas": [on, off]}, [], lidar)
         self.assertEqual(t.ok(np.array([5.0, 25.0, 50.0]), np.array([2.0, 2.0, 2.0])).tolist(), [True, False, False])
+
+
+class Roofs(unittest.TestCase):
+    def test_the_buildings_in_plan_whole_or_those_reaching_a_box(self):
+        import json
+        import tempfile
+        import shapely
+        q = 0.05
+        tri = lambda x, y: [[x, y, 0], [x + 4, y, 0], [x, y + 4, 0]]  # noqa: E731
+        # (two chunks 2 km apart; the first holds a building, a bridge (left out) and a second building 20 m on)
+        chunks, raw, at = [], b"", 0
+        for o, tris, kinds in (((0.0, 0.0, 200.0), [tri(1, 1), tri(8, 8), tri(21, 1)], [0, 1, 0]), ((2000.0, 0.0, 200.0), [tri(2, 2)], [0])):
+            v = np.round(np.array(tris, float).reshape(-1, 3) / q).astype("<i2")
+            chunks.append({"o": list(o), "v": at, "n": len(v), "b": [3] * len(tris), "k": kinds})
+            raw += v.tobytes()
+            at += len(v)
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+                f.write(raw)
+            whole = sp.lod2_plan("9", d)
+            self.assertEqual(len(whole.geometries), 3)
+            near = sp.lod2_plan("9", d, (0.0, 0.0, 10.0, 10.0))
+            self.assertEqual(len(near.geometries), 1)       # (the first chunk's first building; not the one 20 m on)
+            for p, n in (((2.0, 2.0), 1), ((9.0, 9.0), 0), ((22.0, 2.0), 0)):
+                self.assertEqual(len(near.query(shapely.Point(p), predicate="within")), n)
+                self.assertEqual(len(whole.query(shapely.Point(p), predicate="within")), 1 if p != (9.0, 9.0) else 0)
+            self.assertIsNone(sp.lod2_plan("9", d, (500.0, 500.0, 600.0, 600.0)))
+
+
+class CitySquares(unittest.TestCase):
+    def test_a_long_tunnel_is_cut_to_the_squares_tiles_and_their_window(self):
+        import shapely
+        import covers
+        from geo import tile_box, tile_index
+        box = [(0.0, 0.0), (300.0, 300.0)]
+        long_way = shapely.LineString([(-5000.0, 150.0), (5000.0, 150.0)])   # (a road tunnel through the square)
+        far_way = shapely.LineString([(4000.0, 4000.0), (4100.0, 4000.0)])   # (one in the survey area's box, far off)
+        near_way = shapely.LineString([(100.0, 100.0), (120.0, 100.0)])
+        got = sp.ways_by_square([long_way, far_way, near_way], box)
+        self.assertEqual(len(got), 2)
+        (e0, e1), (n0, n1) = tile_index([-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND], [-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND])
+        a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
+        r = covers.WINDOW + covers.LIMIT + covers.NEAR + 2 * covers.STEP
+        x0, _, x1, _ = got[0].bounds
+        self.assertAlmostEqual(x0, a[0] - r)
+        self.assertAlmostEqual(x1, b[2] + r)
+        self.assertLess(got[0].length, 2500.0)
+        self.assertTrue(got[1].equals(near_way))
+        # (what a cover reads of a passage: the tiles' windows and the passage's reach lie inside the cut)
+        self.assertGreaterEqual(-sp.CITY_ROUND - x0, covers.WINDOW + covers.LIMIT)
 
 
 if __name__ == "__main__":

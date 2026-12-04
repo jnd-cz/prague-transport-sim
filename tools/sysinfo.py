@@ -64,7 +64,8 @@ def pool(n, initializer, *payload):
     """A process pool of n workers, each calling initializer(*payload) at its start, the payload pickled once into a
     temporary file (outside the checkout) that they load. A spawned worker gets its arguments pickled for it alone: the
     heights' staging gave 12 workers 115 MB that took 2.7 s each to pickle, one after another (#516). The file goes
-    when the pool shuts down."""
+    when the pool shuts down. (Not max_tasks_per_child: with it the executor stopped handing out tasks, Python 3.12.10,
+    900 tasks over 8 workers of 25 each; a caller that wants fresh workers makes a pool a batch.)"""
     import pickle
     import tempfile
     fd, path = tempfile.mkstemp(prefix="pool-", suffix=".pickle")

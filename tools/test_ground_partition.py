@@ -44,6 +44,17 @@ class Area(unittest.TestCase):
         self.assertFalse(a.contains(shapely.Point(3000, 0)))
         self.assertTrue(gp.line_box(L).covers(a))
 
+    def test_a_slice_of_the_citys_is_its_tiles_in_the_box_whole(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(3, 5)
+        box = [x0 - 200, y0 - 200, x1 + 200, y1 + 200]
+        # (one track in the margin's far corner: the 1.2 km round it would leave the tile's other corner out)
+        L = {"box": box, "ground": [[3, 5], [4, 5]], "tracks": [{"p": [[x1 + 150, y1 + 150], [x1 + 190, y1 + 150]]}]}
+        a = gp.line_area(L)
+        self.assertTrue(a.equals(shapely.box(x0, y0, x1 + 200, y1)))   # (the tile whole, its neighbour to the box's side)
+        self.assertTrue(gp.line_area({**L, "ground": []}).is_empty)   # (a box past the city's tiles has no ground)
+        self.assertFalse(gp.line_area({**L, "ground": None}).equals(a))   # (a line's: round its tracks)
+
 
 class Survey(unittest.TestCase):
     def test_higher_rank_holds_the_overlap(self):
@@ -95,6 +106,19 @@ class Beds(unittest.TestCase):
         B, _ = gp.bed_pieces(L, shapely.box(-100, -100, 100, 100), Ipr(lambda x, y: x * 0), Frame())
         self.assertEqual(len(shapely.get_parts(B)), 2)  # (the 5 mm gap closed, the 0.5 m one kept)
         self.assertAlmostEqual(B.area, 3 * 80 + 0.1, places=2)
+
+    def test_gaps_are_closed_square_by_square_whatever_else_the_box_holds(self):
+        # (#715: the gap closed by squares of GAP_CELL; a gap across a square's border closed as well, and the beds in a
+        # square the same with beds far away in the box or without)
+        L = self.line([track([[190, 0], [210, 0]], 11), track([[190, 4.005], [210, 4.005]], 11)])
+        far = self.line([track([[190, 0], [210, 0]], 11), track([[190, 4.005], [210, 4.005]], 11),
+                         track([[-900, 50], [-500, 300]], 201), track([[900, 50], [500, -300]], 201)])
+        B, _ = gp.bed_pieces(L, shapely.box(-100, -100, 400, 100), Ipr(lambda x, y: x * 0), Frame())
+        C, _ = gp.bed_pieces(far, shapely.box(-1000, -1000, 1000, 1000), Ipr(lambda x, y: x * 0), Frame())
+        self.assertEqual(len(shapely.get_parts(B)), 1)
+        self.assertAlmostEqual(B.area, 2 * 80 + 0.1, places=2)
+        sq = shapely.box(150, -50, 250, 50)
+        self.assertTrue(shapely.equals_exact(shapely.normalize(B.intersection(sq)), shapely.normalize(C.intersection(sq)), 0.0))
 
     def test_samples_on_a_structure_left_out(self):
         # (a bridge: the rails 6 m over IPR's ground in the middle of the track)
@@ -159,7 +183,61 @@ class OnGrid(unittest.TestCase):
         self.assertIn(1051.203, got[0][:, 0].tolist())
 
 
+# (a piece of the terrain of tile e-1497_n-2083: GEOS 3.14.1's mitred dilation of its erosion crosses itself)
+OPENING = (
+    ((-5508.113, 1813.846), (-5508.113, 1824.435), (-5507.4, 1824.6), (-5506.0, 1818.3), (-5495.9, 1820.6),
+     (-5496.2, 1821.9), (-5491.0, 1823.3), (-5493.6, 1833.8), (-5494.8, 1833.5), (-5495.5, 1836.2),
+     (-5496.5, 1835.9), (-5497.8, 1841.5), (-5496.7, 1842.2), (-5497.9, 1841.9), (-5498.077, 1842.658),
+     (-5491.19, 1842.658), (-5489.11, 1834.73), (-5486.62, 1824.49), (-5481.91, 1825.68), (-5482.92, 1829.34),
+     (-5483.48, 1831.44), (-5483.57, 1831.78), (-5486.3, 1841.78), (-5486.39, 1842.12), (-5486.54, 1842.658),
+     (-5481.978, 1842.658), (-5480.6, 1837.8), (-5479.2, 1838.1), (-5477.6, 1833.0), (-5467.1, 1835.8),
+     (-5469.015, 1842.658), (-5388.113, 1842.658), (-5388.113, 1786.017), (-5389.15, 1783.03), (-5390.33, 1780.13),
+     (-5393.27, 1775.09), (-5394.59, 1773.26), (-5396.12, 1771.59), (-5397.84, 1770.12), (-5399.72, 1768.86),
+     (-5401.68, 1767.99), (-5403.74, 1767.36), (-5405.85, 1766.99), (-5409.59, 1766.92), (-5413.32, 1767.18),
+     (-5417.3, 1767.39), (-5424.19, 1767.75), (-5425.18, 1767.84), (-5426.16, 1768.05), (-5429.85, 1769.22),
+     (-5432.18, 1770.48), (-5441.01, 1774.98), (-5441.68, 1775.4), (-5445.05, 1778.34), (-5446.18, 1779.84),
+     (-5448.54, 1783.28), (-5452.97, 1780.46), (-5454.03, 1780.8), (-5478.2, 1792.19), (-5482.03, 1794.12),
+     (-5497.13, 1801.29), (-5498.36, 1802.11), (-5501.11, 1804.29), (-5502.24, 1805.24), (-5503.65, 1806.64),
+     (-5504.64, 1807.78), (-5505.51, 1808.98), (-5506.28, 1810.28), (-5507.49, 1812.5), (-5508.113, 1813.846)),
+    ((-5460.5, 1824.9), (-5454.5, 1817.3), (-5445.1, 1824.5), (-5438.5, 1814.8), (-5435.5, 1809.5),
+     (-5436.7, 1808.2), (-5436.1, 1807.0), (-5435.1, 1805.4), (-5434.0, 1803.5), (-5433.3, 1802.2),
+     (-5442.8, 1796.1), (-5442.4, 1795.5), (-5449.2, 1786.3), (-5446.7, 1782.2), (-5424.4, 1796.7),
+     (-5418.9, 1788.6), (-5414.8, 1791.2), (-5421.4, 1800.4), (-5422.2, 1799.8), (-5421.1, 1800.9),
+     (-5417.5, 1804.1), (-5421.0, 1808.6), (-5426.8, 1806.1), (-5427.5, 1806.1), (-5429.9, 1811.6),
+     (-5428.8, 1812.0), (-5430.5, 1815.8), (-5431.4, 1815.4), (-5432.8, 1818.3), (-5432.0, 1818.9),
+     (-5434.3, 1822.5), (-5435.1, 1821.9), (-5440.2, 1829.5), (-5442.8, 1827.4), (-5448.4, 1834.2),
+     (-5460.5, 1824.9)),
+    ((-5414.4, 1831.9), (-5412.9, 1827.4), (-5411.2, 1828.0), (-5409.1, 1823.3), (-5408.1, 1822.8),
+     (-5406.0, 1822.3), (-5403.9, 1822.3), (-5395.5, 1813.1), (-5391.9, 1816.5), (-5399.3, 1824.6),
+     (-5398.1, 1825.7), (-5396.9, 1827.7), (-5396.3, 1829.6), (-5396.1, 1831.6), (-5396.9, 1832.7),
+     (-5396.7, 1838.7), (-5403.3, 1838.9), (-5403.3, 1838.3), (-5406.0, 1838.2), (-5406.9, 1840.5),
+     (-5409.0, 1839.7), (-5408.7, 1837.1), (-5410.0, 1836.0), (-5410.6, 1835.0), (-5411.0, 1834.0),
+     (-5411.1, 1832.8), (-5414.4, 1831.9)),
+    ((-5405.0, 1782.0), (-5400.3, 1779.3), (-5399.0, 1781.6), (-5399.8, 1782.1), (-5398.2, 1785.0),
+     (-5397.4, 1784.5), (-5391.2, 1795.2), (-5396.3, 1798.1), (-5397.5, 1796.0), (-5398.0, 1796.3),
+     (-5398.4, 1795.6), (-5399.3, 1796.2), (-5401.5, 1792.5), (-5400.0, 1791.6), (-5402.4, 1787.3),
+     (-5405.0, 1782.0)),
+    ((-5440.9, 1775.9), (-5430.7, 1770.6), (-5426.3, 1778.7), (-5429.0, 1780.2), (-5428.0, 1782.0),
+     (-5435.6, 1785.9), (-5438.8, 1779.9), (-5440.2, 1780.6), (-5440.7, 1779.6), (-5439.3, 1778.8),
+     (-5440.9, 1775.9)),
+    ((-5481.5, 1819.8), (-5476.5, 1808.9), (-5474.1, 1810.0), (-5465.2, 1790.4), (-5456.0, 1794.6),
+     (-5468.2, 1821.3), (-5468.9, 1820.9), (-5470.3, 1824.0), (-5471.5, 1823.4), (-5471.9, 1824.2),
+     (-5481.5, 1819.8)),
+    ((-5449.9, 1810.0), (-5444.7, 1802.7), (-5438.6, 1806.9), (-5443.8, 1814.3), (-5449.9, 1810.0)),
+)
+
+
 class Strips(unittest.TestCase):
+    def test_an_opening_geos_returns_invalid_is_made_valid(self):
+        # (the difference against it threw and failed three of the lines' 561 tiles, #715)
+        P = shapely.Polygon(OPENING[0], OPENING[1:])
+        o = gp.opened(P, 1.0)
+        self.assertTrue(o.is_valid)
+        thin = P.difference(o)
+        self.assertLess(thin.area, 0.02 * P.area)       # (the narrow parts alone: corners' slivers, a neck)
+        sq = gp.opened(shapely.box(0, 0, 10, 10), 1.0)  # (a valid one comes back as it is)
+        self.assertTrue(sq.equals(shapely.box(0, 0, 10, 10)))
+
     def test_a_thin_strip_by_a_plot_joins_it_a_wide_one_stays(self):
         box = shapely.box(0, 0, 30, 10)
         plots = [{"building": 0, "z": 0, "g": shapely.box(10, 0, 20, 10)}]
@@ -259,6 +337,37 @@ class Terrain(unittest.TestCase):
             self.assertAlmostEqual(b["new_area"], a["new_area"], places=6)
             self.assertEqual([round(g.area, 9) for _, g in b["remains"]], [round(g.area, 9) for _, g in a["remains"]])
 
+    def test_a_long_edge_cut_by_the_box_leans_only_near_the_box(self):
+        # (#715, Vltava's bank by e-1487_n-2081: an edge of 270 m cut by the box at x 6 or not, on the mm grid, lay
+        # 0.05 mm apart 200 m inside; split every CUT_SEG first, it is the same away from the box's edge)
+        bank = shapely.Polygon([(-266.893, 2666.373), (-230.0911, 2701.2507), (300.4567, 2619.6543), (300.4567, 2500.0), (-266.893, 2500.0)])
+        near = shapely.box(-240, 2600, -190, 2720)
+        got = []
+        for x1 in (6.0, 306.0):
+            g = gp.polygonal(gp.on_grid(gp.cut_by(bank, shapely.box(-900, 2300, x1, 3300))))
+            got.append(shapely.normalize(shapely.clip_by_rect(g, *near.bounds)))
+            plain = gp.polygonal(gp.on_grid(bank.intersection(shapely.box(-900, 2300, x1, 3300))))
+            got.append(shapely.normalize(shapely.clip_by_rect(plain, *near.bounds)))
+        self.assertTrue(shapely.equals_exact(got[0], got[2], 0.0))
+        self.assertFalse(shapely.equals_exact(got[1], got[3], 0.0))   # (cut whole: apart)
+
+    def test_the_cover_by_fixed_squares_whatever_the_box_cut_off(self):
+        # (#715: a tile's triangles reach farther in one box than in another, and a piece the box cuts ends elsewhere;
+        # the cover is united square by square of COVER_CELL, so a triangle crossing the squares' lines is cut as by the
+        # whole cover, and the same whatever the box held of the pieces far from it)
+        x, y = np.array([30.0, 80.0, 80.0, 30.0, 30.0, 80.0]), np.array([30.0, 30.0, 80.0, 80.0, -400.0, -400.0])
+        T = np.array([[0, 1, 2], [0, 2, 3], [4, 5, 1]])
+        near = [shapely.box(45, 45, 60, 70), shapely.Polygon([(40, 52), (75, 49.37), (70, 55)])]
+        got = []
+        for cut_at in (-300.0, -380.0):
+            far = shapely.box(20, cut_at, 90, 40.5)   # (reaching the near triangles' tile, cut by the box at cut_at)
+            r = gp.cut_terrain(x, y, T, near + [far], shapely.box(0, cut_at, 100, 100), threads=1, geometry=True)
+            got.append(sorted(shapely.to_wkb(shapely.normalize(g)) for i, g in r["remains"] if i < 2))
+            whole = shapely.union_all(near + [far])
+            self.assertAlmostEqual(sum(g.area for i, g in r["remains"] if i < 2),
+                                   shapely.box(30, 30, 80, 80).difference(whole).area, delta=0.01)   # (on the mm grid)
+        self.assertEqual(got[0], got[1])
+
     def test_a_piece_along_the_tiles_cut_unites(self):
         # (vinohradska-raised-corridor, line 9: a plot reaching past the edge of the box its tile's cover is cut to
         # (y = -1464) and back twice; clip_by_rect's ring of it crossed itself there and the union failed, #812)
@@ -305,6 +414,24 @@ class Water(unittest.TestCase):
 
 def keyed(P):
     return sorted(map(tuple, np.round(P, 6).tolist()))
+
+
+class UntaggedWays(unittest.TestCase):
+    def test_a_way_is_read_from_the_extract_once(self):
+        import tempfile
+        asked = []
+
+        def read(ids):
+            asked.append(sorted(ids))
+            return {7: [(50.1, 14.4), (50.2, 14.5)], 9: [(50.3, 14.6), (50.4, 14.7)]}   # (8: not in the extract)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "index", "untagged-ways.json")
+            first = gp.untagged_ways({7, 8}, path, read)
+            self.assertEqual(first, {7: [[50.1, 14.4], [50.2, 14.5]]})
+            self.assertEqual(gp.untagged_ways({7, 8}, path, read), first)      # (from the file, the missing one too)
+            self.assertEqual(gp.untagged_ways({8, 9}, path, read), {9: [[50.3, 14.6], [50.4, 14.7]]})
+            self.assertEqual(asked, [[7, 8], [9]])
+            self.assertEqual(gp.untagged_ways(set(), path, read), {})
 
 
 class Grid(unittest.TestCase):

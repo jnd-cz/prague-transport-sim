@@ -61,8 +61,11 @@ def cell(name):
     return int(m.group(1)), int(m.group(2))
 
 
-def box_of(e, n, ring=RING):
-    """The local box (x0, y0, x1, y1) of the tile with `ring` tiles round it."""
+def box_of(e, n, ring=RING, margin=None):
+    """The local box (x0, y0, x1, y1) of the tile with `ring` tiles round it, or with `margin` metres round it."""
+    if margin is not None:
+        a = geo.tile_box(e, n)
+        return (a[0] - margin, a[1] - margin, a[2] + margin, a[3] + margin)
     a, b = geo.tile_box(e - ring, n - ring), geo.tile_box(e + ring, n + ring)
     return (a[0], a[1], b[2], b[3])
 
@@ -99,6 +102,19 @@ class City:
         """The edges that reach into the box, in their order."""
         _ = self.lines
         return sorted(int(k) for k in self._kept["tree"].query(shapely.box(*box), predicate="intersects"))
+
+    def ground(self, box):
+        """The city's tiles that reach into the box: [[e, n]] of those within city_tiles.REACH of a track, whole (the
+        city's ground, tools/street_profile.py city_area). A slice's ground is these and not what lies near the
+        tracks of its own box: a tile 1.1 km from the nearest track has none in its box and took the whole of it,
+        while its neighbour with that track in its margin took the 1.2 km arc round it, and the two ended at
+        different places along their shared side (10 of 904 sides of the lines' tiles, 162 points, #715)."""
+        _ = self.lines
+        (e0, e1), (n0, n1) = geo.tile_index([box[0], box[2]], [box[1], box[3]])
+        cells = [(e, n) for e in range(int(e0), int(e1) + 1) for n in range(int(n0), int(n1) + 1)]
+        sq = np.asarray([shapely.box(*geo.tile_box(e, n)) for e, n in cells], dtype=object)
+        hit = np.unique(self._kept["tree"].query(sq, predicate="dwithin", distance=city_tiles.REACH)[0])
+        return [list(cells[int(k)]) for k in hit]
 
 
 def runs(v):
@@ -146,7 +162,17 @@ def track(city, e, surface=None):
 
 
 def areas(city, box):
-    """The survey's areas (data/city.dtm.json) whose ring reaches into the box, with their index in the file."""
+    """The survey's areas (data/city.dtm.json) whose ring reaches into the box, with their index in the file. Read by
+    box where the machine keeps the file's cut (tools/boxed.py): parsed whole it is 0.5 GB and 2.4 s of every build's
+    process, and its 69,079 boxes 3 s more (#715)."""
+    name = "city.dtm.json"
+    if name not in city._kept:
+        import boxed
+        got = boxed.read(os.path.join(city.root, "data", name), "areas", boxed.ring_box, box)
+        if got is not None:
+            if got[0].get("graph") not in (None, city.graph["build"]):
+                raise SystemExit(f"data/{name} is of graph {got[0].get('graph')}, the graph is {city.graph['build']}")
+            return got[1]
     key = "area boxes"
     if key not in city._kept:
         city._kept[key] = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
@@ -229,13 +255,43 @@ def platforms(city, box, surface=None):
 OSM = ("roads", "buildings", "green")   # (tools/city_osm.py's layers a slice takes, as a line's of the same names)
 
 
-def osm_layers(city):
+def osm_cache(city):
+    """Where the city's OSM layers are kept once read: a file by the OSM extract (osm_local.base_id), the graph's build
+    and tools/city_osm.py's text, beside osm_local's index (TRAMDATA_CACHE, else raw/osm/). Reading the three layers
+    from the extract took 128 s a process (2026-12-03), nearly a tile's build."""
+    import hashlib
+    import osm_local
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "city_osm.py"), "rb") as f:
+        code = hashlib.sha256(f.read()).hexdigest()[:8]
+    cache = os.environ.get("TRAMDATA_CACHE")
+    d = os.path.join(cache, "city-osm") if cache else os.path.join(osm_local.DIR, "city-osm")
+    return os.path.join(d, f"{osm_local.base_id()}-{city.graph['build']}-{code}.pickle")
+
+
+def osm_layers(city, cache=True):
     """The city's OSM layers round its tracks (tools/city_osm.py: the roads and footways, the buildings, the green),
-    read once: {name: [records, each with its points `p`]} and each record's box."""
+    read once: {name: [records, each with its points `p`]} and each record's box. Kept in a file (osm_cache) for the
+    next process; cache=False reads the extract and writes none."""
     if "osm" not in city._kept:
-        import city_osm
-        _, roads, _ = city_osm.city_roads(city.root)
-        got = {"roads": roads, "buildings": city_osm.city_buildings(city.root), "green": city_osm.city_green(city.root)}
+        import pickle
+        path = osm_cache(city) if cache else None
+        got = None
+        if path and os.path.exists(path):
+            try:
+                with open(path, "rb") as f:
+                    got = pickle.load(f)
+            except (OSError, EOFError, pickle.UnpicklingError):
+                got = None
+        if got is None:
+            import city_osm
+            _, roads, _ = city_osm.city_roads(city.root)
+            got = {"roads": roads, "buildings": city_osm.city_buildings(city.root), "green": city_osm.city_green(city.root)}
+            if path:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                tmp = f"{path}.{os.getpid()}.part"
+                with open(tmp, "wb") as f:
+                    pickle.dump(got, f, protocol=pickle.HIGHEST_PROTOCOL)
+                os.replace(tmp, path)   # (whole or not at all: several tiles' processes may write it at once)
         city._kept["osm"] = {k: (v, np.array([[min(q[0] for q in r["p"]), min(q[1] for q in r["p"]), max(q[0] for q in r["p"]),
                                                 max(q[1] for q in r["p"])] for r in v]).reshape(-1, 4)) for k, v in got.items()}
     return city._kept["osm"]
@@ -250,11 +306,12 @@ def osm_in(city, box):
     return out
 
 
-def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False):
+def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin=None, box=None):
     """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}, and with
-    `osm` the city's OSM layers in the box (OSM: roads, buildings, green)."""
-    box = box_of(e, n, ring)
-    return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"],
+    `osm` the city's OSM layers in the box (OSM: roads, buildings, green). The box: the tile and `ring` tiles round it,
+    or `margin` metres round it (box_of), or `box` as given (several tiles': tools/city_ground.py's blocks)."""
+    box = box or box_of(e, n, ring, margin)
+    return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"], "ground": city.ground(box),
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
             "platforms": platforms(city, box, surface), **(osm_in(city, box) if osm else {})}
@@ -308,7 +365,7 @@ def as_line(sl):
     """The slice in a line's shape with no route, as the ground's tools take one (tools/bed_surface.py Beds: every
     track by its own heights, lift, styles, bed and cross level)."""
     step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
-    return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "heights": {"step": step},
+    return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "ground": sl.get("ground"), "heights": {"step": step},
             "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])],
             "platforms": sl.get("platforms") or [], **{k: sl[k] for k in OSM if k in sl}}
 

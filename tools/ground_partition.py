@@ -56,8 +56,11 @@ RULES = {"min": lambda z: float(np.min(z)), "p10": lambda z: float(np.percentile
          "p25": lambda z: float(np.percentile(z, 25)), "median": lambda z: float(np.median(z))}
 STRIP = 1.0  # m: terrain narrower than this between a plot and the classes above joins the plot (thin_strips)
 GAP = 0.01  # m: gaps between beds narrower than twice this are closed (bed_pieces)
+GAP_CELL, GAP_PAD = 200.0, 1.0  # m: the gaps closed square by square of the city's fixed grid, each with this round it (closed)
 SLIVER = 1e-4  # m²: pieces smaller than this are left out (float noise of the cuts)
 GRID = 1e-3  # m: the pieces' vertices on this grid, the ground file's (ground_mesh.Q)
+CUT_SEG = 50.0  # m: a piece's edges split to this before the build's box cuts it (cut_by)
+COVER_CELL = 50.0  # m: the cover a terrain triangle is cut by is united square by square of this fixed grid (cut_terrain)
 TILE = 500.0  # m: the terrain is cut in squares this size side by side (threads; the world's tiles are geo.TILE)
 GAUGE = 0.72  # m: a rail from the axis (track_beds.GAUGE)
 # (the line's ground reaches this far from its route and tracks: the fog ends at 950 m (src/weather.js SKY), nothing farther is
@@ -104,8 +107,13 @@ def line_box(L):
 
 
 def line_area(L, reach=CORRIDOR):
-    """The line's ground: its box within `reach` of its route and its tracks (a polygon, simplified to CORRIDOR_SIMPLIFY)."""
-    lines = [shapely.LineString([p[:2] for p in L["path"]])] if len(L.get("path") or []) > 1 else []
+    """The line's ground: its box within `reach` of its route and its tracks (a polygon, simplified to CORRIDOR_SIMPLIFY).
+    A slice of the city's: the city's tiles in its box (`ground`, tools/city_tile.py City.ground), each whole."""
+    if L.get("ground") is not None:
+        from geo import tile_box
+        tiles = shapely.union_all([shapely.box(*tile_box(e, n)) for e, n in L["ground"]]) if L["ground"] else Polygon()
+        return polygonal(tiles.intersection(line_box(L)))
+    lines =[shapely.LineString([p[:2] for p in L["path"]])] if len(L.get("path") or []) > 1 else []
     lines += [shapely.LineString([p[:2] for p in t["p"]]) for t in L.get("tracks") or [] if len(t.get("p") or []) > 1]
     box = line_box(L) if L.get("terrain") or L.get("box") else None  # (a line without its 10 m grid: a test's fixture)
     if not lines:
@@ -122,6 +130,16 @@ def polygonal(g):
         return g
     parts = [q for q in shapely.get_parts(g) if q.geom_type in ("Polygon", "MultiPolygon")]
     return shapely.union_all(parts) if parts else shapely.Polygon()
+
+
+def cut_by(g, box):
+    """g's polygons inside the box, its edges longer than CUT_SEG first split every CUT_SEG at most (segmentize: by the
+    edge alone, whatever the box). The pieces go to the mm grid (on_grid), and the point where the box cuts an edge goes
+    with them: a long edge, cut by the box, leaned by up to half a mm over its whole length inside. Vltava's bank by
+    tile e-1487_n-2081 (an edge of about 270 m, cut at x 6 from 200 m round the tile and whole from the ring) lay
+    0.05-0.06 mm apart 200 m inside the box, and a lattice line ended on it at (-215.447, 2699.0) or (-215.448, 2699.0):
+    a vertex in one build only, #715. Split, the box's cut leans its last CUT_SEG only."""
+    return polygonal(shapely.segmentize(g, CUT_SEG).intersection(box))
 
 
 def area_poly(r, holes=()):
@@ -146,7 +164,7 @@ def survey_pieces(D, box):
     for i, a in enumerate(D.get("areas", [])):
         if not drawn_area(a) or len(a["r"]) < 3:
             continue
-        g = polygonal(area_poly(a["r"], a.get("h", [])).intersection(box))
+        g = cut_by(area_poly(a["r"], a.get("h", [])), box)
         if g.area > SLIVER:
             items.append((-RANK.get(a["c"], 1), g.area, i, a["c"], g))
     items.sort(key=lambda t: t[:3])
@@ -280,8 +298,38 @@ def bed_pieces(L, box, ipr, F, log=None):
     union = shapely.union_all([o for _, o in outs]) if outs else shapely.Polygon()
     # (two tracks' beds that meet, paired or at a switch, leave gaps of a few mm between them: line 17 had 2,248, median
     # 3.5 mm wide; closed here, a gap under 2 * GAP wide)
-    union = polygonal(union.buffer(GAP, join_style="mitre").buffer(-GAP, join_style="mitre").intersection(box))
-    return union, outs
+    return closed(union, box), outs
+
+
+def closed(union, box, cell=GAP_CELL, pad=GAP_PAD):
+    """The beds' union with its gaps under 2 * GAP closed (a buffer out and back in), square by square of a fixed grid
+    of `cell` m, each with `pad` m round it, inside the box. GEOS buffers a geometry as a whole: its offset curves noded
+    together, at a precision it lowers by the geometry's extent where they fail to node. Buffered whole, the beds'
+    outline of a tile from 200 m and of its block's box (4,008 and 16,331 vertices) differed at one junction north of
+    Smíchov by three vertices 5 µm apart and 15 µm moves (e-1485_n-2090, (640.23, -1793.18)), the tracks' outlines and
+    their union the same there: on the mm one vertex more in one, and a face more (#715). A square's piece is cut from
+    the union's own segments (clip_by_rect), the same whatever the box holds."""
+    if union.is_empty:
+        return polygonal(union)
+    x0, y0, x1, y1 = union.bounds
+    out = []
+    for i in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+        for j in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+            c = (i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)
+            # (clip_by_rect, no overlay: its piece may touch itself along the square's side, made valid; e-1470_n-2084's
+            # 3 x 3 block's piece at (7980.33, 1210.69), cut by an overlay after the buffers, threw GEOS's non-noded
+            # intersection)
+            g = shapely.make_valid(shapely.clip_by_rect(union, c[0] - pad, c[1] - pad, c[2] + pad, c[3] + pad))
+            if g.is_empty:
+                continue
+            # (its rings from one start and one way round: buffered, the same piece with its rings started elsewhere, as
+            # the union of a larger box starts them, came out 15 µm apart at that junction)
+            g = shapely.normalize(polygonal(g)).buffer(GAP, join_style="mitre")
+            g = shapely.normalize(g).buffer(-GAP, join_style="mitre")
+            g = shapely.normalize(polygonal(shapely.make_valid(shapely.clip_by_rect(g, *c))))
+            if not g.is_empty:
+                out.append(g)
+    return polygonal(shapely.union_all(out).intersection(box)) if out else Polygon()
 
 
 def ring_samples(g, out=PLOT_OUT, step=PLOT_STEP):
@@ -311,7 +359,7 @@ def plot_pieces(L, box, above, ipr, F):
         g0 = area_poly(b["p"])
         if g0.is_empty or not g0.intersects(box):
             continue
-        g = polygonal(g0.intersection(box))
+        g = cut_by(g0, box)
         out.append({"building": i, "g": g, "g0": g0})
     tree = shapely.STRtree([q["g"] for q in out])
     above_parts = [q for g in above for q in shapely.get_parts(g)]
@@ -352,6 +400,15 @@ def on_the_grid(qs):
 THIN_MARGIN = 4.0  # widths: round each tile the terrain is opened in (thin_parts)
 
 
+def opened(g, width):
+    """g opened by `width`: eroded by half of it and dilated back with mitred corners. GEOS's mitred dilation can
+    return a ring that crosses itself, and a difference against it throws: one tile's chunk of the lines' 561
+    (e-1497_n-2083, at (-5448.11, 1782.66)) failed that tile's build and its eight neighbours' from a ring of tiles
+    (#715). Made valid it covers the same area."""
+    o = g.buffer(-width / 2).buffer(width / 2, join_style="mitre")
+    return o if o.is_valid else polygonal(shapely.make_valid(o))
+
+
 def thin_parts(terrain, width=STRIP):
     """The terrain narrower than `width`: what an opening by width takes off it. Opened per tile (geo's) with
     THIN_MARGIN widths round it and the part within the tile kept, so a tile's strips read its terrain and that margin
@@ -375,7 +432,7 @@ def thin_parts(terrain, width=STRIP):
             # noise 300 m off made it, opened on the grid to a needle 6 m long and 0.5 mm wide along a plot's edge in
             # one box and to none in the other, stairs-beside-a-building (-2726.4, -1336.0), #812)
             chunk = shapely.normalize(shapely.set_precision(chunk, 0.0))
-            thin = chunk.difference(chunk.buffer(-width / 2).buffer(width / 2, join_style="mitre"))
+            thin = chunk.difference(opened(chunk, width))
             out.append(polygonal(on_grid(thin.intersection(sq))))
     # (its vertices on the grid but no grid of its own: GEOS keeps a geometry's grid, and an overlay whose first input
     # has one snap-rounds to it. The plots that took strips had it, and the union of the classes over the water bent
@@ -429,15 +486,48 @@ def _way_xy(ids, F):
                 continue
             ll = np.asarray(c[co[i]:co[i + 1]], float).reshape(-1, 2)
             _WAYS[w] = np.column_stack(F.xy(ll[:, 0], ll[:, 1]))
-        if rest:
-            import osmium
-            refs = {o.id: [n.ref for n in o.nodes] for o in osmium.FileProcessor(osm_local.PRAHA, osmium.osm.WAY) if o.id in rest}
-            ll = osm_local.node_coords({r for v in refs.values() for r in v})
-            for w, rr in refs.items():
-                p = np.array([ll[r] for r in rr if r in ll], float)
-                if len(p) >= 2:
-                    _WAYS[w] = np.column_stack(F.xy(p[:, 0], p[:, 1]))
+        for w, p in untagged_ways(rest).items():
+            p = np.asarray(p, float).reshape(-1, 2)
+            if len(p) >= 2:
+                _WAYS[w] = np.column_stack(F.xy(p[:, 0], p[:, 1]))
     return {w: _WAYS[w] for w in ids if w in _WAYS}
+
+
+def untagged_ways(ids, path=None, read=None):
+    """{id: [[lat, lon]]} of ways the extract's index leaves out (untagged), kept in a file beside the index
+    (`path`: untagged-ways.json in its folder) once read. Reading them is a pass over the extract's ways and one over
+    its nodes, 16 s; the water's rule asks for the member ways of every water multipolygon of the extract (139 of 279
+    untagged), so every build paid it, a tile's from 200 m a quarter of its time (#715). `read(ids)` -> the same for
+    ways not kept yet (the two passes); a way the extract lacks is kept as none."""
+    from atomic import replacing
+    ids = set(ids)
+    if not ids:
+        return {}
+    if path is None:
+        import osm_local
+        path = os.path.join(osm_local._index_dir(), "untagged-ways.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            kept = {int(k): v for k, v in json.load(f).items()}
+    except (OSError, ValueError):
+        kept = {}
+    new = ids - set(kept)
+    if new:
+        got = (read or _read_ways)(new)
+        kept.update({w: [list(map(float, q)) for q in got.get(w, [])] for w in new})
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with replacing(path, "w", encoding="utf-8") as f:
+            json.dump({str(k): v for k, v in sorted(kept.items())}, f)
+    return {w: kept[w] for w in ids if kept[w]}
+
+
+def _read_ways(ids):
+    """{id: [(lat, lon)]} of the extract's ways `ids`: a pass over its ways, one over its nodes."""
+    import osm_local
+    import osmium
+    refs = {o.id: [n.ref for n in o.nodes] for o in osmium.FileProcessor(osm_local.PRAHA, osmium.osm.WAY) if o.id in ids}
+    ll = osm_local.node_coords({r for v in refs.values() for r in v})
+    return {w: [ll[r] for r in rr if r in ll] for w, rr in refs.items()}
 
 
 def _wet(t):
@@ -743,18 +833,34 @@ def cut_terrain(x, y, T, cover, box, threads=8, window=None, geometry=False):
     if isinstance(cover, (list, tuple)):
         pg = np.asarray([g for g in cover if not g.is_empty], dtype=object)
         ptree = shapely.STRtree(pg)
-        prank = ties.by_place(pg)
+
+        def cell_cover(i, j):
+            """The cover in one square of the fixed COVER_CELL grid: the pieces cut to it on the grid (not clip_by_rect:
+            its ring of a piece running along the box's edge from one touch to another crossed itself, and the union
+            failed, vinohradska-raised-corridor (2612.4, -1464)), united in an order by place."""
+            c = shapely.box(i * COVER_CELL, j * COVER_CELL, (i + 1) * COVER_CELL, (j + 1) * COVER_CELL)
+            k = ptree.query(c)
+            if not len(k):
+                return None
+            # (each thread on its own copies: cut square by square, the threads read one piece at once far more often than
+            # tile by tile, and GEOS's heap broke (0xc0000374 in this function by e-1490_n-2084's 5 x 5 box, twice
+            # running; fine the next time))
+            got = shapely.intersection(shapely.from_wkb(shapely.to_wkb(pg[k])), c, grid_size=GRID)
+            got = got[~shapely.is_empty(got)]
+            got = got[np.argsort(ties.by_place(got), kind="stable")]
+            return polygonal(shapely.union_all(got, grid_size=GRID)) if len(got) else None
 
         def cover_of(bb):
-            # (a metre past the triangles' bounds, on whole metres: the clip's edges lie off every triangle)
-            bx = (math.floor(bb[0]) - 1, math.floor(bb[1]) - 1, math.ceil(bb[2]) + 1, math.ceil(bb[3]) + 1)
-            k = ptree.query(shapely.box(*bx))
-            if not len(k):
-                return Polygon()
-            k = k[np.argsort(prank[k], kind="stable")]
-            # (cut to the box on the grid, not clip_by_rect: its ring of a piece running along the box's edge from one
-            # touch to another crossed itself, and the union failed, vinohradska-raised-corridor (2612.4, -1464))
-            return polygonal(shapely.union_all(shapely.intersection(pg[k], shapely.box(*bx), grid_size=GRID), grid_size=GRID))
+            # (the squares of a fixed grid the triangles' bounds reach, each united on its own and then together. United
+            # over the triangles' bounds, the cover of a tile the build's box cuts held what the box held: e-1480_n-2085's
+            # neighbour to the south, cut at y 324 from 200 m round the tile and at 24 from the ring, united 66 and 73
+            # pieces, and its edge at the tiles' line moved 0.2 mm ((3288, 522.715) and (3288, 522.7148)): its triangles'
+            # remains there moved 0.25 mm and the tile's faces along the line held a vertex 11 m from the other's, #715.
+            # A square's pieces are the same in every box that holds the square)
+            i0, j0 = math.floor(bb[0] / COVER_CELL), math.floor(bb[1] / COVER_CELL)
+            i1, j1 = math.floor(bb[2] / COVER_CELL), math.floor(bb[3] / COVER_CELL)
+            got = [g for i in range(i0, i1 + 1) for j in range(j0, j1 + 1) for g in [cell_cover(i, j)] if g is not None and not g.is_empty]
+            return polygonal(shapely.union_all(got, grid_size=GRID)) if got else Polygon()
     else:
         def cover_of(bb):
             return shapely.clip_by_rect(cover, *bb)
@@ -859,9 +965,12 @@ def partition(ln, mesh=None, threads=8, windows=(), geometry=False, within=None)
         P = shapely.union_all([q["g"] for q in plots])
     # (OSM's water with its islands, whole: its banks give its level, ground_mesh.py; its pieces in the box under the
     # classes above, #632)
-    W = osm_water(box, F)
+    # (a box cut out of the line's or the city's ground takes the water reaching within WATER_FAR of it: a level reads
+    # the banks that far from its point (WaterLevels), and the box of a tile with 100 m round it left out the far part
+    # of a pond drawn as two areas, its level 58 cm off the ring's, tile e-1488_n-2092, #715. A line's own box as it was)
+    W = osm_water(box.buffer(WATER_FAR, join_style="mitre") if within is not None else box, F)
     cuts = water_cuts(W, F) if not W.is_empty else []
-    Wp = polygonal(W.intersection(box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
+    Wp = polygonal(cut_by(W, box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
     water = [{"g": g} for g in shapely.get_parts(Wp) if g.geom_type == "Polygon" and g.area > SLIVER]
     lap("water")
     for qs in (survey, beds, plots, water):

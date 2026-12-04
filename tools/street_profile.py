@@ -1645,9 +1645,10 @@ class TrustedWalks:
         return out
 
 
-def lod2_plan(ln, root=ROOT):
+def lod2_plan(ln, root=ROOT, box=None):
     """IPR's LOD2 buildings of a line in plan (data/lineN.geo.json `buildings`, .bld.bin: registration.py), bridges left
-    out: an STRtree of their triangles, or None."""
+    out: an STRtree of their triangles, or None. box (x0, y0, x1, y1): those reaching it alone (the city's file holds
+    2.6 million triangles: as polygons in a tree 0.5 GB and 3.6 s of every build's process, #715)."""
     import shapely
     import place_files
     p = place_files.data(root, ln, "geo.json")
@@ -1660,6 +1661,8 @@ def lod2_plan(ln, root=ROOT):
     tris = []
     for ch in tab["chunks"]:
         v = np.frombuffer(raw, dtype="<i2", count=ch["n"] * 3, offset=ch["v"] * 6).reshape(-1, 3) * tab["q"] + ch["o"]
+        if box is not None and len(v) and (v[:, 0].max() < box[0] or v[:, 0].min() > box[2] or v[:, 1].max() < box[1] or v[:, 1].min() > box[3]):
+            continue
         start = 0
         for bi, cnt in enumerate(ch["b"]):
             if ch.get("k", [0] * len(ch["b"]))[bi] == 0:
@@ -1668,6 +1671,8 @@ def lod2_plan(ln, root=ROOT):
     if not tris:
         return None
     T = np.concatenate(tris)
+    if box is not None:
+        T = T[(T[:, :, 0].max(1) >= box[0]) & (T[:, :, 0].min(1) <= box[2]) & (T[:, :, 1].max(1) >= box[1]) & (T[:, :, 1].min(1) <= box[3])]
     area = np.abs((T[:, 1, 0] - T[:, 0, 0]) * (T[:, 2, 1] - T[:, 0, 1]) - (T[:, 2, 0] - T[:, 0, 0]) * (T[:, 1, 1] - T[:, 0, 1]))
     T = T[area > 0.02]
     return shapely.STRtree(shapely.polygons(np.concatenate([T, T[:, :1]], 1))) if len(T) else None
@@ -2095,6 +2100,11 @@ def sidewalk_measures(ctx, walk_z, road_z, box, raw=False):
 CITY_ROUND = 100.0  # m round a square: the city's survey areas its build reads (each whole; the rules read up to REACH
 # 15 m across a centreline and SW_REACH 15 m across a sidewalk, a square's own streets and no further)
 _CITY = {}
+# (a worker of the city's build: 1.3 GB with the city's survey read, 2.8 GB steady and 4.0 at the most over six dense
+# squares (build_square clears each square's context), 2026-12-03. Counted at 1 GB each, twelve workers took the
+# machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
+# a time: a line of progress a batch, and what a worker still gathers goes with it)
+CITY_WORKER_GB, CITY_TASKS = 5.0, 25
 
 
 def city_inputs(box=None, root=ROOT):
@@ -2146,6 +2156,8 @@ def context(ln, box=None):
     F, raw = Frame(), IprDtm()
     xy = np.array([q[:2] for a in dtm["areas"] for q in a["r"]], float).reshape(-1, 2)
     ways = covers.tunnel_ways((*xy.min(0), *xy.max(0))) if len(xy) else ()
+    if box is not None and str(ln) == CITY:
+        ways = ways_by_square(ways, box)
     ipr = covers.CoveredIpr(raw, covers.Covers(dtm, lambda x, y: np.asarray(raw.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float), ways=ways), F)
     walls = wall_areas(dtm)
 
@@ -2159,6 +2171,22 @@ def context(ln, box=None):
            # (a square of the city without a sidewalk in its survey has none: a line's survey always has some)
            "strip_edges": lambda box: strip_edges(ln, near_box(ctx, "walk", box), box, lidar) if walk is not None else (None, None)}
     return ctx
+
+
+def ways_by_square(ways, box):
+    """OSM's tunnel ways cut to what a square's covers read of them (tools/covers.py Covers): the world tiles reaching
+    within CITY_ROUND of the square `box` ((x0, y0), (x1, y1)), and round them the window a tile's cut is judged in and
+    the passage's reach (WINDOW, LIMIT, NEAR, two of its lattice's steps). A cover is looked for on a lattice over the
+    whole of each passage: with one area of the survey 1.35 km long in a square (-24, -20), the tunnels in its box
+    took Covers 41 s and 11 GB, for a square with no street; ten workers on such squares took the machine's memory
+    (2026-12-03). Cut so, that square takes 1 s and what it reads within its tiles' windows is the same."""
+    import shapely
+    import covers
+    clip = shapely.box(*covers.window_of((box[0][0] - CITY_ROUND, box[0][1] - CITY_ROUND, box[1][0] + CITY_ROUND, box[1][1] + CITY_ROUND)))
+    out = []
+    for w in ways:
+        out += [g for g in shapely.get_parts(w.intersection(clip)).tolist() if g.geom_type == "LineString" and g.length > 0]
+    return out
 
 
 def class_area(dtm, classes):
@@ -2466,7 +2494,21 @@ def build_square(ln, cell, ij, ctx=None):
     i, j = ij
     at, radius = ((i + 0.5) * cell, (j + 0.5) * cell), cell / 2
     box = [(at[0] - radius, at[1] - radius), (at[0] + radius, at[1] + radius)]
-    ctx = ctx or (context(CITY, box) if str(ln) == CITY else _WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln))
+    if ctx is None and str(ln) == CITY:
+        # (the city's square has a context of its own, and a context refers to itself (strip_edges): it stays in the
+        # process until a collection, about 1.5 GB a square. Six squares in a row: 5.3 GB at the most, 2.8 GB steady
+        # and 4.0 at the most with the context cleared and collected; a worker left alone passed 10 GB, 2026-12-03)
+        import gc
+        ctx = context(CITY, box)
+        try:
+            return _square(ln, cell, ij, ctx, at, radius, box)
+        finally:
+            ctx.clear()
+            gc.collect()
+    return _square(ln, cell, ij, ctx or (_WIDE["ctx"] if _WIDE.get("ln") == ln else context(ln)), at, radius, box)
+
+
+def _square(ln, cell, ij, ctx, at, radius, box):
     cs, _, F, ipr, road = pilot(at, radius, ln, None, ctx)
     if not cs:
         return None
@@ -2553,11 +2595,17 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     import place_files
     L = None if str(ln) == CITY else json.load(open(os.path.join(root, "data", f"line{ln}.json"), encoding="utf-8"))
     sq = squares(L, cell, root)
-    jobs = jobs or sysinfo.workers(1.0, most=os.cpu_count() or 4)
+    city = str(ln) == CITY
+    jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
     if jobs > 1:
-        ex = sysinfo.pool(min(jobs, len(sq)), _wide_init, ln)
-        results = list(ex.map(build_square, [ln] * len(sq), [cell] * len(sq), sq))
-        ex.shutdown()
+        results, per = [], jobs * CITY_TASKS if city else len(sq)
+        for k in range(0, len(sq), per):
+            part = sq[k:k + per]
+            ex = sysinfo.pool(min(jobs, len(part)), _wide_init, ln)
+            results += list(ex.map(build_square, [ln] * len(part), [cell] * len(part), part))
+            ex.shutdown()
+            if city:
+                print(f"  {min(k + per, len(sq))} of {len(sq)} squares, {time.time() - t0:.0f} s", flush=True)
     else:
         _wide_init(ln)
         results = [build_square(ln, cell, ij) for ij in sq]
@@ -2596,15 +2644,21 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     return meta
 
 
-def read_streets(ln, root=ROOT):
+def read_streets(ln, root=ROOT, box=None):
     """data/lineN.streets.*: {(i, j): (x0, y1, road heights, sidewalk heights)} as side x side arrays (NaN off the class)
-    over the square from its north-west corner (x0, y1), and the .json."""
+    over the square from its north-west corner (x0, y1), and the .json. box (x0, y0, x1, y1): only the squares that
+    reach it or lie next to one that does (a square is 5.8 MB read: the city's 1,012 are 5.8 GB, a tile's box needs
+    a few dozen)."""
     import place_files
     meta = json.load(open(place_files.data(root, ln, "streets.json"), encoding="utf-8"))
     import zlib
     buf = open(place_files.data(root, ln, "streets.bin"), "rb").read()
     n, nb, out = meta["side"], (meta["side"] ** 2 + 7) // 8, {}
+    c = meta["cell"]
     for sq in meta["squares"]:
+        if box is not None and not (box[0] - c < (sq["i"] + 1) * c and sq["i"] * c < box[2] + c
+                                    and box[1] - c < (sq["j"] + 1) * c and sq["j"] * c < box[3] + c):
+            continue
         b = zlib.decompress(buf[sq["offset"]:sq["offset"] + sq["bytes"]])
         mr = np.unpackbits(np.frombuffer(b, np.uint8, nb, 0))[:n * n].astype(bool)
         mw = np.unpackbits(np.frombuffer(b, np.uint8, nb, nb))[:n * n].astype(bool)

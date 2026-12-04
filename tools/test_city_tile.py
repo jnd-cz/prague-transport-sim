@@ -60,6 +60,18 @@ class Slice(unittest.TestCase):
         self.assertEqual([t["edge"] for t in C.slice_of(c, E, N, ring=0)["tracks"]], [0])
         self.assertEqual((sl["tile"], sl["graph"]), (geo.tile_name(E, N), "test"))
 
+    def test_a_slices_ground_is_the_citys_tiles_in_its_box(self):
+        import city_tiles
+        c = city()
+        every = {tuple(t) for t in city_tiles.tiles(c.lines)}
+        for margin in (0, 200):   # (the same tiles whichever tracks the box holds: the tile's own box has edge 0 alone)
+            g = {tuple(t) for t in C.slice_of(c, E, N, margin=margin)["ground"]}
+            self.assertIn((E, N), g)
+            self.assertLessEqual(g, every)
+        far = C.slice_of(c, E + 3, N + 3, margin=0)   # (1.4 km from every track: a tile's side past the city's)
+        self.assertEqual((far["tracks"], far["ground"]), ([], []))
+        self.assertEqual(C.as_line(C.slice_of(c, E, N, margin=0))["ground"], C.slice_of(c, E, N, margin=0)["ground"])
+
     def test_an_edge_as_a_drawn_track(self):
         t = C.track(city(), 0)
         self.assertEqual(t["p"], [[X0 + 100, Y0 + 100], [X0 + 110, Y0 + 100], [X0 + 120, Y0 + 100]])
@@ -126,6 +138,32 @@ class Slice(unittest.TestCase):
         del c._kept["city.styles.json"]
         with self.assertRaises((SystemExit, OSError)):
             c.file("city.styles.json")
+
+
+class OsmLayers(unittest.TestCase):
+    def test_the_layers_read_once_are_kept_for_the_next_process(self):
+        import tempfile
+        from unittest import mock
+        road = {"p": [[0.0, 0.0], [10.0, 5.0]], "way": 1}
+        house = {"p": [[2.0, 2.0], [4.0, 2.0], [4.0, 6.0]], "way": 2}
+        calls = []
+
+        def roads(root):
+            calls.append("roads")
+            return "test", [road], []
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sub", "layers.pickle")
+            with mock.patch.object(C, "osm_cache", lambda city: path), mock.patch("city_osm.city_roads", roads),                     mock.patch("city_osm.city_buildings", lambda root: [house]), mock.patch("city_osm.city_green", lambda root: []):
+                first = C.osm_layers(C.City(d))
+                again = C.osm_layers(C.City(d))            # (another process's: from the file)
+                C.osm_layers(C.City(d), cache=False)       # (no file read or written)
+            self.assertEqual(calls, ["roads", "roads"])
+            self.assertEqual(os.listdir(os.path.dirname(path)), ["layers.pickle"])
+        self.assertEqual(again["roads"][0], [road])
+        self.assertEqual(again["buildings"][1].tolist(), [[2.0, 2.0, 4.0, 6.0]])
+        self.assertEqual(first["green"][1].shape, (0, 4))
+        self.assertEqual(C.osm_in(type("K", (), {"_kept": {"osm": again}})(), (3.0, 3.0, 5.0, 5.0)),
+                         {"roads": [road], "buildings": [house], "green": []})
 
 
 if __name__ == "__main__":

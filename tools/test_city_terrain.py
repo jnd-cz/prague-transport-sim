@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The city terrain's mesh on a synthetic raster (#428): python -P -E tools/test_city_terrain.py (needs pydelatin)."""
 import faulthandler
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -227,6 +228,33 @@ class Key(unittest.TestCase):
                        {"tolerance": (0.2, ct.D0, ct.TOL_MAX, ct.LAT, ct.CAP)}, {"tiles": {"1_2.tif": "f" * 64}},
                        {"code": "g"}):
             self.assertNotEqual(ct.key(**(base | change)), k, change)
+
+
+class KeptHashes(unittest.TestCase):
+    def test_a_file_is_read_once_until_it_is_written_again(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            a, b, memo = os.path.join(d, "a.tif"), os.path.join(d, "b.tif"), os.path.join(d, "kept", "hashes.json")
+            for p, data in ((a, b"one"), (b, b"two")):
+                with open(p, "wb") as f:
+                    f.write(data)
+            first = ct.kept_sha256([a, b], memo)
+            self.assertEqual(first, {a: ct.sha256(a), b: ct.sha256(b)})
+            with mock.patch.object(ct, "sha256", side_effect=AssertionError("read again")):
+                self.assertEqual(ct.kept_sha256([a, b], memo), first)
+            with open(a, "wb") as f:
+                f.write(b"another")                       # (another size; the same size at another time is read too)
+            os.utime(b, ns=(1, os.stat(b).st_mtime_ns + 1_000_000_000))
+            real, read = ct.sha256, []
+            with mock.patch.object(ct, "sha256", side_effect=lambda p: (read.append(p), real(p))[1]):
+                again = ct.kept_sha256([a, b], memo)
+            self.assertEqual(sorted(read), [a, b])
+            self.assertEqual(again, {a: real(a), b: first[b]})
+            self.assertNotEqual(again[a], first[a])
+            with open(memo, "w") as f:
+                f.write("{half a file")
+            self.assertEqual(ct.kept_sha256([a], memo), {a: real(a)})   # (a memo that does not read is written anew)
 
 
 class Grids(unittest.TestCase):
