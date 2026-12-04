@@ -22,7 +22,10 @@ level is the survey's and its shape across is the lidar's (the maintainer, #1039
 - **the lidar** where an area fails: its outline's heights off IPR read VERTEX_IN m inside it by more than AREA_OFF
   as a whole (an area on another level, Kabešova's 1.8 m, #446), more than half of them off, or none. One outline
   vertex off by more than VERTEX_OFF loses its height (a run of vertices on a wall's line, #470): the segments either
-  side of it hold no height, the membrane runs free there and the crown is not held to them.
+  side of it hold no height, the membrane runs free there and the crown is not held to them. And within an area, open
+  ground where IPR stands more than CROWN_PULL off the membrane over REGION_CELLS m2 or more takes IPR, blended over
+  BLEND m (a ramp's floor under the level its outline carries); not where such a region touches a structure, whose
+  ramp in IPR is the error the survey mends (#996).
 
 Where the track runs, the street's tracks govern its surface as before (street_profile.track_streets: the rails' level
 and tilt), and a raised bed's kerb is read from IPR itself (street_profile.raised_bed): the survey's line between a
@@ -36,7 +39,7 @@ import os
 import sys
 
 import numpy as np
-from scipy import sparse
+from scipy import ndimage, sparse
 from scipy.sparse.linalg import spsolve
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -62,6 +65,8 @@ VERTEX_IN = (1.5, 2.0)  # m in from an outline vertex where IPR is read against 
 VERTEX_OFF = 0.3  # m: a vertex further than this off IPR inside loses its height
 AREA_OFF = 0.3  # m: an area whose vertices' median is further than this off IPR takes the lidar
 AREA_VERTICES = 3  # vertices read at the least for an area's verdict
+REGION_CELLS = 20  # m2 of open ground IPR stands CROWN_PULL or more off the membrane on: IPR there (not an object)
+BLEND = 3.0  # m round such a region over which IPR gives way to the survey's surface
 GRIDS_KEPT = 4  # boxes' surfaces kept (a square's pilot, its junctions and its sidewalks read one box)
 
 
@@ -379,7 +384,8 @@ class SurveyStreet:
     # -- the surface
     def grid(self, box):
         """The surface over a box ((x0, y0), (x1, y1)) and MARGIN round it, on IPR's 1 m cells: {"x0", "y1" (the first
-        cell's centre), "z" (NaN off the carriageway areas), "src" (1 survey, 2 lidar, 0 none), "crown"}."""
+        cell's centre), "z" (NaN off the carriageway areas), "src" (1 survey, 2 an area on the lidar, 3 a region on
+        it, 0 none), "crown"}."""
         key = tuple(round(v, 3) for p in box for v in p)
         if key in self.grids:
             return self.grids[key]
@@ -462,9 +468,23 @@ class SurveyStreet:
             g[act & self.filled(I, J)] = np.nan
             d = g - M
             w = np.isfinite(d) & (np.abs(np.where(np.isfinite(d), d, 0.0)) <= CROWN_PULL)
+            cov = np.zeros(I.shape, bool)
             if self.cover is not None:
-                w[act] &= ~self.covered(cx[act], cy[act])
+                cov[act] = self.covered(cx[act], cy[act])
+                w &= ~cov
             w = w.astype(float)
+            # (on open ground IPR more than CROWN_PULL off the membrane over REGION_CELLS m2 or more: the survey's
+            # outline is not the surface there, IPR is. A ramp's floor 2.4 m under the sidewalks' level its outline
+            # carries, line 22 (-2780, 169), came out flat at that level, its floor's 1.85 m rise gone. Not where such
+            # a region touches a structure: IPR's own ramp under a deck's end is the error the survey mends, #996)
+            off = act & np.isfinite(d) & ~cov & (np.abs(np.where(np.isfinite(d), d, 0.0)) > CROWN_PULL)
+            region = np.zeros(I.shape, bool)
+            lab, n = ndimage.label(off, np.ones((3, 3)))
+            if n:
+                big = np.bincount(lab.ravel(), minlength=n + 1) >= REGION_CELLS
+                big[0] = False
+                big[np.unique(lab[ndimage.binary_dilation(cov) & (lab > 0)])] = False
+                region = big[lab]
             # (the crown is 0 on the survey's lines round the street, so the level along it stays theirs: a crown free
             # there carries IPR's own level along at every length the smoothing passes. Not on a line between two of
             # its areas: one drawn across a street runs straight from kerb to kerb, under the crown; held there, the
@@ -492,11 +512,16 @@ class SurveyStreet:
                     free = (np.abs(d_in) >= EDGE_FREE) & (np.abs(out_z - M[r, c]) < 0.5 * np.abs(d_in))
                 keep = ~free & (Eg[:, 6] > 0)  # (and not where the outline has no height: nothing to hold to)
                 held[r[keep], c[keep]] = True
-            held &= act
+            held &= act & ~region
             d = np.where(held, 0.0, d)
             w = np.where(held, HOLD, w)
             cr = crown(act, d, w, ref=M)
             z[act] = M[act] + cr[act]
+            if region.any():  # (IPR there, blended into the survey's surface over BLEND m round it: no seam)
+                u = np.clip(ndimage.distance_transform_edt(~region) / BLEND, 0.0, 1.0)
+                band = act & (u < 1) & np.isfinite(g)
+                z[band] = u[band] * z[band] + (1 - u[band]) * g[band]
+                src[region] = 3
         # (an area on the lidar is left to the raster as street_profile reads it, with its covers: Target's fallback)
         out = {"x0": float(cx[0, 0]), "y1": float(cy[0, 0]), "z": z, "src": src, "crown": cr, "membrane": M,
                "own": Ma,

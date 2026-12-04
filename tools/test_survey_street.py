@@ -2,7 +2,8 @@
 """tools/survey_street.py's surface on a made-up street (#1018): the kerbs at the survey's heights and the crown from
 the lidar between them, the survey's level kept where the lidar stands off it as a whole, a vertex off the lidar left to
 its ring, an area off the lidar as a whole left to the lidar, the survey's level under a deck, no trough along a line
-drawn across the street, and a raised belt's line not held on the road's side.
+drawn across the street, a ramp's floor its outline does not carry on the lidar, and a raised belt's line not held on
+the road's side.
 
     python -P -E tools/test_survey_street.py
 """
@@ -123,6 +124,18 @@ class Surface(unittest.TestCase):
         x = np.arange(50.0, 71.0, 0.5)
         for y in (2.0, W / 2, W - 2.0):
             self.assertLess(np.abs(split(x, np.full(len(x), y)) - whole(x, np.full(len(x), y))).max(), 0.005)
+
+    def test_ramp_floor(self):
+        """IPR 2 m under the outline's level over 80 m2 of open ground (a ramp's floor its outline does not carry): IPR
+        there, the survey's level 3 m off it."""
+        def f(x, y):
+            x, y = np.asarray(x, float), np.asarray(y, float)
+            return plane(x, y) - np.where((x > 55) & (x < 65) & (y > 3) & (y < 11), 2.0, 0.0)
+        s, at = surface([road()], f)
+        self.assertLess(abs(at([60.0], [7.0])[0] - f(60.0, 7.0)), 0.05)
+        x = np.arange(30.0, 50.0, 1.0)
+        self.assertLess(np.abs(at(x, np.full(len(x), 7.0)) - plane(x, 7.0)).max(), 0.03)
+        self.assertTrue((s.grid(BOX)["src"] == 3).any())
 
     def test_raised_belt(self):
         """A tram belt (y 14-20) 0.12 m over the road, their shared line at the belt's top: a line between two of the
