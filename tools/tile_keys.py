@@ -98,9 +98,14 @@ def rows128(R):
 
 
 class Sums:
-    """Per tile and source the multiset of record hashes: two sums mod 2**64 and a count."""
+    """Per cell and source the multiset of record hashes: two sums mod 2**64 and a count. The cells are the world's
+    tiles (geo.tile_box) or any grid of `size` m squares whose cell (i, j) is the box from (i * size - origin[0],
+    j * size - origin[1]): the street surface's squares (tools/street_profile.py, origin 0), named by `name`."""
 
-    def __init__(self, cells):
+    def __init__(self, cells, size=None, origin=None, name=None):
+        self.size = float(size or geo.TILE)
+        self.origin = tuple(origin) if origin is not None else tuple(geo.ORIGIN)
+        self.name = name or geo.tile_name
         self.cells = [tuple(int(v) for v in c) for c in cells]
         code = np.array([e * 1_000_003 + n for e, n in self.cells], np.int64)
         self.order = np.argsort(code)
@@ -113,7 +118,7 @@ class Sums:
         """(record, tile) index pairs of every record box B (n, 4: x0, y0, x1, y1, local) that meets a tile's box grown
         by `reach`, the tiles those asked for."""
         B = np.asarray(B, float).reshape(-1, 4)
-        O, T = geo.ORIGIN, geo.TILE
+        O, T = self.origin, self.size
         with np.errstate(invalid="ignore"):
             e0 = np.maximum(np.ceil((B[:, 0] + O[0] - reach) / T) - 1, self.e[0])
             e1 = np.minimum(np.floor((B[:, 2] + O[0] + reach) / T), self.e[1])
@@ -150,8 +155,13 @@ class Sums:
             s[:, 1] += np.uint64(h2)
         s[:, 2] += np.uint64(1)
 
+    def box(self, c):
+        """A cell's local box (x0, y0, x1, y1)."""
+        T, O = self.size, self.origin
+        return (c[0] * T - O[0], c[1] * T - O[1], (c[0] + 1) * T - O[0], (c[1] + 1) * T - O[1])
+
     def digests(self):
-        return {geo.tile_name(*c): {k: "%016x%016x.%d" % tuple(int(v) for v in self.s[k][i]) for k in SOURCES}
+        return {self.name(*c): {k: "%016x%016x.%d" % tuple(int(v) for v in self.s[k][i]) for k in SOURCES}
                 for i, c in enumerate(self.cells)}
 
 
@@ -182,9 +192,10 @@ def split_fields(d, n=None):
 
 
 # ---------------------------------------------------------------- places
-def load(root=ROOT, mesh=None):
-    """What places() reads: the city's files, the city mesh (`mesh`: its folder, else the current inputs') and the OSM
-    layers, each loaded whole (866 tiles: 5 s, 3.3 GB at the most with places(), 2026-12-04)."""
+def load(root=ROOT, mesh=None, osm=True):
+    """What places() reads: the city's files, the city mesh (`mesh`: its folder, else the current inputs'; False: none,
+    for what reads no mesh) and the OSM layers (osm=False: none), each loaded whole (866 tiles: 5 s, 3.3 GB at the most
+    with places(), 2026-12-04)."""
     import city_terrain
     import city_tile
     import osm_local
@@ -199,21 +210,24 @@ def load(root=ROOT, mesh=None):
         if os.path.exists(p):
             with open(p, "rb") as f:
                 data[name] = f.read()
-    m = np.load(os.path.join(mesh or city_terrain.cached()[0], "mesh.npz"))
-    data["mesh"] = (m["v"], m["t"], m["origin"])
-    city = city_tile.City(root)
-    city._kept["city.graph.json"] = data["city.graph.json"]
-    data["osm"] = {k: v for k, (v, _) in city_tile.osm_layers(city).items()}
-    data["osm extract"] = osm_local.base_id()
+    if mesh is not False:
+        m = np.load(os.path.join(mesh or city_terrain.cached()[0], "mesh.npz"))
+        data["mesh"] = (m["v"], m["t"], m["origin"])
+    if osm:
+        city = city_tile.City(root)
+        city._kept["city.graph.json"] = data["city.graph.json"]
+        data["osm"] = {k: v for k, (v, _) in city_tile.osm_layers(city).items()}
+        data["osm extract"] = osm_local.base_id()
     return data
 
 
-def places_of(data, cells, reach=REACH):
-    """{tile name: {source: digest}} of the tiles `cells` [(e, n)] from the loaded files (load())."""
+def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
+    """{cell's name: {source: digest}} of `cells` from the loaded files (load()): the world's tiles [(e, n)], or the
+    cells of another grid (Sums: size, origin, name), each with the records within `reach` of it."""
     import city_tile
     import track_graph
     import track_paths
-    S = Sums(cells)
+    S = Sums(cells, size, origin, name)
     S.every("fields", *h128({"format": FORMAT, "reach": reach, "osm extract": data.get("osm extract")}))
     g = data["city.graph.json"]
     E, N = g["edges"], g["nodes"]
@@ -297,8 +311,8 @@ def places_of(data, cells, reach=REACH):
         _add_mesh(S, V, F, o, reach)
     city = city_tile.City(ROOT)
     city._kept["city.graph.json"] = g
-    for i, (e, n) in enumerate(S.cells):
-        x0, y0, x1, y1 = geo.tile_box(e, n)
+    for i, c in enumerate(S.cells):
+        x0, y0, x1, y1 = S.box(c)
         S.s["ground"][i, :2] = h128(sorted(map(tuple, city.ground((x0 - reach, y0 - reach, x1 + reach, y1 + reach)))))
         S.s["ground"][i, 2] = 1
     return S.digests()
@@ -358,8 +372,8 @@ def _add_mesh(S, V, F, o, reach, chunk=2_000_000):
         S.add("terrain", B, h1, h2, reach)
 
 
-def places(cells, root=ROOT, reach=REACH, mesh=None):
-    return places_of(load(root, mesh), cells, reach)
+def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True):
+    return places_of(load(root, mesh, osm), cells, reach, size, origin, name)
 
 
 # ---------------------------------------------------------------- what a block's process read
@@ -372,14 +386,63 @@ def reads_of(tracer, modules, packages, out, root=ROOT):
     o = stepcache.relpath(os.path.abspath(root), out)
     mine = lambda r: o is not None and (r == o or r.startswith(o + "/"))  # noqa: E731
     mods = {r: tracer.hashes.state(r) for r in sorted(modules)}
-    inputs = {r: s for r, s in sorted(tracer.inputs.items()) if r not in mods and r != "." and not mine(r)}
+    with tracer.lock:   # (a copy: the process may still be reading, reads_live)
+        got, lists = dict(tracer.inputs), list(tracer.lists)
+    inputs = {r: s for r, s in sorted(got.items()) if r not in mods and r != "." and not mine(r)}
     for r, s in sorted(tracer.found_sections.items()):
         if r in inputs and inputs[r] not in (None, "dir", "?") and not s["all"] and s["keys"] and s["opens"] == s["parses"]:
             inputs[r] = {"sections": s["keys"]}
     # (numpy: imported by the process before its tracer began, and its sums split by its version's kernels)
     return {"python": sys.version.split()[0], "packages": stepcache.versions(sorted({*packages, "numpy"})), "modules": mods,
             "inputs": inputs,
-            "listings": {r: stepcache.listing(root, r) for r in sorted(tracer.lists) if not mine(r)}}
+            "listings": {r: stepcache.listing(root, r) for r in sorted(lists) if not mine(r)}}
+
+
+NOT_READS = ("tools/stepcache.py", "tools/tile_keys.py")   # (the bookkeeping's own modules: no input of what is built)
+
+
+def reads_live(tracer, out=None, root=ROOT):
+    """What a traced process has read so far, its tracer left on (reads_of after found() ends the tracing): a worker
+    that builds square after square reports with each square what it read until then, never less than the square's
+    own."""
+    import stepcache
+    r0 = os.path.abspath(root)
+    mods, pkgs = set(), set()
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        r = stepcache.relpath(r0, f) if f else None
+        if r:
+            if r not in NOT_READS:
+                mods.add(r)
+        elif f and "." not in name and name not in sys.stdlib_module_names and name not in tracer.before:
+            pkgs.add(name)
+    tracer.found_sections = tracer.sections()
+    return reads_of(tracer, mods, pkgs, out, root)
+
+
+def merged_reads(many):
+    """One reads record for what several processes read (reads_of's), each file with the state it was read in; a
+    file two read in different states counts as changed now (no state of it is "?")."""
+    out = {"python": None, "packages": {}, "modules": {}, "inputs": {}, "listings": {}}
+    for r in many:
+        if r is None:
+            continue
+        out["python"] = out["python"] or r.get("python")
+        for part in ("packages", "modules", "listings"):
+            for k, v in (r.get(part) or {}).items():
+                out[part][k] = v if out[part].get(k, v) == v else "?"
+        for k, v in (r.get("inputs") or {}).items():
+            have = out["inputs"].get(k)
+            if isinstance(v, dict) and isinstance(have, dict):
+                secs = dict(have["sections"])
+                for name, h in v["sections"].items():
+                    secs[name] = h if secs.get(name, h) == h else "?"
+                out["inputs"][k] = {"sections": secs}
+            elif have is None:
+                out["inputs"][k] = v
+            elif have != v:
+                out["inputs"][k] = "?"
+    return out
 
 
 def reads_hash(reads):
