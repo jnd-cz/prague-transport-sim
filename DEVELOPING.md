@@ -1016,7 +1016,7 @@ the pinned #291 and only proposes.
   holds its turn, so that it does not spoil another's measurement (#516). These take their
   turn themselves: `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py`;
   `build_line.py`, `dtm.py`, `line_heights.py`, `import_track_heights.py`, `street_profile.py` and
-  `ground_partition.py` when run alone; `ground_place.py` for several places or `--rings` (one place runs as it
+  `ground_partition.py` when run alone; `city_ground.py`; `ground_place.py` for several places or `--rings` (one place runs as it
   is); `test_all.py` for the whole suite (`tools/test_heavy.py` holds this list to the code). Anything else runs
   through `heavy.py`.
 - Two kinds. A job alone (a timing, or one of unknown size: every tool that does not say otherwise, plain
