@@ -35,8 +35,10 @@ const TRAM_LOOK = 8, TRAM_FRONT = 5;
 const NEAR_TRAM = { d: 0, s: 0 }; // (_tramWait's nearest point, reused)
 // m round a car a walker keeps out of (_carAt, #683)
 const CAR_GAP = 0.3;
-// s a car stands for walkers crossing in front of it before those at the kerb let it go (_carLetGo, #683)
+// s a car is held by walkers crossing in front of it before those at the kerb let it go (_carLetGo, #683)
 const KERB_TURN = 5;
+// m/s: a car driving on at this speed is no longer held by walkers (_noteWaits, #683)
+const KERB_GO = 3;
 // a metro entrance stands for this many doors where walkers come out and go in (#683)
 const METRO_DOORS = 8;
 // a walker that turns back twice within TURN_ROOM m of walking, or keeps within STILL_R m of a place for STILL_T s
@@ -647,9 +649,15 @@ export class Traffic {
     const now = new Map();
     for (const a of agents) {
       a.stood = speedOf(a, ours) < STAND_V ? (a.stood || 0) + dt : 0;
-      // (a car stood KERB_TURN s for walkers is let go by those at the kerb until it moves: once the ones before it were
-      // across, it saw none, and the next stepped out, _carLetGo, #683)
-      if (a.kind === 'road') a.kerbTurn = a.stood > 0 && (a.kerbTurn || (!!a.seen?.walker && a.stood >= KERB_TURN));
+      // (a car held KERB_TURN s by walkers in front of it is let go by those at the kerb until it drives on: once the ones
+      // before it were across, it saw none, and the next stepped out, _carLetGo, #683. Held, not stood: it crept on in
+      // each gap, line 22 s 8397, seed 3)
+      if (a.kind === 'road') {
+        const v = a.vNow ?? 0;
+        if (v >= KERB_GO) a.walkHeld = 0;
+        else if (a.seen?.walker) a.walkHeld = (a.walkHeld || 0) + dt;
+        a.kerbTurn = (a.walkHeld || 0) >= KERB_TURN;
+      }
       if (a.stood < LONG_CHAIN || !a.waitFor) continue; // (one standing for no one, at a red light or a stop, is no chain)
       const h = chainHead(a, ours);
       if (h.circle) continue; // (a circle has no head: counted above)
@@ -1616,7 +1624,9 @@ export class Traffic {
   // seed 3: a chain of 227 behind)
   _carLetGo(x, y) {
     for (const c of this.cars) {
-      if (!c.active || !c.kerbTurn || !c.pose) continue;
+      // (only while walkers hold it, or nothing: one standing for our tram held a walker, who held a car before our tram,
+      // a circle, line 22 s 11379, seed 1)
+      if (!c.active || !c.kerbTurn || !c.pose || (c.waitFor ? c.waitFor.walk === undefined : !!c.why)) continue;
       const P = c.pose, dx = x - P.x, dy = y - P.y, a = dx * P.hx + dy * P.hy;
       if (a > c.half - 1 && a < c.half + 8 && Math.abs(-dx * P.hy + dy * P.hx) < c.halfW + 1) return c;
     }
