@@ -164,6 +164,37 @@ class File(unittest.TestCase):
         self.assertEqual(sorted(names2), ["bed", "survey"])
 
 
+class TileBorders(unittest.TestCase):
+    """A line crossing a tile's border half a mm between grid points is cut at either mm in the two tiles (#1040)."""
+
+    def test_two_points_a_mm_apart_on_a_border_are_one_and_the_sliver_goes(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)      # (the border y1 shared with tile n -2084, north of it)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        z = 235262
+        # south: a sliver between the crossing at either mm, then a triangle to the border's next point; north: the one
+        V = np.array([[X + 1000, Y - 1870, z], [X + 1203 - 1, Y, z], [X + 1203, Y, z], [X + 1500, Y, z], [X + 1500, Y - 1870, z],
+                      [X + 1200, Y + 170, z]], np.int64)
+        F = np.array([[0, 1, 2], [0, 2, 4], [2, 3, 4], [1, 5, 3]])   # (south: 0-2, north: 3 shares the border 1-3)
+        F2, n = gm.weld_tile_borders(V, F)
+        self.assertEqual(n, 1)
+        good = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+        self.assertEqual(len(good), 3)                                       # (the sliver gone)
+        def uses(F, a, b):
+            E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+            return int((E == sorted((a, b))).all(1).sum())
+        self.assertEqual((uses(F, 2, 3), uses(F, 1, 3)), (1, 1))      # (a crack: each side its own border edge)
+        self.assertEqual(uses(good, 1, 3), 2)                         # (welded to the first along it: one edge, both sides)
+
+    def test_a_wall_on_a_border_keeps_its_two_heights(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        V = np.array([[X + 1000, Y, 200000], [X + 1001, Y, 203000], [X + 3000, Y + 10, 200000]], np.int64)
+        F2, n = gm.weld_tile_borders(V, np.array([[0, 1, 2]]))
+        self.assertEqual(n, 0)   # (a mm apart along the border but 3 m apart in height: a wall's two corners)
+
+
 class Lattice(unittest.TestCase):
     def test_lines_on_the_tiles_grid_clipped_to_the_area(self):
         # (two pieces side by side get lines at the same x: their faces' corners meet on the shared edge; the grid is
