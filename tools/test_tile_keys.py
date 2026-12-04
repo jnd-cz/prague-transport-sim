@@ -128,6 +128,29 @@ class Places(unittest.TestCase):
         self.assertTrue(a[near]["areas"].endswith(".1") and a[far]["areas"].endswith(".0"))
         self.assertTrue(a[near]["lines"].endswith(".2") and a[far]["lines"].endswith(".1"))   # (the line of no place in both)
 
+    def test_a_stop_point_keeps_its_key_when_its_edge_is_renumbered(self):
+        # (batch I renumbered the edges: city.platforms.json's points named 426 for 429, and every tile went stale)
+        x0, y0, _, _ = box(E0, N0)
+        e, h, p = renumbered(self.edges, self.heights, self.passes, [2, 0, 1])
+
+        def with_point(edges, heights, passes, edge):
+            c = city(edges, heights, passes)
+            c["city.speeds.json"] = {"dir": [1] * len(edges)}
+            c["city.platforms.json"] = {"platforms": [], "points": [{"on": [x0 + 100, y0 + 12], "edge": edge, "src": "truth"}]}
+            return K.places_of(c, self.cells)
+        self.assertEqual(with_point(e, h, p, 1), with_point(self.edges, self.heights, self.passes, 0))   # (edge 0 is now 1)
+
+    def test_a_fill_reaches_its_own_tiles_and_the_files_words_none(self):
+        x0, y0, _, _ = box(E0, N0)
+        fills = {"about": "pits", "rule": {"a": 1}, "filled": [{"x": x0 + 50, "y": y0 + 50, "cells": [[10, 10, 200.0], [11, 12, 200.0]]}]}
+        c = city(self.edges, self.heights, self.passes)
+        c["ipr.fills.json"] = fills
+        a = K.places_of(c, self.cells)
+        c["ipr.fills.json"] = dict(fills, about="pits and ramps", rule={"a": 2})
+        self.assertEqual(K.places_of(c, self.cells), a)
+        near, far = K.geo.tile_name(*self.cells[0]), K.geo.tile_name(*self.cells[1])
+        self.assertTrue(a[near]["fills"].endswith(".1") and a[far]["fills"].endswith(".0"))
+
     def test_geoportal_walls_trees_and_lod2_chunks_by_their_extent(self):
         x0, y0, x1, _ = box(E0, N0)
         far = K.geo.tile_name(*self.cells[1])
