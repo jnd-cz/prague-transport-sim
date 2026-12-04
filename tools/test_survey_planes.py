@@ -98,6 +98,25 @@ class Bands(unittest.TestCase):
         self.assertLess(np.abs(m[w] - 0.1).max(), 1e-9)
 
 
+class EdgeSteps(unittest.TestCase):
+    def test_crossfall_is_no_kerb(self):
+        """A tram belt 6 m wide (y 0-6) in a street falling 2.5 % away from it either side: flush, then raised 12 cm."""
+        r = [[0.0, 0.0, 200.0], [40.0, 0.0, 200.0], [40.0, 6.0, 200.0], [0.0, 6.0, 200.0]]
+        ring, poly = sp.Ring(r), shapely.Polygon([q[:2] for q in r])
+
+        def ground(kerb):
+            def f(x, y):
+                out = np.maximum(-y, y - 6.0)  # m out from the belt
+                return 200.0 - 0.025 * np.maximum(out, 0.0) - np.where(out > 0, kerb, 0.0)
+            return f
+        xy, nrm, st = sp.edge_steps(ring, poly, ground(0.0))
+        long_side = np.abs(nrm[:, 1]) > 0.9
+        self.assertLess(np.abs(st[long_side]).max(), 1e-9)  # (the crossfall's 5 cm over 2 m taken out)
+        xy, nrm, st = sp.edge_steps(ring, poly, ground(0.12))
+        self.assertLess(np.abs(st[np.abs(nrm[:, 1]) > 0.9] + 0.12).max(), 1e-9)
+        self.assertTrue((nrm[xy[:, 1] < 0.1, 1] < 0).all())  # (normals point out of the belt)
+
+
 class Covers(unittest.TestCase):
     def test_over(self):
         self.assertTrue(sp.over({"building": "yes"}))

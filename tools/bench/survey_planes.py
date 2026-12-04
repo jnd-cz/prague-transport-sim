@@ -70,6 +70,9 @@ PLACE, PLACE_CELLS = 0.3, 4  # m off, and the cells a place needs
 NEAR_OUTLINE = 1.5  # m: a place this near the outline is at the outline
 STEP = 0.5  # of a place's offset: IPR spanning this share round it (2 m) has a step there
 SOURCES = ("ipr", "tri", "smooth", "built")
+NEAR_TRACK = 6.0  # m: a tram area's edge this near a track is the corridor's edge
+ACROSS = (1.0, 3.0)  # m either side of an edge: IPR's step over the first, less the slope out to the second
+FLUSH, KERB = 0.03, 0.08  # m: a step under FLUSH is flush, one of KERB or more a kerb
 
 
 def arg(name, default=None):
@@ -282,6 +285,80 @@ def rail_samples(paths):
     return np.concatenate(out) if out else np.zeros((0, 5))
 
 
+def edge_steps(ring, poly, sample):
+    """IPR's step across an area's outline every 1 m: the height ACROSS[0] m outside minus ACROSS[0] m inside, less the
+    slope from there out to ACROSS[1] m either side (a crossfall's fall over the edge is no kerb). sample(x, y) reads IPR
+    in the city's frame. Returns the points on the outline, their outward normals and the steps."""
+    t = np.arange(0.5, ring.L, 1.0)
+    xy = shapely.get_coordinates(shapely.line_interpolate_point(ring.line, t))
+    d = (shapely.get_coordinates(shapely.line_interpolate_point(ring.line, np.minimum(t + 0.25, ring.L)))
+         - shapely.get_coordinates(shapely.line_interpolate_point(ring.line, np.maximum(t - 0.25, 0.0))))
+    nrm = np.column_stack([d[:, 1], -d[:, 0]]) / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]
+    flip = shapely.contains_xy(poly, xy[:, 0] + 0.3 * nrm[:, 0], xy[:, 1] + 0.3 * nrm[:, 1])
+    nrm[flip] *= -1
+    o1, i1, o3, i3 = (sample(*(xy + s * a * nrm).T) for a in ACROSS for s in (1, -1))
+    return xy, nrm, (o1 - i1) - ((o3 - o1) + (i1 - i3)) / 2
+
+
+def tram_edges(areas, T, sample, B=None):
+    """Where the tracks run (the class of the level-0 area holding each 1 m station, of those within 15 m of one), and
+    each tram area's edge near a track (NEAR_TRACK) by the class across it: IPR's step (edge_steps) and the survey's
+    (its ring's height across minus the tram ring's). The survey's line between two areas carries one height, so a class
+    pair with no kerb of its own (tram | road) leaves the kerb to IPR."""
+    A = [a for a in areas if a["l"] == 0 and len(a["r"]) >= 3]
+    polys = [zg.with_holes(a) for a in A]
+    tree = shapely.STRtree(polys)
+    cls = np.array([a["c"] for a in A], object)
+    P = shapely.points(T[:, 2], T[:, 3])
+    if B is not None:
+        keep = shapely.contains(B, P)
+        T, P = T[keep], P[keep]
+    pi, ai = tree.query(P, predicate="within")
+    held = np.full(len(T), "(none)", object)
+    held[pi] = cls[ai]
+    q = np.unique(tree.query(P, predicate="dwithin", distance=15.0)[0])
+    where = {}
+    for v in held[q]:
+        where[v] = where.get(v, 0) + 1
+    rtree = shapely.STRtree(P)
+    edges = {}
+    for k, a in enumerate(A):
+        if a["c"] != "tram" or (B is not None and not polys[k].intersects(B)):
+            continue
+        ring = Ring(a["r"])
+        if not ring.ok:
+            continue
+        xy, nrm, st = edge_steps(ring, polys[k], sample)
+        pts = shapely.points(xy[:, 0], xy[:, 1])
+        trk = np.zeros(len(xy), bool)
+        trk[np.unique(rtree.query(pts, predicate="dwithin", distance=NEAR_TRACK)[0])] = True
+        if B is not None:
+            trk &= shapely.contains(B, pts)
+        zt = ring.at(xy[:, 0], xy[:, 1])[0]
+        qi, qa = tree.query(shapely.points(xy[:, 0] + 0.3 * nrm[:, 0], xy[:, 1] + 0.3 * nrm[:, 1]), predicate="within")
+        seen = np.zeros(len(xy), bool)
+        for s, b in zip(qi, qa):
+            if b == k or seen[s] or not trk[s] or not np.isfinite(st[s]):
+                continue
+            seen[s] = True
+            zs = np.nan
+            rb = Ring(A[b]["r"])
+            if rb.ok:
+                z, dd = rb.at(xy[s:s + 1, 0], xy[s:s + 1, 1])
+                zs = z[0] - zt[s] if dd[0] < 0.3 else np.nan
+            edges.setdefault(cls[b], []).append((st[s], zs))
+    out = {"where": where, "edges": {}}
+    for c, v in edges.items():
+        s = np.array([q[0] for q in v])
+        z = np.array([q[1] for q in v])
+        z = z[np.isfinite(z)]
+        out["edges"][c] = {"m": len(s), "flush": round(float(np.mean(np.abs(s) < FLUSH) * 100), 1),
+                           "lower": round(float(np.mean(s <= -KERB) * 100), 1),
+                           "higher": round(float(np.mean(s >= KERB) * 100), 1), "median": round(float(np.median(s)), 3),
+                           "surveyKerb": round(float(np.mean(np.abs(z) >= KERB) * 100), 1) if len(z) else None}
+    return out
+
+
 def waves(z, cls, line, k):
     """lint.js streetWaviness on one source: z, cls per sample, `line` the line's id, k the sample's index along it;
     returns (samples read, over WAVE) per class, over windows where every sample is finite in `z`."""
@@ -437,7 +514,8 @@ def run_line(ln, ipr, rails, box=None, top=8):
     tcls = np.array(["rail" if (ai >= 0 and ok) else None for ai, ok in zip(t_area, t_ok)], object)
     rail_w = waves_all({s: tz[s] - T[:, 4] for s in SOURCES if s != "built"}, tcls, T[:, 0], T[:, 1])
     rail_wb = waves_all({s: tz[s] - T[:, 4] for s in SOURCES}, tcls, T[:, 0], T[:, 1])
-    return report(ln, acc, places, W, W_nobuilt, rail, rail_w, rail_wb, solid.counts, nareas, top)
+    te = tram_edges(areas, T, lambda x, y: ipr.sample(*F.to_jtsk(x, y)), B)
+    return report(ln, acc, places, W, W_nobuilt, rail, rail_w, rail_wb, solid.counts, nareas, top, te)
 
 
 class Built:
@@ -494,7 +572,7 @@ def area_places(a, ci, k, d, w, med, g, cx, cy, rings):
     return out
 
 
-def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top):
+def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top, te):
     print(f"\n== line {ln}: {nareas} street areas read; cells left out: " + ", ".join(f"{k} {v:,}" for k, v in counts.items()))
     print(f"  {'class':9} {'m2':>9} {'cells':>8}  {'surface':7} {'median':>7} {'spread':>6} {'p5':>6} {'p95':>6} "
           f"{'<5cm':>5} {'<10cm':>5} {'<20cm':>5}   rms <5 m / 5-21 m / >21 m   areas |med| >0.1 / >0.3 m")
@@ -553,6 +631,17 @@ def report(ln, acc, places, W, Wnb, rail, rail_w, rail_wb, counts, nareas, top):
             print(f"    {s:7} {st['n']:6} stations  {st['median']:+.3f}  {st['p5']:+.2f} / {st['p95']:+.2f}  "
                   f"{st['within10']:5.1f} %   waves {ww[1]}/{ww[0]} ({ww[1] / max(ww[0], 1) * 100:.1f} %)")
     out["railWaves"] = {"sources": rail_w, "withBuilt": rail_wb}
+    n = sum(te["where"].values())
+    print(f"  the track's 1 m stations within 15 m of a level-0 area ({n}), by the area holding them: " + ", ".join(
+        f"{c} {v / n * 100:.1f} %" for c, v in sorted(te["where"].items(), key=lambda kv: -kv[1])[:6]))
+    print(f"  a tram area's edge within {NEAR_TRACK:g} m of a track, by the class across (IPR's step out - in, the slope"
+          f" taken out; the survey's rings' step):")
+    for c, e in sorted(te["edges"].items(), key=lambda kv: -kv[1]["m"]):
+        if e["m"] >= 30:
+            print(f"    tram | {c:9} {e['m']:6} m  flush {e['flush']:5.1f} %  {c} {KERB * 100:g} cm or more lower"
+                  f" {e['lower']:5.1f} %, higher {e['higher']:5.1f} %  median {e['median']:+.3f}  survey's step"
+                  f" {e['surveyKerb']} %")
+    out["track"] = te
     # the places
     by = {}
     for p in places:
