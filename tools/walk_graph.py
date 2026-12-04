@@ -31,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SMALL = 200.0  # m: a piece this short is an island
 END = 0.5  # m: a link this near a walk's end is at its end
 LARGEST = 0.9  # the largest piece's share of the footway length the check asks for
-REACH = 2.0  # m: a platform with a walk of the largest piece this near its outline is reached
+REACH = 3.0  # m: a platform with a walk of the largest piece this near its outline is reached (a crossing by its end)
 LINE_REACH = 8.0  # m: one OSM draws as a line along the track's edge (its far side unknown: a sidewalk beyond a lane)
 
 

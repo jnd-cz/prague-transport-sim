@@ -681,6 +681,9 @@ NODE_REACH = 15.0  # m: a crossing over the tracks ends at the first walk this f
 SURVEY_RUN = (2, 25)  # m: a run of sidewalk under a track's centre line this long is a crossing over it
 ENTRANCE_REACH = 15.0  # m: a metro entrance is a door on the nearest walk this near
 END_KERB = 3.0  # m: a walk ending this far beyond a road's kerb, heading into it, ends at the road
+CUT_CROSS = 25.0  # m: a footway's part on the carriageway this short, between two parts off it, is a crossing
+SHIFT = 4.0  # m: a footway drawn on the carriageway moves onto the survey's sidewalk this near across it
+SHIFT_SHARE = 0.8  # of its points with a sidewalk that near, or it is cut there (a footway across a road)
 WALK_REACH = 30.0  # m: OSM's other ways to walk this near the line's roads are taken (osm_walkways)
 CORNER_FREE = 30.0  # m: an arm crossed by an OSM crossing this near its junction gets no corner crossing
 CORNER_BACK = 3.0  # m: a corner crossing lies this far past the widest other arm's kerb
@@ -814,8 +817,9 @@ def osm_walkways(data, reach=WALK_REACH):
     if not pts or not osm_local.available():
         return []
     near, ends = set(), set()
-    for x, y in pts:
-        near.add((math.floor(x / reach), math.floor(y / reach)))
+    for r in data["roads"]:  # (along each road every 10 m: a bridge's road has its corners 250 m apart, #683)
+        for x, y in densify(r["p"], 10.0) if len(r["p"]) > 1 else ():
+            near.add((math.floor(x / reach), math.floor(y / reach)))
     for r in data["roads"]:
         if r.get("f") and len(r["p"]) > 1:
             ends.add(frozenset((round(q[0]), round(q[1])) for q in (r["p"][0], r["p"][-1])))
@@ -869,7 +873,7 @@ def sub_path(path, a, b):
 def project(path, x, y, near):
     """The nearest point of `path` to (x, y) on its segments within 2 m of arc length `near`: (s, d, px, py)."""
     best = None
-    i0 = max(0, int(np.searchsorted(path.s, near - 2, side="right")) - 1)
+    i0 = min(max(0, int(np.searchsorted(path.s, near - 2, side="right")) - 1), max(0, len(path.s) - 2))
     i1 = min(len(path.s) - 1, int(np.searchsorted(path.s, near + 2, side="left")) + 1)
     for i in range(i0, max(i0 + 1, i1)):
         if i + 1 >= len(path.s):
@@ -912,12 +916,18 @@ class Network:
                 for ix in range(math.floor(min(a[0], b[0]) / 20), math.floor(max(a[0], b[0]) / 20) + 1):
                     for iy in range(math.floor(min(a[1], b[1]) / 20), math.floor(max(a[1], b[1]) / 20) + 1):
                         self.way_idx.setdefault(ix * 100003 + iy, []).append(sg)
-        self.roads, foot = [], []
+        self.roads, foot, self.closed, self.over_tracks = [], [], [], []
         for pi, r in enumerate(self.pieces):
             if len(r["p"]) < 2:
                 continue
             if not r.get("f") and (not r.get("c") or r["w"] < 5):
-                continue  # (cars only on public vehicle roads; the page smooths them first, to no effect)
+                # (cars only on public vehicle roads; the page smooths them first, to no effect.) A street closed to cars
+                # from 6 m wide still has its sidewalks (#683: Trojská by Hercovka, line 17, the tram in it)
+                if r["w"] >= 6 and not r.get("b") and not r.get("t"):
+                    p = Path(smooth_polyline(r["p"], 3, 6) if len(r["p"]) > 2 else r["p"])
+                    self.closed.append({"piece": pi, "src": r["src"], "path": p, "w": r["w"], "fitLo": None,
+                                        "fitHi": None, "fitMed": None, "b": 0, "t": 0, "along": self.along(p)})
+                continue
             path = Path(smooth_polyline(r["p"], 3, 6) if len(r["p"]) > 2 else r["p"])
             if path.length < (1 if r.get("f") else 2):
                 continue
@@ -980,19 +990,34 @@ class Network:
             return [path]
         X, Y, _, _ = path.at(np.append(np.arange(math.floor(path.length) + 1, dtype=float), path.length))
         near = [self.track_dist(x, y) < TRACK_CLEAR and not self.on_platform(x, y) for x, y in zip(X.tolist(), Y.tolist())]
-        if any(near) and self.survey is not None:  # (on the survey's platform or traffic island: by the tram, walked)
-            on = np.isin(self.survey.class_at(X, Y), ["platform", "island"]).tolist()
+        # (on the survey's platform, traffic island or sidewalk: by the tram, walked. #683: OSM's sidewalks along Trojská
+        # at Hercovka, line 17, 2-2.8 m from the tracks in the street, on the survey's sidewalk, were cut away)
+        if any(near) and self.survey is not None:
+            on = np.isin(self.survey.class_at(X, Y), ["platform", "island", "sidewalk", "paved"]).tolist()
             near = [n and not o for n, o in zip(near, on)]
         if not any(near):
             return [path]
-        runs, cur = [], []
+        runs, cur, gap = [], [], None
         for x, y, n in zip(X.tolist(), Y.tolist(), near):
             if n:
                 if len(cur) > 1:
                     runs.append(cur)
+                if gap is None and cur:
+                    gap = [cur[-1]]
+                if gap is not None:
+                    gap.append([x, y])
                 cur = []
-            elif not cur or hyp(x - cur[-1][0], y - cur[-1][1]) > 1e-6:
-                cur.append([x, y])
+            else:
+                if gap is not None:
+                    # (between two parts kept, a short part over the tracks: a crossing over them, #683: the sidewalks
+                    # and the path beside a road's level crossing of the tram at Krejcárek, line 37)
+                    gap.append([x, y])
+                    G = Path(gap)
+                    if G.length <= CUT_CROSS and any(self.track_dist(gx, gy) < TRK for gx, gy in gap):
+                        self.over_tracks.append(G)
+                    gap = None
+                if not cur or hyp(x - cur[-1][0], y - cur[-1][1]) > 1e-6:
+                    cur.append([x, y])
         if len(cur) > 1:
             runs.append(cur)
         return [p for p in (Path(r) for r in runs) if p.length > 1]
@@ -1277,16 +1302,25 @@ class Network:
                  and not r.get("lift")]
         cls = (S.class_at(np.concatenate([q[3][0] for q in reads]), np.concatenate([q[3][1] for q in reads]))
                if reads else [])
-        on_all, k0, runs_of = np.isin(cls, ["road", "parking", "tram"]), 0, {}
-        for pi, path, r, (X, Y, _, _) in reads:
+        on_all, k0, runs_of, across = np.isin(cls, ["road", "parking", "tram"]), 0, {}, []
+        for pi, path, r, (X, Y, HX, HY) in reads:
             on = on_all[k0:k0 + len(X)].tolist()
             k0 += len(X)
-            keep, cur, i = [], [], 0
+            keep, cur, i, shifted = [], [], 0, False
             while i < len(on):
                 j = i
                 while j < len(on) and on[j]:
                     j += 1
                 if j - i > 3:
+                    moved = self._onto_sidewalk(X[i:j], Y[i:j], HX[i:j], HY[i:j])
+                    if moved is not None:  # (drawn beside the sidewalk it is: onto it, #683)
+                        cur += moved
+                        shifted = True
+                        i = j
+                        continue
+                    if cur and j < len(on) and (j - i + 1) * 2.0 <= CUT_CROSS:
+                        # (between two parts of the footway: where it runs across a road, a crossing, #683)
+                        across.append((pi, r, [cur[-1]] + [[float(X[k]), float(Y[k])] for k in range(i, j + 1)]))
                     if len(cur) > 1:
                         keep.append(cur)
                     cur, i = [], j
@@ -1300,7 +1334,12 @@ class Network:
                 cur.append([ex, ey])
             if len(cur) > 1:
                 keep.append(cur)
-            runs_of[pi] = [Path(pts) for pts in keep]
+            # (a run moved onto the sidewalk in 0.5 m steps: smoothed)
+            runs_of[pi] = [Path(smooth_polyline(pts, 1, 4) if shifted and len(pts) > 2 else pts) for pts in keep]
+        for pi, r, pts in across:
+            P = Path(pts)
+            if P.length > 1 and all(self.track_dist(x, y) >= TRACK_CLEAR for x, y in pts):
+                out.append((pi, 0, {"path": P, "deck": False, "way": r["src"], "link": False, "x": {"k": "none", "src": "cut"}}))
         decks = {}  # (the line's footways on a bridge, every 1 m by 2 m cell: a ramp's end meeting one takes its height)
         for pi, path, r in foot:
             if r.get("b") and r["src"] is not None:
@@ -1336,7 +1375,7 @@ class Network:
             return any(hyp(px - x, py - y) < COVER for a in (i - 1, i, i + 1) for b in (j - 1, j, j + 1)
                        for px, py in osm.get((a, b), ()))
 
-        side_roads = [r for r in self.roads if r["w"] >= 6 and not r["b"] and not r["t"]]
+        side_roads = [r for r in self.roads if r["w"] >= 6 and not r["b"] and not r["t"]] + self.closed
         D = np.arange(1, 17) * 0.5
         for road in side_roads:
             L = road["path"].length
@@ -1370,6 +1409,8 @@ class Network:
                     for wp in self.off_tracks(Path(smooth_polyline(pts, 1, 4))):
                         if wp.length > 15:
                             out.append((road["piece"], 1 + order, {"path": wp, "deck": False, "way": road["src"], "link": False}))
+        for G in self.over_tracks:  # (off_tracks: the short parts over the tracks between two parts kept)
+            out.append((10 ** 9, 0, {"path": G, "deck": False, "way": None, "link": False, "x": {"k": "none", "src": "cut"}}))
         out.sort(key=lambda e: (e[0], e[1]))  # (stable: each piece's own runs in order)
         return [w for _, _, w in out]
 
@@ -1384,6 +1425,25 @@ class Network:
                         for qx, qy, k in decks.get((math.floor(x / 2) + a, math.floor(y / 2) + b), ())), default=None)
             out.append([x, y, best[1] if best and best[0] < 1.5 else None])
         return out
+
+    def _onto_sidewalk(self, X, Y, HX, HY):
+        """A footway's run on the surveyed carriageway (its points every 2 m, X, Y, and headings) moved onto the
+        survey's sidewalk beside it: each point to the nearest walking class (sidewalk, paved, cycle) within SHIFT m
+        across it, the run kept where SHIFT_SHARE of its points have one (the others moved as their neighbours); None
+        where it has none: a footway across a road, cut there. (#683: OSM's footway along Trojská, line 17, lay on the
+        survey's road for 140 m, 1-3 m off the sidewalk beside it, and was cut there; nothing else ran on.)"""
+        S = self.survey
+        D = np.concatenate([[d, -d] for d in np.arange(0.5, SHIFT + 0.01, 0.5)])
+        o = np.broadcast_to(D, (len(X), len(D)))
+        names = S.class_at((X[:, None] + HY[:, None] * o).ravel(), (Y[:, None] - HX[:, None] * o).ravel())
+        ok = np.isin(names, ["sidewalk", "paved", "cycle"]).reshape(len(X), len(D))
+        has = ok.any(1)
+        if has.mean() < SHIFT_SHARE:
+            return None
+        off = np.where(has, D[ok.argmax(1)], np.nan)
+        idx = np.flatnonzero(has)
+        off = np.interp(np.arange(len(X)), idx, off[idx])  # (a point without one: as its neighbours)
+        return [[float(x + hy * v), float(y - hx * v)] for x, y, hx, hy, v in zip(X, Y, HX, HY, off)]
 
     def corner_crossings(self):
         """At a junction (three ways or more for cars meeting), across each arm without an OSM crossing near it (one
@@ -1525,7 +1585,8 @@ class Network:
                         hx, hy = rt.heading(q[1], 3)
                         at = (q[0], x, y, hx, hy, -TRACK_CLEAR, TRACK_CLEAR, NODE_REACH, None)
             else:
-                for k, s0 in idx.get((math.floor(x / 10), math.floor(y / 10)), ()):
+                cx, cy = math.floor(x / 10), math.floor(y / 10)
+                for k, s0 in (c for i in (-1, 0, 1) for j in (-1, 0, 1) for c in idx.get((cx + i, cy + j), ())):
                     r = self.roads[k]
                     s, d, px, py = project(r["path"], x, y, s0)
                     if d < NODE_ON and (at is None or d < at[0]):
@@ -1570,7 +1631,8 @@ class Network:
                 ex, ey, hx, hy = w["path"].at1(L if e else 0.0)
                 ox, oy = (hx, hy) if e else (-hx, -hy)  # (out of the walk at its end)
                 best = None
-                for k, s0 in idx.get((math.floor(ex / 10), math.floor(ey / 10)), ()):
+                cx, cy = math.floor(ex / 10), math.floor(ey / 10)
+                for k, s0 in (c for i in (-1, 0, 1) for j in (-1, 0, 1) for c in idx.get((cx + i, cy + j), ())):
                     r = self.roads[k]
                     s, d, px, py = project(r["path"], ex, ey, s0)
                     lo, hi = self.kerbs(r, s)
@@ -1584,8 +1646,11 @@ class Network:
                 if self._crossing_near(px, py, NODE_FREE):
                     continue
                 _, _, rx, ry = r["path"].at1(s)
-                ends = probe(px, py, rx, ry, *self.kerbs(r, s), CORNER_OUT)
-                if ends is None or min(hyp(q[0] - ex, q[1] - ey) for q in ends) > 3 or not self._off_tracks_line(*ends):
+                # (from the centre line out: its end may lie past the kerb line, on the carriageway, line 9 at Řepy)
+                lo, hi = self.kerbs(r, s)
+                ends = probe(px, py, rx, ry, -0.5, 0.5, max(-lo, hi) + CORNER_OUT)
+                if (ends is None or min(hyp(q[0] - ex, q[1] - ey) for q in ends) > 3 or hyp(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]) < 2
+                        or not self._off_tracks_line(*ends)):
                     continue
                 self._add_crossing({"path": Path(list(ends)), "deck": False, "way": r["src"], "link": False,
                                     "x": {"k": "none", "src": "end"}})

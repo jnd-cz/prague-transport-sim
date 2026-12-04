@@ -99,13 +99,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   sidewalk or paved area runs across a track it is a crossing over it (#146): 2-26 a line under the route's centre
   line, a few with no OSM way (`tools/network.py` survey_crossings, #683).
 - **The footway network round a line is a band** (`tools/network.py`, #683; `tools/walk_graph.py`): built from the
-  roads within 200 m of the route, it holds together along the route only where footways run on beside the tram.
-  Where the tram runs on its own track beside a road or through a park with no footway mapped beside it (line 17 s
-  5300-5800, 9660-9720, 16250-16420, 17120-18050; line 37 s 2520-2780, 3370-3590), the band falls apart into pieces
-  that join only outside it. With OSM's paths, steps, passages, underpasses, footbridges and crossing nodes (#683),
-  line 17's largest piece holds 79 % of its footway and line 37's 38 %, against 87 % on 9 and 97 % on 22 and 23. No
-  footway at all lies within 40 m of the track on line 17 between Nádraží Holešovice and Trojská (108 m) and Trojská
-  and Nad Trojou (133 m), and on line 37 between Krejcárek and Palmovka (107 m).
+  roads within 200 m of the route, it holds together along the route only where walks run on beside the tram. It fell
+  apart where OSM's footway runs on across a road or the tracks untagged (the part there cut away), where it is drawn
+  on the survey's carriageway beside the sidewalk (Trojská, line 17: 140 m), where a street closed to cars had no
+  sidewalks drawn (Trojská by Hercovka), and where a sidewalk ends on the carriageway with its continuation across the
+  road (line 9 at Řepy). With those as crossings and walks, the largest piece holds 93-97 % of each line's footway and
+  every platform but 1-3 a line is reached. No footway lies within 40 m of the track on line 37 between Krejcárek and
+  Palmovka (69 m).
 - **OSM has no grassed-track tag on the tram ways**; mappers draw the grass as areas over the track (`landuse=grass`,
   `village_green`, `leisure=park`: 2026-11 extract, #503). Inside the known grass spans (the maintainer's marks and
   prazsketramvaje.cz's list) they cover 3.7 km and stop 2-5 m short of a footway crossing, 5-15 m of a street's edge
