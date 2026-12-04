@@ -269,7 +269,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   outside the drivable network, 0 after):
   - A track surveyed again beside its old record: at Nádraží Holešovice the record of 2026-08-31 runs 0.24 m beside
     that of 2026-01-20 for 37 m, its free end 0.44 m off it (the one such end over 0.2 m in the city). The old stretch
-    goes and the new joins the old where it comes off (`di_network._resurveyed`): line 17 runs over it.
+    goes and the new joins the old where it comes off (`di_network._resurveyed`): line 17 runs over it. Joined as
+    surveyed, the new record's last 5 m closed its 0.27 m offset at the old node: an 18.8 m radius over 5 m in the
+    loop's 40 m curve (batch I's lint). Each joint now eases from the old track's line onto the new survey over 25 m
+    (`WELD_EASE`, the share's first two derivatives 0 at the joint), so the old track's direction and radius run on
+    into it: the tightest radius there 37.8 m, the loop's own, and no other edge of the network moves by 1 cm
+    (`tools/graph_diff.py`).
   - A branch DI ends short of its track: at Vysočanská 2.9 m short of the curve. The archive carries it on and OSM's
     ways join there, 8.9 m on; joined along the archive where it runs within 8° of the track (`_branch_gaps`). Of the
     five dead ends the archive closes in the city, OSM joins one; Smíchov's two links are OSM's disused track.
