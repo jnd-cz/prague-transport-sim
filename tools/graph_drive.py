@@ -36,7 +36,8 @@ a bidirectional tram turns), `behind a one-way track` (a siding, a spur or a dea
 backing move over a one-way street track: Sídliště Řepy's spur), else `other`. A piece of several edges that pass
 only onto each other is `isolated` too (12 m of depot track across another at Vozovna Vokovice).
 
-**Not the trams' track in use** (`not_tram`): an edge of DI's that OSM has as no tram track in use along most of it:
+**Not the trams' track in use** (`not_tram`, `not_in_use`): an edge the maintainer keeps as track not in use (data/truth.json
+trackSources.notInUse: Smíchov's link, #934), or one of DI's that OSM has as no tram track in use along most of it:
 the Petřín funicular (`railway=funicular`: not the tram graph's, to be left out in its build), disused or abandoned
 track (`disused`, `abandoned`: kept, as the place decides; Maniny – Palmovka stays in the game; the maintainer, #988),
 or nothing at all. They are counted apart, not as findings (#988: 9 of the 22 places off the network on 2026-12-02).
@@ -474,6 +475,14 @@ def not_tram(kinds):
     return {e for e, k in enumerate(kinds) if not any(r == "tram" for r, _ in k)}
 
 
+def not_in_use(g, truth=None):
+    """The edges the maintainer keeps as track not in use (data/truth.json trackSources.notInUse, by DI's record IDs:
+    rails lying there, joined to nothing; Smíchov's link, #934): every record of the edge named."""
+    import di_tracks
+    named = di_tracks.maintainer_records("notInUse", truth)
+    return {e for e, rs in enumerate(g["edges"]["records"]) if rs and all(str(r) in named for r in rs)}
+
+
 def sidings(kinds):
     """The edges OSM has as a tram siding or spur."""
     return {e for e, k in enumerate(kinds) if any(r == "tram" and s in ("siding", "spur") for r, s in k)}
@@ -536,7 +545,7 @@ def main():
     yard = graph_routes.depot_edges(g, graph_routes.osm_yards())
     stubs, anywhere = reversals(G, rt["routes"], yard)
     kinds = osm_kinds(G, osm_railways())
-    gone, side = not_tram(kinds), sidings(kinds)
+    gone, side = not_tram(kinds) | not_in_use(g), sidings(kinds)
     ends = dead_ends(G)
     dead = {e for e, _ in ends}
 

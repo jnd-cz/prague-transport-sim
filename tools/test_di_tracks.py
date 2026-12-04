@@ -116,5 +116,30 @@ class Records(unittest.TestCase):
         self.assertEqual(sorted(r['id'] for c in di.chains for r in c['records']), ['2', '3', '4'])
 
 
+class MaintainersRecords(unittest.TestCase):
+    def test_the_records_the_maintainer_named_by_kind(self):
+        # (#934: Vokovice's bogie track dropped, Smíchov's link kept as track not in use)
+        import json
+        import tempfile
+        facts = {'trackSources': {'droppedRecords': [{'place': 'Vokovice', 'records': ['1000118442836']}],
+                                  'notInUse': [{'place': 'Smíchov', 'records': ['100045785156', 100045786170]}]}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'truth.json'
+            p.write_text(json.dumps(facts), encoding='utf-8')
+            self.assertEqual(dt.maintainer_records('droppedRecords', p), {'1000118442836': 'Vokovice'})
+            self.assertEqual(set(dt.maintainer_records('notInUse', p)), {'100045785156', '100045786170'})
+            self.assertEqual(dt.maintainer_records('photoTracks', p), {})
+
+    def test_every_dropped_record_of_truth_json_is_in_di(self):
+        # (an ID that no longer names a record of DI's export drops nothing: the fact is stale)
+        from dtmp_tracks import DI
+        if not (DI / 'provenance.json').exists():
+            self.skipTest('raw/ has no DI snapshot (snapshot.py fetch)')
+        from dtmp_tracks import di_data
+        ids = {str(p['id']) for p in di_data()[1]}
+        for kind in ('droppedRecords', 'notInUse'):
+            self.assertFalse(set(dt.maintainer_records(kind)) - ids, kind)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -196,6 +196,54 @@ class Network(unittest.TestCase):
         net = dn.Network(dt.Source('di', [dict(old), dict(new)]))
         self.assertEqual(net.report['overlaps joined'], 0)
 
+    def test_a_track_surveyed_again_beside_its_old_one_takes_its_place(self):
+        # Nádraží Holešovice (#934): the track entered 2026-08-31 runs beside 2026-01-20's, its free end 0.44 m off it,
+        # and meets it again at its other end; here 0.6 m off at its free end
+        old1 = rec(0, [(0, 0), (90, 0)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        old2 = rec(1, [(90, 0), (200, 0)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        new = rec(2, [(40, 0.6), (90, 0)]) | {'attrs': {'DatumVkladu': '2026-08-31T09:34:06'}}
+        net = dn.Network(dt.Source('di', [old1, old2, new]))
+        self.assertEqual(net.report['tracks surveyed again welded'], 1)
+        at65 = [ed['line'] for ed in net.edges.values() if ed['line'].distance(dn.Point(65, 0.3)) < 0.5]
+        self.assertEqual(len(at65), 1)                                  # (one track there, the new one)
+        self.assertGreater(at65[0].interpolate(at65[0].project(dn.Point(65, 0))).y, 0.2)
+        self.assertFalse([n for n in net.nodes if len(net.at.get(n, ())) == 1 and 30 < net.nodes[n]['xy'][0] < 100])
+        # (entered on one date: two tracks side by side, as an interlaced pair is)
+        new2 = dict(new) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        net = dn.Network(dt.Source('di', [dict(old1), dict(old2), new2]))
+        self.assertEqual(net.report['tracks surveyed again welded'], 0)
+
+    def test_a_branch_ended_short_of_its_track_joins_along_the_archive_where_osm_joins_them(self):
+        # Vysočanská (#934): DI's branch stops 2.9 m short of the track, the archive carries it on to the track, and OSM's
+        # ways along the two share a node 8.9 m from the branch's end
+        import types
+        from geo import Frame
+        frame = Frame()
+        whole = turnout(50, r=60.0, length=40.0, n=80)
+        cut = next(k for k, (x, y) in enumerate(whole) if y >= 2.9)
+        track, branch = [(0, 0), (100, 0)], whole[cut:]
+
+        def way(i, pts, nodes):
+            la, lo = frame.ll([p[0] for p in pts], [p[1] for p in pts])
+            return {'id': i, 'tags': {'railway': 'tram'}, 'nodes': nodes,
+                    'geometry': [{'lat': float(a), 'lon': float(b)} for a, b in zip(la, lo)]}
+
+        def osm(shared):
+            ways = [way(1, [(0, 0), (60, 0), (100, 0)], [10, 11, 12]),
+                    way(2, [(60, 0)] + whole[cut + 10::10], [11 if shared else 20] + list(range(21, 21 + len(whole[cut + 10::10]))))]
+            return types.SimpleNamespace(available=lambda: True, ways=lambda match, bbox=None: [w for w in ways if match(w['tags'])])
+        archive = dt.Source('dtmp', [rec(9, whole)])
+        with mock.patch.dict(sys.modules, {'osm_local': osm(True)}):
+            net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
+        self.assertEqual(net.report['branches joined across a gap along the archive'], 1)
+        self.assertFalse([n for n in net.nodes if len(net.at.get(n, ())) == 1 and 40 < net.nodes[n]['xy'][0] < 70])
+        fork = next(n for n in net.nodes if len(net.at.get(n, ())) == 3)
+        self.assertAlmostEqual(net.nodes[fork]['xy'][1], 0.0, delta=0.01)
+        with mock.patch.dict(sys.modules, {'osm_local': osm(False)}):   # (OSM's ways not joined: Smíchov's disused links)
+            net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
+        self.assertEqual(net.report['branches joined across a gap along the archive'], 0)
+        self.assertEqual(net.report['branch gaps the archive closes and OSM does not join'], 1)
+
     def test_a_branch_starting_where_records_end_on_a_track_joins_it(self):
         # north of Vítězné náměstí (#934): the straight branch starts on the curving track where two more records end
         curve = [(0, 0), (40, 0), (80, 4), (110, 14)]
@@ -608,8 +656,12 @@ class Chords(unittest.TestCase):
 class Kept(unittest.TestCase):
     def test_kept_network_is_the_built_one(self):
         """DI's network kept per machine (#517): read back, it is the network built, to its last byte."""
+        import types
         smoothed = dn.SMOOTHED
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'TRAMDATA_CACHE': d}):
+        # (no OSM: its index would be built in the passing cache and held open; _branch_gaps then joins nothing)
+        no_osm = types.SimpleNamespace(available=lambda: False)
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'TRAMDATA_CACHE': d}), \
+                mock.patch.dict(sys.modules, {'osm_local': no_osm}):
             try:
                 dn.SMOOTHED = smoothed
                 built = dn.load_network()
