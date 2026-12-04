@@ -242,6 +242,44 @@ class Many(unittest.TestCase):
         self.assertEqual(seen, {"gb": 2 * gpl.PLACE_GB[0], "cores": 2})
         self.assertEqual(lines[0], "4 places, 2 at once, the longest first")
 
+    def test_it_grows_as_the_room_comes_free(self):
+        # (batch I, #1051: begun beside a compare that ended minutes later, the run stayed at 3 places for 2 h)
+        import baseline_store
+        from unittest import mock
+        claims, calls = [], []
+        real = baseline_store.HeavyJob.claim
+
+        def claim(job, gb=None, cores=None):
+            claims.append((gb, cores))
+            return real(job, gb, cores)
+
+        def room(job, jobs=None):   # (one place's room at first; then the other job has ended)
+            calls.append(1)
+            return {"gb": 4.0, "cores": 20} if len(calls) == 1 else {"gb": 40.0, "cores": 20}
+        with mock.patch.object(baseline_store.HeavyJob, "claim", claim), mock.patch.object(baseline_store.HeavyJob, "room", room):
+            lines, err = self.many({k: {"sleep": 0.3} for k in "abcdef"}, 4)
+        self.assertIsNone(err)
+        self.assertEqual(lines[0], "6 places, 1 at once, the longest first")
+        self.assertIn("  the room grew: up to 4 places at once within 14 GB", lines)
+        self.assertEqual(claims[0], (gpl.PLACE_GB[0], 1))
+        self.assertEqual(claims[-1], (4 * gpl.PLACE_GB[0], 4))
+        self.assertEqual([ln for ln in lines if ln.endswith("holds")], [f"{k}: holds" for k in "abcdef"])
+
+    def test_places_fit_by_their_peaks_the_largest_first(self):
+        self.assertEqual(gpl.fit([5.0, 2.0, 2.0, 2.0], 9.5, 24, 10), (3, 9.0))   # (5 + 2 + 2: the fourth does not fit)
+        self.assertEqual(gpl.fit([5.0, 2.0], 3.0, 24, 10), (1, 5.0))             # (one alone, whatever it takes)
+        self.assertEqual(gpl.fit([1.0] * 8, 64.0, 3, 10), (3, 3.0))              # (as many as the free cores)
+
+    def test_a_place_is_counted_at_its_last_peak(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "reports", "places", "p"))
+            with open(os.path.join(root, "reports", "places", "p", "place.json"), "w", encoding="utf-8") as f:
+                json.dump({"peak GB": 2.0, "rings": {"same %": 100}}, f)
+            with mock.patch.object(gpl, "ROOT", root):
+                self.assertAlmostEqual(gpl.peak_of("p", rings=True), 2.0 * 1.15 + 0.3)
+                self.assertEqual(gpl.peak_of("none", rings=True), gpl.PLACE_GB[1])
+
 
 class Judge(unittest.TestCase):
     def report(self, root, name, rings):
