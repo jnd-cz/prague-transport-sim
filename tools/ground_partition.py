@@ -56,6 +56,7 @@ RULES = {"min": lambda z: float(np.min(z)), "p10": lambda z: float(np.percentile
          "p25": lambda z: float(np.percentile(z, 25)), "median": lambda z: float(np.median(z))}
 STRIP = 1.0  # m: terrain narrower than this between a plot and the classes above joins the plot (thin_strips)
 GAP = 0.01  # m: gaps between beds narrower than twice this are closed (bed_pieces)
+GAP_CELL, GAP_PAD = 200.0, 1.0  # m: the gaps closed square by square of the city's fixed grid, each with this round it (closed)
 SLIVER = 1e-4  # m²: pieces smaller than this are left out (float noise of the cuts)
 GRID = 1e-3  # m: the pieces' vertices on this grid, the ground file's (ground_mesh.Q)
 TILE = 500.0  # m: the terrain is cut in squares this size side by side (threads; the world's tiles are geo.TILE)
@@ -285,8 +286,38 @@ def bed_pieces(L, box, ipr, F, log=None):
     union = shapely.union_all([o for _, o in outs]) if outs else shapely.Polygon()
     # (two tracks' beds that meet, paired or at a switch, leave gaps of a few mm between them: line 17 had 2,248, median
     # 3.5 mm wide; closed here, a gap under 2 * GAP wide)
-    union = polygonal(union.buffer(GAP, join_style="mitre").buffer(-GAP, join_style="mitre").intersection(box))
-    return union, outs
+    return closed(union, box), outs
+
+
+def closed(union, box, cell=GAP_CELL, pad=GAP_PAD):
+    """The beds' union with its gaps under 2 * GAP closed (a buffer out and back in), square by square of a fixed grid
+    of `cell` m, each with `pad` m round it, inside the box. GEOS buffers a geometry as a whole: its offset curves noded
+    together, at a precision it lowers by the geometry's extent where they fail to node. Buffered whole, the beds'
+    outline of a tile from 200 m and of its block's box (4,008 and 16,331 vertices) differed at one junction north of
+    Smíchov by three vertices 5 µm apart and 15 µm moves (e-1485_n-2090, (640.23, -1793.18)), the tracks' outlines and
+    their union the same there: on the mm one vertex more in one, and a face more (#715). A square's piece is cut from
+    the union's own segments (clip_by_rect), the same whatever the box holds."""
+    if union.is_empty:
+        return polygonal(union)
+    x0, y0, x1, y1 = union.bounds
+    out = []
+    for i in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+        for j in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+            c = (i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)
+            # (clip_by_rect, no overlay: its piece may touch itself along the square's side, made valid; e-1470_n-2084's
+            # 3 x 3 block's piece at (7980.33, 1210.69), cut by an overlay after the buffers, threw GEOS's non-noded
+            # intersection)
+            g = shapely.make_valid(shapely.clip_by_rect(union, c[0] - pad, c[1] - pad, c[2] + pad, c[3] + pad))
+            if g.is_empty:
+                continue
+            # (its rings from one start and one way round: buffered, the same piece with its rings started elsewhere, as
+            # the union of a larger box starts them, came out 15 µm apart at that junction)
+            g = shapely.normalize(polygonal(g)).buffer(GAP, join_style="mitre")
+            g = shapely.normalize(g).buffer(-GAP, join_style="mitre")
+            g = shapely.normalize(polygonal(shapely.make_valid(shapely.clip_by_rect(g, *c))))
+            if not g.is_empty:
+                out.append(g)
+    return polygonal(shapely.union_all(out).intersection(box)) if out else Polygon()
 
 
 def ring_samples(g, out=PLOT_OUT, step=PLOT_STEP):
