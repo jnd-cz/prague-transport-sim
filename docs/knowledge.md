@@ -84,6 +84,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   over the rails); a road tunnel under 60 m is drawn open at its portals' grade, so an underpass under the tram lies across
   the rails (50.0755 N 14.4303 E, 28 cm; 50.0884 N 14.4325 E, 15 cm); a road crossing the track between two of its nodes
   is linear between them (50.0707 N 14.3802 E, 7 cm). W3's ground surface (#276, #301) replaces this drawing.
+- **OSM's pedestrian crossings are short ways of their own** (`footway=crossing`, 2026-11 extract, #683): median 8.6 m,
+  90 % under 15 m round line 23. A crossing over the tram tracks is often split into several ways: sidewalk to the first
+  track, the rails, the refuge between, each 1.4-7 m, joined to the sidewalks by footways of 2-3 m. Their kind: the way's
+  `crossing` (traffic_signals, uncontrolled, unmarked, zebra, marked) and `crossing:markings`, else a `highway=crossing`
+  node on it; Prague's `uncontrolled` is a zebra (marked, no light). Round line 23, 2286 crossing ways: 910
+  uncontrolled, 357 signals, 302 unmarked, 275 zebra, 222 untagged. The line's roads (`tools/build_line.py`) keep
+  footway, pedestrian and living street ways, not `path` or `steps`: a park's paths end 10-20 m short of the street
+  where they join it by steps or a path (line 23 at -650, 620), and part of the footway network stays apart.
+- **The footway network round a line is a band** (`tools/network.py`, #683; `tools/walk_graph.py`): built from the
+  roads within 200 m of the route, it holds together along the route only where footways run on beside the tram.
+  Where the tram runs on its own track beside a road or through a park with no footway mapped beside it (line 17 s
+  5300-5800, 9660-9720, 16250-16420, 17120-18050; line 37 s 2520-2780, 3370-3590), the band falls apart into pieces
+  that join only outside it: line 17's largest piece holds 20 % of its footway, line 37's 37 %, against 87-96 % on 9,
+  22 and 23.
 - **OSM has no grassed-track tag on the tram ways**; mappers draw the grass as areas over the track (`landuse=grass`,
   `village_green`, `leisure=park`: 2026-11 extract, #503). Inside the known grass spans (the maintainer's marks and
   prazsketramvaje.cz's list) they cover 3.7 km and stop 2-5 m short of a footway crossing, 5-15 m of a street's edge
