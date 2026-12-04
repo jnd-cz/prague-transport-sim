@@ -327,7 +327,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run", action="store_true", help="draw and ask")
     ap.add_argument("--phases", default=",".join(PHASES), help="of " + ",".join(PHASES))
-    ap.add_argument("--until", default="07:00", help="local time to stop at (HH:MM)")
+    ap.add_argument("--until", default="07:00", help="local time to stop at (HH:MM), or none: one pass to the end")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     doc = {}
@@ -351,7 +351,7 @@ def main():
             os.makedirs(os.path.dirname(OUT), exist_ok=True)
             with replacing(OUT, "w", encoding="utf-8") as fh:
                 json.dump(doc, fh, ensure_ascii=False)
-        nw, na = run(steps, F, held, phases=phases, stop=until(a.until), log=lambda s: print(s, flush=True), save=save)
+        nw, na = run(steps, F, held, phases=phases, stop=None if a.until == "none" else until(a.until), log=lambda s: print(s, flush=True), save=save)
         save()
         print(f"{nw} windows drawn and {na} supports asked this run -> {os.path.relpath(OUT, ROOT)}", flush=True)
     print(summary(doc))
