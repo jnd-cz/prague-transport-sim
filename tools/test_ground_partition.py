@@ -107,6 +107,19 @@ class Beds(unittest.TestCase):
         self.assertEqual(len(shapely.get_parts(B)), 2)  # (the 5 mm gap closed, the 0.5 m one kept)
         self.assertAlmostEqual(B.area, 3 * 80 + 0.1, places=2)
 
+    def test_gaps_are_closed_square_by_square_whatever_else_the_box_holds(self):
+        # (#715: the gap closed by squares of GAP_CELL; a gap across a square's border closed as well, and the beds in a
+        # square the same with beds far away in the box or without)
+        L = self.line([track([[190, 0], [210, 0]], 11), track([[190, 4.005], [210, 4.005]], 11)])
+        far = self.line([track([[190, 0], [210, 0]], 11), track([[190, 4.005], [210, 4.005]], 11),
+                         track([[-900, 50], [-500, 300]], 201), track([[900, 50], [500, -300]], 201)])
+        B, _ = gp.bed_pieces(L, shapely.box(-100, -100, 400, 100), Ipr(lambda x, y: x * 0), Frame())
+        C, _ = gp.bed_pieces(far, shapely.box(-1000, -1000, 1000, 1000), Ipr(lambda x, y: x * 0), Frame())
+        self.assertEqual(len(shapely.get_parts(B)), 1)
+        self.assertAlmostEqual(B.area, 2 * 80 + 0.1, places=2)
+        sq = shapely.box(150, -50, 250, 50)
+        self.assertTrue(shapely.equals_exact(shapely.normalize(B.intersection(sq)), shapely.normalize(C.intersection(sq)), 0.0))
+
     def test_samples_on_a_structure_left_out(self):
         # (a bridge: the rails 6 m over IPR's ground in the middle of the track)
         z = [0.0] * 4 + [6.0] * 3 + [0.0] * 4
