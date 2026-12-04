@@ -55,7 +55,7 @@ import shapely.ops
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-from geo import TILE, on_grid, tile_box, tile_index, tile_name  # noqa: E402 (the squares the faces are built in: the world's tiles, #30)
+from geo import ORIGIN, TILE, on_grid, tile_box, tile_index, tile_name  # noqa: E402 (the squares the faces are built in: the world's tiles, #30)
 import ties  # noqa: E402 (of candidates as near, the first by where they lie, not by an STRtree's order, #812)
 Q = 1000  # vertices per m: positions and heights in mm
 CLASS_IDS = {"terrain": 0, "survey": 1, "bed": 2, "plot": 3, "wall": 4}
@@ -3547,6 +3547,9 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     draw = np.concatenate([draw, land_cover(L, x[KT].mean(1), y[KT].mean(1), G["water"]) if len(KT) else np.zeros(0, dtype=object)])
     area = np.concatenate([area, np.full(len(KF), "", dtype=object)])
     V = V2
+    F, n_border = weld_tile_borders(V, F)
+    if n_border:
+        log(f"  {n_border} vertices on a tile's border welded to their neighbour along it")
     F = face_up(V, F)
 
     # the steps' walls: an edge whose two sides hold different vertices at an end; each drawn as the face above it
@@ -3697,6 +3700,39 @@ def edge_check(V, F, box):
         if m.any():
             out[name] = [[[int(ax[i]) / Q, int(ay[i]) / Q], [int(bxx[i]) / Q, int(byy[i]) / Q], int(cnt[i])] for i in np.flatnonzero(m)[:5]]
     return out
+
+
+BORDER_WELD = 1   # mm: vertices on a tile's border this near along it (and in height) are one (weld_tile_borders)
+
+
+def weld_tile_borders(V, F, tol=BORDER_WELD):
+    """(F with each vertex on one of the world's tiles' borders taking the index of its neighbour along that border
+    within `tol` mm and at its height within `tol`, how many did). V in mm. The faces are built tile by tile, and a
+    line crossing a tile's border is cut there in each of the two tiles: since the cut is made without the mm grid
+    (free, #1010) the crossing is a float in each, and one exactly half a mm between two grid points went to either
+    side: (-954.2025, 1024.0) on lines 22 and 23 was -954.203 in one tile and both -954.202 and -954.203 in the other,
+    a sliver 1 mm long and a crack (test_ground_mesh, batch I: 27 edges on four lines, 0 in batch H). Welded, the
+    sliver has two corners on one vertex and goes with the degenerate triangles; the neighbours meet."""
+    T = int(round(TILE * Q))
+    o = (int(round(ORIGIN[0] * Q)), int(round(ORIGIN[1] * Q)))
+    V = np.asarray(V, np.int64)
+    remap = np.arange(len(V))
+    n = 0
+    for across in (0, 1):   # (borders of constant x, then of constant y; `along` the other coordinate)
+        along = 1 - across
+        idx = np.flatnonzero((V[:, across] + o[across]) % T == 0)
+        if len(idx) < 2:
+            continue
+        idx = idx[np.lexsort((V[idx, 2], V[idx, along], V[idx, across]))]
+        window = []   # (the vertices of this border line within tol behind the one read)
+        for v in idx.tolist():
+            window = [w for w in window if V[w, across] == V[v, across] and V[v, along] - V[w, along] <= tol]
+            hit = next((w for w in window if abs(int(V[v, 2] - V[w, 2])) <= tol and remap[w] != remap[v]), None)
+            if hit is not None:
+                remap[v] = remap[hit]
+                n += 1
+            window.append(v)
+    return remap[F], n
 
 
 def is_wall(V, F):
