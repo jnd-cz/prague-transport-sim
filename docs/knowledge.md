@@ -2197,6 +2197,17 @@ Review these when realism matters; most move into the build in M2.
   A tram standing past its signal before the crossing (stopped behind something): the cross street gives
   way whatever its lights show, and the tram waits until the cars already on the crossing are off it; a
   driver past the signal no longer sees it (maintainer, #268).
+  **The city's** (`data/city.placement.json`, `tools/city_placement.py`, #1025) are the same rules run along every
+  timetable route over the graph (574) and, for the 1,795 edge-directions no route takes, the track through them 300 m
+  either way; a signal is one where walks find it on one track within 8 m, and where the walks through it decide
+  otherwise (graph 40d6f444: 81 of 745 signals) it lists them by the leg they leave or arrive by. Read so, each route
+  gets its own walk's signals back for 99.5 % of its trips' signals (`--check`). Against the five lines' own direction
+  (main 6d6ca71): line 17, the one built with OSM's tram crossings (`line17.signals.json`), 43 of 43 signals the same;
+  the other lines' differences are those crossings (the city reads them everywhere: placed again without them, the
+  walk gives the line's), OSM's signals projected onto the graph's tracks instead of the fitted path (3), and a road
+  at a shallow angle the graph's edges never come within 1.2 m of (line 22 s 14347, 14.6 m). Stops keep the city's
+  signs (`city.platforms.json` `points`); a terminus's point differs by the line's 2 m before its route's end. OSM
+  tags no tram way with `maxspeed:forward`/`:backward` (0 of 2,625, extract 2026-11-04): one speed both ways.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).

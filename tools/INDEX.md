@@ -21,6 +21,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · DEVELOPING.md › The city's steps
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
+- `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
+- `city_placement_check.py` (-P -E): The check of tools/city_placement.py (#1025, point 5): the five lines' own direction against their line files, and
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · DEVELOPING.md › The city's steps
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service.md, d… · DEVELOPING.md › The city's steps
@@ -104,7 +106,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto with th… · DEVELOPING.md › Which places a ground change runs
-- `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start (#22 stage 1):
+- `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start… · DEVELOPING.md › The city's steps
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
 - `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a window, the poles placed on
@@ -117,6 +119,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `review_rule.py` (-I): Review sets by rule and sample (#729): a set sorts its findings into classes, each with the r… · DEVELOPING.md › Review findings files
 - `review_sets.py` (-I): The review directory's index (#288): every review set in reports/review/, the issue that waits… · DEVELOPING.md › The review directory
 - `reviews.py` (-I): Review verdicts (#136): one file per review, {"meta": {...}, "items": {finding id: record}}.
+- `ride_log.py` (-P -E): A ride's steady drive and brake steps from a phone's accelerometer and its GPS track, against the model's (#1016).
 - `rides_limits.py` (-P -E, browser): The game's speed limits against the GPS rides in raw/reference/rides/ (#… · DEVELOPING.md › The limits against real rides
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Screenshot controls and isolation: python -P -E tools/test_shot.py."""
 from contextlib import nullcontext
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -40,10 +41,10 @@ btnStart.onclick = () => {
 };
 if (params.has('review')) {
   const at = params.get('at').split(',').map(Number);
-  window.review = {camera, T:{x:at[0],y:at[1],z:99}, ready:Promise.resolve(),
+  window.review = {camera, T:{x:at[0],y:at[1],z:99}, yaw:at[2]*Math.PI/180, ready:Promise.resolve(),
     layers:{classes:true, wire:false, source:false, kerbs:true, seams:true, findings:true, track:true, buildings:true},
     _applyLayers() {this.painted = this.layers.classes;}, painted:true,
-    _render() {camera.position.fromArray([this.T.x,this.T.z,this.T.y]);}};
+    _render() {camera.position.fromArray([this.T.x + Math.round(this.yaw * 180 / Math.PI),this.T.z,this.T.y]);}};
   review._render();
   const box = document.createElement('div'); box.id='review'; document.body.append(box);
 }
@@ -59,6 +60,24 @@ function frame() {
 }
 requestAnimationFrame(frame);
 </script>'''
+
+
+def fake(seen=None, key=None, calls=None, kws=None):
+    """A capture for main()'s tests: a red picture a camera; seen gets each call's `key`, calls its cameras, kws its line
+    and keywords."""
+    def fake_capture(browser, root, line, s, view, dst, timeout, cams=None, **kwargs):
+        if seen is not None:
+            seen.append(kwargs.get(key))
+        if calls is not None:
+            calls.append(cams)
+        if kws is not None:
+            kws.append({'line': line, 's': s, 'view': view, **kwargs})
+        out = []
+        for d, _ in cams or [(dst, None)]:
+            Image.new('RGB', (1280, 720), 'red').save(d)
+            out.append({'camera': {'at': Path(d).name}, 'target_xy': {'x': 1, 'y': 2, 'yaw': 0}})
+        return out if cams is not None else out[0]
+    return fake_capture
 
 
 class Shots(unittest.TestCase):
@@ -137,36 +156,41 @@ class Shots(unittest.TestCase):
                 self.assertEqual(read(f'{plain}/data/a.bin'), b'checkout')
 
     def test_a_missing_game_hook_is_named(self):
-        (self.root / 'index.html').write_text(HTML.replace('dispose() {}, ', ''), encoding='utf-8')
-        with self.assertRaisesRegex(RuntimeError, 'window.run.trafficView.dispose'):
+        (self.root / 'index.html').write_text(HTML.replace('window.drawCount = 0;', ''), encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'window.drawCount'):
             capture(self.browser, self.root, 17, 5064, 'cab', self.root / 'x.png', 10)
         self.assertFalse((self.root / 'x.png').exists())
+
+    def test_a_hook_the_picture_does_without_is_skipped_with_a_line(self):
+        """#1020: alpha-4 has no trafficView.dispose, which only takes the traffic's cars off."""
+        (self.root / 'index.html').write_text(HTML.replace('dispose() {}, ', ''), encoding='utf-8')
+        with patch('builtins.print') as said:
+            a = capture(self.browser, self.root, 17, 5064, 'cab', self.root / 'x.png', 10)
+        self.assertTrue((self.root / 'x.png').exists())
+        self.assertEqual(a['tram_s'], 5064)
+        self.assertIn("the page lacks window.run.trafficView.dispose: its traffic's cars are not taken off",
+                      [c.args[0] for c in said.call_args_list])
 
     def test_failed_reference_preserves_previous_images_and_removes_staging(self):
         output = self.root/'shots'
         output.mkdir()
         prior = output/'line17-s5064-cab-current.png'
         prior.write_bytes(b'previous successful image')
-        def fake_capture(browser, root, line, s, view, dst, timeout, **kwargs):
-            Image.new('RGB',(10,10),'red').save(dst)
-            return {'camera':{},'target_xy':{}}
+        fake_capture = fake()
         with patch.object(shot,'git',return_value='reference'), patch.object(shot,'capture',fake_capture), \
              patch.object(shot,'checkout',side_effect=FileNotFoundError('cache blob absent')), self.assertRaises(SystemExit):
-            shot.main(['--line','17','--s','5064','--out',str(output)], self.root)
+            shot.main(['--line','17','--s','5064','--ref','origin/main','--out',str(output)], self.root)
         self.assertEqual(prior.read_bytes(), b'previous successful image')
         self.assertEqual(list(output.iterdir()), [prior])
 
     def test_weather_reaches_both_captures_and_names_the_files(self):
         output, seen = self.root/'shots-w', []
-        def fake_capture(browser, root, line, s, view, dst, timeout, **kwargs):
-            seen.append(kwargs.get('weather'))
-            Image.new('RGB',(10,10),'red').save(dst)
-            return {'camera':{},'target_xy':{}}
+        fake_capture = fake(seen, 'weather')
         with patch.object(shot,'git',return_value='reference'), patch.object(shot,'capture',fake_capture), \
              patch.object(shot,'checkout',return_value=nullcontext(self.root)), \
              patch.object(shot,'sync_playwright',return_value=nullcontext()), \
              patch.object(shot.gpu,'launch',return_value=(MagicMock(),'fake')):
-            shot.main(['--line','17','--s','5064','--weather','snow','--out',str(output)], self.root)
+            shot.main(['--line','17','--s','5064','--weather','snow','--ref','origin/main','--out',str(output)], self.root)
         self.assertEqual(seen, ['snow', 'snow'])
         self.assertTrue((output/'line17-s5064-cab-snow-pair.png').exists())
 
@@ -178,15 +202,12 @@ class Shots(unittest.TestCase):
         self.assertTrue(red(self.root / 'painted.png'))
         self.assertFalse(red(self.root / 'drawn.png'))
         output, seen = self.root / 'shots-d', []
-        def fake_capture(browser, root, line, s, view, dst, timeout, **kwargs):
-            seen.append(kwargs.get('drawn'))
-            Image.new('RGB', (10, 10), 'red').save(dst)
-            return {'camera': {}, 'target_xy': {}}
+        fake_capture = fake(seen, 'drawn')
         with patch.object(shot, 'git', return_value='reference'), patch.object(shot, 'capture', fake_capture), \
              patch.object(shot, 'checkout', return_value=nullcontext(self.root)), \
              patch.object(shot, 'sync_playwright', return_value=nullcontext()), \
              patch.object(shot.gpu, 'launch', return_value=(MagicMock(), 'fake')):
-            shot.main(['--line', '17', '--s', '10', '--view', 'review', '--drawn', '--out', str(output)], self.root)
+            shot.main(['--line', '17', '--s', '10', '--view', 'review', '--drawn', '--ref', 'origin/main', '--out', str(output)], self.root)
         self.assertEqual(seen, [True, True])
         self.assertTrue((output / 'line17-s10-review-drawn-pair.png').exists())
         with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit) as e:
@@ -200,6 +221,168 @@ class Shots(unittest.TestCase):
             shot.main(['--line','17','--s','5064','--view','review','--weather','snow'], self.root)
         self.assertEqual(e.exception.code, 2)
         capture_.assert_not_called()
+
+    def loads(self):
+        """The page addresses the sites serve while the `with` lasts: (a list, the patch)."""
+        seen = []
+        return seen, patch.object(shot.Quiet, 'log_message',
+                                  lambda h, fmt, *a: seen.append(a[0].split()[1]) if a and str(a[0]).startswith('GET /?') else None)
+
+    def test_several_cameras_from_one_review_page_opened_at_once(self):
+        """#1020: one page load for any number of cameras, the review page at once, without the game's menu."""
+        cams = [{'yaw': y, 'pitch': 20, 'dist': 30} for y in (0, 90, 200)]
+        outs = [self.root / f'c{k}.png' for k in range(3)]
+        seen, p = self.loads()
+        with p:
+            infos = capture(self.browser, self.root, 17, 0, 'review', outs[0], 10, target={'x': 5, 'y': 6, 'yaw': 0},
+                            cams=list(zip(outs, cams)))
+        self.assertEqual(len(seen), 1, seen)
+        self.assertIn('&review&at=5,6,0,20,30', seen[0])
+        self.assertEqual([i['native_camera']['position'][0] for i in infos], [5, 95, 205])  # (the fake's x: T.x + yaw)
+        self.assertEqual([i['review_camera'] for i in infos], cams)
+        self.assertTrue(all(i['tram_s'] is None for i in infos))  # (no game started)
+        with Image.open(outs[0]) as a, Image.open(outs[1]) as b:
+            self.assertNotEqual(a.tobytes(), b.tobytes())
+        # (the reference: the same cameras as fixed poses, from one load of its own)
+        seen.clear()
+        with p:
+            ref = capture(self.browser, self.root, 17, 0, 'review', self.root / 'r0.png', 10, target={'x': 5, 'y': 6, 'yaw': 0},
+                          cams=[(self.root / f'r{k}.png', {'pose': i['camera']}) for k, i in enumerate(infos)])
+        self.assertEqual(len(seen), 1, seen)
+        self.assertEqual([i['camera'] for i in ref], [i['camera'] for i in infos])
+
+    def test_orbit_names_the_files_by_camera_and_grids_them_with_the_reference(self):
+        output, calls = self.root / 'shots-o', []
+        with patch.object(shot, 'git', return_value='reference'), patch.object(shot, 'capture', fake(calls=calls)), \
+             patch.object(shot, 'checkout', return_value=nullcontext(self.root)), \
+             patch.object(shot, 'sync_playwright', return_value=nullcontext()), \
+             patch.object(shot.gpu, 'launch', return_value=(MagicMock(), 'fake')):
+            report = shot.main(['--line', '37', '--s', '0', '--view', 'review', '--at', '5959,688', '--orbit', '4',
+                                '--yaw', '110', '--pitch', '8', '--dist', '20', '--ref', 'alpha-4', '--out', str(output)], self.root)
+        self.assertEqual(len(calls), 2)  # (one capture a side, each with every camera)
+        self.assertEqual([c['yaw'] for _, c in calls[0]], [110, 200, 290, 20])
+        self.assertEqual([c['pose'] for _, c in calls[1]], [{'at': d.name} for d, _ in calls[0]])
+        stem = 'line37-s0-review-at5959_688'
+        for cam in ('y110p8d20', 'y200p8d20', 'y290p8d20', 'y20p8d20'):
+            for side in ('current', 'reference', 'pair'):
+                self.assertTrue((output / f'{stem}-{cam}-{side}.png').is_file(), (cam, side))
+        with Image.open(output / f'{stem}-grid.png') as g:
+            self.assertEqual(g.size, (2560, 4 * (720 + shot.CAPTION + shot.BAR)))  # (a camera a row: current | reference)
+        self.assertEqual((report['picture'], len(report['shots'])), (f'{stem}-grid.png', 4))
+        self.assertTrue((output / f'{stem}.json').is_file())
+
+    def test_one_camera_named_and_out_a_jpg_file(self):
+        output = self.root / 'one'
+        with patch.object(shot, 'git', return_value='abc'), patch.object(shot, 'capture', fake()), \
+             patch.object(shot, 'sync_playwright', return_value=nullcontext()), \
+             patch.object(shot.gpu, 'launch', return_value=(MagicMock(), 'fake')):
+            shot.main(['--line', '37', '--s', '0', '--view', 'review', '--at', '5959,688', '--yaw', '110', '--pitch', '8',
+                       '--dist', '20', '--out', str(output)], self.root)
+            self.assertEqual(sorted(p.name for p in output.iterdir()),  # (no reference unless asked)
+                             ['line37-s0-review-at5959_688-y110p8d20-current.png', 'line37-s0-review-at5959_688-y110p8d20.json'])
+            shot.main(['--line', '37', '--s', '0', '--view', 'review', '--at', '5959,688', '--name', 'liben',
+                       '--out', str(output / 'docs' / 'liben.jpg')], self.root)
+        self.assertEqual(sorted(p.name for p in (output / 'docs').iterdir()), ['liben.jpg', 'liben.json'])
+        with Image.open(output / 'docs' / 'liben.jpg') as im:
+            self.assertEqual(im.format, 'JPEG')
+
+    def test_a_jpg_fits_200_kb(self):
+        import random
+        rnd = random.Random(1020)
+        noise = Image.frombytes('RGB', (1280, 720), bytes(rnd.getrandbits(8) for _ in range(1280 * 720 * 3)))
+        noise.save(self.root / 'noise.png')
+        size = shot.jpg(self.root / 'noise.png', self.root / 'noise.jpg')
+        self.assertLessEqual(size, shot.JPG_MAX)
+        self.assertEqual((self.root / 'noise.jpg').stat().st_size, size)
+
+    def test_cameras_parsed_and_refused(self):
+        self.assertEqual(shot.parse_cams('110,8,20;290,8.5,20'),
+                         [{'yaw': 110, 'pitch': 8, 'dist': 20}, {'yaw': 290, 'pitch': 8.5, 'dist': 20}])
+        self.assertEqual(shot.cam_name({'yaw': 290, 'pitch': 8.5, 'dist': 20}), 'y290p8.5d20')
+        self.assertEqual([c['yaw'] for c in shot.orbit(3, 300, 10, 20)], [300, 60, 180])
+        for bad in (['--view', 'cab', '--cams', '0,8,20'], ['--view', 'review', '--cams', '0,8'],
+                    ['--view', 'review', '--cams', '0,8,20', '--orbit', '2'], ['--view', 'review', '--out', 'x.gif']):
+            with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit) as e:
+                shot.main(['--line', '17', '--s', '0', *bad], self.root)
+            self.assertEqual(e.exception.code, 2, bad)
+            capture_.assert_not_called()
+
+
+class Views(unittest.TestCase):
+    """#1020: the review page's views from shot.py, the same on both sides; a place's sections; the caption."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / 'data').mkdir()
+        (self.root / 'data' / 'truth.json').write_text(json.dumps({'groundPlaces': {
+            'note': 'the places', 'liben-deck': {'line': '37', 'at': [5947.0, 694.0], 'reach': 60, 'sections': [
+                {'name': 'along the deck', 'from': [5915, 662], 'to': [5979, 726]},
+                {'name': 'across it', 'from': [5930, 710], 'to': [5965, 675]}]}}}), encoding='utf-8')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_main(self, args):
+        calls, kws = [], []
+        with patch.object(shot, 'git', return_value='abcdef0123'), patch.object(shot, 'capture', fake(calls=calls, kws=kws)), \
+             patch.object(shot, 'checkout', return_value=nullcontext(self.root)), \
+             patch.object(shot, 'sync_playwright', return_value=nullcontext()), \
+             patch.object(shot.gpu, 'launch', return_value=(MagicMock(), 'fake')):
+            report = shot.main([*args, '--out', str(self.root / 'out')], self.root)
+        return report, calls, kws
+
+    def test_the_views_reach_both_sides(self):
+        report, calls, kws = self.run_main(['--line', '37', '--view', 'review', '--at', '5947,694', '--hide', 'buildings',
+                                            '--xray', 'decks', '--mark', '5947,694:under the deck', '--path', '5935,684;5947,694',
+                                            '--heights', 'dem', '--section', '5915,662,5979,726,3', '--ref', 'origin/main'])
+        want = '&hide=buildings&xray=decks&mark=5947,694:under%20the%20deck&path=5935,684;5947,694&heights=dem'
+        self.assertEqual([k['page_view'] for k in kws], [want, want])
+        self.assertEqual(report['page_view'], want)
+        # (the camera, then the section after it; the reference: the camera's pose, the section's own)
+        self.assertEqual([sorted(c) for _, c in calls[0]], [['dist', 'pitch', 'yaw'], ['label', 'section', 'slug']])
+        self.assertEqual(calls[1][1][1], {'section': [5915, 662, 5979, 726, 3]})
+        self.assertIn('pose', calls[1][0][1])
+        self.assertTrue((self.root / 'out' / 'line37-review-at5947_694-sec1-pair.png').is_file())
+
+    def test_from_stands_and_looks_at_the_point_given(self):
+        report, calls, kws = self.run_main(['--line', '37', '--view', 'review', '--at', '5960,700,207', '--from', '5925,672,206'])
+        self.assertEqual(kws[0]['page_view'], '&from=5925,672,206')
+        self.assertEqual(kws[0]['target'], {'x': 5960, 'y': 700, 'yaw': 0, 'z': 207})
+        self.assertEqual(calls[0][0][1]['slug'], 'from')
+        self.assertTrue((self.root / 'out' / 'line37-review-at5960_700-from5925_672_206-from-current.png').is_file())
+        for bad in (['--from', '5925,672,206'], ['--at', '1,2', '--from', '1,2'], ['--at', '1,2', '--orbit', '2', '--from', '1,2,3']):
+            with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit) as e:
+                shot.main(['--line', '37', '--view', 'review', *bad], self.root)
+            self.assertEqual(e.exception.code, 2, bad)
+            capture_.assert_not_called()
+        with patch.object(shot, 'capture') as capture_, self.assertRaises(SystemExit):
+            shot.main(['--line', '37', '--s', '0', '--hide', 'decks'], self.root)  # (cab: no review views)
+
+    def test_a_place_gives_its_line_place_and_a_picture_a_section(self):
+        report, calls, kws = self.run_main(['--place', 'liben-deck'])
+        self.assertEqual((kws[0]['line'], kws[0]['view'], kws[0]['target']['x']), (37, 'review', 5947))
+        self.assertEqual([c['label'] for _, c in calls[0]], ['along the deck', 'across it'])
+        self.assertEqual(calls[0][0][1]['section'], [5915, 662, 5979, 726, 2.0])
+        self.assertTrue((self.root / 'out' / 'line37-liben-deck-review-grid.png').is_file())
+        with self.assertRaises(SystemExit):
+            shot.main(['--place', 'nowhere'], self.root)
+
+    def test_the_caption_says_what_and_where_north_lies(self):
+        p = self.root / 'a.png'
+        Image.new('RGB', (1280, 720), 'black').save(p)
+        shot.caption(p, ['line 37 · at 1, 2 · y0p45d60', 'current abc1234 · data 2026-12-03c'],
+                     {'at': [640, 360], 'north': [640, 300], 'east': [700, 360]})
+        with Image.open(p) as im:
+            self.assertEqual(im.size, (1280, 720 + shot.CAPTION))
+            strip = im.crop((0, 720, 1280, 720 + shot.CAPTION)).convert('L')
+            self.assertGreater(sum(1 for v in strip.crop((0, 0, 400, shot.CAPTION)).tobytes() if v > 128), 200)  # (the text)
+            # (north straight up the picture: the arrow's shaft is upright in the strip's last 34 px)
+            x = 1280 - 34
+            self.assertTrue(all(strip.getpixel((x, y)) > 128 for y in range(720 + shot.CAPTION // 2 - 10 - 720,
+                                                                              720 + shot.CAPTION // 2 + 10 - 720)))
+            # (10 m are 60 px at the target: a 10 m bar, under 120 px long)
+            bar = [x for x in range(1280 // 2, 1280 - 60) if strip.getpixel((x, 32)) > 128]
+            self.assertTrue(55 <= len(bar) <= 70, len(bar))
 
 
 class SameCheckout(unittest.TestCase):

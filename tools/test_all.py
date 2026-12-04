@@ -32,6 +32,7 @@ NEEDS = {
     "test_mirror_game.py": "data/line17.json",
     "test_report.py": "data/line17.json",
     "test_review.py": "data/line17.json",
+    "test_review_view.py": "data/line37.json",
     "test_touch.py": "data/line17.json",
     "test_cab_view.py": "data/line17.json",
     "test_panel.py": "data/line17.json",
@@ -125,9 +126,10 @@ def main():
     if not a.pattern:  # (the whole suite, ~6 min: a heavy job; -k picks a few tests, #536)
         sys.path.insert(0, TOOLS)
         import heavy
-        # (its time stated, not taken from the history: a machine without one, CI, held it for the night as a job of
-        # unknown time, #851; 24 min with the page tests on 2026-11-24)
-        heavy.turn("test_all" + (" --browser" if a.browser else ""), expect=1440 if a.browser else 360)
+        # (the plain suite states its time: a machine without a history, CI, held it for the night as a job of unknown
+        # time, #851. With the page tests the history's: the 24 min stated on 2026-11-24 became 40-43, #1019; that kind
+        # runs by day whatever its time, baseline_store.DAY_KINDS)
+        heavy.turn("test_all" + (" --browser" if a.browser else ""), expect=None if a.browser else 360)
     failed, skipped, t0 = [], [], time.time()
     for t, kind, _ext in rows:
         if kind == "browser" and not a.browser:
