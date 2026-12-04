@@ -2105,6 +2105,14 @@ _CITY = {}
 # machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
 # a time: a line of progress a batch, and what a worker still gathers goes with it)
 CITY_WORKER_GB, CITY_TASKS = 5.0, 25
+# (a square's key, #715: the city's records within this of it, tools/tile_keys.py: the survey areas its build takes,
+# CITY_ROUND, and the rules' reach past them, REACH and SW_REACH 15 m)
+STREET_REACH = CITY_ROUND + 20.0
+KEYS_ENV = "TRAM_STREET_KEYS"   # (set by the city's build for its workers: trace what each reads)
+
+
+def square_name(i, j):
+    return f"{i}_{j}"
 
 
 def city_inputs(box=None, root=ROOT):
@@ -2266,10 +2274,28 @@ _WIDE = {}  # (a pool worker's line: its context, loaded once)
 
 def _wide_init(ln):
     if str(ln) == CITY:   # (a context per square: city_inputs, the files read once here)
+        if os.environ.get(KEYS_ENV) == "1" and "tracer" not in _WIDE:
+            # (what the worker reads, traced as a rebuild step's: the squares' keys, city_square)
+            import stepcache
+            import tempfile
+            t = stepcache._Tracer(ROOT, os.path.join(tempfile.gettempdir(), f"streets-{os.getpid()}.trace"))
+            t.install()
+            _WIDE["tracer"] = t
         city_inputs()
         _WIDE["ln"], _WIDE["ctx"] = ln, None
         return
     _WIDE["ln"], _WIDE["ctx"] = ln, context(ln)
+
+
+def city_square(ln, cell, ij):
+    """build_square of the city's build, with what its worker has read until then (tools/tile_keys.py reads_live;
+    None untraced)."""
+    r = build_square(ln, cell, ij)
+    t = _WIDE.get("tracer")
+    if t is None:
+        return r, None
+    import tile_keys
+    return r, tile_keys.reads_live(t)
 
 
 def wide_square(ln, cell, ij, raised_xy, ctx=None):
@@ -2576,7 +2602,7 @@ def squares(L, cell=300.0, root=ROOT):
                   if A.intersects(shapely.box(i * cell, j * cell, (i + 1) * cell, (j + 1) * cell)))
 
 
-def build(ln, cell=300.0, jobs=None, root=ROOT):
+def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
     """data/lineN.streets.bin and .json (data/city.streets.* for CITY, in the same squares: a line's square and the
     city's cover the same ground): the generated street surface (#512) of every square of `cell` m reaching the
     line's ground (ground_partition.line_area: 1.2 km around its route and tracks, the ground file's area; the squares
@@ -2585,7 +2611,12 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     (road and tram areas) and sidewalk mask as bits (rows north to south from the square's north-west corner,
     np.packbits), then the int16 heights of the road cells and the sidewalk cells in row order, each the difference to
     the one before, in units of the square's `scale` m over its `base`. Read by
-    #507 and #508 (the ground partition and the weld), not by the game."""
+    #507 and #508 (the ground partition and the weld), not by the game.
+
+    The city's file keeps each square's key (`keys`, tools/tile_keys.py: the city's records within STREET_REACH of
+    the square, and what the workers that built it read, traced). With `changed` only the squares whose key differs
+    from the written one are built; the others keep their blocks as written (#715: batch I built all 1,012 squares in
+    56 min where the weld at Nádraží Holešovice moved one place by 0.34 m)."""
     import sources
     import sysinfo
     from atomic import replacing
@@ -2596,23 +2627,57 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
     L = None if str(ln) == CITY else json.load(open(os.path.join(root, "data", f"line{ln}.json"), encoding="utf-8"))
     sq = squares(L, cell, root)
     city = str(ln) == CITY
+    todo, kept, keys, now = sq, {}, None, None
+    if city:   # (each square's key, #715: those whose key is as written keep their block, with changed)
+        import tile_keys
+        os.environ[KEYS_ENV] = "1"
+        now = tile_keys.places(sq, root, STREET_REACH, mesh=False, size=cell, origin=(0.0, 0.0), name=square_name, osm=False)
+        old = old_squares(root, cell) if changed else None
+        if old is not None:
+            why = tile_keys.stale([square_name(*ij) for ij in sq], now, old[0], root)
+            todo = [ij for ij in sq if square_name(*ij) in why]
+            kept = {ij: old[1].get(ij) for ij in sq if square_name(*ij) not in why}
+            print(f"{len(sq)} squares: {len(kept)} with their key as written kept, {len(todo)} to build", flush=True)
+        keys = {"format": tile_keys.FORMAT, "tiles": {}, "reads": {}}
+        if old is not None:
+            for ij in kept:
+                t = old[0]["tiles"][square_name(*ij)]
+                keys["tiles"][square_name(*ij)] = t
+                keys["reads"][t["reads"]] = old[0]["reads"][t["reads"]]
     jobs = jobs or sysinfo.workers(CITY_WORKER_GB if city else 1.0, most=os.cpu_count() or 4)
-    if jobs > 1:
-        results, per = [], jobs * CITY_TASKS if city else len(sq)
-        for k in range(0, len(sq), per):
-            part = sq[k:k + per]
+    work = city_square if city else build_square
+    if jobs > 1 and todo:
+        results, per = [], jobs * CITY_TASKS if city else len(todo)
+        for k in range(0, len(todo), per):
+            part = todo[k:k + per]
             ex = sysinfo.pool(min(jobs, len(part)), _wide_init, ln)
-            results += list(ex.map(build_square, [ln] * len(part), [cell] * len(part), part))
+            results += list(ex.map(work, [ln] * len(part), [cell] * len(part), part))
             ex.shutdown()
             if city:
-                print(f"  {min(k + per, len(sq))} of {len(sq)} squares, {time.time() - t0:.0f} s", flush=True)
+                print(f"  {min(k + per, len(todo))} of {len(todo)} squares, {time.time() - t0:.0f} s", flush=True)
     else:
         _wide_init(ln)
-        results = [build_square(ln, cell, ij) for ij in sq]
+        results = [work(ln, cell, ij) for ij in todo]
+    if city:
+        built = dict(zip(todo, (r for r, _ in results)))
+        if todo:   # (one record of what the run's workers read, for every square it built)
+            reads = tile_keys.merged_reads([x for _, x in results])
+            h = tile_keys.reads_hash(reads)
+            keys["reads"][h] = reads
+            for ij in todo:
+                keys["tiles"][square_name(*ij)] = {"places": now[square_name(*ij)], "reads": h}
+        results = [built[ij] if ij in built else kept.get(ij) for ij in sq]
     import zlib
     parts, meta_sq, off, n_road, n_walk = [], [], 0, 0, 0
     for r in results:
         if r is None:
+            continue
+        if isinstance(r, dict):   # (a square kept as written: its block as it was)
+            blob, m = r["blob"], {k: v for k, v in r.items() if k != "blob"}
+            parts.append(blob)
+            meta_sq.append({**m, "offset": off})
+            off += len(blob)
+            n_road, n_walk = n_road + m["road"], n_walk + m["sidewalk"]
             continue
         ij, base, mr, mw, q, nr, nw, scale = r
         # (each height as the difference to the one before it: a smooth surface's are small, and deflated a fifth of
@@ -2637,11 +2702,33 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
         "sidewalk": sources.entry("streets", [n_walk, 0, 0], "cells (0.5 m, the survey's sidewalks)"),
         "heights": sources.entry("terrain", [n_road + n_walk, 0, 0], "cells (profiles fitted to IPR)")})
     meta["attribution"] = sources.attribution(meta["provenance"])
+    if keys is not None:
+        meta["keys"] = keys
     with replacing(place_files.data(root, ln, "streets.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"))
     print(f"wrote {os.path.relpath(place_files.data(root, ln, 'streets.bin'), root).replace(os.sep, '/')} ({off / 1e6:.1f} MB): "
           f"{len(meta_sq)} squares of {len(sq)}, road {n_road}, sidewalk {n_walk} cells, {time.time() - t0:.0f} s")
     return meta
+
+
+def old_squares(root=ROOT, cell=300.0):
+    """The city's written street file for build(changed): (its keys, {(i, j): the square's entry with its "blob"}), or
+    None where there is none, or none with keys of this format and cell."""
+    import place_files
+    import tile_keys
+    try:
+        with open(place_files.data(root, CITY, "streets.json"), encoding="utf-8") as f:
+            meta = json.load(f)
+        with open(place_files.data(root, CITY, "streets.bin"), "rb") as f:
+            buf = f.read()
+    except (OSError, ValueError):
+        return None
+    k = meta.get("keys")
+    if not k or k.get("format") != tile_keys.FORMAT or meta.get("cell") != cell:
+        return None
+    sq = {(m["i"], m["j"]): {**{x: v for x, v in m.items() if x != "offset"}, "blob": buf[m["offset"]:m["offset"] + m["bytes"]]}
+          for m in meta["squares"]}
+    return k, sq
 
 
 def read_streets(ln, root=ROOT, box=None):
@@ -2752,6 +2839,8 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, help="--wide, --build: squares at once (default: by cores and free memory)")
     ap.add_argument("--build", type=int, metavar="LINE", help="write data/lineN.streets.bin and .json (the build step)")
     ap.add_argument("--city", action="store_true", help="write data/city.streets.bin and .json (with --check: compare)")
+    ap.add_argument("--changed", action="store_true", help="--city: build only the squares whose key differs from the "
+                    "written one (tools/tile_keys.py), the others kept as written")
     ap.add_argument("--check", action="store_true", help="--city: its squares against the lines' stored ones")
     ap.add_argument("--every", type=int, default=8, help="--check: every n-th of a line's squares")
     a = ap.parse_args(argv)
@@ -2761,7 +2850,7 @@ def main(argv=None):
             if a.check:
                 check([int(v) for v in a.lines.split(",")], a.every, jobs=a.jobs, out_path=os.path.join(a.out, "city_check.json"))
             else:
-                build(CITY, jobs=a.jobs)
+                build(CITY, jobs=a.jobs, changed=a.changed)
     elif a.build:
         from baseline_store import HeavyJob
         with HeavyJob("street_profile"):

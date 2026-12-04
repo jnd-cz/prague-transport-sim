@@ -17,8 +17,10 @@ mesh (866 of 866 tiles in 3 x 3 and in 5 x 5 blocks, #1010). Its key has two par
   and so is the manifest (NOT_GROUND).
 - **The city's files by place** (`places`): each record of a file the build reads by box is hashed, and a tile's
   digest per source is a sum of the hashes of the records within REACH of it (a multiset: their order is no part of
-  it): the graph's edges with each edge's entries of EDGE_FILES and the passes at its ends, the survey's areas and
-  lines, the platforms (with the edges of the track they lie beside, tools/track_paths.py, and the survey round them),
+  it): the graph's edges, each by its stretch within the tile's reach with that stretch's entries of EDGE_FILES and
+  the passes at the ends it holds (_Stretches), the survey's areas and lines, the platforms (with the edges of the
+  track they lie beside, tools/track_paths.py, each by its stretch near the platform and its whole line, and the
+  survey round them), the pits' fills the raster takes, by their cells,
   the OSM layers a tile takes (tools/city_tile.py osm_layers), the street squares, Geoportál's walls, trees and LOD2
   chunks, the city mesh's triangles, the city's tiles that have ground (City.ground) and the files' fields that are
   no record (`fields`, every tile's: a step, a unit, the platforms' points). A record's index is no part of its hash:
@@ -31,17 +33,21 @@ keys.json beside the tiles (reports/city-ground/) holds each tile's places and t
 """
 import hashlib
 import json
+import math
 import os
 import sys
 
 import numpy as np
+import shapely
+from shapely.ops import substring
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import geo  # noqa: E402
 
-FORMAT = 2   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof)
+FORMAT = 3   # (2: the survey's footings, the platforms' stop points and the pits' fills by place, #1044's proof;
+            # 3: an edge's stretch within a tile's reach, _Stretches, for the tiles and the platforms' rails)
 REACH = 200.0   # m round a tile: what its ground reads (tools/city_ground.py BLOCK_MARGIN)
 EDGE_FILES = ("city.heights.json", "city.styles.json", "city.beds.json", "city.decks.json", "city.structures.json",
               "city.crosslevel.json", "city.cant.json", "city.speeds.json")
@@ -98,9 +104,14 @@ def rows128(R):
 
 
 class Sums:
-    """Per tile and source the multiset of record hashes: two sums mod 2**64 and a count."""
+    """Per cell and source the multiset of record hashes: two sums mod 2**64 and a count. The cells are the world's
+    tiles (geo.tile_box) or any grid of `size` m squares whose cell (i, j) is the box from (i * size - origin[0],
+    j * size - origin[1]): the street surface's squares (tools/street_profile.py, origin 0), named by `name`."""
 
-    def __init__(self, cells):
+    def __init__(self, cells, size=None, origin=None, name=None):
+        self.size = float(size or geo.TILE)
+        self.origin = tuple(origin) if origin is not None else tuple(geo.ORIGIN)
+        self.name = name or geo.tile_name
         self.cells = [tuple(int(v) for v in c) for c in cells]
         code = np.array([e * 1_000_003 + n for e, n in self.cells], np.int64)
         self.order = np.argsort(code)
@@ -113,7 +124,7 @@ class Sums:
         """(record, tile) index pairs of every record box B (n, 4: x0, y0, x1, y1, local) that meets a tile's box grown
         by `reach`, the tiles those asked for."""
         B = np.asarray(B, float).reshape(-1, 4)
-        O, T = geo.ORIGIN, geo.TILE
+        O, T = self.origin, self.size
         with np.errstate(invalid="ignore"):
             e0 = np.maximum(np.ceil((B[:, 0] + O[0] - reach) / T) - 1, self.e[0])
             e1 = np.minimum(np.floor((B[:, 2] + O[0] + reach) / T), self.e[1])
@@ -150,8 +161,13 @@ class Sums:
             s[:, 1] += np.uint64(h2)
         s[:, 2] += np.uint64(1)
 
+    def box(self, c):
+        """A cell's local box (x0, y0, x1, y1)."""
+        T, O = self.size, self.origin
+        return (c[0] * T - O[0], c[1] * T - O[1], (c[0] + 1) * T - O[0], (c[1] + 1) * T - O[1])
+
     def digests(self):
-        return {geo.tile_name(*c): {k: "%016x%016x.%d" % tuple(int(v) for v in self.s[k][i]) for k in SOURCES}
+        return {self.name(*c): {k: "%016x%016x.%d" % tuple(int(v) for v in self.s[k][i]) for k in SOURCES}
                 for i, c in enumerate(self.cells)}
 
 
@@ -182,9 +198,10 @@ def split_fields(d, n=None):
 
 
 # ---------------------------------------------------------------- places
-def load(root=ROOT, mesh=None):
-    """What places() reads: the city's files, the city mesh (`mesh`: its folder, else the current inputs') and the OSM
-    layers, each loaded whole (866 tiles: 5 s, 3.3 GB at the most with places(), 2026-12-04)."""
+def load(root=ROOT, mesh=None, osm=True):
+    """What places() reads: the city's files, the city mesh (`mesh`: its folder, else the current inputs'; False: none,
+    for what reads no mesh) and the OSM layers (osm=False: none), each loaded whole (866 tiles: 5 s, 3.3 GB at the most
+    with places(), 2026-12-04)."""
     import city_terrain
     import city_tile
     import osm_local
@@ -199,21 +216,24 @@ def load(root=ROOT, mesh=None):
         if os.path.exists(p):
             with open(p, "rb") as f:
                 data[name] = f.read()
-    m = np.load(os.path.join(mesh or city_terrain.cached()[0], "mesh.npz"))
-    data["mesh"] = (m["v"], m["t"], m["origin"])
-    city = city_tile.City(root)
-    city._kept["city.graph.json"] = data["city.graph.json"]
-    data["osm"] = {k: v for k, (v, _) in city_tile.osm_layers(city).items()}
-    data["osm extract"] = osm_local.base_id()
+    if mesh is not False:
+        m = np.load(os.path.join(mesh or city_terrain.cached()[0], "mesh.npz"))
+        data["mesh"] = (m["v"], m["t"], m["origin"])
+    if osm:
+        city = city_tile.City(root)
+        city._kept["city.graph.json"] = data["city.graph.json"]
+        data["osm"] = {k: v for k, (v, _) in city_tile.osm_layers(city).items()}
+        data["osm extract"] = osm_local.base_id()
     return data
 
 
-def places_of(data, cells, reach=REACH):
-    """{tile name: {source: digest}} of the tiles `cells` [(e, n)] from the loaded files (load())."""
+def places_of(data, cells, reach=REACH, size=None, origin=None, name=None):
+    """{cell's name: {source: digest}} of `cells` from the loaded files (load()): the world's tiles [(e, n)], or the
+    cells of another grid (Sums: size, origin, name), each with the records within `reach` of it."""
     import city_tile
     import track_graph
     import track_paths
-    S = Sums(cells)
+    S = Sums(cells, size, origin, name)
     S.every("fields", *h128({"format": FORMAT, "reach": reach, "osm extract": data.get("osm extract")}))
     g = data["city.graph.json"]
     E, N = g["edges"], g["nodes"]
@@ -226,18 +246,9 @@ def places_of(data, cells, reach=REACH):
             p, rest = split_fields(data[name], ne)
             per[name] = p
             S.every("fields", *h128({name: rest}))
-    own = [h128({"ends": [node(E["a"][i]), node(E["b"][i])], **{f"{f}:{k}": v[i] for f, d in per.items() for k, v in d.items()}})
-           for i in range(ne)]
-    # (the passes through each end: which edge goes on from it, by that edge's own hash, not its index)
-    on = [[] for _ in range(ne)]
-    P = g.get("passes") or []
-    for k in range(0, len(P) - 3, 4):
-        (a, ka), (b, kb) = (P[k], P[k + 1]), (P[k + 2], P[k + 3])
-        on[a].append([ka, "%016x%016x" % own[b], kb])
-        on[b].append([kb, "%016x%016x" % own[a], ka])
-    eh = np.array([h128({"own": "%016x%016x" % own[i], "passes": sorted(on[i])}) for i in range(ne)], np.uint64).reshape(-1, 2)
     eb = np.array([_box(track_graph.edge_points(g, i)) for i in range(ne)], float).reshape(-1, 4)
-    S.add("edges", eb, eh[:, 0], eh[:, 1], reach)
+    stretches = _Stretches(g, per, data, node)
+    _add_edges_clipped(S, stretches, eb, reach)
 
     ab, ah = np.zeros((0, 4)), np.zeros((0, 2), np.uint64)
     if "city.dtm.json" in data:
@@ -249,6 +260,8 @@ def places_of(data, cells, reach=REACH):
             A = d[k]
             kb = np.array([_box(a["r"]) if a.get("r") else (np.inf,) * 4 for a in A], float).reshape(-1, 4)
             kh = np.array([h128({k: a}) if k != "areas" else h128(a) for a in A], np.uint64).reshape(-1, 2)
+            # (whole: an area's heights inside come from all its outline, and one round the whole reach has no side
+            # near it; clipped to the sides that reach a tile, two tiles kept a key whose mesh changed, #1044's proof)
             S.add("areas", kb, kh[:, 0], kh[:, 1], reach)
             _every_unplaced(S, "areas", kb, kh)
             if k == "areas":
@@ -272,7 +285,15 @@ def places_of(data, cells, reach=REACH):
             chain = None
             if pl.get("edge") is not None:
                 seq, known = T.chain(pl["edge"])
-                chain = [["%016x%016x" % tuple(int(v) for v in eh[x]), dr] for x, dr in seq] + [known]
+                # (the rail's edges, each by its stretch within RAIL_REACH of the platform: the path runs
+                # track_paths.REACH, 150 m, past the platform's edge either way)
+                rb = (b[0] - RAIL_REACH, b[1] - RAIL_REACH, b[2] + RAIL_REACH, b[3] + RAIL_REACH)
+                # (and each one's whole line: the rail is whole edges, 2.4 km long at e-1474_n-2096, and its heights
+                # are read every 2 m from the chain's start, so a far vertex of an edge moved by a mm moves every
+                # sample at the platform; with the lengths alone two tiles kept a key whose platform moved by a mm)
+                chain = [["%016x%016x" % (stretches.hash(x, rb) or (0, 0)), dr,
+                          "%016x%016x" % h128(np.round(shapely.get_coordinates(stretches.lines[x]), 3).tolist())]
+                         for x, dr in seq] + [known]
             near = (b[0] - PLATFORM_SURVEY, b[1] - PLATFORM_SURVEY, b[2] + PLATFORM_SURVEY, b[3] + PLATFORM_SURVEY)
             hit = np.flatnonzero((ab[:, 0] <= near[2]) & (ab[:, 2] >= near[0]) & (ab[:, 1] <= near[3]) & (ab[:, 3] >= near[1])) if len(ab) else []
             survey = sorted("%016x%016x" % (int(ah[k, 0]), int(ah[k, 1])) for k in hit)
@@ -287,7 +308,7 @@ def places_of(data, cells, reach=REACH):
             pb.append(_box(pts))
             e = q.get("edge")
             ph.append(h128({"point": {k: v for k, v in q.items() if k != "edge"},
-                            "edge": None if e is None else "%016x%016x" % tuple(int(v) for v in eh[e])}))
+                            "edge": None if e is None else "%016x%016x" % (stretches.hash(e, (pb[-1][0] - RAIL_REACH, pb[-1][1] - RAIL_REACH, pb[-1][2] + RAIL_REACH, pb[-1][3] + RAIL_REACH)) or (0, 0))}))
         if pb:
             ph = np.array(ph, np.uint64)
             S.add("platforms", np.array(pb), ph[:, 0], ph[:, 1], reach)
@@ -315,8 +336,8 @@ def places_of(data, cells, reach=REACH):
         _add_mesh(S, V, F, o, reach)
     city = city_tile.City(ROOT)
     city._kept["city.graph.json"] = g
-    for i, (e, n) in enumerate(S.cells):
-        x0, y0, x1, y1 = geo.tile_box(e, n)
+    for i, c in enumerate(S.cells):
+        x0, y0, x1, y1 = S.box(c)
         S.s["ground"][i, :2] = h128(sorted(map(tuple, city.ground((x0 - reach, y0 - reach, x1 + reach, y1 + reach)))))
         S.s["ground"][i, 2] = 1
     return S.digests()
@@ -330,19 +351,126 @@ def _every_unplaced(S, source, B, H):
         S.every(source, int(H[k, 0]), int(H[k, 1]))
 
 
+END_NEAR = 0.5   # m: an edge's stretch this near its end holds the end's node and the passes through it
+RAIL_REACH = 300.0   # m round a platform: its rail's edges (track_paths.REACH 150 m past the platform's edge, a
+                     # platform up to 120 m long)
+
+
+def _clip(v, step, a, b, box):
+    """An edge's entry of a per-edge list cut to its stretch [a, b] (m from its first node): a list by `step` m from
+    the stretch's first entry before a to its first after b, with that index; runs [from, to, ...] that overlap it;
+    places {x, y} within `box`; a dict of such lists each cut; anything else whole."""
+    if isinstance(v, dict):
+        return {k: (_clip(x, step, a, b, box) if isinstance(x, list) else x) for k, x in v.items()}
+    if not isinstance(v, list) or not v:
+        return v
+    if step and all(x is None or isinstance(x, (int, float)) for x in v):
+        i0, i1 = max(0, int(a // step)), min(len(v) - 1, int(math.ceil(b / step)))
+        return [i0, v[i0:i1 + 1]]
+    if all(isinstance(r, list) and len(r) >= 2 and isinstance(r[0], (int, float)) and isinstance(r[1], (int, float)) for r in v):
+        return [r for r in v if max(r[0], r[1]) >= a and min(r[0], r[1]) <= b]
+    if all(isinstance(r, dict) and "x" in r and "y" in r for r in v):
+        return [r for r in v if box[0] <= r["x"] <= box[2] and box[1] <= r["y"] <= box[3]]
+    return v
+
+
+class _Stretches:
+    """An edge's stretch within a box and that stretch's entries, hashed (_clip): what a tile's key takes of an edge
+    (batch H against batch I, #1044's proof, left 109 tiles stale for a change along a long edge more than 200 m from
+    them, the median 321 m, and none of them changed), and a platform's rail of the edges round it. The stretch is
+    grown to the known heights on either side, as a gap in them is filled between its two ends (tools/city_tile.py
+    track, line_heights.fill_gaps). The edge's ends and the passes through them go with the stretch that holds them; a
+    pass names the edge it goes on to by that edge's way out of the node, not its number. Not in it: the DI records an
+    edge is drawn from and its length (the ground reads its points)."""
+
+    def __init__(self, g, per, data, node):
+        import track_graph
+        self.E, self.per, self.node = g["edges"], per, node
+        ne = len(self.E["a"])
+        self.lines = [shapely.LineString(track_graph.edge_points(g, i)) for i in range(ne)]
+        self.steps = {}
+        for name in EDGE_FILES:
+            if name in data:
+                rest = split_fields(data[name], ne)[1]
+                for k in per.get(name, {}):
+                    self.steps[(name, k)] = rest.get(k.split(".")[0] + ".step") if "." in k else rest.get("step")
+        self.zs = (per.get("city.heights.json") or {}).get("z")
+        self.zstep = self.steps.get(("city.heights.json", "z")) or 2.0
+        self.src = (per.get("graph") or {}).get("src", [None] * ne)
+        self.on = [[] for _ in range(ne)]
+        P = g.get("passes") or []
+        for k in range(0, len(P) - 3, 4):
+            (a, ka), (b, kb) = (P[k], P[k + 1]), (P[k + 2], P[k + 3])
+            self.on[a].append([ka, self.way_out(b, kb)])
+            self.on[b].append([kb, self.way_out(a, ka)])
+
+    def way_out(self, i, end):   # (the unit direction leaving edge i by its end, to 1e-3)
+        c = shapely.get_coordinates(self.lines[i])
+        p, q = (c[-1], c[-2]) if end else (c[0], c[1])
+        d = p - q
+        n = float(np.hypot(*d)) or 1.0
+        return [round(float(d[0] / n), 3), round(float(d[1] / n), 3)]
+
+    def hash(self, i, rb):
+        """(h1, h2) of edge i's stretch within the box rb (x0, y0, x1, y1), None where it does not reach it."""
+        line = self.lines[i]
+        part = shapely.intersection(line, shapely.box(*rb))
+        if part.is_empty:
+            return None
+        L = line.length
+        ss = [line.project(shapely.Point(c)) for c in shapely.get_coordinates(part)]
+        a, b = min(ss), max(ss)
+        if self.zs is not None and self.zs[i]:
+            z, st = self.zs[i], self.zstep
+            ia, ib = min(len(z) - 1, int(a // st)), min(len(z) - 1, int(math.ceil(b / st)))
+            while ia > 0 and z[ia] is None:
+                ia -= 1
+            while ib < len(z) - 1 and z[ib] is None:
+                ib += 1
+            a, b = min(a, ia * st), max(b, ib * st)
+        at0, at1 = a <= END_NEAR, b >= L - END_NEAR
+        piece = shapely.get_coordinates(substring(line, a, b)) if b > a else np.zeros((0, 2))
+        E = self.E
+        return h128({"pts": np.round(piece, 3).tolist(),
+                     "ends": [self.node(E["a"][i]) if at0 else None, self.node(E["b"][i]) if at1 else None],
+                     "passes": sorted(p for p in self.on[i] if (p[0] == 0 and at0) or (p[0] == 1 and at1)),
+                     "lists": {f"{f}:{key}": _clip(v[i], self.steps.get((f, key)), a, b, rb)
+                               for f, d in self.per.items() if f != "graph" for key, v in d.items()},
+                     "src": self.src[i]})
+
+
+def _add_edges_clipped(S, st, eb, reach):
+    """The edges, each tile taking of an edge only its stretch within the tile's reach (_Stretches)."""
+    rec, tile = S.spread(eb, reach)
+    h1, h2, keep = np.zeros(len(rec), np.uint64), np.zeros(len(rec), np.uint64), np.zeros(len(rec), bool)
+    for k, (i, t) in enumerate(zip(rec.tolist(), tile.tolist())):
+        x0, y0, x1, y1 = S.box(S.cells[t])
+        h = st.hash(i, (x0 - reach, y0 - reach, x1 + reach, y1 + reach))
+        if h is not None:
+            h1[k], h2[k] = h
+            keep[k] = True
+    s = S.s["edges"]
+    with np.errstate(over="ignore"):
+        np.add.at(s[:, 0], tile[keep], h1[keep])
+        np.add.at(s[:, 1], tile[keep], h2[keep])
+    np.add.at(s[:, 2], tile[keep], np.uint64(1))
+
+
+FILLS_APPLIED = ("filled", "ramps")   # (the records whose cells the raster takes: tools/ipr_pits.py load)
+
+
 def _add_fills(S, d, reach):
-    """IPR's pits and ramps (data/ipr.fills.json, tools/ipr_pits.py), each record by its place: its point grown by the
-    spread of its raster cells (1 m each, [column, row, height]) either way. The file's other fields (what it says of
-    itself, the rule's numbers) are no input of the ground: its records are what the raster reads (tools/ipr_dtm.py)."""
+    """IPR's pits and ramps that the raster takes (data/ipr.fills.json, tools/ipr_pits.py load: FILLS_APPLIED), each by
+    its cells alone ([column, row, height], 1 m each), placed at its point grown by their spread either way. The pits
+    and ramps kept as they are, each record's other fields and the file's words are no input of the ground (#1044's
+    proof: 120 tiles stale for the fills and their mesh as it was)."""
     B, H = [], []
-    for k, v in sorted(d.items()):
-        if not (isinstance(v, list) and v and isinstance(v[0], dict) and "x" in v[0]):
-            continue
-        for r in v:
+    for k in FILLS_APPLIED:
+        for r in d.get(k) or []:
             c = np.array([q[:2] for q in r.get("cells") or []], float).reshape(-1, 2)
             w = float(np.ptp(c, axis=0).max()) + 1.0 if len(c) else 1.0
             B.append((r["x"] - w, r["y"] - w, r["x"] + w, r["y"] + w))
-            H.append(h128({k: r}))
+            H.append(h128(r.get("cells") or []))
     if B:
         H = np.array(H, np.uint64).reshape(-1, 2)
         S.add("fills", np.array(B, float).reshape(-1, 4), H[:, 0], H[:, 1], reach)
@@ -394,8 +522,8 @@ def _add_mesh(S, V, F, o, reach, chunk=2_000_000):
         S.add("terrain", B, h1, h2, reach)
 
 
-def places(cells, root=ROOT, reach=REACH, mesh=None):
-    return places_of(load(root, mesh), cells, reach)
+def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True):
+    return places_of(load(root, mesh, osm), cells, reach, size, origin, name)
 
 
 # ---------------------------------------------------------------- what a block's process read
@@ -408,14 +536,63 @@ def reads_of(tracer, modules, packages, out, root=ROOT):
     o = stepcache.relpath(os.path.abspath(root), out)
     mine = lambda r: o is not None and (r == o or r.startswith(o + "/"))  # noqa: E731
     mods = {r: tracer.hashes.state(r) for r in sorted(modules)}
-    inputs = {r: s for r, s in sorted(tracer.inputs.items()) if r not in mods and r != "." and not mine(r)}
+    with tracer.lock:   # (a copy: the process may still be reading, reads_live)
+        got, lists = dict(tracer.inputs), list(tracer.lists)
+    inputs = {r: s for r, s in sorted(got.items()) if r not in mods and r != "." and not mine(r)}
     for r, s in sorted(tracer.found_sections.items()):
         if r in inputs and inputs[r] not in (None, "dir", "?") and not s["all"] and s["keys"] and s["opens"] == s["parses"]:
             inputs[r] = {"sections": s["keys"]}
     # (numpy: imported by the process before its tracer began, and its sums split by its version's kernels)
     return {"python": sys.version.split()[0], "packages": stepcache.versions(sorted({*packages, "numpy"})), "modules": mods,
             "inputs": inputs,
-            "listings": {r: stepcache.listing(root, r) for r in sorted(tracer.lists) if not mine(r)}}
+            "listings": {r: stepcache.listing(root, r) for r in sorted(lists) if not mine(r)}}
+
+
+NOT_READS = ("tools/stepcache.py", "tools/tile_keys.py")   # (the bookkeeping's own modules: no input of what is built)
+
+
+def reads_live(tracer, out=None, root=ROOT):
+    """What a traced process has read so far, its tracer left on (reads_of after found() ends the tracing): a worker
+    that builds square after square reports with each square what it read until then, never less than the square's
+    own."""
+    import stepcache
+    r0 = os.path.abspath(root)
+    mods, pkgs = set(), set()
+    for name, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None)
+        r = stepcache.relpath(r0, f) if f else None
+        if r:
+            if r not in NOT_READS:
+                mods.add(r)
+        elif f and "." not in name and name not in sys.stdlib_module_names and name not in tracer.before:
+            pkgs.add(name)
+    tracer.found_sections = tracer.sections()
+    return reads_of(tracer, mods, pkgs, out, root)
+
+
+def merged_reads(many):
+    """One reads record for what several processes read (reads_of's), each file with the state it was read in; a
+    file two read in different states counts as changed now (no state of it is "?")."""
+    out = {"python": None, "packages": {}, "modules": {}, "inputs": {}, "listings": {}}
+    for r in many:
+        if r is None:
+            continue
+        out["python"] = out["python"] or r.get("python")
+        for part in ("packages", "modules", "listings"):
+            for k, v in (r.get(part) or {}).items():
+                out[part][k] = v if out[part].get(k, v) == v else "?"
+        for k, v in (r.get("inputs") or {}).items():
+            have = out["inputs"].get(k)
+            if isinstance(v, dict) and isinstance(have, dict):
+                secs = dict(have["sections"])
+                for name, h in v["sections"].items():
+                    secs[name] = h if secs.get(name, h) == h else "?"
+                out["inputs"][k] = {"sections": secs}
+            elif have is None:
+                out["inputs"][k] = v
+            elif have != v:
+                out["inputs"][k] = "?"
+    return out
 
 
 def reads_hash(reads):

@@ -1420,9 +1420,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     those over the build's areas). A tile from 200 m: 39.9 -> 8.6 s on a quiet tile, 2.9 -> 1.9 GB held at Anděl.
   - **A tile's key** (`tools/tile_keys.py`, 2026-12-04): what the block's process read, traced as a rebuild step's
     (38 modules and 9 files besides the city's own at Anděl), and the city's files by place: each record hashed
-    without its index, a tile's sum of those within 200 m. The city's 866 tiles keyed in 34 s, 3.4 GB. An edge added
-    renumbers the edges after it and leaves their tiles' keys as they were; a change in a module the build imported,
-    in the raster or in a section of `truth.json` it read makes every tile stale.
+    without its index, a tile's sum of those within 200 m. An edge added renumbers the edges after it and leaves their
+    tiles' keys as they were; a change in a module the build imported, in the raster or in a section of `truth.json`
+    it read makes every tile stale. Proven on batch H's data against batch I's (#1044; 2026-12-04, the city's 866
+    tiles built on both): a tile whose key held kept its mesh, every one. Over-built at first: 338 stale tiles came
+    out the same against 51 that changed. A tile now takes of an edge only its stretch within its reach (grown to the
+    known heights either side, a gap in them is filled between its ends), and of the pits' fills only the cells the
+    raster takes: 232 against 51, 583 held, 48 s for the 866. Two narrowings were wrong and are not in it:
+    - an outline clipped to its sides near the tile (an area round the whole reach has none, its heights come from all
+      of it);
+    - a platform's rail clipped without its edges' whole lines (the rail is whole edges, 2.4 km at e-1474_n-2096,
+      read every 2 m from the chain's start: a far vertex moved by a mm moved the plane).
+
+    Each left two tiles with a held key and a changed mesh. The over-build left is survey areas changed within 200 m,
+    most of them batch I's new footings at decks.
   - **The seams.** A wall standing on the tiles' line belongs to one tile (its triangles' centres): 99 of 904 shared
     sides hold one height more in one tile, in the lines' published tiles as well. The ground's extent is the city's
     tiles (`city_tiles.REACH` from a track), each whole: taken from the tracks in a slice's own box, two neighbours
