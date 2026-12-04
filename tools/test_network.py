@@ -244,9 +244,11 @@ class Graph(unittest.TestCase):
                 ([[55, -100], [55, -5]], 2, 1, {}), ([[55, -5], [100, -5]], 2, 1, {})]
         n = self.net(ways)
         xs = sorted(tuple(float(round(v, 1)) for q in sorted(w["path"].p.tolist()) for v in q) for w in n.walks if w.get("x"))
-        # (5.5 m from the junction: the widest other arm's kerb 2.5 m, and 3 m on)
-        self.assertEqual(xs, [(44.5, -5.0, 44.5, 5.0), (45.0, -5.5, 55.0, -5.5), (55.5, -5.0, 55.5, 5.0)])
-        self.assertTrue(all(w["x"]["src"] == "corner" and w["x"]["k"] == "none" for w in n.walks if w.get("x")))
+        # (across the main road 5.5 m from the junction: the widest other arm's kerb 2.5 m, and 3 m on; across the side
+        # road where the bottom sidewalk ends at its kerb, heading into it)
+        self.assertEqual(xs, [(44.5, -5.0, 44.5, 5.0), (45.0, -5.0, 55.0, -5.0), (55.5, -5.0, 55.5, 5.0)])
+        self.assertEqual(sorted(w["x"]["src"] for w in n.walks if w.get("x")), ["corner", "corner", "end"])
+        self.assertTrue(all(w["x"]["k"] == "none" for w in n.walks if w.get("x")))
         import walk_graph
         st = walk_graph.stats({"walks": [nw.walk_record(w) for w in n.walks]})
         self.assertEqual((st["pieces"], st["middle"]), (1, 0))
@@ -275,6 +277,53 @@ class Graph(unittest.TestCase):
         import walk_graph
         st = walk_graph.stats({"walks": [nw.walk_record(w) for w in n.walks]})
         self.assertEqual(st["pieces"], 1)  # (over the tracks only at the crossing: the plain footway there is cut)
+
+    def test_walkable(self):
+        w = nw.walkable
+        self.assertTrue(w({"highway": "steps"}))
+        self.assertTrue(w({"highway": "path"}))
+        self.assertTrue(w({"highway": "service", "tunnel": "building_passage"}))  # (a passage through a building)
+        self.assertTrue(w({"highway": "steps", "tunnel": "yes"}))  # (an underpass's steps)
+        self.assertTrue(w({"highway": "steps", "bridge": "yes"}))  # (a footbridge's)
+        self.assertTrue(w({"highway": "cycleway", "foot": "designated"}))
+        self.assertFalse(w({"highway": "cycleway"}))
+        self.assertFalse(w({"highway": "path", "access": "private"}))
+        self.assertFalse(w({"highway": "steps", "foot": "no"}))
+        self.assertFalse(w({"highway": "service", "tunnel": "yes"}))
+
+    def test_crossing_at_a_lone_node(self):
+        data = {"roads": [{"p": p, "w": w, "f": f, "c": int(not f)} for p, w, f in
+                          (([[0, 0], [100, 0]], 5, 0), ([[0, 5], [100, 5]], 2, 1), ([[0, -5], [100, -5]], 2, 1))],
+                "crossingNodes": [(50.0, 0.3, "zebra", False)]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        xs = [w for w in n.walks if w.get("x")]
+        self.assertEqual([(w["x"]["k"], w["x"]["src"], sorted(map(tuple, w["path"].p.round(1).tolist()))) for w in xs],
+                         [("zebra", "node", [(50.0, -5.0), (50.0, 5.0)])])
+
+    def test_an_underpass_meets_the_streets_at_its_ends(self):
+        # (an underpass under a sidewalk, and a footway ending 0.5 m from its middle: joined to the sidewalk, not to it)
+        n = self.net([([[-50, 0], [50, 0]], 2, 1, {}), ([[0, -20], [0, 20]], 2, 1, {"t": 1}),
+                      ([[0.5, 3], [0.5, 40]], 2, 1, {})])
+        U = [k for k, w in enumerate(n.walks) if w.get("under")]
+        self.assertEqual(len(U), 1)  # (whole: nothing cut it)
+        self.assertEqual(round(n.walks[U[0]]["path"].length), 40)
+        self.assertFalse(any(k == U[0] and 0.5 < s < 39.5 for w in n.walks for e in w["links"] for k, s in e))
+
+    def test_a_metro_entrance_is_a_door(self):
+        data = {"roads": [{"p": [[0, 0], [60, 0]], "w": 2, "f": 1, "c": 0}], "entrances": [(20.0, 6.0)]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        self.assertEqual([(d["walk"], d["s"], d["ix"], d["iy"], d.get("metro")) for d in n.doors], [(0, 20, 20.0, 6.0, True)])
+        self.assertEqual(nw.door_record(n.doors[0])[-1], 1)
+
+    def test_a_footbridges_steps_are_a_ramp(self):
+        # (steps up to a footbridge's deck, the line's footway on a bridge: the steps' top end takes the deck's way)
+        data = {"roads": [{"p": [[0, 0], [40, 0]], "w": 2, "f": 1, "c": 0, "b": 1},
+                          {"p": [[-30, 0], [-12, 0]], "w": 2, "f": 1, "c": 0}],
+                "walkways": [{"p": [[-12, 0], [0, 0]], "f": 1, "c": 0, "w": 2, "kind": "steps", "lift": 1}]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        R = [w for w in n.walks if w.get("ramp")]
+        self.assertEqual(len(R), 1)
+        self.assertEqual([k for _, _, k in R[0]["ramp"]], [None, 0])  # (data.roads' index 0: the deck)
 
     def test_islands_dropped(self):
         n = self.net([([[0, 0], [100, 0]], 3, 1, {}), ([[0, 50], [20, 50]], 3, 1, {})])

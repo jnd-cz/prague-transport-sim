@@ -89,15 +89,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   track, the rails, the refuge between, each 1.4-7 m, joined to the sidewalks by footways of 2-3 m. Their kind: the way's
   `crossing` (traffic_signals, uncontrolled, unmarked, zebra, marked) and `crossing:markings`, else a `highway=crossing`
   node on it; Prague's `uncontrolled` is a zebra (marked, no light). Round line 23, 2286 crossing ways: 910
-  uncontrolled, 357 signals, 302 unmarked, 275 zebra, 222 untagged. The line's roads (`tools/build_line.py`) keep
-  footway, pedestrian and living street ways, not `path` or `steps`: a park's paths end 10-20 m short of the street
-  where they join it by steps or a path (line 23 at -650, 620), and part of the footway network stays apart.
+  uncontrolled, 357 signals, 302 unmarked, 275 zebra, 222 untagged. Many more crossings are a `highway=crossing`
+  node on the road alone, the sidewalks being the road's tags: on line 17, 398 of the 1600 crossing nodes in its reach
+  have no crossing way within 12 m. The line's roads (`tools/build_line.py`) keep footway, pedestrian and living street
+  ways, not `path`, `steps`, passages through buildings under other highways, nor footways in a tunnel as walks:
+  round line 23 OSM has 1,600 steps, 300 paths, 400 passages and 18 indoor corridors besides, and a park's paths ended
+  10-20 m short of the street they join by steps (line 23 at -650, 620). `tools/network.py` reads them from the extract.
+- **The survey has no crossing markings and no lowered kerbs** (`tools/zps_layers.py`, `tools/kerbs.py`), but where a
+  sidewalk or paved area runs across a track it is a crossing over it (#146): 2-26 a line under the route's centre
+  line, a few with no OSM way (`tools/network.py` survey_crossings, #683).
 - **The footway network round a line is a band** (`tools/network.py`, #683; `tools/walk_graph.py`): built from the
   roads within 200 m of the route, it holds together along the route only where footways run on beside the tram.
   Where the tram runs on its own track beside a road or through a park with no footway mapped beside it (line 17 s
   5300-5800, 9660-9720, 16250-16420, 17120-18050; line 37 s 2520-2780, 3370-3590), the band falls apart into pieces
-  that join only outside it: line 17's largest piece holds 20 % of its footway, line 37's 37 %, against 87-96 % on 9,
-  22 and 23.
+  that join only outside it. With OSM's paths, steps, passages, underpasses, footbridges and crossing nodes (#683),
+  line 17's largest piece holds 79 % of its footway and line 37's 38 %, against 87 % on 9 and 97 % on 22 and 23. No
+  footway at all lies within 40 m of the track on line 17 between Nádraží Holešovice and Trojská (108 m) and Trojská
+  and Nad Trojou (133 m), and on line 37 between Krejcárek and Palmovka (107 m).
 - **OSM has no grassed-track tag on the tram ways**; mappers draw the grass as areas over the track (`landuse=grass`,
   `village_green`, `leisure=park`: 2026-11 extract, #503). Inside the known grass spans (the maintainer's marks and
   prazsketramvaje.cz's list) they cover 3.7 km and stop 2-5 m short of a footway crossing, 5-15 m of a street's edge

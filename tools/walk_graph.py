@@ -14,10 +14,12 @@ A walk links to others at its ends (`links`: [walk, s cm]); walks linked are one
   along that walk never takes it; a graph's walks meet only at their ends);
 - the rings apart: the pieces other than the largest whose walks close a ring (as many walks as nodes or more): a
   block's sidewalks round it, a park's paths;
+- the platforms unreached: the line's OSM platforms with no walk of the largest piece within REACH m of their outline
+  (the user's test, #683: every stop's platform reachable from the footway network);
 - the crossings by kind and source (version 5: a walk's `x`).
 
-`--check` holds a line to the issue's rules: the largest piece at least LARGEST of the length and no joins into a
-walk's middle.
+`--check` holds a line to the rules: the largest piece at least LARGEST of the length, no joins into a walk's middle,
+every platform reached.
 """
 import argparse
 import json
@@ -29,6 +31,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SMALL = 200.0  # m: a piece this short is an island
 END = 0.5  # m: a link this near a walk's end is at its end
 LARGEST = 0.9  # the largest piece's share of the footway length the check asks for
+REACH = 2.0  # m: a platform with a walk of the largest piece this near its outline is reached
+LINE_REACH = 8.0  # m: one OSM draws as a line along the track's edge (its far side unknown: a sidewalk beyond a lane)
 
 
 def points(p):
@@ -112,6 +116,77 @@ def stats(net):
             "rings": [(v, *at[r]) for v, r in rings]}
 
 
+def seg_dist(x, y, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    t = 0.0 if l2 < 1e-12 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / l2))
+    return math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)
+
+
+def inside(x, y, ring):
+    c = False
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay):
+            c = not c
+    return c
+
+
+def platforms(net, line, reach=REACH):
+    """The line's OSM platforms (data/lineN.json `platforms`, their outlines) none of whose outline lies within `reach`
+    m of a walk of the network's largest piece (nor holds one): [(name, code, x, y)]. A platform the walkers cannot
+    reach: no passenger can get to it (#683, the user's test)."""
+    W = net["walks"]
+    up = list(range(len(W)))
+
+    def find(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+
+    for i, w in enumerate(W):
+        for links in w["links"]:
+            for k, _ in links:
+                up[find(i)] = find(k)
+    size = {}
+    for i, w in enumerate(W):
+        size[find(i)] = size.get(find(i), 0.0) + length(w["p"])
+    big = max(size, key=size.get)
+    grid = {}
+    for i, w in enumerate(W):
+        if find(i) != big:
+            continue
+        q = points(w["p"])
+        if w.get("under"):  # (an underpass reaches only where it comes up: its ends)
+            q = [q[0], q[-1]]
+            for x, y in q:
+                grid.setdefault((math.floor(x / 5), math.floor(y / 5)), []).append((x, y))
+            continue
+        for a, b in zip(q, q[1:]):
+            n = max(1, math.ceil(math.hypot(b[0] - a[0], b[1] - a[1])))
+            for u in range(n + 1):
+                x, y = a[0] + (b[0] - a[0]) * u / n, a[1] + (b[1] - a[1]) * u / n
+                grid.setdefault((math.floor(x / 5), math.floor(y / 5)), []).append((x, y))
+    out = []
+    for pl in line.get("platforms") or ():
+        ring = [tuple(p[:2]) for p in pl.get("p") or ()]
+        if len(ring) < 2:
+            continue
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        near = [q for i in range(math.floor((min(xs) - reach) / 5), math.floor((max(xs) + reach) / 5) + 1)
+                for j in range(math.floor((min(ys) - reach) / 5), math.floor((max(ys) + reach) / 5) + 1)
+                for q in grid.get((i, j), ())]
+        edges = list(zip(ring, ring[1:] + (ring[:1] if pl.get("area") else [])))
+        r = reach if pl.get("area") else LINE_REACH
+        near = [q for i in range(math.floor((min(xs) - r) / 5), math.floor((max(xs) + r) / 5) + 1)
+                for j in range(math.floor((min(ys) - r) / 5), math.floor((max(ys) + r) / 5) + 1)
+                for q in grid.get((i, j), ())]
+        if not any((pl.get("area") and inside(x, y, ring)) or min(seg_dist(x, y, a, b) for a, b in edges) <= r
+                   for x, y in near):
+            out.append((pl.get("name"), pl.get("code"), sum(xs) / len(xs), sum(ys) / len(ys)))
+    return out
+
+
 def read(ln, data=None):
     with open(os.path.join(data or os.path.join(ROOT, "data"), f"line{ln}.network.json"), encoding="utf-8") as f:
         return json.load(f)
@@ -119,6 +194,8 @@ def read(ln, data=None):
 
 def faults(st):
     out = []
+    if st.get("unreached"):
+        out.append(f"{len(st['unreached'])} platforms the walkers cannot reach")
     if st["largest"] < LARGEST:
         out.append(f"the largest piece holds {st['largest']:.0%} of the footway length (at least {LARGEST:.0%})")
     if st["middle"]:
@@ -134,20 +211,26 @@ def main(argv=None):
     ap.add_argument("--data", help="the folder of the network files (default: this checkout's data/)")
     a = ap.parse_args(argv)
     print("| line | version | footways | pieces | the largest | pieces under 200 m | rings apart | dead ends "
-          "| joins into a middle | crossings |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+          "| joins into a middle | platforms unreached | crossings |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     bad = []
     for ln in [s.strip() for s in a.lines.split(",") if s.strip()]:
         net = read(ln, a.data)
         st = stats(net)
+        with open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8") as f:
+            line = json.load(f)
+        st["unreached"] = platforms(net, line)
         cr = ", ".join(f"{k} {v}" for k, v in sorted(st["crossings"].items())) or "-"
         print(f"| {ln} | {net.get('version')} | {st['km']:.1f} km | {st['pieces']} | {st['largest']:.0%} | {st['small']} "
-              f"| {len(st['rings'])} | {len(st['dead'])} | {st['middle']} | {cr} |")
+              f"| {len(st['rings'])} | {len(st['dead'])} | {st['middle']} | {len(st['unreached'])} of "
+              f"{len(line.get('platforms') or ())} | {cr} |")
         if a.dead:
             for i, e, x, y in st["dead"]:
                 print(f"  dead end: walk {i} {'end' if e else 'start'} at {x:.1f},{y:.1f}")
             for v, x, y in st["rings"]:
                 print(f"  a ring apart: {v:.0f} m of footway, at {x:.1f},{y:.1f}")
+            for name, code, x, y in st["unreached"]:
+                print(f"  a platform unreached: {name} {code or ''} at {x:.1f},{y:.1f}")
         bad += [f"line {ln}: {f}" for f in faults(st)]
     if a.check and bad:
         print("\n".join(bad))

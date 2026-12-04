@@ -33,6 +33,8 @@ const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track cent
 // TRAM_FRONT m before it, or over it (#683)
 const TRAM_LOOK = 8, TRAM_FRONT = 5;
 const NEAR_TRAM = { d: 0, s: 0 }; // (_tramWait's nearest point, reused)
+// a metro entrance stands for this many doors where walkers come out and go in (#683)
+const METRO_DOORS = 8;
 // a walker that turns back twice within TURN_ROOM m of walking, or keeps within STILL_R m of a place for STILL_T s
 // while not waiting at a kerb, has nowhere to go and leaves (_turnBack, _leave; #366, #269, #393)
 const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
@@ -286,10 +288,15 @@ export class Traffic {
     for (const W of N.walks) {
       const walk = { path: new Path(pts(W.p)), off: 0, hf: W.link ? null : W.deck ? this.surfaceFn({ b: 1, way: W.way }) : (x, y) => ground.surface(x, y), deck: !!W.deck };
       if (W.link) walk.link = true;
+      // an underpass (#683): walked unseen, under the tracks and the roads (no walker appears on one)
+      else if (W.under) walk.under = true;
+      if (W.plat) walk.plat = true; // (on a platform or island by the tracks, #683: walked beside the tram)
       else addIndex('w', this.walks.length, walk.path);
       // a crossing (#683, network version 5): its kind (signals, zebra, none), where from (osm, corner), whether it
       // crosses the tracks (trk) and the roads it crosses (r: their indexes)
       if (W.x) walk.cross = { k: W.x.k, src: W.x.src, trk: !!W.x.trk, r: W.x.r };
+      // a footbridge's steps or path (#683): its height evenly between its ends', each the deck it meets or the ground
+      if (W.ramp) { walk.hf = this._rampFn(W.ramp); walk.deck = true; }
       this.walks.push(walk);
     }
     N.walks.forEach((W, i) => { this.walks[i].links = W.links.map((e) => e.map(([k, s]) => ({ walk: this.walks[k], s: s / 100 }))); });
@@ -1478,13 +1485,15 @@ export class Traffic {
     for (const w of this.walks) if (!w.link) w.doors = [];
     this.doors = [];
     this.doorIdx = new Map();
-    for (const [k, s, x, y, ix, iy] of N.doors) {
+    for (const [k, s, x, y, ix, iy, metro] of N.doors) {
       const door = { walk: this.walks[k], s: s / 100, x: x / 100, y: y / 100, ix: ix / 100, iy: iy / 100 };
+      if (metro) door.metro = true;
       this.doors.push(door);
       door.walk.doors.push(door);
       const kk = `${Math.floor(door.x / 50)},${Math.floor(door.y / 50)}`;
       if (!this.doorIdx.has(kk)) this.doorIdx.set(kk, []);
-      this.doorIdx.get(kk).push(door);
+      // (a metro entrance, #683: METRO_DOORS times a building's door, where the walkers come from and go to)
+      for (let n = metro ? METRO_DOORS : 1; n > 0; n--) this.doorIdx.get(kk).push(door);
     }
     for (const w of this.walks) w.doors?.sort((a, b) => a.s - b.s);
   }
@@ -1597,6 +1606,17 @@ export class Traffic {
       }
     }
     return false;
+  }
+
+  // (#683) a ramp's height at (x, y): its ends' [x, y, way] (cm; way: data.roads' index of the deck it meets, null for
+  // the ground), evenly between them along the line from one to the other
+  _rampFn(R) {
+    const [a, b] = R.map(([x, y, way]) => ({ x: x / 100, y: y / 100, f: way === null ? (u, v) => this.ground.surface(u, v) : this.surfaceFn({ b: 1, way }) }));
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    return (x, y) => {
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2));
+      return a.f(a.x, a.y) * (1 - t) + b.f(b.x, b.y) * t;
+    };
   }
 
   // a random door at a distance between rMin and rMax from (cx, cy), or null
@@ -1716,8 +1736,11 @@ export class Traffic {
             const pb = pos(w.s);
             if (Math.hypot(pa.x - here.x, pa.y - here.y) < Math.hypot(pb.x - here.x, pb.y - here.y)) w.side = -w.side;
           } else this._turnBack(w, here); // a dead end: back
+        } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
+          // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
+          w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
         } else if ((dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
-          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk) this._turnBack(w, here);
+          && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat) this._turnBack(w, here);
         // (#683) on a crossing over the tracks, at their edge: it waits while a tram comes (once over them, it goes on)
         else if (w.walk.cross?.trk && dA < TRACK_CLEAR && dA < dH - 0.05 && dH >= TRACK_CLEAR && this._tramWait(w, ahead)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
@@ -1747,7 +1770,8 @@ export class Traffic {
       }
       w.x = x; w.y = y; w.hx = hx; w.hy = hy;
       const going = w.leave || Math.hypot(x - cx, y - cy) > 260; // (far off, or leaving)
-      w.alpha = Math.max(0, Math.min(1, w.alpha + (going ? -dt : dt) / FADE));
+      // (in an underpass it sinks out of sight as down the steps, and comes up at the other end, #683)
+      w.alpha = Math.max(0, Math.min(1, w.alpha + (going || w.walk?.under ? -dt : dt) / FADE));
       if (going && w.alpha <= 0) { this.slots[i] = null; continue; }
       // the ground height again only after 0.3 m (a lookup costs ~7 us; walkers go 1.1-1.6 m/s, so
       // most steps reuse it: the step it makes is a few mm on a sloping footway)
