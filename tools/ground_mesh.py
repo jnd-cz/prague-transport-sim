@@ -2623,7 +2623,17 @@ def bed_edges(beds, outline):
         near = tree.query(inside, predicate="dwithin", distance=EDGE_APART)
         near = near[ref_owner[near] < k]  # (the outline, and the edges of earlier tracks; a track's own other edge is apart)
         if len(near):
-            inside, others = cut_back(inside, ref[near])
+            # (the outline as it lies round the edge, whatever chunks hold it: chunked, the outline's ring is cut every
+            # 64 points from where it starts, and that goes by the box. A chunk came within EDGE_APART of a bed's edge
+            # or not by where it ended, and the edge's end joined an outline vertex 9 cm on in a 6 x 6 block's box and
+            # not in the 5 x 5's: (-2164.208, 1080.736) by tile e-1490_n-2084, a vertex in one build only, #715)
+            win = inside.buffer(4 * EDGE_APART)
+            ring = tree.query(win, predicate="intersects")
+            ring = ring[ref_owner[ring] < 0]
+            near_g = np.array([shapely.intersection(ref[i], win) for i in ring.tolist()] +
+                              [ref[i] for i in near.tolist() if ref_owner[i] >= 0], dtype=object)
+            near_g = near_g[~shapely.is_empty(near_g)]
+            inside, others = cut_back(inside, near_g) if len(near_g) else (inside, None)
         else:
             others = None
         for g in shapely.get_parts(inside):

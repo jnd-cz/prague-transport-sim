@@ -1822,6 +1822,23 @@ class Rails(unittest.TestCase):
         self.assertTrue(shapely.normalize(whole).equals_exact(shapely.normalize(split), 0.0))
         self.assertLess(whole.distance(shapely.Point(-732.837, -1495.619)), gm.EDGE_APART + 1e-9)
 
+    def test_bed_edges_are_the_same_wherever_the_outlines_ring_starts(self):
+        # (#715, e-1490_n-2084: the outline's ring is cut in chunks of 64 points from where it starts, and that went by
+        # the box; a bed's edge ending at a notch of the outline joined an outline vertex 9 cm on in one box only)
+        import bed_surface
+        beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {}), ([[4, 0], [4, 100]], {})]))
+        notch = shapely.Polygon([(1.93, 59.0), (2.09, 60.06), (2.2, 60.5), (2.15, 61.0)])
+        outline = shapely.segmentize(shapely.box(-2, 0, 6, 100).difference(notch), 0.5)
+        ring = shapely.get_coordinates(outline.exterior)[:-1]
+        got = []
+        for k in (0, 37, 101, 250, 333):
+            r = np.roll(ring, -k, axis=0)
+            o = shapely.Polygon(np.vstack([r, r[:1]]))
+            got.append(sorted(shapely.to_wkb(shapely.normalize(g)) for g in gm.bed_edges(beds, o)))
+        self.assertTrue(got[0])
+        for g in got[1:]:
+            self.assertEqual(g, got[0])
+
     def test_a_point_off_the_rail_is_judged_at_the_rail(self):
         # (the outline's edge on the right rail: a point 0.5 mm past it lies outside, its foot on the rail on the edge;
         # it counts, at the rail's height)
