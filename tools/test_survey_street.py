@@ -70,10 +70,13 @@ class Surface(unittest.TestCase):
     def test_kerbs_and_crown(self):
         _, at = surface([road()], crowned)
         x = np.arange(30.0, 90.0, 1.0)
-        # (at the kerbs, the survey's line; in the middle, the crown the lidar shows, within 2 cm)
+        # (at the kerbs, the survey's line; in the middle, most of the crown the lidar shows: the smoothing along the
+        # street (CROWN_WAVE) takes some of a crown 14 m across, never adds to it)
         self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0)).max(), 0.02)
-        mid = at(x, np.full(len(x), W / 2))
-        self.assertLess(np.abs(mid - crowned(x, W / 2)).max(), 0.02)
+        rise = at(x, np.full(len(x), W / 2)) - plane(x, 0)
+        self.assertGreater(rise.min(), 0.5 * CROWN)
+        self.assertLess(rise.max(), CROWN + 0.005)
+        self.assertLess(np.ptp(rise), 0.01)  # (the same all along)
 
     def test_level_stays_the_surveys(self):
         """The lidar 0.12 m over the survey everywhere, a slow wave along: the kerbs stay on the survey's level."""
@@ -112,10 +115,11 @@ class Surface(unittest.TestCase):
         """A road split at x 60 by a line drawn straight from kerb to kerb, under the crown: no trough along it."""
         a = road(pts=[(0.0, 0.0), (60.0, 0.0), (60.0, W), (0.0, W)])
         b = road(pts=[(60.0, 0.0), (LEN, 0.0), (LEN, W), (60.0, W)])
-        _, at = surface([a, b], crowned)
-        x = np.arange(50.0, 71.0, 1.0)
-        mid = at(x, np.full(len(x), W / 2))
-        self.assertLess(np.abs(mid - crowned(x, W / 2)).max(), 0.02)
+        _, split = surface([a, b], crowned)
+        _, whole = surface([road()], crowned)
+        x = np.arange(50.0, 71.0, 0.5)
+        for y in (2.0, W / 2, W - 2.0):
+            self.assertLess(np.abs(split(x, np.full(len(x), y)) - whole(x, np.full(len(x), y))).max(), 0.005)
 
     def test_raised_belt(self):
         """A tram belt (y 14-20) 0.12 m over the road, their shared line at the belt's top: a line between two of the

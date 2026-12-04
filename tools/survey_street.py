@@ -6,8 +6,11 @@ ground") found the survey's outline within 20 cm of the lidar on 88-90 % of the 
 crown: a surface through the kerbs lies 4-8 cm under IPR more than 6 m in, and 2-5 cm under the rails. So the street's
 level is the survey's and its shape across is the lidar's (the maintainer, #1039):
 
-- **the level**: each carriageway area's membrane through its outline (the Laplace equation on IPR's 1 m cells, the
-  outline's height at the nearest point of its rings round them), level where the outline is, curving only as it does;
+- **the level**: the membrane through the street's outline (the Laplace equation on IPR's 1 m cells, the outline's
+  height at the nearest point of its rings round them), level where the outline is, curving only as it does. Over its
+  carriageway areas together: a line between two of them holds no height (one drawn across a street runs straight from
+  kerb to kerb, under the crown), unless their own membranes differ across it by more than STEP_CUT (a wall between
+  two levels);
 - **the crown**: IPR less the membrane on open ground (not within COVER_EDGE of a deck or a level-1 area, not a pit's
   or a ramp's fill, not more than CROWN_PULL off), smoothed (a curvature penalty halving waves of CROWN_WAVE m) over the
   carriageway's cells together, held to 0 on the survey's lines round them (the boundary layer of cells next to none
@@ -46,7 +49,10 @@ MARGIN = 50.0  # m round a box over which the surface is solved: a membrane's pu
 # e^(-pi 50 / 20), 4e-4, across that; past it an area is cut with no condition (a square and its neighbour agree)
 COVER_EDGE = 1.0  # m round a deck or a level-1 area: IPR's 1 m cells smear a structure's edge over the next one
 CROWN_PULL = 0.3  # m: IPR further than this off the membrane is no crown (a pit, a hump, an object, a wall's smear)
-CROWN_WAVE = 10.0  # m: the crown's smoothing halves IPR's waves of this length (street_profile.JUNCTION_WAVE)
+CROWN_WAVE = 20.0  # m: the crown's smoothing halves IPR's waves of this length. Calibrated on lines 37 / 17 (the bench,
+# --crown-wave): the top of rail within 10 cm at 5, 10, 20, 40 m: 71.6 / 65.6, 74.1 / 70.5, 74.6 / 71.4, 64.2 / 67.8 %
+# (IPR 67.7 / 63.7, the street as built 71.6 / 68.4); the lint's waves on roads 28 / 114, 30 / 92, 17 / 78, 15 / 89
+# (IPR 33 / 285, built 107 / 113): at 40 m the crown flattens and the rails fall towards the membrane's (61.6 / 65.1)
 CROWN_HOLD = 0.01  # the crown's pull towards 0 against the data's 1: past a few metres from open ground it fades
 STEP_CUT = 0.3  # m between neighbouring cells' membranes: a wall between two areas, the crown not carried across
 EDGE_IN = 1.5  # m in from an outline cell where IPR tells whether the line is this side's surface (past the smear)
@@ -135,6 +141,52 @@ def membrane(inside, rings, cx, cy, beyond=None):
     out = np.full(inside.shape, np.nan)
     out[inside] = spsolve(A, b) if n > 1 else b / max(diag[0] + eps, 1e-9)
     return out
+
+
+def street_membrane(act, Ma, aid, rings, gx0, gy0, beyond):
+    """The membrane over a street's areas together (act: their cells on a grid of 1 m cells, cell (i, j) at (gx0 + i,
+    gy0 - j)): neighbours in two areas are joined unless the areas' own membranes (Ma) differ by more than STEP_CUT;
+    a neighbour off the areas, or across such a step, holds the cell's own area's outline height nearest it (rings:
+    {area: its Rings}, aid: each cell's area); one past the grid's cut in a survey area (beyond, the grid with a cell
+    round it) no condition. Returns the membrane and the cells next to a step between two areas."""
+    ny, nx = act.shape
+    idx = np.full(act.shape, -1, np.int64)
+    n = int(act.sum())
+    idx[act] = np.arange(n)
+    jj, ii = np.nonzero(act)
+    k = idx[jj, ii]
+    rows, cols, diag, b = [], [], np.zeros(n), np.zeros(n)
+    walled = np.zeros(act.shape, bool)
+    hold = []  # (unknown, x, y, area)
+    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        j2, i2 = jj + dj, ii + di
+        ing = (j2 >= 0) & (j2 < ny) & (i2 >= 0) & (i2 < nx)
+        nb = np.full(len(k), -1, np.int64)
+        nb[ing] = idx[j2[ing], i2[ing]]
+        joined = nb >= 0
+        step = np.zeros(len(k), bool)
+        step[joined] = np.abs(Ma[jj[joined], ii[joined]] - Ma[j2[joined], i2[joined]]) > STEP_CUT
+        joined &= ~step
+        walled[jj[step], ii[step]] = True
+        rows.append(k[joined])
+        cols.append(nb[joined])
+        diag[k[joined]] += 1
+        free = ~ing & beyond[j2 + 1, i2 + 1]
+        held = ~joined & ~free
+        diag[k[held]] += 1
+        hold.append(np.column_stack([k[held], gx0 + i2[held], gy0 - j2[held], aid[jj[held], ii[held]]]))
+    H = np.concatenate(hold)
+    for a in np.unique(H[:, 3]).astype(np.int64):
+        m = H[:, 3] == a
+        np.add.at(b, H[m, 0].astype(np.int64), rings_at(rings[a], H[m, 1], H[m, 2])[0])
+    eps = 1e-6  # (a part with no outline in the grid, cut on every side: held weakly at its areas' mean)
+    b += eps * float(np.nanmean(Ma[act]))
+    rows, cols = np.concatenate(rows), np.concatenate(cols)
+    A = sparse.csc_matrix((np.concatenate([diag + eps, -np.ones(len(rows))]),
+                           (np.concatenate([np.arange(n), rows]), np.concatenate([np.arange(n), cols]))), shape=(n, n))
+    out = np.full(act.shape, np.nan)
+    out[act] = spsolve(A, b) if n > 1 else b / max(diag[0] + eps, 1e-9)
+    return out, walled
 
 
 def bilinear(G, x0, y0, x, y):
@@ -326,9 +378,11 @@ class SurveyStreet:
         I, J = np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1))
         cx, cy = F.from_jtsk(ipr.e0 + I, ipr.n0 - J)
         cx, cy = np.asarray(cx, float), np.asarray(cy, float)
-        M = np.full(I.shape, np.nan)
+        Ma = np.full(I.shape, np.nan)  # (each area's own membrane, through its own outline)
         src = np.zeros(I.shape, np.int8)
+        aid = np.full(I.shape, -1, np.int64)
         ny, nx = I.shape
+        beyond = np.zeros((ny + 2, nx + 2), bool)  # (the grid and a cell round it: past the cut, a survey area's)
         gx0, gy0 = float(cx[0, 0]), float(cy[0, 0])  # (1 m cells: cell (i, j) at (gx0 + i, gy0 - j), on or off the grid)
         clip = shapely.box(gx0 - 0.5, gy0 - ny + 0.5, gx0 + nx - 0.5, gy0 + 0.5)
         edges = []  # (row, col, the point EDGE_IN m in) of each outline cell
@@ -354,8 +408,10 @@ class SurveyStreet:
                 src[sl][win] = 2
                 continue
             m = membrane(inside, v["rings"], PX, PY, beyond=inpoly & ~on)[1:-1, 1:-1]
-            M[sl][win] = m[win]
+            Ma[sl][win] = m[win]
             src[sl][win] = 1
+            aid[sl][win] = k
+            beyond[ja + 1:jb + 2, ia + 1:ib + 2] |= inpoly & ~on
             # (the cells on the outline, and the way in from each: the distance to the rings, signed, and its gradient)
             lines = shapely.MultiLineString([np.vstack([r.xy, r.xy[:1]]) for r in v["rings"]])
             D = shapely.distance(lines, shapely.points(PX, PY))
@@ -376,6 +432,12 @@ class SurveyStreet:
                 edges.append(np.column_stack([rj + ja + 1, ri + ia + 1, ex + EDGE_IN * ux / u, ey + EDGE_IN * uy / u,
                                               ex - EDGE_IN * ux / u, ey - EDGE_IN * uy / u]))
         act = src == 1
+        # (one membrane over the street's areas together: a line between two of them holds no height, unless their own
+        # membranes differ across it by more than STEP_CUT, a wall between two levels. A line drawn across a street
+        # runs straight from kerb to kerb under its crown, and each area's membrane through it dipped along it: a
+        # trough of 5 cm in a crown of 8 that the crown's 20 m smoothing could not fill, test_split_across)
+        M, walled = street_membrane(act, Ma, aid, {k: self.verdict(k)["rings"] for k in np.unique(aid[act])},
+                                    gx0, gy0, beyond) if act.any() else (Ma, np.zeros(I.shape, bool))
         z = np.full(I.shape, np.nan)
         cr = np.full(I.shape, np.nan)
         if act.any():
@@ -401,6 +463,7 @@ class SurveyStreet:
             round_[:-1, :] |= ~ours[1:, :]
             round_[:, 1:] |= ~ours[:, :-1]
             round_[:, :-1] |= ~ours[:, 1:]
+            round_ |= walled
             if edges:
                 Eg = np.concatenate(edges)
                 Eg = Eg[round_[Eg[:, 0].astype(int), Eg[:, 1].astype(int)]]
@@ -420,6 +483,7 @@ class SurveyStreet:
             z[act] = M[act] + cr[act]
         # (an area on the lidar is left to the raster as street_profile reads it, with its covers: Target's fallback)
         out = {"x0": float(cx[0, 0]), "y1": float(cy[0, 0]), "z": z, "src": src, "crown": cr, "membrane": M,
+               "own": Ma,
                "held": held if act.any() else np.zeros(I.shape, bool)}
         while len(self.grids) >= GRIDS_KEPT:  # (a line's squares one after another: the last few kept, not all)
             self.grids.pop(next(iter(self.grids)))
