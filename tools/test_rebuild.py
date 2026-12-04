@@ -696,5 +696,26 @@ class ExpectTest(unittest.TestCase):
         self.assertIn("no expected time from the step cache (raw/dtm); the history's: 50 min", out.getvalue())
 
 
+
+class Timeline(unittest.TestCase):
+    def test_each_step_goes_into_the_timeline_with_its_seconds_cpu_and_peak(self):
+        """#1041: a step run and a step skipped, a line each in reports/rebuild/timeline.jsonl."""
+        buf = io.StringIO()
+        with mock.patch.object(rebuild, "TIMELINE", buf):
+            rebuild.timeline("line17", ["ground_mesh.py", "--line", "17"], 100.0, {"cpu": 812.5, "peak_gb": 7.31}, 0)
+            rebuild.timeline("city", ["track_graph.py"], 50.0, None, "skip")
+        rows = [json.loads(x) for x in buf.getvalue().splitlines()]
+        self.assertEqual([(r["where"], r["step"], r["args"], r["cpu"], r["peak_gb"], r["exit"]) for r in rows],
+                         [("line17", "ground_mesh", ["--line", "17"], 812.5, 7.31, 0), ("city", "track_graph", [], None, None, "skip")])
+        self.assertEqual(rows[0]["start"], 100.0)
+        with mock.patch.object(rebuild, "TIMELINE", None):   # (no file: nothing written, nothing raised)
+            rebuild.timeline("city", ["track_graph.py"], 50.0, None, "skip")
+
+    def test_a_steps_summary_line_shows_its_peak(self):
+        line = rebuild.summary([("ground_mesh.py", 300, 0, "inputs changed", "k", {"cpu": 900, "peak_gb": 7.3}, True)])
+        self.assertIn("7.3 GB", line)
+        self.assertIn("cpu   900 s", line)
+
+
 if __name__ == "__main__":
     unittest.main()

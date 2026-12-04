@@ -514,9 +514,56 @@ class _Tracer:
         replace(tmp, path)
 
 
+def own_job():
+    """Windows: this process in a Job Object of its own, which every process it starts joins (nested in the heavy job's,
+    baseline_store.contain): a handle for peak_gb(), or None where the system refuses it or elsewhere. Accounting only,
+    no limit: closing it ends nothing. #1041."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = ctypes.c_void_p
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    h = k.CreateJobObjectW(None, None)
+    if not h:
+        return None
+    if not k.AssignProcessToJobObject(h, k.GetCurrentProcess()):
+        k.CloseHandle(ctypes.c_void_p(h))
+        return None
+    return h
+
+
+def peak_gb(job=None):
+    """The most memory the step held at once, GB: with own_job()'s handle the job's peak commit (every process of the
+    step together); elsewhere the largest of its processes' peak resident size (getrusage). None where neither is
+    known."""
+    if job is not None:
+        import ctypes
+
+        class Limits(ctypes.Structure):  # (JOBOBJECT_EXTENDED_LIMIT_INFORMATION: the basic limits, IO counters, then sizes)
+            _fields_ = [("basic", ctypes.c_byte * (64 if ctypes.sizeof(ctypes.c_void_p) == 8 else 48)),
+                        ("io", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.QueryInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
+        lim = Limits()
+        if k.QueryInformationJobObject(ctypes.c_void_p(job), 9, ctypes.byref(lim), ctypes.sizeof(lim), None):
+            return lim.PeakJobMemoryUsed / 1e9
+        return None
+    try:
+        import resource
+    except ImportError:
+        return None
+    kb = max(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+    return kb * (1 if sys.platform == "darwin" else 1024) / 1e9   # (macOS reports bytes, Linux KiB)
+
+
 def trace(root, record, tool, args):
     """Run tool as __main__ with args, recording what it reads and writes; the record is written on success."""
     import runpy
+    job = own_job()
     t = _Tracer(root, record)
     t.install()
     sys.argv = [tool, *args]
@@ -563,6 +610,9 @@ def trace(root, record, tool, args):
            "outputs": dict(sorted(outputs.items())), "secs": round(time.time() - t0, 1),
            "cpu": round(cpu, 1),  # (all the process's threads and its children's, imports too: the cores it kept busy)
            "when": time.strftime("%Y-%m-%d %H:%M"), "hashes": hashes.new}
+    peak = peak_gb(job)
+    if peak is not None:
+        rec["peak_gb"] = round(peak, 2)   # (the most it held at once: #1041)
     if missing:
         rec["untraced"] = f"{missing} child process(es) left no trace"
     tmp = f"{record}.part"
