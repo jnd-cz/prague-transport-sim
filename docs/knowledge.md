@@ -678,6 +678,47 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   and 1.03 m under the deck's top, moves together, where a fixed 1 m under the top had split it. A level between the
   floor and the deck stays (the forecourt over the tram's tunnel, #449), and so does an area across the way: the tram
   over a footway's underpass at line 37's east end lies at its rails' top, IPR 2.3-4.2 m under them.
+- **The survey's planes against the lidar on solid ground** (#1018, `tools/bench/survey_planes.py` on main 0475e65's
+  data, 2026-12-04; 4 min for the five lines). Each level-0 street area as built is read on IPR's 1 m cells inside it,
+  open ground only: no level-1 area, OSM building, bridge or covered way within 1 m, no tree crown (4 m), no pit or
+  ramp fill, no construction site (lines 9 / 17 / 22 / 23 / 37: 2.5 / 2.2 / 2.2 / 1.0 / 1.3 million cells). The
+  survey's surface two ways: the outline triangulated (the page before #512) and a membrane through it (Laplace on the
+  cells, the outline's heights round them). On the cells the two differ by under 1 point in the shares of the street
+  classes together, by up to 3 on parking and paved (the triangulated outline closer), so the table is the membrane's,
+  survey − IPR. "Within" is the share of cells, "spread" the 80th percentile off the median, the
+  last column the areas whose own median is more than 0.3 m off:
+
+  | class | within 10 cm | within 20 cm | spread | median | rms < 5 m / 5-21 m / > 21 m | areas over 0.3 m |
+  |---|---|---|---|---|---|---|
+  | road | 71-75 % | 92-94 % | 11-13 cm | -1.5 to +0.3 cm | 4-5 / 6-9 / 10-20 cm | 1-11 of 130-339 |
+  | tram | 43-67 % | 71-93 % | 14-22 cm | -1 to +5 cm | 3-9 / 3-14 / 6-27 cm | 0-3 of 18-64 |
+  | parking | 50-62 % | 73-86 % | 16-25 cm | -3 to +4 cm | 3-8 / 7-13 / 9-26 cm | 3-19 of 53-259 |
+  | sidewalk | 60-68 % | 82-86 % | 15-18 cm | -3 to 0 cm | 10-15 / 11-13 / 17-26 cm | 17-70 of 403-1053 |
+  | all street classes | 66-71 % | 88-90 % | 13-15 cm | -2 to 0 cm | 6-9 / 8-11 / 13-21 cm | 21-98 of 658-1805 |
+  | paved (yards) | 24-36 % | 41-58 % | 44-82 cm | -6 to 0 cm | 12-19 / 20-34 / 27-52 cm | 220-856 of 834-2028 |
+
+  - **The road's crown is not in the outline.** The road's offset by distance in from its outline: -1.3 to +1.1 cm
+    within 3 m, -2.4 to -0.5 cm at 3-6 m, -7.9 to -4.4 cm beyond 6 m (the lidar higher). Against DI's and DTMP's top
+    of rail (1 m stations on solid street cells, 42-102 thousand a line) the membrane lies 2.0-5.4 cm under it, within
+    10 cm at 62-78 %; IPR -0.4 to -2.5 cm, 64-90 %; the street as built -0.2 to -1.5 cm, 68-91 %. A surface through
+    the kerbs needs the crown from the rails or the lidar.
+  - **Where the waves come from.** lint.js streetWaviness read the same way on each source, on solid samples only
+    (15-93 thousand a line), over 8 cm off the 21 m mean: IPR 160-1220, the triangulated outline 196-1644, the membrane
+    89-1271, the street as built 89-1087. On roads the triangulated outline has 1.5-7.5x IPR's (its facets' kinks),
+    the membrane 0.6-1.5x. On sidewalks every source has them (line 17: IPR 854, membrane 876, built 753):
+    they are the ground's own relief where the lint's lines cross entrances and crossings, not an artifact of one
+    source. Along the rails (the source − top of rail, the same 21 m mean) the membrane and the street as built wave at
+    0.4-0.8 %, IPR at 0.8-1.6 %, the triangulated outline at 1.2-1.7 %.
+  - **The places over 0.3 m** (membrane − IPR, 4 cells or more), on the street classes (paved apart), count / m2 for
+    lines 9 / 17 / 22 / 23 / 37:
+    - a whole area off: 90 / 98 / 60 / 21 / 64, 6-43 thousand m2;
+    - at the outline with no step in IPR (an outline vertex off): 857 / 479 / 874 / 291 / 356, 19-63 thousand m2;
+    - at the outline where IPR steps (a wall or a kerb the outline has at its other level): 996 / 711 / 826 / 362 / 329,
+      8-28 thousand m2;
+    - inside with the lidar higher: 112 / 105 / 97 / 42 / 77; with it lower: 92 / 80 / 57 / 29 / 42 (1-9 thousand m2
+      each).
+    The paved yards have 941-2198 places a line, 73-212 thousand m2. The causes are the bench's geometric rules; they
+    are not yet checked on pictures.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**
