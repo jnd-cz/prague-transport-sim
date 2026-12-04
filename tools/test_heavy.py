@@ -65,7 +65,9 @@ class Queue(unittest.TestCase):
         r = subprocess.run(self.heavy("a job", "--", sys.executable, "-I", "-c", code), env=self.env,
                            capture_output=True, text=True, timeout=60)
         self.assertEqual((r.returncode, r.stdout.strip()), (3, "True"), r.stderr)
-        self.assertIn("heavy.py: a job done in", r.stderr)
+        # (#1019: each line with its clock time; the end as its record keeps it)
+        self.assertRegex(r.stderr, r"(?m)^\d\d:\d\d heavy.py: a job starts$")
+        self.assertRegex(r.stderr, r"(?m)^\d\d:\d\d heavy.py: a job done in \d+ s, exit 3")
         self.assertEqual(self.states(), [])
 
     def test_the_command_waits_for_the_job_running(self):
@@ -185,7 +187,7 @@ class Queue(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         self.assertEqual(r.stdout.strip(), "python 200 True True", r.stderr)  # (the median of the full runs)
         r = subprocess.run(self.heavy("--history"), env=self.env, capture_output=True, encoding="utf-8", timeout=60)
-        self.assertIn("python | 3 | 3.3 | 1.5 | 1.0", r.stdout)
+        self.assertIn("python | 3 | 3.3 | 3.3 | 1.5 | 1.0 | -", r.stdout)  # (#1019: the last 10's median; none stated)
         self.assertRegex(r.stdout, r"ended: k \(python\) at .* after 2 min: idle: …")
 
     def test_stop_refuses_what_is_not_this_checkouts_job(self):
@@ -288,11 +290,11 @@ class Alerts(unittest.TestCase):
         with mock.patch.object(baseline_store, "LOCKS", q.locks):
             self.assertEqual(heavy.alerts(out=out, sleep=look), 0)
         self.assertEqual(len(looks), 1)
-        self.assertRegex(out.getvalue(), rf"^heavy jobs: a in \S+, running 0 min: LATE ×2.2 \(pid {a.pid}\)\. ")
+        self.assertRegex(out.getvalue(), rf"^\d\d:\d\d heavy jobs: a in \S+, running 0 min: LATE ×2.2 \(pid {a.pid}\)\. ")
         clock, out = iter(range(0, 1000, 15)), io.StringIO()  # (no such job: said after GRACE s)
         with mock.patch.object(baseline_store, "LOCKS", q.locks):
             self.assertEqual(heavy.alerts([4242424], out=out, sleep=lambda s: None, clock=lambda: next(clock)), 0)
-        self.assertEqual(out.getvalue(), "heavy jobs: no heavy job of pid 4242424 runs or waits\n")
+        self.assertRegex(out.getvalue(), r"^\d\d:\d\d heavy jobs: no heavy job of pid 4242424 runs or waits\n$")
         with mock.patch.object(heavy, "alerts", lambda pids: pids):
             self.assertEqual(heavy.main(["--alerts", "12", "34"]), [12, 34])
             self.assertEqual(heavy.main(["--alerts"]), [])

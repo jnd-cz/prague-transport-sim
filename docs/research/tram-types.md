@@ -86,7 +86,10 @@ mobilnitabla's type table gives its middles, 140 / 170 / 210 / 250 / 340 A; #100
   / 0.73 / 1.07 m/s² and the model's steps 0.33 / 0.59 / 0.77 / 0.93 / 1.11; coasting gives about 0.07 [D]. The two
   levels the drivers used most are the table's steps 1 and 2, which the model cannot make. **Verdict:** the table's
   140 / 170 / 210 / 250 A on steps 1–4, with ČKD's 350 A on step 5 [D]. The phone zeroed at a stand carries the
-  stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this. Krupička 2017
+  stand's gradient (about 0.1 m/s² a per cent), and the T2R rides' phones drift too far to add to this.
+  `tools/ride_log.py` reproduces these numbers (#1016). Taking each stand's grade from IPR's 1 m terrain at its GPS
+  position out of its zero leaves the 13 stands' biases no steadier (their spread 0.34 → 0.42 m/s²) [D]: the terrain
+  does not give a stand's grade well enough, and a barometer's recording is still to try. Krupička 2017
   (Tab. 1, p. 12, held) lists drive 220 / 290 / 360 / 420 / 480 max. A (ČKD: step 1 at 220–240, step 5 at 460–480)
   and brake 140 / 170 / 210 / **350** / 360 max. A [S]: step 4 at 350 A beside step 5's 360 is probably 250 mistyped
   [D].

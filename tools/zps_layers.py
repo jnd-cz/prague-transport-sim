@@ -46,7 +46,8 @@ LEFT_OUT = {
     "010000017703": "Komín: a chimney",
     "010000017903": "Skleník: a greenhouse",
     "010000018103": "Zahradní bazén: a garden pool",
-    "010000018303": "Patka, deska, monolit, pilíř: a footing, a slab or a pillar (a gantry's base in a road, #548)",
+    "010000018303": "Patka, deska, monolit, pilíř: a footing, a slab or a pillar (a gantry's base in a road, #548); "
+                    "those at a deck are kept apart as `footings`, an abutment's foot (FOOTING, tools/dtm.py, #996)",
     "010000019303": "Čelo propustku: a culvert's head",
     "010000019703": "Podzemní objekt ZPS: underground, not on the ground",
     "010000020503": "Jezero: a lake",
@@ -58,6 +59,10 @@ LEFT_OUT = {
     "010000033103": "Hráz: a dam",
     "010000033803": "Vegetační mísa: a tree pit; pits in a sidewalk lie flush with it from the sidewalk's own area (#696)",
 }
+
+# The footings' layer: no class of the world, but its outlines at a deck are kept as `footings` (tools/dtm.py): where a
+# deck lands on its abutment, the footing's side along the street under the deck is the abutment's foot (#996)
+FOOTING = "010000018303"
 
 
 def summary(areas):

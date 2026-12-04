@@ -168,6 +168,13 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
                     out.append({'s': s, 'start': s - (r.get('w') or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
                                 'car': bool(not r.get('f') and r.get('c'))})
                 break
+    return sorted(out + point_conflicts(R, crossings, osm_tram, stops), key=lambda c: c['s'])
+
+
+def point_conflicts(R, crossings, osm_tram, stops):
+    """The conflicts of the crossings (s along the route) and of OSM's tram signals ([(x, y)] or None), the tail of
+    `route_conflicts` (tools/city_placement.py takes the streets' part from the edges, the rest from here): a
+    crossing along a platform is the platform's own walkway where OSM has signals there and no tram signal near it."""
     tram = []
     for x, y in osm_tram or ():
         s, d = R.nearest(x, y)
@@ -177,9 +184,108 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
     def in_platform(s):
         return osm_tram is not None and any(st.get('p0') is not None and st['p0'] + 2 < s < st['p1'] - 0.5 for st in stops) \
             and not any(abs(t - s) < 5 for t in tram)
-    out += [{'s': s, 'start': s - 2, 'car': False} for s in crossings if not in_platform(s)]
-    out += [{'s': s, 'start': s - 2.5, 'car': False} for s in tram]
-    return sorted(out, key=lambda c: c['s'])
+    return [{'s': s, 'start': s - 2, 'car': False} for s in crossings if not in_platform(s)] \
+        + [{'s': s, 'start': s - 2.5, 'car': False} for s in tram]
+
+
+# What OSM gives along the track (tools/build_line.py for a line's route, tools/city_placement.py for the city's walks):
+# a traffic signal within SIGNAL_REACH m of the route, signals within SIGNAL_GROUP m of each other along it one
+# junction, its tram signal SIGNAL_BACK m before the first; a level crossing within LEVEL_REACH m, any other crossing
+# within CROSSING_REACH, a crossing within CROSSING_GAP m after one kept the same
+SIGNAL_REACH, SIGNAL_GROUP, SIGNAL_BACK, SIGNAL_END = 30.0, 45.0, 6.0, 30.0
+LEVEL_REACH, CROSSING_REACH, CROSSING_GAP = 4.0, 8.0, 25.0
+
+
+def point_kind(tags):
+    """(kind, reach in m) of an OSM node along the track: ('signal', SIGNAL_REACH) a traffic signal, ('level', ...) a
+    level crossing, ('crossing', ...) a pedestrian or tram crossing; None for anything else."""
+    if tags.get('highway') == 'traffic_signals':
+        return 'signal', SIGNAL_REACH
+    if tags.get('railway') in ('tram_level_crossing', 'level_crossing'):
+        return 'level', LEVEL_REACH
+    if tags.get('railway') in ('tram_crossing', 'crossing') or tags.get('highway') == 'crossing':
+        return 'crossing', CROSSING_REACH
+    return None
+
+
+def raw_signals(found, length):
+    """The tram signals before OSM's traffic signals: `found` [(s, id)] along the route, those within SIGNAL_GROUP of
+    the one before one junction: [{s, cross, ids}], s SIGNAL_BACK m before its first, `cross` the middle of the
+    junction's; none within SIGNAL_END m of the route's ends."""
+    groups = []
+    for s, i in sorted(found, key=lambda q: q[0]):
+        if groups and s - groups[-1][-1][0] < SIGNAL_GROUP:
+            groups[-1].append((s, i))
+        else:
+            groups.append([(s, i)])
+    out = []
+    for g in groups:
+        s0 = g[0][0] - SIGNAL_BACK
+        if s0 < SIGNAL_END or s0 > length - SIGNAL_END:
+            continue
+        out.append({'s': s0, 'cross': (g[0][0] + g[-1][0]) / 2, 'ids': [i for _, i in g]})
+    return out
+
+
+def merged_crossings(found):
+    """The crossings along the route ([s]), one where several lie within CROSSING_GAP m after the first."""
+    out = []
+    for s in sorted(found):
+        if out and s - out[-1] < CROSSING_GAP:
+            continue
+        out.append(s)
+    return out
+
+
+ROAD_WIDTH = {'motorway': 16, 'trunk': 14, 'primary': 12, 'secondary': 10, 'tertiary': 8, 'primary_link': 7,
+              'secondary_link': 7, 'tertiary_link': 6, 'trunk_link': 7, 'residential': 6.5, 'unclassified': 6,
+              'living_street': 5, 'service': 4, 'pedestrian': 6, 'footway': 2.5}
+CAR_ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'motorway_link',
+             'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link')
+
+
+def road(t, line):
+    """A road as the build keeps it ({p, w, f, c, z, n, b, t, ln, lf, lb, o}) from an OSM way's tags `t` and its
+    points `line` (metres), or None where it is left out (a building passage, an area)."""
+    # (road tunnels are kept, flagged "t": the game runs their cars below ground and draws portals)
+    if t.get("tunnel") == "building_passage" or t.get("area") == "yes":
+        return None
+    w = ROAD_WIDTH.get(t.get("highway"), 5)
+    if "lanes" in t:
+        try:
+            w = max(w, int(t["lanes"].split(";")[0]) * 3.2)
+        except ValueError:
+            pass
+    hw = t.get("highway")
+    r = {"p": [[round(x, 1), round(y, 1)] for x, y in line], "w": w,
+         "f": 1 if hw in ("footway", "pedestrian", "living_street") else 0,
+         "c": 1 if hw in CAR_ROADS and t.get("service") is None
+         and not any(t.get(k) in ("no", "private", "destination", "delivery")
+                     for k in ("access", "vehicle", "motor_vehicle", "motorcar")) else 0}
+    if hw == "footway" and t.get("footway") == "crossing" and (
+            t.get("crossing") in ("zebra", "marked", "uncontrolled", "traffic_signals", "pedestrian_signals")
+            or t.get("crossing:markings") not in (None, "no") or t.get("crossing_ref") == "zebra"):
+        r["z"] = 1  # painted pedestrian crossing (zebra)
+    if t.get("name"):
+        r["n"] = t["name"]  # street name: where a review finding is (src/review.js, #129)
+    if t.get("bridge") not in (None, "no"):
+        r["b"] = 1
+    if t.get("tunnel") == "yes":
+        r["t"] = 1
+    # lanes as tagged (the game drives one lane per direction unless these say more)
+    for tag, k in (("lanes", "ln"), ("lanes:forward", "lf"), ("lanes:backward", "lb")):
+        try:
+            n = int(str(t.get(tag, "")).split(";")[0])
+            if 0 < n < 9:
+                r[k] = n
+        except ValueError:
+            pass
+    ow = t.get("oneway")
+    if ow in ("yes", "true", "1") or t.get("junction") == "roundabout":
+        r["o"] = 1
+    elif ow == "-1":
+        r["o"] = -1
+    return r
 
 
 def place_signals(signals, C, stops, targets):

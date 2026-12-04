@@ -8450,6 +8450,38 @@
       "off the lidar m": 0.5
      },
      "why": "the road under the bridge lies on the ground, IPR's raster: road 8529's own outline points under the deck stand within 0.3 m of it (but two at its south edge, 3 m under it). Batch C's file climbed into the deck"
+    },
+    {
+     "name": "along the sidewalk at the abutment's foot, 1 m from it",
+     "from": [
+      -8282.74,
+      -1436.29
+     ],
+     "to": [
+      -8245.12,
+      -1442.85
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "off the chord m": 0.4
+     },
+     "why": "the sidewalk 8671 runs along the abutment's foot (the survey's footing, layer 010000018303: its low side the sidewalk's back edge, (-8277.0, -1438.3) 340.80 m to (-8251.2, -1442.8) 339.39 m) at its own level under the deck's end and past it either side. IPR's raster under the deck's end ramps up to the approach road's 346.6 m from 5 m into the road (#996): the ground followed it, 2.5-3 m over the survey here"
+    },
+    {
+     "name": "across the deck's end up to the abutment, x = -8265",
+     "from": [
+      -8265.0,
+      -1426.0
+     ],
+     "to": [
+      -8265.0,
+      -1439.8
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "sloping m": 1.0
+     },
+     "why": "the road and its sidewalk under the deck's end are level (a crossfall, a kerb) up to the abutment's face 0.6 m past the section's end: the survey's road edge here 339.3-340.2 m, DMR 5G 339.8-340.1 m from y -1428 to -1440. IPR's raster climbs from 340.3 m at y -1433 to 344.6 at -1440 (#996), and the ground followed it"
     }
    ]
   },

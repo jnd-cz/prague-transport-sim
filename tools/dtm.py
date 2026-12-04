@@ -12,8 +12,8 @@ Usage:  python tools/dtm.py --line 22 raw/dtm/<district OPL dir> raw/dtm/<distri
         (pass the unzipped *_ZPS_OPL.gpkg and *_ZPS_KR.gpkg folders of every district on the line)
         python -P -E tools/dtm.py --city     # round every track of the city's graph, once: data/city.dtm.json (#715)
 Writes data/lineN.dtm.json: {"attribution", "areas": [{"c": class, "l": level, "r": [[x,y,z]...], "h": [holes],
-"k": kerb edges (raised areas)}], "shelters": [shelter footprints filled in the platforms]}; kerbs: tools/kerbs.py;
-shelters: tools/zps_shelters.py
+"k": kerb edges (raised areas)}], "shelters": [shelter footprints filled in the platforms], "footings": [{"l", "r"}:
+the footings at a deck, an abutment's foot (at_decks, #996)]}; kerbs: tools/kerbs.py; shelters: tools/zps_shelters.py
 """
 import json
 import math
@@ -31,6 +31,25 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 CITY = "city"  # the city in a line's place (build's LINE): data/city.dtm.json (#715 step 4)
+FOOTING = "footing"  # (the footings' layer, zps_layers.FOOTING: kept apart, not an area)
+FOOTING_REACH = 6.5  # m round a deck: a footing this near is kept (wall_lines.END_IN 5 m in from a deck's end, DECK_EDGE 1.5 out)
+
+
+def at_decks(footings, areas, reach=FOOTING_REACH):
+    """The level-0 footings (zps_layers.FOOTING, {"l", "r"}) within `reach` of a deck: an area of level 1 and above but
+    a roof. Where a deck lands on its abutment the survey has the abutment as such a footing, its outline along the
+    street under the deck's end at the street's level and along the deck's end at the deck's: Slánská's road bridge,
+    line 9 (-8265, -1440), 339.4-340.8 m and 346.7-346.9 m 2.3 m apart (#996). tools/wall_lines.py deck_lines makes
+    its foot a wall line. The others (a gantry's base in a road, #548) stay out."""
+    import shapely
+    up = [shapely.Polygon([q[:2] for q in a["r"]]) for a in areas
+          if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3]
+    up = [g if g.is_valid else shapely.make_valid(g) for g in up]
+    if not up or not footings:
+        return []
+    U = shapely.union_all(up).buffer(reach)
+    shapely.prepare(U)
+    return [f for f in footings if f["l"] == 0 and len(f["r"]) >= 3 and U.intersects(shapely.Polygon([q[:2] for q in f["r"]]).buffer(0))]
 CITY_STEP = 2.0  # m: the city's tracks as points this far apart, as a line's path has them (at 10 m a track crossing a
 # corner of a 40 m cell missed it, and 38 areas at the corridor's edge that the lines have)
 
@@ -389,6 +408,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                 cls = zps_layers.classify(t)
             except ValueError as e:
                 sys.exit(f"{package.district}: {e}")
+            if not cls and zps_layers.code(t) == zps_layers.FOOTING:
+                cls = FOOTING  # (no area of the world: an abutment's foot where it lies at a deck, #996)
             if not cls:
                 continue
             for f in gpkg.features(opl, t, keep=corridor):
@@ -408,8 +429,14 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
                     found.append((cls, level, rings))
     read_lines(gpkg.near_boxes([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r))
                                 for _, _, rings in found for r in rings if r], 5))
+    footings = []
     for cls, level, rings in found:
         outer = rings[0]
+        if cls == FOOTING:  # (its outline's heights as a wall's: its top and its foot by design)
+            r0, miss = ring(outer, level, "wall") if level == 0 else ([], 0)
+            if r0 and miss / len(r0) <= 0.3:
+                footings.append({"l": level, "r": r0})
+            continue
         r0, miss = ring(outer, level, cls)
         if miss / max(1, len(r0)) > 0.3:
             dropped += 1
@@ -589,7 +616,9 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
           f"{n_deck} ground-level corners on a deck's line given the ground")
     print(f"spikes along smooth outlines, taken along the ring: {sum(n_spikes.values())} {dict(sorted(n_spikes.items()))}")
     print(f"single points off the lidar's ground where it has no step, taken along the ring: {sum(n_stray.values())} {dict(sorted(n_stray.items()))}")
-    out = {"areas": areas, "shelters": shelter_report["shelters"]}
+    footings = at_decks(footings, areas)
+    print(f"footings at a deck (an abutment's foot, #996): {len(footings)}")
+    out = {"areas": areas, "shelters": shelter_report["shelters"], "footings": footings}
     # the vertex heights within the survey: a 3D line's vertex at the same place, else a boundary point
     # within 2.5 m, else interpolated along the ring; areas with > 30 % unknown are dropped
     vertex = {"exact": n_z, "near": n_near, "missing": n_none, "deckToGround": n_deck, "droppedAreas": dropped,

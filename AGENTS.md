@@ -58,7 +58,8 @@ things are done, and why a rule exists, is in the files it points to:
   for the user"; for rebuilt data, what changed per line. Pictures by commit SHA (DEVELOPING.md). `Closes #N` only
   when every point of the issue's "Done when" is met; anything open makes it `Part of #N`, and the PR and a comment
   on the issue list what remains. A ground rule's PR closes its issue once its places hold; the rebuild is the
-  batch's (#757). CI holds the title and the keyword (`tools/pr_text.py`).
+  batch's (#757). CI holds the title and the keyword (`tools/pr_text.py`), and refuses any other closing word
+  ("close #N", "fixes #N") before an issue the text does not say `Closes #N` of: GitHub closes it on the merge (#1027).
 - **Merges** are the user's, in batches, on their word only: `session.py merge N` (squash, the branch and worktree
   removed). A session whose checks are done says so and waits. A draft idle for 48 h is closed or `parked`.
 - **Review findings** go in a PR comment; the author answers point by point. **Stacked work** opens its PR with

@@ -144,6 +144,71 @@ class Pits(unittest.TestCase):
         self.assertTrue(((rr >= 7) & (rr <= 16) & (cc >= 7) & (cc <= 17)).all())  # (within 3 m of it)
 
 
+def deck_end(n=60):
+    """A road under a deck (rows 10-40, columns 5-45) that ends on a footing (rows 41-42, off the streets) and an
+    approach road on its embankment beyond it at 247 m (rows 43 on, the same class): the street at 240 m tilted 1 %
+    east, the raster under the deck climbing from row 31 to the approach's level (Slánská, #996). Returns the raster,
+    the class codes, the deck codes and the street areas' own levels."""
+    jj, ii = np.mgrid[0:n, 0:n]
+    street = 240 + 0.01 * ii.astype(np.float64)
+    deck = np.zeros((n, n), np.int32)
+    deck[10:41, 5:46] = 1
+    a = street.copy()
+    ramp = (jj >= 31) & (jj <= 42) & (ii >= 5) & (ii <= 45)
+    a[ramp] = street[ramp] + (jj[ramp] - 30) / 12.0 * (247 - street[ramp])
+    a[43:] = 247.0
+    cls = np.full((n, n), ROAD, np.uint8)
+    cls[41:43] = ip.NO
+    return a, cls, deck, lambda j, i: 247.0 if j >= 43 else 240 + 0.01 * i
+
+
+class Ramps(unittest.TestCase):
+    def test_a_ramp_under_a_decks_end_is_cut_to_the_street(self):
+        a, cls, deck, level = deck_end()
+        got = ip.ramps(a, cls, deck, level, lambda j, i: 247.5 if deck[j, i] else float("nan"), dmr=lambda j, i: 240.3)
+        (p,) = [p for p in got if p["kept"] is None]
+        self.assertEqual(p["class"], "road")
+        self.assertGreater(p["high"], 5.0)
+        self.assertGreaterEqual(p["clear"], ip.CLEAR_SHARE)
+        rr, cc, z = p["cells"]
+        self.assertTrue(((rr >= 31) & (rr <= 40)).all())  # (the ramp's cells: the footing and the approach stay)
+        self.assertGreater(len(rr), 300)
+        self.assertLess(np.abs(z - (240 + 0.01 * cc)).max(), 0.05)  # (the street's own tilt, from its rim)
+
+    def test_a_cover_is_the_decks_top_and_stays(self):
+        # (Národní divadlo: the raster over the passage is the street on the cover, at the deck's level all over it)
+        a, cls, deck, level = deck_end()
+        a[10:41, 5:46] = 247.3
+        got = ip.ramps(a, cls, deck, level, lambda j, i: 247.5 if deck[j, i] else float("nan"))
+        self.assertTrue(got)
+        self.assertEqual({p["kept"] for p in got}, {"the deck's top"})
+
+    def test_a_street_the_survey_puts_elsewhere_stays(self):
+        # (the survey has the street under the deck 1.5 m under the raster round it: a dip the rim cannot give)
+        a, cls, deck, _ = deck_end()
+        got = ip.ramps(a, cls, deck, lambda j, i: 247.0 if j >= 43 else 238.5,
+                       lambda j, i: 247.5 if deck[j, i] else float("nan"))
+        self.assertTrue(got)
+        self.assertEqual({p["kept"] for p in got}, {"not at the survey's level"})
+
+    def test_no_deck_no_ramp(self):
+        a, cls, deck, level = deck_end()
+        self.assertEqual(ip.ramps(a, cls, np.zeros_like(deck), level, lambda j, i: float("nan")), [])
+
+    def test_from_the_rim_follows_a_strip_that_falls(self):
+        # (Slánská's sidewalk 8671 along the footing: 341.5 m at its west end, 338.4 in the east, no plane)
+        a = np.full((5, 20), np.nan)
+        a[2, :3], a[2, 17:] = 341.5, 338.4
+        part = np.zeros(a.shape, bool)
+        part[2, 3:17] = True
+        rim = np.isfinite(a)
+        z = ip.from_rim(a, part, rim)
+        self.assertTrue((np.diff(z) < 0).all())
+        self.assertLess(abs(z[0] - 341.3), 0.1)
+        self.assertLess(abs(z[-1] - 338.6), 0.1)
+        self.assertTrue(np.isnan(ip.from_rim(a, part, np.zeros(a.shape, bool))).all())  # (no rim: no heights)
+
+
 class Shown(unittest.TestCase):
     def test_a_hole_is_judged_against_the_ground_round_it(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
@@ -166,14 +231,16 @@ class Fills(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "fills.json")
             with open(f, "w", encoding="utf-8") as fh:
-                json.dump({"filled": [{"cells": [[3, 4, 241.5], [130, 5, 242.0]]}]}, fh)
+                json.dump({"filled": [{"cells": [[3, 4, 241.5], [130, 5, 242.0]]}],
+                           "ramps": [{"cells": [[131, 6, 240.25]]}]}, fh)
             by = ip.load(f)(128, 128)
             self.assertEqual(sorted(by), [(0, 0), (1, 0)])
             r = IprDtm.__new__(IprDtm)
             r._fills = by
             a = r.fill(1, 0, np.zeros((128, 128), np.float32))
             self.assertEqual(float(a[5, 2]), 242.0)
-            self.assertEqual(float(a.sum()), 242.0)
+            self.assertEqual(float(a[6, 3]), 240.25)  # (a ramp's cell, #996)
+            self.assertEqual(float(a.sum()), 482.25)
             self.assertEqual(ip.load(os.path.join(d, "none.json"))(128, 128), {})
 
     def test_paint_holes_show_what_lay_under(self):

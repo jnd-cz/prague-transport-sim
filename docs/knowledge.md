@@ -506,6 +506,33 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (4886, -3115)), one where the survey's own outline lies 1.2 m under the rim, near the pit's floor ((2005, -2299)). Many
   more street pits stay with their reason in the file's `kept`: a rim on no plane (kerbs, terraces: 547), the survey's
   level apart (185), no rim of their class (114).
+- **IPR's raster ramps under a deck's end** (#996): the lidar sees no ground under a deck where it lands, and the
+  raster joins the street under it to the ground beyond the deck's end. Slánská's road bridge, line 9 (-8265, -1438):
+  from the street's 340.3 m at y -1433 to the approach road's 346.5 m at -1443, 5 m into the road under the bridge,
+  where the survey has the road and its sidewalk at 339.3-340.8 m up to the abutment and DMR 5G 339.8-340.1 m; the
+  ground followed the raster, a hump in the road (the user's note of 2026-11-22, which #824's rule against the raster
+  could not see). Of the survey's level-0 street outline points on the five lines, the raster stands 1 m or more
+  over 1.0 % in the open (20,000), 9.5 % under a deck 0.5-2 m in from its edge (504), 7.8 % 2-5 m in (745), 2.1-2.5 %
+  deeper. `tools/ipr_pits.py` cuts such ramps on the streets to the level their rim gives, where the survey agrees,
+  into the same fills (data of 2026-12-02: 421 class parts under decks, 83 cut, 2,077 cells; kept as the deck's top
+  229, a cover or a bridge IPR kept, the share of the street under the deck 1 m or more under it 0.0-0.6 there and
+  0.86-1.0 at the ramps; the survey's level apart 77; no rim 32). DMR 5G is no check there: at the 83 cut ramps'
+  highest cells it stands 1 m or more over the survey at 39 and within 0.5 m at 23, a ramp in the older lidar too. A
+  ramp stays where the raster has the street round it high as well: under the railway bridge at Nádraží Libeň, line 37
+  (5959, 688), its rim at 204.0 m and the survey's street at 202.9-203.5 m. `tools/bench/deck_ramps.py` counts what
+  is left: on the published ground of 2026-12-02 48 places the rule cuts stood 1 m or more over the survey, up to 9 m.
+- **The survey has a bridge's abutment as a footing** (layer 010000018303 `Patka, deska, monolit, pilíř`, no area of
+  the world: a gantry's base in a road too, #548): at Slánská its outline runs along the sidewalk's back edge at the
+  street's 339.4-340.8 m and along the deck's end at 346.7-346.9 m, 2.3 m apart, railings on its top at 348.1 m; no
+  `Zeď` stands there. `tools/dtm.py` keeps the footings within 6.5 m of a deck as `footings` (line 9: 90, 17: 72,
+  22: 64, 23: 38, 37: 114), and `wall_lines.deck_lines` makes the side of one under a bridge's end (within 5 m of the
+  edge where the deck lands on ground at its own level) that stands 0.7 m or more under the deck, with the ground
+  beside it at its height, a wall line: the ground stands at the street up to it. Not every structure outline: under
+  the Magistrála by Hlavní nádraží they made 365 m of stretches and pulled a car park on a wall's top (#788) down to
+  IPR's raster under the deck. Nor every footing's side: much of a footing's outline is buried. Of the 1,106 m of
+  runs under the five lines' bridge ends, 777 m have IPR's raster 1-2 m out of them within 1 m of their height;
+  Krejcárek's south abutment (line 37 (3981, 389)) has its outline 1-3 m under the approach road and the green over
+  the lower road, and taken whole it stood as a block 3-4 m high across the road at the bridge (6 of its 71 m stay).
 - **ČÚZK DMR 5G**: bare-earth lidar (embankments over underpasses are in it), 2 m TIN raster; the coarse
   10 m grid of a line, and the city mesh's fallback inside the city where IPR has no data.
 - **Prague DTM / ZPS survey** (street areas, kerbs, points): every district a line's 80 m corridor touches
@@ -2197,6 +2224,17 @@ Review these when realism matters; most move into the build in M2.
   A tram standing past its signal before the crossing (stopped behind something): the cross street gives
   way whatever its lights show, and the tram waits until the cars already on the crossing are off it; a
   driver past the signal no longer sees it (maintainer, #268).
+  **The city's** (`data/city.placement.json`, `tools/city_placement.py`, #1025) are the same rules run along every
+  timetable route over the graph (574) and, for the 1,795 edge-directions no route takes, the track through them 300 m
+  either way; a signal is one where walks find it on one track within 8 m, and where the walks through it decide
+  otherwise (graph 40d6f444: 81 of 745 signals) it lists them by the leg they leave or arrive by. Read so, each route
+  gets its own walk's signals back for 99.5 % of its trips' signals (`--check`). Against the five lines' own direction
+  (main 6d6ca71): line 17, the one built with OSM's tram crossings (`line17.signals.json`), 43 of 43 signals the same;
+  the other lines' differences are those crossings (the city reads them everywhere: placed again without them, the
+  walk gives the line's), OSM's signals projected onto the graph's tracks instead of the fitted path (3), and a road
+  at a shallow angle the graph's edges never come within 1.2 m of (line 22 s 14347, 14.6 m). Stops keep the city's
+  signs (`city.platforms.json` `points`); a terminus's point differs by the line's 2 m before its route's end. OSM
+  tags no tram way with `maxspeed:forward`/`:backward` (0 of 2,625, extract 2026-11-04): one speed both ways.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).
