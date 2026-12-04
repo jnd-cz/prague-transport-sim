@@ -337,6 +337,20 @@ class Terrain(unittest.TestCase):
             self.assertAlmostEqual(b["new_area"], a["new_area"], places=6)
             self.assertEqual([round(g.area, 9) for _, g in b["remains"]], [round(g.area, 9) for _, g in a["remains"]])
 
+    def test_a_long_edge_cut_by_the_box_leans_only_near_the_box(self):
+        # (#715, Vltava's bank by e-1487_n-2081: an edge of 270 m cut by the box at x 6 or not, on the mm grid, lay
+        # 0.05 mm apart 200 m inside; split every CUT_SEG first, it is the same away from the box's edge)
+        bank = shapely.Polygon([(-266.893, 2666.373), (-230.0911, 2701.2507), (300.4567, 2619.6543), (300.4567, 2500.0), (-266.893, 2500.0)])
+        near = shapely.box(-240, 2600, -190, 2720)
+        got = []
+        for x1 in (6.0, 306.0):
+            g = gp.polygonal(gp.on_grid(gp.cut_by(bank, shapely.box(-900, 2300, x1, 3300))))
+            got.append(shapely.normalize(shapely.clip_by_rect(g, *near.bounds)))
+            plain = gp.polygonal(gp.on_grid(bank.intersection(shapely.box(-900, 2300, x1, 3300))))
+            got.append(shapely.normalize(shapely.clip_by_rect(plain, *near.bounds)))
+        self.assertTrue(shapely.equals_exact(got[0], got[2], 0.0))
+        self.assertFalse(shapely.equals_exact(got[1], got[3], 0.0))   # (cut whole: apart)
+
     def test_the_cover_by_fixed_squares_whatever_the_box_cut_off(self):
         # (#715: a tile's triangles reach farther in one box than in another, and a piece the box cuts ends elsewhere;
         # the cover is united square by square of COVER_CELL, so a triangle crossing the squares' lines is cut as by the

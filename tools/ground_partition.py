@@ -59,6 +59,7 @@ GAP = 0.01  # m: gaps between beds narrower than twice this are closed (bed_piec
 GAP_CELL, GAP_PAD = 200.0, 1.0  # m: the gaps closed square by square of the city's fixed grid, each with this round it (closed)
 SLIVER = 1e-4  # m²: pieces smaller than this are left out (float noise of the cuts)
 GRID = 1e-3  # m: the pieces' vertices on this grid, the ground file's (ground_mesh.Q)
+CUT_SEG = 50.0  # m: a piece's edges split to this before the build's box cuts it (cut_by)
 COVER_CELL = 50.0  # m: the cover a terrain triangle is cut by is united square by square of this fixed grid (cut_terrain)
 TILE = 500.0  # m: the terrain is cut in squares this size side by side (threads; the world's tiles are geo.TILE)
 GAUGE = 0.72  # m: a rail from the axis (track_beds.GAUGE)
@@ -131,6 +132,16 @@ def polygonal(g):
     return shapely.union_all(parts) if parts else shapely.Polygon()
 
 
+def cut_by(g, box):
+    """g's polygons inside the box, its edges longer than CUT_SEG first split every CUT_SEG at most (segmentize: by the
+    edge alone, whatever the box). The pieces go to the mm grid (on_grid), and the point where the box cuts an edge goes
+    with them: a long edge, cut by the box, leaned by up to half a mm over its whole length inside. Vltava's bank by
+    tile e-1487_n-2081 (an edge of about 270 m, cut at x 6 from 200 m round the tile and whole from the ring) lay
+    0.05-0.06 mm apart 200 m inside the box, and a lattice line ended on it at (-215.447, 2699.0) or (-215.448, 2699.0):
+    a vertex in one build only, #715. Split, the box's cut leans its last CUT_SEG only."""
+    return polygonal(shapely.segmentize(g, CUT_SEG).intersection(box))
+
+
 def area_poly(r, holes=()):
     q = Polygon([p[:2] for p in r], [[p[:2] for p in h] for h in holes if len(h) >= 3])
     return q if q.is_valid else polygonal(shapely.make_valid(q))
@@ -153,7 +164,7 @@ def survey_pieces(D, box):
     for i, a in enumerate(D.get("areas", [])):
         if not drawn_area(a) or len(a["r"]) < 3:
             continue
-        g = polygonal(area_poly(a["r"], a.get("h", [])).intersection(box))
+        g = cut_by(area_poly(a["r"], a.get("h", [])), box)
         if g.area > SLIVER:
             items.append((-RANK.get(a["c"], 1), g.area, i, a["c"], g))
     items.sort(key=lambda t: t[:3])
@@ -348,7 +359,7 @@ def plot_pieces(L, box, above, ipr, F):
         g0 = area_poly(b["p"])
         if g0.is_empty or not g0.intersects(box):
             continue
-        g = polygonal(g0.intersection(box))
+        g = cut_by(g0, box)
         out.append({"building": i, "g": g, "g0": g0})
     tree = shapely.STRtree([q["g"] for q in out])
     above_parts = [q for g in above for q in shapely.get_parts(g)]
@@ -956,7 +967,7 @@ def partition(ln, mesh=None, threads=8, windows=(), geometry=False, within=None)
     # of a pond drawn as two areas, its level 58 cm off the ring's, tile e-1488_n-2092, #715. A line's own box as it was)
     W = osm_water(box.buffer(WATER_FAR, join_style="mitre") if within is not None else box, F)
     cuts = water_cuts(W, F) if not W.is_empty else []
-    Wp = polygonal(W.intersection(box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
+    Wp = polygonal(cut_by(W, box).difference(shapely.union_all([S, B, P]))) if not W.is_empty else Polygon()
     water = [{"g": g} for g in shapely.get_parts(Wp) if g.geom_type == "Polygon" and g.area > SLIVER]
     lap("water")
     for qs in (survey, beds, plots, water):
