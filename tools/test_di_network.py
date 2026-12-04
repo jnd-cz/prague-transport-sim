@@ -217,7 +217,14 @@ class Network(unittest.TestCase):
         # Vysočanská (#934): DI's branch stops 2.9 m short of the track, the archive carries it on to the track, and OSM's
         # ways along the two share a node 8.9 m from the branch's end
         import types
-        from geo import Frame
+        import numpy as np
+
+        class Frame:   # (a linear stand-in for geo.Frame: CI has no raw/proj grid for the real one)
+            def ll(self, x, y):
+                return np.asarray(y, float) / 111_000 + 50.0, np.asarray(x, float) / 71_000 + 14.4
+
+            def xy(self, lat, lon):
+                return (np.asarray(lon, float) - 14.4) * 71_000, (np.asarray(lat, float) - 50.0) * 111_000
         frame = Frame()
         whole = turnout(50, r=60.0, length=40.0, n=80)
         cut = next(k for k, (x, y) in enumerate(whole) if y >= 2.9)
@@ -233,13 +240,13 @@ class Network(unittest.TestCase):
                     way(2, [(60, 0)] + whole[cut + 10::10], [11 if shared else 20] + list(range(21, 21 + len(whole[cut + 10::10]))))]
             return types.SimpleNamespace(available=lambda: True, ways=lambda match, bbox=None: [w for w in ways if match(w['tags'])])
         archive = dt.Source('dtmp', [rec(9, whole)])
-        with mock.patch.dict(sys.modules, {'osm_local': osm(True)}):
+        with mock.patch.dict(sys.modules, {'osm_local': osm(True)}), mock.patch('geo.Frame', Frame):
             net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
         self.assertEqual(net.report['branches joined across a gap along the archive'], 1)
         self.assertFalse([n for n in net.nodes if len(net.at.get(n, ())) == 1 and 40 < net.nodes[n]['xy'][0] < 70])
         fork = next(n for n in net.nodes if len(net.at.get(n, ())) == 3)
         self.assertAlmostEqual(net.nodes[fork]['xy'][1], 0.0, delta=0.01)
-        with mock.patch.dict(sys.modules, {'osm_local': osm(False)}):   # (OSM's ways not joined: Smíchov's disused links)
+        with mock.patch.dict(sys.modules, {'osm_local': osm(False)}), mock.patch('geo.Frame', Frame):   # (OSM's ways not joined)
             net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
         self.assertEqual(net.report['branches joined across a gap along the archive'], 0)
         self.assertEqual(net.report['branch gaps the archive closes and OSM does not join'], 1)
