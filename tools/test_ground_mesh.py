@@ -440,6 +440,18 @@ class Stairs(unittest.TestCase):
         self.assertIsInstance(upper, gm.FlightProfile)   # (the lines on the upper flight alone: the plane below them)
         np.testing.assert_allclose(upper.at(np.ones(3), np.array([0.0, 2.0, 5.0])), [100.0, 101.0, 102.5], atol=1e-6)
 
+    def test_a_closed_line_in_the_flight_is_no_step(self):
+        # (#715: stairs 64591 by street-over-an-underpass holds pillars drawn as rings, longer round than its steps are
+        # wide: the longest line gave the flight no direction (its ends one point) and every step fell out)
+        plane = (1.0, 5.0, (0.0, 0.5, 102.5))
+        pillar = ("step", np.array([[0.2, 4.4, 241.5], [0.8, 4.4, 241.5], [0.8, 6.0, 241.5], [0.2, 6.0, 241.5], [0.2, 4.4, 241.5]]))
+        dot = ("step", np.array([[1.0, 4.6, 241.5], [1.0, 4.6, 241.5]]))
+        once = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, self.flight_lidar).stepped(self.LEVEL, plane)
+        f = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS + [pillar, dot], self.flight_lidar).stepped(self.LEVEL, plane)
+        self.assertIsInstance(f, gm.FlightProfile)
+        y = np.linspace(0.3, 9.8, 20)
+        np.testing.assert_allclose(f.at(np.ones(20), y), once.at(np.ones(20), y), atol=1e-9)
+
     def test_too_few_steps_or_lines_along_the_flight_leave_it(self):
         plane = (1.0, 5.0, (0.0, 0.5, 102.5))
         sh = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS[:2], self.flight_lidar)

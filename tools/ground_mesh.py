@@ -359,7 +359,12 @@ class StairsHeights:
         self.roofs = roofs   # (IPR's LOD2 buildings in plan, an STRtree: street_profile.lod2_plan; level_flight)
         steps = [p for k, p in lines if k == "step"]
         lines = [(k, p) for k, p in lines if k != "step"]
-        self.steps = [shapely.LineString(p[:, :2]) for p in steps if len(p) >= 2]
+        # (a step's edge is an open line across the flight. The survey's internal division also draws closed rings in a
+        # stairs area: the city's 25 closed lines of that kind are pillars 0.65 x 1.65 m (stairs 64591 under a roof by
+        # street-over-an-underpass, line 17 (-1476, -8990), seven of them), squares and oblongs of 1.7-8.4 m, and
+        # 2-point lines of 0-5 cm. As a step, a pillar's ring was the longest line, its two ends one point: the
+        # flight's direction was 0/0 and every step line fell out, #715. Left out, as a line of no length)
+        self.steps = [g for g in (shapely.LineString(p[:, :2]) for p in steps if len(p) >= 2) if not g.is_closed and g.length > 0]
         self.step_tree = shapely.STRtree(self.steps) if self.steps else None
         self.stepped_areas = 0   # (stepped(): the build's log)
         self.step_kept = {}   # (stepped()'s answer, by the area)
