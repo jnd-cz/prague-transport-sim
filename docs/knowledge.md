@@ -791,17 +791,21 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     - **Sections:** the written file breaks 4 (Libeň's two, Slánská's two), the rule 1. That one is the ramp down to
       an underpass, line 22 (-5875, -212): across its floor 0.17 m off the chord for 0.15 (written 0.08), IPR's smear
       of the west wall lifting the floor's edge 0.2 m.
-    - **Walls and faces:** walls over 0.3 m 3,392 -> 3,659 m, over 1 m 2,048 -> 2,178 m; steep faces that are no wall
-      1,289 -> 1,198 m2.
-    - **Libeň's rise** (229 -> 353 m) is the street on the survey's level. The road and sidewalks under the deck moved
-      down 0.89 m (median, 1,742 m2), and the new walls stand at the railway embankment (73 m) and the sidewalks' backs
-      (145 m), which still follow IPR under the deck.
+    - **Walls and faces:** walls over 0.3 m 3,392 -> 3,630 m, over 1 m 2,048 -> 2,152 m; steep faces that are no wall
+      1,289 -> 1,182 m2.
+    - **Libeň** (walls over 0.3 m 229 -> 353 m): the road and sidewalks under the deck moved down 0.92 m (median,
+      1,642 m2, on 0.5 m cells). The new walls stand at the railway embankment (59 m) and along the sidewalks' backs
+      (132 m), which still follow IPR under the deck; 160 m of the written file's are gone.
     - **Braník** (284 -> 325 m): the ramps up to the platform, on the survey's level within 0.1 m of IPR, stand 0.43 m
       over the tram's bed beside them, which lies 0.15 m under IPR. IPR's own step there is 0.29 m, smeared over its
       1 m cells. Not yet checked on pictures.
-    - **Slánská (+27 m), Národní divadlo (+18 m), Hlavní nádraží (+14 m):** the streets under and beside the decks
-      moved to the survey (median -0.34, +0.49 and -0.51 m before the region rule). Slánská and Hlavní nádraží lost
-      more walls than they gained (184 and 197 m only in the written file, 136 and 178 m only in the build).
+    - **Slánská** (158 -> 185 m) **and Hlavní nádraží** (276 -> 291 m): the streets under the decks moved down to the
+      survey (medians 1.01 and 0.73 m, 269 and 495 m2). On 0.5 m cells more rises over 0.3 m went than came there (184
+      and 196 m gone, 93 and 169 m new); the mesh's own measure counts more.
+    - **Národní divadlo** (143 -> 131 m): the street over the underpass stays the cover's.
+    - **Kerbs over 0.3 m:** the wall above a lower walkway (50 -> 77 m) has nothing moved more than 0.15 m, and its
+      walls over 1 m are the same. Kerbs of 0.2-0.3 m rose over the measure's 0.3 m. At Vinohradská's crossing, walls
+      over 0.1 m grew from 438 to 562 m: the kerbs IPR's raster rounded away stand again.
   - **Areas on the lidar:** an area off IPR by more than 0.3 m as a whole, or with more than half its vertices off.
     Carriageway areas: 22 / 25 / 8 / 7 / 19 of 590 / 699 / 583 / 209 / 468. Sidewalks: 59 / 65 / 57 / 23 / 53 of
     1236 / 1154 / 1064 / 448 / 736. Vertices off by more than 0.3 m: 3-4.5 % on the carriageway, 7-9 % on the sidewalks.
