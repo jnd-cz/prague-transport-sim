@@ -116,6 +116,34 @@ class Depots(unittest.TestCase):
         self.assertIsNone(r[4])
 
 
+class Answers(unittest.TestCase):
+    """The maintainer's answers on #988 (2026-12-04): a dead end is reversed at, a tram backs over the street track in
+    front of a spur or a dead end, and a crossover is driven both ways, taken by reversing next to it."""
+
+    def test_a_dead_end_behind_a_one_way_street_track_joins_the_network(self):
+        G = D.Graph(graph(LOOP, LOOP_PASSES), [1, 1, 1, 1, 0])
+        self.assertEqual(D.dead_ends(G), {(4, 1)})
+        self.assertEqual(D.front_of(G, {4}), {0})
+        part, big = D.drive(G, D.dead_ends(G), set())
+        self.assertNotIn(4, {e for (e, _), p in part.items() if p == big})   # (in forward, reversed: no way back onto 0)
+        part, big = D.drive(G, D.dead_ends(G), set(), (D.front_of(G, {4}), {4}))
+        self.assertEqual({e for (e, _), p in part.items() if p == big}, {0, 1, 2, 3, 4})
+
+    def test_a_crossover_is_taken_by_reversing_on_the_track_next_to_it(self):
+        # (Left's two tracks running apart, the link 4 between them passing only onto track running away from it)
+        g = graph([(0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (200, 0)]), (3, 4, [(200, 10), (100, 10)]), (4, 5, [(100, 10), (0, 10)]),
+                   (1, 4, [(100, 0), (100, 10)])],
+                  [(0, 1, 1, 0), (2, 1, 3, 0), (4, 0, 1, 0), (4, 1, 3, 0)])
+        G = D.Graph(g, [1, 1, 1, 1, -1])   # (the link tagged one-way, as Holyně's halves are)
+        part, _ = D.drive(G, set(), set())
+        self.assertNotIn(part.get((4, 1)), {part[(1, 1)]})
+        G.dirs[4] = 0   # (a crossover both ways)
+        part, _ = D.drive(G, set(), set(), (D.front_of(G, {4}), {4}))
+        self.assertEqual(part[(4, 1)], part[(1, 1)])   # (on 1, reverse, back onto the link, forward onto 3, and back)
+        self.assertEqual(part[(4, 0)], part[(3, 1)])
+        self.assertEqual(D.crossovers([[("tram", "")], [("tram", "crossover")], [("disused", "crossover")]]), {1, 2})
+
+
 class Switches(unittest.TestCase):
     def test_an_end_with_no_pass_and_a_straight_pair_with_none(self):
         # node 1: edge 0 ends there from the west, edge 1 goes on east (straight), edge 2 leaves north-east; passes only

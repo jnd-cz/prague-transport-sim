@@ -14,12 +14,20 @@ leaves by. Driving it as trams drive:
 - **reversing** only where trams do (the maintainer, #937, #940, #988): at a single track's end where a timetable
   route turns ("single": a bidirectional tram; "triangle": backing into the stop, tools/graph_routes.py `turn`), on a
   depot's tracks (OSM's `service=yard`, graph_routes.depot_edges), on the street track in front of a depot (an edge
-  that passes onto a depot's track: Vozovna Strašnice reverses there to reach every track inside), and on a siding or
-  a spur (OSM's `service=siding`, `spur`: a stub for manipulation, which a tram reverses through to get back);
-- **backing over a depot's one-way track, or the one-way track in front of a depot**, against the way trams run on
-  it, onto the depot's track and nowhere else (`moves`, `back`): Vozovna Vokovice's fan of 22 edges opens onto the
-  depot's way out, which OSM tags one-way, and its halls are dead ends beyond: a tram that has left by it backs into
-  the fan (the maintainer's rule above, as at Motol and Strašnice; 2026-12-04, 709 m).
+  that passes onto a depot's track: Vozovna Strašnice reverses there to reach every track inside), on a siding or
+  a spur (OSM's `service=siding`, `spur`: a stub for manipulation, which a tram reverses through to get back), and at
+  any dead end (`dead_ends`: Hlavní nádraží's two dead-end tracks by their platforms are used by bidirectional trams,
+  the maintainer, #988, 2026-12-04);
+- **backing over a depot's one-way track, or the one-way track in front of a depot, a siding, a spur, a dead end or
+  a crossover**, against the way trams run on it, onto that track and nowhere else (`moves`, `back`): Vozovna
+  Vokovice's fan of 22 edges opens onto the depot's way out, which OSM tags one-way, and its halls are dead ends
+  beyond: a tram that has left by it backs into the fan (the maintainer's rule above, as at Motol and Strašnice;
+  2026-12-04, 709 m). The same in front of Sídliště Řepy's spur and Vysočanská's dead end (the maintainer, #988,
+  2026-12-04: "backing allowed too");
+- **a crossover both ways** (`crossovers`: OSM's `service=crossover`, and a link the graph shows as one, `left_kind`),
+  whatever one-way its tags say, taken by reversing on the street track next to it where it leads only away from it
+  (the maintainer, #988, 2026-12-04: drivable): Holyně's pair of crossovers, each half tagged one-way into the
+  middle, and the link at Muzeum.
 
 **What is left outside** is told apart by what the graph shows at it (`left_kind`): `isolated` (no pass at either
 end: a piece of the source joined to nothing), `crossover` (a link between two tracks whose both ends pass only
@@ -155,12 +163,33 @@ def reversals(G, routes, yard):
 REVERSE_M = 50.0   # m a reversal counts as in a way's length (a stop, the driver to the rear controls, slowly back)
 
 
+def dead_ends(G):
+    """The states at a dead end: (edge, the end it leaves by) where no other edge meets that end. A tram may reverse
+    there (the module's text)."""
+    return {(e, end) for e in range(G.n) for end in (0, 1) if len(G.ends[G.node(e, end)]) == 1}
+
+
+def front_of(G, edges):
+    """The edges outside `edges` that pass onto one of them: the street track in front of them."""
+    out = set()
+    for e in edges:
+        for end in (0, 1):
+            out.update(x for x, _ in G.next.get((e, end), ()) if x not in edges)
+    return out
+
+
+def crossovers(kinds):
+    """The edges along OSM's crossovers (`service=crossover`, of any railway)."""
+    return {e for e, k in enumerate(kinds) if any(sv == "crossover" for _, sv in k)}
+
+
 def moves(G, s, stub_states, anywhere, back=None):
     """Where a tram goes on from state s (an edge and the end it leaves by): [(the next state, whether it reversed)].
     Forward over the passes onto edges it may run; a reversal on its own edge where trams reverse (`stub_states`,
-    `anywhere`). back: (the depots' edges and those in front of them, the depots' edges): on one of the first a tram
-    may also reverse against the way trams run on it, and backing so it passes onto depot track alone; it comes
-    onto one against its way by a reversal on it or from depot track."""
+    `anywhere`). back: (the edges in front of a depot, a siding, a spur, a dead end or a crossover, with the depots'
+    edges; the edges backed onto: the depots', the sidings, spurs, dead ends and crossovers): on one of the first a
+    tram may also reverse against the way trams run on it, and backing so it passes onto the second alone; it comes
+    onto one against its way by a reversal on it or from one of the second."""
     e, end = s
     front, yard = back or ((), ())
     out = []
@@ -508,13 +537,30 @@ def main():
     stubs, anywhere = reversals(G, rt["routes"], yard)
     kinds = osm_kinds(G, osm_railways())
     gone, side = not_tram(kinds), sidings(kinds)
-    back = (set(anywhere), set(yard))
-    part, big = drive(G, stubs, anywhere | side, back)
-    main_edges = {e for (e, _), p in part.items() if p == big}
+    ends = dead_ends(G)
+    dead = {e for e, _ in ends}
+
+    def run(cross):
+        for e in cross:   # (a crossover both ways)
+            G.dirs[e] = 0
+        onto = set(yard) | side | dead | cross
+        back = (set(anywhere) | front_of(G, side | dead | cross), onto)
+        part, big = drive(G, stubs | ends, anywhere | side, back)
+        return back, part, big, {e for (e, _), p in part.items() if p == big}
+    cross = crossovers(kinds)
+    back, part, big, main_edges = run(cross)
+    # (and the links the graph shows as a crossover, among the edges left out: their neighbours are in the network now)
+    rest = sorted(set(range(G.n)) - main_edges - gone)
+    more = {e for e in rest if left_kind(G, e, main_edges, set(), rest) == "crossover"}
+    if more:
+        cross |= more
+        back, part, big, main_edges = run(cross)
+    stubs = stubs | ends
     out_edges = sorted(set(range(G.n)) - main_edges - gone)
     km = sum(G.len) / 1000
     print(f"graph {g['build']}: {G.n} edges, {km:.1f} km; {len(yard)} depot edges, {len(anywhere) - len(yard)} in front of a depot, "
-          f"{len(side)} sidings and spurs, {len(stubs)} single tracks' ends where a route reverses")
+          f"{len(side)} sidings and spurs, {len(dead)} dead ends, {len(cross)} crossovers ({len(more)} of them by the graph alone), "
+          f"{len(stubs)} states a tram may reverse at")
     left = sorted(gone - main_edges)
     print(f"not the trams' track (OSM: funicular, disused, abandoned or nothing): {len(gone)} edges, {sum(G.len[e] for e in gone):.0f} m; "
           f"{len(left)} of them off the network, {sum(G.len[e] for e in left):.0f} m: "
