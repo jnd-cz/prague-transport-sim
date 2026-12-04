@@ -459,11 +459,11 @@ def build_blocks(tiles, a, out=None):
     from baseline_store import HeavyJob
     out = out or sys.stdout
     blocks = blocks_of([city_tile.cell(t) for t in tiles], a.block)
-    todo = []
+    todo, gdir, gb = [], a.out or GROUND_DIR, a.block_gb or BLOCK_GB
     code, data = code_id(), data_id()
     blocks_done = set()
     try:   # (the blocks a run built, their tiles with no ground too)
-        with open(os.path.join(GROUND_DIR, "blocks.json"), encoding="utf-8") as f:
+        with open(os.path.join(gdir, "blocks.json"), encoding="utf-8") as f:
             blocks_done = {(tuple(r["block"]), tuple(r["asked"])) for r in json.load(f) if r.get("run") == [a.block, a.block_margin, code, data]}
     except (OSError, ValueError):
         pass
@@ -476,15 +476,15 @@ def build_blocks(tiles, a, out=None):
           file=out, flush=True)
     if not todo:
         return [], []
-    kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads)
+    kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads, out=gdir)
     total = sum(BLOCK_S[0] + BLOCK_S[1] * len(ts) for _, ts in todo)
     n = max(1, min(a.jobs, len(todo)))
-    heavy = HeavyJob("city blocks", share={"gb": BLOCK_GB, "cores": 1}, expect=total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
+    heavy = HeavyJob("city blocks", share={"gb": gb, "cores": 1}, expect=total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
     reps, failed = [], []
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["gb"] // BLOCK_GB), int(room["cores"])))
-        heavy.claim(gb=BLOCK_GB * n, cores=n)
+        n = max(1, min(n, int(room["gb"] // gb), int(room["cores"])))
+        heavy.claim(gb=gb * n, cores=n)
         heavy.expect(total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
         print(f"{len(todo)} blocks, {n} at once", file=out, flush=True)
         t0, done = time.time(), 0
@@ -847,6 +847,8 @@ def main(argv=None):
     ap.add_argument("--build", action="store_true", help="the tiles' ground built in blocks and written (the module's text)")
     ap.add_argument("--assemble", action="store_true", help="--build: data/city.ground.bin and .json of the tiles built")
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
+    ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
+    ap.add_argument("--block-gb", type=float, help=f"--build: the GB a block's process is counted at ({BLOCK_GB:g})")
     a = ap.parse_args(argv)
     a.margins = tuple(float(v) for v in a.margins.split(",") if v.strip())
     tiles = list(dict.fromkeys(a.tiles + (lines_tiles(a.every) if a.lines else []) + (city_tiles_all() if a.city else [])))
@@ -868,24 +870,24 @@ def main(argv=None):
                       f"{float(np.median(t)):.0f} s at the median, {max(t):.0f} at the most; {max(r['peak GB'] for r in reps):.1f} GB at the most",
                       flush=True)
                 try:  # (with the blocks of earlier runs that this one did not build again)
-                    with open(os.path.join(GROUND_DIR, "blocks.json"), encoding="utf-8") as f:
+                    with open(os.path.join(a.out or GROUND_DIR, "blocks.json"), encoding="utf-8") as f:
                         now = {tuple(r["block"]) for r in reps}
                         reps_all = [r for r in json.load(f) if tuple(r["block"]) not in now] + reps
                 except (OSError, ValueError):
                     reps_all = reps
-                with open(os.path.join(GROUND_DIR, "blocks.json"), "w", encoding="utf-8", newline="\n") as f:
+                with open(os.path.join(a.out or GROUND_DIR, "blocks.json"), "w", encoding="utf-8", newline="\n") as f:
                     json.dump(reps_all, f, indent=1)
             if failed:
                 print(f"{len(failed)} blocks failed: {', '.join(failed)}", flush=True)
         if a.against:
-            r = against_alone(tiles)
+            r = against_alone(tiles, out=a.out)
             print(f"{r['tiles']} tiles built in a block and alone ({r['no report alone']} with no report alone): the border the same at "
                   f"{r['border the same']}, what stands in the tile at {r['built the same']}", flush=True)
             for row in r["not the same"]:
                 print(f"   {row['tile']}: border {'the same' if row['border'] else 'not the same'}, built {'the same' if row['built'] else 'not the same'} "
                       f"(triangles {row['triangles'][0]} / {row['triangles'][1]})", flush=True)
         if a.assemble:
-            n, missing, size = assemble(tiles)
+            n, missing, size = assemble(tiles, a.out)
             print(f"data/city.ground.bin: {n} tiles, {size / 1e6:.1f} MB; {len(missing)} of the tiles asked for have no ground built", flush=True)
         return 1 if failed else 0
     run = {"ring": a.ring, "margin": a.margin, "margins": sorted(a.margins)}
