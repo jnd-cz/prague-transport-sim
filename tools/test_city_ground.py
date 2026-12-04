@@ -200,6 +200,21 @@ class TheSummary(unittest.TestCase):
         x0, y0, x1, y1 = geo.tile_box(3, 5)
         self.assertEqual(cg.block_box([(3, 5), (4, 6)], 200.0), (x0 - 200, y0 - 200, x1 + 500 + 200, y1 + 500 + 200))
 
+    def test_a_blocks_cost_is_its_last_runs_at_that_size_else_by_its_tiles(self):
+        import tempfile
+        todo = [((1, 1), [(3, 5)] * 9), ((2, 1), [(6, 5)] * 4)]
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(cg.block_costs(todo, 3, d), {(1, 1): (cg.BLOCK_S[0] + 9 * cg.BLOCK_S[1], 1.5 + 0.33 * 9),
+                                                          (2, 1): (cg.BLOCK_S[0] + 4 * cg.BLOCK_S[1], 1.5 + 0.33 * 4)})
+            with open(os.path.join(d, "blocks.json"), "w", encoding="utf-8") as f:
+                json.dump([{"block": [1, 1], "run": [3, 200.0, "c", "d"], "seconds": 90.0, "peak GB": 4.0},
+                           {"block": [2, 1], "run": [4, 200.0, "c", "d"], "seconds": 50.0, "peak GB": 9.0}], f)   # (another size)
+            c = cg.block_costs(todo, 3, d)
+            self.assertEqual(c[(1, 1)][0], 90.0)
+            self.assertAlmostEqual(c[(1, 1)][1], 4.0 * 1.15 + 0.3)
+            self.assertEqual(c[(2, 1)][0], cg.BLOCK_S[0] + 4 * cg.BLOCK_S[1])
+            self.assertEqual(cg.block_costs(todo, 3, d, gb=6.0)[(2, 1)][1], 6.0)
+
     def test_a_meshs_digest_does_not_go_by_the_order_of_its_triangles_or_vertices(self):
         V = np.array([[0, 0, 5], [1000, 0, 5], [0, 1000, 7], [1000, 1000, 9]], np.int64)
         F = np.array([[0, 1, 2], [1, 3, 2]])

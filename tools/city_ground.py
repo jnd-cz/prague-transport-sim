@@ -294,7 +294,7 @@ GROUND_DIR = os.path.join(ROOT, "reports", "city-ground")
 BLOCK, BLOCK_MARGIN = 3, 200.0
 # (a 3 x 3 block at Anděl, 2026-12-03: 340 s and 5.8 GB at the most beside other jobs, before a build read the
 # survey by box (1 GB less); sparse blocks take a third of it)
-BLOCK_GB, BLOCK_S = 6.0, (40.0, 30.0)   # a block's process; s: before and round a block's build, and a tile of it
+BLOCK_S = (40.0, 30.0)   # a block's process: s before and round a block's build, and a tile of it
 
 
 def city_tiles_all():
@@ -451,15 +451,36 @@ def one_block(job):
     return f"{key[0]}_{key[1]}", ok, buf.buffer.getvalue().decode("utf-8", "replace")
 
 
+def block_costs(todo, block, gdir, gb=None):
+    """Each block's expected (seconds, peak GB): its own from the last run that built it at this size (blocks.json in
+    gdir), else by its tiles (BLOCK_S; GB 1.5 + 0.33 a tile: a dense 3 x 3 held 4.6 GB, a dense 6 x 6 12.1, 2026-12-04);
+    `gb` given: every block at that."""
+    last = {}
+    try:
+        with open(os.path.join(gdir, "blocks.json"), encoding="utf-8") as f:
+            last = {tuple(r["block"]): r for r in json.load(f) if (r.get("run") or [None])[0] == block}
+    except (OSError, ValueError):
+        pass
+    out = {}
+    for key, ts in todo:
+        r = last.get(key)
+        s = r["seconds"] if r else BLOCK_S[0] + BLOCK_S[1] * len(ts)
+        g = gb or (r["peak GB"] * 1.15 + 0.3 if r else 1.5 + 0.33 * len(ts))
+        out[key] = (s, g)
+    return out
+
+
 def build_blocks(tiles, a, out=None):
-    """The tiles' blocks built a.jobs at once in one shared turn of the heavy jobs, each in a process of its own, the
-    largest first: (the blocks' reports, the failed blocks' keys)."""
+    """The tiles' blocks built in one shared turn of the heavy jobs, each in a process of its own, the longest first,
+    up to a.jobs at once and while their expected peaks (block_costs) fit in the GB the turn holds: (the blocks'
+    reports, the failed blocks' keys). Counted each at its own peak, the city's 3 x 3 blocks ran 7 at once under 34 GB
+    where a fixed 6 GB a block let 7 (2026-12-04)."""
     import multiprocessing
     import city_tile
     from baseline_store import HeavyJob
     out = out or sys.stdout
     blocks = blocks_of([city_tile.cell(t) for t in tiles], a.block)
-    todo, gdir, gb = [], a.out or GROUND_DIR, a.block_gb or BLOCK_GB
+    todo, gdir = [], a.out or GROUND_DIR
     code, data = code_id(), data_id()
     blocks_done = set()
     try:   # (the blocks a run built, their tiles with no ground too)
@@ -471,25 +492,43 @@ def build_blocks(tiles, a, out=None):
         if a.resume and not code.endswith("+") and (key, tuple(tile_name(e, n) for e, n in ts)) in blocks_done:
             continue
         todo.append((key, ts))
-    todo.sort(key=lambda b: (-len(b[1]), b[0]))
+    cost = block_costs(todo, a.block, gdir, a.block_gb)
+    todo.sort(key=lambda b: (-cost[b[0]][0], b[0]))
     print(f"{len(tiles)} tiles in {len(blocks)} blocks of {a.block} x {a.block}, {len(blocks) - len(todo)} left out (their tiles are there)",
           file=out, flush=True)
     if not todo:
         return [], []
     kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads, out=gdir)
-    total = sum(BLOCK_S[0] + BLOCK_S[1] * len(ts) for _, ts in todo)
+    total = sum(c[0] for c in cost.values())
+    most = max(c[1] for c in cost.values())
     n = max(1, min(a.jobs, len(todo)))
-    heavy = HeavyJob("city blocks", share={"gb": gb, "cores": 1}, expect=total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
+    heavy = HeavyJob("city blocks", share={"gb": most, "cores": 1}, expect=total / n + max(c[0] for c in cost.values()))
     reps, failed = [], []
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["gb"] // gb), int(room["cores"])))
-        heavy.claim(gb=gb * n, cores=n)
-        heavy.expect(total / n + BLOCK_S[0] + BLOCK_S[1] * a.block ** 2)
-        print(f"{len(todo)} blocks, {n} at once", file=out, flush=True)
+        n = max(1, min(n, int(room["cores"])))
+        gbs = sorted((c[1] for c in cost.values()), reverse=True)
+        budget = max(most, min(float(room["gb"]), sum(gbs[:n])))
+        heavy.claim(gb=budget, cores=n)
+        heavy.expect(total / n + max(c[0] for c in cost.values()))
+        print(f"{len(todo)} blocks, up to {n} at once within {budget:.0f} GB", file=out, flush=True)
         t0, done = time.time(), 0
+        import queue
+        got_q, running, left = queue.Queue(), {}, list(todo)
         with multiprocessing.get_context("spawn").Pool(n, maxtasksperchild=1) as pool:
-            for name, ok, text in pool.imap_unordered(one_block, [(k, ts, kw) for k, ts in todo]):
+            while left or running:
+                for item in list(left):   # (the longest that fits; one alone whatever it holds)
+                    g = cost[item[0]][1]
+                    if len(running) >= n:
+                        break
+                    if running and sum(running.values()) + g > budget:
+                        continue
+                    left.remove(item)
+                    running[f"{item[0][0]}_{item[0][1]}"] = g
+                    pool.apply_async(one_block, ((item[0], item[1], kw),), callback=got_q.put,
+                                     error_callback=lambda e, k=item[0]: got_q.put((f"{k[0]}_{k[1]}", False, repr(e))))
+                name, ok, text = got_q.get()
+                running.pop(name, None)
                 done += 1
                 lines = text.strip().splitlines()
                 got = next((ln[7:] for ln in lines if ln.startswith("REPORT ")), None)
@@ -848,7 +887,7 @@ def main(argv=None):
     ap.add_argument("--assemble", action="store_true", help="--build: data/city.ground.bin and .json of the tiles built")
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
-    ap.add_argument("--block-gb", type=float, help=f"--build: the GB a block's process is counted at ({BLOCK_GB:g})")
+    ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
     a = ap.parse_args(argv)
     a.margins = tuple(float(v) for v in a.margins.split(",") if v.strip())
     tiles = list(dict.fromkeys(a.tiles + (lines_tiles(a.every) if a.lines else []) + (city_tiles_all() if a.city else [])))

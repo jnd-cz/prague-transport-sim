@@ -3071,7 +3071,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     rects = [r for r in rects if r[2] > r[0] and r[3] > r[1]]  # (a box ending on the grid: no square past its edge, #757)
     t1 = time.time()
     with ThreadPoolExecutor(threads) as ex:
-        faces = list(ex.map(lambda r: tile_faces(r, lines_tree, lines, kept_tree, kept_polys), rects))
+        faces = list(ex.map(lambda r, a=(lines_tree, lines, kept_tree, kept_polys): tile_faces(r, *a), rects))
     faces = np.concatenate([f for f in faces if len(f)]) if any(len(f) for f in faces) else np.zeros(0, object)
     log(f"  {len(faces):,} faces in {len(rects)} squares, {time.time() - t1:.0f} s")
 
@@ -3107,6 +3107,11 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     tris, tf = shapely.get_parts(shapely.constrained_delaunay_triangles(faces), return_index=True)
     fc = shapely.get_coordinates(tris).reshape(-1, 4, 2)[:, :3]
     log(f"  {len(fc):,} face triangles, {time.time() - t1:.0f} s")
+    # (the faces, their triangles, the lines and their trees are done with: from here the corners' arrays and the pieces.
+    # Held to the build's end they were what grew a block's memory past its corners', #715)
+    n_faces = len(faces)
+    owners = [o[:2] for o in owners]
+    del tris, faces, inner, lines, lines_tree, own_tree, own_geoms, kept_polys, kept_tree, polys, tri_xy, more
 
     # per triangle corner: its class, its own height, its weld priority
     fcls = np.array([owners[o][0] for o in owner])
@@ -3529,7 +3534,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     log(f"  {len(walls):,} wall triangles, {time.time() - t1:.0f} s")
 
     rep = {"line": ln, "partition": {k: prep[k] for k in ("box", "box_km2", "classes", "cover", "terrain", "bed window") if k in prep},
-           "faces": len(faces), "vertices": int(len(V)), "triangles": int(len(F)),
+           "faces": n_faces, "vertices": int(len(V)), "triangles": int(len(F)),
            "triangles per class": {c: int((fcls_id == i).sum()) for c, i in CLASS_IDS.items()},
            "water triangles (the terrain's, OSM's water)": n_water, "water": prep.get("water"),
            "steps": steps, "corners without a height (IPR's)": no_height, "seconds": {"partition": round(t_part, 1)},
