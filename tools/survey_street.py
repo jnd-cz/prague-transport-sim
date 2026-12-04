@@ -21,8 +21,8 @@ level is the survey's and its shape across is the lidar's (the maintainer, #1039
   is nearer it;
 - **the lidar** where an area fails: its outline's heights off IPR read VERTEX_IN m inside it by more than AREA_OFF
   as a whole (an area on another level, Kabešova's 1.8 m, #446), more than half of them off, or none. One outline
-  vertex off by more than VERTEX_OFF loses its height and takes its ring's, interpolated along it (a run of vertices on
-  a wall's line, #470).
+  vertex off by more than VERTEX_OFF loses its height (a run of vertices on a wall's line, #470): the segments either
+  side of it hold no height, the membrane runs free there and the crown is not held to them.
 
 Where the track runs, the street's tracks govern its surface as before (street_profile.track_streets: the rails' level
 and tilt), and a raised bed's kerb is read from IPR itself (street_profile.raised_bed): the survey's line between a
@@ -78,25 +78,33 @@ class Ring:
         self.L = float(seg.sum())
         ok = np.isfinite(r[:, 2])
         self.ok = ok.any() and self.L > 0 and len(r) >= 3
+        # (a segment between two vertices with heights is known; one touching a vertex without is not)
+        self.known = ok & np.roll(ok, -1)
         if self.ok:
             self.z = np.interp(self.cum, self.cum[ok], r[ok, 2], period=self.L) if not ok.all() else r[:, 2]
             self.line = shapely.LinearRing(self.xy)
 
-    def at(self, x, y):
-        """The ring's height at its nearest point to each (x, y), and the distance to it."""
+    def at(self, x, y, known=False):
+        """The ring's height at its nearest point to each (x, y), and the distance to it (known: and whether that point
+        lies on a known segment)."""
         p = shapely.points(x, y)
         t = shapely.line_locate_point(self.line, p)
-        return np.interp(t, np.append(self.cum, self.L), np.append(self.z, self.z[0])), shapely.distance(self.line, p)
+        z, d = np.interp(t, np.append(self.cum, self.L), np.append(self.z, self.z[0])), shapely.distance(self.line, p)
+        if not known:
+            return z, d
+        seg = np.clip(np.searchsorted(self.cum, t, side="right") - 1, 0, len(self.cum) - 1)
+        return z, d, self.known[seg]
 
 
-def rings_at(rings, x, y):
-    """The nearest ring's height at the points, and the distance to it."""
+def rings_at(rings, x, y, known=False):
+    """The nearest ring's height at the points, and the distance to it (known: and whether it is known there)."""
     best_z, best_d = np.full(len(x), np.nan), np.full(len(x), np.inf)
+    best_k = np.zeros(len(x), bool)
     for r in rings:
-        z, d = r.at(x, y)
+        z, d, k = r.at(x, y, known=True)
         m = d < best_d
-        best_z[m], best_d[m] = z[m], d[m]
-    return best_z, best_d
+        best_z[m], best_d[m], best_k[m] = z[m], d[m], k[m]
+    return (best_z, best_d, best_k) if known else (best_z, best_d)
 
 
 def membrane(inside, rings, cx, cy, beyond=None):
@@ -130,8 +138,12 @@ def membrane(inside, rings, cx, cy, beyond=None):
         bx.append(cx[0, 0] + i2[d] * (cx[0, 1] - cx[0, 0]) if nx > 1 else np.full(d.sum(), cx[0, 0]))
         by.append(cy[0, 0] + j2[d] * (cy[1, 0] - cy[0, 0]) if ny > 1 else np.full(d.sum(), cy[0, 0]))
     bk = np.concatenate(bk)
-    bz = rings_at(rings, np.concatenate(bx), np.concatenate(by))[0]
-    np.add.at(b, bk, bz)
+    bz, _, kn = rings_at(rings, np.concatenate(bx), np.concatenate(by), known=True)
+    # (an outline stretch without heights, its vertices off IPR (SurveyStreet.verdict): no condition there. Interpolated
+    # along the ring, the hole of a block on Bertramka's hill (line 9, road 4761) gave the kerb below it 213 m for the
+    # road's 208.4 m, and the membrane bulged 5 m)
+    np.add.at(b, bk[kn], bz[kn])
+    np.add.at(diag, bk[~kn], -1.0)
     # (a part of an area with no outline in the grid, cut on every side: held weakly at its rings' mean, not singular)
     eps = 1e-6
     b += eps * float(np.mean(np.concatenate([r.z for r in rings])))
@@ -178,7 +190,10 @@ def street_membrane(act, Ma, aid, rings, gx0, gy0, beyond):
     H = np.concatenate(hold)
     for a in np.unique(H[:, 3]).astype(np.int64):
         m = H[:, 3] == a
-        np.add.at(b, H[m, 0].astype(np.int64), rings_at(rings[a], H[m, 1], H[m, 2])[0])
+        z, _, kn = rings_at(rings[a], H[m, 1], H[m, 2], known=True)
+        u = H[m, 0].astype(np.int64)
+        np.add.at(b, u[kn], z[kn])
+        np.add.at(diag, u[~kn], -1.0)  # (no condition where the outline has no height: membrane())
     eps = 1e-6  # (a part with no outline in the grid, cut on every side: held weakly at its areas' mean)
     b += eps * float(np.nanmean(Ma[act]))
     rows, cols = np.concatenate(rows), np.concatenate(cols)
@@ -429,8 +444,9 @@ class SurveyStreet:
                 u = np.maximum(np.hypot(ux, uy), 1e-9)
                 rj, ri = np.nonzero(on_edge)
                 ex, ey = PX[1:-1, 1:-1][on_edge], PY[1:-1, 1:-1][on_edge]
+                kn = rings_at(v["rings"], ex, ey, known=True)[2]
                 edges.append(np.column_stack([rj + ja + 1, ri + ia + 1, ex + EDGE_IN * ux / u, ey + EDGE_IN * uy / u,
-                                              ex - EDGE_IN * ux / u, ey - EDGE_IN * uy / u]))
+                                              ex - EDGE_IN * ux / u, ey - EDGE_IN * uy / u, kn]))
         act = src == 1
         # (one membrane over the street's areas together: a line between two of them holds no height, unless their own
         # membranes differ across it by more than STEP_CUT, a wall between two levels. A line drawn across a street
@@ -474,7 +490,7 @@ class SurveyStreet:
                 out_z[self.covered(Eg[:, 4], Eg[:, 5])] = np.nan
                 with np.errstate(invalid="ignore"):
                     free = (np.abs(d_in) >= EDGE_FREE) & (np.abs(out_z - M[r, c]) < 0.5 * np.abs(d_in))
-                keep = ~free
+                keep = ~free & (Eg[:, 6] > 0)  # (and not where the outline has no height: nothing to hold to)
                 held[r[keep], c[keep]] = True
             held &= act
             d = np.where(held, 0.0, d)

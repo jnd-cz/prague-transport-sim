@@ -90,7 +90,10 @@ class Surface(unittest.TestCase):
         s, at = surface([a], crowned)
         v = s.verdict(0)
         self.assertEqual((v["source"], v["dropped"]), ("survey", 1))
-        self.assertLess(abs(at([40.0], [0.5])[0] - plane(40.0, 0.0)), 0.03)
+        # (the two segments either side, 80 m of kerb, hold no height: the membrane runs on from the rest, the crown
+        # from the lidar, nowhere near the vertex's metre)
+        x = np.arange(10.0, 75.0, 5.0)
+        self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0.0)).max(), 0.06)
 
     def test_area_off(self):
         s, at = surface([road(z=lambda x, y: plane(x, y) + 1.5)], crowned)
