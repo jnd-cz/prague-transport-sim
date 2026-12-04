@@ -160,12 +160,13 @@ def membrane(inside, rings, cx, cy, beyond=None):
     return out
 
 
-def street_membrane(act, Ma, aid, rings, gx0, gy0, beyond):
+def street_membrane(act, Ma, aid, rings, gx0, gy0, beyond, open_=None):
     """The membrane over a street's areas together (act: their cells on a grid of 1 m cells, cell (i, j) at (gx0 + i,
     gy0 - j)): neighbours in two areas are joined unless the areas' own membranes (Ma) differ by more than STEP_CUT;
     a neighbour off the areas, or across such a step, holds the cell's own area's outline height nearest it (rings:
     {area: its Rings}, aid: each cell's area); one past the grid's cut in a survey area (beyond, the grid with a cell
-    round it) no condition. Returns the membrane and the cells next to a step between two areas."""
+    round it) no condition, nor one in open_ (the areas' cells left to another surface). Returns the membrane and the
+    cells next to a step between two areas."""
     ny, nx = act.shape
     idx = np.full(act.shape, -1, np.int64)
     n = int(act.sum())
@@ -189,6 +190,8 @@ def street_membrane(act, Ma, aid, rings, gx0, gy0, beyond):
         cols.append(nb[joined])
         diag[k[joined]] += 1
         free = ~ing & beyond[j2 + 1, i2 + 1]
+        if open_ is not None:
+            free[ing] |= open_[j2[ing], i2[ing]]
         held = ~joined & ~free
         diag[k[held]] += 1
         hold.append(np.column_stack([k[held], gx0 + i2[held], gy0 - j2[held], aid[jj[held], ii[held]]]))
@@ -287,6 +290,14 @@ class SurveyStreet:
         if self.cover is not None:
             shapely.prepare(self.cover)
         self.fills = fill_keys(ipr)
+        # (the level-1 areas whose street is the ground over a passage (covers.py, #783): under them a street area is
+        # the passage's floor)
+        self.passages = None
+        if covers is not None:
+            cv = [with_holes(dtm["areas"][k]) for k in covers.covered(dtm, 1)]
+            if cv:
+                self.passages = shapely.union_all(cv)
+                shapely.prepare(self.passages)
         self.verdicts = {}
         self.grids = {}
 
@@ -458,13 +469,23 @@ class SurveyStreet:
                 kn = rings_at(v["rings"], ex, ey, known=True)[2]
                 edges.append(np.column_stack([rj + ja + 1, ri + ia + 1, ex + EDGE_IN * ux / u, ey + EDGE_IN * uy / u,
                                               ex - EDGE_IN * ux / u, ey - EDGE_IN * uy / u, kn]))
+        # (a street area under a cover over a passage is the passage's floor: the ground there is the street over it
+        # (covers.py's covered areas, #783; the user's decision, #824), as the raster read with the covers gives it.
+        # Taken as the survey's, Národní divadlo's sidewalk on the floor under the bridgehead, line 9 (-619, -597),
+        # fell 4 m from the street's 193.4 m. Left to that raster, with no condition at their edge. Not under a
+        # deck, a bridge: there the street below is the ground, Libeň's, Slánská's)
+        passage = np.zeros(I.shape, bool)
+        if self.passages is not None and (src == 1).any():
+            on = src == 1
+            passage[on] = shapely.contains_xy(self.passages, cx[on], cy[on])
+            src[passage] = 0
         act = src == 1
         # (one membrane over the street's areas together: a line between two of them holds no height, unless their own
         # membranes differ across it by more than STEP_CUT, a wall between two levels. A line drawn across a street
         # runs straight from kerb to kerb under its crown, and each area's membrane through it dipped along it: a
         # trough of 5 cm in a crown of 8 that the crown's 20 m smoothing could not fill, test_split_across)
         M, walled = street_membrane(act, Ma, aid, {k: self.verdict(k)["rings"] for k in np.unique(aid[act])},
-                                    gx0, gy0, beyond) if act.any() else (Ma, np.zeros(I.shape, bool))
+                                    gx0, gy0, beyond, passage) if act.any() else (Ma, np.zeros(I.shape, bool))
         z = np.full(I.shape, np.nan)
         cr = np.full(I.shape, np.nan)
         if act.any():
