@@ -455,6 +455,10 @@ def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False
     got = peak() if peak is not None and build else None
     if got is not None:
         rep["peak GB"] = round(got, 2)
+        # (the process's CPU, its threads' together: a place in a process of its own, many(). A place builds on
+        # `threads`, so the cores it keeps busy are its CPU over its seconds, not one: #1051's 12 places ran 1.5 times
+        # slower each at 6 at once than at 3)
+        rep["cpu s"] = round(time.process_time(), 1)
     with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(rep, f, indent=1, ensure_ascii=False)
     log(line_of(rep))
