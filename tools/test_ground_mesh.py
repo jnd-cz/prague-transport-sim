@@ -1750,6 +1750,19 @@ class Rails(unittest.TestCase):
                   {"c": "road", "g": shapely.box(-5, 80, 5, 85)}]  # (not raised)
         self.assertEqual(gm.crossing_pieces(survey, beds).tolist(), [True, False, False])
 
+    def test_a_crossing_is_where_the_axis_runs_through_the_piece_not_the_whole_piece(self):
+        # (#715: a sidewalk along a track that crosses it 350 m on was a crossing all along, in a box that held the
+        # crossing; beside the track, far from it, its corners lie as its own, whatever the box)
+        import bed_surface
+        beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {})]))
+        walk = {"c": "sidewalk", "g": shapely.Polygon([(0.5, 0), (4, 0), (4, 95), (-5, 95), (-5, 90), (0.5, 90)])}
+        x = gm.crossings([walk], beds)[0]
+        self.assertIsNotNone(x)
+        self.assertEqual([round(v, 3) for v in x.bounds], [0.0, 90.0, 0.0, 95.0])
+        far, near = shapely.Point(1.0, 20.0), shapely.Point(1.0, 88.0)
+        self.assertFalse(shapely.dwithin(x, far, gm.CROSS_NEAR))
+        self.assertTrue(shapely.dwithin(x, near, gm.CROSS_NEAR))
+
     def test_corners_on_the_rails_inside_the_outline(self):
         import bed_surface
         beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {}), ([[10, 0], [10, 100]], {"b": 1})]))

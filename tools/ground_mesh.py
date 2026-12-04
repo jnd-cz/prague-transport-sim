@@ -95,6 +95,7 @@ WATER_NUDGE = 3.0  # m: a water corner on a cut is seen from this far off it, on
 # cut's cells on WaterLevels' raster; seen from inside a triangle 2 m along it, it lay in them and read both sides)
 BRIDGE_NEAR = 12.0  # m: around a bridge's track the survey keeps its own level (src/groundDraw.js flushDtm's 12 m)
 LAYERS = ("draw", "area")  # the file's names per triangle, in this order after the triangles (encode)
+CROSS_NEAR = 4.0  # m: a raised area's corner this near a track's axis running through it lies flush with the rails (crossings)
 SLIVER_BAND = 1e-6  # m²: a band piece smaller is float noise along a piece's edge
 RAIL_NEAR = 0.0008  # m: the bed corner a rail point reads (snap-rounding to the mm grid moves a vertex by up to 0.71 mm;
 # where two tracks' rails lie within a mm or two, at a join or a switch, the nearer track's corner is another rail)
@@ -3044,8 +3045,9 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # (a raised area beside a track or a plot that reaches a rail: within RAIL_CLEAR of it at the bed's height, its kerb
     # or wall RAIL_CLEAR past the rail; its edge in the lines. Anything crossing the track stands at most level with
     # the rail head: maintainer, 2026-11-16, data/truth.json groundRules)
-    across = crossing_pieces(pieces["survey"], beds)
-    band = rail_band(beds, outline, [q["g"] for k, q in enumerate(pieces["survey"]) if q["c"] in RAISED and not across[k]] +
+    across = crossings(pieces["survey"], beds)
+    band = rail_band(beds, outline, [q["g"] if across[k] is None else q["g"].difference(across[k].buffer(CROSS_NEAR))
+                                     for k, q in enumerate(pieces["survey"]) if q["c"] in RAISED] +
                      [q["g"] for q in pieces["plot"]])
     if not band.is_empty:
         lines.append(band.boundary)
@@ -3395,8 +3397,17 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # its kerb at the outline's edge. #512's sidewalk stood 8-21 cm over the rails at line 37's stops; the 11 raised
     # areas over line 37's rails all cross a track. One beside a track keeps its height, as on the page: world.js RAISED,
     # but not over a rail: within RAIL_CLEAR of one (the band) it lies at the bed's height, as a plot does there)
+    # (across where a track's axis crosses the piece within CROSS_NEAR of the corner, not anywhere in the piece: a
+    # sidewalk south of Hlubočepy's loop (survey area 176, by tile e-1491_n-2102) crossed the tracks 350 m on, past
+    # the box of 200 m round the tile and inside the ring's, and its strip beside the track's bed lay at the bed's
+    # 194.05 m from the ring and at its own 194.24 from 200 m, #715)
     c_across = np.zeros(len(cx), bool)
-    c_across[m] = across[[owners[o][1] for o in owner[corner_face[m]]]] if len(m) else False
+    if len(m):
+        pk = np.array([owners[o][1] for o in owner[corner_face[m]]])
+        for k in np.unique(pk).tolist():
+            if across[k] is not None:
+                mm = np.flatnonzero(pk == k)
+                c_across[m[mm]] = shapely.dwithin(across[k], shapely.points(cx[m[mm]], cy[m[mm]]), CROSS_NEAR)
     c_band = np.repeat(in_band[tf], 3)
     # the beds' outline: the bed surface (not a raised area, unless it crosses the track); and a corner on a rail on the
     # ground whatever face holds it, at the rail's height, or the bed's under it where another bed lies lower (where two
@@ -3555,7 +3566,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     t1 = time.time()
     rep["rails"] = rail_check(cx, cy, zf, kind, beds, outline)
     rep["rails"]["ground over the top of rail"] = heads_check(V, F, fcls_id, beds, outline, rail_places(ln, L))
-    rep["rails"]["raised areas across a track (laid flush within the beds' outline)"] = int(across.sum())
+    rep["rails"]["raised areas across a track (laid flush within the beds' outline)"] = sum(c is not None for c in across)
     log(f"  rails checked, {time.time() - t1:.0f} s")
     rep["page today"] = page_counts(L, D)
     rep["seconds"]["mesh"] = round(time.time() - t0 - t_part, 1)
@@ -3774,12 +3785,22 @@ def land_cover(L, x, y, water=None):
 
 def crossing_pieces(survey, beds):
     """Per survey piece: a raised one with a track's axis in it (a crossing over the track)."""
-    out = np.zeros(len(survey), bool)
+    return np.array([c is not None for c in crossings(survey, beds)], bool)
+
+
+def crossings(survey, beds):
+    """Per survey piece: where the tracks' axes run through a raised one (lines; None where none does). The crossing
+    is the piece within CROSS_NEAR of them, not the whole piece."""
+    out = [None] * len(survey)
     ax = axes(beds)
     ri = [k for k, q in enumerate(survey) if q["c"] in RAISED]
     if ax and ri:
-        hit, _ = shapely.STRtree(ax).query(np.asarray([survey[k]["g"] for k in ri], dtype=object), predicate="intersects")
-        out[np.asarray(ri)[np.unique(hit)]] = True
+        tree = shapely.STRtree(ax)
+        hit, ai = tree.query(np.asarray([survey[k]["g"] for k in ri], dtype=object), predicate="intersects")
+        for j in np.unique(hit).tolist():
+            k = ri[j]
+            x = shapely.intersection(shapely.union_all([ax[a] for a in ai[hit == j]]), survey[k]["g"])
+            out[k] = x if not x.is_empty else None
     return out
 
 
