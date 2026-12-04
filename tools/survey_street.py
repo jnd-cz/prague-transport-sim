@@ -24,8 +24,8 @@ level is the survey's and its shape across is the lidar's (the maintainer, #1039
   vertex off by more than VERTEX_OFF loses its height (a run of vertices on a wall's line, #470): the segments either
   side of it hold no height, the membrane runs free there and the crown is not held to them. And within an area, open
   ground where IPR stands more than CROWN_PULL off the membrane over REGION_CELLS m2 or more takes IPR, blended over
-  BLEND m (a ramp's floor under the level its outline carries); not where such a region touches a structure, whose
-  ramp in IPR is the error the survey mends (#996).
+  BLEND m (a ramp's floor under the level its outline carries); not where such a region touches a structure and IPR
+  stands over the survey: its ramp up to a deck's end is the error the survey mends (#996).
 
 Where the track runs, the street's tracks govern its surface as before (street_profile.track_streets: the rails' level
 and tilt), and a raised bed's kerb is read from IPR itself (street_profile.raised_bed): the survey's line between a
@@ -476,14 +476,20 @@ class SurveyStreet:
             # (on open ground IPR more than CROWN_PULL off the membrane over REGION_CELLS m2 or more: the survey's
             # outline is not the surface there, IPR is. A ramp's floor 2.4 m under the sidewalks' level its outline
             # carries, line 22 (-2780, 169), came out flat at that level, its floor's 1.85 m rise gone. Not where such
-            # a region touches a structure: IPR's own ramp under a deck's end is the error the survey mends, #996)
+            # a region touches a structure and IPR stands over the survey: IPR's own ramp up to a deck's end is the
+            # error the survey mends (#996). Under the survey, IPR there is the ground: the arm of Divadelní's road
+            # into the underpass by Národní divadlo, line 9 (-624, -562), its line on a wall's top, stood 0.9 m over
+            # the floor IPR reads)
             off = act & np.isfinite(d) & ~cov & (np.abs(np.where(np.isfinite(d), d, 0.0)) > CROWN_PULL)
             region = np.zeros(I.shape, bool)
             lab, n = ndimage.label(off, np.ones((3, 3)))
             if n:
                 big = np.bincount(lab.ravel(), minlength=n + 1) >= REGION_CELLS
                 big[0] = False
-                big[np.unique(lab[ndimage.binary_dilation(cov) & (lab > 0)])] = False
+                up = ndimage.median(np.where(np.isfinite(d), d, 0.0), lab, np.arange(n + 1)) > 0
+                near = np.zeros(n + 1, bool)
+                near[np.unique(lab[ndimage.binary_dilation(cov) & (lab > 0)])] = True
+                big &= ~(near & np.asarray(up, bool))
                 region = big[lab]
             # (the crown is 0 on the survey's lines round the street, so the level along it stays theirs: a crown free
             # there carries IPR's own level along at every length the smoothing passes. Not on a line between two of

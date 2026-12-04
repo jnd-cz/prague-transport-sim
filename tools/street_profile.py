@@ -2643,7 +2643,7 @@ def survey_log(ln, root=ROOT):
             why[q["why"]] += 1
         print(f"the survey's surface, {kind}: {lg['areas']} areas, {len(lg['lidar'])} on the lidar "
               f"({', '.join(f'{k} {v}' for k, v in sorted(why.items()))}), {lg['dropped']} of {lg['vertices']} outline "
-              f"vertices read off IPR and left to their ring")
+              f"vertices read off IPR, their segments holding no height")
     return out
 
 
