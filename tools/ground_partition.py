@@ -842,7 +842,10 @@ def cut_terrain(x, y, T, cover, box, threads=8, window=None, geometry=False):
             k = ptree.query(c)
             if not len(k):
                 return None
-            got = shapely.intersection(pg[k], c, grid_size=GRID)
+            # (each thread on its own copies: cut square by square, the threads read one piece at once far more often than
+            # tile by tile, and GEOS's heap broke (0xc0000374 in this function by e-1490_n-2084's 5 x 5 box, twice
+            # running; fine the next time))
+            got = shapely.intersection(shapely.from_wkb(shapely.to_wkb(pg[k])), c, grid_size=GRID)
             got = got[~shapely.is_empty(got)]
             got = got[np.argsort(ties.by_place(got), kind="stable")]
             return polygonal(shapely.union_all(got, grid_size=GRID)) if len(got) else None
