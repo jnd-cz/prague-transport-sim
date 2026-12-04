@@ -1,0 +1,846 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
+signals with their rules' outputs, the stops with their signs and stop points, the crossings over the track, and the
+speeds where one edge carries both directions.
+
+    python -P -E tools/city_placement.py            # data/city.placement.json
+    python -P -E tools/city_placement.py --check    # the five lines' own direction against their line files, and the
+                                                    # counts of their second direction (reports/city_placement.check.json)
+
+**The rules** are tools/placement.py's, which place a line's signals and stop points along its route; here they run
+along walks over the graph: every route of the timetable (data/city.routes.json, one a shape), and for an edge and
+direction no route takes, the track through it continued CHAIN m either way by the straightest pass
+(tools/track_paths.py), in the way trams run there (data/city.speeds.json `dir`; both ways where it is not known). The
+inputs are the city's as a line's build reads them for its corridor: OSM's traffic signals, crossings, roads and tram
+crossings from the snapshot's extract (tools/osm_local.py; the reaches and groups of placement.point_kind and
+raw_signals), the stops bound to their platforms and signs (data/city.stops.json, data/city.platforms.json `points`,
+tools/stop_points.py), the survey's areas (data/city.dtm.json) for the Vienna-type stops, the timetable package's
+request stops (data/tram.gtfs.zip). A road's conflict with the track is found once per edge (the first point of each
+of its segments within HIT m of the track, as placement.route_conflicts walks it) and read along each walk.
+
+**A place** is [edge, m]: m along the edge from its first node (this graph's `build`); `dir` 1 is the way from the
+edge's first node, -1 back. The page reads a list along any route by its edges (src/graphRoute.js).
+
+**Signals** (`signals`): one where walks find it on the same edge and direction within SAME m of each other (its `s0`);
+`id` OSM's first traffic signal of its junction, `dir` the way at `at`. Where the walks through it decide differently
+(their routes part before the conflict ahead, or the stops before it differ), the record is the one of the most trips
+and `ways` holds the rest by the leg the walks leave the track they share by (`leg`: the end key `edge*2+end` of the
+edge entered, src/trackGraph.js endKey; null: the walk ends first) or, where they part only behind it, by the leg
+they arrive by (`from`: the end key of the edge left), each with the fields that differ, `none` where a walk has no
+signal there. A route takes the first listed it passes (`leg` within AHEAD pieces on, `from` within AHEAD before). `walks`: how many walks it was placed on.
+
+**Stops** (`stops`): per platform, keyed by the timetable's stop id (one a platform and direction): the stop point the
+stop rules give (`point`: beside the sign, else STOP_AHEAD past the timetable's point), the sign (`sign`, `signSrc`,
+`signOff` where its pole stands clear of the track), the platform's ends along the track (`p0`, `p1`), the timetable
+point's side and offset (`side`, `off`), `request`, `vienna` (the kerb's offset or null).
+
+**Crossings** (`crossings`): OSM's pedestrian, tram and level crossings, each on every edge within its reach, no
+direction; and the roads and footways over the track (`roads`): where each OSM way crosses an edge, with its kind.
+
+**Speeds** (`speeds`): the edges trams run both ways on whose OSM ways post a speed per direction
+(`maxspeed:forward` / `:backward`): {edge: [[from, to, km/h], ...] for the way back}; an edge not listed has one speed
+both ways (data/city.speeds.json `runs`).
+"""
+import argparse
+import bisect
+import csv
+import io
+import json
+import math
+import os
+import sys
+import time
+import zipfile
+from collections import Counter, defaultdict
+
+import numpy as np
+import shapely
+from shapely.geometry import Point
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+from atomic import replacing  # noqa: E402
+import placement as pl  # noqa: E402
+import sources  # noqa: E402
+import track_graph  # noqa: E402
+import track_paths  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "data", "city.placement.json")
+REPORT = os.path.join(ROOT, "reports", "city_placement.check.json")
+FORMAT = 1
+CHAIN = 300.0    # m of track either way of an edge no route takes: what its signals' rules look at (40 m on, 25 m back,
+                 # a platform's 160 m)
+SAME = 8.0       # m: a signal's s0 this near on one edge and direction is the same signal on every walk
+HIT = 1.2        # m: a road's point this near the track crosses it (placement.route_conflicts)
+ALONG = 0.95     # |cos|: a road this much in line with the track runs along it
+END_REACH = 60.0  # m past a walk's end where a terminus's sign may stand (a route ends at its last timetable point)
+LOOK = 150.0     # m along the walk from a stop's sign where its timetable point and platform are measured
+PLATFORM_SIDE, PLATFORM_LEN, PLATFORM_SIGN = 9.0, (10.0, 160.0), 25.0  # (a line's platform match, tools/build_line.py)
+POLE_CLEAR = 1.5  # m from the track's centre: a sign's pole nearer stands in the tram's way (tools/build_line.py)
+SIGN_SRC = {"truth": "truth", "dtm": "dtmpoints", "osm": "osm"}  # (a point's source as a line's `signSrc`; "rule": none)
+LINES = ("17", "22", "23", "37", "9")
+PLACE_TOL = 1.0  # m on the ground: two walks' places of a signal this near are one decision
+AHEAD = 12       # pieces after a signal's where a route's way out is looked for (its `ways`)
+SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head")
+
+
+def r2(v):
+    return round(float(v), 2)
+
+
+class Net:
+    """The graph's edges as polylines in metres, `m` along each from its first node (tools/graph_routes.py edge_length)."""
+
+    def __init__(self, g):
+        n = len(g["edges"]["a"])
+        self.pts = [np.asarray(track_graph.edge_points(g, i), dtype=float) for i in range(n)]
+        self.cum = [np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) for p in self.pts]
+        self.length = [float(c[-1]) for c in self.cum]
+        self.lines = [shapely.LineString(p) for p in self.pts]
+        self.tree = shapely.STRtree(self.lines)
+
+    def _i(self, e, m):
+        c = self.cum[e]
+        return min(max(int(np.searchsorted(c, m, side="right")) - 1, 0), len(c) - 2)
+
+    def at(self, e, m):
+        p, c = self.pts[e], self.cum[e]
+        i = self._i(e, m)
+        u = (m - c[i]) / ((c[i + 1] - c[i]) or 1e-9)
+        return (float(p[i][0] + (p[i + 1][0] - p[i][0]) * u), float(p[i][1] + (p[i + 1][1] - p[i][1]) * u))
+
+    def heading(self, e, m):
+        p = self.pts[e]
+        i = self._i(e, m)
+        dx, dy = p[i + 1] - p[i]
+        ln = math.hypot(dx, dy) or 1e-9
+        return dx / ln, dy / ln
+
+    def cut(self, e, f, t):
+        """Edge e's points from metre f to metre t (backwards where t < f)."""
+        lo, hi = min(f, t), max(f, t)
+        inner = [tuple(map(float, q)) for q, m in zip(self.pts[e], self.cum[e]) if lo < m < hi]
+        out = [self.at(e, lo)] + inner + [self.at(e, hi)]
+        return out if t >= f else out[::-1]
+
+    def project(self, e, x, y):
+        return float(self.lines[e].project(Point(x, y)))
+
+
+class Walk:
+    """A walk over the graph: pieces (edge, dir, from, to) and the route along them (tools/placement.py Route), `s`
+    the pieces' metres in turn. `core`: the (edge, dir) whose findings it gives (None: all)."""
+
+    def __init__(self, net, pieces, trips=0, name="", core=None):
+        self.pieces, pts, s = [], [], 0.0
+        for e, d, f, t in pieces:
+            for q in net.cut(e, f, t):
+                if not pts or math.hypot(q[0] - pts[-1][0], q[1] - pts[-1][1]) > 1e-6:
+                    pts.append(q)
+            ln = abs(t - f)
+            self.pieces.append((e, d, f, t, s, s + ln))
+            s += ln
+        self.length = s
+        self.R = pl.Route(pts if len(pts) > 1 else pts + [(pts[0][0] + 0.01, pts[0][1])])
+        self.trips, self.name, self.core = trips, name, core
+        self.starts = [p[4] for p in self.pieces]
+        self.on = defaultdict(list)
+        for k, p in enumerate(self.pieces):
+            self.on[(p[0], p[1])].append(k)
+
+    def place(self, s):
+        """(edge, m, dir) at walk position s (clamped to the walk)."""
+        k = max(0, min(bisect.bisect_right(self.starts, s) - 1, len(self.pieces) - 1))
+        e, d, f, t, s0, s1 = self.pieces[k]
+        u = max(0.0, min(s1 - s0, s - s0))
+        return e, f + u if t >= f else f - u, d
+
+    def s_of(self, e, m, d, beyond=0.0):
+        """The walk's s at the place (edge e, m) passed the way d, or None; up to `beyond` m before its first piece or
+        past its last on their edges (s below 0 or over its length: a terminus's sign past the route's end)."""
+        for k in self.on.get((e, d), ()):
+            _, _, f, t, s0, _ = self.pieces[k]
+            if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
+                return s0 + abs(m - f)
+        if beyond > 0:
+            for k in (0, len(self.pieces) - 1):
+                pe, pd, f, t, s0, s1 = self.pieces[k]
+                if (pe, pd) != (e, d):
+                    continue
+                u = (m - f) * pd    # (metres on from the piece's start the way it is passed)
+                if k == 0 and -beyond <= u < 0:
+                    return u
+                if k == len(self.pieces) - 1 and 0 <= u - (s1 - s0) <= beyond:
+                    return s0 + u
+        return None
+
+    def gives(self, e, d):
+        return self.core is None or (e, d) in self.core
+
+    def nearest_in(self, xs, ys, lo, hi, step=1.0):
+        """For each point, (s, d, lateral) of the walk's nearest point between lo and hi to `step` m (stop_points.nearest_in,
+        a loop's walk passes a place twice); lateral: + left of travel."""
+        lo, hi = max(0.0, lo), min(self.R.length, hi)
+        ss = np.arange(lo, hi + 1e-9, step) if hi > lo else np.array([lo])
+        R = self.R
+        qx, qy = np.interp(ss, R.s, R.p[:, 0]), np.interp(ss, R.s, R.p[:, 1])
+        out = []
+        for x, y in zip(xs, ys):
+            dd = np.hypot(qx - x, qy - y)
+            k = int(np.argmin(dd))
+            _, _, hx, hy = R.at(float(ss[k]))
+            out.append((float(ss[k]), float(dd[k]), hx * (y - qy[k]) - hy * (x - qx[k])))
+        return out
+
+
+# ---------------------------------------------------------------- the walks
+def route_walks(net, routes):
+    """A walk per route of the timetable whose edges differ (the trips of those with the same edges summed)."""
+    by = {}
+    for r in routes:
+        key = tuple((p[0], p[1], round(p[2], 2), round(p[3], 2)) for p in r["edges"])
+        if key in by:
+            by[key].trips += r["trips"]
+            continue
+        by[key] = Walk(net, [tuple(p[:4]) for p in r["edges"]], r["trips"], r["shape"])
+        by[key].route = r
+    return list(by.values())
+
+
+def chain_walk(net, T, e, d):
+    """The track through edge e the way d, continued CHAIN m either way by the straightest pass (track_paths.Tracks)."""
+    fwd, back = T._on(e, 1, CHAIN), T._on(e, 0, CHAIN)
+    seq = [(x, -dx) for x, dx in reversed(back)] + [(e, 1)] + fwd
+    if d < 0:
+        seq = [(x, -dx) for x, dx in reversed(seq)]
+    return Walk(net, [(x, dx, 0.0, net.length[x]) if dx > 0 else (x, dx, net.length[x], 0.0) for x, dx in seq],
+                0, f"chain {e} {d:+d}", core={(e, d)})
+
+
+def chain_walks(net, g, run, walks):
+    """Walks for the edges and directions no route takes: the way trams run on the edge, both where it is not known."""
+    took = {k for w in walks for k in w.on}
+    T = track_paths.Tracks(g, run)
+    out = []
+    for e in range(len(net.lines)):
+        for d in ((run[e],) if run[e] else (1, -1)):
+            if (e, d) not in took:
+                out.append(chain_walk(net, T, e, d))
+    return out
+
+
+# ---------------------------------------------------------------- the city's inputs
+def osm_inputs(net, xy=None):
+    """OSM's points along the track ({ids, xy, kind, reach}), its tram crossings [(x, y)] and its roads over the
+    track (placement.road records widened by the tram ways, with their `way` id), from the snapshot's extract."""
+    import osm_local
+    from geo import Frame
+    xy = xy or Frame().xy
+
+    def pts(geom):
+        xs, ys = xy([q["lat"] for q in geom], [q["lon"] for q in geom])
+        return list(zip(map(float, xs), map(float, ys)))
+    nodes = osm_local.nodes(lambda t: pl.point_kind(t) is not None or t.get("crossing") == "traffic_signals"
+                            or t.get("railway") == "tram_crossing")
+    tram_ways = osm_local.ways(lambda t: t.get("railway") in ("tram", "light_rail"))
+    on_tram = {n for w in tram_ways if w["tags"].get("railway") == "tram" for n in w.get("nodes", ())}
+    roads = osm_local.ways(lambda t: t.get("highway") in pl.ROAD_WIDTH)
+    return dict(inputs(net, nodes, tram_ways, on_tram, roads, pts), tram_ways=tram_ways, pts=pts)
+
+
+def inputs(net, nodes, tram_ways, on_tram, roads, pts):
+    """The OSM inputs near the graph's tracks (osm_inputs; elements as tools/osm_local.py gives them)."""
+    points, tram = [], []
+    for el in nodes:
+        t = el.get("tags", {})
+        (x, y), = pts([el])
+        # (OSM's tram signals at a crossing over the track: tools/osm_signals.py `tram`)
+        if t.get("railway") == "tram_crossing" or (t.get("crossing") == "traffic_signals" and el["id"] in on_tram):
+            tram.append((x, y))
+        kind = pl.point_kind(t)
+        if kind:
+            points.append({"id": el["id"], "x": x, "y": y, "kind": kind[0], "reach": kind[1]})
+    if points:
+        near = net.tree.query(shapely.points([(p["x"], p["y"]) for p in points]), predicate="dwithin",
+                              distance=pl.SIGNAL_REACH)[0]
+        points = [points[i] for i in sorted(set(int(i) for i in near))]
+    rds = []
+    lines = [shapely.LineString(pts(w["geometry"])) for w in roads]
+    near = sorted(set(int(i) for i in net.tree.query(lines, predicate="dwithin", distance=HIT + 1)[0])) if lines else []
+    for i in near:
+        r = pl.road(roads[i].get("tags", {}), list(lines[i].coords))
+        if r is not None:
+            r["way_id"] = roads[i]["id"]
+            rds.append(r)
+    # (the roads as the game widens them, by the tram ways' tracks)
+    tracks = [{"p": [list(q) for q in pts(w["geometry"])]} for w in tram_ways]
+    return {"points": points, "tram": tram, "roads": pl.widened(rds, tracks)}
+
+
+def edge_hits(net, roads):
+    """{edge: [(road, segment, k, m, cos)]}: each road segment's first point within HIT m of the edge (k: its metre along
+    the segment), m along the edge there, |cos| of the angle between them (placement.route_conflicts per edge)."""
+    hits = defaultdict(list)
+    segs = [(ri, j) for ri, r in enumerate(roads) if not r.get("t") for j in range(1, len(r["p"]))]
+    if not segs:
+        return hits
+    a = np.array([roads[ri]["p"][j - 1][:2] for ri, j in segs], dtype=float)
+    b = np.array([roads[ri]["p"][j][:2] for ri, j in segs], dtype=float)
+    L = np.maximum(np.hypot(*(b - a).T), 1e-9)
+    mid = shapely.points((a + b) / 2)
+    pairs = net.tree.query(mid, predicate="dwithin", distance=L / 2 + 3)
+    for si, e in zip(*pairs):
+        si, e = int(si), int(e)
+        ri, j = segs[si]
+        r = roads[ri]
+        ln = float(L[si])
+        ts = np.arange(0.0, ln + 1e-9, 1.0)
+        xs = a[si][0] + (b[si][0] - a[si][0]) * ts / ln
+        ys = a[si][1] + (b[si][1] - a[si][1]) * ts / ln
+        d = shapely.distance(net.lines[e], shapely.points(xs, ys))
+        k = np.nonzero(d <= HIT)[0]
+        if not len(k):
+            continue
+        k = int(k[0])
+        x, y = float(xs[k]), float(ys[k])
+        if r.get("b"):
+            chain = r["p"]
+            if min(math.hypot(q[0] - x, q[1] - y) for q in (chain[0], chain[-1])) > 25:
+                continue
+        m = net.project(e, x, y)
+        hx, hy = net.heading(e, m)
+        cos = abs(((b[si][0] - a[si][0]) * hx + (b[si][1] - a[si][1]) * hy) / ln)
+        hits[e].append((ri, j, k, m, cos))
+    return hits
+
+
+def request_stops(gtfs):
+    """The stop ids where most of the timetable's calls are on request (pickup or drop-off type 3; tools/build_line.py
+    reads a line's first trip)."""
+    if not os.path.exists(gtfs):
+        return set()
+    n, req = Counter(), Counter()
+    with zipfile.ZipFile(gtfs) as z:
+        for r in csv.DictReader(io.TextIOWrapper(z.open("stop_times.txt"), encoding="utf-8-sig")):
+            n[r["stop_id"]] += 1
+            req[r["stop_id"]] += r["pickup_type"] == "3" or r["drop_off_type"] == "3"
+    return {k for k in n if req[k] * 2 > n[k]}
+
+
+def survey(areas, near, reach=60.0):
+    """placement.Survey of the survey's areas whose box lies within `reach` m of a point of `near`."""
+    if not near:
+        return pl.Survey([])
+    tree = shapely.STRtree(shapely.points(near))
+    keep = []
+    for a in areas:
+        r = a["r"][0] if a["r"] and isinstance(a["r"][0][0], (list, tuple)) else a["r"]
+        if not r:
+            continue
+        xs, ys = [q[0] for q in r], [q[1] for q in r]
+        if len(tree.query(shapely.box(min(xs), min(ys), max(xs), max(ys)), predicate="dwithin", distance=reach)):
+            keep.append(a)
+    return pl.Survey(keep)
+
+
+# ---------------------------------------------------------------- placing along a walk
+def walk_conflicts(w, hits, roads, crossings, tram, stops):
+    """placement.route_conflicts along the walk: the roads' from the edges' hits (each segment's first along it on the
+    walk's pieces), the crossings' and tram signals' by point_conflicts."""
+    best = {}
+    for e, d, f, t, s0, _ in w.pieces:
+        lo, hi = min(f, t), max(f, t)
+        for ri, j, k, m, cos in hits.get(e, ()):
+            if lo - 1e-6 <= m <= hi + 1e-6 and ((ri, j) not in best or k < best[(ri, j)][0]):
+                best[(ri, j)] = (k, s0 + abs(m - f), cos)
+    out = []
+    for (ri, _), (_, s, cos) in best.items():
+        if cos < ALONG:
+            r = roads[ri]
+            out.append({"s": s, "start": s - (r.get("w") or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
+                        "car": bool(not r.get("f") and r.get("c"))})
+    return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
+
+
+def walk_points(w, points, tree):
+    """OSM's signals [(s, id)] and crossings [s] along the walk, each within its reach (placement.point_kind)."""
+    near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
+                                                   distance=pl.SIGNAL_REACH)[1])) if len(points) else []
+    sig, cross = [], []
+    for i in near:
+        p = points[i]
+        s, d = w.R.nearest(p["x"], p["y"])
+        if s is None or d >= p["reach"]:
+            continue
+        if p["kind"] == "signal":
+            sig.append((s, p["id"]))
+        else:
+            cross.append(s)
+    return sig, pl.merged_crossings(cross)
+
+
+def walk_stops(w, stops, places, plats, flags):
+    """The stops on the walk, as a line's `stops` ({s, sign, p0, p1, side, off, request} by s), each with its `id` and
+    `k` (its index in city.stops.json)."""
+    out = []
+    for k, st in enumerate(stops):
+        pe = places[k]
+        if pe is None:
+            continue
+        s_sign = w.s_of(pe["edge"], pe["m"], pe["dir"], beyond=END_REACH)
+        if s_sign is None:
+            continue
+        (s, d, lat), = w.nearest_in([st["q"][0]], [st["q"][1]], s_sign - LOOK, s_sign + LOOK)
+        rec = {"id": st["id"], "k": k, "name": st["name"], "s": s, "off": d, "side": "left" if lat > 0 else "right",
+               "request": st["id"] in flags}
+        if pe["src"] not in ("rule", None):
+            rec["sign"], rec["signSrc"] = s_sign, SIGN_SRC.get(pe["src"], pe["src"])
+            if pe.get("off") is not None and pe["off"] <= -POLE_CLEAR:
+                rec["signOff"] = pe["off"]
+        at = rec.get("sign", s)
+        pl_ = plats[st["platform"]] if st.get("platform") is not None else None
+        if pl_ is not None:
+            pr = w.nearest_in([q[0] for q in pl_["p"]], [q[1] for q in pl_["p"]], at - LOOK, at + LOOK)
+            rec["plat"] = pr
+            pr = [q for q in pr if q[1] < PLATFORM_SIDE]
+            if len(pr) >= 2:
+                s0, s1 = min(q[0] for q in pr), max(q[0] for q in pr)
+                if PLATFORM_LEN[0] <= s1 - s0 <= PLATFORM_LEN[1] and s0 - PLATFORM_SIGN <= at <= s1 + PLATFORM_SIGN:
+                    rec["p0"], rec["p1"] = s0, max(s1, rec.get("sign", s1))
+        out.append(rec)
+    return sorted(out, key=lambda r: r.get("sign", r["s"]))
+
+
+def vienna_of(w, srv, st, target):
+    """The stop's Vienna type along the walk (placement.stop_types): over its platform where it lies on the doors' side
+    round the stop point, else over the 30 m before the point."""
+    pr = st.get("plat")
+    if pr:
+        s0, s1 = min(q[0] for q in pr), max(q[0] for q in pr)
+        if sum(1 for q in pr if q[2] < 0) * 2 > len(pr) and s0 < target - 8 and s1 > target - 20 and 8 <= s1 - s0 <= 120:
+            return pl.vienna(w.R, srv, s0, s1)
+    return pl.vienna(w.R, srv, target - 31, target - 1)
+
+
+def place_walk(w, hits, ins, tree, stops, places, plats, flags):
+    """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals)."""
+    st = walk_stops(w, stops, places, plats, flags)
+    sig, cross = walk_points(w, ins["points"], tree)
+    targets = pl.stop_points(st, w.R.length)
+    C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
+    raw = pl.raw_signals(sig, w.R.length)
+    placed, _ = pl.place_signals(raw, C, st, targets)
+    placed, _ = pl.platform_rule(placed, st, targets)
+    return placed, st, targets, C, raw, cross
+
+
+def signal_record(w, d, st):
+    """A placed signal of the walk as places: (edge, dir) of its s0 and the record."""
+    def at(s):
+        e, m, _ = w.place(s)
+        return [e, r2(m)]
+    e0, m0, d0 = w.place(d["s0"])
+    ea, ma, da = w.place(d["s"])
+    rec = {"id": f"osm:node/{d['ids'][0]}", "dir": da, "s0": [e0, r2(m0)], "at": [ea, r2(ma)], "rule": d.get("rule"),
+           "cross": at(d["cross"])}
+    for k in ("edge", "farEdge"):
+        if d.get(k) is not None:
+            rec[k] = at(d[k])
+    for k in ("demand", "drop", "hang"):
+        if d.get(k):
+            rec[k] = True
+    if d.get("head") is not None:
+        rec["head"] = st[d["head"]]["id"]
+    return (e0, d0, m0), rec
+
+
+def stop_record(w, st, target, vienna, pe):
+    """A stop's record (the module's docstring, Stops); `pe` its sign's place (stop_places): the sign stands there, past
+    the walk's end too."""
+    def at(s):
+        e, m, _ = w.place(s)
+        return [e, r2(m)]
+    sign = [pe["edge"], r2(pe["m"])] if "sign" in st else None
+    rec = {"id": st["id"], "name": st["name"], "dir": pe["dir"], "point": sign if sign and abs(target - st["sign"]) < 1e-6
+           else at(target), "sign": sign}
+    for k in ("signSrc", "signOff"):
+        if k in st:
+            rec[k] = st[k]
+    rec.update({"side": st["side"], "off": r2(st["off"]), "request": st["request"], "vienna": vienna})
+    for k in ("p0", "p1"):
+        if k in st:
+            rec[k] = at(st[k])
+    return rec
+
+
+# ---------------------------------------------------------------- merging the walks
+def same_decision(a, b, net, tol=None):
+    """Whether two walks placed a signal alike: the same rule, flags and stop it hangs at, and each place within `tol` m
+    on the ground (the same point read on two walks lands on either side of a node, or a few cm apart); s0, OSM's
+    place, is not a decision."""
+    tol = PLACE_TOL if tol is None else tol
+    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head")):
+        return False
+    for k in ("at", "cross", "edge", "farEdge"):
+        pa, pb = a.get(k), b.get(k)
+        if (pa is None) != (pb is None):
+            return False
+        if pa is not None and math.dist(net.at(*pa), net.at(*pb)) > tol:
+            return False
+    return True
+
+
+def ahead(w, e, d, m, n=AHEAD):
+    """The end keys of the edges the walk enters in the n pieces after the one holding (e, m) the way d."""
+    for k in w.on.get((e, d), ()):
+        f, t = w.pieces[k][2], w.pieces[k][3]
+        if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
+            return [p[0] * 2 + (0 if p[1] > 0 else 1) for p in w.pieces[k + 1:k + 1 + n]]
+    return []
+
+
+def behind(w, e, d, m, n=AHEAD):
+    """The end keys of the edges the walk left in the n pieces before the one holding (e, m) the way d, nearest first."""
+    for k in w.on.get((e, d), ()):
+        f, t = w.pieces[k][2], w.pieces[k][3]
+        if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
+            return [p[0] * 2 + (1 if p[1] > 0 else 0) for p in reversed(w.pieces[max(0, k - n):k])]
+    return []
+
+
+def groups_of(found, net, walks):
+    """The walks' signals grouped: those whose s0 lie within SAME m of a group's first on the same track (one walk passes
+    the other's s0 the same way: at a junction two tracks' signals stand a few metres apart)."""
+    cells, groups = defaultdict(list), []
+    for wi, recs in sorted(found.items()):
+        for (e, d, m), rec in recs:
+            x, y = net.at(e, m)
+            hx, hy = net.heading(e, m)
+            hx, hy = hx * d, hy * d
+            cx, cy = int(x // SAME), int(y // SAME)
+            hit = None
+            for gx in (cx - 1, cx, cx + 1):
+                for gy in (cy - 1, cy, cy + 1):
+                    for g in cells[(gx, gy)]:
+                        x0, y0, hx0, hy0 = g["xy"]
+                        if math.hypot(x - x0, y - y0) < SAME and hx * hx0 + hy * hy0 > 0.7 and wi not in g["have"]:
+                            (wj, (e0, d0, m0)), = list(g["keys"].items())[:1]
+                            if walks[wj].s_of(e, m, d) is not None or walks[wi].s_of(e0, m0, d0) is not None:
+                                hit = g
+                                break
+                    if hit:
+                        break
+                if hit:
+                    break
+            if hit is None:
+                hit = {"xy": (x, y, hx, hy), "have": {}, "keys": {}}
+                groups.append(hit)
+                cells[(cx, cy)].append(hit)
+            hit["have"][wi] = rec
+            hit["keys"][wi] = (e, d, m)
+    return groups
+
+
+def merge_signals(walks, found, net):
+    """The signals of all walks as one list (the module's docstring, Signals); and counts of how they merged."""
+    passing = defaultdict(list)  # (edge, dir) -> the walks giving it
+    for wi, w in enumerate(walks):
+        for k in w.on:
+            if w.gives(*k):
+                passing[k].append(wi)
+    out, n = [], Counter()
+    for gr in groups_of(found, net, walks):
+        have = gr["have"]
+        place = dict(gr["keys"])
+        for key in dict.fromkeys(gr["keys"].values()):
+            for wi in passing[key[:2]]:
+                if wi not in place and walks[wi].s_of(key[0], key[2], key[1]) is not None:
+                    place[wi] = key
+        # the variants: walks that decided alike, by trips; None the walks that pass with no signal here
+        reps, of = [], {}
+        for wi in place:
+            if wi not in have:
+                of[wi] = None
+                continue
+            k = next((i for i, r in enumerate(reps) if same_decision(r, have[wi], net)), None)
+            if k is None:
+                reps.append(have[wi])
+                k = len(reps) - 1
+            of[wi] = k
+        trips = Counter()
+        for wi, k in of.items():
+            trips[k] += walks[wi].trips or 1
+        base_k = max((k for k in trips if k is not None), key=lambda k: (trips[k], -k))
+        base = dict(reps[base_k])
+        base["id"] = Counter(rec["id"] for rec in have.values()).most_common(1)[0][0]
+        base["walks"] = len(have)
+        if len(trips) > 1:
+            # each other variant by the leg its walks take and the base's do not (src/graphRoute.js reads a route's
+            # way out so: the first listed whose edge end it enters within AHEAD pieces)
+            # way out so: the first listed whose edge end it enters within AHEAD pieces); where the walks part only
+            # behind it (another approach measures the platform before it, or groups its junction's signals
+            # otherwise), by the leg they arrive by (`from`: the end key of an edge left within AHEAD pieces before)
+            seqs = {wi: ahead(walks[wi], *place[wi]) for wi in place}
+            backs = {wi: behind(walks[wi], *place[wi]) for wi in place}
+            base_legs = {x for wi, k in of.items() if k == base_k for x in seqs[wi]}
+            base_from = {x for wi, k in of.items() if k == base_k for x in backs[wi]}
+            ways = {}
+            for wi, k in of.items():
+                if k == base_k:
+                    continue
+                leg = next((("leg", x) for x in seqs[wi] if x not in base_legs), None)
+                if leg is None:
+                    leg = next((("from", x) for x in backs[wi] if x not in base_from), None)
+                if leg is None:
+                    if seqs[wi]:
+                        n["walks read as the most trips'"] += 1
+                        continue
+                    leg = ("leg", None)
+                if leg in ways and ways[leg][0] != k:
+                    n["legs whose walks differ"] += 1
+                    if trips[k] <= trips[ways[leg][0]]:
+                        continue
+                ways[leg] = (k, wi)
+            listed = []
+            for (how, leg), (k, _) in sorted(ways.items(), key=lambda q: (q[0][0] == "from", q[0][1] is None, q[0][1] or 0)):
+                if k is None:
+                    listed.append({how: leg, "none": True})
+                    continue
+                v = reps[k]
+                listed.append({how: leg, **{f: v.get(f) for f in SIG_KEYS + ("dir",) if f != "s0" and v.get(f) != base.get(f)}})
+            if listed:
+                base["ways"] = listed
+                n["with ways"] += 1
+        n["signals"] += 1
+        out.append(base)
+    return out, n
+
+
+def stop_places(net, stops, points, walks, run):
+    """Each stop's sign as {edge, m, dir, src, off}: the edge and point of its stop point (city.platforms.json `points`),
+    the way the routes that call there pass it (by trips), else the way trams run on the edge, else the way its pole
+    stands right of; None without a point."""
+    out = []
+    votes = defaultdict(Counter)
+    for w in walks:
+        for sid, _, _ in getattr(w, "route", {}).get("stops", ()):
+            votes[sid][w] += w.trips or 1
+    for st in stops:
+        if st.get("point") is None:
+            # (no stop point bound: the place the routes that call there give its timetable point, without a sign)
+            best = max(votes[st["id"]].items(), key=lambda q: q[1], default=None)
+            if best is None:
+                out.append(None)
+                continue
+            w = best[0]
+            e, m, dd = w.place(next(s for sid, s, _ in w.route["stops"] if sid == st["id"]))
+            out.append({"edge": e, "m": m, "dir": dd, "src": None, "off": None})
+            continue
+        p = points[st["point"]]
+        e = p["edge"]
+        m = net.project(e, *p["on"])
+        d = Counter()
+        for w, c in votes[st["id"]].items():
+            for dd in (1, -1):
+                if w.s_of(e, m, dd) is not None:
+                    d[dd] += c
+        if d:
+            dd = d.most_common(1)[0][0]
+        elif run[e]:
+            dd = run[e]
+        elif p.get("at"):
+            hx, hy = net.heading(e, m)
+            qx, qy = net.at(e, m)
+            dd = 1 if hx * (p["at"][1] - qy) - hy * (p["at"][0] - qx) < 0 else -1
+        else:
+            dd = 1
+        out.append({"edge": e, "m": m, "dir": dd, "src": p["src"], "off": p.get("off")})
+    return out
+
+
+def crossing_records(net, points):
+    """OSM's crossings on every edge within their reach: [{id, kind, on: [[edge, m], ...]}]."""
+    out = []
+    for p in points:
+        if p["kind"] == "signal":
+            continue
+        pt = Point(p["x"], p["y"])
+        on = []
+        for e in sorted(int(i) for i in net.tree.query(pt, predicate="dwithin", distance=p["reach"])):
+            if net.lines[e].distance(pt) < p["reach"]:
+                on.append([e, r2(net.project(e, p["x"], p["y"]))])
+        if on:
+            out.append({"id": f"osm:node/{p['id']}", "kind": p["kind"], "on": on})
+    return out
+
+
+def road_records(hits, roads):
+    """Where each OSM way crosses an edge (its first segment's hit there, at an angle): [{way, kind, on, half}], `half`
+    the metres of track it covers either side (the road's width over the angle's sine)."""
+    out = []
+    for e in sorted(hits):
+        first = {}
+        for ri, j, k, m, cos in hits[e]:
+            if cos < ALONG and (ri not in first or (j, k) < first[ri][:2]):
+                first[ri] = (j, k, m, cos)
+        for ri, (_, _, m, cos) in sorted(first.items(), key=lambda q: q[1][2]):
+            r = roads[ri]
+            kind = "car" if not r.get("f") and r.get("c") else "foot" if r.get("f") else "road"
+            out.append({"way": r["way_id"], "kind": kind, "on": [e, r2(m)],
+                        "half": r2((r.get("w") or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)))})
+    return out
+
+
+def direction_speeds(net, run, ways, pts, step=5.0):
+    """{edge: {"fwd": runs, "back": runs}} for the edges trams run both ways on (`run` 0) beside an OSM tram way that
+    posts a speed per direction (`maxspeed:forward`, `:backward`, else its `maxspeed` that way): every `step` m the
+    nearest such way within MATCH m running along the track (tools/osm_speeds.py graph_speeds), its speed the way the
+    edge is passed; runs [[from, to, km/h]] in metres along the edge, 0 where none says."""
+    import osm_speeds
+    tagged = [w for w in ways if "maxspeed:forward" in w.get("tags", {}) or "maxspeed:backward" in w.get("tags", {})]
+    if not tagged:
+        return {}
+    segs = []
+    for w in tagged:
+        t = w["tags"]
+        v = osm_speeds.speed(t)
+        fwd = osm_speeds.speed({"maxspeed": t.get("maxspeed:forward")}) or v
+        back = osm_speeds.speed({"maxspeed": t.get("maxspeed:backward")}) or v
+        q = pts(w["geometry"])
+        segs += [(a, b, fwd, back) for a, b in zip(q, q[1:])]
+    tree = shapely.STRtree([shapely.LineString([a, b]) for a, b, _, _ in segs])
+    near, out = osm_speeds.MATCH, {}
+    for e in sorted(set(int(i) for i in tree.query(net.lines, predicate="dwithin", distance=near[0])[0])):
+        if run[e]:
+            continue
+        L = net.length[e]
+        runs = {1: [], -1: []}
+        for k in range(max(1, math.ceil(L / step - 1e-9)) + 1):
+            m = min(L, k * step)
+            p = net.at(e, m)
+            hx, hy = net.heading(e, m)
+            best = None
+            for i in tree.query(Point(p), predicate="dwithin", distance=near[0]):
+                a, b, fwd, back = segs[int(i)]
+                dd, sx, sy = osm_speeds.seg_dist(p, a, b)
+                cos = (sx * hx + sy * hy) / (math.hypot(sx, sy) or 1)
+                if abs(cos) > near[1] and (best is None or dd < best[0]):
+                    best = (dd, fwd if cos > 0 else back, back if cos > 0 else fwd)
+            for dd, v in ((1, best[1] if best else 0), (-1, best[2] if best else 0)):
+                r = runs[dd]
+                if r and r[-1][2] == v:
+                    r[-1][1] = r2(m)
+                else:
+                    if r:
+                        r[-1][1] = r2(m)
+                    r.append([r2(m), r2(m), v])
+        if runs[1] != runs[-1]:
+            out[str(e)] = {"fwd": runs[1], "back": runs[-1]}
+    return out
+
+
+# ---------------------------------------------------------------- the build
+def load(root=ROOT):
+    rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
+    return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
+            "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json")}
+
+
+def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
+    """The file's lists from the city's files `d` and the OSM inputs `ins` (inputs()); `extra`: more walks to place on
+    (the check's), returned with their results as `extra`."""
+    g = d["graph"]
+    for k in ("routes", "stops", "platforms", "speeds"):
+        if d[k]["graph"] != g["build"]:
+            raise SystemExit(f"data/city.{k}.json is of graph {d[k]['graph']}, the graph is {g['build']}: rebuild it first")
+    t0 = time.time()
+    net = net or Net(g)
+    run = d["speeds"]["dir"]
+    walks = route_walks(net, d["routes"]["routes"])
+    n_routes = len(walks)
+    walks += chain_walks(net, g, run, walks)
+    extra = [Walk(net, p, 0, name) for name, p in extra]
+    log(f"walks: {n_routes} routes, {len(walks) - n_routes} chains of the edges no route takes ({time.time() - t0:.0f} s)")
+    hits = edge_hits(net, ins["roads"])
+    log(f"roads over the track: {len(ins['roads'])}, {sum(len(v) for v in hits.values())} crossings of an edge "
+        f"({time.time() - t0:.0f} s)")
+    stops, plats, points = d["stops"]["stops"], d["platforms"]["platforms"], d["platforms"]["points"]
+    places = stop_places(net, stops, points, walks[:n_routes], run)
+    tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in ins["points"]])) if ins["points"] else None
+    srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
+    found, stop_found, extra_out = {}, {}, []
+    for wi, w in enumerate(walks + extra):
+        placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags)
+        recs = []
+        for sd in placed:
+            key, rec = signal_record(w, sd, st)
+            if w.gives(key[0], key[1]):
+                recs.append((key, rec))
+        if wi >= len(walks):
+            extra_out.append({"walk": w, "signals": placed, "records": recs, "stops": st, "targets": targets, "C": C,
+                              "raw": raw, "cross": cross})
+            continue
+        found[wi] = recs
+        for s, t in zip(st, targets):
+            pe = places[s["k"]]
+            if not w.gives(pe["edge"], pe["dir"]):
+                continue
+            if s["id"] not in stop_found or w.trips > stop_found[s["id"]][0]:
+                stop_found[s["id"]] = (w.trips, wi, s, t)
+    log(f"placed along the walks ({time.time() - t0:.0f} s)")
+    signals, n = merge_signals(walks, found, net)
+    out_stops = []
+    for sid, (_, wi, s, t) in sorted(stop_found.items()):
+        out_stops.append(stop_record(walks[wi], s, t, vienna_of(walks[wi], srv, s, t), places[s["k"]]))
+    rules = Counter(s["rule"] for s in signals)
+    log(f"signals: {len(signals)} {dict(rules)}; {n['with ways']} decided per way out ({n['legs whose walks differ']} legs whose "
+        f"walks still differ, {n["walks read as the most trips'"]} walks that differ with no leg of their own); stops: {len(out_stops)} of {len(stops)}, {sum(1 for s in out_stops if s['sign'] is None)} "
+        f"without a sign, {sum(1 for s in out_stops if s['vienna'] is not None)} Vienna-type ({time.time() - t0:.0f} s)")
+    return {"signals": signals, "stops": out_stops, "crossings": crossing_records(net, ins["points"]),
+            "roads": road_records(hits, ins["roads"]), "net": net, "walks": walks, "extra": extra_out, "hits": hits, "found": found,
+            "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags)}
+
+
+def write(res, g, dst=OUT, speeds=None):
+    out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
+           "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {}}
+    out["provenance"] = sources.stamp("city_placement.py", {
+        "signals": sources.entry("signals", [len(res["signals"]), 0], "junctions"),
+        "stops": sources.entry("signs", [sum(1 for s in res["stops"] if s.get("signSrc") == k) for k in ("truth", "dtmpoints", "osm")]
+                               + [sum(1 for s in res["stops"] if s["sign"] is None)], "stops"),
+        "crossings": sources.single("signals", "osm", len(res["crossings"]))})
+    out["attribution"] = sources.attribution(out["provenance"])
+    with replacing(dst, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="the five lines against their line files; writes reports/ only")
+    ap.add_argument("--out", default=OUT)
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    t0 = time.time()
+    d = load()
+    net = Net(d["graph"])
+    ins = osm_inputs(net)
+    print(f"OSM: {len(ins['points'])} points near the track, {len(ins['tram'])} tram crossings, {len(ins['roads'])} roads "
+          f"({time.time() - t0:.0f} s)")
+    areas = json.load(open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8"))["areas"]
+    flags = request_stops(os.path.join(ROOT, "data", "tram.gtfs.zip"))
+    if a.check:
+        import city_placement_check
+        city_placement_check.run(d, ins, areas, flags)
+        return
+    res = build(d, ins, areas, flags, net=net)
+    speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
+    out = write(res, d["graph"], a.out, speeds)
+    print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
+          f"{len(out['crossings'])} crossings, {len(out['roads'])} roads over the track, {len(speeds)} edges with a "
+          f"speed per direction (of {sum(1 for w in ins['tram_ways'] if any(k in w['tags'] for k in ('maxspeed:forward', 'maxspeed:backward')))} "
+          f"OSM tram ways posting one) ({time.time() - t0:.0f} s)")
+
+
+if __name__ == "__main__":
+    main()
