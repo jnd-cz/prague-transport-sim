@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import shapely  # noqa: E402
 
 CARRIAGEWAY = ("road", "tram", "parking")  # (street_profile's road surface: road and tram areas, the parking areas)
+WALKS = ("sidewalk",)  # (street_profile's sidewalk surface: its rings as built stand a kerb over the road's line)
 MARGIN = 50.0  # m round a box over which the surface is solved: a membrane's pull along a 20 m street falls to
 # e^(-pi 50 / 20), 4e-4, across that; past it an area is cut with no condition (a square and its neighbour agree)
 COVER_EDGE = 1.0  # m round a deck or a level-1 area: IPR's 1 m cells smear a structure's edge over the next one

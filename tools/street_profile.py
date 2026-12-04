@@ -1875,7 +1875,11 @@ def sidewalks(ctx, road_z, box, cell=SW_CELL):
     the walkway's edge. Returns a field for bilinear()."""
     import shapely
     from kerbs import KERB
-    F, ipr, walk = ctx["F"], ctx["ipr"], ctx["walk"]
+    F, walk = ctx["F"], ctx["walk"]
+    # (the sidewalks read the survey's surface where their areas hold it, IPR elsewhere (#1018): under Libeň's railway
+    # deck, line 37 (5948, 692), the road on the survey's level lay 1.2 m under IPR, every walkway's plane left IPR by
+    # more than STEP_CUT, ended as a wall at the kerb, and the fill beyond stood the sidewalk on IPR 1.2 m over the road)
+    ipr = street_lidar(ctx, box, walk=True)
     if walk is not None:
         walk = near_box(ctx, "walk", box)
     xs = np.arange(box[0][0], box[1][0] + cell, cell)
@@ -2155,11 +2159,12 @@ def context(ln, box=None):
     walls = wall_areas(dtm)
     import survey_street
     survey = survey_street.SurveyStreet(dtm, raw, F, cover=cover) if SURVEY else None
+    survey_walk = survey_street.SurveyStreet(dtm, raw, F, cover=cover, classes=survey_street.WALKS) if SURVEY else None
 
     def lidar(x, y):
         return np.asarray(ipr.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float)
     ctx = {"F": F, "ipr": ipr, "dtm": dtm, "L": L, "road": road, "carriageway": carriageway, "parking": park,
-           "cover": cover, "tris": tris, "survey": survey,
+           "cover": cover, "tris": tris, "survey": survey, "survey_walk": survey_walk,
            "sw_tris": sw_tris, "kerb_edges": edges, "walk": walk, "tram": class_area(dtm, ("tram",)),
            "rings": outlines(dtm), "wall_edges": wall_edges(dtm, walls), "wall_levels": WallLevels(dtm, walls),
            "walk_trusted": TrustedWalks(dtm, walls, lidar, ln),
@@ -2168,10 +2173,11 @@ def context(ln, box=None):
     return ctx
 
 
-def street_lidar(ctx, box):
+def street_lidar(ctx, box, walk=False):
     """What a square's streets are fitted to: the survey's street surface (tools/survey_street.py, #1018) on the
-    carriageway areas that hold it, the raster with its covers (ctx["ipr"]) elsewhere; an IprDtm-like sampler."""
-    s = ctx.get("survey")
+    carriageway areas that hold it (walk: on the sidewalks), the raster with its covers (ctx["ipr"]) elsewhere; an
+    IprDtm-like sampler."""
+    s = ctx.get("survey_walk" if walk else "survey")
     if s is None:
         return ctx["ipr"]
     return s.target(((box[0][0], box[0][1]), (box[1][0], box[1][1])), ctx["ipr"])
@@ -2615,9 +2621,9 @@ def build(ln, cell=300.0, jobs=None, root=ROOT):
 
 
 def survey_log(ln, root=ROOT):
-    """Which of the line's (or the city's) carriageway areas took the lidar and why (tools/survey_street.py, #1018),
-    printed and returned for the streets file's .json: {"areas", "lidar": [{"c", "at", "why", "off", "m2"}], "dropped",
-    "vertices"}."""
+    """Which of the line's (or the city's) carriageway areas and sidewalks took the lidar and why
+    (tools/survey_street.py, #1018), printed and returned for the streets file's .json: {"carriageway" | "sidewalks":
+    {"areas", "lidar": [{"c", "at", "why", "off", "m2"}], "dropped", "vertices"}}."""
     import place_files
     import survey_street
     from ipr_dtm import IprDtm
@@ -2629,14 +2635,16 @@ def survey_log(ln, root=ROOT):
             return None
         with open(path, encoding="utf-8") as fh:
             dtm = json.load(fh)
-    lg = survey_street.SurveyStreet(dtm, IprDtm(), Frame()).log()
-    why = defaultdict(int)
-    for q in lg["lidar"]:
-        why[q["why"]] += 1
-    print(f"the survey's surface: {lg['areas']} carriageway areas, {len(lg['lidar'])} on the lidar "
-          f"({', '.join(f'{k} {v}' for k, v in sorted(why.items()))}), {lg['dropped']} of {lg['vertices']} outline vertices "
-          f"read off IPR and left to their ring")
-    return lg
+    ipr, F, out = IprDtm(), Frame(), {}
+    for kind, classes in (("carriageway", survey_street.CARRIAGEWAY), ("sidewalks", survey_street.WALKS)):
+        lg = out[kind] = survey_street.SurveyStreet(dtm, ipr, F, classes=classes).log()
+        why = defaultdict(int)
+        for q in lg["lidar"]:
+            why[q["why"]] += 1
+        print(f"the survey's surface, {kind}: {lg['areas']} areas, {len(lg['lidar'])} on the lidar "
+              f"({', '.join(f'{k} {v}' for k, v in sorted(why.items()))}), {lg['dropped']} of {lg['vertices']} outline "
+              f"vertices read off IPR and left to their ring")
+    return out
 
 
 def read_streets(ln, root=ROOT):

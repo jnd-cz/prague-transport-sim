@@ -8450,6 +8450,22 @@
       "largest step m": 0.15
      },
      "why": "the street under the deck lies within 0.2 m of the survey (#1018's done-when): its outline 202.5-204.4 m with a dip of 1.5 m under the deck's middle, IPR 203.5-204.6 m flat over it"
+    },
+    {
+     "name": "across the street under the deck's middle, south-east to north-west",
+     "from": [
+      5956.6,
+      683.6
+     ],
+     "to": [
+      5942.3,
+      697.6
+     ],
+     "expect": {
+      "largest step m": 0.25,
+      "off the survey m": 1.0
+     },
+     "why": "sidewalk 3087, road 2819 (10 m) and sidewalk 3090 under the deck: kerbs between them, no wall. Batch I's written file steps 2.18 m at sidewalk 3087's back (206.4 m on IPR's slope up the abutment). With the road alone on the survey's level and the sidewalks on IPR's, sidewalk 3090 stood 1.3 m over the road at its kerb and 3087's back 3.3 m (#1018, 2026-12-04)"
     }
    ]
   },
