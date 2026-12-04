@@ -786,6 +786,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     under line 17's street over an underpass (-1446, -9086), and at (-2476, -7884), stood 1 m down as open ground off
     the survey and became the street. That was 139 of line 17's 259 route samples over 8 cm off their mean; with the
     covers, line 17's road waves fell from 229 to 90.
+  - **Under a cover over a passage the street is the cover's.** A level-0 street area under one of the level-1 areas
+    `covers.py` takes as the ground over a passage (#783, the user's decision in #824) is the passage's floor. Taken as
+    the survey's, Národní divadlo's sidewalk on the floor under the bridgehead, line 9 (-619, -597), fell 4 m from the
+    street's 193.4 m. Those cells keep the raster read with the covers. Under a deck the street below is the survey's
+    (Libeň, Slánská, Hlavní nádraží).
   - **On the places** (`ground_place.py --rule survey-streets,walkways`, 27 places with their street squares rebuilt,
     against batch I's written file):
     - **Sections:** the written file breaks 4 (Libeň's two, Slánská's two), the rule 1. That one is the ramp down to
