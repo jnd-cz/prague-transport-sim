@@ -72,7 +72,8 @@ PLACE, PLACE_CELLS = 0.3, 4  # m off, and the cells a place needs
 NEAR_OUTLINE = 1.5  # m: a place this near the outline is at the outline
 STEP = 0.5  # of a place's offset: IPR spanning this share round it (2 m) has a step there
 SOURCES = ("ipr", "tri", "smooth", "built")
-RULE_SOURCES = ("ipr", "smooth", "rule", "built")  # (the rule's surface: the carriageway only, its own windows)
+RULE_SOURCES = ("ipr", "smooth", "rule", "built")  # (the rule's surface: the carriageway and sidewalks, own windows)
+RULED = survey_street.CARRIAGEWAY + survey_street.WALKS
 SQUARE = 300.0  # m: street_profile's squares, each of which reads the rule's surface of its own box
 NEAR_TRACK = 6.0  # m: a tram area's edge this near a track is the corridor's edge
 ACROSS = (1.0, 3.0)  # m either side of an edge: IPR's step over the first, less the slope out to the second
@@ -399,9 +400,9 @@ def run_line(ln, ipr, rails, box=None, top=8):
         d_tr = np.where(sol, tr - g, np.nan)
         A["tri"].append(d_tr[np.isfinite(d_tr)])
         A["smooth"].append(d_sm[np.isfinite(d_sm)])
-        if c in survey_street.CARRIAGEWAY:
+        if c in RULED:
             ru = np.full(inside.shape, np.nan)
-            ru[sol] = rule.at(cx[sol], cy[sol])
+            ru[sol] = rule.at(cx[sol], cy[sol], c in survey_street.WALKS)
             d_ru = ru - g
             A["rule"].append(d_ru[np.isfinite(d_ru)])
         w = np.isfinite(d_sm)
@@ -426,8 +427,8 @@ def run_line(ln, ipr, rails, box=None, top=8):
             Zs["tri"][sel] = tri_surface(poly, rings, x, y)
             Zs["smooth"][sel] = bilinear(sm, cx[0, 0], cy[0, 0], x, y)
             Zs["built"][sel] = built.at("road" if c in ROAD else "sidewalk" if c == "sidewalk" else None, x, y)
-            if c in survey_street.CARRIAGEWAY:
-                Zs["rule"][sel] = rule.at(x, y)
+            if c in RULED:
+                Zs["rule"][sel] = rule.at(x, y, c in survey_street.WALKS)
     # waves along the route
     cls = np.array([areas[cand[ai]]["c"] if (ai >= 0 and ok) else None for ai, ok in zip(r_area, r_ok)], object)
     for s in rz:
@@ -452,19 +453,21 @@ class Rule:
     it (the boxes' heights kept, float32)."""
 
     def __init__(self, areas):
-        self.ss = survey_street.SurveyStreet({"areas": areas}, IprDtm(), F)
+        ipr = IprDtm()
+        self.ss = {False: survey_street.SurveyStreet({"areas": areas}, ipr, F),
+                   True: survey_street.SurveyStreet({"areas": areas}, ipr, F, classes=survey_street.WALKS)}
         self.z = {}
 
-    def at(self, x, y):
+    def at(self, x, y, walk=False):
         out = np.full(len(x), np.nan)
         I, J = np.floor(np.asarray(x) / SQUARE).astype(int), np.floor(np.asarray(y) / SQUARE).astype(int)
         for key in set(zip(I.tolist(), J.tolist())):
-            if key not in self.z:
+            if (walk, key) not in self.z:
                 box = ((key[0] * SQUARE, key[1] * SQUARE), ((key[0] + 1) * SQUARE, (key[1] + 1) * SQUARE))
-                G = self.ss.grid(box)
-                self.z[key] = (G["x0"], G["y1"], G["z"].astype(np.float32))
+                G = self.ss[walk].grid(box)
+                self.z[(walk, key)] = (G["x0"], G["y1"], G["z"].astype(np.float32))
             m = (I == key[0]) & (J == key[1])
-            x0, y1, g = self.z[key]
+            x0, y1, g = self.z[(walk, key)]
             out[m] = bilinear(g, x0, y1, np.asarray(x)[m], np.asarray(y)[m])
         return out
 
@@ -568,7 +571,7 @@ def report(ln, acc, places, Ws, rail, rail_ws, counts, nareas, top, te):
         out["classes"][c] = row
     print("  waves (lint streetWaviness on solid samples; every source over the same windows), over 8 cm / read:")
     for label, WW in (("with the built street (road, tram, parking, sidewalk)", W), ("every street class (no built)", Wnb),
-                      ("the carriageway, with the rule (road, tram, parking)", Wr)):
+                      ("with the rule (road, tram, parking, sidewalk)", Wr)):
         cls = sorted({c for s in WW for c in WW[s]})
         tot = {s: [sum(WW[s][c][0] for c in WW[s]), sum(WW[s][c][1] for c in WW[s])] for s in WW}
         n = max(v[0] for v in tot.values()) if tot else 0

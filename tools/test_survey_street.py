@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/survey_street.py's surface on a made-up street (#1018): the kerbs at the survey's heights and the crown from
 the lidar between them, the survey's level kept where the lidar stands off it as a whole, a vertex off the lidar left to
-its ring, an area off the lidar as a whole left to the lidar, the survey's level under a deck, and a raised belt's line
-freed on the road's side.
+its ring, an area off the lidar as a whole left to the lidar, the survey's level under a deck, no trough along a line
+drawn across the street, and a raised belt's line not held on the road's side.
 
     python -P -E tools/test_survey_street.py
 """
@@ -108,9 +108,18 @@ class Surface(unittest.TestCase):
         for y in (0.5, W / 2, W - 0.5):
             self.assertLess(np.abs(at(x, np.full(len(x), y)) - crowned(x, y)).max(), CROWN + 0.01)
 
+    def test_split_across(self):
+        """A road split at x 60 by a line drawn straight from kerb to kerb, under the crown: no trough along it."""
+        a = road(pts=[(0.0, 0.0), (60.0, 0.0), (60.0, W), (0.0, W)])
+        b = road(pts=[(60.0, 0.0), (LEN, 0.0), (LEN, W), (60.0, W)])
+        _, at = surface([a, b], crowned)
+        x = np.arange(50.0, 71.0, 1.0)
+        mid = at(x, np.full(len(x), W / 2))
+        self.assertLess(np.abs(mid - crowned(x, W / 2)).max(), 0.02)
+
     def test_raised_belt(self):
-        """A tram belt (y 14-20) 0.12 m over the road, their shared line at the belt's top: the road's side is freed,
-        so the road's edge comes down to the lidar; its far kerb stays the survey's."""
+        """A tram belt (y 14-20) 0.12 m over the road, their shared line at the belt's top: a line between two of the
+        street's areas is not held, so the road's edge comes down to the lidar; its far kerb stays the survey's."""
         belt = road(pts=[(0.0, W), (LEN, W), (LEN, 20.0), (0.0, 20.0)], z=lambda x, y: plane(x, y) + 0.12, c="tram")
         r = road()
         for q in r["r"]:

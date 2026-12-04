@@ -10,11 +10,12 @@ level is the survey's and its shape across is the lidar's (the maintainer, #1039
   outline's height at the nearest point of its rings round them), level where the outline is, curving only as it does;
 - **the crown**: IPR less the membrane on open ground (not within COVER_EDGE of a deck or a level-1 area, not a pit's
   or a ramp's fill, not more than CROWN_PULL off), smoothed (a curvature penalty halving waves of CROWN_WAVE m) over the
-  carriageway's cells together, held to 0 on the survey's lines (each area's boundary layer of cells), and towards 0
-  where there is no open ground (CROWN_HOLD): under a deck, over a passage and across a pit the survey's level holds.
-  Held on the lines, the crown lifts the inside between them and cannot carry IPR's own level along the street. A line
-  is freed where it is the other side's level: IPR EDGE_IN m in is EDGE_FREE or more off it, and IPR as far out is
-  nearer it (a raised belt's top seen from the road beside it);
+  carriageway's cells together, held to 0 on the survey's lines round them (the boundary layer of cells next to none
+  of the areas: a kerb, a wall, a verge; not a line between two of them, drawn straight across a street under its
+  crown), and towards 0 where there is no open ground (CROWN_HOLD): under a deck, over a passage and across a pit the
+  survey's level holds. Held round the street, the crown lifts the inside and cannot carry IPR's own level along it. A
+  line is freed where it is the other side's level: IPR EDGE_IN m in is EDGE_FREE or more off it, and IPR as far out
+  is nearer it;
 - **the lidar** where an area fails: its outline's heights off IPR read VERTEX_IN m inside it by more than AREA_OFF
   as a whole (an area on another level, Kabešova's 1.8 m, #446), more than half of them off, or none. One outline
   vertex off by more than VERTEX_OFF loses its height and takes its ring's, interpolated along it (a run of vertices on
@@ -342,7 +343,7 @@ class SurveyStreet:
                 continue
             ii, jj = np.arange(ia, ib + 1), np.arange(ja, jb + 1)
             PX, PY = np.meshgrid(gx0 + ii, gy0 - jj)
-            inpoly = shapely.contains_xy(self.polys[k], PX, PY)
+            inpoly = shapely.intersects_xy(self.polys[k], PX, PY)  # (a cell on a line between two areas: theirs, no gap)
             on = ((ii >= 0) & (ii < nx))[None, :] & ((jj >= 0) & (jj < ny))[:, None]
             inside = inpoly & on
             if not inside.any():
@@ -386,14 +387,24 @@ class SurveyStreet:
             if self.cover is not None:
                 w[act] &= ~self.covered(cx[act], cy[act])
             w = w.astype(float)
-            # (the crown is 0 on the survey's lines, so the level along the street stays theirs: a crown free there
-            # carries IPR's own level along at every length the smoothing passes. A line that IPR reads EDGE_FREE or
-            # more off this side EDGE_IN m in, and nearer the other side's IPR EDGE_IN m out than this side's, is the
-            # other side's (a raised belt's top seen from the road, the road's level seen from the belt): free there.
-            # A level the survey and IPR merely disagree on stays the survey's)
+            # (the crown is 0 on the survey's lines round the street, so the level along it stays theirs: a crown free
+            # there carries IPR's own level along at every length the smoothing passes. Not on a line between two of
+            # its areas: one drawn across a street runs straight from kerb to kerb, under the crown; held there, the
+            # crown left a trough of 0.25 m across the road by Libeň, line 37 (6032, 808). A line that IPR reads
+            # EDGE_FREE or more off this side EDGE_IN m in, and nearer the other side's IPR EDGE_IN m out than this
+            # side's, is the other side's (a platform's top seen from the road): free there. A level the survey and
+            # IPR merely disagree on stays the survey's)
             held = np.zeros(I.shape, bool)
+            ours = src > 0
+            round_ = np.zeros(I.shape, bool)  # (a cell with a neighbour on the grid that is none of these areas)
+            round_[1:, :] |= ~ours[:-1, :]
+            round_[:-1, :] |= ~ours[1:, :]
+            round_[:, 1:] |= ~ours[:, :-1]
+            round_[:, :-1] |= ~ours[:, 1:]
             if edges:
                 Eg = np.concatenate(edges)
+                Eg = Eg[round_[Eg[:, 0].astype(int), Eg[:, 1].astype(int)]]
+            if edges and len(Eg):
                 r, c = Eg[:, 0].astype(int), Eg[:, 1].astype(int)
                 d_in = bilinear(np.where(w > 0, d, np.nan), gx0, gy0, Eg[:, 2], Eg[:, 3])
                 out_z = self.lidar(Eg[:, 4], Eg[:, 5])
