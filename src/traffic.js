@@ -35,6 +35,8 @@ const TRAM_LOOK = 8, TRAM_FRONT = 5;
 const NEAR_TRAM = { d: 0, s: 0 }; // (_tramWait's nearest point, reused)
 // m round a car a walker keeps out of (_carAt, #683)
 const CAR_GAP = 0.3;
+// s a car stands for walkers crossing in front of it before those at the kerb let it go (_carLetGo, #683)
+const KERB_TURN = 5;
 // a metro entrance stands for this many doors where walkers come out and go in (#683)
 const METRO_DOORS = 8;
 // a walker that turns back twice within TURN_ROOM m of walking, or keeps within STILL_R m of a place for STILL_T s
@@ -645,6 +647,9 @@ export class Traffic {
     const now = new Map();
     for (const a of agents) {
       a.stood = speedOf(a, ours) < STAND_V ? (a.stood || 0) + dt : 0;
+      // (a car stood KERB_TURN s for walkers is let go by those at the kerb until it moves: once the ones before it were
+      // across, it saw none, and the next stepped out, _carLetGo, #683)
+      if (a.kind === 'road') a.kerbTurn = a.stood > 0 && (a.kerbTurn || (!!a.seen?.walker && a.stood >= KERB_TURN));
       if (a.stood < LONG_CHAIN || !a.waitFor) continue; // (one standing for no one, at a red light or a stop, is no chain)
       const h = chainHead(a, ours);
       if (h.circle) continue; // (a circle has no head: counted above)
@@ -1598,26 +1603,52 @@ export class Traffic {
   // (w.why 'light') or a car coming (w.why 'car', w.waitFor that car); false when nothing holds it
   _kerbWait(w, ahead, here) {
     if (this._pedRed(ahead.x, ahead.y, here.p.hx * w.dir, here.p.hy * w.dir)) { w.why = 'light'; return true; }
-    const car = this._carComing(ahead.x, ahead.y);
-    if (car) { w.why = 'car'; w.waitFor = car; }
-    return !!car;
+    const car = this._carComing(ahead.x, ahead.y) ?? this._carLetGo(ahead.x, ahead.y);
+    // (not for one that has seen it and stops for it: the two waited for each other while it braked, a circle of waits,
+    // at every kerb of #683's crossings)
+    if (!car || car.seen?.walker === w) return false;
+    w.why = 'car'; w.waitFor = car;
+    return true;
+  }
+
+  // (#683) a car standing over KERB_TURN s for walkers crossing in front of it, whose front (x, y) is just before: the
+  // walkers at the kerb let it go (each stepping out as the one before was across held it for good, line 9 s 10549,
+  // seed 3: a chain of 227 behind)
+  _carLetGo(x, y) {
+    for (const c of this.cars) {
+      if (!c.active || !c.kerbTurn || !c.pose) continue;
+      const P = c.pose, dx = x - P.x, dy = y - P.y, a = dx * P.hx + dy * P.hy;
+      if (a > c.half - 1 && a < c.half + 8 && Math.abs(-dx * P.hy + dy * P.hx) < c.halfW + 1) return c;
+    }
+    return null;
   }
 
   // (#683) what a walker at the edge of the tracks, about to step onto them at `ahead`, waits for: a tram, ours or an AI
   // one, over the spot or whose front reaches it within TRAM_LOOK s (w.why 'tram', w.waitFor that tram); false when none
-  _tramWait(w, ahead) {
+  // per track: before stepping nearer to it while still off its rails (RAILS), so between two tracks as at the first
+  // (waiting only at the crossing's first edge, it walked into trams on a junction's further tracks: line 23 s 3630)
+  _tramWait(w, ahead, here) {
     const ours = this.game.tram;
     for (const [route, trams] of [[this.route, [ours, ...this.ahead]], [this.back, this.oncoming]]) {
       if (!route || !trams.length) continue;
       const n = route.nearest(ahead.x, ahead.y, NEAR_TRAM);
       if (!n || n.d > TRACK_CLEAR) continue;
+      const sA = n.s, dA = n.d; // (NEAR_TRAM is the next call's too)
+      const h = route.nearest(here.x, here.y, NEAR_TRAM);
+      if (h && (h.d < RAILS || h.d < dA + 0.05)) continue;
       for (const t of trams) {
         if (!t || (t !== ours && (t.alpha ?? 1) < 0.3)) continue;
         // (its front s on the route, its body behind it; standing, it holds the walker only right in front of it)
-        const gap = n.s - t.s, len = t.length ?? 15 * (t.cars || 1);
+        const gap = sA - t.s, len = t.length ?? 15 * (t.cars || 1);
         if (gap > -len - 1 && gap < TRAM_FRONT + (t.v ?? 0) * TRAM_LOOK) { w.why = 'tram'; w.waitFor = t; return true; }
       }
     }
+    return false;
+  }
+
+  // _tramWait at each metre of the next 15 m of its walk (at(k): its place k m on; left: the metres left of its walk)
+  _tramWaitAll(w, here, at, left) {
+    for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, at(k), here)) return true;
     return false;
   }
 
@@ -1710,7 +1741,10 @@ export class Traffic {
         // where it stands (one walking along a track keeps on: turning back there flipped it every frame and it stood
         // in a car's way for good, line 23 s 662, #366), but never while standing in a car lane (finish crossing first:
         // a walker turning back and forth there blocked the cars). One with nowhere to go leaves (_turnBack, below).
-        const here = pos(w.s, WALK_HERE), end = w.s + w.dir < 0 || w.s + w.dir > w.walk.path.length;
+        // (at its walk's end: within this step of it. Taken 1 m before it, it went on from the next walk's end at the node,
+        // a 1 m hop in one frame at every join: the slides of #683's graph, whose walks meet only at their ends)
+        const step = Math.max(0.05, w.v * dt);
+        const here = pos(w.s, WALK_HERE), end = w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length;
         let dA, dH = Infinity, cAt = null;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
@@ -1757,13 +1791,26 @@ export class Traffic {
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
         } else if ((dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
           && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat) this._turnBack(w, here);
-        // (#683) on a crossing over the tracks, at their edge: it waits while a tram comes (once over them, it goes on)
-        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && dA < dH - 0.05 && dH >= TRACK_CLEAR && this._tramWait(w, ahead)) w.waitKerb = true;
+        // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
+        // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
+        // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
+        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
+          ? this._tramWaitAll(w, here, (k) => pos(w.s + w.dir * k), w.dir > 0 ? w.walk.path.length - w.s : w.s)
+          : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
         else if (!this.inLane(here.x, here.y) && this.inLane(ahead.x, ahead.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
-        // (#683) a car standing where its next step goes (queued over the crossing): it waits, at the kerb or halfway
-        else if (this.inLane(ahead.x, ahead.y) && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) { w.waitKerb = true; w.why = 'car'; w.waitFor = cAt; }
+        // (#683) a car standing where its next step goes (queued over the crossing): it waits, at the kerb or halfway;
+        // from a car that stands for it it steps back (the car saw it ahead, the walker the car: neither went, a jam
+        // behind the car, line 23 s 4709, seed 1; walking on, it walked into the car's front)
+        else if (this.inLane(ahead.x, ahead.y) && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) {
+          // (where the car sees it and stands for it: at once, or the two wait for each other a moment, a circle of waits.
+          // _obstacleAhead's first look, 2 m on, reaches back a half length and a walker's: from about its middle forward;
+          // beside its back half, it waits)
+          const P = cAt.pose, ex = here.x - P.x, ey = here.y - P.y;
+          if (cAt.seen?.walker === w || (ex * P.hx + ey * P.hy > -1 && Math.abs(-ex * P.hy + ey * P.hx) < cAt.halfW + 0.6)) this._turnBack(w, here);
+          else { w.waitKerb = true; w.why = 'car'; w.waitFor = cAt; }
+        }
         else {
           w.waitKerb = false;
           const s0 = w.s;
