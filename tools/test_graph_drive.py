@@ -81,6 +81,31 @@ class Depots(unittest.TestCase):
         self.assertEqual((rev, path[:4]), (1, [(0, 1), (1, 1), (4, 1), (4, 0)]))   # (in, on out, back, into a hall)
         self.assertAlmostEqual(dist, G.len[1] + 2 * G.len[4] + D.REVERSE_M + G.len[path[-1][0]], places=3)
 
+    def test_a_tram_backs_over_the_depots_one_way_track_into_its_halls(self):
+        # (Vokovice in small: the way out (4) one-way; a tram that has left the fan's switch behind backs over it)
+        G = D.Graph(self.G, [1, 0, 0, 0, 1, 0])
+        into = (lambda s: s[0] in {2, 3} and len(G.ends[G.node(*s)]) == 1)
+        self.assertIsNone(D.way(G, [(0, 1)], into, set(), self.YARD))
+        dist, rev, path = D.way(G, [(0, 1)], into, set(), self.YARD, back=(self.YARD, self.YARD))
+        self.assertEqual((rev, path[:4]), (1, [(0, 1), (1, 1), (4, 1), (4, 0)]))
+        part, big = D.drive(G, set(), self.YARD, (self.YARD, self.YARD))
+        self.assertIn(part[(2, 1)], {part[(4, 1)]})          # (the halls drive round with the way out)
+        part, big = D.drive(G, set(), self.YARD)
+        self.assertNotEqual(part[(2, 1)], part[(4, 1)])
+
+    def test_backing_passes_onto_depot_track_alone_and_out_of_it(self):
+        # (the loop's stub 4 as a depot's track off the one-way street track 0: a tram backs out of it over edge 0 and
+        # goes on forward; backing on edge 0 it does not pass onto the street behind it, edge 3)
+        G = D.Graph(graph(LOOP, LOOP_PASSES), [1, 1, 1, 1, 0])
+        back = ({4, 0}, {4})
+        self.assertEqual(D.moves(G, (0, 0), set(), {4, 0}, back), [((0, 1), True)])            # (backing on 0: only forward again)
+        self.assertIn(((0, 0), False), D.moves(G, (4, 0), set(), {4, 0}, back))               # (out of the stub, backing onto 0)
+        self.assertNotIn(((0, 0), False), D.moves(G, (4, 0), set(), {4, 0}))
+        part, big = D.drive(G, set(), {4, 0}, back)
+        self.assertEqual({e for (e, _), p in part.items() if p == big}, {0, 1, 2, 3, 4})
+        part, big = D.drive(G, set(), {4, 0})
+        self.assertNotIn(4, {e for (e, _), p in part.items() if p == big})
+
     def test_a_routes_pull_in_finds_a_hall(self):
         G = D.Graph(self.G, [1, 0, 0, 0, 0, 0])
         groups = D.depots(G, self.YARD)
@@ -89,6 +114,34 @@ class Depots(unittest.TestCase):
         self.assertEqual((r[0], r[2], r[3], r[5]), ("9", "pull-in", 0, 1))
         (r,) = D.depot_runs(G, routes, groups, set(), set())
         self.assertIsNone(r[4])
+
+
+class Answers(unittest.TestCase):
+    """The maintainer's answers on #988 (2026-12-04): a dead end is reversed at, a tram backs over the street track in
+    front of a spur or a dead end, and a crossover is driven both ways, taken by reversing next to it."""
+
+    def test_a_dead_end_behind_a_one_way_street_track_joins_the_network(self):
+        G = D.Graph(graph(LOOP, LOOP_PASSES), [1, 1, 1, 1, 0])
+        self.assertEqual(D.dead_ends(G), {(4, 1)})
+        self.assertEqual(D.front_of(G, {4}), {0})
+        part, big = D.drive(G, D.dead_ends(G), set())
+        self.assertNotIn(4, {e for (e, _), p in part.items() if p == big})   # (in forward, reversed: no way back onto 0)
+        part, big = D.drive(G, D.dead_ends(G), set(), (D.front_of(G, {4}), {4}))
+        self.assertEqual({e for (e, _), p in part.items() if p == big}, {0, 1, 2, 3, 4})
+
+    def test_a_crossover_is_taken_by_reversing_on_the_track_next_to_it(self):
+        # (Left's two tracks running apart, the link 4 between them passing only onto track running away from it)
+        g = graph([(0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (200, 0)]), (3, 4, [(200, 10), (100, 10)]), (4, 5, [(100, 10), (0, 10)]),
+                   (1, 4, [(100, 0), (100, 10)])],
+                  [(0, 1, 1, 0), (2, 1, 3, 0), (4, 0, 1, 0), (4, 1, 3, 0)])
+        G = D.Graph(g, [1, 1, 1, 1, -1])   # (the link tagged one-way, as Holyně's halves are)
+        part, _ = D.drive(G, set(), set())
+        self.assertNotIn(part.get((4, 1)), {part[(1, 1)]})
+        G.dirs[4] = 0   # (a crossover both ways)
+        part, _ = D.drive(G, set(), set(), (D.front_of(G, {4}), {4}))
+        self.assertEqual(part[(4, 1)], part[(1, 1)])   # (on 1, reverse, back onto the link, forward onto 3, and back)
+        self.assertEqual(part[(4, 0)], part[(3, 1)])
+        self.assertEqual(D.crossovers([[("tram", "")], [("tram", "crossover")], [("disused", "crossover")]]), {1, 2})
 
 
 class Switches(unittest.TestCase):
@@ -113,6 +166,26 @@ class Switches(unittest.TestCase):
                   [(0, 1, 1, 0), (0, 1, 2, 0)])
         found, _ = D.switches(D.Graph(g, [0, 0, 0]), [(52.0, 0.0), (300.0, 0.0)])
         self.assertEqual([(k, xy) for k, _, xy, _ in found], [("OSM switch, no node", (300.0, 0.0))])
+
+
+class Left(unittest.TestCase):
+    def test_what_the_graph_shows_at_an_edge_left_outside(self):
+        # two tracks side by side, 0-1 running east (edges 0, 1) and 2-3 running west (edges 2, 3), a link 4 between
+        # their middle nodes whose both ends pass onto the track running away from it (a tram reverses to take it);
+        # a piece 5 joined to nothing; a dead end 6 off the east track, left by a pass onto track running towards it
+        g = graph([(0, 1, [(0, 0), (100, 0)]), (1, 2, [(100, 0), (200, 0)]), (3, 4, [(200, 10), (100, 10)]), (4, 5, [(100, 10), (0, 10)]),
+                   (1, 4, [(100, 0), (100, 10)]), (8, 9, [(500, 500), (520, 500)]), (6, 0, [(-40, -5), (0, 0)])],
+                  [(0, 1, 1, 0), (2, 1, 3, 0), (4, 0, 1, 0), (4, 1, 3, 0), (6, 1, 0, 0)])
+        G = D.Graph(g, [1, 1, 1, 1, 0, 0, 0])
+        part, big = D.drive(G, set(), set())
+        main = {e for (e, _), p in part.items() if p == big}
+        self.assertEqual(D.left_kind(G, 4, {0, 1, 2, 3}, set()), "crossover")
+        self.assertEqual(D.left_kind(G, 5, {0, 1, 2, 3}, set()), "isolated")
+        # (two edges that pass onto each other alone are a piece joined to nothing)
+        two = D.Graph(graph([(0, 1, [(0, 0), (10, 0)]), (1, 2, [(10, 0), (20, 0)]), (5, 6, [(0, 50), (90, 50)])], [(0, 1, 1, 0)]), [0, 0, 0])
+        self.assertEqual([D.left_kind(two, e, {2}, {0, 1}, [0, 1]) for e in (0, 1)], ["isolated", "isolated"])
+        self.assertEqual(D.left_kind(G, 6, {0, 1, 2, 3}, set()), "behind a one-way track")
+        self.assertNotIn(4, main)
 
 
 class Places(unittest.TestCase):
