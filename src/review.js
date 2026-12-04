@@ -61,6 +61,11 @@ const ruleText = (c) => `<b>${esc(c.class)}</b>: ${c.rule ? `${esc(c.rule)}.` : 
 // how many points an answer places on the map: one (#258), two (a platform's ends, #967), 'many' (the poles along a
 // stretch, #277: placed until the answer's button is pressed again), or none
 const placesOf = (f, o) => (o && f?.placeOptions?.[o]) || (o && o === f?.placeOption ? 1 : 0);
+const manyOf = (f) => Object.values(f?.placeOptions || {}).includes('many');
+// a point placed on the map, an answer's (#258) or one a source holds as placed by the user (a mark this colour, as
+// tools/pole_review.py's `placed`): while placing many points a click on one takes it away (#1046)
+const PLACED = '#c070ff', PLACING = '#e8b0ff', REMOVED = '#ff3b30';
+const TAKE = 14, TAKE_TOUCH = 30; // px: a click this near a placed point takes it away
 
 // the kerb review list in the survey's provenance: wherever the stamp put it
 export function findKerbs(o) {
@@ -148,7 +153,7 @@ export class Review {
     this.cur = -1;
     this.T = { x: 0, y: 0, z: 0 };
     this.yaw = 0; this.pitch = 0.75; this.dist = 90;
-    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false };
+    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false };
     this.look = { contrast: false, lines: false }; // the orthophoto's (orthoLook)
     this.held = new Set();
     this.group = new THREE.Group();
@@ -318,7 +323,7 @@ body.review #gl { touch-action: none }
     this.credit.id = 'rvCredit';
     document.body.appendChild(this.credit);
     const $ = (id) => box.querySelector(`#${id}`);
-    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources' };
+    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources', flat: 'Flat photo' };
     for (const [k, label] of Object.entries(names)) {
       const b = document.createElement('button');
       b.textContent = label;
@@ -334,7 +339,14 @@ body.review #gl { touch-action: none }
           if (this.layers.ortho && this.layers.classes) $('rvLayers').querySelector('[data-layer="classes"]').click();
         }
         if (k === 'sources' && this.layers.sources) this._trackSources();
+        // (the photo laid flat, #1046: with it, the photo itself; its mesh made again at the plane's height)
+        if (k === 'flat') {
+          if (this.layers.flat && !this.layers.ortho) $('rvLayers').querySelector('[data-layer="ortho"]').click();
+          this.orthoAt = null; this._ortho();
+          if (this.cur >= 0) this._highlight(this.list[this.cur]);
+        }
         this._applyLayers();
+        this._render();
       };
       $('rvLayers').appendChild(b);
       // the orthophoto's look, beside its button (orthoLook)
@@ -363,8 +375,15 @@ body.review #gl { touch-action: none }
       }
       const opt = b.dataset.v ? options(this.list[this.cur])[+b.dataset.v] : null, n = b.dataset.place ? 1 : placesOf(this.list[this.cur], opt);
       if (n) {
-        this.placing = { f: this.list[this.cur], v: b.dataset.place ? null : opt, n, pts: [], b }; b.classList.add('on');
-        b.textContent = n === 'many' ? 'Click each one on the map, then here to save' : n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
+        // (many points start from those saved with this answer: one clicked again goes, #1046)
+        const f = this.list[this.cur], r = this._answer(f), mine = n === 'many' && r?.v === opt;
+        this.placing = { f, v: b.dataset.place ? null : opt, n, b, pts: mine ? (r.pts || []).map((q) => [...q]) : [],
+          rm: mine ? (r.rm || []).map((q) => [...q]) : [], had: mine && !!(r.pts?.length || r.rm?.length) };
+        b.classList.add('on');
+        b.textContent = n === 'many' ? 'Click each one on the map (one placed: click it to take it away), then here to save'
+          : n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
+        this._highlight(f);
+        this._render();
         return;
       }
       if (b.dataset.copy) navigator.clipboard?.writeText(location.href).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Copy failed'; });
@@ -445,6 +464,10 @@ body.review #gl { touch-action: none }
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
     if (getComputedStyle(this.$('rvList')).overflowY === 'auto') this.box.querySelector(`.rvItem[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
     else this.box.scrollTop = 0;
+    // (a card whose answer places many points opens on the flat photo, #1046: a point clicked lands on the photo's
+    // pixel whatever the ground or a bridge does there)
+    if (manyOf(f) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
+    else if (this.layers.flat) { this.orthoAt = null; this._ortho(); }
     this._card(f);
     this.$('rvCard').scrollTop = 0;
     this._highlight(f);
@@ -607,8 +630,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   _record(f, v, note, extra = null) {
     const w = this.where(f.x, f.y), old = this.verdicts.get(fid(f));
     if (this.todo) this.kept.add(fid(f));
-    const placed = extra || (v && old?.px !== undefined ? { px: old.px, py: old.py, ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}),
-      ...(old.pts ? { pts: old.pts } : {}) } : {});
+    const placed = extra || (v && (old?.px !== undefined || old?.pts) ? { ...(old.px !== undefined ? { px: old.px, py: old.py } : {}),
+      ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}), ...(old.pts ? { pts: old.pts } : {}), ...(old.rm ? { rm: old.rm } : {}) } : {});
     this.verdicts.set(fid(f), { v, note, src: f.src, kind: f.kind, x: +f.x.toFixed(2), y: +f.y.toFixed(2), mag: +f.mag.toFixed(2),
       info: f.info, street: w.street, stop: w.stop, s: w.s, at: location.search.match(/at=([^&]*)/)?.[1], ...placed, ...(f.id ? { id: f.id } : {}),
       ...(f.kind === 'trackheight' ? { decision_id: f.id, span_ids: f.decision.span_ids, span_sha256: f.span_sha256 } : {}) });
@@ -665,26 +688,28 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // the selected finding: a ring on the ground and, for an area finding, the area's outline
   _placedText(f) {
     const r = this._answer(f);
+    if (r?.pts) return `${r.pts.length} placed` + (r.rm?.length ? `, ${r.rm.length} to take away` : '');
     if (r?.px === undefined) return '';
-    if (r.pts) return `${r.pts.length} placed`;
     return r.px2 !== undefined ? `placed at x ${r.px}, y ${r.py} and x ${r.px2}, y ${r.py2} (${Math.hypot(r.px2 - r.px, r.py2 - r.py).toFixed(1)} m apart)`
       : `placed at x ${r.px}, y ${r.py} (${Math.hypot(r.px - f.x, r.py - f.y).toFixed(1)} m from the pin)`;
   }
 
   // a click on the map while placing: the point on the ground under it, saved as the answer (#258); an answer of two
   // points (a platform's two ends, #967) is saved at the second, as px, py and px2, py2
-  _place(cx, cy) {
+  _place(cx, cy, touch = false) {
     const P = this.placing, f = P.f, r = this.canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     this.camera.updateMatrixWorld();
+    if (P.n === 'many' && this._take(P, cx, cy, touch ? TAKE_TOUCH : TAKE)) return;
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
-    const hit = new THREE.Vector3();
-    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(f.z ?? 0)), hit)) { this.placing = null; this._redraw(); return; }
+    let hit = new THREE.Vector3();
+    // (on the photo where it is shown: its pixel's place, whatever the ground under it; flat, the photo's plane, #1046)
+    const onPhoto = this.orthoMesh?.visible && !this.layers.flat ? ray.intersectObject(this.orthoMesh)[0] : null;
+    if (onPhoto) hit = onPhoto.point;
+    else if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this._planeZ(f)), hit)) { this.placing = null; this._redraw(); return; }
     P.pts.push([+hit.x.toFixed(2), +(-hit.z).toFixed(2)]);
     if (P.n === 'many') {
-      const t = this.$('rvPlaced');
-      P.b.textContent = `${P.pts.length} placed: click the next, or here to save`;
-      if (t) t.textContent = `${P.pts.length} placed, the last at x ${P.pts.at(-1)[0]}, y ${P.pts.at(-1)[1]}`;
+      this._placingText(P, `the last at x ${P.pts.at(-1)[0]}, y ${P.pts.at(-1)[1]}`);
       this._highlight(f);
       this._render();
       return;
@@ -704,18 +729,70 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this._render();
   }
 
-  // the end of an answer of many points (#277): saved as pts, the first also as px, py (what a page without it reads);
-  // pressed again with none placed, nothing is saved
+  // a click while placing many points on one placed (within R px): one placed now or saved with the answer is taken
+  // away; a source's placed point (a PLACED mark: one an earlier answer placed, imported) is marked to be taken away,
+  // clicked again kept (#1046). True where the click took one.
+  _take(P, cx, cy, R) {
+    const r = this.canvas.getBoundingClientRect(), v = new THREE.Vector3();
+    let best = null, bd = R;
+    const near = (x, y, what) => {
+      v.set(x, this._markZ(x, y), -y).project(this.camera);
+      if (v.z > 1) return;
+      const d = Math.hypot(r.left + ((v.x + 1) / 2) * r.width - cx, r.top + ((1 - v.y) / 2) * r.height - cy);
+      if (d < bd) { bd = d; best = what; }
+    };
+    P.pts.forEach(([x, y], i) => near(x, y, { pt: i }));
+    for (const m of P.f.marks || []) if (m.color === PLACED) near(m.x, m.y, { mark: m });
+    if (!best) return false;
+    if (best.pt !== undefined) {
+      const [q] = P.pts.splice(best.pt, 1);
+      this._placingText(P, `took away x ${q[0]}, y ${q[1]}`);
+    } else {
+      const m = best.mark, k = P.rm.findIndex(([x, y]) => Math.hypot(x - m.x, y - m.y) < 0.01);
+      if (k >= 0) P.rm.splice(k, 1); else P.rm.push([m.x, m.y]);
+      this._placingText(P, `${k >= 0 ? 'kept' : 'to take away'}: x ${m.x}, y ${m.y}`);
+    }
+    this._highlight(P.f);
+    this._render();
+    return true;
+  }
+
+  _placingText(P, last) {
+    const t = this.$('rvPlaced'), rm = P.rm.length ? `, ${P.rm.length} to take away` : '';
+    P.b.textContent = `${P.pts.length} placed${rm}: click the next (one placed: click it to take it away), or here to save`;
+    if (t) t.textContent = `${P.pts.length} placed${rm}; ${last}`;
+  }
+
+  // the end of an answer of many points (#277): saved as pts, the first also as px, py (what a page without it reads),
+  // with rm, the placed points to take away (#1046); pressed again with none placed and none saved before, nothing is
+  // saved (all taken away from a saved answer is saved: no points)
   _placedMany() {
     const P = this.placing, f = P.f;
     this.placing = null;
-    if (P.pts.length) {
-      const [px, py] = P.pts[0];
-      this._record(f, P.v, this.$('rvNote')?.value.trim() || '', { px, py, pts: P.pts });
+    if (P.pts.length || P.rm.length || P.had) {
+      const first = P.pts.length ? { px: P.pts[0][0], py: P.pts[0][1] } : {};
+      this._record(f, P.v, this.$('rvNote')?.value.trim() || '', { ...first, pts: P.pts, ...(P.rm.length ? { rm: P.rm } : {}) });
     }
     this._redraw();
     this._highlight(f);
     this._render();
+  }
+
+  // the height the photo lies at under (x, y): flat, its plane; draped and shown, the drape there (the ground smoothed:
+  // a pin on the raw ground stood beside the photo's rails seen at an angle, #1046); else the ground
+  _markZ(x, y) {
+    if (this.layers.flat) return this._planeZ();
+    if (this.orthoMesh?.visible) {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 1e4, -y), new THREE.Vector3(0, -1, 0));
+      const h = ray.intersectObject(this.orthoMesh)[0];
+      if (h) return h.point.y - 0.05;
+    }
+    return this.ground.at(x, y);
+  }
+
+  // the flat photo's plane: the selected finding's height (the one being placed on), else the target's
+  _planeZ(f = this.placing?.f || this.list[this.cur]) {
+    return f?.z ?? this.T.z ?? 0;
   }
 
   _highlight(f) {
@@ -723,14 +800,15 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     if (this.heightMarker) this.heightMarker.visible = false;
     this.hl = new THREE.Group();
     // the finding's other points, and a point placed as its answer: a thin pin and a ring each
-    const r0 = this._answer(f);
-    const marks = [...(f.marks || []), ...(r0?.px !== undefined ? [{ x: r0.px, y: r0.py, color: '#c070ff' }] : []),
-      ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: '#c070ff' }] : []),
-      // (an answer of many points: the rest of them; while placing them, those placed so far)
-      ...(r0?.pts || []).slice(1).map(([x, y]) => ({ x, y, color: '#c070ff' })),
-      ...(this.placing?.f === f ? this.placing.pts.map(([x, y]) => ({ x, y, color: '#e8b0ff' })) : [])];
+    const r0 = this._answer(f), P = this.placing?.f === f && this.placing.n === 'many' ? this.placing : null;
+    const rm = P ? P.rm : r0?.rm || [], gone = (m) => m.color === PLACED && rm.some(([x, y]) => Math.hypot(x - m.x, y - m.y) < 0.01);
+    // (while placing many points, those placed so far stand for the answer's; a placed point to be taken away red)
+    const marks = [...(f.marks || []).map((m) => (gone(m) ? { ...m, color: REMOVED } : m)),
+      ...(P ? P.pts.map(([x, y]) => ({ x, y, color: PLACING })) : [
+        ...(r0?.pts ? r0.pts : r0?.px !== undefined ? [[r0.px, r0.py]] : []).map(([x, y]) => ({ x, y, color: PLACED })),
+        ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: PLACED }] : [])])];
     for (const m of marks) {
-      const z = this.ground.at(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
+      const z = this._markZ(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6).translate(0, 2, 0), mat);
       pin.position.set(m.x, z, -m.y);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), mat);
@@ -741,9 +819,27 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     }
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.75, 40), new THREE.MeshBasicMaterial({ color: HL, depthTest: false, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(f.x, f.z + 0.3, -f.y);
+    ring.position.set(f.x, (this.layers.flat ? this._planeZ() : f.z) + 0.3, -f.y);
     ring.renderOrder = 7;
     this.hl.add(ring);
+    // (flat, the city's track graph over the photo: where its tracks run against the photo's rails, #1046)
+    const G = this.data.trackGraph;
+    if (this.layers.flat && this.layers.track && G) {
+      const h = ORTHO_M / 2 + 10, z = this._planeZ();
+      for (let i = 0; i < G.edgeCount; i++) {
+        const p = G.points(i);
+        let run = [];
+        const flush = () => {
+          if (run.length > 1) {
+            const o = new THREE.Mesh(band(run, 0.3, 0.1), new THREE.MeshBasicMaterial({ color: '#3ee0ff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+            o.renderOrder = 7; this.hl.add(o);
+          }
+          run = [];
+        };
+        for (const [x, y] of p) { if (Math.abs(x - f.x) <= h && Math.abs(y - f.y) <= h) run.push([x, y, z]); else flush(); }
+        flush();
+      }
+    }
     if (f.kind === 'trackheight') for (const span of f.spans) {
       const pts = span.profile.map((p) => {
         const n = this.route.nearest(...p.xy);
@@ -857,6 +953,11 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     }
     this.$('rvLegend').style.display = L.classes ? '' : 'none';
     this.views?.applyParts(); // (&hide, &xray: after the layers, which show the buildings and the trees)
+    // (flat, #1046: the photo alone, the world and the layers on it hidden; the selected finding's pins on the photo)
+    if (L.flat) for (const o of [this.classMesh, this.wire, this.srcLines, this.srcDots, this.kerbLines, this.seamBars, this.markers, this.trackLine, this.sourceLines])
+      if (o) o.visible = false;
+    if (this.near) this.near.visible = !L.flat;
+    if (this.world) this.world.visible = !L.flat;
   }
 
   // ------------------------------------------------------------------ camera and input
@@ -881,8 +982,9 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     if (!this.layers.ortho) return;
     const k = this.dist < ORTHO_NEAR ? 0.5 : 1, step = ORTHO_STEP * k, M = ORTHO_M * k;
     const cx = Math.round(this.T.x / step) * step, cy = Math.round(this.T.y / step) * step;
-    if (this.orthoAt && this.orthoAt[0] === cx && this.orthoAt[1] === cy && this.orthoAt[2] === k) return;
-    const at = (this.orthoAt = [cx, cy, k]), [ox, oy] = this.data.frame.origin, h = M / 2;
+    const flat = this.layers.flat ? this._planeZ() : null; // (#1046: the photo on a level plane, no ground under it)
+    if (this.orthoAt && this.orthoAt[0] === cx && this.orthoAt[1] === cy && this.orthoAt[2] === k && this.orthoAt[3] === flat) return;
+    const at = (this.orthoAt = [cx, cy, k, flat]), [ox, oy] = this.data.frame.origin, h = M / 2;
     const bbox = [ox + cx - h, oy + cy - h, ox + cx + h, oy + cy + h].map((v) => v.toFixed(1)).join(',');
     this.orthoUrl = `${ORTHO}/exportImage?bbox=${bbox}&bboxSR=5514&imageSR=5514&size=${ORTHO_PX},${ORTHO_PX}&format=jpg&f=image`;
     this._credit('loading…');
@@ -894,8 +996,9 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       // the ground smoothed over 10 m (5 × 5 vertices): its kerb steps and the track blend, seen close up
       // and off the camera's axis, shifted the photo's rows sideways by up to ~20 px
       const z0 = new Float32Array(N * N), z1 = new Float32Array(N * N), R = 2;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) z0[j * N + i] = this.ground.at(cx - h + i * G, cy - h + j * G);
-      for (const [src, dst, di, dj] of [[z0, z1, 1, 0], [z1, z0, 0, 1]]) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (flat !== null) z0.fill(flat);
+      else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) z0[j * N + i] = this.ground.at(cx - h + i * G, cy - h + j * G);
+      if (flat === null) for (const [src, dst, di, dj] of [[z0, z1, 1, 0], [z1, z0, 0, 1]]) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
         let s = 0, c = 0;
         for (let k = -R; k <= R; k++) { const a = i + k * di, b = j + k * dj; if (a >= 0 && a < N && b >= 0 && b < N) { s += src[b * N + a]; c++; } }
         dst[j * N + i] = s / c;
@@ -921,6 +1024,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       this._credit(null);
       this._orthoMap();
       this._applyLayers();
+      if (this.cur >= 0) { this._highlight(this.list[this.cur]); this._render(); } // (the pins stand on the photo: _markZ)
     }, undefined, () => {
       if (this.orthoAt === at) this._credit('not available: the IPR service did not answer or refused the page. Switch the layer off and on to try again.');
     });
@@ -1076,7 +1180,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
 
   // a tap or click: the pin there (a finger is wider than a mouse)
   _pick(cx, cy, touch) {
-    if (this.placing) { this._place(cx, cy); return; }
+    if (this.placing) { this._place(cx, cy, touch); return; }
     const i = this._hit(cx, cy, touch ? 34 : 18);
     if (i >= 0) this.select(i);
   }

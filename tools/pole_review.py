@@ -19,7 +19,9 @@ tracks of a pair share theirs, neighbours do not overlap), keyed by its centre i
 orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
 `mag` the metres of gap in the window. The answers:
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
-  holds the answer: they are placed again);
+  holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
+  and a pole an earlier answer placed (`placed`, from data/truth.json) clicked is marked to be taken away (`rm`): the
+  import drops each pole of `tractionPoles` within TAKEN of one (#1046);
 - the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
 - unsure: held.
 The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
@@ -45,6 +47,7 @@ LAMP = 606560    # the archive's lamp post (tools/city_points.py)
 POLES = "the poles: click each on the map, then this button again to save"
 WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
 UNSURE = "unsure"
+TAKEN = 0.05     # m: a pole of data/truth.json this near a point an answer takes away (`rm`) goes (the page's marks: cm)
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
           "gap": "#ff9e31"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
@@ -256,10 +259,12 @@ def newest_answers(folder, found):
 def facts_of(card, r, source):
     """{"poles": [...]} or {"walls": [...]} of an answer, or why it is held (a string)."""
     if r["v"] == POLES:
-        if not r.get("pts"):
+        if not isinstance(r.get("pts"), list):
             return "one point kept (a page without the answer of many points): place them again"
+        # (every point taken away: no poles of its own, its removals all the same, #1046)
         return {"poles": [{"id": card["id"], "x": round(float(x), 2), "y": round(float(y), 2), "how": "placed on the map",
-                           "source": source} for x, y in r["pts"]]}
+                           "source": source} for x, y in r["pts"]],
+                "rm": [(float(x), float(y)) for x, y in r.get("rm") or []]}
     if r["v"] == WALLS:
         return {"walls": [{"id": card["id"], "x": card["x"], "y": card["y"], "source": source}]}
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
@@ -282,8 +287,12 @@ def do_import(root=ROOT, reviews=None):
             continue
         for k in ("poles", "walls"):
             sec[k] = [q for q in sec.get(k, []) if q["id"] != i] + got.get(k, [])
+        gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= TAKEN for x, y in got.get("rm", []))]
+        if gone:
+            sec["poles"] = [q for q in sec["poles"] if q not in gone]
         n += 1
-        print(f"  {i}: {r['v']}" + (f" ({len(got['poles'])} poles)" if "poles" in got else ""))
+        print(f"  {i}: {r['v']}" + (f" ({len(got['poles'])} poles)" if "poles" in got else "")
+              + (f", {len(gone)} taken away" if gone else ""))
     for k in ("poles", "walls"):
         sec[k] = sorted(sec.get(k, []), key=lambda q: (q["id"], q["x"], q["y"]))
     write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})

@@ -337,7 +337,7 @@ def main():
               R.T.x = f.x; R.T.y = f.y; R.yaw = 0; R.pitch = 1.4; R.dist = 40; R._render(); R.camera.updateMatrixWorld();
               const r = R.canvas.getBoundingClientRect(), at = (dx) => { const v = R.camera.position.clone().set(f.x + dx, f.z, -f.y).project(R.camera);
                 return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
-              return { at: [at(-6), at(0), at(6)] };
+              return { at: [at(-6), at(0), at(6)], flat: R.layers.flat, world: R.world ? R.world.visible : null };
             }""")
             page.click("#rvCard button[data-v='0']")
             for q in many["at"]:
@@ -350,6 +350,15 @@ def main():
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
             many.update(v=rec.get("v"), pts=rec.get("pts"), px=rec.get("px"), placing=page.evaluate("!!window.review.placing"),
                         text=page.evaluate("window.review.$('rvPlaced')?.textContent || ''"), marks=page.evaluate("window.review.hl.children.length"))
+            # (#1046: placing again starts from the points saved, a click on one takes it away)
+            page.click("#rvCard button[data-v='0']")
+            many["again"] = page.evaluate("() => window.review.placing?.pts.length")
+            page.mouse.click(*many["at"][1])
+            page.click("#rvCard button[data-v='0']")
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            got = json.load(open(saved, encoding="utf-8"))
+            rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
+            many["taken"] = rec.get("pts")
             r["many"] = many
             page.route('**/height-findings.json',lambda q:q.fulfill(status=200,content_type='application/json',body=json.dumps(HEIGHT_COMPACT)))
             page.route('**/test-spans.json',lambda q:q.fulfill(status=200,content_type='application/json',body=HEIGHT_BYTES))
@@ -514,6 +523,11 @@ def main():
             or len(xs) != 3 or any(abs(a - b) > 1.5 for a, b in zip(xs, (144, 150, 156))) or any(abs(q[1]) > 1.5 for q in m["pts"])
             or m["px"] != xs[0] or m["text"] != "3 placed" or m["marks"] < 4):
         fails.append(f"an answer of many points placed on the map (want pts ≈ 144, 150, 156 at y ≈ 0, saved by the button): {m}")
+    if not m["flat"] or m["world"] is not False:
+        fails.append(f"a card placing many points opens on the flat photo, the world hidden (#1046): {m}")
+    taken = [q[0] for q in m.get("taken") or []]
+    if m.get("again") != 3 or len(taken) != 2 or any(abs(a - b) > 1.5 for a, b in zip(taken, (144, 156))):
+        fails.append(f"placing again from the 3 saved, the middle one clicked taken away (want pts ≈ 144, 156): {m}")
     if (r["back"]["rec"] or {}).get("v") != "wrong" or not r["back"]["count"].startswith("1 / 6"):
         fails.append(f"after a reload without local storage: {r['back']}")
     if r['height']['count'] != 2 or not all(r['height'][k] for k in ('svg','marker','reverse','conflict')):

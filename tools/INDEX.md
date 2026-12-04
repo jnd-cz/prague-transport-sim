@@ -111,7 +111,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `placement.py` (-P -E): Where the signals and the stop points stand, decided in the build instead of at every game start… · DEVELOPING.md › The city's steps
 - `platform_match.py` (-I): The rules tools/platforms.py builds the tram platforms by (#407): which OSM platforms are tram… · DEVELOPING.md › The city's steps
 - `platforms.py` (-P -E): Tram platforms of both directions along a built line, from the cached OSM platforms.
-- `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a window, the poles placed on
+- `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a window, the po… · DEVELOPING.md › Review mode
 - `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its t… · AGENTS.md › Branch, PR, merge
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · DEVELOPING.md › The whole chain
