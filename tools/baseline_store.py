@@ -370,7 +370,7 @@ DAY = "TRAM_HEAVY_DAY"  # (=1: a long job runs by day, on the maintainer's word;
 # (#851: heavy testing is left for the night's unattended runs)
 NIGHT = (23, 7)  # (the night's hours, from 23:00 to 07:00: AGENTS.md, maintainer, 2026-11-23)
 DAY_MAX = 1800.0  # (s: by day a job expected to run longer, or whose time is not known, waits for the night; the
-# full suite with the page tests, 24 min, runs by day)
+# full suite with the page tests, ~41 min, runs by day as a kind of DAY_KINDS, #1019)
 SHORT, PASS_MAX = 600.0, 7200.0  # (s: a waiting job this short goes before longer ones queued earlier, but not before
 # one that has waited PASS_MAX)
 
@@ -538,6 +538,70 @@ def seconds(text):
     return float(m[1]) * {"s": 1, "m": 60, "": 60, "h": 3600}[m[2]] if m and float(m[1]) > 0 else None
 
 
+def span(s):
+    """Seconds as a reader takes them (#1019): '40 s', '12 min', '2 h 41 min'."""
+    s = max(0.0, s)
+    if s < 60:
+        return f"{s:.0f} s"
+    m = round(s / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h" + (f" {m % 60} min" if m % 60 else "")
+
+
+def say(out, text):
+    """A queue line, its clock time first (#1019: a log read after the fact; the owner reads a job's output at its
+    end)."""
+    print(f"{time.strftime('%H:%M')} {text}", file=out, flush=True)
+
+
+# (#1019: the check every branch runs before it is ready, ~41 min, runs by day though over DAY_MAX; the user,
+# 2026-12-03: "let's do exception for this test before raising the limit wholesale". A kind is its script and the
+# options it must have)
+DAY_KINDS = (("test_all.py", "--browser"),)
+
+
+def day_kind(kind):
+    """Whether a job of this kind (kind_of()'s) runs by day whatever its time (DAY_KINDS)."""
+    parts = (kind or "").split()
+    return bool(parts) and any(parts[0] == k[0] and set(k[1:]) <= set(parts[1:]) for k in DAY_KINDS)
+
+
+STATED = (1.5, 3, 10)  # (#1019: the history wins over a stated time it contradicts by this factor, from this many of
+# the last this many runs that stated the same time. On 2026-12-03 test_all.py stated 24 min for --browser, its last
+# 11 runs took 39.7-43.3; a time that a tool works out per run (headless.py, ground_place.py, rebuild.py) differs from
+# run to run, and so its own runs are too few to overrule it)
+
+
+def stated_or_history(kind, stated, records=None):
+    """(the expected seconds, a line saying the history's were taken or "") for a job of `kind` that states `stated`
+    s: the median of the last STATED[2] runs of its kind to their end that stated the same, when there are STATED[1] or
+    more of them and it differs from the stated by STATED[0]× or more; else the stated time. Only for a kind that names
+    its script (kind_of()): a bare program's ('bash', 'python') runs are any work at all."""
+    if not stated or not kind or os.path.splitext(kind.split()[0])[1].lower() not in SCRIPTS:
+        return stated, ""
+    rs = [r for r in (history() if records is None else records)
+          if r.get("kind") == kind and r.get("stated", r.get("expect")) == round(stated)]
+    e = expected(kind, rs, last=STATED[2], least=STATED[1])
+    if e is None or max(e / stated, stated / e) < STATED[0]:
+        return stated, ""
+    return e, (f"states {span(stated)}, the median of its last {min(len(rs), STATED[2])} runs that stated it is "
+               f"{span(e)}: the history's taken")
+
+
+def late_end(j, e, now, records=None):
+    """When a running job past its expected time `e` (s) is taken to end (#1019, for backfills() and schedule()): at its
+    kind's longest run over its median (heavy.py --history's spread) times `e`, once that has passed at the time its
+    watch ends it (HeavyJob.time_end), once that has passed too (or it is not watched) None: not known."""
+    start = j.get("since") or j.get("t") or now
+    rs = [r["wall"] for r in (history() if records is None else records)
+          if r.get("kind") == j.get("kind") and r.get("rc") in (0, None) and not r.get("ended") and r.get("wall", 0) >= 60]
+    ends = []
+    if j.get("kind") and len(rs) >= 3:
+        ends.append(start + e * max(rs) / statistics.median(rs))
+    if j.get("watch"):
+        ends.append(start + max(HeavyJob.LATE[1] * e, e + HeavyJob.LATE[2]))
+    return next((t for t in ends if t > now), None)
+
+
 class _BasicLimits(ctypes.Structure):  # (JOBOBJECT_BASIC_LIMIT_INFORMATION)
     _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
                 ("LimitFlags", ctypes.c_ulong), ("MinimumWorkingSetSize", ctypes.c_size_t),
@@ -678,7 +742,10 @@ class HeavyJob:
     nothing. Its end, with its time, CPU and peak memory, goes into history(), from which expected() gives the next
     run of the same kind its time."""
     POLL = 5.0
-    TELL = 300.0  # (seconds between "still waiting" lines)
+    # (a wait is said once, and again when the jobs ahead change or its estimated start moves SLIP s; NAMES jobs ahead
+    # named at most. Before #1019 every 300 s: on 2026-12-03 `dtm 9` printed 32 nearly equal lines of 300+ characters
+    # in 161 min)
+    SLIP, NAMES = 600.0, 3
     KEEP = 8.0  # (GB left free beside shared jobs: city_terrain.py stops itself under 6, ground_mesh.py under 4)
     IDLE, IDLE_CPU, LOOK = 600.0, 2.0, 60.0  # (a job ahead does nothing: under IDLE_CPU s of CPU in IDLE s, read every LOOK s)
     CORES = os.cpu_count() or 2
@@ -715,10 +782,12 @@ class HeavyJob:
         self.held = None  # (HELD as __enter__ found it, put back by __exit__: a nested job's end must not end its parent's turn)
         self.kind = kind or kind_of(sys.argv)
         self.expect_s = expect  # (s; None: from the history when the run starts)
+        self.stated = expect  # (s: the time its tool or owner stated, which the history may overrule: stated_or_history)
         self.limits = os.environ.get(NOLIMIT) != "1" if limits is None else limits
         self.day = os.environ.get(DAY) == "1" if day is None else day  # (may run long by day: the maintainer's word, #851)
         self.parked = ""  # (why it waits for the night, "" when it does not)
         self.still, self.told_still = None, False  # (since when nothing ran while it waited; said once, #854)
+        self._said = None  # (the wait last said: (the jobs ahead, its estimated start or None), wait_line())
         self.own = False  # (holds a turn of its own: watched, recorded)
         self.warn, self.gb, self.peak, self.cpu = "", None, 0.0, 0.0
         self.mark, self.over = None, 0  # (idle: (when, CPU) when the CPU last moved; memory: looks in a row over)
@@ -754,9 +823,27 @@ class HeavyJob:
 
     def expect(self, secs):
         """A job says how long it expects to run, once it has sized itself (headless.py: its batches' times)."""
-        self.expect_s = float(secs) if secs else None
+        self.stated = float(secs) if secs else None
+        self._take_stated()
         if self.state:
             self._write(self.state)
+
+    def _take_stated(self, records=None):
+        """The expected time from the stated one, or from the history where that contradicts it (stated_or_history),
+        said in one line."""
+        self.expect_s, note = stated_or_history(self.kind, self.stated, records)
+        if note:
+            say(self.out, f"heavy jobs: {self.what} {note}")
+
+    def ended_line(self, rc, now=None):
+        """'done in 90 min (expected 95), exit 0, peak 11 GB, CPU 140 min' (#1019): the run as its record keeps it."""
+        now = time.time() if now is None else now
+        totals = job_totals()
+        cpu = totals[0] if totals else self.cpu
+        return (f"done in {span(now - (self.since or self.t or now))}"
+                + (f" (expected {span(self.expect_s)})" if self.expect_s else "") + f", exit {rc}"
+                + (f", peak {self.peak:.0f} GB" if self.peak >= 10 else f", peak {self.peak:.1f} GB" if self.peak else "")
+                + (f", CPU {span(cpu)}" if cpu else ""))
 
     def verdict(self, now, cpu, gb, free, orphan):
         """(warnings, why the job ends or None) at `now`, from its tree's CPU seconds and GB, the machine's free GB
@@ -845,9 +932,9 @@ class HeavyJob:
                 ran = f"running {(now - self.since) / 60:.0f} min"
                 exp = f", expected {self.expect_s / 60:.0f}" if self.expect_s else ""
                 mine = f", declared {self.share['gb']:.0f} GB" if self.share else ""
-                print(f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})"
-                      + (". It will be stopped automatically as said, with everything it started, unless it ends first"
-                         if self.limits and any("stopped" in w for w in warns) else ""), file=self.out, flush=True)
+                say(self.out, f"heavy jobs: {self.what} warns: {'; '.join(warns)} ({ran}{exp}{mine})"
+                    + (". It will be stopped automatically as said, with everything it started, unless it ends first"
+                       if self.limits and any("stopped" in w for w in warns) else ""))
             self.warn = "; ".join(warns)
             self._write("running")  # (the board reads its warning and memory from the ticket)
 
@@ -858,10 +945,9 @@ class HeavyJob:
                 return
             self.ended = why
         now = time.time()
-        print(f"heavy jobs: {self.what} ended by its watch after {(now - self.since) / 60:.0f} min: {why}. It and "
-              f"everything it started are stopped (exit {ENDED})"
-              + ("; TRAM_HEAVY_NOLIMIT=1 or heavy.py --no-limit lets a job run past its limits." if hint else "."),
-              file=self.out, flush=True)
+        say(self.out, f"heavy jobs: {self.what} ended by its watch after {(now - self.since) / 60:.0f} min: {why}. It "
+            f"and everything it started are stopped (exit {ENDED})"
+            + ("; TRAM_HEAVY_NOLIMIT=1 or heavy.py --no-limit lets a job run past its limits." if hint else "."))
         self._close(now)
         end_tree(ENDED)
 
@@ -874,7 +960,8 @@ class HeavyJob:
                 _append({"kind": self.kind, "what": self.what, "root": ROOT, "pid": os.getpid(), "t": round(self.since, 1),
                          "wall": round(wall, 1), "cpu": round(totals[0] if totals else self.cpu, 1),
                          "gb": round(self.peak, 2), "commit": round(totals[1], 2) if totals else None,
-                         "expect": self.expect_s and round(self.expect_s), "rc": self.rc, "ended": self.ended})
+                         "expect": self.expect_s and round(self.expect_s), "stated": self.stated and round(self.stated),
+                         "rc": self.rc, "ended": self.ended})
             except OSError:
                 pass  # (a record lost is a run the expected time does not know)
         for p in (self.path, self.stop_path()):
@@ -909,9 +996,9 @@ class HeavyJob:
 
     def night_hold(self, now=None, records=None):
         """Why this job waits for the night, or "" (#851): by day (outside NIGHT) a job expected to run over DAY_MAX, or
-        whose time is not known, unless it has the maintainer's word (day)."""
+        whose time is not known, unless it has the maintainer's word (day) or is of a kind that runs by day (DAY_KINDS)."""
         now = time.time() if now is None else now
-        if self.day or night(now):
+        if self.day or night(now) or day_kind(self.kind):
             return ""
         e = self.expect_s or expected(self.kind, records, least=1)
         if e is None:
@@ -943,8 +1030,8 @@ class HeavyJob:
             if now - self.still >= self.STALL:
                 if not self.told_still:
                     self.told_still = True
-                    print(f"heavy jobs: {self.what}: nothing has run for {self.STALL / 60:.0f} min with jobs waiting; first "
-                          f"come first served until one runs (#854)", file=self.out, flush=True)
+                    say(self.out, f"heavy jobs: {self.what}: nothing has run for {self.STALL / 60:.0f} min with jobs "
+                        f"waiting; first come first served until one runs (#854)")
                 return [j for j in others if (j["t"], j["pid"]) < (self.t, os.getpid())]
 
         def first(j):  # (a running job counts below; the waiting ones by key)
@@ -967,6 +1054,36 @@ class HeavyJob:
             self.why = f"memory ({max(0.0, room['gb']):.0f} GB free to share, {self.share['gb']:.0f} needed)"
         return beside if self.why else []
 
+    def _key(self, ahead):
+        """What a wait is said again for: the first job it waits for, and what a shared job waits for beside them. The
+        jobs behind the first come and go (on 2026-12-03 23:38-23:42 a session's short jobs, one after another, changed
+        the set four times in 4 min, the estimate the same): what they change shows in the estimate."""
+        return (ahead[0]["pid"] if ahead else None), self.why[:5]
+
+    def start_estimate(self, now=None):
+        """When this waiting job is estimated to start (epoch s, None: not known): schedule()'s, as the board shows it."""
+        jobs = queue()
+        mine = [j for j in schedule(jobs, now, free=self.FREE(), parents=ticket_parents(jobs)) if j["pid"] == os.getpid()]
+        return mine[0]["start"] if mine else None
+
+    def wait_line(self, ahead, start, now):
+        """The line that says whom this job waits for, or None when it was said (#1019: once, not every 5 min). Said
+        again when the first job it waits for changes, what a shared job waits for beside them changes (_key), or the
+        estimated start moves SLIP s or more. At most NAMES jobs are named; then 'and N more'."""
+        key = self._key(ahead)
+        # (not known, or the estimate says now: the jobs ahead are due, which is no news)
+        soon = start is None or start <= now + self.POLL
+        if self._said and self._said[0] == key and (
+                soon or (self._said[1] is not None and abs(start - self._said[1]) < self.SLIP)):
+            return None
+        self._said = (key, None if soon else start)
+        names = "; ".join(describe(j, now) for j in ahead[:self.NAMES])
+        more = len(ahead) - self.NAMES
+        return (f"heavy jobs: {self.what} waits for {self.why + ' beside ' if self.why else ''}{names}"
+                + (f" and {more} more" if more > 0 else "")
+                + (f"; starts ~{time.strftime('%H:%M', time.localtime(start))}" if start and not soon
+                   else "; starts when they end" if start else "; its start is not known"))
+
     def _idle(self, ahead, marks, now):
         """The running job ahead that does nothing, as (job, its CPU seconds since, the seconds watched), or None.
         marks: {pid: (when, CPU)} of each job when first seen or when its CPU last moved (or fell: a child ended).
@@ -987,16 +1104,16 @@ class HeavyJob:
         self.t = time.time()
         self.own = not self.nested
         if self.wait and (up := set(ancestors())) and (theirs := [j for j in queue() if j["pid"] in up]):
-            print(f"heavy jobs: {self.what} runs in the turn of {describe(theirs[0])}, a process that started it",
-                  file=self.out, flush=True)
+            say(self.out, f"heavy jobs: {self.what} runs in the turn of {describe(theirs[0])}, a process that started it")
             self.wait, self.own, self.within = False, False, theirs[0]["pid"]
+        self._take_stated()
         self._write("waiting" if self.wait else "running")
-        told, last, marks, looked = None, 0.0, {}, 0.0
+        marks, looked, start, guessed = {}, 0.0, None, None
         while self.wait:
             now = time.time()
             if parked := self.night_hold(now):
                 if parked != self.parked:
-                    print(f"heavy jobs: {self.what} waits for the night ({NIGHT[0]}:00): {parked}", file=self.out, flush=True)
+                    say(self.out, f"heavy jobs: {self.what} waits for the night ({NIGHT[0]}:00): {parked}")
                     self.parked = parked
                     self._write("waiting")
                 time.sleep(self.POLL)
@@ -1004,14 +1121,13 @@ class HeavyJob:
             if self.parked:
                 self.parked = ""
                 self._write("waiting")
-                told = None
+                self._said = None
             if not (ahead := self.ahead()):
                 break
-            ids = [(j["pid"], j["state"]) for j in ahead] + [self.why[:5]]  # (said again when they change, or every TELL s)
-            if ids != told or now - last > self.TELL:
-                print(f"heavy jobs: {self.what} waits for {self.why + ' beside ' if self.why else ''}"
-                      f"{'; '.join(describe(j, now) for j in ahead)}", file=self.out, flush=True)
-                told, last = ids, now
+            if guessed is None or now - guessed >= self.LOOK or self._key(ahead) != (self._said or (None,))[0]:
+                start, guessed = self.start_estimate(now), now  # (the board's estimate, #826)
+            if line := self.wait_line(ahead, start, now):
+                say(self.out, line)
             if now - looked >= self.LOOK:
                 looked = now
                 if idle := self._idle(ahead, marks, now):
@@ -1020,12 +1136,13 @@ class HeavyJob:
                         os.remove(self.path)
                     except OSError:
                         pass
-                    raise Stuck(f"heavy jobs: {self.what} ends its wait after {(now - self.t) / 60:.0f} min: "
-                                f"{describe(j, now)} (pid {j['pid']}) and what it started used {cpu:.1f} s of CPU in "
-                                f"{secs / 60:.0f} min. It does nothing: look at it, end it, and start this job again.")
+                    raise Stuck(f"{time.strftime('%H:%M')} heavy jobs: {self.what} ends its wait after "
+                                f"{span(now - self.t)}: {describe(j, now)} (pid {j['pid']}) and what it started used "
+                                f"{cpu:.1f} s of CPU in {span(secs)}. It does nothing: look at it, end it, and start "
+                                f"this job again.")
             time.sleep(self.POLL)
-        if self.wait and told:
-            print(f"heavy jobs: {self.what} starts after {time.time() - self.t:.0f} s", file=self.out, flush=True)
+        if self.wait and self._said:
+            say(self.out, f"heavy jobs: {self.what} starts after {span(time.time() - self.t)}")
         if self.own and self.WATCH:
             self.parent = os.getppid()
             p = _process(self.parent) if os.name == "nt" else None
@@ -1200,8 +1317,9 @@ def describe(j, now=None):
 
 def backfills(mine, running, margin=HeavyJob.BACKFILL, now=None, records=None):
     """Whether a shared job of `mine` s expected goes before the alone jobs waiting ahead of it: margin × mine ends
-    before every job `running` (queue() dicts) is expected to end, as an alone job needs. Nothing running (the alone
-    job starts now), its own time or a running job's not known, or one past its time: no."""
+    before every job `running` (queue() dicts) is expected to end, as an alone job needs. A running job past its time is
+    taken to end at late_end() (#1019: before, at no time, and so a 12 min job waited 106 min behind two suites that ran
+    over). Nothing running (the alone job starts now), its own time or a running job's end not known: no."""
     if not mine or not running:
         return False
     now = time.time() if now is None else now
@@ -1211,14 +1329,17 @@ def backfills(mine, running, margin=HeavyJob.BACKFILL, now=None, records=None):
         e = j.get("expect") or (expected(j.get("kind"), records, least=1) if j.get("kind") else None)
         if not e:
             return False
-        ends.append((j.get("since") or j.get("t") or now) + e)
+        end = (j.get("since") or j.get("t") or now) + e
+        if end <= now and (end := late_end(j, e, now, records)) is None:
+            return False
+        ends.append(end)
     return now + margin * mine <= max(ends)
 
 
 def schedule(jobs, now=None, records=None, free=None, cores=None, keep=None, parents=None):
     """The queue's expected times and estimated starts and finishes (#826), as queue()'s dicts (in its order) with
     expect (s or None), expectFrom ("ticket", "history" or None), start and finish (epoch s; None: not known) and late
-    (a running job past its expected time: its finish is taken as now).
+    (a running job past its expected time: its finish is late_end()'s, else now).
 
     A job's expected time is its ticket's (the job stated it, or its run took it from the history), else the history's
     median of its kind over its runs to their end (expected() with a single run enough: an estimate, not a watch's
@@ -1258,8 +1379,10 @@ def schedule(jobs, now=None, records=None, free=None, cores=None, keep=None, par
         start = j.get("since") or j.get("t") or now
         end = start + e if e else inf
         late = end < now
+        if late:  # (#1019: at its kind's spread or its watch's end, as backfills() takes it; neither known: now)
+            end = late_end(j, e, now, records) or now
         s = j.get("share")
-        ivals.append([start, now if late else end, s, max(s["gb"], j.get("gb") or 0.0) if s else 0.0])
+        ivals.append([start, end, s, max(s["gb"], j.get("gb") or 0.0) if s else 0.0])
         out.append({**j, "expect": e, "expectFrom": src, "start": start, "finish": None if end == inf else max(end, now),
                     "late": late})
     # (after: the latest start placed so far, none starts before it in its turn; bf: the latest start of a shared job

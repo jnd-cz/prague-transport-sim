@@ -147,6 +147,26 @@ class Board(unittest.TestCase):
         self.assertIn("… and 2 more", text)
 
 
+class HeavyJobs(unittest.TestCase):
+    def test_one_job_a_line_this_checkouts_marked(self):
+        """#1019: the queue was one line of ~900 characters."""
+        here, there = "C:/x/transport-game-7", "C:/x/transport-game-8"
+        jobs = [{"what": "a", "root": there, "pid": 1, "t": NOW - 600, "state": "running", "since": NOW - 600,
+                 "share": None, "queue": 2, "expect": 1200, "kind": "a.py"},
+                {"what": "b", "root": here, "pid": 2, "t": NOW - 60, "state": "waiting", "since": NOW - 60,
+                 "share": None, "queue": 2, "expect": 300, "kind": "b.py"},
+                {"what": "c", "root": there, "pid": 3, "t": NOW - 3000, "state": "running", "since": NOW - 3000,
+                 "share": {"gb": 4, "cores": 2}, "queue": 2, "expect": 1200, "kind": "c.py", "watch": True}]
+        text = board.heavy_lines(board.baseline_store.schedule(jobs, NOW, records=[]), NOW, root=here)
+        lines = text.split("\n")
+        self.assertEqual(lines[0], "Heavy jobs (* this checkout's):")
+        self.assertTrue(lines[1].startswith("  a in transport-game-8, running 10 min, expected 20"), lines[1])
+        self.assertTrue(lines[2].startswith("* b in transport-game-7, waiting 1 min, starts ~"), lines[2])
+        # (past its time: taken to end at its watch's end, 4x its 20 min)
+        self.assertRegex(lines[3], r"^  c in .*, past its expected time, taken to end by ~\d\d:\d\d$")
+        self.assertEqual(board.heavy_lines([], NOW), "Heavy jobs: none")
+
+
 class RebuildLabel(unittest.TestCase):
     def check(self, held, branch, **kw):
         out = io.StringIO()
