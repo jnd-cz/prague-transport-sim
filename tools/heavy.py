@@ -10,7 +10,7 @@
     python -I tools/heavy.py --day --expect 2h "#800 places" -- bash all.sh   # long, by day, on the maintainer's word (#851)
     python -I tools/heavy.py --stop PID      # asks a job of this checkout to end, with all it started
     python -I tools/heavy.py --alerts        # waits for news of this checkout's jobs: one line, then it exits
-    python -I tools/heavy.py --history       # the finished jobs' times per kind: the time rule's calibration
+    python -I tools/heavy.py --history       # the finished jobs' times per kind: the time rule's calibration, stated against actual
     python -I tools/heavy.py --night         # the night from now until 07:00, on the maintainer's word (#851); --night off
 
 A timing needs the machine to itself: the plain form, which waits for every other job and holds them. --shared GB,CORES
@@ -25,7 +25,9 @@ The job watches itself (#815, HeavyJob.verdict has the rules): past 2× its expe
 over it ends; over its --shared memory it warns at 1.25× and ends at 2×; with its processes idle for 10 min, or the
 process that started it gone, it ends. Ending stops the command with everything it started (on Windows a Job Object:
 stopping heavy.py stops them too) and exits 86 with one line saying why. --expect DURATION (90s, 20m, 1.5h; plain:
-minutes) gives its time; without it the median of the same command's last runs. --no-limit keeps the warnings and ends
+minutes) gives its time; without it the median of the same command's last runs, which also wins over a stated time it
+contradicts (baseline_store.stated_or_history, #1019). Every line it and the queue print starts with the clock time;
+a wait is said once, with its estimated start (#1019). --no-limit keeps the warnings and ends
 nothing, for a run the user lets go on. --stop PID ends a job that lost its owner (a stopped background task whose
 command outlived it); a job of another checkout only with --force. --alerts [PID ...], started in the background beside
 a job, exits with one line when a job of this checkout (or of those pids) gets a warning, holds up others while
@@ -138,14 +140,14 @@ def stop(pid, force=False, out=sys.stderr, wait=15.0):
     jobs = {j["pid"]: j for j in b.queue()}
     j = jobs.get(pid)
     if j is None:
-        print(f"heavy.py: no heavy job has pid {pid} ({len(jobs)} in the queue: python -I tools/board.py)", file=out)
+        b.say(out, f"heavy.py: no heavy job has pid {pid} ({len(jobs)} in the queue: python -I tools/board.py)")
         return 1
     if os.path.normcase(os.path.normpath(j["root"])) != os.path.normcase(os.path.normpath(ROOT)) and not force:
-        print(f"heavy.py: {b.describe(j)} is another checkout's job; --force asks it to end all the same", file=out)
+        b.say(out, f"heavy.py: {b.describe(j)} is another checkout's job; --force asks it to end all the same")
         return 1
     if "stops" not in j:
-        print(f"heavy.py: {b.describe(j)} does not watch itself (its checkout is from before #815): end process {pid} "
-              f"and what it started by hand", file=out)
+        b.say(out, f"heavy.py: {b.describe(j)} does not watch itself (its checkout is from before #815): end process "
+              f"{pid} and what it started by hand")
         return 1
     os.makedirs(b.LOCKS, exist_ok=True)
     with open(os.path.join(b.LOCKS, f"{pid}.stop"), "w", encoding="utf-8") as f:
@@ -154,26 +156,34 @@ def stop(pid, force=False, out=sys.stderr, wait=15.0):
     while b.alive(pid) and time.time() < end:
         time.sleep(0.25)
     if b.alive(pid):
-        print(f"heavy.py: {b.describe(j)} was asked to end and still runs after {wait:.0f} s", file=out)
+        b.say(out, f"heavy.py: {b.describe(j)} was asked to end and still runs after {wait:.0f} s")
         return 1
-    print(f"heavy.py: {b.describe(j)} ended on request", file=out)
+    b.say(out, f"heavy.py: {b.describe(j)} ended on request")
     return 0
 
 
 def show_history(out=sys.stdout):
-    """The finished jobs that ran to their end, per kind: how many, their median time and the spread the time rule
-    must allow (HeavyJob.LATE); then the jobs a watch ended."""
+    """The finished jobs that ran to their end, per kind: how many, their median time, the median of the last 10 (the
+    one a run is expected to take, baseline_store.expected), the spread the time rule must allow (HeavyJob.LATE), the
+    most memory, and for a kind whose tool states its time, that time against the runs that stated it (#1019:
+    test_all.py stated 24 min for --browser, its runs took 41); then the jobs a watch ended."""
     import baseline_store as b
     rs = b.history()
     by = {}
     for r in rs:
         if r.get("wall", 0) >= 60 and r.get("rc") in (0, None) and not r.get("ended"):
             by.setdefault(r["kind"], []).append(r)
-    print("kind | runs | median min | longest / median | most GB", file=out)
+    print("kind | runs | median min | last 10 median | longest / median | most GB | stated / actual min", file=out)
     for k, v in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         w = [r["wall"] for r in v]
         m = statistics.median(w)
-        print(f"{k} | {len(w)} | {m / 60:.1f} | {max(w) / m:.1f} | {max(r.get('gb') or 0 for r in v):.1f}", file=out)
+        last = v[-b.STATED[2]:]
+        said = [r.get("stated", r.get("expect")) for r in last]
+        top = max(set(said) - {None}, key=said.count, default=None)  # (a tool's own time: the same on most runs)
+        vs = (f"{top / 60:.0f} / {statistics.median(r['wall'] for r in last if r.get('stated', r.get('expect')) == top) / 60:.1f}"
+              if top and said.count(top) >= b.STATED[1] else "-")
+        print(f"{k} | {len(w)} | {m / 60:.1f} | {statistics.median(r['wall'] for r in last) / 60:.1f} | {max(w) / m:.1f} | "
+              f"{max(r.get('gb') or 0 for r in v):.1f} | {vs}", file=out)
     for r in rs:
         if r.get("ended"):
             print(f"ended: {r['what']} ({r['kind']}) at {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['t'] + r['wall']))}"
@@ -249,7 +259,7 @@ def alerts(pids=(), out=sys.stdout, poll=15.0, sleep=time.sleep, clock=time.time
     seen, start = {}, clock()
     while not (line := alert(b.queued_turns(), b.history(), seen, start, clock(), pids=tuple(pids))):
         sleep(poll)
-    print(line, file=out, flush=True)
+    b.say(out, line)
     return 0
 
 
@@ -257,15 +267,15 @@ def night(off=False, out=sys.stderr):
     """--night: the night from now until the morning, on the maintainer's word (#851); --night off ends it."""
     import baseline_store as b
     if off:
-        print("heavy.py: the early night ended" if b.end_night() else "heavy.py: no early night to end", file=out)
+        b.say(out, "heavy.py: the early night ended" if b.end_night() else "heavy.py: no early night to end")
         return 0
     e = b.start_night()
     jobs = b.queued_turns()
     held = [j for j in jobs if j.get("held")]
     running = [j for j in jobs if j["state"] == "running"]
-    print(f"heavy.py: the night starts now, until {time.strftime('%H:%M', time.localtime(e['until']))} (--night off ends "
-          f"it): {len(held)} job{'s' * (len(held) != 1)} held for it take{'s' * (len(held) == 1)} their turns"
-          + (f", after {'; '.join(b.describe(j) for j in running)}" if running else ""), file=out)
+    b.say(out, f"heavy.py: the night starts now, until {time.strftime('%H:%M', time.localtime(e['until']))} (--night "
+          f"off ends it): {len(held)} job{'s' * (len(held) != 1)} held for it take{'s' * (len(held) == 1)} their turns"
+          + (f", after {'; '.join(b.describe(j) for j in running)}" if running else ""))
     return 0
 
 
@@ -290,11 +300,10 @@ def main(argv):
         return 2
     what, cmd = argv[0], program(argv[2:])
     with b.HeavyJob(what, share=o["share"], expect=o["expect"], kind=b.kind_of(cmd), limits=o["limits"], day=o["day"]) as job:
-        t = time.time()
-        print(f"heavy.py: {what} starts {time.strftime('%H:%M:%S')}", file=sys.stderr, flush=True)
+        b.say(sys.stderr, f"heavy.py: {what} starts")
         rc = subprocess.call(cmd)
         job.rc = rc
-        print(f"heavy.py: {what} done in {time.time() - t:.0f} s, exit {rc}", file=sys.stderr, flush=True)
+        b.say(sys.stderr, f"heavy.py: {what} {job.ended_line(rc)}")  # (#1019: as its record keeps it)
     return rc
 
 

@@ -152,10 +152,14 @@ RULES = {
                    "vysehrad-wall-over-the-ramp"],
     },
     "lidar-pits": {
-        "what": "IPR's pits under the survey's streets, filled from their rim in every reader of the raster (#867)",
+        "what": "IPR's pits under the survey's streets, filled from their rim, and its ramps under a deck's end, cut to "
+                "the street, in every reader of the raster (#867, #996)",
         "code": ["ipr_pits.*", "ipr_dtm.IprDtm", "ipr_dtm.FILLS"],
         "places": ["taboritska-road-pit", "platnerska-road-pit", "belohorska-sidewalk-pit", "stairs-beside-a-building",
-                   "yard-at-a-sidewalk", "na-vapence-garage-ramp"],
+                   "yard-at-a-sidewalk", "na-vapence-garage-ramp", "slanska-street-under-a-bridge",
+                   "narodni-divadlo-bridgehead", "hlavni-nadrazi-under-the-magistrala"],
+        # (the street surface is fitted to the raster as every reader reads it: a fill shows on its squares, #996)
+        "streets": True,
     },
 }
 

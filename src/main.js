@@ -806,7 +806,9 @@ window.inspect = inspect; // (the console and tools/test_free_camera.py, as wind
 
 // The landmarks past the far plane first (with the sky), then the world over them without clearing the colour (#610)
 function drawWorld() {
-  if (!landmarks) { renderer.render(scene, camera); return; }
+  // (a review page's section is drawn through its own side camera, without the landmarks: src/reviewView.js, #1020)
+  const ortho = review?.views.ortho;
+  if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }
   landmarks.render(renderer, scene, camera);
   const bg = scene.background;
   scene.background = null;
@@ -994,7 +996,7 @@ groundTiles.trim = true; // (the world is placed: from here the window drops the
 // review mode (?review, src/review.js): the checks' findings on the map, no shift
 let review = null;
 if (params.has('review')) {
-  review = new Review({ scene, camera, canvas, data, route, ground, world, url: params.get('review'), at: parseAt(params.get('at')) });
+  review = new Review({ scene, camera, canvas, data, route, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
 } else if (params.has('seed') && params.has('at')) replayTo(+params.get('seed'), +params.get('at'));
 else {
