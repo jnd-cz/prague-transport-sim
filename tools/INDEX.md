@@ -131,6 +131,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `session.py` (-I): An issue's session, started and finished the same way ever… · AGENTS.md › Start (one issue per session; `/issue N` does it in Claude Code)
 - `shot.py` (-P -E, browser): Render a paused view and the same camera in a reference checkout (#158). · DEVELOPING.md › Compare a view or rebuilt data
 - `sidewalk_walls_review.py` (-P -E): Sidewalks at a wall where the survey's level and IPR's lidar part: measured per line, and… · DEVELOPING.md › Review mode
+- `signal_review.py` (-P -E): The tram heads a rule change moved, for review by rule and sample (#1068, #729): a card a head, keyed by its OSM
 - `snapshot.py` (-I): Pinned source snapshots and built game data, kept in the data store (not in git). See DATA.md. · DEVELOPING.md › Set up
 - `sound_encode.py` (-P -E, browser): A sound pack's playback files (#636): each event's and loop's master (a WAV) encode… · DEVELOPING.md › Sound packs' files
 - `sound_lists.py` (-I): The sound events, loops and parameters (#528) from src/audio.js into docs/vehicles.md, so the docs cannot drift.
