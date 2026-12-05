@@ -28,7 +28,8 @@ the city has no walls yet.
 **From the survey** (#277, `survey_points`, `Survey`, `Rule.supports(survey=...)`): where a source has the overhead
 line's supports, the spans hang from them (docs/knowledge.md, "Catenary poles"; the decision
 docs/decisions/2026-12-05-catenary-supports.md). Such a record's `id` is the kind and its source's id (`ti:` the map
-service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` `<source>:survey`, and `label` DPP's pole
+service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` its source (tools/sources.py: `dtm-ti-wms`,
+`dtmpoints`, `truth`), and `label` DPP's pole
 number, `NB n` or `ÚD n` where the service gives one.
 """
 import json
@@ -401,7 +402,7 @@ def survey_points(root=ROOT, frame=None):
         if num.isdigit() and int(num) >= TROLLEYBUS_SERIES:
             return
         tid = next((f.get("id") for f in sup if f.get("id")), None)
-        add(r["e"], r["n"], w == "hook", f"ti:{tid}" if tid else sid, "ti-wms", label)
+        add(r["e"], r["n"], w == "hook", f"ti:{tid}" if tid else sid, "dtm-ti-wms", label)
 
     base = os.path.join(root, "raw", "dtm-ti-wms")
     with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as fh:
@@ -422,7 +423,7 @@ def survey_points(root=ROOT, frame=None):
     for f in raw["features"]:
         if f["attributes"].get("ctmtp_kod") == T.WALL and "geometry" in f:
             x, y = F.xy(f["geometry"]["y"], f["geometry"]["x"])
-            add(None, None, True, f"dtmp:{f['attributes']['objectid']}", "dtmp", xy=(float(x), float(y)))
+            add(None, None, True, f"dtmp:{f['attributes']['objectid']}", "dtmpoints", xy=(float(x), float(y)))
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as fh:
         placed = json.load(fh).get("tractionPoles", {})
     for q in placed.get("poles", []):
@@ -444,7 +445,7 @@ def records(line, walls=(), survey=None):
             at[fid].setdefault('also', []).append([round(s, 2), side, round(lat, 3)])
             continue
         at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
-                   'source': f"{m['source']}:survey" if m else 'rule:placement', 'span': round(s, 2), 'side': side,
+                   'source': m['source'] if m else 'rule:placement', 'span': round(s, 2), 'side': side,
                    'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
         out.append(at[fid])
     return out
@@ -570,7 +571,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                 at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])
                 continue
             at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
-                       'source': f"{m['source']}:survey" if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
+                       'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
                        'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
             out.append(at[fid])
     return out

@@ -36,7 +36,7 @@ Not used:
 - **A rosette alone, or a pole further out:** it hangs a span to the rule's anchor across.
 - **The rule's own spans:** the rule's stations fill where no surveyed station stands within 0.6 of their interval.
 - **The records:** a support from the survey keeps its source's id (`ti:`, `dtmp:`, `placed:`), `source`
-  `<source>:survey`, and `label` (the number, `NB n`, `ÚD n`).
+  its source (`dtm-ti-wms`, `dtmpoints`, `truth`), and `label` (the number, `NB n`, `ÚD n`).
 
 The page draws the records as before.
 

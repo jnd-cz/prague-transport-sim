@@ -170,7 +170,7 @@ class City(unittest.TestCase):
 
 def sv(*pts):
     """A Survey of (x, y, wall, sid[, label])."""
-    return C.Survey([(x, y, w, {"sid": sid, "source": "ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
+    return C.Survey([(x, y, w, {"sid": sid, "source": "dtm-ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
 
 
 class Surveyed(unittest.TestCase):
@@ -202,7 +202,7 @@ class Surveyed(unittest.TestCase):
         recs = C.records(line(), (), sv((100, 8, False, "ti:1", "ÚD 5"), (100.5, -8, False, "ti:2")))
         mine = {q["id"]: q for q in recs if q["source"] != "rule:placement"}
         self.assertEqual(sorted(mine), ["catenary_pole:ti:1", "catenary_pole:ti:2"])
-        self.assertEqual((mine["catenary_pole:ti:1"]["source"], mine["catenary_pole:ti:1"]["label"]), ("ti-wms:survey", "ÚD 5"))
+        self.assertEqual((mine["catenary_pole:ti:1"]["source"], mine["catenary_pole:ti:1"]["label"]), ("dtm-ti-wms", "ÚD 5"))
         self.assertTrue(all("label" not in q for q in recs if q["source"] == "rule:placement"))
 
 
