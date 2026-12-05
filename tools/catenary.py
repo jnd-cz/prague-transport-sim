@@ -4,8 +4,8 @@ feature layer's records (tools/features.py), which src/catenary.js draws.
 
     python -P -E tools/catenary.py 17          # the line's supports: counts, and the first few
 
-The rule (it was src/catenary.js's, run at each page load; docs/knowledge.md, "Catenary poles"): a span every 12, 18,
-25 or 32 m by the curve's radius; on each side the anchor is the first place beyond the tracks and the carriageway (a
+The rule (it was src/catenary.js's, run at each page load; docs/knowledge.md, "Catenary poles"): a span every 12, 18
+or 25 m by the curve's radius (25 on the straight since #277, the surveyed spans' median; it was 32); on each side the anchor is the first place beyond the tracks and the carriageway (a
 pole 0.45 m past it), a facade there or just behind the sidewalk (a wall rosette), a retaining wall's foot, or a bridge's
 parapet at 8.4 m. A far anchor across a wide street with a close one on the other side gives way to a bracket arm from
 the close pole; a single anchor over 9 m out carries nothing. The arithmetic is the page's, in the same order
@@ -52,7 +52,9 @@ SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides han
                    # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
                    # 52 % none within 60 m, 2026-12-05, #277)
 ARM = 9.0  # m past the outer track: a pole alone carries a bracket arm this far out (the page draws none further)
-SURVEY_FILL = 0.6  # of the rule's interval: a rule station this near a surveyed one is left out
+SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a centre pole between two tracks stands 1-2.3 m
+                    # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
+SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 
@@ -238,7 +240,8 @@ class Rule:
         while s <= self.route.length:
             R = self.radius_at(s)
             out.append(s)
-            s += 12 if R < 50 else 18 if R < 100 else 25 if R < 200 else 32
+            s += 12 if R < 50 else 18 if R < 100 else 25   # (25 m on the straight too: the surveyed spans' median there is
+                                                             # 24-26 m; it was 32, the maintainer, #277)
         return out
 
     def tracks_lat(self, s):
@@ -253,13 +256,34 @@ class Rule:
 
     def interval(self, s):
         R = self.radius_at(s)
-        return 12 if R < 50 else 18 if R < 100 else 25 if R < 200 else 32
+        return 12 if R < 50 else 18 if R < 100 else 25
+
+    def fill(self, marks):
+        """The rule's stations round the surveyed ones (`marks`, sorted): in a gap of over SURVEY_GAP intervals, spans
+        spaced evenly across it, about an interval apart; before the first and after the last, on at the interval to
+        the route's ends (the rule's first station at 8 m)."""
+        out = []
+        s = marks[0] - self.interval(marks[0])
+        while s >= 8:
+            out.append(s)
+            s -= self.interval(s)
+        out.reverse()
+        for a, b in zip(marks, marks[1:]):
+            iv = self.interval((a + b) / 2)
+            if b - a > SURVEY_GAP * iv:
+                n = round((b - a) / iv)
+                out += [a + (b - a) * k / n for k in range(1, n)]
+        s = marks[-1] + self.interval(marks[-1])
+        while s <= self.route.length:
+            out.append(s)
+            s += self.interval(s)
+        return out
 
     def surveyed(self, survey):
         """[(s, {side: (wall, lat, x, y, meta)})]: the surveyed supports along the route (`survey`, a Survey) as span
         stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks."""
         got = survey.along(self.route, SURVEY_LAT) if survey is not None else []
-        got = [g for g in got if abs(g[1]) >= TRACK_CLEAR and 0.5 < g[0] < self.route.length - 0.5]
+        got = [g for g in got if abs(g[1]) >= SURVEY_CLEAR and 0.5 < g[0] < self.route.length - 0.5]
         got.sort(key=lambda g: g[0])
         out = []
         for g in got:
@@ -302,14 +326,9 @@ class Rule:
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
-        import bisect
-        for s in self.stations():
+        for s in (self.fill(marks) if marks else self.stations()):
             if keep and not keep(s):
                 continue
-            if marks:
-                i, w = bisect.bisect_left(marks, s), SURVEY_FILL * self.interval(s)
-                if (i < len(marks) and marks[i] - s < w) or (i > 0 and s - marks[i - 1] < w):
-                    continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
             if not L and not R:
                 continue

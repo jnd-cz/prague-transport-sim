@@ -1,6 +1,6 @@
 # The overhead line's supports: from the survey where a source has them, the rule where none does (#277)
 
-Status: **proposed** (PR #1062). The maintainer's word is wanted on the questions at the end.
+Status: **proposed** (PR #1062), with the maintainer's answers to its questions (2026-12-05).
 
 ## Why
 
@@ -32,31 +32,33 @@ Not used:
 
 - **A span:** the surveyed supports on the two sides of a run within 12 m along each other hang one span. Prague's spans
   are often staggered: of the supports alone on their side, 21 % had one across within 12 m.
+- **A centre pole:** a pole between the two tracks, 1 m or more off a track's axis, carries too.
 - **A pole alone:** a pole alone within 9 m of the outer track carries a bracket arm.
 - **A rosette alone, or a pole further out:** it hangs a span to the rule's anchor across.
-- **The rule's own spans:** the rule's stations fill where no surveyed station stands within 0.6 of their interval.
-- **The records:** a support from the survey keeps its source's id (`ti:`, `dtmp:`, `placed:`), `source`
-  its source (`dtm-ti-wms`, `dtmpoints`, `truth`), and `label` (the number, `NB n`, `ÚD n`).
+- **The rule's own spans:** the rule fills a gap between surveyed spans longer than 1.5 of its intervals, evenly. Past
+  the survey's first and last span it goes on at its interval.
+- **The interval on straight track:** 25 m, the surveyed median (it was 32 m; the maintainer, 2026-12-05).
+- **The records:** a support from the survey keeps its source's id (`ti:`, `dtmp:`, `placed:`), `source` its source
+  (`dtm-ti-wms`, `dtmpoints`, `truth`), and `label` (the number, `NB n`, `ÚD n`).
 
 The page draws the records as before.
 
-## What it does (2026-12-05, along the lines' routes)
+## What it does (2026-12-05, along the lines' routes, the rule at 25 m in both)
 
 | line | spans by the rule → with the survey | the service's poles | the archive's rosettes | rule poles left | NB / ÚD |
 |---|---|---|---|---|---|
-| 9 | 912 → 1,081 | 691 | 445 | 692 | 99 / 38 |
-| 17 | 636 → 770 | 637 | 182 | 560 | 69 / 29 |
-| 22 | 602 → 773 | 813 | 336 | 194 | 87 / 29 |
-| 23 | 295 → 392 | 277 | 266 | 112 | 49 / 15 |
-| 37 | 294 → 352 | 370 | 33 | 188 | 39 / 11 |
+| 9 | 1,139 → 1,251 | 719 | 444 | 908 | 101 / 39 |
+| 17 | 797 → 858 | 863 | 185 | 290 | 95 / 38 |
+| 22 | 750 → 863 | 828 | 336 | 314 | 91 / 30 |
+| 23 | 348 → 419 | 277 | 266 | 163 | 49 / 15 |
+| 37 | 374 → 397 | 433 | 33 | 159 | 51 / 15 |
 
-The spans grow by 18 to 33 %. On straight track the surveyed spans follow each other at a median of 24–26 m, against
-the rule's 32 m.
+On line 17 the rule carries 5 stretches more than 60 m from any surveyed span (17 spans), on line 22 one (Újezd).
+Line 9's route runs both tracks, and 339 of its spans pair a surveyed support alone with the rule's anchor across.
 
 ## Questions
 
-1. **The trolleybus's poles by their number (600 and up):** does every trolleybus section number lie there, and every
-   tram one under 300?
-2. **The hooks:** keep them as rosettes until the sample is answered? (Recommended: yes.)
-3. **The rule's interval on straight track:** shorten it from 32 m to 25 m, the surveyed median, where it still fills?
-   (Recommended: yes, in its own step, measured on the five lines.)
+1. **The trolleybus's poles by their number (600 and up):** kept; the maintainer does not know the numbering
+   (2026-12-05). Each support's record keeps its number (`label`), so a pole sorted wrongly can be found.
+2. **The hooks:** answered (the maintainer, 2026-12-05): rosettes until the sample cards are answered.
+3. **The rule's interval on straight track:** answered (the maintainer, 2026-12-05): 25 m, to match the real spans.
