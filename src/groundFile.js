@@ -7,9 +7,13 @@
 // reads no lookup past the window: the network and the heights of what it places come from the build
 // (data/lineN.network.json, tools/network.py, #658), and what stands off the track settles when its tile's lookup comes
 // (later).
+// With the city's far file (src/farGround.js, data/tiles/far.bin, #715 stage D step 3) the far ground comes from it,
+// for every tile of the city within the fog's reach of the camera (past the line's own ground too), and no tile is
+// decoded for it; without it, from each tile's lookup as it is decoded.
 // `?keepgeo` and `?bot` keep every tile, lookup and meshes: the checks read the whole line.
 // The lookup (GroundTiles.lookup) is one index of the drawn triangles that cars, walkers, stops, kerbs, the camera and
 // the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/terrain.js useGroundLookup).
+import { farTile } from './farGround.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -73,10 +77,12 @@ function drawNames(layout) {
 // in the file, tools/ground_mesh.py fit_mouths, #682). A tile's meshes wait in `ready` and
 // join the scene one a frame (flush), nearest first, so their uploads to the GPU fall in different frames.
 export class GroundTiles {
-  constructor(file, styles, keep = false) {
+  constructor(file, styles, keep = false, far = null) {
     const L = (this.layout = file.layout);
     this.bytes = new Uint8Array(file.buffer);
     this.keep = keep;
+    this.far = far; // (the city's far file, src/farGround.js readFar, or null)
+    this.styles = styles;
     this.T = L.tile;
     [this.E0, this.N0] = L.origin;
     this.tiles = new Map(L.tiles.map((t) => [`${t.e},${t.n}`, t]));
@@ -98,6 +104,7 @@ export class GroundTiles {
   }
   keyAt(x, y) { return `${Math.floor((x + this.E0) / this.T)},${Math.floor((y + this.N0) / this.T)}`; }
   box(t) { return [t.e * this.T - this.E0, t.n * this.T - this.N0]; }
+  boxOf(key) { const [e, n] = key.split(',').map(Number); return [e * this.T - this.E0, n * this.T - this.N0]; }
   blob(t) { return this.bytes.slice(t.offset, t.offset + t.bytes).buffer; }
   // the detail's reach: WINDOW_NEAR, or the fog's end when nearer (past it nothing is seen)
   reach(fog) { return Math.min(WINDOW_NEAR, fog); }
@@ -111,7 +118,7 @@ export class GroundTiles {
         if (r) { const b = this.blob(r); ring.push({ bytes: b, layout: r.layout }); transfer.push(b); }
       }
     }
-    const coarse = lookup && !this.keep && !this.coarse.has(key) ? COARSE_STEP : 0;
+    const coarse = lookup && !this.keep && !this.far && !this.coarse.has(key) ? COARSE_STEP : 0;
     return this.pool.run({ bytes, layout: t.layout, box: this.box(t), ring, lookup, meshes, coarse }, transfer).then((r) => {
       for (const k of ['decode', 'lookup', 'meshes']) this.times[k] += r.times[k];
       this.times.jobs++;
@@ -128,9 +135,28 @@ export class GroundTiles {
   }
   _coarse(key, c) {
     if (!this.makeCoarse || !c.idx.length) { this.coarse.set(key, c); return; }
-    const m = this.makeCoarse(c, this.box(this.tiles.get(key)));
+    const m = this.makeCoarse(c, this.boxOf(key));
     m.visible = !this.drawn.has(key);
     this.coarse.set(key, m);
+  }
+  // The far ground from the city's far file: each of its tiles within `r` of `at` (the camera; r the fog's end) a far
+  // mesh, made here from the file's grid (src/farGround.js farTile), those past r + WINDOW_KEEP dropped once the world
+  // is placed (trim). A tile drawn in detail keeps its far mesh hidden (_make, update).
+  farUpdate(at, r) {
+    if (!this.far || this.keep) return;
+    const has = (k) => this.far.at.has(k);
+    for (const k of this.near([at], r, has)) {
+      if (this.coarse.has(k)) continue;
+      const c = farTile(this.far, k, this.styles);
+      if (c && c.idx.length) this._coarse(k, c);
+    }
+    if (!this.trim) return;
+    const hold = this.near([at], r + WINDOW_KEEP, has);
+    for (const [k, c] of this.coarse) {
+      if (hold.has(k)) continue;
+      if (c.isObject3D && this.drop) this.drop([c]);
+      this.coarse.delete(k);
+    }
   }
   // the far ground's arrays that came before the world was built (src/groundDraw.js attachGround)
   flushCoarse() { for (const [k, c] of this.coarse) if (c.idx) this._coarse(k, c); }
@@ -183,15 +209,16 @@ export class GroundTiles {
     if (!this.waiting.has(k)) this.waiting.set(k, []);
     this.waiting.get(k).push(fn);
   }
-  // the tiles whose square comes within `r` of a point, nearest the first point first
-  near(points, r) {
+  // the tiles whose square comes within `r` of a point, nearest the first point first; `has`: which tiles there are (the
+  // ground file's, or the far file's)
+  near(points, r, has = (k) => this.tiles.has(k)) {
     const out = new Map(), [x0, y0] = points[0] || [0, 0];
     for (const [x, y] of points) {
       const e0 = Math.floor((x - r + this.E0) / this.T), e1 = Math.floor((x + r + this.E0) / this.T);
       const n0 = Math.floor((y - r + this.N0) / this.T), n1 = Math.floor((y + r + this.N0) / this.T);
       for (let e = e0; e <= e1; e++) for (let n = n0; n <= n1; n++) {
         const k = `${e},${n}`;
-        if (out.has(k) || !this.tiles.has(k)) continue;
+        if (out.has(k) || !has(k)) continue;
         const bx = e * this.T - this.E0, by = n * this.T - this.N0;
         const dx = Math.max(bx - x, 0, x - bx - this.T), dy = Math.max(by - y, 0, y - by - this.T);
         if (dx * dx + dy * dy <= r * r) out.set(k, Math.hypot(bx + this.T / 2 - x0, by + this.T / 2 - y0));
@@ -232,10 +259,13 @@ export class GroundTiles {
     if (now - this.last < WINDOW_EVERY) return;
     this.last = now;
     this.update(windowPoints([camera.position.x, -camera.position.z], route, s), this.reach(fog)).catch((e) => console.error('ground tiles', e));
+    this.farUpdate([camera.position.x, -camera.position.z], fog);
   }
   // the window's tiles in the scene: their jobs waited for and all their meshes made at once (the load, Start, #711);
-  // progress(done, total) after each job. Returns the tiles asked for
-  async settle(points, r, progress = null) {
+  // progress(done, total) after each job; `fog`: the far ground's reach round the first point (the city's far file).
+  // Returns the tiles asked for
+  async settle(points, r, progress = null, fog = 0) {
+    if (fog && points.length) this.farUpdate(points[0], fog);
     let done = 0, total = 0;
     const p = this.update(points, r, () => { done++; if (progress) progress(done, total); });
     total = this.busy.size;

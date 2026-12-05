@@ -7,6 +7,7 @@ import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
+import { fetchFar } from './farGround.js';
 import { Landmarks } from './landmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
@@ -75,6 +76,7 @@ if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId =
 for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', 'ground.bin']) load.prefetch(`data/line${lineId}.${f}`);
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
+load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
@@ -103,7 +105,15 @@ const truth = await loadHeightFacts();
 const groundFile = await fetchGround(load, lineId);
 built[`line${lineId}.ground.json`] = groundFile.layout;
 checkBuild(lineId, lineBuild, built); // (a file of another build stops the load, naming the rebuild, #702)
-const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'));
+// (the city's far ground: a file of another graph build than the line's route is not used, #702; the worker then makes
+// the far ground from each tile as before)
+let far = null;
+try { far = await fetchFar(load); } catch (e) { console.warn('the city\'s far ground not read', e); }
+if (far && data.route?.graph && far.graph !== data.route.graph) {
+  console.warn(`data/tiles/far.bin: graph build ${far.graph}, the line's route ${data.route.graph}: not used`);
+  far = null;
+}
+const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'), far);
 window.groundTiles = groundTiles; // (what is held: tools/bench/tiles.js)
 let previewS = null; // (the route position the menu shows: the ground's window holds the route ahead of it, #711)
 // (the menu's window: its points, tools/test_loading.py)
@@ -225,7 +235,7 @@ async function buildCity() {
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
-  await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far));
+  await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
   // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
@@ -635,7 +645,7 @@ async function start(extra = {}, o = menuOpts()) {
   previewS = null;
   const at = route.at(tram.s);
   await groundTiles.settle(windowPoints([at.x, at.y], route, tram.s), groundTiles.reach(scene.fog.far),
-    (done, total) => load.wait(t('load.ground'), done / total));
+    (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
   load.wait(null);
   $('menu').classList.add('hidden');
   touch.sync();
