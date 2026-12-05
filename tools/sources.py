@@ -50,6 +50,10 @@ SOURCES = {
                       "Bpv assumed: the file states none; measured against DMR 5G on every city mesh build (dmr5g.datum_check), IPR asked (#62)"),
     "dmr5g": Source("ČÚZK DMR 5G, 2 m", "dem", "Terrain: ČÚZK DMR 5G (CC BY 4.0)",
                     "lidar 2009-2013, updated since; exported 2026-10-21..23", "capture", "Bpv"),
+    # the surface: the terrain with what stands on it (buildings, decks, trees), read where the terrain has nothing (#1052)
+    "ipr-dsm": Source("IPR Praha digital surface model, 1 m raster (photogrammetric)", "ipr-dsm",
+                      "Surface: datový podklad © IPR Praha (CC BY)", "aerial images of spring 2026 (DSM2026), file of 2026-11-25",
+                      "capture", "Baltic 1977 height, as the file's GeoKeys state (S-JTSK / Krovak East North + Baltic 1977 height)"),
     "coarse": Source("the line's 10 m grid of DMR 5G (build_line.py)", "dem", "Terrain: ČÚZK DMR 5G (CC BY 4.0)",
                      "as dmr5g", "capture", "Bpv"),
     # surveyed streets, tracks, points

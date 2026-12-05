@@ -24,9 +24,11 @@ line's build, of that box only. Then, per place, into reports/places/NAME/:
   sampled every SECTION_STEP m along the line, of the build, of the written file and of IPR's 1 m raster. Per section:
   the metres that slope (neither level nor a wall: a rise over run between SLOPING's two), the metres more than
   OFF_LIDAR off the raster, the largest step, the farthest the ground strays from the straight line between the
-  section's ends. `expect` gives the most of each the place may have: a wall with level ground either side expects few
-  sloping metres; a ramp or a flight of stairs little off its chord. A key ending " at least" gives the least: a kerb
-  that must stand, as the section's rise from its first point to its last. A profile picture per section.
+  section's ends, and the metres more than OFF_SURVEY off the survey's street surface where it has one
+  (tools/survey_street.py, #1018). `expect` gives the most of each the place may have: a wall with level ground
+  either side expects few sloping metres; a ramp or a flight of stairs little off its chord. A key ending " at least"
+  gives the least: a kerb that must stand, as the section's rise from its first point to its last. A profile picture
+  per section.
 - **pictures**: built.png and written.png, the ground from above at the reach (ground_mesh.picture).
 - --written: nothing built, the written file measured alone (seconds).
 - --overlay: the line's ground file with the place's middle tiles replaced by the build's, into
@@ -246,7 +248,25 @@ def lidar_at(px, py):
     return np.asarray(IprDtm().sample(px + F.E0, py + F.N0), float)
 
 
-def section_measures(d, z, lidar=None):
+OFF_SURVEY = 0.2  # m: the ground this far from the survey's street surface (tools/survey_street.py) is off it (#1018)
+_SURVEY = {}
+
+
+def survey_at(ln, px, py):
+    """The survey's street surface (tools/survey_street.py: the carriageway areas that hold it, NaN elsewhere) at local
+    points of line ln."""
+    import survey_street
+    from geo import Frame
+    from ipr_dtm import IprDtm
+    if str(ln) not in _SURVEY:
+        import covers
+        with open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8") as f:
+            _SURVEY[str(ln)] = survey_street.SurveyStreet(json.load(f), IprDtm(), Frame(), covers=covers.of_line(ln))
+    box = ((float(np.min(px)), float(np.min(py))), (float(np.max(px)), float(np.max(py))))
+    return _SURVEY[str(ln)].at(box, np.asarray(px, float), np.asarray(py, float))
+
+
+def section_measures(d, z, lidar=None, survey=None):
     """What a profile (distances d, heights z, NaN off the mesh) does: see the module's text."""
     run, rise = np.diff(d), np.abs(np.diff(z))
     ok = np.isfinite(rise)
@@ -263,6 +283,10 @@ def section_measures(d, z, lidar=None):
     if lidar is not None:
         off = np.abs(z - lidar) > OFF_LIDAR
         out["off the lidar m"] = round(float(SECTION_STEP * np.count_nonzero(off & np.isfinite(z))), 2)
+    if survey is not None and np.isfinite(survey).any():
+        with np.errstate(invalid="ignore"):
+            off = np.abs(z - survey) > OFF_SURVEY
+        out["off the survey m"] = round(float(SECTION_STEP * np.count_nonzero(off)), 2)
     return out
 
 
@@ -314,12 +338,15 @@ def sections(pl, meshes, out):
     for k, sec in enumerate(pl.get("sections") or []):
         d, px, py = section_line(sec["from"], sec["to"])
         lid = lidar_at(px, py)
+        svy = survey_at(pl["line"], px, py)
         row = {"name": sec["name"], "from": sec["from"], "to": sec["to"], "expect": sec.get("expect") or {},
                "lidar": section_measures(d, lid)}
         lines = [("IPR 1 m raster", lid, (0, 160, 200))]
+        if np.isfinite(svy).any():
+            lines.append(("survey's street", svy, (40, 160, 40)))
         for name, m in meshes.items():
             z = gm.mesh_at(m[0], m[1], px, py)
-            row[name] = section_measures(d, z, lid)
+            row[name] = section_measures(d, z, lid, svy)
             row[name]["breaks"] = held(row[name], sec.get("expect"))
             lines.append((name, z, colours.get(name, (0, 0, 0))))
         profile_picture(os.path.join(out, f"section{k + 1}.png"), d, lines, sec["name"])
