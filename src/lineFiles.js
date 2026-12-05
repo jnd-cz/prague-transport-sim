@@ -9,6 +9,7 @@ import { setLine } from './i18n.js';
 import { crc32 } from './buildId.js';
 import { TrackGraph, checkGraph } from './trackGraph.js';
 import { RouteFile, lineRoutes } from './routeFile.js';
+import { applyCityLists } from './cityLists.js';
 
 // load: the page's Loader (src/loading.js), its files asked for already; params: the page's address's
 export async function loadLine(load, lineId, params) {
@@ -46,6 +47,14 @@ export async function loadLine(load, lineId, params) {
     data.routeFile = new RouteFile(await rs.json(), data.trackGraph);
     data.trackRoutes = lineRoutes(data.routeFile, data);
     for (const [k, r] of Object.entries(data.trackRoutes)) if (r.from !== 'routes') console.warn(`line ${lineId} ${k}: the line file's route, not the route file's: ${r.why}`);
+    // what stands on the track: the city's placement read along the route (data/city.placement.json,
+    // tools/city_placement.py; src/cityLists.js, #32), in place of the line file's lists; ?lists=line keeps the line's
+    if (params.get('lists') !== 'line') {
+      const pl = await load.get('data/city.placement.json');
+      if (!pl.ok) throw new Error(`line ${lineId}: no data/city.placement.json (tools/city_placement.py), what stands on its track (?lists=line: the line file's)`);
+      const c = applyCityLists(data, await pl.json());
+      console.log(`line ${lineId}: the city's lists: signals ${c.signals.matched} the line's (${c.signals.lineOnly.length} the line's alone: ${c.signals.lineOnly.map((x) => `s ${x.s} ${x.rule}`).join(', ') || 'none'}; ${c.signals.cityOnly.length} the city's alone, no car lanes), stops ${c.stops.matched} of ${data.stops.length}, crossings ${c.crossings.line} → ${c.crossings.city}`);
+    }
   }
   setLine(data.line);
   // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees
