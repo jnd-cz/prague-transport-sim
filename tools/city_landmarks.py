@@ -54,6 +54,12 @@ DROP = 10.0   # m: a building the surface sees this much lower is asked (of the 
 TOUCH = 5.0   # m: the model's features whose boxes come this near are one building on one card (a building in parts)
 BIG_TOP, BIG_AREA = 80.0, (500.0, 5000.0)   # m, m²: the structures asked (#715, 2026-12-05: ~50 cards)
 Q = 0.05                               # m: a landmark's corners in the file (as data/lineN.bld.bin keeps a building's)
+# A chimney of the 3D buildings stays a landmark where the review says it is gone (the maintainer, #715, 2026-12-06:
+# "Chimneys are important landmarks, I would consider showing even the older ones which has been torn down since
+# then"): a feature CHIMNEY[0]-CHIMNEY[1] m across and CHIMNEY[2] times as high. Michle's 120 m chimney beside the 140 m
+# one (6.8 m across, gone by 2026); the masts the review found gone are 2.4-2.5 m across.
+CHIMNEY = (4.0, 15.0, 4.0)
+TOWER = 3.0   # m: a tower, a mast or a chimney the 3D buildings lack is drawn as a column this wide at its highest block
 SIL, SIL_UNIT, SIL_NONE = 12, 0.05, 65535   # the silhouette: 12 x 12 blocks (96 m) a cell, its heights' unit, none
 KIND_LOW, KIND_NEW = "landmark the surface misses", "structure the 3D buildings lack"
 UNSURE = "unsure"
@@ -69,10 +75,11 @@ NOTE = ("The city's landmarks as the maintainer answered the review of where IPR
         "its feature ID in the layer (`b3d:N`; `members` every feature of a building in parts). `structures`: a structure the surface sees LANDMARK_TALL m tall with no "
         "building of the 3D buildings there, keyed by its highest 8 m block's centre in S-JTSK (`dsm@E,N`); `what` "
         "tower, building, crane or none, `landmark` whether it is drawn as one, `top` its height over the terrain (m), "
-        "`area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py).")
+        "`area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py). A "
+        "chimney found gone stays a landmark (the maintainer, 2026-12-06; tools/city_landmarks.py CHIMNEY).")
 READER = ("tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` "
-          "says it is gone; a structure of the surface model the model lacks is a landmark where `structures` says so "
-          "(#715); --import writes it")
+          "says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where "
+          "`structures` says so, a tower as a slender column (#715); --import writes it")
 
 
 def buildings(raw=RAW):
@@ -379,9 +386,19 @@ def import_answers(root=ROOT, reviews=None, log=print):
     return section
 
 
-def columns(cells, blocks, frame):
+def box(x0, y0, x1, y1, z0, z1):
+    """A box's top and four sides, faces out, (12, 3, 3) triangles."""
+    a, b, cc, d = (x0, y0), (x1, y0), (x1, y1), (x0, y1)   # (counter-clockwise from above)
+    out = [[(*a, z1), (*b, z1), (*cc, z1)], [(*a, z1), (*cc, z1), (*d, z1)]]
+    for p, q in ((a, b), (b, cc), (cc, d), (d, a)):
+        out += [[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]
+    return out
+
+
+def columns(cells, blocks, frame, width=None):
     """A structure drawn as a column per BLOCK m block ((row, col) of `cells`): from the terrain's lowest in it to the
-    surface's highest, x, y, z in the city frame; (k, 3, 3) triangles, the top and the four sides, faces out."""
+    surface's highest, x, y, z in the city frame; (k, 3, 3) triangles, the top and the four sides, faces out. `width`:
+    a column that wide at each block's middle instead (a mast, a spire, a chimney)."""
     corner, out = blocks["corner"], []
     for r, c in cells:
         z0, z1 = float(blocks["tmin"][r, c]), float(blocks["zs"][r, c])
@@ -389,11 +406,17 @@ def columns(cells, blocks, frame):
             continue
         (x0, x1), (y0, y1) = frame.from_jtsk(np.array([corner[0] + c * BLOCK, corner[0] + (c + 1) * BLOCK]),
                                               np.array([corner[1] - (r + 1) * BLOCK, corner[1] - r * BLOCK]))
-        a, b, cc, d = (x0, y0), (x1, y0), (x1, y1), (x0, y1)   # (counter-clockwise from above)
-        out += [[(*a, z1), (*b, z1), (*cc, z1)], [(*a, z1), (*cc, z1), (*d, z1)]]
-        for p, q in ((a, b), (b, cc), (cc, d), (d, a)):
-            out += [[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]
+        if width:
+            mx, my, w = (x0 + x1) / 2, (y0 + y1) / 2, width / 2
+            x0, x1, y0, y1 = mx - w, mx + w, my - w, my + w
+        out += box(float(x0), float(y0), float(x1), float(y1), z0, z1)
     return np.asarray(out, float).reshape(-1, 3, 3)
+
+
+def chimney(lo, hi):
+    """A feature of the 3D buildings shaped as a chimney (CHIMNEY), by its box."""
+    side = float(max(hi[0] - lo[0], hi[1] - lo[1]))
+    return CHIMNEY[0] <= side <= CHIMNEY[1] and hi[2] - lo[2] >= CHIMNEY[2] * side
 
 
 def encode(tris, q=Q):
@@ -435,11 +458,16 @@ def build(root=ROOT, raw=RAW, out=None, log=print):
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         sec = json.load(f).get("landmarks", {})
     gone = {i for f in sec.get("buildings", []) if not f["landmark"] for i in [f["id"], *f.get("members", [])]}
-    items = []   # (id, triangles, height, base)
+    items, kept = [], []   # (id, triangles, height, base); the gone chimneys kept
     for i in np.flatnonzero(m["seen"]):
         fid = f"b3d:{int(b['id'][i])}"
-        if fid not in gone:
-            items.append((fid, b["tris"][b["id"][i]], b["hi"][i, 2] - b["lo"][i, 2], b["lo"][i, 2]))
+        if fid in gone and chimney(b["lo"][i], b["hi"][i]):
+            kept.append(fid)
+        elif fid in gone:
+            continue
+        items.append((fid, b["tris"][b["id"][i]], b["hi"][i, 2] - b["lo"][i, 2], b["lo"][i, 2]))
+    if kept:
+        log(f"kept, chimneys the review found gone: {', '.join(kept)}")
     st = {f"dsm@{s['e']:.0f},{s['n']:.0f}": s for s in m["structures"]}
     lab = labels(blocks["top"]) if any(f["landmark"] for f in sec.get("structures", [])) else None
     for f in sec.get("structures", []):
@@ -449,9 +477,14 @@ def build(root=ROOT, raw=RAW, out=None, log=print):
         if s is None:   # (the surface's structure is no longer where the answer was given: the answer is held)
             log(f"held: {f['id']}: no structure of the surface there now")
             continue
-        r0, r1, c0, c1 = s["box"]
-        rr, cc = np.nonzero(lab[r0:r1, c0:c1] == s["label"])
-        t = columns(zip((rr + r0).tolist(), (cc + c0).tolist()), blocks, frame)
+        if f["what"] == "tower":   # (a column at its highest block: a mast or a spire on a building the model has)
+            corner = blocks["corner"]
+            cells = [(int((corner[1] - s["n"]) // BLOCK), int((s["e"] - corner[0]) // BLOCK))]
+            t = columns(cells, blocks, frame, TOWER)
+        else:
+            r0, r1, c0, c1 = s["box"]
+            rr, cc = np.nonzero(lab[r0:r1, c0:c1] == s["label"])
+            t = columns(zip((rr + r0).tolist(), (cc + c0).tolist()), blocks, frame)
         if len(t):
             items.append((f["id"], t, float(t[:, :, 2].max() - t[:, :, 2].min()), float(t[:, :, 2].min())))
     head = {"layer": "landmarks", "q": Q, "rule": [TALL, HIGH, RISE], "ground": round(m["ground"], 1), "ids": [],
@@ -477,7 +510,7 @@ def build(root=ROOT, raw=RAW, out=None, log=print):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with replacing(path, "wb") as fh:
         fh.write(blob)
-    log(f"{os.path.relpath(path, root)}: {len(items)} landmarks ({len(gone)} gone by the review), "
+    log(f"{os.path.relpath(path, root)}: {len(items)} landmarks ({len(gone) - len(kept)} gone by the review), "
         f"{sum(head['nt'])} triangles, {sum(head['nv'])} corners; the silhouette {head['sil']['w']} x {head['sil']['h']} "
         f"at {head['sil']['step']} m; {len(blob) / 1e6:.2f} MB")
     return head

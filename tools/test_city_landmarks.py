@@ -122,6 +122,24 @@ class File(unittest.TestCase):
             c = t[10 * k:10 * k + 10].reshape(-1, 3).mean(axis=0)
             self.assertTrue(np.all(np.einsum("ij,ij->i", nrm[10 * k:10 * k + 10], mid[10 * k:10 * k + 10] - c) > 0))
 
+    def test_a_tower_is_a_slender_column_at_its_block(self):
+        from geo import Frame
+        t = C.columns([(0, 1)], self.blocks(), Frame(), C.TOWER)
+        self.assertEqual(t.shape, (10, 3, 3))
+        xs, ys = t[:, :, 0], t[:, :, 1]
+        self.assertAlmostEqual(float(xs.max() - xs.min()), C.TOWER)
+        self.assertAlmostEqual(float(ys.max() - ys.min()), C.TOWER)
+        x0, y0 = Frame().from_jtsk(1012.0, 1996.0)   # (the block's middle)
+        self.assertAlmostEqual(float(xs.mean()), float(x0), places=6)
+        self.assertAlmostEqual(float(ys.mean()), float(y0), places=6)
+
+    def test_a_chimney_by_its_shape(self):
+        mk = lambda w, h: (np.array([0.0, 0.0, 200.0]), np.array([w, w, 200.0 + h]))  # noqa: E731
+        self.assertTrue(C.chimney(*mk(6.8, 120.5)))       # (Michle's, gone by 2026)
+        self.assertFalse(C.chimney(*mk(2.5, 74.0)))       # (a mast)
+        self.assertFalse(C.chimney(*mk(19.9, 49.8)))      # (a building)
+        self.assertFalse(C.chimney(*mk(8.0, 30.0)))       # (not four times as high as wide)
+
     def test_the_silhouette_is_the_terrains_mean_a_cell(self):
         from geo import Frame
         b = self.blocks()
