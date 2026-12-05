@@ -1839,16 +1839,19 @@ Chapter 7 is the tram's; the platform surface and the bus clauses in 6.2.2 apply
   data), tree register (multipoint) and tree rows.
 - **Budovy 3D, the whole layer** (`tools/budovy3d.py`, snapshot 2026-12-05b, #715): 1,525 nodes, 1,007 leaf meshes,
   972 MB, 199,312 buildings, 8.97 M triangles. Its alias `BD3_2020_mp` dates the model to 2020 (cached 2023-08-03); IPR's
-  surface model is of spring 2026. #610's landmark rule over it: 1,019 buildings 40 m tall, and 274 of 30-40 m standing
-  60 m over the city's median ground (260 m, the far file's), 185,000 triangles (1.7 MB indexed at 5 cm, 0.9 MB
-  gzipped); all but 2 within the landmarks' haze (4.75 km) of a track, 949 past the 220 m the lines' and the corridor's
-  buildings reach. Their heights against the surface model (its highest 8 m block round the middle less the terrain):
-  median +0.3 m, p10 -2.7, p90 +2.9; 57 of the 1,291 stand under 30 m there.
+  surface model is of spring 2026. #610's landmark rule over it (`tools/city_landmarks.py`), "high ground" over the
+  ground's median along every track (227 m; the page takes its line's route, src/buildings.js): 1,872 buildings, all
+  but 2 within the landmarks' haze (4.75 km) of a track, 232,000 triangles (~2.1 MB indexed at 5 cm, ~1.1 MB gzipped,
+  scaled from 185,000 triangles measured at 1.7 and 0.9 MB). Over the city's median ground instead (260 m, the far
+  file's) it would be 1,293. Their heights against the surface model (its highest 8 m block over the outline less the
+  terrain): 99 % within 6 m below the model's, median +0.5 m, p90 +3.1; 10 features of 7 buildings stand 10 m or more
+  lower there, under 30 m (on the review, below). Petřín's lookout tower is in the model (56 m) and the rule picks it.
 - **Tall things the LOD2 lacks:** of the surface model's 1,315 structures 40 m over the terrain within 4.75 km of a
-  track, 393 have no LOD2 building of 30 m near; 49 of them cover over 500 m². They are chimneys (Malešice's 169 m),
-  masts, Petřín's lookout tower (69 m), cranes (70-80 m, a cluster on Smíchov's building site), towers built after 2020
-  (Pankrác, 121 m and 75 m), and the terrain changed between the 2023 lidar and the 2026 flight (a 10,000 m² block in
-  the south-west's quarries).
+  track, 358 have no building of the model near that reaches within 10 m of their top (the first count, any 30 m
+  building near, was 393 and hid towers beside lower halls); 39 are 80 m tall or cover 500-5,000 m² at 40 m. Among
+  them: masts, cranes (60-80 m, a cluster on Smíchov's building site), towers built after 2020 (Pankrác, 121 m), and the
+  terrain changed between the 2023 lidar and the 2026 flight (a 10,000 m² block in the south-west's quarries). The
+  review set `reports/review/city-landmarks.json` asks both kinds (46 cards, #715).
 - **Mosty 3D**: photogrammetry 2001–2008, ±0.5 m, blocks from the highest surface seen from the air
   (parapets) down; can predate rebuilds. **The survey deck wins wherever it exists**; the model gives
   sides, piers and spans elsewhere, and is trimmed over surveyed decks. The whole layer is small (49 meshes,
