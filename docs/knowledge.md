@@ -1680,6 +1680,26 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   the archive alike) and the model's top falls 2 %, 0.06-0.19 m into the ballast; `src/buildings.js` brings the
   model's corners in the trams' sweep, both tracks', under the bed top (#742). It has gaps: no bridge between the Libeň
   river bridge and its viaduct (14.4624–14.4660 E).
+- **IPR's surface model** (DSM 1 m, `tools/ipr_dsm.py`, #1052): photogrammetry of the 2026 spring flight, the
+  terrain with what stands on it. Measured on the five lines by `tools/bench/ipr_dsm.py` (2 m grid, 1.5 m inside
+  each survey area; the peak is the most common difference):
+  - **It lies 0.13 m high.** On open street (the survey's road, tram and parking areas on the ground) it peaks at
+    +0.13 m over IPR's terrain on every line, and +0.13 to +0.17 m over the survey. The terrain and the survey agree
+    within 0.01–0.03 m. Whether the photogrammetry or its stated datum ("Baltic 1977 height", the terrain's is Bpv)
+    makes it is not known.
+  - **What stands on a street lifts it:** 27–37 % of open-street points lie over 1 m above the terrain (cars,
+    trees, lamps), so a single cell is no street height. Even its lowest tenth lies 0.09–0.11 m over the terrain.
+  - **Decks:** it gives the deck's top where the terrain has the ground 7–9 m below. On the survey's deck-level areas
+    it peaks 0.11–0.23 m over the survey (line 22's few points, many under trees: −0.03 m), and within 0.09 m of
+    Mosty 3D's top (median, lines 9, 17, 22, 23; line 37 +0.31 m, where Mosty 3D sinks under the survey at
+    Krejcárek). Mosty 3D covers 56–92 % of the deck points. A deck's top read from it needs the 0.13 m off.
+  - **Its age against IPR's LOD2 buildings** (within 60 m of each route): 91–98 % of the models stand at least
+    2.5 m over the terrain in it, and its roofs lie a median 0.36–0.68 m over the models'. 13–119 a line do not
+    stand (built over or gone since; line 17's largest: 10,137 m² at (-2552, -7726), level with the terrain). Smooth
+    roofs at least 3 m high outside every model, bridge and street area: 11–48 a line, 809–5,349 m² (line 17's
+    largest near Holešovice, 679 m² at (1090, 1779)): buildings newer than the models (#986), or vehicles and
+    structures off the streets.
+  - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
   median along the footprint is off by 0.29 m (median |error|, p90 1.42 m, mean +0.08 m); its 10th percentile 0.49 /
