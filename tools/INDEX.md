@@ -86,6 +86,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's other heavy jobs · DEVELOPING.md › Heavy jobs
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometry (#106). · DEVELOPING.md › Heavy jobs
+- `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
@@ -151,6 +152,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire in sr… · DEVELOPING.md › How the game's parts work
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
+- `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
@@ -214,6 +216,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `hud.py` (-P -E, browser): The HUD's cost on a slow CPU (#706): what one update writes into the page and how long it takes,… · DEVELOPING.md › The HUD's cost
+- `ipr_dsm.py` (-P -E): IPR's surface model (tools/ipr_dsm.py, photogrammetric, spring 2026) against what is known, per line (#1052):
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · DEVELOPING.md › Review mode
 - `load_times.py` (-P -E, browser): A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).
 - `mirror.js` (page): Mirror rendering cost, at a fixed line position, on a foreground page (#79).
@@ -235,6 +238,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `styles_facts.py` (-P -E): The lines' track styles as data/truth.json's facts give them now, against those in each built file (#715;
 - `surfaces.js` (page): The surveyed street surfaces as drawn (#21): waves along the street, seams between neighbouring
 - `survey_ground.py` (-P -E): The street survey's ground-level areas against IPR's lidar and the surveyed rails, as built (#446). · DEVELOPING.md › Review mode
+- `survey_planes.py` (-P -E): The survey's street surface against IPR's lidar on solid ground (#1018): where the survey's planes may carry the street.
 - `switch_legs.py` (-P -E): The city graph's switches: do a switch's two tracks have one height while they share their rails? (#971)
 - `terrain_city.py` (-P -E): The whole city's terrain as one greedy mesh: what it costs (#276). Waits its turn among the heavy jobs.
 - `terrain_compare.py` (-P -E): IPR's 1 m terrain against ČÚZK DMR 5G: where the two lidar models disagree, and what the passages rule takes (#428).
