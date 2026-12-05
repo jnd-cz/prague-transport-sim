@@ -786,6 +786,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     under line 17's street over an underpass (-1446, -9086), and at (-2476, -7884), stood 1 m down as open ground off
     the survey and became the street. That was 139 of line 17's 259 route samples over 8 cm off their mean; with the
     covers, line 17's road waves fell from 229 to 90.
+  - **A sidewalk is flat across.** Under Libeň's railway deck, line 37 (5944, 697), the back of sidewalk 3090 stands
+    1.1-1.3 m over its kerb 4 m away, and IPR cannot read the walk there. The membrane climbed 30 % across it. The
+    user's photographs show a square underpass with level sidewalks and upright walls behind them (#1039). A
+    sidewalk's vertex within 5 m of its kerb more than 0.10 m + 6 % of its distance off the kerb's height loses its
+    height (`sidewalk-crossfall`, 0.5-2 %, with room for a street's grade): 983 of line 37's 40,560 sidewalk vertices,
+    2,555 of line 9's 102,217. Across Libeň's street under the deck: sloping 4.5 -> 0.5 m, off the chord 0.97 ->
+    0.21 m; the sidewalks now meet the ground behind them at a wall.
   - **Under a cover over a passage the street is the cover's.** A level-0 street area under one of the level-1 areas
     `covers.py` takes as the ground over a passage (#783, the user's decision in #824) is the passage's floor. Taken as
     the survey's, Národní divadlo's sidewalk on the floor under the bridgehead, line 9 (-619, -597), fell 4 m from the
