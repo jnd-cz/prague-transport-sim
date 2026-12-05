@@ -51,7 +51,7 @@ SURVEY_LAT = 22.0  # m off the route: a surveyed support this near carries the r
 SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides hang one span (a cross-span's ends,
                    # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
                    # 52 % none within 60 m, 2026-12-05, #277)
-ARM = 9.0  # m past the outer track: a pole alone carries a bracket arm this far out (the page draws none further)
+ARM = 9.0  # m off the route: a pole alone carries a bracket arm this far out (src/catenary.js draws none further)
 SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a centre pole between two tracks stands 1-2.3 m
                     # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
 SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
@@ -312,9 +312,8 @@ class Rule:
                 continue
             L, R = sides.get(1), sides.get(-1)
             if not (L and R):   # (a pole alone near the tracks carries a bracket arm; a rosette or a far pole a span)
-                a, side = (L, 1) if L else (R, -1)
-                tl = self.tracks_lat(s)
-                if a[0] or a[1] - (max(tl) if side > 0 else -min(tl)) > ARM:
+                a = L or R
+                if a[0] or a[1] > ARM:
                     L, R = L or self.anchor(s, 1), R or self.anchor(s, -1)
             if L and R:
                 tl = self.tracks_lat(s)
@@ -323,6 +322,8 @@ class Rule:
                     L = None
                 elif fr > 9 and fl < 5 and not L[0] and -1 not in sides:
                     R = None
+            if not (L and R) and (L or R)[1] > ARM:
+                continue  # (too far for a bracket arm, and nothing across: the page draws none, nor does the rule)
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))

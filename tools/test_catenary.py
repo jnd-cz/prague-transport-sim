@@ -207,6 +207,15 @@ class Surveyed(unittest.TestCase):
         sup = r.supports(survey=sv((100, 6, True, "hook")))
         self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])  # (the rule's across)
 
+    def test_a_far_pole_alone_takes_the_rules_anchor_across_or_carries_nothing(self):
+        # (#277: a lone anchor over 9 m off the route has no arm on the page; 19 on line 17 were drawn by nothing)
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 12, False, "far")))
+        self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])
+        r = C.Rule(line(roads=[{"p": [[0, 0], [200, 0]], "w": 60}]))   # (a carriageway 30 m each way: no anchor across)
+        sup = r.supports(survey=sv((100, 12, False, "far")))
+        self.assertFalse([s for s, _, _ in sup if round(s) == 100])
+
     def test_records_name_the_source(self):
         recs = C.records(line(), (), sv((100, 8, False, "ti:1", "ÚD 5"), (100.5, -8, False, "ti:2")))
         mine = {q["id"]: q for q in recs if q["source"] != "rule:placement"}
