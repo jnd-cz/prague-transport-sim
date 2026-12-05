@@ -33,7 +33,8 @@ Not used:
 - **A span:** the surveyed supports on the two sides of a run within 12 m along each other hang one span. Prague's spans
   are often staggered: of the supports alone on their side, 21 % had one across within 12 m.
 - **A centre pole:** a pole between the two tracks, 1 m or more off a track's axis, carries too.
-- **A pole alone:** a pole alone within 9 m of the outer track carries a bracket arm.
+- **A pole alone:** a pole alone within 9 m of the route carries a bracket arm (as the page draws one); further out it
+  takes the rule's anchor across, or carries nothing.
 - **A rosette alone, or a pole further out:** it hangs a span to the rule's anchor across.
 - **The rule's own spans:** the rule fills a gap between surveyed spans longer than 1.5 of its intervals, evenly. Past
   the survey's first and last span it goes on at its interval.
@@ -47,11 +48,11 @@ The page draws the records as before.
 
 | line | spans by the rule → with the survey | the service's poles | the archive's rosettes | rule poles left | NB / ÚD |
 |---|---|---|---|---|---|
-| 9 | 1,139 → 1,251 | 719 | 444 | 908 | 101 / 39 |
-| 17 | 797 → 858 | 863 | 185 | 290 | 95 / 38 |
-| 22 | 750 → 863 | 828 | 336 | 314 | 91 / 30 |
-| 23 | 348 → 419 | 277 | 266 | 163 | 49 / 15 |
-| 37 | 374 → 397 | 433 | 33 | 159 | 51 / 15 |
+| 9 | 1,139 → 1,243 | 712 | 443 | 912 | 101 / 39 |
+| 17 | 797 → 850 | 857 | 183 | 299 | 95 / 38 |
+| 22 | 750 → 854 | 824 | 332 | 324 | 91 / 30 |
+| 23 | 348 → 417 | 275 | 266 | 168 | 49 / 15 |
+| 37 | 374 → 392 | 429 | 32 | 161 | 51 / 15 |
 
 On line 17 the rule carries 5 stretches more than 60 m from any surveyed span (17 spans), on line 22 one (Újezd).
 Line 9's route runs both tracks, and 339 of its spans pair a surveyed support alone with the rule's anchor across.

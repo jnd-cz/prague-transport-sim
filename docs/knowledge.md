@@ -2453,12 +2453,12 @@ Review these when realism matters; most move into the build in M2.
   to 9 m away at the median: the spans start elsewhere, so the two sets are not the same places.
   **From the survey** (#277, `catenary.survey_points`, `Rule.supports(survey=…)`): the spans hang from the supports a
   source has, the two sides within 12 m along one span, a centre pole between the tracks too (1 m off a track's axis
-  and more); a pole alone within 9 m of the outer track carries an arm, a rosette or a far pole alone a span to the
-  rule's anchor; the rule's stations fill a gap over 1.5 intervals evenly and go on past the survey's ends (`fill`).
+  and more); a pole alone within 9 m of the route carries an arm, a rosette or a far pole alone a span to the
+  rule's anchor (none found: it carries nothing, as the page draws no arm further); the rule's stations fill a gap over 1.5 intervals evenly and go on past the survey's ends (`fill`).
   On straight track (R ≥ 200 m) the surveyed spans follow each other at a median of 24–28 m (quartiles 18–35 m), in
   curves under 100 m at 16–17 m: the rule's interval on the straight is 25 m since #277 (it was 32; the maintainer).
-  Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 858 spans, 863 of its poles the
-  service's, 185 rosettes the archive's brackets, 290 rule poles left; line 22 750 → 863, 828 / 336 / 314. Of the
+  Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
+  service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
