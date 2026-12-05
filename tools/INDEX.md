@@ -21,7 +21,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · DEVELOPING.md › The city's steps
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
-- `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DEVELOPING.md › Heavy jobs
+- `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DATA.md › Publishing
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
 - `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
 - `city_placement_check.py` (-P -E): The check of tools/city_placement.py (#1025, point 5): the five lines' own direction against their line files, and
@@ -86,6 +86,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's other heavy jobs · DEVELOPING.md › Heavy jobs
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometry (#106). · DEVELOPING.md › Heavy jobs
+- `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
@@ -152,10 +153,14 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire in sr… · DEVELOPING.md › How the game's parts work
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.places… · DEVELOPING.md › Review mode
+- `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves by it). · DEVELOPING.md › The single steps
+- `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
+- `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
+- `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
@@ -180,6 +185,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
+- `walk_graph.py` (-I): The footway network as one graph (#683): how it holds together, read from data/lineN.network.json's walks.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
@@ -214,6 +220,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `hud.py` (-P -E, browser): The HUD's cost on a slow CPU (#706): what one update writes into the page and how long it takes,… · DEVELOPING.md › The HUD's cost
+- `ipr_dsm.py` (-P -E): IPR's surface model (tools/ipr_dsm.py, photogrammetric, spring 2026) against what is known, per line (#1052):
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · DEVELOPING.md › Review mode
 - `load_times.py` (-P -E, browser): A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).
 - `mirror.js` (page): Mirror rendering cost, at a fixed line position, on a foreground page (#79).
@@ -235,6 +242,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `styles_facts.py` (-P -E): The lines' track styles as data/truth.json's facts give them now, against those in each built file (#715;
 - `surfaces.js` (page): The surveyed street surfaces as drawn (#21): waves along the street, seams between neighbouring
 - `survey_ground.py` (-P -E): The street survey's ground-level areas against IPR's lidar and the surveyed rails, as built (#446). · DEVELOPING.md › Review mode
+- `survey_planes.py` (-P -E): The survey's street surface against IPR's lidar on solid ground (#1018): where the survey's planes may carry the street.
 - `switch_legs.py` (-P -E): The city graph's switches: do a switch's two tracks have one height while they share their rails? (#971)
 - `terrain_city.py` (-P -E): The whole city's terrain as one greedy mesh: what it costs (#276). Waits its turn among the heavy jobs.
 - `terrain_compare.py` (-P -E): IPR's 1 m terrain against ČÚZK DMR 5G: where the two lidar models disagree, and what the passages rule takes (#428).

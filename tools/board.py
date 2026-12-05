@@ -92,10 +92,12 @@ def milestone_order(title):
     return (4, 0) if title == "Backlog" else (3, 0) if not title else (2, 0)
 
 
-# Tools a rebuild imports that shape no step's output: the queue's turn, the step cache and the rebuild label's check
-# (rebuild.py imports board.py for it). They change a step's key, so the next rebuild runs it once again with the
-# same output (#817); a branch changing only these is no rebuild (#829). tools/tiers.py reads this list too.
-NOT_OUTPUT = ("tools/heavy.py", "tools/baseline_store.py", "tools/sysinfo.py", "tools/stepcache.py", "tools/board.py")
+# Tools a rebuild imports that shape no step's output: the queue's turn, the step cache, the rebuild label's check
+# (rebuild.py imports board.py for it) and the store's (city_ground.py, the city's tiles step, asks snapshot.py
+# whether data/ is current, #715). They change a step's key, so the next rebuild runs it once again with the same output
+# (#817); a branch changing only these is no rebuild (#829). tools/tiers.py reads this list too.
+NOT_OUTPUT = ("tools/heavy.py", "tools/baseline_store.py", "tools/sysinfo.py", "tools/stepcache.py", "tools/board.py",
+              "tools/snapshot.py")
 
 
 def build_tools(tools=TOOLS):

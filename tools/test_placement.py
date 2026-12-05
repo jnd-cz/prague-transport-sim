@@ -226,7 +226,9 @@ class Guards(unittest.TestCase):
 
 
 class GameAgrees(unittest.TestCase):
-    """The game's own rules on each line agree with the build's placement (src/game.js placementDiffs)."""
+    """The game's own rules on each line agree with the build's placement (src/game.js placementDiffs), on the line
+    file's lists (?lists=line): the game's rules run on the line file's raw signals, and the page reads the city's lists
+    since #32 (src/cityLists.js), which test_placement_along and test_city_lists hold."""
 
     def test_no_line_differs(self):
         built = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json'))
@@ -242,7 +244,7 @@ class GameAgrees(unittest.TestCase):
                 b = gpu.launch(pw)[0]
                 for line in built:
                     page = b.new_page()
-                    page.goto(f"{url}/?line={line}", wait_until='load')
+                    page.goto(f"{url}/?line={line}&lists=line", wait_until='load')
                     page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
                     diffs = page.evaluate("""async () => { window.headless = true;
                         const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();

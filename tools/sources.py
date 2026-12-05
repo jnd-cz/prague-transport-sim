@@ -50,6 +50,10 @@ SOURCES = {
                       "Bpv assumed: the file states none; measured against DMR 5G on every city mesh build (dmr5g.datum_check), IPR asked (#62)"),
     "dmr5g": Source("ČÚZK DMR 5G, 2 m", "dem", "Terrain: ČÚZK DMR 5G (CC BY 4.0)",
                     "lidar 2009-2013, updated since; exported 2026-10-21..23", "capture", "Bpv"),
+    # the surface: the terrain with what stands on it (buildings, decks, trees), read where the terrain has nothing (#1052)
+    "ipr-dsm": Source("IPR Praha digital surface model, 1 m raster (photogrammetric)", "ipr-dsm",
+                      "Surface: datový podklad © IPR Praha (CC BY)", "aerial images of spring 2026 (DSM2026), file of 2026-11-25",
+                      "capture", "Baltic 1977 height, as the file's GeoKeys state (S-JTSK / Krovak East North + Baltic 1977 height)"),
     "coarse": Source("the line's 10 m grid of DMR 5G (build_line.py)", "dem", "Terrain: ČÚZK DMR 5G (CC BY 4.0)",
                      "as dmr5g", "capture", "Bpv"),
     # surveyed streets, tracks, points
@@ -64,6 +68,8 @@ SOURCES = {
                    f"Streets (archived DTM Praha): {IPR}", "archive closed 2024-07 (not in the snapshot yet)", "state", "Bpv"),
     "dtmpoints": Source("archived Prague technical map (DTMP), surface points", "dtmpoints",
                         f"Street furniture (archived DTM Praha): {IPR}", "state 2024-06-30", "state"),
+    "dtm-ti-wms": Source("Prague DTM, technical infrastructure (public part), map service answers", "dtm-ti-wms",
+                         f"Overhead line supports (DTM Praha): {IPR}", "asked 2026-12-02 to 2026-12-05", "fetched"),
     # IPR Geoportál layers
     "lod2": Source("IPR Praha 3D buildings (LOD2)", "geoportal", f"3D buildings: {IPR}", "fetched 2026-10-21..23", "fetched", "Bpv"),
     "mosty3d": Source("IPR Praha 3D bridges (Mosty 3D)", "geoportal", f"3D bridges: {IPR}",
@@ -98,7 +104,8 @@ LAYERS = {
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules
-    "furniture": ("truth", "dtmpoints", "zps", "osm", "rule:placement"),
+    "furniture": ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm", "rule:placement"),  # (dtm-ti-wms: the overhead
+                                                                                       # line's poles, #277)
     "buildings": ("lod2", "osm"),
     "walls": ("zps", "walls", "rule:placement"),
     "trees": ("trees", "osm"),

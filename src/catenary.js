@@ -74,7 +74,7 @@ export function buildCatenary(group, data, route, ground, trackDist) {
     for (let s = 8; s <= route.length; ) {
       const R = route.radiusAt(s);
       stations.push(s);
-      s += R < 50 ? 12 : R < 100 ? 18 : R < 200 ? 25 : 32;
+      s += R < 50 ? 12 : R < 100 ? 18 : 25; // (tools/catenary.py stations: 25 on the straight since #277)
     }
   }
   const poles = [], rosettes = [];

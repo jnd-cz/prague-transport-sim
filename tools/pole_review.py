@@ -7,7 +7,7 @@ the orthophoto, and the answers into data/truth.json.
 
 **The supports known** (`known`): the archive's poles and wall brackets (raw/dtmpoints/city.json, of June 2024), the
 supports the TI map service drew in the archive's gaps (raw/dtm-ti-wms/supports.json `gaps`, tools/ti_supports.py
---gaps: DPP's, numbered or not), OSM's catenary masts, the poles placed in this review (data/truth.json
+--gaps: DPP's, numbered or not) and along every track (raw/dtm-ti-wms/scan.json, tools/ti_scan.py), OSM's catenary masts, the poles placed in this review (data/truth.json
 `tractionPoles`) and, on a bridge, the archive's lamp posts within REACH of its track: a bridge's lamp posts carry the
 wire (the maintainer, 2026-12-02, #277).
 
@@ -23,7 +23,8 @@ and the other's, the stretch running out of the square, #1046);
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
   holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
   and a pole an earlier answer placed (`placed`, from data/truth.json) clicked is marked to be taken away (`rm`): the
-  import drops each pole of `tractionPoles` within TAKEN of one (#1046);
+  import drops each pole of `tractionPoles` within TAKEN of one (#1046). A pole placed in two neighbouring cards (TWICE)
+  is kept once, and one placed on a support already known (ON_KNOWN) is kept with `on`, the source it confirms (#277);
 - the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
 - unsure: held.
 The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
@@ -45,11 +46,17 @@ ISSUE, LINE, KIND = 277, "17", "pole gap"
 HALF = 70.0      # m: half a window's side (the review's orthophoto: a 150 m square round the target)
 CELL_MIN = 5.0   # m of gap in a window for a card
 MARKS = 100.0    # m round a window's centre: the supports shown on its card
+SERVICE_KINDS = ("numbered", "unnumbered", "NB", "ÚD", "traction", "hook")   # (the hooks on buildings: THMP's, a median
+                                                                          # 9 m from a track; span wires tied there, #277)
 LAMP = 606560    # the archive's lamp post (tools/city_points.py)
 POLES = "the poles: click each on the map, then this button again to save"
 WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
 UNSURE = "unsure"
 TAKEN = 0.05     # m: a pole of data/truth.json this near a point an answer takes away (`rm`) goes (the page's marks: cm)
+TWICE = 2.5      # m: a pole another card's answer placed this near is the same pole (the first 13 answers: 16 pairs
+                 # across neighbours 0.0-1.95 m apart; two poles of one card 2.26 m apart, a pair in a depot)
+ON_KNOWN = 1.5   # m: a pole placed this near a support known (the cards' marks) is that support (16 of the first 213,
+                 # 0.06-1.44 m, all the archive's)
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
           "gap": "#ff9e31"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
@@ -59,7 +66,8 @@ READER = ("tools/pole_review.py: a placed pole is a support known, its gap close
           "writes it (#277)")
 NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
         "each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame "
-        "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer.")
+        "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole "
+        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.")
 
 
 def archive_points(raw, frame, kods):
@@ -73,9 +81,11 @@ def archive_points(raw, frame, kods):
     return np.column_stack([np.ravel(x), np.ravel(y)])
 
 
-def service_points(doc, frame):
-    """The supports the map service drew in the gaps (DPP's) as an (n, 2) array in the city frame."""
-    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in ("numbered", "unnumbered", "NB", "ÚD")]
+def service_points(doc, frame, scan=None):
+    """The supports the map service drew (tools/ti_supports.py's dots; tools/ti_scan.py's, `scan`) of SERVICE_KINDS as an
+    (n, 2) array in the city frame."""
+    found = [r for r in list((doc.get("gaps") or {}).get("found", {}).values()) + list((scan or {}).get("found", {}).values())
+             if T.what(r) in SERVICE_KINDS]
     if not found:
         return np.zeros((0, 2))
     return np.array([[float(v) for v in frame.from_jtsk(r["e"], r["n"])] for r in found], float)
@@ -185,8 +195,9 @@ def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
                     "options": [POLES, WALLS, UNSURE], "place_options": {POLES: "many"}, "place_option": POLES,
                     "info": (f"{m:.0f} m of track in this {2 * half:.0f} m square{where} has no support of the overhead line known "
                              f"within {T.REACH:.0f} m: the archive is of June 2024, and neither the map service nor OSM has one "
-                             f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto within "
-                             f"{2 * half:.0f} m of the pin, then press the answer's button again; the known supports are "
+                             f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this "
+                             f"square ({half:.0f} m each way from the pin: the neighbouring squares have cards of their own), "
+                             f"then press the answer's button again; the known supports are "
                              f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts)."
                              f" A page that keeps one point only keeps the first: such an answer is held.")})
     return out
@@ -233,7 +244,12 @@ def load(root=ROOT):
     lines = city_tiles.edges(g)
     ms = osm_local.nodes(lambda t: t.get("power") == "catenary_mast")
     mx, my = F.xy([m["lat"] for m in ms], [m["lon"] for m in ms]) if ms else ([], [])
-    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F),
+    scan = None
+    sp = os.path.join(root, "raw", "dtm-ti-wms", "scan.json")
+    if os.path.exists(sp):   # (tools/ti_scan.py: the service's drawings along every track, 2026-12-05)
+        with open(sp, encoding="utf-8") as f:
+            scan = json.load(f)
+    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F, scan),
                "osm": np.column_stack([np.ravel(mx), np.ravel(my)]) if ms else np.zeros((0, 2)),
                "lamp": bridge_lamps(archive_points(raw, F, (LAMP,)), lines, st["bridges"]),
                "placed": np.array([[q["x"], q["y"]] for q in placed], float).reshape(-1, 2)}
@@ -283,8 +299,30 @@ def facts_of(card, r, source):
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
 
 
-def do_import(root=ROOT, reviews=None):
-    """Each card's newest answer into data/truth.json `tractionPoles`, the facts of the cards answered again replaced."""
+def dedupe(poles, known_src=None, twice=TWICE, on_known=ON_KNOWN):
+    """(kept, dropped) of `poles` ([{id, x, y}], in order): one within `twice` m of a pole another card placed and kept
+    before it goes (the neighbours' squares overlap on the page's photo); two poles of one card stay, the answer placed
+    both. A pole within `on_known` m of a support known (`known_src` {source: (n, 2)}, OSM's left out: a check only) is
+    kept with `on`, the source it confirms: the archive's poles of the first layer are lamps and others as often as the
+    wire's (#277), so a click on one says it carries the wire, and the build places it once."""
+    kept, dropped = [], []
+    for q in poles:
+        q = {k: v for k, v in q.items() if k != "on"}
+        for kind, k in (known_src or {}).items():
+            if kind != "osm" and len(k) and np.min(np.hypot(k[:, 0] - q["x"], k[:, 1] - q["y"])) <= on_known:
+                q["on"] = kind
+                break
+        other = next((p for p in kept if p["id"] != q["id"] and np.hypot(p["x"] - q["x"], p["y"] - q["y"]) <= twice), None)
+        if other is not None:
+            dropped.append((q, f"placed in {other['id']} too"))
+            continue
+        kept.append(q)
+    return kept, dropped
+
+
+def do_import(root=ROOT, reviews=None, known_src=None):
+    """Each card's newest answer into data/truth.json `tractionPoles`, the facts of the cards answered again replaced;
+    then a pole placed twice (in two cards) kept once, and one on a support known (`known_src`) marked `on` (dedupe)."""
     from city_stops_review import write_section
     folder = reviews or os.path.join(root, "reports", "reviews")
     truth_p = os.path.join(root, "data", "truth.json")
@@ -308,6 +346,15 @@ def do_import(root=ROOT, reviews=None):
               + (f", {len(gone)} taken away" if gone else ""))
     for k in ("poles", "walls"):
         sec[k] = sorted(sec.get(k, []), key=lambda q: (q["id"], q["x"], q["y"]))
+    sec["poles"], dropped = dedupe(sec["poles"], known_src)
+    for q, why in dropped:
+        print(f"  left out: {q['id']} ({q['x']}, {q['y']}): {why}")
+    on = {}
+    for q in sec["poles"]:
+        if q.get("on"):
+            on[q["on"]] = on.get(q["on"], 0) + 1
+    if on:
+        print("  on a support known (kept, marked `on`): " + ", ".join(f"{n} the {k}'s" for k, n in on.items()))
     write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})
     with open(truth_p, encoding="utf-8") as f:
         readers = json.load(f)["readers"]
@@ -323,7 +370,8 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.imp:
-        do_import(reviews=a.reviews)
+        _, sources, _, _ = load()
+        do_import(reviews=a.reviews, known_src={k: v for k, v in sources.items() if k != "placed"})
     else:
         write_set()
     return 0

@@ -52,7 +52,8 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   block ends (tools/tile_keys.py: what the block's process read, traced, and the city's files by place round the
   tile). --plan compares the keys now with those and names what changed; --changed (or --resume) builds only the
   tiles whose key differs, in their blocks. --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
-  (local: the batch's rebuild publishes). --against compares each built tile with its report from a run alone
+  (local: the batch's rebuild publishes). --publish writes each built tile as the page fetches it (#715 stage D):
+  data/tiles/TILE.ground.bin and the index data/tiles.json (tools/tile_file.py). --against compares each built tile with its report from a run alone
   (reports/places/city-TILE/place.json): the border from 200 m, and what stands in it.
 
 Many tiles take one shared turn of the heavy jobs and build --jobs at once, each in a process of its own (its peak
@@ -645,6 +646,173 @@ def assemble(tiles, out=None, root=ROOT):
     return len(rows), missing, off
 
 
+FAR_STEP = 20.0     # m: the far ground's grid (src/groundFile.js COARSE_STEP)
+FAR_NONE = 65535    # a far grid point off the ground (its height's code)
+
+
+def far_grid(V, by, draw, box, step=FAR_STEP):
+    """A tile's far ground (#30 step 2, #715 stage D step 3): on a `step` m grid from the tile's corner (n x n points,
+    its far border included), the height of the highest flat triangle at each point and its (class, draw name), NaN
+    and None off the ground. As the page's worker made it from a tile's lookup (src/groundWorker.js coarse, find): the
+    walls and the triangles upright in plan left out, a point on an edge inside its triangles. (z (n*n,), [(class,
+    draw) or None] * n*n), row by row from the tile's south-west corner."""
+    import ground_mesh as gm
+    n = int(round(gm.TILE / step)) + 1
+    x0, y0 = float(box[0]), float(box[1])
+    P, code, kinds = [], [], []
+    for c, F in by.items():
+        if c == "wall" or not len(F):
+            continue
+        names = draw.get(c) if draw else None
+        T = np.asarray(V)[np.asarray(F)]
+        flat = ~(np.all(T[:, 0, :2] == T[:, 1, :2], 1) | np.all(T[:, 1, :2] == T[:, 2, :2], 1) | np.all(T[:, 0, :2] == T[:, 2, :2], 1))
+        T = T[flat]
+        nm = np.asarray(names, dtype=object)[flat] if names is not None else np.full(len(T), "", dtype=object)
+        for d in np.unique(nm.astype(str)):
+            m = nm.astype(str) == d
+            P.append(T[m])
+            code.append(np.full(int(m.sum()), len(kinds)))
+            kinds.append((c, str(d)))
+    z = np.full(n * n, np.nan)
+    who = [None] * (n * n)
+    if not P:
+        return z, who
+    T, code = np.concatenate(P), np.concatenate(code)
+    eps = 1e-9
+    i0 = np.clip(np.ceil((T[:, :, 0].min(1) - x0) / step - eps), 0, n).astype(np.int64)
+    i1 = np.clip(np.floor((T[:, :, 0].max(1) - x0) / step + eps), -1, n - 1).astype(np.int64)
+    j0 = np.clip(np.ceil((T[:, :, 1].min(1) - y0) / step - eps), 0, n).astype(np.int64)
+    j1 = np.clip(np.floor((T[:, :, 1].max(1) - y0) / step + eps), -1, n - 1).astype(np.int64)
+    wi, wj = np.maximum(i1 - i0 + 1, 0), np.maximum(j1 - j0 + 1, 0)
+    cnt = wi * wj
+    if not cnt.sum():
+        return z, who
+    t = np.repeat(np.arange(len(T)), cnt)   # (each triangle with each grid point in its box)
+    k = np.arange(len(t)) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+    gi, gj = i0[t] + k % wi[t], j0[t] + k // wi[t]
+    px, py = x0 + gi * step, y0 + gj * step
+    A, B, C = T[t, 0], T[t, 1], T[t, 2]
+    d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1])
+    ok = d != 0
+    d = np.where(ok, d, 1.0)
+    w0 = ((B[:, 1] - C[:, 1]) * (px - C[:, 0]) + (C[:, 0] - B[:, 0]) * (py - C[:, 1])) / d
+    w1 = ((C[:, 1] - A[:, 1]) * (px - C[:, 0]) + (A[:, 0] - C[:, 0]) * (py - C[:, 1])) / d
+    w2 = 1 - w0 - w1
+    ok &= (w0 >= -1e-7) & (w1 >= -1e-7) & (w2 >= -1e-7)
+    zz = w0 * A[:, 2] + w1 * B[:, 2] + w2 * C[:, 2]
+    g = (gj * n + gi)[ok]
+    zz, cc = zz[ok], code[t][ok]
+    order = np.lexsort((zz, g))   # (per grid point the highest last)
+    g, zz, cc = g[order], zz[order], cc[order]
+    last = np.r_[g[1:] != g[:-1], True]
+    z[g[last]] = zz[last]
+    for p, c in zip(g[last].tolist(), cc[last].tolist()):
+        who[p] = kinds[c]
+    return z, who
+
+
+def far_file(rows, out, root, graph):
+    """data/tiles/far.bin, the far ground of every published tile in one file the page loads at Start and keeps (#715
+    stage D step 3; the maintainer, #715, 2026-12-05: one city file, not a piece per tile): the header names the tiles
+    in the index's order, the grid (step, n) and the styles ((class, draw name) pairs); the payload is each tile's base
+    height (float32, m), then each tile's n*n heights in cm over its base (uint16, FAR_NONE off the ground), then its
+    n*n styles (uint16 indexes into the header's), the grid row by row from the tile's south-west corner. Its entry
+    in the index: {file, bytes, digest, step, n}."""
+    import ground_mesh as gm
+    import tile_file
+    from atomic import replacing
+    from geo import tile_box
+    n = int(round(gm.TILE / FAR_STEP)) + 1
+    styles, sid = [], {}
+    bases, zs, ss = [], [], []
+    for r in rows:
+        rec = built_tile(r["name"], out)
+        with open(os.path.join(out, f"{r['name']}.bin"), "rb") as f:
+            V, by, draw = gm.decode_one(f.read(), rec["layout"], draw=True)
+        z, who = far_grid(V, by, draw, tile_box(r["e"], r["n"]))
+        on = np.isfinite(z)
+        base = float(np.floor(z[on].min() * 100) / 100) if on.any() else 0.0
+        zc = np.full(n * n, FAR_NONE, np.uint16)
+        zc[on] = np.clip(np.round((z[on] - base) * 100), 0, FAR_NONE - 1).astype(np.uint16)
+        s = np.zeros(n * n, np.uint16)
+        for p, k in enumerate(who):
+            if k is not None:
+                if k not in sid:
+                    sid[k] = len(styles)
+                    styles.append(list(k))
+                s[p] = sid[k]
+        bases.append(base)
+        zs.append(zc)
+        ss.append(s)
+    payload = (np.asarray(bases, "<f4").tobytes() + np.concatenate(zs).astype("<u2").tobytes()
+               + np.concatenate(ss).astype("<u2").tobytes()) if rows else b""
+    head = {"layer": "far", "graph": graph, "step": FAR_STEP, "n": n, "unit": 0.01, "none": FAR_NONE,
+            "tiles": [r["name"] for r in rows], "styles": styles}
+    blob = tile_file.pack(head, payload)
+    with replacing(os.path.join(root, "data", "tiles", "far.bin"), "wb") as fh:
+        fh.write(blob)
+    return {"file": "tiles/far.bin", "bytes": len(blob), "digest": tile_file.digest(blob), "step": FAR_STEP, "n": n}
+
+
+def publish(tiles, out=None, root=ROOT):
+    """The built tiles among `tiles` (names) as the page fetches them (#715 stage D, tools/tile_file.py): each tile's
+    ground in data/tiles/TILE.ground.bin (its layout and the graph build in the header), the files of tiles with no
+    ground now removed, their far ground in one file (far_file: data/tiles/far.bin), and the ground's part of
+    data/tiles.json (every tile's box, bytes and digest; the draw and area names of each class across the tiles; the
+    far file's entry). (tiles written, those of `tiles` with none built, the tiles' bytes)."""
+    import ground_mesh as gm
+    import sources
+    import tile_file
+    from atomic import replacing
+    from geo import ORIGIN, tile_box
+    out = out or GROUND_DIR
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
+        graph = json.load(f)["build"]
+    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
+    rows, missing, size, names, classes = [], [], 0, {}, dict.fromkeys(gm.CLASS_IDS, 0)
+    for name in sorted(tiles):
+        rec = built_tile(name, out)
+        if rec is None:
+            missing.append(name)
+            continue
+        with open(os.path.join(out, f"{name}.bin"), "rb") as f:
+            blob = tile_file.pack({"tile": name, "layer": "ground", "graph": graph, "layout": rec["layout"]}, f.read())
+        with replacing(tile_file.path(name, "ground", root), "wb") as fh:
+            fh.write(blob)
+        size += len(blob)
+        lay = rec["layout"]
+        for c, k in lay["classes"].items():
+            classes[c] = classes.get(c, 0) + int(k)
+        rows.append({"name": name, "e": rec["e"], "n": rec["n"], "box": [round(v, 3) for v in tile_box(rec["e"], rec["n"])],
+                     "ground": {"bytes": len(blob), "digest": tile_file.digest(blob), "triangles": int(sum(lay["classes"].values()))}})
+        for layer in gm.LAYERS:
+            for c, v in (lay.get(layer) or {}).items():
+                names.setdefault(layer, {}).setdefault(c, set()).update(v)
+    keep = {tile_file.name_of(r["name"], "ground") for r in rows}
+    for f in os.listdir(os.path.join(root, "data", "tiles")):   # (a tile with no ground now: its file of an earlier build)
+        if f.endswith(".ground.bin") and f not in keep:
+            os.remove(os.path.join(root, "data", "tiles", f))
+    index = tile_file.load_index(root) or {}
+    index.update({"version": tile_file.VERSION, "tile": gm.TILE, "origin": list(ORIGIN), "unit": 1 / gm.Q, "graph": graph})
+    index["far"] = far_file(rows, out, root, graph)   # (the far ground of them all, one file)
+    index.setdefault("layers", {})["ground"] = {"classes": classes} | {layer: {c: sorted(v) for c, v in by.items()}
+                                                                       for layer, by in names.items()}
+    # (each tile's entry: its box and one key per layer it has a file of; the other layers' entries kept as they were)
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    for t in entries.values():
+        t.pop("ground", None)
+    for r in rows:
+        entries[r["name"]] = entries.get(r["name"], {}) | r
+    index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    index["provenance"] = sources.stamp("city_ground.py", {
+        "ground": sources.single("terrain", "ipr-dtm", sum(r["ground"]["triangles"] for r in rows),
+                                 "triangles: the city mesh (IPR), the survey, the beds, the building plots, welded; built in blocks of tiles")})
+    index["attribution"] = sources.attribution(index["provenance"])
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return len(rows), missing, size
+
+
 def against_alone(tiles, label="200 m", out=None):
     """Each built tile against the same tile's report from a run alone (report_of): {tiles (with both), border the same
     (the block's against the build `label`'s), built the same (the mesh's digest against that build's; a report
@@ -945,6 +1113,8 @@ def main(argv=None):
     ap.add_argument("--city", action="store_true", help="every tile within the network's reach (tools/city_tiles.py)")
     ap.add_argument("--build", action="store_true", help="the tiles' ground built in blocks and written (the module's text)")
     ap.add_argument("--assemble", action="store_true", help="--build: data/city.ground.bin and .json of the tiles built")
+    ap.add_argument("--publish", action="store_true", help="--build: each built tile's ground as the page fetches it, "
+                    "data/tiles/TILE.ground.bin, and data/tiles.json (tools/tile_file.py)")
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
     ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
@@ -999,6 +1169,12 @@ def main(argv=None):
         if a.assemble:
             n, missing, size = assemble(tiles, a.out)
             print(f"data/city.ground.bin: {n} tiles, {size / 1e6:.1f} MB; {len(missing)} of the tiles asked for have no ground built", flush=True)
+        if a.publish:
+            if failed:
+                raise SystemExit("city_ground --publish: blocks failed, the tiles are not published")
+            n, missing, size = publish(tiles, a.out)
+            print(f"data/tiles/: {n} tiles' ground, {size / 1e6:.1f} MB, and data/tiles.json; {len(missing)} of the tiles "
+                  f"asked for have no ground built", flush=True)
         return 1 if failed else 0
     run = {"ring": a.ring, "margin": a.margin, "margins": sorted(a.margins)}
     failed = []

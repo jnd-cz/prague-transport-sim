@@ -108,6 +108,12 @@ snapshot: `geoportal.py`, `city_terrain.py` and `build_line.py` (its 10 m terrai
 covers less than half of its margin around the route) stop at an answer, tile or grid missing from `raw/` and name it,
 and download it only with `--fetch` (#223).
 
+**Tiles** (#715 stage D): the city's tiles as the page fetches them, a file per tile and layer in `data/tiles/`
+(`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
+`data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
+ground's (`city_ground.py --city --build --changed --publish`). The manifest lists them as `tiles/NAME`
+(`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file.
+
 **A new source snapshot** (new OSM, GTFS, survey packages, …), a deliberate step:
 1. Refresh the inputs in `raw/` (each group's `refresh` in the manifest; OSM: download Geofabrik's
    `czech-republic-latest.osm.pbf` + `.md5`, `python -P -E tools/osm_local.py cut <file>`, remove the old
@@ -335,6 +341,16 @@ records and writes `raw/ipr-dtm/provenance.json` (URLs, date, sizes, SHA-256); `
 `raw/ipr-dtm/DTM/`. `python -P -E tools/ipr_dtm.py` checks the file's layout and prints a few heights. The
 build reads only the tiles it needs. Its datum and what was measured: [source per
 layer](docs/decisions/2026-10-30-source-per-layer.md).
+
+### IPR 1 m surface
+
+`python -P -E tools/ipr_dsm.py --fetch` downloads `DSM.zip` (1.80 GB; #1052) with its catalogue record and writes
+`raw/ipr-dsm/provenance.json`; `fetch` unzips it into `raw/ipr-dsm/DSM/`. The zip holds one BigTIFF,
+`DSM_1m_voda.tif` (35,000 x 26,000 float32 cells of 1 m, uncompressed, tiled 256 x 256, no-data NaN), a world file and
+IPR's metadata. The catalogue states no cell size, coordinate system or datum; the file's GeoKeys say "S-JTSK / Krovak
+East North + Baltic 1977 height", and its cells' edges lie on whole metres (the top-left centre is (-757499.5,
+-1034000.5)). Its lineage names the 2026 spring flight (`DSM2026`, `Jaro_DSM`), copied on 2026-11-25.
+`python -P -E tools/ipr_dsm.py` checks the file's layout and prints a few heights.
 
 ### Archived DTMP track heights
 
