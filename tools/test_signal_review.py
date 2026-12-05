@@ -33,8 +33,15 @@ class Classes(unittest.TestCase):
 
     def test_an_answer_keeps_the_rule_by_its_class(self):
         truth = {"tramSignals": {"facts": [{"id": "3@7+", "class": "guards", "head": False},
-                                           {"id": "9@7+", "class": "mapped", "head": False}]}}
-        self.assertEqual(sr.verdicts(truth), {"3@7+": True, "9@7+": False})
+                                           {"id": "9@7+", "class": "mapped", "head": False},
+                                           {"id": "8@7+", "class": "road", "head": True, "at": [1.0, 2.0]},
+                                           {"id": "7@9+", "class": "road", "head": True}]}}
+        # (a head in the wrong position goes against the rule that placed it)
+        self.assertEqual(sr.verdicts(truth), {"3@7+": True, "9@7+": False, "8@7+": False, "7@9+": True})
+
+    def test_the_answers_by_the_side_of_the_change(self):
+        self.assertEqual(sr.PLACES, {sr.MISSING: 1, sr.MOVED: 1})
+        self.assertEqual({v for v, h in sr.HEAD.items() if h}, {sr.MISSING, sr.MOVED, sr.RIGHT})
 
 
 class Import(unittest.TestCase):
@@ -45,24 +52,33 @@ class Import(unittest.TestCase):
         with open(os.path.join(self.root, "data", "truth.json"), "w", encoding="utf-8") as f:
             f.write('{\n "note": "facts",\n "readers": {\n  "stops": "x"\n },\n "stops": {}\n}\n')
         card = {"kind": sr.KIND, "id": "9@7+", "node": 9, "edge": 7, "dir": 1, "toward": [1.0, 0.0], "class": "mapped",
-                "x": 1.0, "y": 2.0}
+                "x": 1.0, "y": 2.0, "options": [sr.RIGHT, sr.MOVED, sr.FALSE, sr.UNSURE]}
         with open(os.path.join(self.root, "reports", "review", sr.SET), "w", encoding="utf-8") as f:
-            json.dump({"findings": [card, {**card, "id": "3@7+", "node": 3, "class": "guards"}]}, f)
+            gone = {**card, "class": "guards", "options": [sr.GONE, sr.MISSING, sr.UNSURE]}
+            json.dump({"findings": [card, {**gone, "id": "3@7+", "node": 3}, {**card, "id": "4@7+", "node": 4},
+                                    {**gone, "id": "5@7+", "node": 5}]}, f)
         with open(os.path.join(self.root, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
-            json.dump({"items": {"a": {"kind": sr.KIND, "id": "9@7+", "v": sr.NO, "t": 1764900000000},
-                                 "b": {"kind": sr.KIND, "id": "3@7+", "v": sr.UNSURE, "t": 1764900000000}}}, f)
+            json.dump({"items": {"a": {"kind": sr.KIND, "id": "9@7+", "v": sr.FALSE, "t": 1764900000000},
+                                 "b": {"kind": sr.KIND, "id": "3@7+", "v": sr.UNSURE, "t": 1764900000000},
+                                 "c": {"kind": sr.KIND, "id": "4@7+", "v": sr.MOVED, "t": 1764900000000},
+                                 "d": {"kind": sr.KIND, "id": "5@7+", "v": sr.MISSING, "t": 1764900000000,
+                                       "px": 30.0, "py": 2.5}}}, f)
 
     def tearDown(self):
         shutil.rmtree(self.root)
 
     def test_the_answers_become_facts_the_build_reads(self):
-        self.assertEqual(sr.do_import(self.root), 1)   # (the unsure one held)
+        self.assertEqual(sr.do_import(self.root), 2)   # (the unsure one held, and the one moved with no point placed)
         with open(os.path.join(self.root, "data", "truth.json"), encoding="utf-8") as f:
             truth = json.load(f)
         self.assertIn("tramSignals", truth["readers"])
-        (fact,) = truth["tramSignals"]["facts"]
-        self.assertEqual((fact["node"], fact["head"], fact["answer"]), (9, False, sr.NO))
+        fact, missing = truth["tramSignals"]["facts"]
+        self.assertEqual((fact["node"], fact["head"], fact["answer"]), (5, True, sr.MISSING))
+        self.assertEqual(fact["at"], [30.0, 2.5])
+        self.assertEqual((missing["node"], missing["head"], missing["answer"]), (9, False, sr.FALSE))
         facts = pl.head_facts(self.root)
+        self.assertEqual(pl.head_at(facts, 5, 1.0, 0.0), (30.0, 2.5))
+        self.assertIsNone(pl.head_at(facts, 9, 1.0, 0.0))
         self.assertIs(pl.head_fact(facts, 9, 0.9, 0.1), False)     # (the tram running that way)
         self.assertIsNone(pl.head_fact(facts, 9, -1.0, 0.0))       # (the other way: the rules decide)
         self.assertIsNone(pl.head_fact(facts, 3, 1.0, 0.0))
@@ -77,6 +93,18 @@ class Keep(unittest.TestCase):
         for keep, rules in ((True, ['junctionEdge', 'junctionEdge']), (False, ['junctionEdge', 'inJunction'])):
             raw = [{'s': 480, 'cross': 500}, {'s': 505, 'cross': 520, **({'keep': True} if keep else {})}]
             self.assertEqual([d.get('rule') for d in pl.place_signals(raw, C, [], [])[0]], rules)
+
+    def test_a_placed_stop_line_stands_where_placed(self):
+        # (a car signal at 512 and the maintainer's stop line at 492: the group stands at 492, not 6 m before the
+        # first signal, nor at the junction's edge 4 m before 500; and a platform there leaves it)
+        raw = pl.raw_signals([(512, 1), (492, 2, 'placed')], 1000)
+        self.assertEqual([(d['s'], d.get('placed'), d.get('keep')) for d in raw], [(492, True, True)])
+        R = pl.Route([[0, 0], [1000, 0]])
+        C = pl.route_conflicts(R, [{'p': [[500, -40], [500, 40]], 'w': 8, 'c': 1}], [], None, [], [])
+        placed = pl.place_signals(raw, C, [], [])[0]
+        self.assertEqual([(d['s'], d['rule']) for d in placed], [(492, 'placedHead')])
+        placed, _ = pl.platform_rule(placed, [{'p0': 450}], [495])
+        self.assertEqual([(d['s'], d['rule']) for d in placed], [(492, 'placedHead')])
 
 
 if __name__ == "__main__":

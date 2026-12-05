@@ -401,7 +401,8 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops):
 
 def walk_points(w, points, tree):
     """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
-    and the signals the maintainer's word keeps as heads (placement.head_fact)."""
+    and the signals the maintainer's word keeps as heads (placement.head_fact); one whose stop line the maintainer
+    placed stands there, kind 'placed' (placement.head_at)."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
     sig, cross, keep = [], [], set()
@@ -424,6 +425,12 @@ def walk_points(w, points, tree):
                 continue
             if fact:
                 keep.add(p["id"])
+                # (a stop line the maintainer placed: the head stands there, placement.head_at)
+                at = pl.head_at({p["id"]: p["facts"]}, p["id"], *w.R.at(s)[2:])
+                s2, d2 = w.R.nearest(*at) if at else (None, None)
+                if s2 is not None and d2 < pl.HEAD_AT and abs(s2 - s) < pl.SIGNAL_GROUP:
+                    sig.append((s2, p["id"], "placed"))
+                    continue
             elif not p.get("guards", True):
                 continue
             else:

@@ -16,7 +16,8 @@ its own rules as the fallback for data built before this and logs every place wh
 build's (`game.placementDiffs`).
 
 Every decision carries its `rule` (data/lineN.built.geojson, docs/architecture.md §10.4): junctionEdge, onDemand,
-afterJunction, droppedFarSide, inJunction, keptPastCross, keptFar, sameStopLine, tramHead, platformHead, platformHang.
+afterJunction, droppedFarSide, inJunction, keptPastCross, keptFar, sameStopLine, tramHead, placedHead, platformHead,
+platformHang.
 """
 import argparse
 import json
@@ -36,6 +37,7 @@ from step_inputs import there  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 STOP_AHEAD = 6.0     # m: without a sign in the data the front stops this far past the GTFS point (src/game.js STOP_AHEAD)
 GAP = 20.0           # m between conflicts of one junction (a wide junction has 18 m between its streets' centre lines)
+HEAD_AT = 6.0  # m: a stop line the maintainer placed (head_at) this near the track is the head's (#1068)
 JUNCTION_GAP = 30.0  # m between the conflicts of the junction a tram has entered at a head (Balabenka's: 24 and 29 m, #1068)
 
 
@@ -415,7 +417,8 @@ def raw_signals(found, length, keep=()):
     track, with the group's last signal over GAP m past it, is where the junction's tram signal stands: its `cross` (the
     loop's head at Královka, Myslbekova's car signals 44 m on took line 22's head to their junction's edge; Erbenova's
     car signal 17 m past its head leaves it as it was). `keep`: the ids the maintainer's word keeps as heads
-    (head_facts): their group is never dropped inside a junction."""
+    (head_facts): their group is never dropped inside a junction. 'placed': a head whose stop line the maintainer placed
+    (head_at, its s there): its group's stands there (place_signals' placedHead)."""
     kind = {q[1]: (q[2] if len(q) > 2 else None) for q in found}
     strong = sorted(q[0] for q in found if kind[q[1]] != 'crossing')
     found = [q[:2] for q in found if kind[q[1]] != 'crossing' or not any(abs(t - q[0]) < SIGNAL_GROUP for t in strong)]
@@ -427,14 +430,16 @@ def raw_signals(found, length, keep=()):
             groups.append([(s, i)])
     out = []
     for g in groups:
-        head = kind[g[0][1]] == 'tram'    # (a head on the track stands where it is: place_signals' tramHead)
-        s0 = g[0][0] - (0 if head else SIGNAL_BACK)
+        placed = [s for s, i in g if kind[i] == 'placed']
+        head = bool(placed) or kind[g[0][1]] == 'tram'    # (a head on the track stands where it is: place_signals' tramHead)
+        s0 = placed[0] if placed else g[0][0] - (0 if head else SIGNAL_BACK)
         if s0 < SIGNAL_END or s0 > length - SIGNAL_END:
             continue
-        own = [s for s, i in g if kind[i] == 'tram']
+        own = placed or [s for s, i in g if kind[i] == 'tram']
         far = own and g[-1][0] - own[0] > GAP
         out.append({'s': s0, 'cross': own[0] if far else (g[0][0] + g[-1][0]) / 2, 'ids': [i for _, i in g],
-                    **({'own': True} if head else {}), **({'keep': True} if any(i in keep for _, i in g) else {})})
+                    **({'own': True} if head else {}), **({'placed': True} if placed else {}),
+                    **({'keep': True} if placed or any(i in keep for _, i in g) else {})})
     return out
 
 
@@ -541,7 +546,7 @@ def place_signals(signals, C, stops, targets):
                 k = -1
         if d.get('own'):
             # (OSM's head on the tram's track, first of its junction's: where it is mapped, #1068)
-            d['edge'], d['rule'] = d['s'] + 4, 'tramHead'
+            d['edge'], d['rule'] = d['s'] + 4, 'placedHead' if d.get('placed') else 'tramHead'
             if k >= 0:
                 ends[id(d)] = junction_end(cluster_of(k)[1])
             continue
@@ -598,6 +603,8 @@ def place_signals(signals, C, stops, targets):
         if b['s'] - a['s'] >= 8 or a.get('drop'):
             continue
         later = b if b.get('cross', b['s']) >= a.get('cross', a['s']) else a
+        if later.get('placed'):    # (the stop line the maintainer placed stays)
+            later = a if later is b else b
         later['drop'], later['rule'] = True, 'sameStopLine'
         moved.append(f"{round(later['s0'])} dropped (at the stop line of {round((a if later is b else b)['s0'])})")
     return out, moved
@@ -611,7 +618,7 @@ def platform_rule(placed, stops, targets):
     in place; the signals' `head` is the stop's index."""
     before = []
     for d in placed:
-        if d.get('drop'):
+        if d.get('drop') or d.get('placed'):    # (a stop line the maintainer placed stands there)
             continue
         for i, st in enumerate(stops):
             a = (st['p0'] if st.get('p0') is not None else targets[i] - 30) - 1
@@ -867,7 +874,7 @@ def built_geojson(line, data, placed, targets, C, R, build):
 
 def head_facts(root=ROOT):
     """The maintainer's word on OSM's signals as tram heads (data/truth.json `tramSignals`, tools/signal_review.py):
-    {OSM node: [((hx, hy) the way the tram runs there, a head: bool)]}."""
+    {OSM node: [((hx, hy) the way the tram runs there, a head: bool, (x, y) its stop line placed or None)]}."""
     try:
         with open(Path(root) / 'data' / 'truth.json', encoding='utf-8') as f:
             facts = json.load(f).get('tramSignals', {}).get('facts', [])
@@ -875,15 +882,23 @@ def head_facts(root=ROOT):
         return {}
     out = {}
     for f in facts:
-        out.setdefault(int(f['node']), []).append((tuple(f['toward']), bool(f['head'])))
+        out.setdefault(int(f['node']), []).append((tuple(f['toward']), bool(f['head']), tuple(f['at']) if f.get('at') else None))
     return out
 
 
 def head_fact(facts, node, hx, hy):
     """The maintainer's word on OSM node `node` as a head for a tram running (hx, hy): True, False or None."""
-    for (tx, ty), head in facts.get(node, ()):
+    for (tx, ty), head, _ in facts.get(node, ()):
         if tx * hx + ty * hy > 0.5:
             return head
+    return None
+
+
+def head_at(facts, node, hx, hy):
+    """Where the maintainer placed the stop line of OSM node `node`'s head for a tram running (hx, hy): (x, y) or None."""
+    for (tx, ty), head, at in facts.get(node, ()):
+        if tx * hx + ty * hy > 0.5:
+            return at if head else None
     return None
 
 

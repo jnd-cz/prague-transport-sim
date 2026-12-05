@@ -38,7 +38,8 @@
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
-  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet"
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet",
+  "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)"
  },
  "t3PhotoModel": [
   {
@@ -10651,6 +10652,31 @@
      "9": "Hloubětín",
      "10": "Hloubětín"
     }
+   }
+  ]
+ },
+ "tramSignals": {
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram; `at` where its stop line is, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
+  "facts": [
+   {
+    "id": "8481134122@236+",
+    "node": 8481134122,
+    "edge": 236,
+    "dir": 1,
+    "toward": [
+     0.9978,
+     0.067
+    ],
+    "head": true,
+    "at": [
+     -2496.13,
+     -1397.68
+    ],
+    "class": "mapped",
+    "x": -2505.29,
+    "y": -1398.29,
+    "answer": "wrong position: click where its stop line is",
+    "source": "maintainer, #1068 (2026-12-05): a street-view photo of Erbenova shows the eastbound head on the pole at the corner of the side street, 9 m past OSM railway=signal 8481134122, where the car-signal head stood before"
    }
   ]
  }

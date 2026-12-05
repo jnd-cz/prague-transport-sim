@@ -991,8 +991,15 @@ def main():
         if kind and kind[0] != "signal" and d < kind[1]:
             cross_s.append(s)
         if placement.signal_source(t) and d < placement.SIGNAL_REACH and guards_track(p, t, s, d, e["id"]):
-            sig_s.append((s, e["id"], placement.signal_kind(t, placement.on_tram(p[0], p[1], t, guard_ways))))
-    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1), **{k: True for k in ("own", "keep") if d.get(k)}}
+            # (a stop line the maintainer placed: the head stands there, placement.head_at)
+            a, b = path.at(max(0.0, s - 1)), path.at(s + 1)
+            at = placement.head_at(facts, e["id"], b[0] - a[0], b[1] - a[1]) if e["id"] in facts else None
+            q = path.project(at, s - placement.SIGNAL_GROUP, s + placement.SIGNAL_GROUP) if at else None
+            if q and q[0] is not None and q[1] < placement.HEAD_AT:
+                sig_s.append((q[0], e["id"], "placed"))
+            else:
+                sig_s.append((s, e["id"], placement.signal_kind(t, placement.on_tram(p[0], p[1], t, guard_ways))))
+    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1), **{k: True for k in ("own", "keep", "placed") if d.get(k)}}
                for d in placement.raw_signals(sig_s, path.length, keep)]
     crossings = [round(s, 1) for s in placement.merged_crossings(cross_s)]
     print(f"signals: {len(signals)}, crossings: {len(crossings)}")
