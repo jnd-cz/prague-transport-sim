@@ -316,6 +316,51 @@ class TheSummary(unittest.TestCase):
                 self.assertEqual((len(V), sum(len(f) for f in by.values())), (3, 1))
             self.assertEqual(total, size)
 
+    def test_the_far_grid_takes_the_highest_flat_triangle_at_each_point(self):
+        # (src/groundWorker.js coarse: walls and upright triangles left out, a point on an edge in, NaN off the ground)
+        bx = geo.tile_box(3, 5)
+        x0, y0 = bx[0], bx[1]
+        V = np.array([[x0, y0, 200.0], [x0 + 40, y0, 200.0], [x0, y0 + 40, 204.0],          # 0-2: the terrain
+                      [x0, y0, 210.0], [x0 + 20, y0, 210.0], [x0, y0 + 20, 210.0],          # 3-5: a deck over its corner
+                      [x0 + 20, y0, 300.0], [x0 + 20, y0, 250.0], [x0 + 40, y0 + 1, 260.0]])  # 6-8: upright, a wall
+        by = {"terrain": np.array([[0, 1, 2]]), "survey": np.array([[3, 4, 5], [6, 7, 8]]), "wall": np.array([[0, 6, 7]])}
+        draw = {"terrain": np.array(["grass"], dtype=object), "survey": np.array(["deck", "x"], dtype=object)}
+        z, who = cg.far_grid(V, by, draw, bx)
+        n = int(round(500 / cg.FAR_STEP)) + 1
+        self.assertEqual(len(z), n * n)
+        self.assertEqual((z[0], who[0]), (210.0, ("survey", "deck")))              # (the deck over the terrain)
+        self.assertEqual((z[1], who[1]), (210.0, ("survey", "deck")))              # (20 m east: on the deck's edge)
+        self.assertEqual((z[2], who[2]), (200.0, ("terrain", "grass")))            # (40 m east: the terrain's corner)
+        self.assertAlmostEqual(z[n + 1], 202.0)                                     # (20, 20: half way up the terrain)
+        self.assertTrue(np.isnan(z[3]) and who[3] is None)                          # (60 m east: off the ground)
+        self.assertEqual(int(np.isfinite(z).sum()), 6)    # (0,0 1,0 2,0 0,1 1,1 0,2; the upright one adds none)
+
+    def test_the_far_file_holds_every_published_tile_in_the_index_order(self):
+        import tempfile
+        import tile_file
+        with tempfile.TemporaryDirectory() as d:
+            out, root = self.built(d, draw=("grass", "paving"))
+            a, b = geo.tile_name(3, 5), geo.tile_name(4, 5)
+            cg.publish([b, a], out, root)
+            index = tile_file.load_index(root)
+            with open(os.path.join(root, "data", "tiles", "far.bin"), "rb") as f:
+                blob = f.read()
+            self.assertEqual(index["far"], {"file": "tiles/far.bin", "bytes": len(blob), "digest": tile_file.digest(blob),
+                                            "step": cg.FAR_STEP, "n": 26})
+            head, payload = tile_file.unpack(blob)
+            self.assertEqual((head["tiles"], head["n"], head["unit"]), ([a, b], 26, 0.01))
+            self.assertEqual(sorted(map(tuple, head["styles"])), [("terrain", "grass"), ("terrain", "paving")])
+            n2, k = 26 * 26, 2
+            self.assertEqual(len(payload), 4 * k + 2 * k * n2 * 2)
+            base = np.frombuffer(payload[:4 * k], "<f4")
+            zc = np.frombuffer(payload[4 * k:4 * k + 2 * k * n2], "<u2").reshape(k, n2)
+            st = np.frombuffer(payload[4 * k + 2 * k * n2:], "<u2").reshape(k, n2)
+            # (each tile's one triangle, 10-60 m from its corner: the grid points (20, 20), (40, 20), (20, 40) on it)
+            self.assertEqual([int((zc[t] != cg.FAR_NONE).sum()) for t in range(k)], [3, 3])
+            p = 26 + 1
+            self.assertAlmostEqual(float(base[0]) + zc[0, p] / 100, 200.0 + 0.5 * 0.2 + 1.0 * 0.2, places=2)
+            self.assertEqual([tuple(head["styles"][st[t, p]]) for t in range(k)], [("terrain", "grass"), ("terrain", "paving")])
+
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])
         self.assertEqual((s["tiles"], s["seconds"], s["lines"]), (0, {"n": 0}, {}))
