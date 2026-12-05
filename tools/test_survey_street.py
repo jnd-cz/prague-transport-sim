@@ -2,8 +2,8 @@
 """tools/survey_street.py's surface on a made-up street (#1018): the kerbs at the survey's heights and the crown from
 the lidar between them, the survey's level kept where the lidar stands off it as a whole, a vertex off the lidar left to
 its ring, an area off the lidar as a whole left to the lidar, the survey's level under a deck, no trough along a line
-drawn across the street, a ramp's floor its outline does not carry on the lidar, and a raised belt's line not held on
-the road's side.
+drawn across the street, a ramp's floor its outline does not carry on the lidar, a raised belt's line not held on the
+road's side, and a sidewalk flat under a deck beside a wall's top.
 
     python -P -E tools/test_survey_street.py
 """
@@ -156,6 +156,26 @@ class Surface(unittest.TestCase):
         self.assertLess(np.abs(at(x, np.full(len(x), 0.5)) - plane(x, 0)).max(), 0.02)
         G = s.grid(BOX)
         self.assertGreater(int(G["held"].sum()), 0)
+
+
+class Walkway(unittest.TestCase):
+    def test_wall_top_behind_the_walk(self):
+        """A sidewalk 4 m wide passing under a deck (no IPR read there), its kerb at y 0, its back at y 4 on its own
+        level but under the deck, where it runs along an upright wall's top 1.3 m higher: the walk stays flat at its
+        kerb's level there, not a 30 % slope."""
+        xs = np.arange(0.0, 121.0, 10.0)
+        kerb = [[x, 0.0, 200.1] for x in xs]
+        back = [[x, 4.0, 200.1 + (1.3 if 40 <= x <= 80 else 0.0)] for x in xs[::-1]]
+        walk = {"c": "sidewalk", "l": 0, "r": kerb + back, "k": [[1] * (len(xs) - 1) + [0] * (len(xs) + 1)]}
+        deck = {"c": "deck", "l": 1, "r": [[30.0, -5.0, 206.0], [90.0, -5.0, 206.0], [90.0, 9.0, 206.0], [30.0, 9.0, 206.0]]}
+        s = ss.SurveyStreet({"areas": [walk, deck]}, Lidar(lambda x, y: np.full(np.shape(x), 200.1)), Frame(),
+                            classes=ss.WALKS)
+        v = s.verdict(0)
+        self.assertEqual((v["source"], v["dropped"]), ("survey", 5))
+        x = np.arange(45.0, 76.0, 5.0)
+        for y in (1.0, 2.0, 3.0):
+            z = s.at(BOX, x, np.full(len(x), y))
+            self.assertLess(np.abs(z - 200.1).max(), 0.03)
 
 
 class Membrane(unittest.TestCase):

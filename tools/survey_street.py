@@ -25,7 +25,9 @@ level is the survey's and its shape across is the lidar's (the maintainer, #1039
   side of it hold no height, the membrane runs free there and the crown is not held to them. And within an area, open
   ground where IPR stands more than CROWN_PULL off the membrane over REGION_CELLS m2 or more takes IPR, blended over
   BLEND m (a ramp's floor under the level its outline carries); not where such a region touches a structure and IPR
-  stands over the survey: its ramp up to a deck's end is the error the survey mends (#996).
+  stands over the survey: its ramp up to a deck's end is the error the survey mends (#996). A sidewalk's vertex
+  within WALK_REACH m of its kerb more than WALK_OFF + WALK_FALL x its distance off the kerb's height is another
+  level's too (a wall's top behind the walk, where IPR cannot read it, under a deck).
 
 Where the track runs, the street's tracks govern its surface as before (street_profile.track_streets: the rails' level
 and tilt), and a raised bed's kerb is read from IPR itself (street_profile.raised_bed): the survey's line between a
@@ -67,6 +69,10 @@ AREA_OFF = 0.3  # m: an area whose vertices' median is further than this off IPR
 AREA_VERTICES = 3  # vertices read at the least for an area's verdict
 REGION_CELLS = 20  # m2 of open ground IPR stands CROWN_PULL or more off the membrane on: IPR there (not an object)
 BLEND = 3.0  # m round such a region over which IPR gives way to the survey's surface
+WALK_REACH = 5.0  # m from a sidewalk's kerb: its walkway (street_profile.SW_WALK), flat across; past it, a forecourt
+WALK_OFF, WALK_FALL = 0.10, 0.06  # m, and rise per m: a walkway vertex off its kerb's height by more is another level's
+# (the norm's crossfall is 0.5-2 %, IPR reads 2.3 %; 6 % leaves room for a street's grade where the nearest kerb
+# point lies along it)
 GRIDS_KEPT = 4  # boxes' surfaces kept (a square's pilot, its junctions and its sidewalks read one box)
 
 
@@ -334,6 +340,8 @@ class SurveyStreet:
                         out["dropped"] += 1
             if out["dropped"] * 2 > max(len(good), 1) and len(good) >= AREA_VERTICES:
                 out.update(source="lidar", why="most vertices off")
+            elif a["c"] == "sidewalk":  # (after the test against IPR, which these do not count in)
+                out["dropped"] += off_the_walk(rings, a.get("k") or [])
         R = [Ring(r) for r in rings]
         out["rings"] = [q for q in R if q.ok]
         if out["source"] == "survey" and not R[0].ok:  # (the outer ring without a height left)
@@ -604,6 +612,44 @@ class Target:
         if miss.any():
             z[miss] = np.asarray(self.fallback.sample(E.ravel()[miss], N.ravel()[miss]), float)
         return z.reshape(shape)
+
+
+def off_the_walk(rings, kerbs):
+    """A sidewalk is nearly flat across (data/truth.json sidewalk-crossfall, 0.5-2 %): a vertex off its kerb edges
+    (kerbs: per ring, 1 for an edge from vertex i to i + 1 that is a kerb) within WALK_REACH m of them, more than
+    WALK_OFF + WALK_FALL x its distance off the kerb's height there, is another level's (a wall's top behind the walk)
+    and loses its height, in place. Under Libeň's railway deck, line 37 (5944, 697), where IPR cannot read the walk,
+    the back of sidewalk 3090 stands 1.1-1.3 m over its kerb 4 m away, an upright wall's top (the user's photographs,
+    #1039), and the membrane climbed 30 % across it. Returns how many lost their heights."""
+    segs = []
+    for r, k in zip(rings, kerbs):
+        n = len(r)
+        for i, f in enumerate(k[:n]):
+            a, b = r[i], r[(i + 1) % n]
+            if f and a[2] is not None and b[2] is not None:
+                segs.append((a, b))
+    if not segs:
+        return 0
+    lines = [shapely.LineString([a[:2], b[:2]]) for a, b in segs]
+    tree = shapely.STRtree(lines)
+    on_kerb = {(round(q[0], 3), round(q[1], 3)) for a, b in segs for q in (a, b)}
+    n = 0
+    for r in rings:
+        for q in r:
+            if q[2] is None or (round(q[0], 3), round(q[1], 3)) in on_kerb:
+                continue
+            p = shapely.Point(q[0], q[1])
+            j = int(tree.nearest(p))
+            dist = lines[j].distance(p)
+            if dist > WALK_REACH:
+                continue
+            a, b = segs[j]
+            t = lines[j].project(p) / max(lines[j].length, 1e-9)
+            zk = a[2] + t * (b[2] - a[2])
+            if abs(q[2] - zk) > WALK_OFF + WALK_FALL * dist:
+                q[2] = None
+                n += 1
+    return n
 
 
 def with_holes(a):
