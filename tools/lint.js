@@ -1069,7 +1069,8 @@ function laneQuality(g) {
   }
   // walkers on the carriageway
   if (dtm) for (const w of tr.walks) {
-    if (w.deck) continue;
+    // (not a crossing: the network's walks across a street, #683, wider than 6 m on most of the tram's streets)
+    if (w.deck || w.cross) continue;
     let run = 0;
     for (let s = 0; s <= w.path.length; s += 2) {
       const p = w.path.at(s), c = dtm.classAt(p.x + p.hy * w.off, p.y - p.hx * w.off);
