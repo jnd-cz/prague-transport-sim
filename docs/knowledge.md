@@ -803,15 +803,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     - **Sections:** the written file breaks 4 (Libeň's two, Slánská's two), the rule 1. That one is the ramp down to
       an underpass, line 22 (-5875, -212): across its floor 0.17 m off the chord for 0.15 (written 0.08), IPR's smear
       of the west wall lifting the floor's edge 0.2 m.
-    - **Walls and faces:** walls over 0.3 m 3,392 -> 3,630 m, over 1 m 2,048 -> 2,152 m; steep faces that are no wall
-      1,289 -> 1,182 m2.
-    - **Libeň** (walls over 0.3 m 229 -> 353 m): the road and sidewalks under the deck moved down 0.92 m (median,
-      1,642 m2, on 0.5 m cells). The new walls stand at the railway embankment (59 m) and along the sidewalks' backs
-      (132 m), which still follow IPR under the deck; 160 m of the written file's are gone.
+    - **Walls and faces:** walls over 0.3 m 3,392 -> 3,691 m, over 1 m 2,048 -> 2,184 m; steep faces that are no wall
+      1,289 -> 1,176 m2.
+    - **Libeň** (walls over 0.3 m 229 -> 380 m): the road and sidewalks under the deck moved down 0.97 m (median,
+      1,710 m2, on 0.5 m cells). The new walls stand at the railway embankment (59 m) and behind the level sidewalks
+      (169 m), upright as the user's photographs show the underpass; 166 m of the written file's are gone. West of the
+      deck, the station's platforms (sidewalk areas between the tracks) rose 0.1 m, their edges 0.37 m over the
+      track area for 0.26 m, over the measure's 0.3 m.
     - **Braník** (284 -> 325 m): the ramps up to the platform, on the survey's level within 0.1 m of IPR, stand 0.43 m
       over the tram's bed beside them, which lies 0.15 m under IPR. IPR's own step there is 0.29 m, smeared over its
       1 m cells. Not yet checked on pictures.
-    - **Slánská** (158 -> 185 m) **and Hlavní nádraží** (276 -> 291 m): the streets under the decks moved down to the
+    - **Slánská** (158 -> 199 m) **and Hlavní nádraží** (276 -> 294 m): the streets under the decks moved down to the
       survey (medians 1.01 and 0.73 m, 269 and 495 m2). On 0.5 m cells more rises over 0.3 m went than came there (184
       and 196 m gone, 93 and 169 m new); the mesh's own measure counts more.
     - **Národní divadlo** (143 -> 131 m): the street over the underpass stays the cover's.
