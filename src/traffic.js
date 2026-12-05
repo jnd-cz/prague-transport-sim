@@ -1454,6 +1454,11 @@ export class Traffic {
       for (const o of near) {
         if (o.car === c) continue;
         const dx = q.x - o.x, dy = q.y - o.y;
+        // (a walker going along beside its path, clear of its body, on a footway, not a crossing: passed, as on a kerb.
+        // #683: a sidewalk 1.3 m from an edge lane's centre, walkers streaming along it held a car for good, line 9
+        // s 11447, seed 5)
+        if (o.walker && !o.walker.walk?.cross && Math.abs(o.walker.hx * q.hx + o.walker.hy * q.hy) > 0.8
+          && Math.abs(dx * q.hy - dy * q.hx) > c.halfW + 0.2) continue;
         if (Math.abs(dx * o.hx + dy * o.hy) < o.l + c.half && Math.abs(-dx * o.hy + dy * o.hx) < o.w + c.halfW + 0.1) {
           return { gap: d - 2.6, v: Math.max(0, o.vx * q.hx + o.vy * q.hy), car: o.car, what: o.what, walker: o.walker, tram: o.tram };
         }
