@@ -317,13 +317,21 @@ def ramp(zs_end=None, low=None):
     return {"c": "road", "l": 1, "r": r}
 
 
+def held(out):
+    """storeys's counts, and the reason its one held area was held."""
+    c = {k: v for k, v in out.items() if k != "heldAreas"}
+    if out["heldAreas"]:
+        c["why"] = out["heldAreas"][0]["why"]
+    return c
+
+
 class Storeys(unittest.TestCase):
     def test_two_corners_on_the_deck_over_it_take_the_ramps_plane(self):
         """Hlavní nádraží's road 1258: the ramp's two corners on the Magistrála deck's edge, 3 m up within 3 m."""
         a = ramp(zs_end=208.5)
         checked = {(0, 0, 0): 208.5, (0, 0, 7): 208.5, (0, 0, 3): 203.5}
         out = zd.storeys([a], ground, checked)
-        self.assertEqual(out, {"areas": 1, "vertices": 2, "held": 0, "found": 1})
+        self.assertEqual(held(out), {"areas": 1, "vertices": 2, "held": 0, "found": 1})
         self.assertAlmostEqual(a["r"][0][2], 205.0)
         self.assertAlmostEqual(a["r"][7][2], 205.0)
         self.assertEqual(set(checked), {(0, 0, 3)})
@@ -343,7 +351,7 @@ class Storeys(unittest.TestCase):
             q[2] = GROUND if q[2] < 206 else DECK
         before = [q[2] for q in a["r"]]
         out = zd.storeys([a], ground)
-        self.assertEqual(out, {"areas": 0, "vertices": 0, "held": 1, "found": 1})
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "on the ground"})
         self.assertEqual([q[2] for q in a["r"]], before)
 
     def test_never_under_the_ground(self):
@@ -354,7 +362,7 @@ class Storeys(unittest.TestCase):
         def street(x, y):
             return np.where(np.asarray(x) < 5, 208.0, 190.0)
         out = zd.storeys([a], street)
-        self.assertEqual(out, {"areas": 0, "vertices": 0, "held": 1, "found": 1})
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "under the ground"})
         self.assertEqual(a["r"][0][2], 208.5)
 
     def surface(self, f):
@@ -380,7 +388,7 @@ class Storeys(unittest.TestCase):
         a = ramp(low=GROUND)
         sf = self.surface(lambda x, y: np.where(x > 25, GROUND, 205.0 - 0.05 * x))
         out = zd.storeys([a], ground, surface=sf)
-        self.assertEqual(out, {"areas": 0, "vertices": 0, "held": 1, "found": 1})
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "over the surface"})
         self.assertEqual(a["r"][3][2], GROUND)
 
     def test_the_surface_sees_the_runs_storey(self):
@@ -388,7 +396,7 @@ class Storeys(unittest.TestCase):
         a = ramp(zs_end=208.5)
         sf = self.surface(lambda x, y: np.full(np.shape(x), 208.5))
         out = zd.storeys([a], ground, surface=sf)
-        self.assertEqual(out, {"areas": 0, "vertices": 0, "held": 1, "found": 1})
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "the surface's storey"})
         self.assertEqual(a["r"][0][2], 208.5)
 
     def test_a_ramp_without_steps_stays(self):
@@ -396,7 +404,7 @@ class Storeys(unittest.TestCase):
         a = area([(x, 0, GROUND + 0.1 * x) for x in range(0, 101, 20)] + [(x, 10, GROUND + 0.1 * x) for x in range(100, -1, -20)])
         b = area([(0, 0, DECK), (20, 0, DECK + 3), (20, 10, DECK + 3), (0, 10, DECK)])
         out = zd.storeys([a, b], ground)
-        self.assertEqual(out, {"areas": 0, "vertices": 0, "held": 0, "found": 0})
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 0, "found": 0})
 
     def test_not_decks_and_level_0(self):
         a, b = ramp(zs_end=208.5), ramp(zs_end=208.5)

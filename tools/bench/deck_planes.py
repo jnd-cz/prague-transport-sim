@@ -136,8 +136,11 @@ def run_line(ln, dsm, F, model, rails_pts, top):
     out["kept"] = checked.get("surfaceKept", 0)
     print(f"   after:  {ca}; two-storey areas {len(two_a)}; the check moved {checked['vertices']}, lifted by "
           f"{out['lifted by (p10 / median / p90)']} m, lowered {out['lowered']} by {out['lowered by (p10 / median / p90)']} m; "
-          f"kept (a step on the surface to their deck) {out['kept']}; runs of an outline on another storey {stor}; "
-          f"areas whose outline steps between storeys {two_storeys[0]} -> {two_storeys[1]}")
+          f"kept (a step on the surface to their deck) {out['kept']}; runs of an outline on another storey "
+          f"{ {k: v for k, v in stor.items() if k != 'heldAreas'} }; areas whose outline steps between storeys "
+          f"{two_storeys[0]} -> {two_storeys[1]}")
+    for h in stor["heldAreas"]:
+        print(f"      held: area {h['area']:5} {h['c']:9} at ({h['x']}, {h['y']}): {h['why']}")
     for p in places:
         print(f"      area {p['area']:5} {p['c']:9} {p['corners']:3} corners by up to {p['by']:+} m at ({p['at'][0]}, {p['at'][1]})")
     return out

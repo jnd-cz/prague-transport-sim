@@ -628,8 +628,10 @@ def storeys(areas, ground, checked=None, surface=None):
     is open, and neither refusal holds (Hlavní nádraží's ramp: 207.6-209.4 m over the two corners, the ramp's own
     within 1 m; Libeň's rail areas, line 37, their edge on the next viaduct's 210 m).
     checked: check's record, the moved corners leave it (no structure holds them).
-    Returns {"areas": n, "vertices": n, "held": runs, "found": the areas on two storeys or more}."""
-    out = {"areas": 0, "vertices": 0, "held": 0, "found": 0}
+    Returns {"areas": n, "vertices": n, "held": runs, "found": the areas on two storeys or more, "heldAreas":
+    [{"area", "c", "why", "x", "y"} per area with a run held, why the first held run's reason: "on the ground", "under
+    the ground", "over the surface", "the surface's storey"]}."""
+    out = {"areas": 0, "vertices": 0, "held": 0, "found": 0, "heldAreas": []}
     for ai, a in enumerate(areas):
         if a["l"] < 1 or a["c"] in NOT_DECK or len(a["r"]) < 3:
             continue
@@ -679,8 +681,10 @@ def storeys(areas, ground, checked=None, surface=None):
         with np.errstate(invalid="ignore"):
             on_ground = bool(np.all(np.abs(P[own, 2] - g[own]) <= TOL))
         rest = [k for m in levels[1:] for i in m for k in runs[i]]
+        at = {"area": ai, "c": a["c"], "x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1)}
         if on_ground and np.any(P[rest, 2] > np.max(P[own, 2]) + TOL):
             out["held"] += sum(len(m) for m in levels[1:])
+            out["heldAreas"].append({**at, "why": "on the ground"})
             continue
         sz = surface.at(areas, [(ai, ri, vi) for ri, vi in ids]) if surface is not None else np.full(len(P), np.nan)
         seen = np.isfinite(sz)
@@ -694,13 +698,17 @@ def storeys(areas, ground, checked=None, surface=None):
                 plane = _deck_plane(O[near] if near.sum() >= 2 else O)
                 zr = plane(P[r, 0], P[r, 1])
                 with np.errstate(invalid="ignore"):
-                    hold = bool(np.any(zr < g[r] - TOL))
+                    hold = "under the ground" if np.any(zr < g[r] - TOL) else None
                 v = seen[r]
                 if not hold and v.any():
-                    hold = (float(np.median(zr[v] - sz[r][v])) > SURFACE_TOL
-                            or (float(np.median(np.abs(P[r, 2][v] - sz[r][v]))) <= SURFACE_TOL and own_off > SURFACE_TOL))
+                    if float(np.median(zr[v] - sz[r][v])) > SURFACE_TOL:
+                        hold = "over the surface"
+                    elif float(np.median(np.abs(P[r, 2][v] - sz[r][v]))) <= SURFACE_TOL and own_off > SURFACE_TOL:
+                        hold = "the surface's storey"
                 if hold:
                     out["held"] += 1
+                    if not out["heldAreas"] or out["heldAreas"][-1]["area"] != ai:
+                        out["heldAreas"].append({**at, "why": hold})
                     continue
                 for k, zz in zip(r, zr):
                     ri, vi = ids[k]

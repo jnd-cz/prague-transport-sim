@@ -544,13 +544,13 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     deck_flat = zps_decks.flatten(areas, deck_opens, _city_ground, deck_checked["checked"])
     deck_report = zps_decks.summary(deck_checked, deck_flat, zps_decks.ramps(areas, _city_ground),
                                     zps_decks.thickness(areas, _model, deck_flat))
-    for _h in deck_report["heldAreas"]:
+    for _h in deck_report["heldAreas"] + deck_report["storeys"].get("heldAreas", []):
         _h["lat"], _h["lon"] = (round(float(v), 6) for v in F.ll(_h.pop("x"), _h.pop("y")))
     print("decks:", deck_report["vertices"], f"vertices moved; {deck_report['held']} vertices held under a structure their",
           f"deck is not on ({len(deck_report['heldAreas'])} areas); {deck_report['over']} over their structure;",
           f"ramps {_ramps_before} -> {deck_report['ramps']}; decks by thickness {deck_report['decks']};",
           f"split over decks of several levels {deck_report['split']}; runs of an outline on another storey "
-          f"{deck_report['storeys']}")
+          f"{ {k: v for k, v in deck_report['storeys'].items() if k != 'heldAreas'} }")
     for _o in deck_report["openings"]:
         print(f"  opening: way {_o['way']} {_o['name'] or ''}: {_o.get('sagging', 0)} vertices on the deck's plane, gap",
               f"{_o.get('gap')} m, maxheight {_o['maxheight']}, deck {_o.get('t')} m ({_o.get('src')}), clearance {_o.get('clearance')} m",
