@@ -517,18 +517,40 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     if _model.tree is None:
         print("decks: no Mosty 3D models (raw/geoportal/mosty3d): only the surveyed rails check the decks")
     _ramps_before = zps_decks.ramps(areas, _city_ground)
-    deck_checked = zps_decks.check(areas, _model, zps_decks.Rails(_rails, _city_ground))
+    # (IPR's surface model where neither a model nor the rails are, under no building, roof or tree's crown, #1018)
+    _surface = None
+    try:
+        from ipr_dsm import IprDsm  # noqa: E402
+        _dsm = IprDsm()
+    except SystemExit:
+        print("decks: no surface model (raw/ipr-dsm): only the models and the rails check the decks")
+    else:
+        import shapely  # noqa: E402
+        _lifted = [a for a in areas if a["l"] >= 1 and len(a["r"]) >= 3]
+        if _lifted:
+            _xy = np.array([q[:2] for a in _lifted for q in a["r"]], float)
+            _box = (*(_xy.min(0) - zps_decks.CROWN - 5), *(_xy.max(0) + zps_decks.CROWN + 5))
+            _roofs = [shapely.Polygon(np.asarray(a["r"], float)[:, :2]).buffer(0) for a in areas
+                      if a["c"] == "roof" and len(a["r"]) >= 3]
+            _crowns = tree_crowns(root, F, _box)
+            _surface = zps_decks.Surface(_dsm, F, cover=shapely.union_all(list(_buildings) + _roofs + _crowns),
+                                         ground=_city_ground)
+            print(f"decks: the surface model under {len(_crowns)} tree crowns, {len(_buildings)} buildings and "
+                  f"{len(_roofs)} roofs masked")
+    deck_checked = zps_decks.check(areas, _model, zps_decks.Rails(_rails, _city_ground), _surface)
     deck_checked["split"] = zps_decks.split(areas, _model, deck_checked["checked"])
+    deck_checked["storeys"] = zps_decks.storeys(areas, _city_ground, deck_checked["checked"], _surface)
     deck_opens = zps_decks.openings(_under_ways, areas, F)
     deck_flat = zps_decks.flatten(areas, deck_opens, _city_ground, deck_checked["checked"])
     deck_report = zps_decks.summary(deck_checked, deck_flat, zps_decks.ramps(areas, _city_ground),
                                     zps_decks.thickness(areas, _model, deck_flat))
-    for _h in deck_report["heldAreas"]:
+    for _h in deck_report["heldAreas"] + deck_report["storeys"].get("heldAreas", []):
         _h["lat"], _h["lon"] = (round(float(v), 6) for v in F.ll(_h.pop("x"), _h.pop("y")))
     print("decks:", deck_report["vertices"], f"vertices moved; {deck_report['held']} vertices held under a structure their",
           f"deck is not on ({len(deck_report['heldAreas'])} areas); {deck_report['over']} over their structure;",
           f"ramps {_ramps_before} -> {deck_report['ramps']}; decks by thickness {deck_report['decks']};",
-          f"split over decks of several levels {deck_report['split']}")
+          f"split over decks of several levels {deck_report['split']}; runs of an outline on another storey "
+          f"{ {k: v for k, v in deck_report['storeys'].items() if k != 'heldAreas'} }")
     for _o in deck_report["openings"]:
         print(f"  opening: way {_o['way']} {_o['name'] or ''}: {_o.get('sagging', 0)} vertices on the deck's plane, gap",
               f"{_o.get('gap')} m, maxheight {_o['maxheight']}, deck {_o.get('t')} m ({_o.get('src')}), clearance {_o.get('clearance')} m",
@@ -642,6 +664,35 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {dst} ({os.path.getsize(dst) / 1e6:.2f} MB)")
     return out
+
+
+def tree_crowns(root, F, box):
+    """The tree register's trees (raw/geoportal/cells, the snapshot's cached answers of tools/geoportal.py's TREES in
+    S-JTSK, geoportal.VP_KIND's trees) within box (x0, y0, x1, y1, local metres), each a crown of zps_decks.CROWN m
+    round its trunk: what stands over a deck where IPR's surface model sees a canopy, not the deck (#1018). Read here:
+    tools/geoportal.py runs beside this step, its line file is not there yet."""
+    import glob
+    import numpy as np
+    import shapely
+    import zps_decks
+    from geoportal import VP_KIND
+    trees = {k for k, v in VP_KIND.items() if v == "tree"}
+    pts = {}
+    for path in glob.glob(os.path.join(root, "raw", "geoportal", "cells", "trees5514_*.json")):
+        with open(path, encoding="utf-8") as fh:
+            for ft in json.load(fh).get("features", []):
+                if ft.get("attributes", {}).get("kod_vp") not in trees:
+                    continue
+                g = ft.get("geometry") or {}
+                for p in g.get("points") or ([[g["x"], g["y"]]] if "x" in g else []):
+                    pts[(round(p[0], 2), round(p[1], 2))] = p  # (a tree in two cells' answers once)
+    if not pts:
+        return []
+    P = np.array(list(pts.values()), float)
+    x, y = F.from_jtsk(P[:, 0], P[:, 1])
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    keep = (x >= box[0]) & (x <= box[2]) & (y >= box[1]) & (y <= box[3])
+    return list(shapely.buffer(shapely.points(x[keep], y[keep]), zps_decks.CROWN))
 
 
 def main(argv=None):
