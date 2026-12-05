@@ -678,6 +678,12 @@ class ExpectTest(unittest.TestCase):
         self.assertEqual(rebuild.full_time(["9", "17"], True, 2), (120 + 840 + 480 + 120, []))  # (the longest line)
         self.assertEqual(rebuild.full_time(["9", "17"], True, 1), (120 + 1140 + 480 + 120, []))  # (one at a time)
 
+    def test_a_rebuild_of_every_line_builds_the_citys_tiles_too(self):
+        # (#715 stage D: a batch's rebuild publishes the city's tiles last; one line's run builds none)
+        with mock.patch.object(rebuild, "ALL_LINES", ("9", "17")):
+            self.assertEqual(rebuild.full_time(["17", "9"], False)[0], 120 + 300 + 840 + 480 + 120 + rebuild.CITY_TILES_S)
+            self.assertEqual(rebuild.full_time(["17"], False)[0], 120 + 840 + 300 + 60)   # (no street surfaces: not in DTM)
+
     def test_steps_without_a_record_take_at_least_the_historys_time(self):
         rebuild.CACHE.none = {("line17", "geoportal.py"), ("heights", "line_heights.py")}
         self.assertEqual(rebuild.full_time(["9", "17"], False), (1800, ["line17 geoportal", "heights line_heights"]))

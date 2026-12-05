@@ -50,7 +50,10 @@ file's CRC-32 into the provenance of the files the page loads with it, which ref
 validation report (tools/validation.py, #23). On a line with surveyed streets the steps after dtm need its survey file:
 a step that reads it and finds none stops the build (tools/step_inputs.py, #701). The ground reads the city mesh from the
 machine cache (tools/city_terrain.py: outside the checkout, so its key is declared in the step's record); where the
-mesh of the current inputs is not there, city_terrain.py builds it first (13 min, 15 GB).
+mesh of the current inputs is not there, city_terrain.py builds it first (13 min, 15 GB). Last, a rebuild of every line
+(a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
+--city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; about 20 min where
+reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
 its outputs and log are put back as that run left them (tools/stepcache.py, #511): a rebuild after a change to one
@@ -401,6 +404,27 @@ def ground(lines):
     return f"ground, network and build ID of {', '.join(lines)}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
+ALL_LINES = ("9", "17", "22", "23", "37")   # (a rebuild of them all, a batch's, also builds the city's tiles)
+CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
+CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
+
+
+def city_tiles():
+    """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
+    (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
+    data/tiles/TILE.ground.bin, with data/tiles.json. After the lines' ground, which built the city mesh it reads. Not
+    a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are)."""
+    log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
+    t = time.time()
+    with open(log, "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", CITY_TILES[0]), *CITY_TILES[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", CITY_TILES, t, None, r.returncode)   # (no tracer: seconds only)
+    if r.returncode:
+        return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
+    return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
+
+
 def full_time(lines, par, side=None):
     """(the seconds a run of these lines takes when every step runs, the steps with no record), from each step's last
     recorded run in the step cache (#815): the city's steps in order; each line's steps before, beside (the longest
@@ -435,7 +459,8 @@ def full_time(lines, par, side=None):
         if line in DTM and line not in HOLD:
             heights += t(f"line{line}", ["street_profile.py", "--build", line])
     ground = sum(seq(f"line{line}", ground_steps(line)) for line in lines)
-    return city + lined + heights + ground, missing
+    tiles = CITY_TILES_S if sorted(lines) == sorted(ALL_LINES) else 0.0
+    return city + lined + heights + ground + tiles, missing
 
 
 def expect(lines, par, median=None, out=sys.stdout):
@@ -476,7 +501,7 @@ def args(argv):
             return None
         else:
             lines.append(a)
-    return lines or ["9", "17", "22", "23", "37"], par, force
+    return lines or list(ALL_LINES), par, force
 
 
 def main():
@@ -512,6 +537,8 @@ def main():
         results.append(heights(built))
         if "FAILED" not in results[-1]:
             results.append(ground(built))
+            if "FAILED" not in results[-1] and sorted(built) == sorted(ALL_LINES):   # (a batch's: one line's run builds none)
+                results.append(city_tiles())
     CACHE.hashes.save()
     n, size = CACHE.prune()
     print("\n".join(results))

@@ -108,6 +108,12 @@ snapshot: `geoportal.py`, `city_terrain.py` and `build_line.py` (its 10 m terrai
 covers less than half of its margin around the route) stop at an answer, tile or grid missing from `raw/` and name it,
 and download it only with `--fetch` (#223).
 
+**Tiles** (#715 stage D): the city's tiles as the page fetches them, a file per tile and layer in `data/tiles/`
+(`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
+`data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
+ground's (`city_ground.py --city --build --changed --publish`). The manifest lists them as `tiles/NAME`
+(`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file.
+
 **A new source snapshot** (new OSM, GTFS, survey packages, …), a deliberate step:
 1. Refresh the inputs in `raw/` (each group's `refresh` in the manifest; OSM: download Geofabrik's
    `czech-republic-latest.osm.pbf` + `.md5`, `python -P -E tools/osm_local.py cut <file>`, remove the old
