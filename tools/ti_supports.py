@@ -141,15 +141,16 @@ def drawing(e, n, half=WIN, px=WIN_PX):
             "height": px, "format": "image/png", "transparent": "false"}
 
 
-def dots(grey, e0, n0, half=WIN):
-    """The support dots of a drawing (a 2-D grey array, rows from the north) as [(e, n)] S-JTSK, (e0, n0) its centre."""
+def dots(grey, e0, n0, half=WIN, least=None):
+    """The support dots of a drawing (a 2-D grey array, rows from the north) as [(e, n)] S-JTSK, (e0, n0) its centre;
+    a dot is `least` pixels or more (DOT_MIN)."""
     import numpy as np
     from scipy import ndimage
     px = grey.shape[0]
     lab, _ = ndimage.label(np.asarray(grey) < DOT_DARK)
     out = []
     for k, sl in enumerate(ndimage.find_objects(lab), 1):
-        if sl is None or int((lab[sl] == k).sum()) < DOT_MIN:
+        if sl is None or int((lab[sl] == k).sum()) < (least or DOT_MIN):
             continue
         cy, cx = ndimage.center_of_mass(lab[sl] == k)
         cy, cx = cy + sl[0].start, cx + sl[1].start

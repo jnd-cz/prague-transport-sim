@@ -283,6 +283,142 @@ def run(steps, frame, held, phases=PHASES, draw=fetch_png, ask=None, pause=PAUSE
     return nw, na
 
 
+# ---- the extras (the maintainer, 2026-12-05): small marks, the electric network's stations, the cables' drawings ----
+
+SMALL = 4                # pixels: a mark this big or more, re-read from the kept drawings (a support cut by a border)
+ST_HALF, ST_STEP = 800.0, 1550.0   # m: a station drawing's half side (2 m a pixel) and the grid's step
+ST_NEAR = 400.0          # m from a tram or trolleybus track or a railway: a station asked (DPP's traction substations)
+ST_ASK = "el_ved_st_p,el_ved_st_b"
+EXTRAS = ("small", "stations", "cables")
+
+
+def small(held, frame, ask=None, pause=PAUSE, stop=None, log=print, save=None, pngs=PNGS):
+    """The marks of SMALL pixels or more in the kept drawings not asked yet: asked as `small`."""
+    n = 0
+    for key, w in list(held.doc["windows"].items()):
+        p = os.path.join(pngs, f"{w['e']:.0f}_{w['n']:.0f}.png")
+        if not os.path.exists(p):
+            continue
+        with open(p, "rb") as fh:
+            got = T.dots(grey(fh.read()), w["e"], w["n"], least=SMALL)
+        for e, nn in got:
+            if held.seen(e, nn):
+                continue
+            if stop and stop():
+                return n
+            _ask(held, e, nn, "small", key, ask, pause, save)
+            n += 1
+    log(f"small: {n} asked")
+    return n
+
+
+def _ask(held, e, n, phase, window, ask=None, pause=PAUSE, save=None, layers=None, into="found"):
+    import city_signs
+    ask = ask or city_signs.ask
+    if into == "found":
+        held.mark(e, n)
+    q = question(e, n)
+    if layers:
+        q["layers"] = q["query_layers"] = layers
+    res = ask(q, T.URL)
+    if "features" not in res:
+        raise SystemExit(f"the map service: {str(res)[:200]}")
+    rec = {"e": e, "n": n, "phase": phase, "window": window, "t": time.strftime("%Y-%m-%d"),
+           "features": [{"layer": f.get("layerName"), **f.get("properties", {})} for f in res["features"]]}
+    if into == "found":
+        held.doc["found"][f"{e:.1f},{n:.1f}"] = rec
+    else:
+        held.doc.setdefault(into, {}).setdefault("found", {})[f"{e:.1f},{n:.1f}"] = rec
+    if save and len(held.doc.get(into, {}).get("found", held.doc["found"])) % 100 == 0:
+        save()
+    if pause:
+        time.sleep(pause)
+
+
+def blobs(rgb, e0, n0, half, least=2):
+    """The inked areas of a drawing (an RGB array) as [(e, n, pixels)] S-JTSK."""
+    import numpy as np
+    from scipy import ndimage
+    px = rgb.shape[0]
+    lab, k = ndimage.label(np.any(np.asarray(rgb)[:, :, :3] < 245, axis=2))
+    out = []
+    for i, sl in enumerate(ndimage.find_objects(lab), 1):
+        m = int((lab[sl] == i).sum()) if sl is not None else 0
+        if m < least:
+            continue
+        cy, cx = ndimage.center_of_mass(lab[sl] == i)
+        cy, cx = cy + sl[0].start, cx + sl[1].start
+        out.append((round(e0 - half + (cx + 0.5) / px * 2 * half, 1), round(n0 + half - (cy + 0.5) / px * 2 * half, 1), m))
+    return out
+
+
+def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, stop=None, log=print, save=None, pngs=PNGS):
+    """The electric network's stations over Prague: drawings of 2 ST_HALF m, each station within ST_NEAR m of `near`
+    (shapely, city frame) asked."""
+    import numpy as np
+    import shapely
+    from PIL import Image
+    st = held.doc.setdefault("stations", {"tiles": {}, "found": {}})
+    shapely.prepare(near)
+    wins = tiles(city, ST_STEP, ST_HALF)
+    log(f"stations: {len(wins)} drawings, {sum(f'{x:.0f},{y:.0f}' not in st['tiles'] for x, y in wins)} not drawn yet")
+    n = 0
+    for x, y in wins:
+        key = f"{x:.0f},{y:.0f}"
+        if stop and stop():
+            return n
+        e0, n0 = (float(v) for v in frame.to_jtsk(x, y))
+        if key not in st["tiles"]:
+            p = T.drawing(e0, n0, ST_HALF)
+            p["layers"] = "el_ved_st_p"
+            png = draw(p)
+            if pngs:
+                os.makedirs(os.path.join(pngs, "stations"), exist_ok=True)
+                with replacing(os.path.join(pngs, "stations", f"{e0:.0f}_{n0:.0f}.png"), "wb") as fh:
+                    fh.write(png)
+            st["tiles"][key] = {"e": round(e0, 1), "n": round(n0, 1),
+                                "blobs": blobs(np.asarray(Image.open(io.BytesIO(png)).convert("RGB")), e0, n0, ST_HALF)}
+            if pause:
+                time.sleep(pause)
+        for e, nn, m in st["tiles"][key]["blobs"]:
+            if f"{e:.1f},{nn:.1f}" in st["found"]:
+                continue
+            lx, ly = (float(v) for v in frame.from_jtsk(e, nn))
+            if not shapely.dwithin(near, shapely.Point(lx, ly), ST_NEAR):
+                continue
+            if stop and stop():
+                return n
+            _ask(held, e, nn, "stations", key, ask, pause, save, layers=ST_ASK, into="stations")
+            n += 1
+        if save:
+            save()
+    log(f"stations: {n} asked, {len(st['found'])} held")
+    return n
+
+
+def cables(held, frame, draw=fetch_png, pause=PAUSE, stop=None, log=print, save=None, pngs=PNGS):
+    """The electric routes' drawing (el_ved_trasa: every owner's cables) over each tram and trolleybus window, kept."""
+    cb = held.doc.setdefault("cables", {})
+    todo = [(k, w) for k, w in held.doc["windows"].items() if w["phase"] in ("tram", "trolleybus") and k not in cb]
+    log(f"cables: {len(todo)} drawings to make")
+    for i, (key, w) in enumerate(todo, 1):
+        if stop and stop():
+            return i - 1
+        p = T.drawing(w["e"], w["n"])
+        p["layers"] = "el_ved_trasa"
+        png = draw(p)
+        os.makedirs(os.path.join(pngs, "cables"), exist_ok=True)
+        with replacing(os.path.join(pngs, "cables", f"{w['e']:.0f}_{w['n']:.0f}.png"), "wb") as fh:
+            fh.write(png)
+        cb[key] = len(png)
+        if save and i % 20 == 0:
+            save()
+            log(f"cables: {i} of {len(todo)}")
+        if pause:
+            time.sleep(pause)
+    return len(todo)
+
+
 def until(hhmm, clock=time.time):
     """stop(): true from the next `hhmm` (local time) on."""
     h, m = (int(v) for v in hhmm.split(":"))
@@ -327,6 +463,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run", action="store_true", help="draw and ask")
     ap.add_argument("--phases", default=",".join(PHASES), help="of " + ",".join(PHASES))
+    ap.add_argument("--extras", default="", help="of " + ",".join(EXTRAS) + ": after the phases (--phases none: alone)")
     ap.add_argument("--until", default="07:00", help="local time to stop at (HH:MM), or none: one pass to the end")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -336,7 +473,7 @@ def main():
             doc = json.load(fh)
     if a.run:
         from geo import Frame
-        phases = [p.strip() for p in a.phases.split(",") if p.strip()]
+        phases = [p.strip() for p in a.phases.split(",") if p.strip() and p.strip() != "none"]
         bad = [p for p in phases if p not in PHASES]
         if bad:
             raise SystemExit(f"no phase {', '.join(bad)}: {', '.join(PHASES)}")
@@ -351,8 +488,22 @@ def main():
             os.makedirs(os.path.dirname(OUT), exist_ok=True)
             with replacing(OUT, "w", encoding="utf-8") as fh:
                 json.dump(doc, fh, ensure_ascii=False)
-        nw, na = run(steps, F, held, phases=phases, stop=None if a.until == "none" else until(a.until), log=lambda s: print(s, flush=True), save=save)
+        stop = None if a.until == "none" else until(a.until)
+        nw, na = run(steps, F, held, phases=phases, stop=stop, log=lambda s: print(s, flush=True), save=save)
         save()
+        log = lambda s: print(s, flush=True)  # noqa: E731
+        ex = [x.strip() for x in a.extras.split(",") if x.strip()]
+        if "small" in ex:
+            na += small(held, F, stop=stop, log=log, save=save)
+            save()
+        if "stations" in ex:
+            import shapely
+            near = shapely.union_all([z for _, _, z in steps])
+            stations(held, F, near, prague(F), stop=stop, log=log, save=save)
+            save()
+        if "cables" in ex:
+            cables(held, F, stop=stop, log=log, save=save)
+            save()
         print(f"{nw} windows drawn and {na} supports asked this run -> {os.path.relpath(OUT, ROOT)}", flush=True)
     print(summary(doc))
     return 0
