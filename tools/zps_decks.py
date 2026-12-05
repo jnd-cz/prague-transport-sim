@@ -63,6 +63,8 @@ SURFACE_OFFSET = 0.13  # m: the surface model over the terrain and the survey on
 SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
 CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
 SURFACE_TOL = 1.0  # m: a corner within it of the surface lies on it; under it by more, on a level below the deck
+SURFACE_STEP = 0.5  # m in a metre along the surface: more is a step (a bridge's edge over a lower deck), less a ramp
+SURFACE_REACH = 30.0  # m: the corners on their structure a low corner walks the surface from, the nearest of them
 
 
 class Model:
@@ -184,6 +186,36 @@ class Surface:
         if self.cover is not None:
             shapely.prepare(self.cover)
 
+    def joined(self, areas, w0, w1):
+        """Whether the surface runs from corner w0 to corner w1 ((area, ring, vertex), each read SURFACE_IN m inside its
+        area) without a step: every metre of the way it rises or falls no more than SURFACE_STEP (points under the
+        cover left out, at least half of them read)."""
+        p0, p1 = (self._inside(areas, w) for w in (w0, w1))
+        if p0 is None or p1 is None:
+            return False
+        n = max(2, int(np.ceil(np.hypot(*(p1 - p0)))) + 1)
+        t = np.linspace(0.0, 1.0, n)
+        q = p0[None] + t[:, None] * (p1 - p0)[None]
+        E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
+        z = np.asarray(self.dsm.sample(E, N), float)
+        if self.cover is not None:
+            z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+        ok = np.isfinite(z)
+        if ok.sum() < max(2, n / 2):
+            return False
+        s = t[ok] * np.hypot(*(p1 - p0))
+        return bool((np.abs(np.diff(z[ok])) <= SURFACE_STEP * np.maximum(np.diff(s), 1.0)).all())
+
+    def _inside(self, areas, w):
+        ai, ri, vi = w
+        a = areas[ai]
+        poly = shapely.Polygon(np.asarray(a["r"], float)[:, :2],
+                               [np.asarray(h, float)[:, :2] for h in a.get("h", []) if len(h) >= 3]).buffer(0)
+        ring = np.asarray([q[:2] for q in _ring(a, ri)], float)
+        if len(ring) < 3 or poly.is_empty:
+            return None
+        return inward(ring, poly, SURFACE_IN)[vi]
+
     def at(self, areas, where):
         """The surface at each (area, ring, vertex) of where, NaN where it gives none."""
         out = np.full(len(where), np.nan)
@@ -294,9 +326,14 @@ def check(areas, model, rails, surface=None):
     mz, mid = model.top(x, y)
     rz = rails.at(x, y)
     on_model = np.isfinite(mz)
-    on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER)
     # (the surface model where neither is: the decks Mosty 3D has no model of and no surveyed track runs on, #1018)
     sz = surface.at(areas, where) if surface is not None else np.full(len(z), np.nan)
+    # (and over the rails: where the surface stands more than SURFACE_TOL over raised rails within REACH, the corner is on
+    # something higher than the track's deck. Hlavní nádraží's ramp by the station, line 9 (1098, -326), runs beside
+    # the tram's cutting, the rails 201.83 m, the ramp 203.4-204.4 m: its edge was pinned to the rails, a tent across it)
+    with np.errstate(invalid="ignore"):
+        over_rails = np.isfinite(sz) & (sz - rz > SURFACE_TOL)
+    on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER) & ~over_rails
     on_surface = ~on_model & ~on_rails & np.isfinite(sz) & (z <= sz + OVER)
     ref = np.where(on_model, mz, np.where(on_rails, rz, np.where(on_surface, sz, np.nan)))
     key = [("model", int(f)) if m else ("rails", 0) if r else ("surface", 0) if sf else None
@@ -323,11 +360,14 @@ def check(areas, model, rails, surface=None):
             by_class.setdefault((gr, c, kk), []).append(oo)
             by_group.setdefault((gr, kk), []).append(oo)
     # (the surface is everywhere: a lower deck's corner under a higher bridge, or under a roof the cover misses, is
-    # more than TOL under it too, and its deck has corners on it where it peeks out. A corner the surface lifts took
-    # the ground's line: it lies on IPR's terrain (SURFACE_GROUND), and the surface there lies within TOL of the plane
-    # through its deck's own corners on their structure (a model's, the rails', the surface's) within PLANE_REACH;
-    # else it stays, counted. Without these, lifts of
-    # 19-27 m: a sidewalk under the Chotkova ramp at Klárov, line 22 (-1014, 224), onto the road over it)
+    # more than SURFACE_TOL under it too, and its deck has corners on it where it peeks out. A corner the surface lifts
+    # lies where the surface runs on from its area's own corners on their structure (a model's, the rails', the
+    # surface's; its deck group's where the area has none within SURFACE_REACH) without a step: walked from the nearest
+    # of them, the surface rises or falls no more than SURFACE_STEP in a metre (Surface.joined). Under a higher bridge
+    # it climbs the bridge's edge: lifts of 19-27 m without this, a sidewalk under the Chotkova ramp at Klárov, line 22
+    # (-1014, 224). A ramp is no plane: Hlavní nádraží's road 1258 by the station, line 9 (1089, -330), is one slope
+    # from 209 to 203 m over the tram's cutting (the maintainer's photograph, #1018), its corners on the cutting's floor
+    # (197.7 m) and part-way down (201.9 m) the survey's lines under it)
     out["surfaceKept"] = 0
     if surface is not None:
         sf = np.array([k is not None and k[0] == "surface" for k in key])
@@ -335,22 +375,17 @@ def check(areas, model, rails, surface=None):
         if len(cand):
             grp = np.array([group.get(w[0], w[0]) for w in where])
             own = np.array([w[0] for w in where])
-            # (the deck's level from every corner on its own structure: a model's, the rails', the surface's)
             base = np.flatnonzero(agree & np.isfinite(ref))
             keep = np.zeros(len(cand), bool)
             for i, n in enumerate(cand):
-                # (the area's own corners on the surface first, its deck group's where it has too few: a ramp joined
-                # to a higher viaduct, Hlavní nádraží's road 1258 by the station, line 9 (1089, -330), took the
-                # viaduct's 208-210 m plane against its own 204-205 m and kept its corner on the ground)
-                near = np.hypot(x[base] - x[n], y[base] - y[n]) <= PLANE_REACH
-                m = base[near & (own[base] == own[n])]
-                if len(m) < 3:
-                    m = base[near & (grp[base] == grp[n])]
-                if len(m) < 3:
+                d = np.hypot(x[base] - x[n], y[base] - y[n])
+                m = base[(d <= SURFACE_REACH) & (own[base] == own[n])]
+                if not len(m):
+                    m = base[(d <= SURFACE_REACH) & (grp[base] == grp[n])]
+                if not len(m):
                     continue
-                A = np.column_stack([x[m] - x[n], y[m] - y[n], np.ones(len(m))])
-                c, *_ = np.linalg.lstsq(A, z[m], rcond=None)
-                keep[i] = abs(ref[n] - c[2]) <= SURFACE_TOL
+                j = m[np.argmin(np.hypot(x[m] - x[n], y[m] - y[n]))]
+                keep[i] = surface.joined(areas, where[n], where[j])
             drop = cand[~keep]
             low[drop] = False
             out["surfaceKept"] = int(len(drop))
