@@ -96,11 +96,14 @@ SOURCES = [
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -I tools/dtm_points.py N --refresh"},
-    {"name": "dtm-ti-wms", "globs": ["raw/dtm-ti-wms/*.json"],
+    {"name": "dtm-ti-wms", "globs": ["raw/dtm-ti-wms/*.json", "raw/dtm-ti-wms/*.zip"], "unzip": True,
      "source": "DTM kraje - WMS technická infrastruktura (veřejná část), CZ-70883858-DTMK-dtm_ti_ver: the supports at the "
-               "archive's poles and the dots of its drawing in the archive's gaps (GetFeatureInfo answers, tools/ti_supports.py)",
+               "archive's poles and the dots of its drawing in the archive's gaps (GetFeatureInfo answers, tools/ti_supports.py); "
+               "the drawings and answers along the tram, trolleybus and railway, the network's stations and the cables' "
+               "drawings (tools/ti_scan.py: scan.json; drawings.zip, stations.zip, cables.zip of PNGs, unzipped by fetch)",
      "licence": "CC BY 4.0, datový podklad © IPR Praha (map viewing services, rules I.8)",
-     "refresh": "python -P -E tools/ti_supports.py --ask --minutes N (resumable), then --gaps --ask; the maintainer approves a run"},
+     "refresh": "python -P -E tools/ti_supports.py --ask --minutes N (resumable), then --gaps --ask; python -P -E tools/ti_scan.py "
+                "--run --extras small,stations,cables, then zip each PNG folder flat; the maintainer approves a run"},
     {"name": "dtmp-tracks", "globs": ["raw/dtmp-tracks/*.json"],
      "source": "Archived DTMP tram track axes, CTMTP_KOD=55010, https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; query batches, dates and hashes in provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
