@@ -95,7 +95,9 @@ def records(root=ROOT):
 
 def describe(rec):
     f = supports(rec)[0]
-    bits = [f.get("podpernezarizeni_t"), f.get("typsloupu_t"), f.get("nazevvlastnika"),
+    own, man = f.get("nazevvlastnika"), f.get("nazevspravce")
+    bits = [f.get("podpernezarizeni_t"), f.get("typsloupu_t"), f"owner {own}" if own else None,
+            f"managed by {man}" if man and man != own else None,
             (f.get("popisobjektu") or "").strip() or None, f"changed {f.get('datumzmeny')}" if f.get("datumzmeny") else None]
     return "; ".join(str(b) for b in bits if b)
 

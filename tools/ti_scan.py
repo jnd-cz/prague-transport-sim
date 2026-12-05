@@ -286,7 +286,8 @@ def run(steps, frame, held, phases=PHASES, draw=fetch_png, ask=None, pause=PAUSE
 # ---- the extras (the maintainer, 2026-12-05): small marks, the electric network's stations, the cables' drawings ----
 
 SMALL = 4                # pixels: a mark this big or more, re-read from the kept drawings (a support cut by a border)
-ST_HALF, ST_STEP = 800.0, 1550.0   # m: a station drawing's half side (2 m a pixel) and the grid's step
+ST_HALF, ST_STEP = 400.0, 780.0    # m: a station drawing's half side (1 m a pixel: at 2 m the service draws only the large
+                                   # stations, 36 over Prague, all PRE's, 2026-12-05) and the grid's step
 ST_NEAR = 400.0          # m from a tram or trolleybus track or a railway: a station asked (DPP's traction substations)
 ST_ASK = "el_ved_st_p,el_ved_st_b"
 EXTRAS = ("small", "stations", "cables")
@@ -359,8 +360,13 @@ def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, sto
     import shapely
     from PIL import Image
     st = held.doc.setdefault("stations", {"tiles": {}, "found": {}})
+    if st.get("half") != ST_HALF:   # (drawings of another scale kept apart)
+        old = {k: v for k, v in st.items() if k != "half"}
+        if old.get("tiles"):
+            held.doc[f"stations_{st.get('half', 800.0):.0f}"] = old
+        st = held.doc["stations"] = {"half": ST_HALF, "tiles": {}, "found": {}}
     shapely.prepare(near)
-    wins = tiles(city, ST_STEP, ST_HALF)
+    wins = tiles(city.intersection(near.buffer(ST_NEAR)), ST_STEP, ST_HALF)
     log(f"stations: {len(wins)} drawings, {sum(f'{x:.0f},{y:.0f}' not in st['tiles'] for x, y in wins)} not drawn yet")
     n = 0
     for x, y in wins:
@@ -374,7 +380,7 @@ def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, sto
             png = draw(p)
             if pngs:
                 os.makedirs(os.path.join(pngs, "stations"), exist_ok=True)
-                with replacing(os.path.join(pngs, "stations", f"{e0:.0f}_{n0:.0f}.png"), "wb") as fh:
+                with replacing(os.path.join(pngs, "stations", f"{e0:.0f}_{n0:.0f}_{ST_HALF:.0f}.png"), "wb") as fh:
                     fh.write(png)
             st["tiles"][key] = {"e": round(e0, 1), "n": round(n0, 1),
                                 "blobs": blobs(np.asarray(Image.open(io.BytesIO(png)).convert("RGB")), e0, n0, ST_HALF)}

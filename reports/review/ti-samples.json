@@ -1,0 +1,2828 @@
+{
+ "schema": 1,
+ "issue": 277,
+ "line": "17",
+ "title": "What the TI map service's supports really are, by sample",
+ "findings": [
+  {
+   "kind": "ti sample",
+   "id": "ti@-741877.5,-1041762.9",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 928.46,
+   "y": 1261.1,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 928.46,
+     "y": 1261.1,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 06:01:55. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742312.3,-1042545.5",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 493.74,
+   "y": 478.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 493.74,
+     "y": 478.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 06:09:55. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742377.0,-1041738.7",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 429.0,
+   "y": 1285.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 429.0,
+     "y": 1285.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 05:59:17. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741478.5,-1044960.7",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 1327.54,
+   "y": -1936.7,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 1327.54,
+     "y": -1936.7,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 06:08:07. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742296.6,-1041423.9",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 509.4,
+   "y": 1600.1,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 509.4,
+     "y": 1600.1,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 06:00:39. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-743997.9,-1044218.5",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -1191.86,
+   "y": -1194.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -1191.86,
+     "y": -1194.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 23/02/2026 12:44:49. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744274.4,-1041267.3",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -1468.4,
+   "y": 1756.7,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -1468.4,
+     "y": 1756.7,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 06/02/2026 13:30:05. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742130.1,-1041623.7",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": 675.86,
+   "y": 1400.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": 675.86,
+     "y": 1400.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 03/09/2024 06:01:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745104.7,-1044356.5",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -2298.7,
+   "y": -1332.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -2298.7,
+     "y": -1332.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 02/03/2026 08:11:58. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-743990.3,-1043673.5",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -1184.26,
+   "y": -649.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -1184.26,
+     "y": -649.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 19/02/2026 13:48:35. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742848.0,-1041323.1",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -42.0,
+   "y": 1700.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -42.0,
+     "y": 1700.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 09/02/2026 15:12:36. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744256.9,-1041181.1",
+   "title": "a hook on a building (`hák`) (1285 of this kind)",
+   "x": -1450.94,
+   "y": 1842.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "hook",
+   "marks": [
+    {
+     "x": -1450.94,
+     "y": 1842.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a span wire of the tram's or trolleybus's line tied there",
+    "a span wire with a lamp only",
+    "both: the line's span wire and a lamp",
+    "a hook with nothing on it",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a hook on a building (`hák`) at the mark: hák; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 06/02/2026 13:30:05. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 1285 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745969.6,-1040752.3",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -3163.6,
+   "y": 2271.73,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -3163.6,
+     "y": 2271.73,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 11/09/2026 23:01:16. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744692.4,-1044472.1",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -1886.36,
+   "y": -1448.07,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -1886.36,
+     "y": -1448.07,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 27/11/2026 10:14:48. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-743543.8,-1044435.7",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -737.84,
+   "y": -1411.67,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -737.84,
+     "y": -1411.67,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 16/01/2025 08:54:57. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-740201.1,-1041598.1",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": 2604.92,
+   "y": 1425.94,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": 2604.92,
+     "y": 1425.94,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 13/07/2026 22:49:02. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-740274.6,-1044740.3",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": 2531.44,
+   "y": -1716.27,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": 2531.44,
+     "y": -1716.27,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 16/01/2025 19:13:48. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-740654.0,-1045678.9",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": 2152.01,
+   "y": -2654.89,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": 2152.01,
+     "y": -2654.89,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 06/03/2026 22:52:06. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748801.4,-1044369.7",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -5995.4,
+   "y": -1345.67,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -5995.4,
+     "y": -1345.67,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 05/03/2026 22:57:13. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-746374.0,-1041291.5",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -3568.0,
+   "y": 1732.53,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -3568.0,
+     "y": 1732.53,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 11/09/2026 23:01:16. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748672.4,-1044381.7",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -5866.44,
+   "y": -1357.67,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -5866.44,
+     "y": -1357.67,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 05/03/2026 22:57:13. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-750558.7,-1041313.7",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": -7752.72,
+   "y": 1710.34,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": -7752.72,
+     "y": 1710.34,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 15/05/2026 23:36:09. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742194.8,-1046303.9",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": 611.19,
+   "y": -3279.89,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": 611.19,
+     "y": -3279.89,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 27/11/2026 10:13:39. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-738864.0,-1045394.1",
+   "title": "an overhead line pole of the city's or THMP's (109 of this kind)",
+   "x": 3942.04,
+   "y": -2370.07,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-city",
+   "marks": [
+    {
+     "x": 3942.04,
+     "y": -2370.07,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the tram's or trolleybus's overhead line",
+    "a lamp's pole",
+    "a pole carrying both",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of the city's or THMP's at the mark: sloup trakčního vedení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 14/03/2025 07:11:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 109 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741144.4,-1043045.7",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1661.59,
+   "y": -21.69,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1661.59,
+     "y": -21.69,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:52:11. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741300.5,-1041563.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1505.48,
+   "y": 1460.94,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1505.48,
+     "y": 1460.94,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; changed 26/05/2026 11:07:42. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-749311.9,-1054406.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": -6505.9,
+   "y": -11382.05,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": -6505.9,
+     "y": -11382.05,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-749611.3,-1054609.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": -6805.32,
+   "y": -11585.06,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": -6805.32,
+     "y": -11585.06,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741272.4,-1042630.3",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1533.56,
+   "y": 393.73,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1533.56,
+     "y": 393.73,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:52:11. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741684.5,-1041239.3",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1121.48,
+   "y": 1784.74,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1121.48,
+     "y": 1784.74,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; changed 26/05/2026 11:07:42. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-749358.8,-1054441.9",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": -6552.79,
+   "y": -11417.89,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": -6552.79,
+     "y": -11417.89,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-738345.3,-1042028.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 4460.7,
+   "y": 995.95,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 4460.7,
+     "y": 995.95,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 06:41:14. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-749911.2,-1054682.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": -7105.2,
+   "y": -11658.07,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": -7105.2,
+     "y": -11658.07,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; betonový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-750407.0,-1054697.1",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": -7600.99,
+   "y": -11673.09,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": -7600.99,
+     "y": -11673.09,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741529.4,-1041228.3",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1276.6,
+   "y": 1795.73,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1276.6,
+     "y": 1795.73,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; changed 26/05/2026 11:07:42. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741044.0,-1043072.9",
+   "title": "an overhead line pole of Správa železnic (552 of this kind)",
+   "x": 1762.01,
+   "y": -48.89,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "traction-sz",
+   "marks": [
+    {
+     "x": 1762.01,
+     "y": -48.89,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has an overhead line pole of Správa železnic at the mark: sloup trakčního vedení; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:52:11. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 552 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-746802.5,-1046036.0",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -3996.5,
+   "y": -3011.98,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -3996.5,
+     "y": -3011.98,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 31/01/2025 13:32:05. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-746259.5,-1051155.0",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -3453.54,
+   "y": -8130.97,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -3453.54,
+     "y": -8130.97,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735131.0,-1047700.6",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 7675.0,
+   "y": -4676.56,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 7675.0,
+     "y": -4676.56,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:39:42. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-739301.2,-1046986.2",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 3504.8,
+   "y": -3962.16,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 3504.8,
+     "y": -3962.16,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 26/02/2025 11:55:23. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744804.0,-1047455.4",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -1998.0,
+   "y": -4431.36,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -1998.0,
+     "y": -4431.36,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 31/01/2025 13:32:05. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748432.3,-1053693.2",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -5626.26,
+   "y": -10669.17,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -5626.26,
+     "y": -10669.17,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744710.9,-1049393.6",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -1904.94,
+   "y": -6369.57,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -1904.94,
+     "y": -6369.57,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:22:55. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-730403.3,-1045285.6",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 12402.67,
+   "y": -2261.58,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 12402.67,
+     "y": -2261.58,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:04:16. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-734936.8,-1047734.6",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 7869.2,
+   "y": -4710.56,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 7869.2,
+     "y": -4710.56,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:39:42. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-746266.9,-1051219.2",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": -3460.87,
+   "y": -8195.18,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": -3460.87,
+     "y": -8195.18,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-730320.3,-1045286.6",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 12485.7,
+   "y": -2262.56,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 12485.7,
+     "y": -2262.56,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:04:16. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-732613.9,-1042132.4",
+   "title": "another pole of Správa železnic (`sloup jiný`) (154 of this kind)",
+   "x": 10192.1,
+   "y": 891.64,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "sz-other",
+   "marks": [
+    {
+     "x": 10192.1,
+     "y": 891.64,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a signal",
+    "a pole of the railway's overhead line",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has another pole of Správa železnic (`sloup jiný`) at the mark: sloup jiný; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:33:36. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 154 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-738325.8,-1041157.3",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": 4480.2,
+   "y": 1866.73,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": 4480.2,
+     "y": 1866.73,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - ÚD 611; changed 04/09/2026 18:18:27. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745465.8,-1043689.1",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -2659.81,
+   "y": -665.09,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -2659.81,
+     "y": -665.09,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 810d; changed 04/09/2026 19:35:06. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751406.6,-1041135.9",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -8600.64,
+   "y": 1888.13,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -8600.64,
+     "y": 1888.13,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - ÚD 662; changed 22/08/2024 14:10:45. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744080.9,-1044037.3",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -1274.92,
+   "y": -1013.26,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -1274.92,
+     "y": -1013.26,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - ÚD 702; changed 27/05/2026 10:23:57. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745197.5,-1044001.1",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -2391.52,
+   "y": -977.06,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -2391.52,
+     "y": -977.06,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - ÚD 704; changed 27/05/2026 10:23:57. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744512.2,-1043990.9",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -1706.24,
+   "y": -966.87,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -1706.24,
+     "y": -966.87,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 803a; changed 27/05/2026 10:23:57. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735572.6,-1039557.7",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": 7233.41,
+   "y": 3466.31,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": 7233.41,
+     "y": 3466.31,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 721b; changed 04/09/2026 18:18:27. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744069.8,-1044143.9",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -1263.8,
+   "y": -1119.87,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -1263.8,
+     "y": -1119.87,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 802a; changed 27/05/2026 10:23:57. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745383.0,-1039913.9",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -2577.04,
+   "y": 3110.13,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -2577.04,
+     "y": 3110.13,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 798b; changed 08/10/2026 00:25:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-750488.4,-1041317.3",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -7682.41,
+   "y": 1706.71,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -7682.41,
+     "y": 1706.71,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - ÚD 661; changed 22/08/2024 14:10:45. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751408.4,-1041107.9",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -8602.41,
+   "y": 1916.11,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -8602.41,
+     "y": 1916.11,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 763a; changed 22/08/2024 14:10:45. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751441.6,-1041107.7",
+   "title": "a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line (40 of this kind)",
+   "x": -8635.6,
+   "y": 1916.33,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "ud-nb",
+   "marks": [
+    {
+     "x": -8635.6,
+     "y": 1916.33,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "the insulator or the feeder cable seen",
+    "a plain pole of the line",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a section insulator's (ÚD) or feeder point's (NB) pole of the trolleybus line at the mark: sloup trakčního vedení; kovový; owner Dopravní podnik hl. m. Prahy, akciová společnost; JDCT (tram) - NB 763b; changed 22/08/2024 14:10:45. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 40 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751774.6,-1040859.3",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -8968.6,
+   "y": 2164.7,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -8968.6,
+     "y": 2164.7,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1096503; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751888.4,-1040550.5",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -9082.4,
+   "y": 2473.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -9082.4,
+     "y": 2473.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1094102; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752094.5,-1040423.7",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -9288.5,
+   "y": 2600.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -9288.5,
+     "y": 2600.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1101540; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752050.9,-1040440.7",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -9244.9,
+   "y": 2583.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -9244.9,
+     "y": 2583.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1101489; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752931.5,-1039129.5",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10125.5,
+   "y": 3894.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10125.5,
+     "y": 3894.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1097281; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751738.7,-1040550.1",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -8932.7,
+   "y": 2473.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -8932.7,
+     "y": 2473.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1101481; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752780.9,-1039286.7",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -9974.9,
+   "y": 3737.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -9974.9,
+     "y": 3737.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1094331; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-753084.8,-1039316.7",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10278.8,
+   "y": 3707.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10278.8,
+     "y": 3707.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1097276; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-753224.0,-1039455.1",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10418.0,
+   "y": 3568.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10418.0,
+     "y": 3568.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1096950; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-753260.6,-1039635.7",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10454.6,
+   "y": 3388.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10454.6,
+     "y": 3388.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1097012; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752933.4,-1039062.5",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10127.4,
+   "y": 3961.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10127.4,
+     "y": 3961.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1094170; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-752992.9,-1039211.3",
+   "title": "a lattice mast of Letiště Praha (583 of this kind)",
+   "x": -10186.9,
+   "y": 3812.7,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-airport",
+   "marks": [
+    {
+     "x": -10186.9,
+     "y": 3812.7,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lighting mast",
+    "a radio or radar mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of Letiště Praha at the mark: stožár příhradový; nezjištěno; owner Letiště Praha, a. s.; 1094356; changed 22/01/2026 09:50:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 583 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742783.1,-1052105.5",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 22.9,
+   "y": -9081.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 22.9,
+     "y": -9081.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735005.8,-1043776.1",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 7800.2,
+   "y": -752.1,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 7800.2,
+     "y": -752.1,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748471.9,-1043256.1",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": -5665.9,
+   "y": -232.1,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": -5665.9,
+     "y": -232.1,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-732390.6,-1049458.9",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 10415.4,
+   "y": -6434.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 10415.4,
+     "y": -6434.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-739203.6,-1046860.3",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 3602.4,
+   "y": -3836.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 3602.4,
+     "y": -3836.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-742886.9,-1052378.5",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": -80.9,
+   "y": -9354.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": -80.9,
+     "y": -9354.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-734288.5,-1034989.3",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 8517.5,
+   "y": 8034.7,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 8517.5,
+     "y": 8034.7,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner ČEZ Distribuce, a. s.; VN 315836 /6; changed 12/07/2024 10:06:04. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-739152.3,-1046836.5",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 3653.7,
+   "y": -3812.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 3653.7,
+     "y": -3812.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735080.3,-1044182.5",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 7725.7,
+   "y": -1158.5,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 7725.7,
+     "y": -1158.5,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-728293.1,-1053791.9",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 14512.9,
+   "y": -10767.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 14512.9,
+     "y": -10767.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner ČEZ Distribuce, a. s.; VN 301103 /13; changed 12/07/2024 10:06:04. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-733453.6,-1048455.3",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": 9352.4,
+   "y": -5431.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": 9352.4,
+     "y": -5431.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748288.1,-1042976.7",
+   "title": "a lattice mast of PREdistribuce or ČEZ (131 of this kind)",
+   "x": -5482.1,
+   "y": 47.3,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lattice-power",
+   "marks": [
+    {
+     "x": -5482.1,
+     "y": 47.3,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a high-voltage pylon",
+    "a lighting mast",
+    "another mast",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a lattice mast of PREdistribuce or ČEZ at the mark: stožár příhradový; kovový; owner PREdistribuce, a.s.; managed by Pražská energetika, a.s.; changed 11/07/2024 10:13:24. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 131 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744869.6,-1040528.3",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": -2063.59,
+   "y": 2495.71,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": -2063.59,
+     "y": 2495.71,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 11/09/2026 23:01:16. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-733988.1,-1043088.0",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 8817.93,
+   "y": -63.98,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 8817.93,
+     "y": -63.98,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:10:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-736613.6,-1041132.7",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 6192.36,
+   "y": 1891.33,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 6192.36,
+     "y": 1891.33,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 13/02/2025. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-736583.2,-1041121.7",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 6222.84,
+   "y": 1902.33,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 6222.84,
+     "y": 1902.33,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 13/02/2025. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-733970.8,-1043098.2",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 8835.2,
+   "y": -74.16,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 8835.2,
+     "y": -74.16,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:10:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-748285.5,-1053522.6",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": -5479.46,
+   "y": -10498.57,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": -5479.46,
+     "y": -10498.57,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; owner Správa železnic, státní organizace; n/a; changed 01/05/2025 06:24:21. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-732314.9,-1044358.2",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 10491.13,
+   "y": -1334.18,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 10491.13,
+     "y": -1334.18,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:10:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741338.8,-1041815.6",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 1467.2,
+   "y": 1208.44,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 1467.2,
+     "y": 1208.44,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:52:11. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741337.9,-1041854.2",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 1468.14,
+   "y": 1169.83,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 1468.14,
+     "y": 1169.83,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; owner Správa železnic, státní organizace; n/a; changed 03/02/2025 06:52:11. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741808.7,-1041279.8",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 997.3,
+   "y": 1744.15,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 997.3,
+     "y": 1744.15,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; owner HLAVNÍ MĚSTO PRAHA; managed by Technologie hlavního města Prahy, a.s.; changed 20/03/2026 22:38:09. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-738981.6,-1046378.9",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 3824.4,
+   "y": -3354.9,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 3824.4,
+     "y": -3354.9,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; kovový; managed by Technologie hlavního města Prahy, a.s.; changed 16/01/2025 23:13:50. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-732289.5,-1044353.6",
+   "title": "a public lighting pole (53 of this kind)",
+   "x": 10516.53,
+   "y": -1329.58,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "lighting",
+   "marks": [
+    {
+     "x": 10516.53,
+     "y": -1329.58,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a lamp's pole",
+    "a pole of the tram's overhead line carrying a lamp",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a public lighting pole at the mark: sloup elektrického veřejného osvětlení; nezjištěno; owner Správa železnic, státní organizace; n/a; changed 10/02/2025 07:10:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 53 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-728699.7,-1041707.2",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 14106.3,
+   "y": 1316.84,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 14106.3,
+     "y": 1316.84,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-741858.9,-1049339.8",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 947.14,
+   "y": -6315.77,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 947.14,
+     "y": -6315.77,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; dřevěný; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-739539.7,-1046076.6",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 3266.34,
+   "y": -3052.57,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 3266.34,
+     "y": -3052.57,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-729956.0,-1052723.6",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 12850.0,
+   "y": -9699.56,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 12850.0,
+     "y": -9699.56,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; dřevěný; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745084.4,-1049909.0",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": -2278.4,
+   "y": -6884.96,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": -2278.4,
+     "y": -6884.96,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-739043.9,-1046970.8",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 3762.06,
+   "y": -3946.77,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 3762.06,
+     "y": -3946.77,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-745953.7,-1055123.0",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": -3147.74,
+   "y": -12098.97,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": -3147.74,
+     "y": -12098.97,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-751974.5,-1040637.4",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": -9168.54,
+   "y": 2386.63,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": -9168.54,
+     "y": 2386.63,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735778.1,-1047517.6",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 7027.94,
+   "y": -4493.57,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 7027.94,
+     "y": -4493.57,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-728023.2,-1041602.0",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 14782.8,
+   "y": 1422.04,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 14782.8,
+     "y": 1422.04,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-735773.8,-1042488.2",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": 7032.2,
+   "y": 535.84,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": 7032.2,
+     "y": 535.84,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  },
+  {
+   "kind": "ti sample",
+   "id": "ti@-744524.8,-1052376.0",
+   "title": "a pole of CETIN (`sloup jiný`) (857 of this kind)",
+   "x": -1718.8,
+   "y": -9351.96,
+   "mag": 1.0,
+   "status": "review",
+   "sample": "cetin",
+   "marks": [
+    {
+     "x": -1718.8,
+     "y": -9351.96,
+     "label": "the map service's support",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "a telecom pole",
+    "a lamp's pole",
+    "another pole",
+    "nothing there",
+    "unsure"
+   ],
+   "info": "The public TI map service has a pole of CETIN (`sloup jiný`) at the mark: sloup jiný; betonový; owner CETIN a.s.; changed 11/07/2024 13:47:08. What stands there? The orthophoto shows the place; Street View or Mapillary often shows what the pole carries. One card of 12 sampled from the 857 of this kind."
+  }
+ ]
+}
