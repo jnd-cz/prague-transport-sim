@@ -87,6 +87,11 @@ SOURCES = [
                "97d2c9c11aa9478cb21b469b8a4f820e; URLs, date and hashes in raw/ipr-dtm/provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/ipr_dtm.py --fetch (2 GB); fetch unzips it; the city mesh's build checks the datum (dmr5g.datum_check)"},
+    {"name": "ipr-dsm", "globs": ["raw/ipr-dsm/DSM.zip", "raw/ipr-dsm/*.json"], "unzip": True,
+     "source": "IPR Praha, Digitální model povrchu - 1m (photogrammetric, aerial images of spring 2026), ArcGIS item "
+               "a6120ef1652e4df2b1202c1a8ad4e0c7 of opendatapraha; URLs, date and hashes in raw/ipr-dsm/provenance.json",
+     "licence": "CC BY (the item states no version), datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/ipr_dsm.py --fetch (1.8 GB); fetch unzips it"},
     {"name": "dtmpoints", "globs": ["raw/dtmpoints/*.json"],
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",

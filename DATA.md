@@ -336,6 +336,16 @@ records and writes `raw/ipr-dtm/provenance.json` (URLs, date, sizes, SHA-256); `
 build reads only the tiles it needs. Its datum and what was measured: [source per
 layer](docs/decisions/2026-10-30-source-per-layer.md).
 
+### IPR 1 m surface
+
+`python -P -E tools/ipr_dsm.py --fetch` downloads `DSM.zip` (1.80 GB; #1052) with its catalogue record and writes
+`raw/ipr-dsm/provenance.json`; `fetch` unzips it into `raw/ipr-dsm/DSM/`. The zip holds one BigTIFF,
+`DSM_1m_voda.tif` (35,000 x 26,000 float32 cells of 1 m, uncompressed, tiled 256 x 256, no-data NaN), a world file and
+IPR's metadata. The catalogue states no cell size, coordinate system or datum; the file's GeoKeys say "S-JTSK / Krovak
+East North + Baltic 1977 height", and its cells' edges lie on whole metres (the top-left centre is (-757499.5,
+-1034000.5)). Its lineage names the 2026 spring flight (`DSM2026`, `Jaro_DSM`), copied on 2026-11-25.
+`python -P -E tools/ipr_dsm.py` checks the file's layout and prints a few heights.
+
 ### Archived DTMP track heights
 
 `python -P -E tools/dtmp_tracks.py --fetch --acquire-only` acquires the archived tram-axis layer
