@@ -7,7 +7,7 @@ the orthophoto, and the answers into data/truth.json.
 
 **The supports known** (`known`): the archive's poles and wall brackets (raw/dtmpoints/city.json, of June 2024), the
 supports the TI map service drew in the archive's gaps (raw/dtm-ti-wms/supports.json `gaps`, tools/ti_supports.py
---gaps: DPP's, numbered or not), OSM's catenary masts, the poles placed in this review (data/truth.json
+--gaps: DPP's, numbered or not) and along every track (raw/dtm-ti-wms/scan.json, tools/ti_scan.py), OSM's catenary masts, the poles placed in this review (data/truth.json
 `tractionPoles`) and, on a bridge, the archive's lamp posts within REACH of its track: a bridge's lamp posts carry the
 wire (the maintainer, 2026-12-02, #277).
 
@@ -81,9 +81,11 @@ def archive_points(raw, frame, kods):
     return np.column_stack([np.ravel(x), np.ravel(y)])
 
 
-def service_points(doc, frame):
-    """The supports the map service drew in the gaps (DPP's) as an (n, 2) array in the city frame."""
-    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in SERVICE_KINDS]
+def service_points(doc, frame, scan=None):
+    """The supports the map service drew (tools/ti_supports.py's dots; tools/ti_scan.py's, `scan`) of SERVICE_KINDS as an
+    (n, 2) array in the city frame."""
+    found = [r for r in list((doc.get("gaps") or {}).get("found", {}).values()) + list((scan or {}).get("found", {}).values())
+             if T.what(r) in SERVICE_KINDS]
     if not found:
         return np.zeros((0, 2))
     return np.array([[float(v) for v in frame.from_jtsk(r["e"], r["n"])] for r in found], float)
@@ -242,7 +244,12 @@ def load(root=ROOT):
     lines = city_tiles.edges(g)
     ms = osm_local.nodes(lambda t: t.get("power") == "catenary_mast")
     mx, my = F.xy([m["lat"] for m in ms], [m["lon"] for m in ms]) if ms else ([], [])
-    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F),
+    scan = None
+    sp = os.path.join(root, "raw", "dtm-ti-wms", "scan.json")
+    if os.path.exists(sp):   # (tools/ti_scan.py: the service's drawings along every track, 2026-12-05)
+        with open(sp, encoding="utf-8") as f:
+            scan = json.load(f)
+    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F, scan),
                "osm": np.column_stack([np.ravel(mx), np.ravel(my)]) if ms else np.zeros((0, 2)),
                "lamp": bridge_lamps(archive_points(raw, F, (LAMP,)), lines, st["bridges"]),
                "placed": np.array([[q["x"], q["y"]] for q in placed], float).reshape(-1, 2)}
