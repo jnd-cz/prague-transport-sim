@@ -7,6 +7,7 @@ line poles by number, the feeder points (`NB`, napájecí bod: DPP's power cable
     python -P -E tools/ti_supports.py --ask --box W,S,E,N --minutes 30   # asks the map service at the poles in the box
     python -P -E tools/ti_supports.py --gaps                # the track with no archive support near it, by stretch
     python -P -E tools/ti_supports.py --gaps --ask --minutes 90   # reads the service's drawing along those stretches
+    python -P -E tools/ti_supports.py --along --ask --minutes 600 # the same along every track
 
 The source is the map service "DTM kraje - WMS technická infrastruktura" (CZ-70883858-DTMK-dtm_ti_ver: the public part
 of TI, no login; IPR's rules I.8: CC BY 4.0 for map viewing services, datový podklad © IPR Praha). It draws an area
@@ -20,6 +21,14 @@ the city's track (data/city.graph.json) GAP m and more with no archive pole or w
 gap. With `--ask` the service draws its supports layer along each gap (squares of 2 WIN m at 0.2 m a pixel: it draws
 supports at fine scales only), every dot of the drawing within REACH m of a track and not at an archive support is
 asked as a pole is, and the answers are kept under `gaps` in the same file, by the dot's place.
+
+**Along every track** (`--along`, the maintainer, 2026-12-04: spans are often shorter than the gaps' 60 m, in curves and
+depots more supports stand, and a pole moved or added since 2024 beside an archive one leaves no gap): the same drawings
+along all of the graph's track, the windows the gaps drew skipped; a dot is asked unless it lies within KNOWN m of an
+archive pole the service was asked at (the second layer's) or of a dot asked before. Kept under `gaps` with the rest.
+The run of 2026-12-04 (1,392 drawings) found 761 supports more: 669 DPP's poles, 107 other owners' overhead line poles
+(the city's and THMP's 92, Správa železnic's 15), 298 hooks on buildings (`hák`, THMP's) and 6 wall brackets. At 8 of
+the archive's wall brackets in the centre the service has nothing on any layer within 20 m: its hooks are its own.
 """
 import argparse
 import json
@@ -49,6 +58,8 @@ SAMPLE = 5.0               # m between a track's samples
 WIN, WIN_PX = 80.0, 800    # m half a drawing's side and its pixels: 0.2 m a pixel, where the service draws supports
 DOT_DARK, DOT_MIN = 110, 12   # a support's dot in the drawing: grey under this, this many pixels or more (Veleslavín)
 KNOWN = 2.0                # m: a dot this near an archive support is that support
+TRACTION = "sloup trakčního vedení"
+HOOKS = {"hák", "nástěnná konzola"}   # a support on a building: where a span wire is tied
 
 
 def poles(raw, frame, box=None):
@@ -130,15 +141,16 @@ def drawing(e, n, half=WIN, px=WIN_PX):
             "height": px, "format": "image/png", "transparent": "false"}
 
 
-def dots(grey, e0, n0, half=WIN):
-    """The support dots of a drawing (a 2-D grey array, rows from the north) as [(e, n)] S-JTSK, (e0, n0) its centre."""
+def dots(grey, e0, n0, half=WIN, least=None):
+    """The support dots of a drawing (a 2-D grey array, rows from the north) as [(e, n)] S-JTSK, (e0, n0) its centre;
+    a dot is `least` pixels or more (DOT_MIN)."""
     import numpy as np
     from scipy import ndimage
     px = grey.shape[0]
     lab, _ = ndimage.label(np.asarray(grey) < DOT_DARK)
     out = []
     for k, sl in enumerate(ndimage.find_objects(lab), 1):
-        if sl is None or int((lab[sl] == k).sum()) < DOT_MIN:
+        if sl is None or int((lab[sl] == k).sum()) < (least or DOT_MIN):
             continue
         cy, cx = ndimage.center_of_mass(lab[sl] == k)
         cy, cx = cy + sl[0].start, cx + sl[1].start
@@ -171,6 +183,14 @@ def ask_gaps(wins, frame, lines, sup, held, ask=city_signs.ask, draw=get_image, 
     import shapely
     from scipy.spatial import cKDTree
     tree, near = shapely.STRtree(lines), cKDTree(sup) if len(sup) else None
+    cell = {}   # (the dots asked, by 5 m cell in S-JTSK: the windows overlap, and a dot's centre moves by a pixel)
+
+    def seen(e, nn):
+        i, j = int(e // 5), int(nn // 5)
+        return any(abs(p[0] - e) <= KNOWN and abs(p[1] - nn) <= KNOWN
+                   for a in (i - 1, i, i + 1) for b in (j - 1, j, j + 1) for p in cell.get((a, b), ()))
+    for r in held["found"].values():
+        cell.setdefault((int(r["e"] // 5), int(r["n"] // 5)), []).append((r["e"], r["n"]))
     n = 0
     for x, y in wins:
         key = f"{x:.0f},{y:.0f}"
@@ -189,8 +209,9 @@ def ask_gaps(wins, frame, lines, sup, held, ask=city_signs.ask, draw=get_image, 
             if near is not None and near.query((lx, ly))[0] <= KNOWN:
                 continue
             k = f"{e:.1f},{nn:.1f}"
-            if k in held["found"]:
+            if k in held["found"] or seen(e, nn):
                 continue
+            cell.setdefault((int(e // 5), int(nn // 5)), []).append((e, nn))
             res = ask(question(e, nn), URL)
             if "features" not in res:
                 raise SystemExit(f"the map service: {str(res)[:200]}")
@@ -243,7 +264,8 @@ def ask_at(todo, held, ask=city_signs.ask, pause=1.0, until=None, log=None, save
 
 def what(rec):
     """What an answer says of the pole: 'ÚD', 'NB', 'numbered', 'unnumbered' (DPP's support without a number),
-    'other' (a support of another owner or kind alone), 'none'."""
+    'traction' (another owner's overhead line pole), 'hook' (a hook or bracket on a building), 'other' (a support of
+    another kind alone), 'none'."""
     sup = [f for f in rec["features"] if f.get("layer") == "sdil_st_ti_podp_zar"]
     dpp = [f for f in sup if OWNER in (f.get("nazevvlastnika") or "")]
     for f in dpp:
@@ -254,7 +276,14 @@ def what(rec):
             return "NB"
     if any((f.get("popisobjektu") or "").split(" - ", 1)[-1].strip() and " - " in (f.get("popisobjektu") or "") for f in dpp):
         return "numbered"
-    return "unnumbered" if dpp else "other" if sup else "none"
+    if dpp:
+        return "unnumbered"
+    kinds = {f.get("podpernezarizeni_t") for f in sup}
+    if TRACTION in kinds:   # (another owner's: the city's, THMP's, Správa železnic's; 107 along the track, 2026-12-04)
+        return "traction"
+    if kinds & HOOKS:       # (a building's: 298 hooks, THMP's, a median 9 m from a track, 2026-12-04)
+        return "hook"
+    return "other" if sup else "none"
 
 
 def cables(rec):
@@ -270,6 +299,7 @@ def main():
     ap.add_argument("--minutes", type=float, default=30.0, help="stop asking after this long")
     ap.add_argument("--points", default=POINTS, help="the archive's points (tools/city_points.py's answer)")
     ap.add_argument("--gaps", action="store_true", help="the track with no archive support near it; with --ask, the service's drawing there")
+    ap.add_argument("--along", action="store_true", help="as --gaps, along every track")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     held, doc = {}, {}
@@ -277,7 +307,7 @@ def main():
         with open(OUT, encoding="utf-8") as fh:
             doc = json.load(fh)
         held = doc["poles"]
-    if a.gaps:
+    if a.gaps or a.along:
         return main_gaps(a, doc)
     if a.ask:
         with open(a.points, encoding="utf-8") as fh:
@@ -316,12 +346,19 @@ def main_gaps(a, doc):
         g = json.load(fh)
     F = geo.Frame()
     lines, sup = city_tiles.edges(g), supports(raw, F)
-    st = gaps(lines, sup)
     tot = sum(ln.length for ln in lines)
-    print(f"{len(sup)} archive supports; track {tot / 1000:.1f} km; {len(st)} stretches of {GAP:.0f} m and more with none within "
-          f"{REACH:.0f} m, {sum(r[3] for r in st) / 1000:.1f} km", flush=True)
-    wins = windows(st, lines)
     held = doc.setdefault("gaps", {"windows": {}, "found": {}})
+    if a.along:
+        import numpy as np
+        st = [(e, 0.0, round(ln.length, 1), round(ln.length, 1)) for e, ln in enumerate(lines) if ln.length > 0]
+        asked = [F.from_jtsk(e, n) for _, e, n in poles(raw, F)] + [F.from_jtsk(r["e"], r["n"]) for r in held["found"].values()]
+        sup = np.array([(float(x), float(y)) for x, y in asked]).reshape(-1, 2)
+        print(f"track {tot / 1000:.1f} km, all of it; {len(sup)} places asked before (the second layer's poles, the dots)", flush=True)
+    else:
+        st = gaps(lines, sup)
+        print(f"{len(sup)} archive supports; track {tot / 1000:.1f} km; {len(st)} stretches of {GAP:.0f} m and more with none within "
+              f"{REACH:.0f} m, {sum(r[3] for r in st) / 1000:.1f} km", flush=True)
+    wins = windows(st, lines)
     print(f"{len(wins)} drawings of {2 * WIN:.0f} m cover them, {sum(f'{x:.0f},{y:.0f}' not in held['windows'] for x, y in wins)} not drawn yet", flush=True)
     if a.ask:
         def save():
