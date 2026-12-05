@@ -199,7 +199,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py --cit… · DEVELOPING.md › The city's steps
 - `contactors.js` (page): Run by tools/test_sounds.py: real TR37 transitions, recorded before the audio frame (#590).
 - `crossingSlab.js` (page): Rendered pedestrian surfaces above rail heads, grouped in 20 m route sections (#146).
-- `deck_planes.py` (-P -E): The survey's decks (level-1 areas) against IPR's surface model (#1018 step 3): which outline corners lie on the deck,
+- `deck_planes.py` (-P -E): The survey's decks (level-1 areas) against IPR's surface model (#1018 step 3): the corners on the storey below
 - `deck_ramps.py` (-P -E): IPR's ramps under a deck's end, in the raster as the readers see it and in the written ground (#996).
 - `decks.py` (-P -E): The survey's decks against the structures that carry them, as built (#445). · DEVELOPING.md › Review mode
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges along its route (tools/edge_lists.py, #715 ste… · DEVELOPING.md › A line's route

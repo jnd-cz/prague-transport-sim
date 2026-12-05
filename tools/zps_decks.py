@@ -7,7 +7,8 @@ beside it), and a deck's outline took their heights: on the Krejcárek viaduct (
 within 12 m of the route lie over 2 m under the rails, a tram area runs from 208.19 to 228.41 m; at Divadelní five of
 the nine pieces over the underpass sag to its floor at the portals. A vertex counts as a deck height where it is
 within TOL of its structure: the Mosty 3D model's top where the model is (tools/mosty3d.py), else the surveyed rails
-(DI, DTMP: tools/dtmp_tracks.py) where they stand on a structure (RAISED over IPR) within REACH. Under it by more, the
+(DI, DTMP: tools/dtmp_tracks.py) where they stand on a structure (RAISED over IPR) within REACH, else IPR's surface model
+(tools/ipr_dsm.py, Surface) where no building and no tree's crown stands over the deck (#1018). Under it by more, the
 vertex takes the structure's height plus the offset the deck's own vertices keep from it (the surveyed bed under the
 ballast is 0.73 m under the rails on the Krejcárek viaduct). Only on a deck that has vertices on that structure, or
 an area that lies inside a model with every vertex under it (Výtoň's railway on Železniční most); any other level-1
@@ -57,6 +58,11 @@ SIDEWALK = 10.0  # m from a street's way under a deck: its sidewalk, not a passa
 SLAB, MARGIN, MIN_SLAB = 1.0, 0.1, 0.3  # m: the default deck, the clearance's margin, the thinnest the page draws
 STREET = {"road", "sidewalk", "tram", "parking", "cycle", "island", "median", "paved", "platform"}
 RAMP_OVER, RAMP_LOW = 4.0, 1.0  # a deck area this far over IPR somewhere and within RAMP_LOW of it elsewhere: a ramp
+# IPR's surface model (#1052) as the structure where neither a model nor the rails are (#1018 step 3)
+SURFACE_OFFSET = 0.13  # m: the surface model over the terrain and the survey on open street, every line (#1052)
+SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
+CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
+SURFACE_GROUND = 0.7  # m off IPR's terrain: a corner on the storey below, which the surface may lift
 
 
 class Model:
@@ -149,6 +155,59 @@ class Model:
         return self._foot[fid]
 
 
+def inward(ring, poly, dist):
+    """Each corner of a ring ((n, 2)) moved dist m into the polygon along its bisector."""
+    P = np.asarray(ring, float)
+    e1 = P - np.roll(P, 1, 0)
+    e2 = np.roll(P, -1, 0) - P
+    for e in (e1, e2):
+        e /= np.maximum(np.hypot(*e.T), 1e-9)[:, None]
+    nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
+    flat = np.hypot(*nb.T) < 1e-6
+    nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
+    nb /= np.maximum(np.hypot(*nb.T), 1e-9)[:, None]
+    q = P + 0.5 * nb
+    nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
+    return P + dist * nb
+
+
+class Surface:
+    """IPR's surface model (tools/ipr_dsm.py, #1052) as a deck's structure where no model and no rails are: its height
+    SURFACE_IN m inside the area from each corner along the corner's bisector (a deck's edge smears over the next 1 m
+    cell), less SURFACE_OFFSET; none where that point lies under `cover` (the buildings, the trees' crowns: a roof or a
+    canopy over the deck is no witness of it) or the model has none. dsm: an IprDsm; frame: geo.Frame; ground: IPR's
+    terrain at local points (a corner it lifts lies on it: the storey below, check)."""
+
+    def __init__(self, dsm, frame, cover=None, ground=None):
+        self.dsm, self.F, self.ground = dsm, frame, ground
+        self.cover = None if cover is None or cover.is_empty else cover
+        if self.cover is not None:
+            shapely.prepare(self.cover)
+
+    def at(self, areas, where):
+        """The surface at each (area, ring, vertex) of where, NaN where it gives none."""
+        out = np.full(len(where), np.nan)
+        by = {}
+        for n, (ai, ri, vi) in enumerate(where):
+            by.setdefault((ai, ri), []).append((n, vi))
+        polys = {}
+        for (ai, ri), lst in by.items():
+            if ai not in polys:
+                a = areas[ai]
+                polys[ai] = shapely.Polygon(np.asarray(a["r"], float)[:, :2],
+                                            [np.asarray(h, float)[:, :2] for h in a.get("h", []) if len(h) >= 3]).buffer(0)
+            ring = np.asarray([q[:2] for q in _ring(areas[ai], ri)], float)
+            if len(ring) < 3 or polys[ai].is_empty:
+                continue
+            q = inward(ring, polys[ai], SURFACE_IN)[[vi for _, vi in lst]]
+            E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
+            z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
+            if self.cover is not None:
+                z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+            out[[n for n, _ in lst]] = z
+        return out
+
+
 class Rails:
     """Surveyed rail stations (zps_ground.rail_points) that stand on a structure: RAISED over IPR."""
 
@@ -212,7 +271,7 @@ def _ring(a, ri):
     return a["r"] if ri == 0 else a["h"][ri - 1]
 
 
-def check(areas, model, rails):
+def check(areas, model, rails, surface=None):
     """Level-1+ vertices more than TOL under their structure take its height and their deck's offset from it (in place).
     model: Model; rails: Rails. Returns counts by reason, the areas left under a structure no vertex of their deck is on,
     and the vertices a structure checks with its height there (flatten keeps them within TOL of it):
@@ -227,7 +286,8 @@ def check(areas, model, rails):
     on line 22 at 50.0850 N 14.3835 E. Each vertex takes the model's face nearest to its deck's median top (a portal or a
     truss over part of the deck is not the deck), the median where none is within TRUSS."""
     where, xyz = _vertices(areas)
-    out = {"vertices": {"model": 0, "rails": 0, "inside": 0}, "held": 0, "heldAreas": [], "over": 0, "checked": set()}
+    out = {"vertices": {"model": 0, "rails": 0, "surface": 0, "inside": 0}, "held": 0, "heldAreas": [], "over": 0,
+           "checked": set()}
     if not len(where):
         return out
     x, y, z = xyz.T
@@ -235,8 +295,12 @@ def check(areas, model, rails):
     rz = rails.at(x, y)
     on_model = np.isfinite(mz)
     on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER)
-    ref = np.where(on_model, mz, np.where(on_rails, rz, np.nan))
-    key = [("model", int(f)) if m else ("rails", 0) if r else None for m, f, r in zip(on_model, mid, on_rails)]
+    # (the surface model where neither is: the decks Mosty 3D has no model of and no surveyed track runs on, #1018)
+    sz = surface.at(areas, where) if surface is not None else np.full(len(z), np.nan)
+    on_surface = ~on_model & ~on_rails & np.isfinite(sz) & (z <= sz + OVER)
+    ref = np.where(on_model, mz, np.where(on_rails, rz, np.where(on_surface, sz, np.nan)))
+    key = [("model", int(f)) if m else ("rails", 0) if r else ("surface", 0) if sf else None
+           for m, f, r, sf in zip(on_model, mid, on_rails, on_surface)]
     off = z - ref
     agree = np.abs(off) <= TOL
     low = off < -TOL
@@ -256,6 +320,39 @@ def check(areas, model, rails):
             by_area.setdefault((ai, kk), []).append(oo)
             by_class.setdefault((gr, c, kk), []).append(oo)
             by_group.setdefault((gr, kk), []).append(oo)
+    # (the surface is everywhere: a lower deck's corner under a higher bridge, or under a roof the cover misses, is
+    # more than TOL under it too, and its deck has corners on it where it peeks out. A corner the surface lifts took
+    # the ground's line: it lies on IPR's terrain (SURFACE_GROUND), and the surface there lies within TOL of the plane
+    # through its deck's own corners on the surface within PLANE_REACH; else it stays, counted. Without these, lifts of
+    # 19-27 m: a sidewalk under the Chotkova ramp at Klárov, line 22 (-1014, 224), onto the road over it)
+    out["surfaceKept"] = 0
+    if surface is not None:
+        sf = np.array([k is not None and k[0] == "surface" for k in key])
+        cand = np.flatnonzero(low & sf)
+        if len(cand):
+            g = np.asarray(surface.ground(x[cand], y[cand]), float) if surface.ground is not None else np.full(len(cand), np.nan)
+            grp = np.array([group.get(w[0], w[0]) for w in where])
+            own = np.array([w[0] for w in where])
+            base = np.flatnonzero(agree & sf)
+            keep = np.zeros(len(cand), bool)
+            for i, n in enumerate(cand):
+                if not abs(z[n] - g[i]) <= SURFACE_GROUND:
+                    continue
+                # (the area's own corners on the surface first, its deck group's where it has too few: a ramp joined
+                # to a higher viaduct, Hlavní nádraží's road 1258 by the station, line 9 (1089, -330), took the
+                # viaduct's 208-210 m plane against its own 204-205 m and kept its corner on the ground)
+                near = np.hypot(x[base] - x[n], y[base] - y[n]) <= PLANE_REACH
+                m = base[near & (own[base] == own[n])]
+                if len(m) < 3:
+                    m = base[near & (grp[base] == grp[n])]
+                if len(m) < 3:
+                    continue
+                A = np.column_stack([x[m] - x[n], y[m] - y[n], np.ones(len(m))])
+                c, *_ = np.linalg.lstsq(A, z[m], rcond=None)
+                keep[i] = abs(ref[n] - c[2]) <= TOL
+            drop = cand[~keep]
+            low[drop] = False
+            out["surfaceKept"] = int(len(drop))
     held = {}
     for n in np.flatnonzero(low):
         ai, ri, vi = where[n]

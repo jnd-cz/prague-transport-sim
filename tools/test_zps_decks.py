@@ -56,7 +56,7 @@ class Check(unittest.TestCase):
         model = zd.Model(bridge(0, 0, 40, 20, DECK))
         a = square(0, 0, 10, [DECK - 0.7, DECK - 0.7, DECK - 0.7, GROUND])  # (one corner took the ground's line)
         out = zd.check([a], model, NO_RAILS)
-        self.assertEqual(out["vertices"], {"model": 1, "rails": 0, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 1, "rails": 0, "surface": 0, "inside": 0})
         self.assertAlmostEqual(a["r"][3][2], DECK - 0.7)
 
     def test_the_neighbours_offset_where_the_area_has_none_on_it(self):
@@ -118,8 +118,48 @@ class Check(unittest.TestCase):
         rails = zd.Rails((x, np.full(31, 5.0), np.full(31, 193.25)), lambda x, y: np.full(np.shape(x), 187.95))
         a = square(0, 0, 10, [193.2, 193.2, 187.9, 193.2])
         out = zd.check([a], zd.Model(), rails)
-        self.assertEqual(out["vertices"], {"model": 0, "rails": 1, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 1, "surface": 0, "inside": 0})
         self.assertAlmostEqual(a["r"][2][2], 193.2)
+
+    def test_the_surface_where_neither_is(self):
+        """Hlavní nádraží's ramp by the station: no model, no rails; the surface model gives the deck's top, a corner on
+        the storey below takes it less the deck's own offset; one under a tree's crown, and an area under a roof with
+        every corner under the surface, keep their heights."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.full(np.shape(E), DECK + zd.SURFACE_OFFSET)
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        import shapely
+        crown = shapely.Point(31.0, 1.0).buffer(zd.CROWN)
+        surface = zd.Surface(Dsm(), Id(), cover=crown, ground=ground)
+        ramp = square(0, 0, 10, [DECK - 0.2, DECK - 0.2, DECK - 0.2, GROUND])
+        treed = square(30, 0, 10, [GROUND, DECK - 0.2, DECK - 0.2, DECK - 0.2])  # (its first corner under the crown)
+        roofed = square(60, 0, 10, GROUND + 3.0)  # (a paved yard under a roof: no corner on the surface)
+        out = zd.check([ramp, treed, roofed], zd.Model(), NO_RAILS, surface)
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "surface": 1, "inside": 0})
+        self.assertAlmostEqual(ramp["r"][3][2], DECK - 0.2)
+        self.assertEqual(treed["r"][0][2], GROUND)
+        self.assertEqual([q[2] for q in roofed["r"]], [GROUND + 3.0] * 4)
+
+    def test_a_lower_deck_under_the_surface(self):
+        """A lower deck 4 m over the ground, partly under a higher bridge the surface sees: its corners under the
+        bridge lie on no ground, and stay (the Chotkova ramp over a sidewalk at Klárov)."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.where(np.asarray(E) < 5, GROUND + 4.0, DECK) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        surface = zd.Surface(Dsm(), Id(), ground=ground)
+        lower = area([(-10, 0, GROUND + 4), (0, 0, GROUND + 4), (10, 0, GROUND + 4), (10, 10, GROUND + 4),
+                      (0, 10, GROUND + 4), (-10, 10, GROUND + 4)])
+        out = zd.check([lower], zd.Model(), NO_RAILS, surface)
+        self.assertEqual(out["vertices"]["surface"], 0)
+        self.assertEqual([q[2] for q in lower["r"]], [GROUND + 4] * 6)
 
     def test_past_the_models_side_the_rails_of_the_same_deck(self):
         """Krejcárek: the deck's corners on the model also agree with the rails; a tram area past the model's side sags."""
@@ -151,7 +191,7 @@ class Check(unittest.TestCase):
         walls = [square(0, 0, 10, GROUND, cls=c) for c in ("wall", "stairs", "roof", "underpass", "tunnel")]
         walls.append(square(0, 0, 10, GROUND, level=0))
         out = zd.check(walls, model, NO_RAILS)
-        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "surface": 0, "inside": 0})
 
 
 class Split(unittest.TestCase):
