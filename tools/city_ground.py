@@ -34,8 +34,11 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   its own (the same wherever the rules read no farther than the margin), and the block's seconds against the sum of
   the tiles' alone. Into reports/places/city-TILE-bN-mM/.
 
-    python -P -E tools/city_ground.py --city --build [--block 3] [--jobs 6]   # the city's ground: every tile within the
-                                                                    # network's reach, built in blocks of 3 x 3
+    python -P -E tools/city_ground.py --city --build [--block 5] [--jobs 6]   # the city's ground: every tile within the
+                                                                    # network's reach, built in blocks of 5 x 5
+    python -P -E tools/city_ground.py --city --plan                 # nothing built: the tiles whose key changed, why, and
+                                                                    # the blocks they fall in
+    python -P -E tools/city_ground.py --city --build --changed      # those tiles built
     python -P -E tools/city_ground.py --city --build --assemble     # and data/city.ground.bin and .json of the tiles built
     python -P -E tools/city_ground.py --lines --build --against     # nothing built: each tile built in a block against
                                                                     # the same tile built alone (its report)
@@ -45,9 +48,10 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   same tiles, measured at Anděl). Each tile's triangles, encoded as a line's file holds a tile (ground_mesh
   encode_tiles), go to reports/city-ground/TILE.bin with TILE.json: its layout, a digest of its mesh (mesh_digest:
   the same for the same triangles whatever their order), what stands in it (ground_place.measures), its border, the
-  block it came from, the code's commit and the data's snapshot. --resume leaves out a block the last runs built
-  whole from the same block size, margin, commit and snapshot (reports/city-ground/blocks.json; never with the
-  tools changed since the commit). --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
+  block it came from, the code's commit and the data's snapshot. Each tile's key goes to keys.json there as its
+  block ends (tools/tile_keys.py: what the block's process read, traced, and the city's files by place round the
+  tile). --plan compares the keys now with those and names what changed; --changed (or --resume) builds only the
+  tiles whose key differs, in their blocks. --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
   (local: the batch's rebuild publishes). --against compares each built tile with its report from a run alone
   (reports/places/city-TILE/place.json): the border from 200 m, and what stands in it.
 
@@ -291,7 +295,7 @@ def block_line(rep):
 
 
 GROUND_DIR = os.path.join(ROOT, "reports", "city-ground")
-BLOCK, BLOCK_MARGIN = 3, 200.0
+BLOCK, BLOCK_MARGIN = 5, 200.0   # (5 x 5: the maintainer's, 2026-12-04, #1010; the margin is tools/tile_keys.py REACH)
 # (a 3 x 3 block at Anděl, 2026-12-03: 340 s and 5.8 GB at the most beside other jobs, before a build read the
 # survey by box (1 GB less); sparse blocks take a third of it)
 BLOCK_S = (40.0, 30.0)   # a block's process: s before and round a block's build, and a tile of it
@@ -434,15 +438,31 @@ def built_tile(name, out=None):
 
 
 def one_block(job):
-    """A block in a worker process (build_blocks()): (its key's text, whether it ran, all it printed)."""
+    """A block in a worker process (build_blocks()): (its key's text, whether it ran, all it printed). With `trace`,
+    what the process read goes into its report (tools/tile_keys.py reads_of: the tiles' keys), and the hashes its
+    tracer made of files not hashed before."""
     import contextlib
     import io
     import traceback
     key, tiles, kw = job
+    kw = dict(kw)
+    trace = kw.pop("trace", False)
     buf, ok = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", newline="\n"), True
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
         try:
+            tr = None
+            if trace:
+                import stepcache
+                tr = stepcache._Tracer(ROOT, os.path.join(kw.get("out") or GROUND_DIR, f"block-{key[0]}_{key[1]}.trace"))
+                tr.install()
             rep = build_block(key, tiles, **kw)
+            if tr is not None:
+                modules, pkgs, _, missing = tr.found()
+                if missing:
+                    raise SystemExit(f"city block {key}: {missing} child process(es) left no trace")
+                import tile_keys
+                rep["reads"] = tile_keys.reads_of(tr, modules, pkgs, kw.get("out") or GROUND_DIR)
+                rep["hashes"] = tr.hashes.new
             print("REPORT " + json.dumps(rep))
         except (Exception, SystemExit):
             traceback.print_exc()
@@ -477,28 +497,24 @@ def build_blocks(tiles, a, out=None):
     where a fixed 6 GB a block let 7 (2026-12-04)."""
     import multiprocessing
     import city_tile
+    import stepcache
+    import tile_keys
     from baseline_store import HeavyJob
     out = out or sys.stdout
-    blocks = blocks_of([city_tile.cell(t) for t in tiles], a.block)
-    todo, gdir = [], a.out or GROUND_DIR
-    code, data = code_id(), data_id()
-    blocks_done = set()
-    try:   # (the blocks a run built, their tiles with no ground too)
-        with open(os.path.join(gdir, "blocks.json"), encoding="utf-8") as f:
-            blocks_done = {(tuple(r["block"]), tuple(r["asked"])) for r in json.load(f) if r.get("run") == [a.block, a.block_margin, code, data]}
-    except (OSError, ValueError):
-        pass
-    for key, ts in blocks.items():
-        if a.resume and not code.endswith("+") and (key, tuple(tile_name(e, n) for e, n in ts)) in blocks_done:
-            continue
-        todo.append((key, ts))
+    gdir = a.out or GROUND_DIR
+    now, why = plan(tiles, gdir, a.mesh)
+    todo_tiles = [t for t in tiles if t in why] if a.changed else list(tiles)
+    blocks = blocks_of([city_tile.cell(t) for t in todo_tiles], a.block)
+    todo = sorted(blocks.items())
     cost = block_costs(todo, a.block, gdir, a.block_gb)
     todo.sort(key=lambda b: (-cost[b[0]][0], b[0]))
-    print(f"{len(tiles)} tiles in {len(blocks)} blocks of {a.block} x {a.block}, {len(blocks) - len(todo)} left out (their tiles are there)",
-          file=out, flush=True)
+    print(f"{len(tiles)} tiles, {len(tiles) - len(todo_tiles)} with their key unchanged left out; {len(todo_tiles)} in "
+          f"{len(todo)} blocks of {a.block} x {a.block}", file=out, flush=True)
     if not todo:
         return [], []
-    kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads, out=gdir)
+    keys = tile_keys.load_keys(gdir)
+    hashes = stepcache.Hashes(ROOT, os.path.join(stepcache.cache_dir(ROOT), "hashes.json"))
+    kw = dict(margin=a.block_margin, block=a.block, mesh=a.mesh, threads=a.threads, out=gdir, trace=True)
     total = sum(c[0] for c in cost.values())
     most = max(c[1] for c in cost.values())
     n = max(1, min(a.jobs, len(todo)))
@@ -533,14 +549,58 @@ def build_blocks(tiles, a, out=None):
                 lines = text.strip().splitlines()
                 got = next((ln[7:] for ln in lines if ln.startswith("REPORT ")), None)
                 if ok and got:
-                    reps.append(json.loads(got))
+                    rep = json.loads(got)
+                    hashes.merge(rep.pop("hashes", {}))
+                    tile_keys.note_block(keys, rep["asked"], now, rep.pop("reads"))
+                    tile_keys.save_keys(gdir, keys)   # (as each block ends: a run cut short keeps what it built)
+                    reps.append(rep)
                     last = next((ln for ln in reversed(lines) if ln.startswith("city block")), "")
                 else:
                     failed.append(name)
                     out.write(f"city block {name} FAILED:\n{text}")
                     last = f"city block {name} failed"
                 print(f"[{done}/{len(todo)}, {(time.time() - t0) / 60:.0f} min] {last}", file=out, flush=True)
+    hashes.save()
     return reps, failed
+
+
+KEYS_GB, KEYS_S = 4.0, 60.0   # the tiles' keys: the city's files, its mesh and OSM layers loaded whole (866 tiles:
+                              # 28 s, 3.3 GB, 2026-12-04)
+
+
+def plan(tiles, gdir=None, mesh=None):
+    """The tiles' keys now (tools/tile_keys.py places; `mesh` a city mesh's folder, else the current inputs') and
+    {tile: [why]} of those whose key differs from the one written when they were built (keys.json in gdir), in a
+    shared turn of the heavy jobs."""
+    import city_tile
+    import tile_keys
+    from baseline_store import HeavyJob
+    with HeavyJob("city keys", share={"gb": KEYS_GB, "cores": 1}, expect=KEYS_S):
+        t0 = time.time()
+        now = tile_keys.places([city_tile.cell(t) for t in tiles], mesh=mesh)
+        why = tile_keys.stale(tiles, now, tile_keys.load_keys(gdir or GROUND_DIR))
+    print(f"the keys of {len(tiles)} tiles in {time.time() - t0:.0f} s", flush=True)
+    return now, why
+
+
+def plan_lines(tiles, why, block, gdir=None):
+    """The planner's summary: how many tiles are stale and why, and the blocks they fall in."""
+    import collections
+    import city_tile
+    c = collections.Counter(w for ws in why.values() for w in ws)
+    blocks = blocks_of([city_tile.cell(t) for t in tiles if t in why], block)
+    cost = block_costs(sorted(blocks.items()), block, gdir or GROUND_DIR)
+    out = [f"{len(tiles)} tiles: {len(tiles) - len(why)} with their key unchanged, {len(why)} to build again"]
+    out += [f"  {n:>5}  {w}" for w, n in c.most_common()]
+    if blocks:
+        s = sum(v[0] for v in cost.values())
+        out.append(f"{len(blocks)} blocks of {block} x {block}: {s / 60:.0f} min of builds together, the longest "
+                   f"{max(v[0] for v in cost.values()) / 60:.1f} min, {max(v[1] for v in cost.values()):.1f} GB at the most")
+        for key, ts in sorted(blocks.items(), key=lambda b: -cost[b[0]][0]):
+            names = [tile_name(e, n) for e, n in ts]
+            ws = collections.Counter(w for t in names for w in why[t])
+            out.append(f"  block {key[0]}_{key[1]}: {len(ts)} tiles, {cost[key][0]:.0f} s; " + ", ".join(f"{w} ({n})" for w, n in ws.most_common(4)))
+    return out
 
 
 def assemble(tiles, out=None, root=ROOT):
@@ -888,13 +948,24 @@ def main(argv=None):
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
     ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
+    ap.add_argument("--plan", action="store_true", help="build nothing: the tiles whose key differs from the one written "
+                    "when they were built (tools/tile_keys.py), why, and their blocks")
+    ap.add_argument("--changed", action="store_true", help="--build: only the tiles whose key differs (--plan); "
+                    "--resume says the same with --build")
     a = ap.parse_args(argv)
     a.margins = tuple(float(v) for v in a.margins.split(",") if v.strip())
     tiles = list(dict.fromkeys(a.tiles + (lines_tiles(a.every) if a.lines else []) + (city_tiles_all() if a.city else [])))
     if not tiles:
         ap.error("a tile's name, --lines or --city")
+    if a.plan:
+        _, why = plan(tiles, a.out, a.mesh)
+        print("\n".join(plan_lines(tiles, why, a.block or BLOCK, a.out)), flush=True)
+        return 0
     if a.build:
         a.block, a.block_margin = a.block or BLOCK, BLOCK_MARGIN if a.margin is None else a.margin
+        a.changed = a.changed or a.resume
+        if a.block_margin != BLOCK_MARGIN and a.changed:
+            ap.error(f"--changed: the keys hold for a margin of {BLOCK_MARGIN:g} m (tools/tile_keys.py REACH)")
         failed = []
         if not a.against and not (a.assemble and a.summary):
             import snapshot

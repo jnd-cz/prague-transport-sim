@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "issue": 715,
+ "line": "17",
+ "title": "Stairs flights the stairs' rule moved: as drawn?",
+ "rule": "Stairs flights whose ground moved 0.5 m or more with the stairs' rule of #1010, by how near their outline's heights they lie now: a sample of each class is asked, its rule decides the rest; an answer against it splits the class and asks again.",
+ "classes": [
+  {
+   "class": "farther",
+   "rule": null,
+   "members": 1,
+   "answered": 0,
+   "against": 0,
+   "cards": 1,
+   "byRule": 0
+  }
+ ],
+ "findings": [
+  {
+   "kind": "stairs flight",
+   "id": "flight-50.03175-14.40759",
+   "line": "17",
+   "lines": [
+    "17"
+   ],
+   "x": -1817.9,
+   "y": -5994.2,
+   "mag": 51,
+   "status": "review",
+   "place": [
+    50.0317496,
+    14.4075933
+   ],
+   "marks": [
+    {
+     "x": -1816.1,
+     "y": -5985.7,
+     "label": "lowest 192.00 m",
+     "color": "#3e9dff"
+    },
+    {
+     "x": -1818.2,
+     "y": -5997.8,
+     "label": "highest 195.10 m",
+     "color": "#ffffff"
+    },
+    {
+     "x": -1815.2,
+     "y": -5986.3,
+     "label": "moved -0.51 m",
+     "color": "#ff5a3e"
+    }
+   ],
+   "options": [
+    "as drawn: the flight's foot and top lie where the stairs' do, and it rises the way they do",
+    "wrong: the flight lies too high or too low, or rises the wrong way, or these are no such stairs",
+    "unsure"
+   ],
+   "info": "The stairs' rule changed (#1010): this flight's ground moved -0.51 m at the red pin from the build before. Its outline runs from 192.00 m (blue pin) to 195.10 m (white pin); the ground at the outline lies 0.41 m from those heights (90th percentile), 0.00 m before. Does the flight lie as the real stairs do? (area 1845 of line 17 in this build)",
+   "class": "farther"
+  }
+ ]
+}

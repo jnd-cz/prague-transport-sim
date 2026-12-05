@@ -75,6 +75,7 @@ if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId =
 for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', 'ground.bin']) load.prefetch(`data/line${lineId}.${f}`);
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
+if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
 // the packages the player installed (#530, src/packages.js): checked and added after the repository's

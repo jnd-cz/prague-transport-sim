@@ -268,7 +268,8 @@ export class Game {
     let placed;
     if (built) {
       placed = live(built).map((d) => ({ ...d, head: d.head !== undefined ? this.stops[d.head] : undefined }));
-      this.signalsBeforeSign = placed.filter((d) => d.head && d.s - 3 < d.head.target).map((d) => this._beforeSign(d.head, d));
+      // (within 1 mm: the city's lists hang a signal 3 m past its sign, both read along the route, 6 µm apart, #32)
+      this.signalsBeforeSign = placed.filter((d) => d.head && d.s - 3 < d.head.target - 0.001).map((d) => this._beforeSign(d.head, d));
       this.placementDiffs = [...(this.stopTypeDiffs || []), ...this._placementDiffs(placed, live(own).map((d) => this._platformRule(d, true)))];
       if (this.placementDiffs.length) console.log(`placement: the build and the game differ at ${this.placementDiffs.join('; ')}`);
     } else {

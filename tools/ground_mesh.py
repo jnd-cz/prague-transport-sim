@@ -55,7 +55,7 @@ import shapely.ops
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-from geo import TILE, on_grid, tile_box, tile_index, tile_name  # noqa: E402 (the squares the faces are built in: the world's tiles, #30)
+from geo import ORIGIN, TILE, on_grid, tile_box, tile_index, tile_name  # noqa: E402 (the squares the faces are built in: the world's tiles, #30)
 import ties  # noqa: E402 (of candidates as near, the first by where they lie, not by an STRtree's order, #812)
 Q = 1000  # vertices per m: positions and heights in mm
 CLASS_IDS = {"terrain": 0, "survey": 1, "bed": 2, "plot": 3, "wall": 4}
@@ -3547,6 +3547,9 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     draw = np.concatenate([draw, land_cover(L, x[KT].mean(1), y[KT].mean(1), G["water"]) if len(KT) else np.zeros(0, dtype=object)])
     area = np.concatenate([area, np.full(len(KF), "", dtype=object)])
     V = V2
+    V, F, n_border = weld_tile_borders(V, F)
+    if n_border:
+        log(f"  {n_border} vertices on a tile's border moved or welded to their neighbour along it")
     F = face_up(V, F)
 
     # the steps' walls: an edge whose two sides hold different vertices at an end; each drawn as the face above it
@@ -3697,6 +3700,48 @@ def edge_check(V, F, box):
         if m.any():
             out[name] = [[[int(ax[i]) / Q, int(ay[i]) / Q], [int(bxx[i]) / Q, int(byy[i]) / Q], int(cnt[i])] for i in np.flatnonzero(m)[:5]]
     return out
+
+
+BORDER_WELD = 1   # mm: vertices on a tile's border this near along it are at one place, and one if as near in height (weld_tile_borders)
+
+
+def weld_tile_borders(V, F, tol=BORDER_WELD):
+    """(V with the vertices on one of the world's tiles' borders within `tol` mm of each other along it at one place,
+    F with those of them at one height within `tol` taking one index, how many vertices moved or took another's
+    index). V in mm. The faces are built tile by tile, and a line crossing a tile's border is cut there in each of
+    the two tiles: since the cut is made without the mm grid (free, #1010) the crossing is a float in each, and one
+    exactly half a mm between two grid points went to either side: (-954.2025, 1024.0) on lines 22 and 23 was -954.203
+    in one tile and both -954.202 and -954.203 in the other, a sliver 1 mm long and a crack (test_ground_mesh, batch
+    I: 27 edges on four lines, 0 in batch H). Welded, the sliver has two corners on one vertex and goes with the
+    degenerate triangles; the neighbours meet. A step's top and foot on the border move together, each keeping its
+    height: welding the foot alone to its neighbour took it from under its top, a crack in plan (batch J, #1065: 6
+    on line 9, a plot 88 mm under a survey area at (-1194, -314.92))."""
+    T = int(round(TILE * Q))
+    o = (int(round(ORIGIN[0] * Q)), int(round(ORIGIN[1] * Q)))
+    V = np.array(V, np.int64)
+    remap = np.arange(len(V))
+    n = 0
+    for across in (0, 1):   # (borders of constant x, then of constant y; `along` the other coordinate)
+        along = 1 - across
+        idx = np.flatnonzero((V[:, across] + o[across]) % T == 0)
+        if len(idx) < 2:
+            continue
+        idx = idx[np.lexsort((V[idx, 2], V[idx, along], V[idx, across]))]
+        group, first = [], None   # (the vertices of one place on this border line: within tol along of its first)
+        for v in idx.tolist() + [None]:
+            if v is not None and first is not None and V[v, across] == V[first, across] and V[v, along] - V[first, along] <= tol:
+                group.append(v)
+                continue
+            for k, w in enumerate(group):   # (the place's vertices at its first's place; one index a height)
+                if V[w, along] != V[first, along]:
+                    V[w, along] = V[first, along]
+                    n += 1
+                hit = next((u for u in group[:k] if abs(int(V[w, 2] - V[u, 2])) <= tol and remap[u] != remap[w]), None)
+                if hit is not None:
+                    remap[w] = remap[hit]
+                    n += 1
+            group, first = [v], v
+    return V, remap[F], n
 
 
 def is_wall(V, F):

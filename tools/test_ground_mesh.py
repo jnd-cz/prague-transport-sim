@@ -164,6 +164,65 @@ class File(unittest.TestCase):
         self.assertEqual(sorted(names2), ["bed", "survey"])
 
 
+class TileBorders(unittest.TestCase):
+    """A line crossing a tile's border half a mm between grid points is cut at either mm in the two tiles (#1040)."""
+
+    def test_two_points_a_mm_apart_on_a_border_are_one_and_the_sliver_goes(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)      # (the border y1 shared with tile n -2084, north of it)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        z = 235262
+        # south: a sliver between the crossing at either mm, then a triangle to the border's next point; north: the one
+        V = np.array([[X + 1000, Y - 1870, z], [X + 1203 - 1, Y, z], [X + 1203, Y, z], [X + 1500, Y, z], [X + 1500, Y - 1870, z],
+                      [X + 1200, Y + 170, z]], np.int64)
+        F = np.array([[0, 1, 2], [0, 2, 4], [2, 3, 4], [1, 5, 3]])   # (south: 0-2, north: 3 shares the border 1-3)
+        V2, F2, n = gm.weld_tile_borders(V, F)
+        self.assertEqual(n, 2)                                               # (2 moved onto 1, and one with it)
+        self.assertEqual(V2[2].tolist(), V2[1].tolist())
+        good = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+        self.assertEqual(len(good), 3)                                       # (the sliver gone)
+        def uses(F, a, b):
+            E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+            return int((E == sorted((a, b))).all(1).sum())
+        self.assertEqual((uses(F, 2, 3), uses(F, 1, 3)), (1, 1))      # (a crack: each side its own border edge)
+        self.assertEqual(uses(good, 1, 3), 2)                         # (welded to the first along it: one edge, both sides)
+
+    def test_a_wall_on_a_border_keeps_its_two_heights(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        V = np.array([[X + 1000, Y, 200000], [X + 1001, Y, 203000], [X + 3000, Y + 10, 200000]], np.int64)
+        V2, F2, n = gm.weld_tile_borders(V, np.array([[0, 1, 2]]))
+        # (a mm apart along the border but 3 m apart in height: a wall's two corners, at one place, each its own)
+        self.assertEqual(F2.tolist(), [[0, 1, 2]])
+        self.assertEqual(V2[:2].tolist(), [[X + 1000, Y, 200000], [X + 1000, Y, 203000]])
+
+    def test_a_steps_foot_moves_with_its_top(self):
+        # (batch J, #1065, line 9 at the border x -1194: a survey area 88 mm over a plot, their step crossing the border
+        # at -314.920 for the top and at both -314.921 and -314.920 for the foot, a 1 mm sliver of plot between. Welding
+        # the foot's -314.920 alone to -314.921 left the top's edge at -314.920 and the foot's at -314.921: a crack in plan)
+        V = np.array([[-1199000, -314417, 192252], [-1199000, -314417, 192340],    # 0, 1: the step's west end, foot and top
+                      [-1194000, -314921, 192112], [-1194000, -314920, 192112],    # 2, 3: the foot at the border
+                      [-1194000, -314920, 192200],                                 # 4: the top at the border
+                      [-1189440, -315380, 192051], [-1189440, -315380, 192074],    # 5, 6: the step's east end
+                      [-1194000, -315320, 192124], [-1194000, -313749, 192194],    # 7, 8: the plot's and the area's on the border
+                      [-1194720, -313660, 192206]], np.int64)                      # 9: the area's
+        survey, plot = [[9, 4, 8], [9, 1, 4], [8, 4, 6]], [[7, 2, 0], [2, 3, 0], [2, 5, 3], [2, 7, 5]]
+        walls = [[3, 4, 0], [4, 1, 0], [3, 5, 6], [3, 6, 4]]
+        V2, F2, n = gm.weld_tile_borders(V, np.array(survey + plot + walls))
+        self.assertEqual(V2[4].tolist(), [-1194000, -314921, 192200])            # (the top moves with the foot, its height kept)
+        self.assertEqual(F2[len(survey) + 1].tolist(), [2, 2, 0])                # (the sliver goes)
+        flat = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+        flat = flat[~gm.is_wall(V2, flat)]
+        xy = {tuple(p) for p in V2[:, :2].tolist()}
+        ids = {p: i for i, p in enumerate(sorted(xy))}
+        k = np.array([ids[tuple(p)] for p in V2[:, :2].tolist()])
+        E = np.sort(np.vstack([k[flat[:, [0, 1]]], k[flat[:, [1, 2]]], k[flat[:, [2, 0]]]]), axis=1)
+        def uses(a, b):
+            return int((E == sorted((k[a], k[b]))).all(1).sum())
+        self.assertEqual((uses(0, 2), uses(2, 5)), (2, 2))   # (the step's edge in plan: the area's above, the plot's below)
+
+
 class Lattice(unittest.TestCase):
     def test_lines_on_the_tiles_grid_clipped_to_the_area(self):
         # (two pieces side by side get lines at the same x: their faces' corners meet on the shared edge; the grid is
