@@ -2454,7 +2454,8 @@ Review these when realism matters; most move into the build in M2.
   **From the survey** (#277, `catenary.survey_points`, `Rule.supports(survey=…)`): the spans hang from the supports a
   source has, the two sides within 12 m along one span, a centre pole between the tracks too (1 m off a track's axis
   and more); a pole alone within 9 m of the route carries an arm, a rosette or a far pole alone a span to the
-  rule's anchor (none found: it carries nothing, as the page draws no arm further); the rule's stations fill a gap over 1.5 intervals evenly and go on past the survey's ends (`fill`).
+  rule's anchor (none found: it carries nothing, as the page draws no arm further); the rule's stations fill a gap over
+  1.5 intervals evenly and go on past the survey's ends (`fill`).
   On straight track (R ≥ 200 m) the surveyed spans follow each other at a median of 24–28 m (quartiles 18–35 m), in
   curves under 100 m at 16–17 m: the rule's interval on the straight is 25 m since #277 (it was 32; the maintainer).
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
