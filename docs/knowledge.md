@@ -2264,6 +2264,17 @@ Review these when realism matters; most move into the build in M2.
   23): the branches, loops and depot tracks a route passes carry theirs too. Line 9's route runs both tracks, so its
   own rule hangs a set of spans over each (1,662 supports to the city's 1,379). A line's support has a city's one 4
   to 9 m away at the median: the spans start elsewhere, so the two sets are not the same places.
+  **From the survey** (#277, `catenary.survey_points`, `Rule.supports(survey=…)`): the spans hang from the supports a
+  source has, the two sides within 12 m along one span; a pole alone within 9 m of the outer track carries an arm, a
+  rosette or a far pole alone a span to the rule's anchor; the rule's stations fill where no surveyed one stands within
+  0.6 of their interval. Measured 2026-12-05 along the five lines' routes: line 17 636 → 770 spans, 637 of its poles the
+  map service's, 182 rosettes the archive's brackets, 560 rule poles left; line 22 602 → 773, 813 the service's, 194 the
+  rule's. On straight track (R ≥ 200 m) the surveyed spans follow each other at a median of 24–26 m (quartiles 18–33 m),
+  in curves under 100 m at 16–17 m: the rule's 32 m on the straight is too sparse. Of the surveyed supports alone on
+  their side, 21 % had one across within 12 m and 52 % none within 60 m (arms, and rosettes no source has).
+- **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
+  archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
+  service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

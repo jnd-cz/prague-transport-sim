@@ -708,6 +708,15 @@ def city_place(root):
 SUPPORT_REACH = 25.0  # m from a track: the buildings the catenary's rule reads (it looks 22 m to each side)
 
 
+def survey_of(root):
+    """The overhead line's surveyed supports (tools/catenary.py survey_points, #277) as a catenary.Survey, or None
+    without the map service's answers (raw/dtm-ti-wms/supports.json): the rule alone then."""
+    import catenary
+    if not os.path.exists(os.path.join(root, 'raw', 'dtm-ti-wms', 'supports.json')):
+        return None
+    return catenary.Survey(catenary.survey_points(root))
+
+
 def city_supports(root, roads):
     """The catenary's supports round every track of the graph (tools/catenary.py city_records)."""
     import catenary
@@ -719,8 +728,9 @@ def city_supports(root, roads):
     for name in ('curvature', 'structures'):
         if files[name].get('graph') != files['graph']['build']:
             raise SystemExit(f"data/city.{name}.json is of graph {files[name].get('graph')}, the graph is {files['graph']['build']}")
+    survey = survey_of(root)
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
-                                 files['structures']['bridges'])
+                                 files['structures']['bridges'], survey=survey)
 
 
 def check(city, line, inside=None):
@@ -834,7 +844,7 @@ def main(argv=None):
     walls = json.load(open(gp, encoding='utf-8')).get('walls', []) if os.path.exists(gp) else []
     import catenary
     out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
-                                       survey_railings(a.line, a.root, line) if dtm else (), catenary.records(line, walls))
+                                       survey_railings(a.line, a.root, line) if dtm else (), catenary.records(line, walls, survey_of(a.root)))
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))

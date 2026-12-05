@@ -168,5 +168,43 @@ class City(unittest.TestCase):
         self.assertEqual(on, [32, 32, 64, 64])  # (the run's 136 and 168 m; within 4 m of the bridge's ends counts)
 
 
+def sv(*pts):
+    """A Survey of (x, y, wall, sid[, label])."""
+    return C.Survey([(x, y, w, {"sid": sid, "source": "ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
+
+
+class Surveyed(unittest.TestCase):
+    # (#277: the spans hang from the supports a source has; the rule fills where none stands)
+    def test_the_supports_along_the_route(self):
+        got = sorted((round(s, 2), round(lat, 2), q[3]["sid"]) for s, lat, q in sv((50, 8, False, "a"), (60, -7, False, "b"),
+                                                                                  (70, 40, False, "far")).along(C.Route([[0, 0], [200, 0]]), 22))
+        self.assertEqual(got, [(50.0, 8.0, "a"), (60.0, -7.0, "b")])
+
+    def test_two_sides_within_the_pair_window_hang_one_span(self):
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 8, False, "L", "221 07"), (108, -8, False, "R"), (190, 30, False, "far")))
+        spans = sorted({round(s, 1) for s, _, _ in sup})
+        self.assertIn(104.0, spans)                          # (the two surveyed: one span between them, staggered 8 m)
+        here = [(side, a[4]["sid"]) for s, side, a in sup if round(s, 1) == 104.0]
+        self.assertEqual(sorted(here), [(-1, "R"), (1, "L")])
+        # (the rule fills away from them: none within 0.6 of its 32 m interval, and its 8 m start)
+        self.assertFalse([s for s in spans if s != 104.0 and abs(s - 104.0) < 0.6 * 32])
+        self.assertIn(8.0, spans)
+
+    def test_a_pole_alone_carries_an_arm_a_rosette_a_span(self):
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 6, False, "pole")))
+        self.assertEqual([(side, len(a)) for s, side, a in sup if round(s) == 100], [(1, 5)])   # (no rule anchor across)
+        sup = r.supports(survey=sv((100, 6, True, "hook")))
+        self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])  # (the rule's across)
+
+    def test_records_name_the_source(self):
+        recs = C.records(line(), (), sv((100, 8, False, "ti:1", "ÚD 5"), (100.5, -8, False, "ti:2")))
+        mine = {q["id"]: q for q in recs if q["source"] != "rule:placement"}
+        self.assertEqual(sorted(mine), ["catenary_pole:ti:1", "catenary_pole:ti:2"])
+        self.assertEqual((mine["catenary_pole:ti:1"]["source"], mine["catenary_pole:ti:1"]["label"]), ("ti-wms:survey", "ÚD 5"))
+        self.assertTrue(all("label" not in q for q in recs if q["source"] == "rule:placement"))
+
+
 if __name__ == "__main__":
     unittest.main()
