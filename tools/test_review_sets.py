@@ -143,6 +143,32 @@ class Committed(unittest.TestCase):
         names = {os.path.basename(s["file"]) for s in review_sets.sets()}
         self.assertEqual(sorted(set(review_sets.KNOWN) - names), [])
 
+    def test_every_answer_that_places_points_is_written_as_the_page_reads_it(self):
+        # (#1068: tram-signals.json wrote the page's own name `placeOptions`, which src/reviewFindings.js does not
+        # read from a file: its placing answers were saved at once with no point, and the page went on to the next card)
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bad = {}
+
+        def walk(o, name):
+            if isinstance(o, list):
+                for v in o:
+                    walk(v, name)
+            elif isinstance(o, dict):
+                if isinstance(o.get("x"), (int, float)) and isinstance(o.get("y"), (int, float)):
+                    wrong = sorted({"placeOptions", "placeOption"} & set(o))
+                    opts = o.get("options") or []
+                    lost = [a for a in [*(o.get("place_options") or {}), *([o["place_option"]] if "place_option" in o else [])]
+                            if opts and a not in opts]
+                    if wrong or lost:
+                        bad.setdefault(name, f"{o.get('id', (o['x'], o['y']))}: {wrong or ''} {lost or ''}".strip())
+                for v in o.values():
+                    walk(v, name)
+        for s in review_sets.sets():
+            if s["file"].endswith(".json"):
+                with open(os.path.join(root, s["file"]), encoding="utf-8") as f:
+                    walk(json.load(f), os.path.basename(s["file"]))
+        self.assertEqual(bad, {}, "write `place_options` / `place_option`, each an answer among the card's `options`")
+
     def test_a_set_a_build_reads_is_named_by_those_tools_and_marked(self):
         # (#416: track-heights.json was proposed for deletion once #202 closed, though the height build reads it)
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

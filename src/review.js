@@ -381,7 +381,7 @@ body.review #gl { touch-action: none }
           rm: mine ? (r.rm || []).map((q) => [...q]) : [], had: mine && !!(r.pts?.length || r.rm?.length) };
         b.classList.add('on');
         b.textContent = n === 'many' ? 'Click each one on the map (one placed: click it to take it away), then here to save'
-          : n > 1 ? 'Now click the map at one end' : 'Now click the map where it is';
+          : n > 1 ? 'Now click the first point on the map (the answer says which)' : 'Now click the map where it is';
         this._highlight(f);
         this._render();
         return;
@@ -716,8 +716,9 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     }
     if (P.pts.length < P.n) {
       const t = this.$('rvPlaced');
-      P.b.textContent = 'Now click the other end';
-      if (t) t.textContent = `one end at x ${P.pts[0][0]}, y ${P.pts[0][1]}`;
+      // (two points: a platform's two ends, #967, or a head's stop line and then the head, #1068)
+      P.b.textContent = 'Now click the second point';
+      if (t) t.textContent = `the first at x ${P.pts[0][0]}, y ${P.pts[0][1]}`;
       return;
     }
     this.placing = null;

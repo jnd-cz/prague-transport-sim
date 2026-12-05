@@ -141,11 +141,13 @@ def card(net, cls, k, rec, n, lines_at, nodes, live_after):
               "label": "and runs on this way"}]
     lines = sorted(lines_at.get((e, d), ()), key=lambda v: (len(v), v))
     yes_rule = side == "new"
+    opts = [RIGHT, MOVED, FALSE, UNSURE] if yes_rule else [GONE, MISSING, UNSURE]
     return {"kind": KIND, "id": k, "title": f"{'gone' if side == 'gone' else 'new'}: {rec['rule']}, OSM {node}",
             "x": round(x, 2), "y": round(y, 2), "class": cls, "status": "review", "mag": 1,
             "lines": [t for t in track if len(t["pts"]) > 1], "marks": marks, "routes": lines,
             "node": node, "edge": e, "dir": d, "toward": [round(hx, 4), round(hy, 4)],
-            "options": [RIGHT, MOVED, FALSE, UNSURE] if yes_rule else [GONE, MISSING, UNSURE], "placeOptions": PLACES,
+            # (the file's name the page reads, src/reviewFindings.js: its own `placeOptions` from a file placed nothing)
+            "options": opts, "place_options": {o: n for o, n in PLACES.items() if o in opts},
             "info": (f"{'A head this change removed' if side == 'gone' else 'A head this change adds'} (lines "
                      f"{', '.join(lines) or 'none'}; the rule: {rule}; {n} such heads, the rest follow your answers here). "
                      f"Is there a tram head here, for a tram running along the blue line, and where are its stop line and the "
