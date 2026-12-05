@@ -254,10 +254,13 @@ def guarded(net, points, ways):
     track; else `guards` (placement.guards): what it guards meets a tram track, and `meets` {edge: [m]} where it meets
     the graph's (placement.passed)."""
     W = pl.Ways(ways)
+    facts = pl.head_facts()
     for p in points:
         if p["kind"] != "signal":
             continue
         t = p.pop("tags")
+        if p["id"] in facts:
+            p["facts"] = facts[p["id"]]
         face = pl.on_tram(p["x"], p["y"], t, W)
         p["sig"] = pl.signal_kind(t, face)
         if face is not None:
@@ -297,7 +300,7 @@ def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
         near = set(int(i) for i in net.tree.query(lines, predicate="dwithin",
                                                   distance=pl.SIGNAL_REACH + pl.GUARD_ROAD)[0]) if lines else set()
         guarded(net, points, [(ways[i]["tags"], list(lines[i].coords)) for i in sorted(near)])
-        points = [p for p in points if p.get("guards", True)]
+        points = [p for p in points if p.get("guards", True) or any(h for _, h in p.get("facts", ()))]
     rds = []
     lines = [shapely.LineString(pts(w["geometry"])) for w in roads]
     near = sorted(set(int(i) for i in net.tree.query(lines, predicate="dwithin", distance=HIT + 1)[0])) if lines else []
@@ -397,10 +400,11 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops):
 
 
 def walk_points(w, points, tree):
-    """OSM's signals [(s, id)] and crossings [s] along the walk, each within its reach (placement.point_kind)."""
+    """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
+    and the signals the maintainer's word keeps as heads (placement.head_fact)."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
-    sig, cross = [], []
+    sig, cross, keep = [], [], set()
     for i in near:
         p = points[i]
         s, d = w.R.nearest(p["x"], p["y"])
@@ -413,15 +417,24 @@ def walk_points(w, points, tree):
                 _, _, hx, hy = w.R.at(s)
                 if hx * face[0] + hy * face[1] <= 0:
                     continue
-            # (a road's signal past its crossing of this walk's track: placement.passed)
-            met = [m for m in (w.s_of(e, m, dd) for e, ms in (p.get("meets") or {}).items() for m in ms
-                               for dd in (1, -1)) if m is not None]
-            if pl.passed(s, met):
+            # (the maintainer's word, placement.head_fact: it decides; else a road's signal past its crossing of
+            # this walk's track is none, placement.passed)
+            fact = pl.head_fact({p["id"]: p["facts"]}, p["id"], *w.R.at(s)[2:]) if p.get("facts") else None
+            if fact is False:
                 continue
+            if fact:
+                keep.add(p["id"])
+            elif not p.get("guards", True):
+                continue
+            else:
+                met = [m for m in (w.s_of(e, m, dd) for e, ms in (p.get("meets") or {}).items() for m in ms
+                                   for dd in (1, -1)) if m is not None]
+                if pl.passed(s, met):
+                    continue
             sig.append((s, p["id"], p.get("sig")))
         else:
             cross.append(s)
-    return sig, pl.merged_crossings(cross)
+    return sig, pl.merged_crossings(cross), keep
 
 
 def walk_stops(w, stops, places, plats, flags):
@@ -470,10 +483,10 @@ def vienna_of(w, srv, st, target):
 def place_walk(w, hits, ins, tree, stops, places, plats, flags):
     """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals)."""
     st = walk_stops(w, stops, places, plats, flags)
-    sig, cross = walk_points(w, ins["points"], tree)
+    sig, cross, keep = walk_points(w, ins["points"], tree)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
-    raw = pl.raw_signals(sig, w.R.length)
+    raw = pl.raw_signals(sig, w.R.length, keep)
     placed, _ = pl.place_signals(raw, C, st, targets)
     placed, _ = pl.platform_rule(placed, st, targets)
     return placed, st, targets, C, raw, cross

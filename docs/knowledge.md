@@ -2287,7 +2287,9 @@ Review these when realism matters; most move into the build in M2.
   junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
   head before it lets the tram into, conflicts chained within 30 m, is dropped (`inJunction`): Balabenka towards Lehovec
   has the platform's head alone (its crossing, Čuprova 24 m on, the branch's crossing 29 m further), the other way
-  Českomoravská's alone.
+  Českomoravská's alone. The maintainer's word on a head decides over these rules (`data/truth.json` `tramSignals`, by the OSM node and the
+  way the tram runs; answered in `reports/review/tram-signals.json`, `tools/signal_review.py`: 10 cards for each class
+  of the heads the change moved, the rest following the answers).
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).

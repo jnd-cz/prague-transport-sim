@@ -405,7 +405,7 @@ def guards(x, y, tags, ways):
     return pts
 
 
-def raw_signals(found, length):
+def raw_signals(found, length, keep=()):
     """The tram signals before OSM's traffic signals: `found` [(s, id)] or [(s, id, kind)] along the route, those within
     SIGNAL_GROUP of the one before one junction: [{s, cross, ids}], s SIGNAL_BACK m before its first, `cross` the middle
     of the junction's; none within SIGNAL_END m of the route's ends. Kinds (#1068): 'crossing', a signalled crossing,
@@ -414,7 +414,8 @@ def raw_signals(found, length):
     (Balabenka's crossings joined the platform's head and Českomoravská's into one). 'tram', the tram's own head on its
     track, with the group's last signal over GAP m past it, is where the junction's tram signal stands: its `cross` (the
     loop's head at Královka, Myslbekova's car signals 44 m on took line 22's head to their junction's edge; Erbenova's
-    car signal 17 m past its head leaves it as it was)."""
+    car signal 17 m past its head leaves it as it was). `keep`: the ids the maintainer's word keeps as heads
+    (head_facts): their group is never dropped inside a junction."""
     kind = {q[1]: (q[2] if len(q) > 2 else None) for q in found}
     strong = sorted(q[0] for q in found if kind[q[1]] != 'crossing')
     found = [q[:2] for q in found if kind[q[1]] != 'crossing' or not any(abs(t - q[0]) < SIGNAL_GROUP for t in strong)]
@@ -433,7 +434,7 @@ def raw_signals(found, length):
         own = [s for s, i in g if kind[i] == 'tram']
         far = own and g[-1][0] - own[0] > GAP
         out.append({'s': s0, 'cross': own[0] if far else (g[0][0] + g[-1][0]) / 2, 'ids': [i for _, i in g],
-                    **({'own': True} if head else {})})
+                    **({'own': True} if head else {}), **({'keep': True} if any(i in keep for _, i in g) else {})})
     return out
 
 
@@ -586,7 +587,7 @@ def place_signals(signals, C, stops, targets):
     for d in sorted([d for d in out if not d.get('drop')], key=lambda d: d['s']):
         if id(d) not in ends:
             continue
-        if prev is not None and id(d) not in plats and prev['s'] < d['s'] < ends[id(prev)]:
+        if prev is not None and id(d) not in plats and not d.get('keep') and prev['s'] < d['s'] < ends[id(prev)]:
             d['drop'], d['rule'] = True, 'inJunction'
             moved.append(f"{round(d['s0'])} dropped (inside the junction entered at {round(prev['s'])})")
             continue
@@ -862,6 +863,28 @@ def built_geojson(line, data, placed, targets, C, R, build):
              s=round(c['start'], 1), car=c['car'])
     return {'type': 'FeatureCollection', 'crs': {'type': 'name', 'properties': {'name': 'urn:ogc:def:crs:EPSG::5514'}},
             'properties': {'line': line, 'build': build, 'origin': [e0, n0]}, 'features': feats}
+
+
+def head_facts(root=ROOT):
+    """The maintainer's word on OSM's signals as tram heads (data/truth.json `tramSignals`, tools/signal_review.py):
+    {OSM node: [((hx, hy) the way the tram runs there, a head: bool)]}."""
+    try:
+        with open(Path(root) / 'data' / 'truth.json', encoding='utf-8') as f:
+            facts = json.load(f).get('tramSignals', {}).get('facts', [])
+    except OSError:
+        return {}
+    out = {}
+    for f in facts:
+        out.setdefault(int(f['node']), []).append((tuple(f['toward']), bool(f['head'])))
+    return out
+
+
+def head_fact(facts, node, hx, hy):
+    """The maintainer's word on OSM node `node` as a head for a tram running (hx, hy): True, False or None."""
+    for (tx, ty), head in facts.get(node, ()):
+        if tx * hx + ty * hy > 0.5:
+            return head
+    return None
 
 
 def osm_tram_signals(line):

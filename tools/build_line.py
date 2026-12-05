@@ -960,10 +960,18 @@ def main():
          for e in overpass("roads", Q_ROADS)["elements"] if len(e.get("geometry") or ()) > 1]
         + [(w.get("tags", {}), [P(*tll[n]) for n in w["nodes"] if n in tll]) for w in tways])
 
-    def guards_track(p, tags, s, d):
+    facts = placement.head_facts()    # (the maintainer's word: data/truth.json tramSignals)
+    keep = set()
+
+    def guards_track(p, tags, s, d, node):
+        a, b = path.at(max(0.0, s - 1)), path.at(s + 1)
+        fact = placement.head_fact(facts, node, b[0] - a[0], b[1] - a[1]) if node in facts else None
+        if fact is not None:
+            if fact:
+                keep.add(node)
+            return fact
         face = placement.on_tram(p[0], p[1], tags, guard_ways)
         if face is not None:    # (the tram's own: its track alone, the way it faces)
-            a, b = path.at(max(0.0, s - 1)), path.at(s + 1)
             return d < placement.TRAM_REACH and (b[0] - a[0]) * face[0] + (b[1] - a[1]) * face[1] >= 0
         g = placement.guards(p[0], p[1], tags, guard_ways)
         met = [q[0] for q in map(path.project, guard_ways.at_street(g)) if q[0] is not None and q[1] < placement.GUARD_MEET]
@@ -982,10 +990,10 @@ def main():
         kind = placement.point_kind(t)
         if kind and kind[0] != "signal" and d < kind[1]:
             cross_s.append(s)
-        if placement.signal_source(t) and d < placement.SIGNAL_REACH and guards_track(p, t, s, d):
+        if placement.signal_source(t) and d < placement.SIGNAL_REACH and guards_track(p, t, s, d, e["id"]):
             sig_s.append((s, e["id"], placement.signal_kind(t, placement.on_tram(p[0], p[1], t, guard_ways))))
-    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1), **({"own": True} if d.get("own") else {})}
-               for d in placement.raw_signals(sig_s, path.length)]
+    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1), **{k: True for k in ("own", "keep") if d.get(k)}}
+               for d in placement.raw_signals(sig_s, path.length, keep)]
     crossings = [round(s, 1) for s in placement.merged_crossings(cross_s)]
     print(f"signals: {len(signals)}, crossings: {len(crossings)}")
 
