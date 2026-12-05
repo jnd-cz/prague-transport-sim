@@ -136,6 +136,52 @@ class Walkers(unittest.TestCase):
         self.assertFalse(r['gone'] or r['leave'], r)
         self.assertEqual(r['leaves'], [])
 
+    def test_on_a_crossing_over_the_tracks_it_waits_for_the_tram_then_crosses(self):
+        # (#683) a crossing (cross.trk) down over a track along x at y 0, at x 20; our tram on it at s (= x), 10 m/s: the
+        # walker waits at the edge (TRACK_CLEAR) while the tram comes or stands over the crossing, then crosses; a tram
+        # standing 10 m before the crossing does not hold it
+        r = self.run_js('''
+          const mk = (s, v) => {
+            const C = walk(20, 10, 0, -1, 20);
+            C.cross = { k: 'zebra', src: 'osm', trk: true, r: [] };
+            const tr = fixture({ tracks: [0], walk: C, w: { s: 2 } });
+            tr.route = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y), s: x }) };
+            tr.back = null; tr.ahead = []; tr.oncoming = []; tr.game = { tram: { s, v, length: 15 } };
+            return tr;
+          };
+          const tr = mk(0, 10), a = run(tr, 3), why = tr.slots[0]?.why;
+          tr.game.tram.s = 30;  // (over the crossing: its body from 15 to 30)
+          const b = run(tr, 3);
+          tr.game.tram.s = 50;  // (gone past)
+          const c = run(tr, 10);
+          const d = run(mk(10, 0), 10);
+          return { a, why, b, c, d };''')
+        self.assertEqual(r['why'], 'tram', r)
+        self.assertGreaterEqual(r['a']['lo'], 2.8, r)
+        self.assertGreaterEqual(r['b']['lo'], 2.8, r)
+        self.assertLess(r['c']['lo'], -2.8, r)  # (over the track and on)
+        self.assertFalse(r['c']['gone'] or r['c']['leave'], r)
+        self.assertLess(r['d']['lo'], -2.8, r)
+
+    def test_at_the_first_track_it_waits_for_a_tram_on_the_next(self):
+        # (#683, line 23 s 3630) a crossing over two tracks 3.2 m apart (y 0 and -3.2); an oncoming tram on the second at
+        # 10 m/s, ours far off: it waits at the first one's edge, not between the two, and crosses once the tram is past
+        r = self.run_js('''
+          const C = walk(20, 10, 0, -1, 20);
+          C.cross = { k: 'zebra', src: 'osm', trk: true, r: [] };
+          const tr = fixture({ tracks: [0, -3.2], walk: C, w: { s: 2 } });
+          tr.route = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y), s: x }) };
+          tr.back = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y + 3.2), s: x }) };
+          const far = { s: -500, v: 0, length: 15 }, theirs = { s: 0, v: 10, length: 15, alpha: 1 };
+          tr.ahead = []; tr.oncoming = [theirs]; tr.game = { tram: far };
+          const a = run(tr, 3), why = tr.slots[0]?.why;
+          theirs.s = 60;  // (gone past)
+          const b = run(tr, 12);
+          return { a, why, b };''')
+        self.assertEqual(r['why'], 'tram', r)
+        self.assertGreaterEqual(r['a']['lo'], 2.8, r)  # (at the first track's edge)
+        self.assertLess(r['b']['lo'], -6, r)  # (over both and on)
+
     def test_none_appears_between_the_tracks(self):
         r = self.run_js('''
           const at = (y) => {

@@ -161,6 +161,14 @@ class Walks(unittest.TestCase):
         ends = sorted((round(w["path"].p[0][0]), round(w["path"].p[-1][0])) for w in n.walks if not w["link"])
         self.assertEqual(ends, [(0, 78), (122, 200)])  # (every 2 m: the last point off it on each side)
 
+    def test_footway_drawn_on_the_road_moved_onto_the_sidewalk(self):
+        # (#683: OSM's footway 1.5 m onto the carriageway, the survey's sidewalk beside it: moved onto it, not cut)
+        n = self.net(FakeSurvey([(-4, 4, "road"), (4, 9, "sidewalk")]), [([[0, 2.5], [100, 2.5]], 3, 1, {})])
+        W = [w for w in n.walks if not w["link"]]
+        self.assertEqual(len(W), 1)
+        self.assertEqual(round(W[0]["path"].length), 100)
+        self.assertTrue(all(4 <= y <= 5 for _, y in W[0]["path"].p.tolist()[1:-1]))
+
     def test_short_crossing_kept(self):
         n = self.net(FakeSurvey([(99, 103, -50, 50, "road")]), [([[0, 0], [200, 0]], 3, 1, {})])
         self.assertEqual(sum(1 for w in n.walks if not w["link"]), 1)
@@ -185,6 +193,186 @@ class Walks(unittest.TestCase):
         d = n.doors[0]
         self.assertEqual((d["walk"], d["s"], d["x"], d["y"]), (0, 20, 20, 0))
         self.assertAlmostEqual(math.hypot(d["ix"] - 20, d["iy"] - 3), 1.5)
+
+
+def at_end(net, k, e):
+    """The other walks' ends at walk k's end e: {(walk, 0 or 1)}."""
+    W = net.walks
+    return {(j, int(s > 0.5)) for j, s in W[k]["links"][e]}
+
+
+class Graph(unittest.TestCase):
+    """The footway graph (#683): walks meet only at their ends; OSM's crossings; the corners crossed; off the tracks."""
+
+    @staticmethod
+    def net(ways, survey=None, route=None):
+        data = {"roads": [{"p": p, "w": w, "f": f, "c": int(not f), **kw} for p, w, f, kw in ways]}
+        return nw.Network(data, survey or FakeSurvey([]), route, None)
+
+    def test_kinds(self):
+        k = nw.crossing_kind
+        self.assertEqual(k({"crossing": "traffic_signals"}), "signals")
+        self.assertEqual(k({"crossing": "uncontrolled", "crossing:markings": "zebra"}), "zebra")
+        self.assertEqual(k({"crossing": "uncontrolled"}), "zebra")  # (Prague's: marked, no light)
+        self.assertEqual(k({"crossing": "uncontrolled", "crossing:markings": "no"}), "none")
+        self.assertEqual(k({"crossing": "unmarked"}), "none")
+        self.assertEqual(k({}), "none")
+
+    def test_crossing_matched_by_its_ends(self):
+        data = {"roads": [{"p": [[0, 0], [0, 8]], "f": 1}, {"p": [[10, 0], [10, 8]], "f": 1},
+                          {"p": [[20, 0], [20, 8]], "f": 0}]}
+        n = nw.mark_crossings(data, [((0.1, 8.1), (0.2, -0.1), "zebra"), ((10, 0), (10, 9), "signals"),
+                                     ((20, 0), (20, 8), "none")])
+        self.assertEqual(n, 1)  # (the second's far end 1 m off; the third no footway)
+        self.assertEqual([r.get("x") for r in data["roads"]], ["zebra", None, None])
+
+    def test_crossing_whole_on_the_carriageway(self):
+        # (an 8 m crossing on the road: kept whole; a plain footway lying on it alone is dropped; one running on across
+        # it, its part there a crossing of kind none, #683)
+        sv = FakeSurvey([(-4, 4, "road")])
+        n = self.net([([[0, -40], [0, -4.5], [0, 4.5], [0, 40]], 3, 1, {}), ([[5, -4], [5, 4]], 3, 1, {"x": "zebra"}),
+                      ([[-5, -4], [-5, 4]], 3, 1, {})], sv)
+        osm = [w for w in n.walks if w.get("x", {}).get("src") == "osm"]
+        self.assertEqual([(w["x"]["k"], round(w["path"].length, 6)) for w in osm], [("zebra", 8)])
+        cut = [w for w in n.walks if w.get("x", {}).get("src") == "cut"]
+        self.assertEqual({round(x) for w in cut for x, _ in w["path"].p.tolist()}, {0})
+        self.assertEqual(round(sum(w["path"].length for w in cut)), 12)  # (from the last point off it to the next)
+        self.assertFalse(any(round(x) == -5 for w in n.walks for x, _ in w["path"].p.tolist()))
+
+    def test_a_join_into_a_middle_cuts_it(self):
+        n = self.net([([[0, 0], [100, 0]], 3, 1, {}), ([[50, 0.5], [50, 60]], 3, 1, {})])
+        W = [w for w in n.walks if not w["link"]]
+        self.assertEqual(sorted((round(w["path"].p[0][0]), round(w["path"].p[-1][0])) for w in W), [(0, 50), (50, 50), (50, 100)])
+        a = next(k for k, w in enumerate(n.walks) if round(w["path"].p[0][0]) == 0)
+        b = next(k for k, w in enumerate(n.walks) if round(w["path"].p[0][0]) == 50 and round(w["path"].p[-1][0]) == 100)
+        c = next(k for k, w in enumerate(n.walks) if round(w["path"].p[-1][1]) == 60)
+        self.assertEqual(at_end(n, a, 1), {(b, 0), (c, 0)})  # (one walking along takes the way in, both ways)
+        self.assertEqual(at_end(n, b, 0), {(a, 1), (c, 0)})
+
+    def test_corner_crossings(self):
+        # a T junction: the main road along y = 0, the side road down x = 50, sidewalks 2.5 m beyond the kerbs
+        ways = [([[0, 0], [50, 0], [100, 0]], 5, 0, {}), ([[50, 0], [50, -100]], 5, 0, {}),
+                ([[0, 5], [100, 5]], 2, 1, {}), ([[0, -5], [45, -5]], 2, 1, {}), ([[45, -5], [45, -100]], 2, 1, {}),
+                ([[55, -100], [55, -5]], 2, 1, {}), ([[55, -5], [100, -5]], 2, 1, {})]
+        n = self.net(ways)
+        xs = sorted(tuple(float(round(v, 1)) for q in sorted(w["path"].p.tolist()) for v in q) for w in n.walks if w.get("x"))
+        # (across the side road and the main road's east arm 5.5 m from the junction: the widest other arm's kerb 2.5 m,
+        # and 3 m on; across its west arm where the side road's west sidewalk ends heading into it)
+        want = [(45.0, -5.5, 55.0, -5.5), (45.0, -5.0, 45.0, 5.0), (55.5, -5.0, 55.5, 5.0)]
+        self.assertEqual(len(xs), len(want), xs)  # (each within 0.6 m: the ends at a node meet at one point)
+        self.assertTrue(all(any(max(abs(a - b) for a, b in zip(x, w)) <= 0.6 for x in xs) for w in want), xs)
+        self.assertEqual(sorted(w["x"]["src"] for w in n.walks if w.get("x")), ["corner", "corner", "end"])
+        self.assertTrue(all(w["x"]["k"] == "none" for w in n.walks if w.get("x")))
+        import walk_graph
+        st = walk_graph.stats({"walks": [nw.walk_record(w) for w in n.walks]})
+        self.assertEqual((st["pieces"], st["middle"]), (1, 0))
+
+    def test_no_corner_crossing_where_osm_has_one(self):
+        ways = [([[0, 0], [50, 0], [100, 0]], 5, 0, {}), ([[50, 0], [50, -100]], 5, 0, {}),
+                ([[0, 5], [100, 5]], 2, 1, {}), ([[0, -5], [45, -5]], 2, 1, {}), ([[45, -5], [45, -100]], 2, 1, {}),
+                ([[55, -100], [55, -5]], 2, 1, {}), ([[55, -5], [100, -5]], 2, 1, {}), ([[45, -12], [55, -12]], 2, 1, {"x": "zebra"})]
+        n = self.net(ways)
+        self.assertEqual(sorted(w["x"]["src"] for w in n.walks if w.get("x")), ["corner", "end", "osm"])
+
+    def test_off_the_tracks(self):
+        # (a footway coming within 2 m of the track for 50 m: that part cut out, the rest kept; before, dropped whole)
+        rt = nw.Route([[0, 0], [100, 0]])
+        n = self.net([([[0, 20], [20, 20], [20, 2], [80, 2], [80, 20], [100, 20]], 3, 1, {})], route=rt)
+        W = [w for w in n.walks if not w["link"]]
+        self.assertEqual(len(W), 2)
+        self.assertTrue(all(min(rt.nearest(x, y)[0] for x, y in w["path"].p) >= nw.TRACK_CLEAR for w in W))
+
+    def test_crossing_over_the_tracks(self):
+        rt = nw.Route([[0, 0], [100, 0]])
+        n = self.net([([[0, 6], [100, 6]], 3, 1, {}), ([[0, -6], [100, -6]], 3, 1, {}),
+                      ([[50, 6], [50, -6]], 3, 1, {"x": "signals"}), ([[20, 6], [20, -6]], 3, 1, {}),
+                      ([[80, 6], [80, 1]], 3, 1, {})], route=rt)
+        # (OSM's crossing whole; a plain footway running on across the tracks: its part over them a crossing of kind
+        # none, #683; one ending at them: cut there, no crossing)
+        xs = sorted((w["x"]["src"], w["x"]["k"], w["x"]["trk"], round(w["path"].p[0][0])) for w in n.walks if w.get("x"))
+        self.assertEqual(xs, [("cut", "none", True, 20), ("osm", "signals", True, 50)])
+        import walk_graph
+        st = walk_graph.stats({"walks": [nw.walk_record(w) for w in n.walks]})
+        self.assertEqual(st["pieces"], 1)
+
+    def test_under_the_trams_bridge(self):
+        # (#683: the track on a bridge from s 40 to 60: a footway passing under it runs on whole, no crossing; one
+        # crossing the track at grade at s 20 has its part over the tracks a crossing)
+        rt = nw.Route([[0, 0], [100, 0]])
+        data = {"roads": [{"p": p, "w": 3, "f": 1, "c": 0} for p in
+                          ([[0, 6], [100, 6]], [[0, -6], [100, -6]], [[50, 6], [50, -6]], [[20, 6], [20, -6]])],
+                "bridges": [[40, 60]]}
+        n = nw.Network(data, FakeSurvey([]), rt, None)
+        xs = [round(w["path"].p[0][0]) for w in n.walks if w.get("x")]
+        self.assertEqual(xs, [20])
+        under = [w for w in n.walks if not w.get("x") and round(w["path"].p[0][0]) == 50 and round(w["path"].p[-1][0]) == 50]
+        self.assertEqual(round(sum(w["path"].length for w in under)), 12)
+
+    def test_platforms_walked_and_reached(self):
+        # (#683: a walk along each platform, its middle where OSM draws an area; a footway across the road ending at the
+        # platform, its part on the road a crossing to it)
+        data = {"roads": [{"p": [[0, -10], [60, -10]], "w": 2, "f": 1, "c": 0},
+                          {"p": [[30, -10], [30, 0], [30, 2]], "w": 2, "f": 1, "c": 0}],
+                "platforms": [{"p": [[10, 3], [50, 3], [50, 5], [10, 5]], "area": 1},
+                              {"p": [[10, 20], [50, 20]], "area": 0}]}
+        n = nw.Network(data, FakeSurvey([(-8, 1.9, "road")]), None, None)
+        plat = [w for w in n.walks if w.get("platform")]
+        # (the area's walk along y 4 from x 11 to 49, cut where the footway joins it; the line's whole)
+        self.assertEqual(sorted(round(w["path"].length) for w in plat), [19, 19, 40])
+        self.assertTrue(all(round(y) == 4 for w in plat if w["path"].length < 30 for _, y in w["path"].p.tolist()))
+        cut = [w for w in n.walks if w.get("x", {}).get("src") == "cut"]
+        self.assertTrue(cut and max(y for w in cut for _, y in w["path"].p.tolist()) >= 2, cut)
+
+    def test_walkable(self):
+        w = nw.walkable
+        self.assertTrue(w({"highway": "steps"}))
+        self.assertTrue(w({"highway": "path"}))
+        self.assertTrue(w({"highway": "service", "tunnel": "building_passage"}))  # (a passage through a building)
+        self.assertTrue(w({"highway": "steps", "tunnel": "yes"}))  # (an underpass's steps)
+        self.assertTrue(w({"highway": "steps", "bridge": "yes"}))  # (a footbridge's)
+        self.assertTrue(w({"highway": "cycleway", "foot": "designated"}))
+        self.assertFalse(w({"highway": "cycleway"}))
+        self.assertFalse(w({"highway": "path", "access": "private"}))
+        self.assertFalse(w({"highway": "steps", "foot": "no"}))
+        self.assertFalse(w({"highway": "service", "tunnel": "yes"}))
+
+    def test_crossing_at_a_lone_node(self):
+        data = {"roads": [{"p": p, "w": w, "f": f, "c": int(not f)} for p, w, f in
+                          (([[0, 0], [100, 0]], 5, 0), ([[0, 5], [100, 5]], 2, 1), ([[0, -5], [100, -5]], 2, 1))],
+                "crossingNodes": [(50.0, 0.3, "zebra", False)]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        xs = [w for w in n.walks if w.get("x")]
+        self.assertEqual([(w["x"]["k"], w["x"]["src"], sorted(map(tuple, w["path"].p.round(1).tolist()))) for w in xs],
+                         [("zebra", "node", [(50.0, -5.0), (50.0, 5.0)])])
+
+    def test_an_underpass_meets_the_streets_at_its_ends(self):
+        # (an underpass under a sidewalk, and a footway ending 0.5 m from its middle: joined to the sidewalk, not to it)
+        n = self.net([([[-50, 0], [50, 0]], 2, 1, {}), ([[0, -20], [0, 20]], 2, 1, {"t": 1}),
+                      ([[0.5, 3], [0.5, 40]], 2, 1, {})])
+        U = [k for k, w in enumerate(n.walks) if w.get("under")]
+        self.assertEqual(len(U), 1)  # (whole: nothing cut it)
+        self.assertEqual(round(n.walks[U[0]]["path"].length), 40)
+        self.assertFalse(any(k == U[0] and 0.5 < s < 39.5 for w in n.walks for e in w["links"] for k, s in e))
+
+    def test_a_metro_entrance_is_a_door(self):
+        data = {"roads": [{"p": [[0, 0], [60, 0]], "w": 2, "f": 1, "c": 0}], "entrances": [(20.0, 6.0)]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        self.assertEqual([(d["walk"], d["s"], d["ix"], d["iy"], d.get("metro")) for d in n.doors], [(0, 20, 20.0, 6.0, True)])
+        self.assertEqual(nw.door_record(n.doors[0])[-1], 1)
+
+    def test_a_footbridges_steps_are_a_ramp(self):
+        # (steps up to a footbridge's deck, the line's footway on a bridge: the steps' top end takes the deck's way)
+        data = {"roads": [{"p": [[0, 0], [40, 0]], "w": 2, "f": 1, "c": 0, "b": 1},
+                          {"p": [[-30, 0], [-12, 0]], "w": 2, "f": 1, "c": 0}],
+                "walkways": [{"p": [[-12, 0], [0, 0]], "f": 1, "c": 0, "w": 2, "kind": "steps", "lift": 1}]}
+        n = nw.Network(data, FakeSurvey([]), None, None)
+        R = [w for w in n.walks if w.get("ramp")]
+        self.assertEqual(len(R), 1)
+        self.assertEqual([k for _, _, k in R[0]["ramp"]], [None, 0])  # (data.roads' index 0: the deck)
+
+    def test_islands_dropped(self):
+        n = self.net([([[0, 0], [100, 0]], 3, 1, {}), ([[0, 50], [20, 50]], 3, 1, {})])
+        self.assertEqual([round(w["path"].length) for w in n.walks], [100])
 
 
 class Signals(unittest.TestCase):
