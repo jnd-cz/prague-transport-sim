@@ -584,6 +584,60 @@ class Build(unittest.TestCase):
         self.assertLess(np.nanmax(np.abs(r2 - zr)), sp.STREETS_SCALE)
 
 
+class CityChanged(unittest.TestCase):
+    """The city's street file keeps each square's key; with `changed` only the squares whose key differs are built,
+    the others keep their blocks as written (#715)."""
+
+    def test_only_the_squares_whose_key_changed_are_built(self):
+        import json
+        import tempfile
+        from unittest import mock
+        import tile_keys
+        n = int(round(300.0 / sp.SW_CELL))
+        built = []
+
+        def square(ln, cell, ij):   # (a street in squares (0, 0) and (1, 0), none in (2, 0))
+            built.append(ij)
+            if ij == (2, 0):
+                return None, {"python": "x", "modules": {}, "inputs": {}}
+            on = np.zeros((n, n), bool)
+            on[5:9, 10:50] = True
+            q = np.full(int(on.sum()), 100 + ij[0] + 10 * len(built), np.int16)
+            return (ij, 200.0, np.packbits(on.ravel()), np.packbits(np.zeros(n * n, bool)), q, int(on.sum()), 0,
+                    sp.STREETS_SCALE), {"python": "x", "modules": {}, "inputs": {}}
+
+        def run(root, places):
+            built.clear()
+            with mock.patch.object(sp, "squares", lambda L, cell, root: [(0, 0), (1, 0), (2, 0)]), \
+                    mock.patch.object(sp, "city_square", square), mock.patch.object(sp, "_wide_init", lambda ln: None), \
+                    mock.patch.object(tile_keys, "places", lambda sq, *a, **k: {sp.square_name(*ij): dict(places[ij]) for ij in sq}), \
+                    mock.patch.object(tile_keys, "changed_reads", lambda reads, root=None, hashes=None: []):
+                sp.build(sp.CITY, jobs=1, root=root, changed=True)
+            with open(os.path.join(root, "data", "city.streets.bin"), "rb") as f:
+                blob = f.read()
+            meta = json.load(open(os.path.join(root, "data", "city.streets.json"), encoding="utf-8"))
+            return list(built), blob, meta
+
+        places = {ij: {s: "a" for s in tile_keys.SOURCES} for ij in [(0, 0), (1, 0), (2, 0)]}
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            first, blob1, meta1 = run(root, places)
+            again, blob2, _ = run(root, places)
+            places[(1, 0)]["edges"] = "b"
+            third, blob3, meta3 = run(root, places)
+            got, _ = sp.read_streets(sp.CITY, root=root)
+        self.assertEqual(first, [(0, 0), (1, 0), (2, 0)])
+        self.assertEqual((again, blob2), ([], blob1))          # (nothing changed: nothing built, the file as it was)
+        self.assertEqual(third, [(1, 0)])                       # (one square's records changed: that one built)
+        self.assertEqual(sorted(meta3["keys"]["tiles"]), ["0_0", "1_0", "2_0"])
+        self.assertEqual(meta3["keys"]["tiles"]["1_0"]["places"]["edges"], "b")
+        b1 = {(m["i"], m["j"]): blob1[m["offset"]:m["offset"] + m["bytes"]] for m in meta1["squares"]}
+        b3 = {(m["i"], m["j"]): blob3[m["offset"]:m["offset"] + m["bytes"]] for m in meta3["squares"]}
+        self.assertEqual(b3[(0, 0)], b1[(0, 0)])                # (the kept square's block as written)
+        self.assertNotEqual(b3[(1, 0)], b1[(1, 0)])
+        self.assertEqual(sorted(got), [(0, 0), (1, 0)])
+
+
 class WalkwayAtAWall(unittest.TestCase):
     """The street surface's sidewalks at a wall where the survey's outline carries the wall's other side (#653)."""
 
