@@ -88,6 +88,52 @@ class Cards(unittest.TestCase):
         self.assertEqual([c["id"] for c in C.cards(measured(), truth)], ["dsm@-3,-4"])
 
 
+class File(unittest.TestCase):
+    def test_a_landmark_kept_at_its_quantum_its_corners_once(self):
+        t = np.array([[[100.0, 200.0, 250.0], [110.0, 200.0, 250.0], [110.0, 210.0, 290.02]],
+                      [[100.0, 200.0, 250.0], [110.0, 210.0, 290.02], [100.0, 210.0, 250.0]],
+                      [[100.0, 200.0, 250.0], [100.01, 200.0, 250.0], [100.0, 210.0, 250.0]]])   # (folds to a line)
+        o, u, tri = C.encode(t)
+        self.assertEqual(o.tolist(), [100.0, 200.0, 250.0])
+        self.assertEqual((len(u), len(tri), u.dtype.str, tri.dtype.str), (4, 2, "<i2", "<u2"))
+        back = u[tri] * C.Q + o
+        self.assertTrue(np.allclose(back, t[:2], atol=C.Q / 2))
+        with self.assertRaises(ValueError):
+            C.encode(np.array([[[0, 0, 0], [2000, 0, 0], [0, 1, 0]]], float))   # (past int16 at 5 cm)
+
+    def blocks(self):
+        zs = np.full((2, 3), np.nan, np.float32)
+        tmin, tmean = np.full_like(zs, 200.0), np.full_like(zs, 201.0)
+        zs[0, 1], zs[1, 1] = 280.0, 250.0
+        return {"zs": zs, "tmin": tmin, "tmean": tmean, "corner": (1000.0, 2000.0)}
+
+    def test_a_structure_is_a_column_per_block_faces_out(self):
+        from geo import Frame
+        t = C.columns([(0, 1), (1, 1), (1, 2)], self.blocks(), Frame())   # (the last has no surface: none)
+        self.assertEqual(t.shape, (2 * 10, 3, 3))
+        x0, y0 = Frame().from_jtsk(1008.0, 1992.0)
+        top = t[:2]
+        self.assertTrue(np.allclose(top[:, :, 2], 280.0))
+        self.assertAlmostEqual(float(top[:, :, 0].min()), float(x0))
+        self.assertAlmostEqual(float(top[:, :, 1].min()), float(y0))
+        mid = t.mean(axis=1)
+        nrm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        for k in range(2):   # (each face's normal away from its column's middle)
+            c = t[10 * k:10 * k + 10].reshape(-1, 3).mean(axis=0)
+            self.assertTrue(np.all(np.einsum("ij,ij->i", nrm[10 * k:10 * k + 10], mid[10 * k:10 * k + 10] - c) > 0))
+
+    def test_the_silhouette_is_the_terrains_mean_a_cell(self):
+        from geo import Frame
+        b = self.blocks()
+        b["tmean"] = np.arange(24 * 36, dtype=np.float32).reshape(24, 36) / 10 + 200
+        b["tmean"][:12, :12] = np.nan
+        head, z = C.silhouette(b, Frame())
+        self.assertEqual((head["w"], head["h"], head["step"]), (3, 2, 96))
+        self.assertEqual(int(z[0, 0]), C.SIL_NONE)
+        want = float(np.mean(b["tmean"][12:, 24:]))
+        self.assertAlmostEqual(head["z0"] + int(z[1, 2]) * C.SIL_UNIT, want, delta=C.SIL_UNIT)
+
+
 class Import(unittest.TestCase):
     def test_answers_into_truth(self):
         with tempfile.TemporaryDirectory() as root:

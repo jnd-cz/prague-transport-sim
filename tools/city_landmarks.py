@@ -6,6 +6,12 @@ the two disagree.
     python -P -E tools/city_landmarks.py             # the counts
     python -P -E tools/city_landmarks.py --review    # reports/review/city-landmarks.json
     python -P -E tools/city_landmarks.py --import    # its answers (reports/reviews/line*.json) into data/truth.json
+    python -P -E tools/city_landmarks.py --build     # data/tiles/landmarks.bin (a city step of tools/rebuild.py)
+
+The file (tools/tile_file.py's, read by src/cityLandmarks.js): the header lists each landmark's ID, origin `o` (x, y,
+z), corners `nv`, triangles `nt`, middle `c`, height `h` and `base`; the payload holds every landmark's corners (int16
+x3, Q m from its origin), then every landmark's triangles (uint16 x3, its own corners), then the silhouette: the
+terrain's mean every SIL blocks (uint16 heights, `sil` in the header), drawn with the landmarks past the far plane.
 
 The rule (src/landmarks.js LANDMARK_*, src/buildings.js buildLod2): a building TALL m high, or HIGH m standing RISE m
 over the ground's median along the tracks (the page takes its line's route; here every track of the city, a point every
@@ -47,6 +53,8 @@ NEAR = 30.0                            # m: a model's building of HIGH m this ne
 DROP = 10.0   # m: a building the surface sees this much lower is asked (of the rule's 1,870 seen, 99 % agree within 6 m)
 TOUCH = 5.0   # m: the model's features whose boxes come this near are one building on one card (a building in parts)
 BIG_TOP, BIG_AREA = 80.0, (500.0, 5000.0)   # m, m²: the structures asked (#715, 2026-12-05: ~50 cards)
+Q = 0.05                               # m: a landmark's corners in the file (as data/lineN.bld.bin keeps a building's)
+SIL, SIL_UNIT, SIL_NONE = 12, 0.05, 65535   # the silhouette: 12 x 12 blocks (96 m) a cell, its heights' unit, none
 KIND_LOW, KIND_NEW = "landmark the surface misses", "structure the 3D buildings lack"
 UNSURE = "unsure"
 LOW_OPTIONS = {"it stands as the 3D buildings have it: a landmark": True,
@@ -99,16 +107,16 @@ def picked(b, ground):
 
 
 def surface_blocks(dsm, dtm):
-    """The surface model's BLOCK m blocks: (the highest surface - terrain in each, NaN where none; the top-left block's
-    top-left corner in S-JTSK). A surface tile over 2 x 2 terrain tiles, the terrain's cell under the surface's: its
-    centres lie 0.78 m west and 0.11 m north of the surface's (tools/ipr_dtm.py), which moves a block's height by
-    the slope times that."""
+    """The surface model's BLOCK m blocks: {"top": the highest surface - terrain in each, "zs": the surface's highest,
+    "tmin", "tmean": the terrain's lowest and mean (NaN where none), "corner": the top-left block's top-left corner in
+    S-JTSK}. A surface tile over 2 x 2 terrain tiles, the terrain's cell under the surface's: its centres lie 0.78 m
+    west and 0.11 m north of the surface's (tools/ipr_dtm.py), which moves a block's height by the slope times that."""
     import ipr_dtm
     if abs(dsm.e0 - dtm.e0) >= 1 or abs(dsm.n0 - dtm.n0) >= 1 or dsm.tw != 2 * dtm.tw or dsm.th != 2 * dtm.th:
         raise SystemExit(f"the surface's grid ({dsm.e0}, {dsm.n0}, {dsm.tw}) is not the terrain's ({dtm.e0}, {dtm.n0}, "
                          f"{dtm.tw}) as this reads them")
     W, H = dsm.w // BLOCK, dsm.h // BLOCK
-    top = np.full((H, W), np.nan, np.float32)
+    top, zs, tmin, tmean = (np.full((H, W), np.nan, np.float32) for _ in range(4))
     bh, bw = dsm.th // BLOCK, dsm.tw // BLOCK
     for ty in range(-(-dsm.h // dsm.th)):
         for tx in range(dsm.ntx):
@@ -127,13 +135,17 @@ def surface_blocks(dsm, dtm):
                         t[dy * dtm.th:(dy + 1) * dtm.th, dx * dtm.tw:(dx + 1) * dtm.tw] = ipr_dtm.ground(dtm.decode(ix, iy))
             with warnings.catch_warnings(), np.errstate(all="ignore"):
                 warnings.simplefilter("ignore", RuntimeWarning)   # (a block of no cells stays NaN)
-                top[r0:r0 + rr, c0:c0 + cc] = np.nanmax((s - t).reshape(bh, BLOCK, bw, BLOCK), axis=(1, 3))[:rr, :cc]
-    return top, (dsm.e0 - 0.5, dsm.n0 + 0.5)
+                blocks = lambda a: a.reshape(bh, BLOCK, bw, BLOCK)  # noqa: E731
+                top[r0:r0 + rr, c0:c0 + cc] = np.nanmax(blocks(s - t), axis=(1, 3))[:rr, :cc]
+                zs[r0:r0 + rr, c0:c0 + cc] = np.nanmax(blocks(s), axis=(1, 3))[:rr, :cc]
+                tmin[r0:r0 + rr, c0:c0 + cc] = np.nanmin(blocks(t), axis=(1, 3))[:rr, :cc]
+                tmean[r0:r0 + rr, c0:c0 + cc] = np.nanmean(blocks(t), axis=(1, 3))[:rr, :cc]
+    return {"top": top, "zs": zs, "tmin": tmin, "tmean": tmean, "corner": (dsm.e0 - 0.5, dsm.n0 + 0.5)}
 
 
 def structures(top, corner):
     """The surface's structures of TALL m: [{"e", "n": the highest block's centre (S-JTSK), "top": its height, "area":
-    the structure's blocks (m²), "box": (r0, r1, c0, c1) its blocks}]."""
+    the structure's blocks (m²), "box": (r0, r1, c0, c1) its blocks, "label": its blocks' number in labels(top)}]."""
     from scipy import ndimage
     lab, n = ndimage.label(np.nan_to_num(top) >= TALL)
     if not n:
@@ -146,8 +158,14 @@ def structures(top, corner):
     for i, sl in enumerate(ndimage.find_objects(lab)):
         r, c = pos[i]
         out.append({"e": corner[0] + (c + 0.5) * BLOCK, "n": corner[1] - (r + 0.5) * BLOCK, "top": float(hmax[i]),
-                    "area": float(size[i]), "box": (sl[0].start, sl[0].stop, sl[1].start, sl[1].stop)})
+                    "area": float(size[i]), "box": (sl[0].start, sl[0].stop, sl[1].start, sl[1].stop), "label": i + 1})
     return out
+
+
+def labels(top):
+    """The blocks of TALL m and more, numbered by the structure they belong to (as structures() numbers them)."""
+    from scipy import ndimage
+    return ndimage.label(np.nan_to_num(top) >= TALL)[0]
 
 
 def surface_over(top, corner, frame, lo, hi):
@@ -187,7 +205,8 @@ def measure(root=ROOT, raw=RAW, log=print):
     seen = lm & (dist <= SEEN)
     log(f"the ground's median along the tracks {ground:.1f} m; the rule picks {int(lm.sum())}, {int(seen.sum())} seen, "
         f"{time.time() - t0:.0f} s")
-    top, corner = surface_blocks(ipr_dsm.IprDsm(), dtm)
+    blocks = surface_blocks(ipr_dsm.IprDsm(), dtm)
+    top, corner = blocks["top"], blocks["corner"]
     log(f"the surface's blocks, {time.time() - t0:.0f} s")
     sur = np.full(len(lm), np.nan)
     i = np.flatnonzero(seen)
@@ -211,7 +230,7 @@ def measure(root=ROOT, raw=RAW, log=print):
         s["model"] = s["near"] >= s["top"] - DROP
     log(f"{len(st)} structures of {TALL:.0f} m in the surface, {time.time() - t0:.0f} s")
     return {"b": b, "ground": ground, "picked": lm, "seen": seen, "dist": dist, "surface": sur, "structures": st,
-            "frame": frame}
+            "frame": frame, "blocks": blocks}
 
 
 def parts(b, idx):
@@ -360,15 +379,123 @@ def import_answers(root=ROOT, reviews=None, log=print):
     return section
 
 
+def columns(cells, blocks, frame):
+    """A structure drawn as a column per BLOCK m block ((row, col) of `cells`): from the terrain's lowest in it to the
+    surface's highest, x, y, z in the city frame; (k, 3, 3) triangles, the top and the four sides, faces out."""
+    corner, out = blocks["corner"], []
+    for r, c in cells:
+        z0, z1 = float(blocks["tmin"][r, c]), float(blocks["zs"][r, c])
+        if not (z1 > z0):
+            continue
+        (x0, x1), (y0, y1) = frame.from_jtsk(np.array([corner[0] + c * BLOCK, corner[0] + (c + 1) * BLOCK]),
+                                              np.array([corner[1] - (r + 1) * BLOCK, corner[1] - r * BLOCK]))
+        a, b, cc, d = (x0, y0), (x1, y0), (x1, y1), (x0, y1)   # (counter-clockwise from above)
+        out += [[(*a, z1), (*b, z1), (*cc, z1)], [(*a, z1), (*cc, z1), (*d, z1)]]
+        for p, q in ((a, b), (b, cc), (cc, d), (d, a)):
+            out += [[(*p, z0), (*q, z0), (*q, z1)], [(*p, z0), (*q, z1), (*p, z1)]]
+    return np.asarray(out, float).reshape(-1, 3, 3)
+
+
+def encode(tris, q=Q):
+    """One landmark's triangles as the file keeps them: (its origin (x, y, z), its distinct corners at `q` m from the
+    origin (int16 x3), the triangles' corners (uint16 x3)); a triangle the rounding folds to a line is left out."""
+    v = np.round(np.asarray(tris, float).reshape(-1, 3) / q).astype(np.int64)
+    o = v.min(axis=0)
+    u, inv = np.unique(v - o, axis=0, return_inverse=True)
+    if len(u) > 65535 or u.max() > 32767:
+        raise ValueError(f"a landmark of {len(u)} corners, {u.max() * q:.0f} m across: more than the file's int16 and "
+                         f"uint16 keep")
+    t = inv.reshape(-1, 3)
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    return o * q, u.astype("<i2"), t.astype("<u2")
+
+
+def silhouette(blocks, frame, n=SIL):
+    """The terrain's mean over n x n BLOCK m blocks, the whole surface model's extent: {x0, y0 (its north-west corner in
+    the city frame), step, w, h, z0, unit, none}, and the heights (uint16, rows from the north)."""
+    t = blocks["tmean"]
+    H, W = t.shape[0] // n, t.shape[1] // n
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)   # (a cell of no terrain: none)
+        z = np.nanmean(t[:H * n, :W * n].reshape(H, n, W, n), axis=(1, 3))
+    z0 = float(np.floor(np.nanmin(z)))
+    q = np.where(np.isnan(z), SIL_NONE, np.clip(np.round((z - z0) / SIL_UNIT), 0, SIL_NONE - 1)).astype("<u2")
+    x0, y0 = (float(v) for v in frame.from_jtsk(blocks["corner"][0], blocks["corner"][1]))
+    return {"x0": round(x0, 2), "y0": round(y0, 2), "step": n * BLOCK, "w": W, "h": H, "z0": z0, "unit": SIL_UNIT,
+            "none": SIL_NONE}, q
+
+
+def build(root=ROOT, raw=RAW, out=None, log=print):
+    """data/tiles/landmarks.bin: every landmark of the rule seen from a track, less the buildings the review says are
+    gone, with the structures it says are landmarks, and the terrain's silhouette. Returns the header."""
+    import tile_file
+    from atomic import replacing
+    m = measure(root, raw, log)
+    b, frame, blocks = m["b"], m["frame"], m["blocks"]
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        sec = json.load(f).get("landmarks", {})
+    gone = {i for f in sec.get("buildings", []) if not f["landmark"] for i in [f["id"], *f.get("members", [])]}
+    items = []   # (id, triangles, height, base)
+    for i in np.flatnonzero(m["seen"]):
+        fid = f"b3d:{int(b['id'][i])}"
+        if fid not in gone:
+            items.append((fid, b["tris"][b["id"][i]], b["hi"][i, 2] - b["lo"][i, 2], b["lo"][i, 2]))
+    st = {f"dsm@{s['e']:.0f},{s['n']:.0f}": s for s in m["structures"]}
+    lab = labels(blocks["top"]) if any(f["landmark"] for f in sec.get("structures", [])) else None
+    for f in sec.get("structures", []):
+        s = st.get(f["id"])
+        if not f["landmark"]:
+            continue
+        if s is None:   # (the surface's structure is no longer where the answer was given: the answer is held)
+            log(f"held: {f['id']}: no structure of the surface there now")
+            continue
+        r0, r1, c0, c1 = s["box"]
+        rr, cc = np.nonzero(lab[r0:r1, c0:c1] == s["label"])
+        t = columns(zip((rr + r0).tolist(), (cc + c0).tolist()), blocks, frame)
+        if len(t):
+            items.append((f["id"], t, float(t[:, :, 2].max() - t[:, :, 2].min()), float(t[:, :, 2].min())))
+    head = {"layer": "landmarks", "q": Q, "rule": [TALL, HIGH, RISE], "ground": round(m["ground"], 1), "ids": [],
+            "o": [], "nv": [], "nt": [], "c": [], "h": [], "base": []}
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
+        head["graph"] = json.load(f)["build"]
+    vs, ts = [], []
+    for fid, t, h, base in items:
+        o, u, tri = encode(t)
+        lo, hi = u.min(axis=0) * Q + o, u.max(axis=0) * Q + o
+        head["ids"].append(fid)
+        head["o"] += [round(float(v), 2) for v in o]
+        head["nv"].append(len(u))
+        head["nt"].append(len(tri))
+        head["c"] += [round(float(lo[0] + hi[0]) / 2, 1), round(float(lo[1] + hi[1]) / 2, 1)]
+        head["h"].append(round(float(h), 1))
+        head["base"].append(round(float(base), 1))
+        vs.append(u.tobytes())
+        ts.append(tri.tobytes())
+    head["sil"], sil = silhouette(blocks, frame)
+    blob = tile_file.pack(head, b"".join(vs) + b"".join(ts) + sil.tobytes())
+    path = out or os.path.join(root, "data", "tiles", "landmarks.bin")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with replacing(path, "wb") as fh:
+        fh.write(blob)
+    log(f"{os.path.relpath(path, root)}: {len(items)} landmarks ({len(gone)} gone by the review), "
+        f"{sum(head['nt'])} triangles, {sum(head['nv'])} corners; the silhouette {head['sil']['w']} x {head['sil']['h']} "
+        f"at {head['sil']['step']} m; {len(blob) / 1e6:.2f} MB")
+    return head
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--review", action="store_true", help="write the review set")
     ap.add_argument("--import", dest="imp", action="store_true", help="its answers into data/truth.json")
     ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
+    ap.add_argument("--build", action="store_true", help="data/tiles/landmarks.bin, the page's landmarks and silhouette")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.imp:
         import_answers(reviews=a.reviews)
+        return 0
+    if a.build:
+        build(log=lambda s: print(s, flush=True))
         return 0
     m = measure(log=lambda s: print(s, flush=True))
     b, lm, seen = m["b"], m["picked"], m["seen"]

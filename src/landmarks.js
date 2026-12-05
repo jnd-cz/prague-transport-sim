@@ -47,25 +47,44 @@ export function textureMean(tex) {
   return m;
 }
 
-// The pass past the far plane: one mesh of every landmark's triangles (position, normal, colour), its own lights
-// following the world's.
+// The pass past the far plane: every landmark's triangles (position, normal, colour), its own lights following the
+// world's. The line's landmarks are one mesh (pos, nor, col); the city's (src/cityLandmarks.js) come as `geoms`, a
+// geometry a square, so the frustum leaves out what lies behind the camera or past the haze's end. `occluders`, the
+// city's silhouette, are drawn in the fog's colour, as the world's ground is at the far plane: a hill hides the
+// landmark behind it and shows only as the sky does.
 export class Landmarks {
-  constructor(pos, nor, col, lights, list = []) {
+  constructor(pos, nor, col, lights, list = [], geoms = null, occluders = []) {
     this.list = list; // [x, y, height, base] of each landmark building
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera();
     this.lights = lights.map((l) => { const c = l.clone(); this.scene.add(c); return [l, c]; });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeBoundingSphere();
+    if (!geoms) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geoms = [g];
+    }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.customProgramCacheKey = () => 'landmark-far';
-    this.mesh = new THREE.Mesh(g, landmarkHaze(mat));
-    this.mesh.matrixAutoUpdate = false;
-    this.scene.add(this.mesh);
-    this.triangles = pos.length / 9;
+    landmarkHaze(mat);
+    this.triangles = 0;
+    for (const g of geoms) {
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.matrixAutoUpdate = false;
+      this.scene.add(m);
+      this.triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    }
+    this.meshes = geoms.length;
+    this.hide = new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide });
+    for (const g of occluders) {
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.hide);
+      m.matrixAutoUpdate = false;
+      this.scene.add(m);
+    }
+    this.occluders = occluders.length;
   }
 
   // the sky and the landmarks past camera.far; the caller then draws the world without clearing the colour
@@ -79,6 +98,7 @@ export class Landmarks {
     camera.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale);
     this.scene.background = scene.background;
     this.scene.fog = scene.fog;
+    if (scene.fog) this.hide.color.copy(scene.fog.color);
     renderer.render(this.scene, cam);
   }
 }

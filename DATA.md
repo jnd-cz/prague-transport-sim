@@ -112,7 +112,10 @@ and download it only with `--fetch` (#223).
 (`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
 `data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`). The manifest lists them as `tiles/NAME`
-(`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file.
+(`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file. Two files there are the city's
+whole, loaded at Start: `far.bin`, every tile's far ground (`city_ground.py`), and `landmarks.bin`, the landmarks and
+the terrain's silhouette past the far plane (`city_landmarks.py --build`, a city step of `rebuild.py`; it reads the
+whole Budovy 3D layer, the surface and terrain rasters and `truth.json` `landmarks`).
 
 **A new source snapshot** (new OSM, GTFS, survey packages, …), a deliberate step:
 1. Refresh the inputs in `raw/` (each group's `refresh` in the manifest; OSM: download Geofabrik's
