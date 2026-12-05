@@ -4,8 +4,8 @@ feature layer's records (tools/features.py), which src/catenary.js draws.
 
     python -P -E tools/catenary.py 17          # the line's supports: counts, and the first few
 
-The rule (it was src/catenary.js's, run at each page load; docs/knowledge.md, "Catenary poles"): a span every 12, 18,
-25 or 32 m by the curve's radius; on each side the anchor is the first place beyond the tracks and the carriageway (a
+The rule (it was src/catenary.js's, run at each page load; docs/knowledge.md, "Catenary poles"): a span every 12, 18
+or 25 m by the curve's radius (25 on the straight since #277, the surveyed spans' median; it was 32); on each side the anchor is the first place beyond the tracks and the carriageway (a
 pole 0.45 m past it), a facade there or just behind the sidewalk (a wall rosette), a retaining wall's foot, or a bridge's
 parapet at 8.4 m. A far anchor across a wide street with a close one on the other side gives way to a bracket arm from
 the close pole; a single anchor over 9 m out carries nothing. The arithmetic is the page's, in the same order
@@ -24,6 +24,13 @@ across its heading and ALONG m along it: the other track of a pair, the first me
 that one's supports and gets none. A record names its `edge` and the `span` along it (m from the edge's start), its
 `side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
 the city has no walls yet.
+
+**From the survey** (#277, `survey_points`, `Survey`, `Rule.supports(survey=...)`): where a source has the overhead
+line's supports, the spans hang from them (docs/knowledge.md, "Catenary poles"; the decision
+docs/decisions/2026-12-05-catenary-supports.md). Such a record's `id` is the kind and its source's id (`ti:` the map
+service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` its source (tools/sources.py: `dtm-ti-wms`,
+`dtmpoints`, `truth`), and `label` DPP's pole
+number, `NB n` or `ÚD n` where the service gives one.
 """
 import json
 import math
@@ -40,6 +47,16 @@ TURN = 30.0  # degrees: a run of the city's edges goes on through a node into th
 BESIDE, ALONG = 6.5, 16.0  # m across and along a station's heading: one a run before it carries there carries this one too
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
 FACADE_REACH = 5.5  # m past the kerb a facade carries the span on a rosette (at most 16 m off the route)
+SURVEY_LAT = 22.0  # m off the route: a surveyed support this near carries the run's spans (as far as the rule looks)
+SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides hang one span (a cross-span's ends,
+                   # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
+                   # 52 % none within 60 m, 2026-12-05, #277)
+ARM = 9.0  # m past the outer track: a pole alone carries a bracket arm this far out (the page draws none further)
+SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a centre pole between two tracks stands 1-2.3 m
+                    # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
+SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
+TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
+                         # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 
 
 def _round(v):
@@ -223,7 +240,8 @@ class Rule:
         while s <= self.route.length:
             R = self.radius_at(s)
             out.append(s)
-            s += 12 if R < 50 else 18 if R < 100 else 25 if R < 200 else 32
+            s += 12 if R < 50 else 18 if R < 100 else 25   # (25 m on the straight too: the surveyed spans' median there is
+                                                             # 24-26 m; it was 32, the maintainer, #277)
         return out
 
     def tracks_lat(self, s):
@@ -236,11 +254,79 @@ class Rule:
             lat += 0.25
         return out
 
-    def supports(self, keep=None):
-        """[(s, side, (wall, lat, x, y))]: the anchors each span hangs from, in the page's order; only the stations
-        keep(s) passes, where given."""
+    def interval(self, s):
+        R = self.radius_at(s)
+        return 12 if R < 50 else 18 if R < 100 else 25
+
+    def fill(self, marks):
+        """The rule's stations round the surveyed ones (`marks`, sorted): in a gap of over SURVEY_GAP intervals, spans
+        spaced evenly across it, about an interval apart; before the first and after the last, on at the interval to
+        the route's ends (the rule's first station at 8 m)."""
         out = []
-        for s in self.stations():
+        s = marks[0] - self.interval(marks[0])
+        while s >= 8:
+            out.append(s)
+            s -= self.interval(s)
+        out.reverse()
+        for a, b in zip(marks, marks[1:]):
+            iv = self.interval((a + b) / 2)
+            if b - a > SURVEY_GAP * iv:
+                n = round((b - a) / iv)
+                out += [a + (b - a) * k / n for k in range(1, n)]
+        s = marks[-1] + self.interval(marks[-1])
+        while s <= self.route.length:
+            out.append(s)
+            s += self.interval(s)
+        return out
+
+    def surveyed(self, survey):
+        """[(s, {side: (wall, lat, x, y, meta)})]: the surveyed supports along the route (`survey`, a Survey) as span
+        stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks."""
+        got = survey.along(self.route, SURVEY_LAT) if survey is not None else []
+        got = [g for g in got if abs(g[1]) >= SURVEY_CLEAR and 0.5 < g[0] < self.route.length - 0.5]
+        got.sort(key=lambda g: g[0])
+        out = []
+        for g in got:
+            s, lat, (x, y, wall, meta) = g
+            side = 1 if lat > 0 else -1
+            a = (wall, abs(lat), x, y, meta)
+            if out and s - out[-1][2] <= SURVEY_PAIR:
+                st = out[-1]   # (a second one on a side: the nearer the tracks carries, the other stands by)
+                if side not in st[1] or abs(lat) < st[1][side][1]:
+                    st[1][side] = a
+                    st[0].append(s)
+                continue
+            out.append([[s], {side: a}, s])
+        return [(sum(ss) / len(ss), sides) for ss, sides, _ in out]
+
+    def supports(self, keep=None, survey=None):
+        """[(s, side, (wall, lat, x, y[, meta]))]: the anchors each span hangs from, in the page's order; only the
+        stations keep(s) passes, where given. With `survey` (a Survey), the spans hang from the surveyed supports where
+        they stand (meta: their source), a side without one from the rule's anchor, and the rule's stations fill only
+        where no surveyed one stands within SURVEY_FILL of their interval."""
+        out = []
+        sv = self.surveyed(survey) if survey is not None else []
+        marks = [q[0] for q in sv]
+        for s, sides in sv:
+            if keep and not keep(s):
+                continue
+            L, R = sides.get(1), sides.get(-1)
+            if not (L and R):   # (a pole alone near the tracks carries a bracket arm; a rosette or a far pole a span)
+                a, side = (L, 1) if L else (R, -1)
+                tl = self.tracks_lat(s)
+                if a[0] or a[1] - (max(tl) if side > 0 else -min(tl)) > ARM:
+                    L, R = L or self.anchor(s, 1), R or self.anchor(s, -1)
+            if L and R:
+                tl = self.tracks_lat(s)
+                fl, fr = L[1] - max(tl), R[1] - (-min(tl))
+                if fl > 9 and fr < 5 and not R[0] and 1 not in sides:
+                    L = None
+                elif fr > 9 and fl < 5 and not L[0] and -1 not in sides:
+                    R = None
+            for side, a in ((1, L), (-1, R)):
+                if a:
+                    out.append((s, side, a))
+        for s in (self.fill(marks) if marks else self.stations()):
             if keep and not keep(s):
                 continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
@@ -258,21 +344,128 @@ class Rule:
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
+        if sv:
+            out.sort(key=lambda q: (q[0], -q[1]))
         return out
 
 
-def records(line, walls=()):
-    """The supports as the feature layer's records."""
+class Survey:
+    """The surveyed supports (x, y in the city frame, wall, meta {sid, source, label}) by cell, for a route's run."""
+
+    def __init__(self, pts, cell=25.0):
+        self.cell, self.grid = cell, {}
+        for q in pts:
+            self.grid.setdefault((math.floor(q[0] / cell), math.floor(q[1] / cell)), []).append(q)
+
+    def along(self, route, reach):
+        """[(s, lat (+ left), support)] of the supports within `reach` m of the route's points, each at its nearest
+        point of the route."""
+        best = {}
+        c, p, ss = self.cell, route.p, route.s
+        for i in range(len(p) - 1):
+            a, b = p[i], p[i + 1]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L2 = dx * dx + dy * dy
+            if not L2:
+                continue
+            for gx in range(math.floor((min(a[0], b[0]) - reach) / c), math.floor((max(a[0], b[0]) + reach) / c) + 1):
+                for gy in range(math.floor((min(a[1], b[1]) - reach) / c), math.floor((max(a[1], b[1]) + reach) / c) + 1):
+                    for q in self.grid.get((gx, gy), ()):
+                        t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2))
+                        px, py = a[0] + dx * t, a[1] + dy * t
+                        d = math.hypot(q[0] - px, q[1] - py)
+                        if d <= reach and (id(q) not in best or d < best[id(q)][0]):
+                            cross = dx * (q[1] - a[1]) - dy * (q[0] - a[0])
+                            best[id(q)] = (d, ss[i] + (ss[i + 1] - ss[i]) * t, d if cross > 0 else -d, q)
+        return [(s, lat, q) for _, s, lat, q in best.values()]
+
+
+def survey_points(root=ROOT, frame=None):
+    """The overhead line's supports a source has, as Survey's points (#277): the TI map service's (its answers at the
+    archive's second-layer poles, raw/dtm-ti-wms/supports.json, and at the poles its drawings showed, there and in
+    raw/dtm-ti-wms/scan.json: the tram's poles of DPP, numbered or not, other owners' overhead line poles and the hooks
+    on buildings; not the trolleybus's, by their number, nor Správa železnic's), the archive's wall brackets
+    (raw/dtmpoints/city.json, 606031) and the poles the maintainer placed (data/truth.json tractionPoles). OSM's masts
+    are a check only (the maintainer, #15). Two within 1 m are one, the first of these sources kept."""
+    import ti_supports as T
+    from geo import Frame
+    F = frame or Frame()
+    out, cells = [], {}
+
+    def add(e, n, wall, sid, source, label=None, xy=None):
+        x, y = xy if xy else (float(v) for v in F.from_jtsk(e, n))
+        k = (math.floor(x), math.floor(y))
+        for i in (k[0] - 1, k[0], k[0] + 1):
+            for j in (k[1] - 1, k[1], k[1] + 1):
+                for q in cells.get((i, j), ()):
+                    if math.hypot(q[0] - x, q[1] - y) <= 1.0:
+                        return
+        q = (x, y, wall, {"sid": sid, "source": source, **({"label": label} if label else {})})
+        cells.setdefault(k, []).append(q)
+        out.append(q)
+
+    def take(r, sid):
+        w = T.what(r)
+        if w not in ("numbered", "unnumbered", "NB", "ÚD", "traction", "hook"):
+            return
+        sup = [f for f in r["features"] if f.get("layer") == "sdil_st_ti_podp_zar"]
+        if w == "traction" and any("Správa železnic" in (f.get("nazevvlastnika") or "") for f in sup):
+            return
+        label = None
+        for f in sup:
+            d = f.get("popisobjektu") or ""
+            if " - " in d and "Dopravní podnik" in (f.get("nazevvlastnika") or ""):
+                label = d.split(" - ", 1)[1].strip() or None
+                break
+        num = (label or "").replace("NB ", "").replace("ÚD ", "")[:3]
+        if num.isdigit() and int(num) >= TROLLEYBUS_SERIES:
+            return
+        tid = next((f.get("id") for f in sup if f.get("id")), None)
+        add(r["e"], r["n"], w == "hook", f"ti:{tid}" if tid else sid, "dtm-ti-wms", label)
+
+    base = os.path.join(root, "raw", "dtm-ti-wms")
+    with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as fh:
+        raw = json.load(fh)
+    pos = {str(o): (e, n) for o, e, n in T.poles(raw, F)}
+    with open(os.path.join(base, "supports.json"), encoding="utf-8") as fh:
+        doc = json.load(fh)
+    for o, r in sorted(doc.get("poles", {}).items()):
+        if o in pos:
+            take({**r, "e": pos[o][0], "n": pos[o][1]}, f"dtmp:ads:{o}")
+    found = list(doc.get("gaps", {}).get("found", {}).values())
+    sp = os.path.join(base, "scan.json")
+    if os.path.exists(sp):
+        with open(sp, encoding="utf-8") as fh:
+            found += list(json.load(fh).get("found", {}).values())
+    for r in found:
+        take(r, f"ti:{r['e']:.1f},{r['n']:.1f}")
+    for f in raw["features"]:
+        if f["attributes"].get("ctmtp_kod") == T.WALL and "geometry" in f:
+            x, y = F.xy(f["geometry"]["y"], f["geometry"]["x"])
+            add(None, None, True, f"dtmp:{f['attributes']['objectid']}", "dtmpoints", xy=(float(x), float(y)))
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as fh:
+        placed = json.load(fh).get("tractionPoles", {})
+    for q in placed.get("poles", []):
+        add(None, None, False, f"placed:{q['x']:.1f},{q['y']:.1f}", "truth", xy=(q["x"], q["y"]))
+    return out
+
+
+def records(line, walls=(), survey=None):
+    """The supports as the feature layer's records; with `survey` (a Survey), from the surveyed supports where they
+    stand (Rule.supports), each with its source's id and `label` (DPP's pole number, `NB n`, `ÚD n`)."""
     out, at = [], {}
-    for s, side, (wall, lat, x, y) in Rule(line, walls).supports():
+    rule = Rule(line, walls)
+    for s, side, (wall, lat, x, y, *meta) in (rule.supports(survey=survey) if survey is not None else rule.supports()):
         kind = 'wall_rosette' if wall else 'catenary_pole'
         e, n = round(x + ORIGIN[0], 1), round(y + ORIGIN[1], 1)
-        fid = f'{kind}:rule:{e},{n}'
+        m = meta[0] if meta else None
+        fid = f"{kind}:{m['sid']}" if m else f'{kind}:rule:{e},{n}'
         if fid in at:   # (one support at one place: it carries this span too)
             at[fid].setdefault('also', []).append([round(s, 2), side, round(lat, 3)])
             continue
         at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
-                   'source': 'rule:placement', 'span': round(s, 2), 'side': side, 'lat': round(lat, 3)}
+                   'source': m['source'] if m else 'rule:placement', 'span': round(s, 2), 'side': side,
+                   'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
         out.append(at[fid])
     return out
 
@@ -344,7 +537,7 @@ def runs(a, b, pts, turn=TURN):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=()):
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
     [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`)."""
@@ -383,7 +576,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=()):
                             return False
             return True
 
-        for s, side, (wall, lat, x, y) in rule.supports(free):
+        for s, side, (wall, lat, x, y, *meta) in rule.supports(free, survey):
             cx, cy, _, _ = rule.route.at(s)
             key = (math.floor(cx / cell), math.floor(cy / cell))
             if (cx, cy, ri) not in carried.get(key, ()):
@@ -391,12 +584,14 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=()):
             s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
             kind = 'wall_rosette' if wall else 'catenary_pole'
-            fid = f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
+            m = meta[0] if meta else None
+            fid = f"{kind}:{m['sid']}" if m else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
             if fid in at:   # (one support at one place: it carries this span too)
                 at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])
                 continue
             at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
-                       'source': 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd, 'lat': round(lat, 3)}
+                       'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
+                       'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
             out.append(at[fid])
     return out
 

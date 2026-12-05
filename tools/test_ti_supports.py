@@ -134,7 +134,15 @@ class What(unittest.TestCase):
         self.assertEqual(T.what(self.rec(support("JDCT (tram) - NB 221c"))), "NB")
         self.assertEqual(T.what(self.rec(support("JDCT (tram) - 221 07"), support("", owner=""))), "numbered")
         self.assertEqual(T.what(self.rec(support("JDCT (tram) - "))), "unnumbered")
-        self.assertEqual(T.what(self.rec(support("", owner="HLAVNÍ MĚSTO PRAHA"))), "other")
+        self.assertEqual(T.what(self.rec(support("", owner="HLAVNÍ MĚSTO PRAHA"))), "traction")   # (another owner's)
+
+        def kind(k):
+            s = support("", owner="HLAVNÍ MĚSTO PRAHA")
+            s["properties"]["podpernezarizeni_t"] = k
+            return s
+        self.assertEqual(T.what(self.rec(kind("hák"))), "hook")
+        self.assertEqual(T.what(self.rec(kind("nástěnná konzola"))), "hook")
+        self.assertEqual(T.what(self.rec(kind("sloup jiný"))), "other")
         self.assertEqual(T.what(self.rec(route("silové vedení"))), "none")
 
     def test_dpps_cables_at_a_pole(self):

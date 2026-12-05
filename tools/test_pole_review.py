@@ -114,6 +114,18 @@ class Import(unittest.TestCase):
         self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]], [("poles@a", 60.0, 65.0), ("poles@b", 200.0, 70.0)])
         self.assertEqual(P.facts_of(cards[2], {"v": P.POLES, "pts": []}, "s"), {"poles": [], "rm": []})
 
+    def test_a_pole_placed_twice_or_on_a_known_support(self):
+        # (#277: neighbours' squares overlap on the page's photo, so one pole was placed in two cards; a click on a
+        # white mark placed a pole on the archive's own. Two poles of one card 2.26 m apart stay: a pair in a depot)
+        poles = [{"id": "poles@a", "x": 100.0, "y": 10.0}, {"id": "poles@a", "x": 102.26, "y": 10.0},
+                 {"id": "poles@a", "x": 50.0, "y": 10.0}, {"id": "poles@b", "x": 101.0, "y": 11.0},
+                 {"id": "poles@b", "x": 140.0, "y": 10.0}, {"id": "poles@b", "x": 200.2, "y": 10.3}]
+        kept, dropped = P.dedupe(poles, {"osm": np.array([[50.0, 10.5]]), "archive": np.array([[200.0, 10.0]])})
+        self.assertEqual([(q["id"], q["x"], q.get("on")) for q in kept],
+                         [("poles@a", 100.0, None), ("poles@a", 102.26, None), ("poles@a", 50.0, None),   # (OSM's: a check only)
+                          ("poles@b", 140.0, None), ("poles@b", 200.2, "archive")])
+        self.assertEqual([(q["x"], why) for q, why in dropped], [(101.0, "placed in poles@a too")])
+
 
 if __name__ == "__main__":
     unittest.main()
