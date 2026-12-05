@@ -568,9 +568,20 @@ def status(sid):
 LINE_STEPS = ("heights", "platforms", "speed", "clearances", "signalsRaw")   # keys the steps after build_line.py write (tools/rebuild.py)
 
 
+DATA_DIRS = ("tiles",)   # data/'s folders of built files, listed as "tiles/NAME" (the tiles' files, tools/tile_file.py)
+
+
+def data_names(d):
+    """The built files of data folder `d` (the manifest's names): its files but DATA_KEEP, and those of its DATA_DIRS."""
+    out = [f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and f not in DATA_KEEP]
+    for sub in DATA_DIRS:
+        s = os.path.join(d, sub)
+        out += [f"{sub}/{f}" for f in os.listdir(s) if os.path.isfile(os.path.join(s, f))] if os.path.isdir(s) else []
+    return sorted(out)
+
+
 def data_files():
-    d = os.path.join(ROOT, "data")
-    return sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and f not in DATA_KEEP)
+    return data_names(os.path.join(ROOT, "data"))
 
 
 def incomplete_lines(folder=None):
@@ -700,7 +711,7 @@ def data_diff(root=ROOT):
     with open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8") as fh:
         man = json.load(fh)
     d = os.path.join(root, "data")
-    here = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and f not in DATA_KEEP)
+    here = data_names(d)
     diff, earlier = [], None
     for f in sorted(set(man["files"]) | set(here)):
         p = os.path.join(d, f)

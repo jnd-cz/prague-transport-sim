@@ -230,27 +230,36 @@ class TheSummary(unittest.TestCase):
         self.assertNotEqual(cg.mesh_digest(moved, F, cls), d)                # (a height 1 mm off)
         self.assertEqual(len(cg.mesh_digest(V[:0], F[:0], cls[:0])), 16)
 
+    @staticmethod
+    def built(d, tiles=((3, 5), (4, 5)), draw=("", "")):
+        """Built tiles as --build leaves them (TILE.bin, TILE.json in d/tiles), one triangle each, and an empty
+        checkout d/root with its city graph: (out, root)."""
+        import ground_mesh as gm
+        out, root = os.path.join(d, "tiles"), os.path.join(d, "root")
+        os.makedirs(out, exist_ok=True)
+        os.makedirs(os.path.join(root, "data"), exist_ok=True)
+        with open(os.path.join(root, "data", "city.graph.json"), "w", encoding="utf-8") as f:
+            json.dump({"build": "abcd1234"}, f)
+        for k, (e, n) in enumerate(tiles):
+            bx = geo.tile_box(e, n)
+            V = np.array([[bx[0] + 10, bx[1] + 10, 200.0 + k], [bx[0] + 60, bx[1] + 10, 200.5], [bx[0] + 10, bx[1] + 60, 201.0]])
+            Vq = np.round(V * gm.Q).astype(np.int64)
+            F, cls = np.array([[0, 1, 2]]), np.array([gm.CLASS_IDS["terrain"]])
+            blob, lay = gm.encode_tiles(Vq, F, cls, np.array([draw[k % len(draw)]], dtype=object), np.array([""], dtype=object))
+            name = geo.tile_name(e, n)
+            with open(os.path.join(out, f"{name}.bin"), "wb") as f:
+                f.write(blob)
+            with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as f:
+                json.dump({"tile": name, "e": e, "n": n, "layout": lay["tiles"][0]["layout"], "covered": [7 + k], "digest": "d",
+                           "built": {"triangles": 1}, "border": cg.border_of(Vq, bx)}, f)
+        return out, root
+
     def test_built_tiles_join_into_a_file_and_stand_against_their_reports_alone(self):
         import tempfile
         from unittest import mock
         import ground_mesh as gm
-        x0, y0, x1, y1 = geo.tile_box(3, 5)
         with tempfile.TemporaryDirectory() as d:
-            out, root = os.path.join(d, "tiles"), os.path.join(d, "root")
-            os.makedirs(out)
-            os.makedirs(os.path.join(root, "data"))
-            for k, (e, n) in enumerate(((3, 5), (4, 5))):
-                bx = geo.tile_box(e, n)
-                V = np.array([[bx[0] + 10, bx[1] + 10, 200.0 + k], [bx[0] + 60, bx[1] + 10, 200.5], [bx[0] + 10, bx[1] + 60, 201.0]])
-                Vq = np.round(V * gm.Q).astype(np.int64)
-                F, cls = np.array([[0, 1, 2]]), np.array([gm.CLASS_IDS["terrain"]])
-                blob, lay = gm.encode_tiles(Vq, F, cls, np.array([""], dtype=object), np.array([""], dtype=object))
-                name = geo.tile_name(e, n)
-                with open(os.path.join(out, f"{name}.bin"), "wb") as f:
-                    f.write(blob)
-                with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as f:
-                    json.dump({"tile": name, "e": e, "n": n, "layout": lay["tiles"][0]["layout"], "covered": [7 + k], "digest": "d",
-                               "built": {"triangles": 1}, "border": cg.border_of(Vq, bx)}, f)
+            out, root = self.built(d)
             names = [geo.tile_name(3, 5), geo.tile_name(4, 5), geo.tile_name(9, 9)]
             n, missing, size = cg.assemble(names, out, root)
             self.assertEqual((n, missing), (2, [geo.tile_name(9, 9)]))
@@ -267,6 +276,45 @@ class TheSummary(unittest.TestCase):
             with mock.patch.object(cg, "report_of", side_effect=lambda t: alone.get(t)):
                 r = cg.against_alone(names, out=out)
             self.assertEqual((r["tiles"], r["border the same"], r["built the same"], [x["tile"] for x in r["not the same"]]), (2, 1, 2, [names[1]]))
+
+    def test_built_tiles_published_a_file_each_with_the_index(self):
+        # (#715 stage D: the page fetches a tile's file as its window reaches it; each decodes as a line's file's tile)
+        import tempfile
+        import ground_mesh as gm
+        import tile_file
+        with tempfile.TemporaryDirectory() as d:
+            out, root = self.built(d, draw=("grass", "paving"))
+            a, b, gone = geo.tile_name(3, 5), geo.tile_name(4, 5), geo.tile_name(9, 9)
+            os.makedirs(os.path.join(root, "data", "tiles"))
+            with open(tile_file.path(gone, "ground", root), "wb") as f:   # (a tile with ground in an earlier build only)
+                f.write(b"old")
+            with open(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as f:   # (another layer's entries)
+                json.dump({"tiles": [{"name": a, "trees": {"bytes": 9, "digest": "t"}}, {"name": gone, "ground": {"bytes": 3}}]}, f)
+            n, missing, size = cg.publish([a, b, gone], out, root)
+            self.assertEqual((n, missing), (2, [gone]))
+            self.assertFalse(os.path.exists(tile_file.path(gone, "ground", root)))
+            index = tile_file.load_index(root)
+            self.assertEqual((index["graph"], index["tile"], [t["name"] for t in index["tiles"]]), ("abcd1234", gm.TILE, [a, b]))
+            self.assertEqual(index["tiles"][0]["trees"], {"bytes": 9, "digest": "t"})      # (the other layer's kept)
+            self.assertEqual(index["layers"]["ground"]["classes"]["terrain"], 2)
+            self.assertEqual(index["layers"]["ground"]["draw"]["terrain"], ["grass", "paving"])
+            total = 0
+            for t in index["tiles"]:
+                with open(tile_file.path(t["name"], "ground", root), "rb") as f:
+                    blob = f.read()
+                total += len(blob)
+                self.assertEqual((t["ground"]["bytes"], t["ground"]["digest"], t["box"]),
+                                 (len(blob), tile_file.digest(blob), [round(v, 3) for v in geo.tile_box(t["e"], t["n"])]))
+                head, payload = tile_file.unpack(blob)
+                self.assertEqual((head["tile"], head["graph"]), (t["name"], "abcd1234"))
+                self.assertEqual((len(blob) - len(payload)) % 8, 0)                       # (the payload 8-byte aligned)
+                with open(os.path.join(out, f"{t['name']}.bin"), "rb") as f:
+                    self.assertEqual(payload, f.read())
+                lay = {"tile": gm.TILE, "tiles": [{"name": t["name"], "e": t["e"], "n": t["n"], "offset": 0,
+                                                    "bytes": len(payload), "layout": head["layout"]}]}
+                V, by = gm.decode(payload, lay)
+                self.assertEqual((len(V), sum(len(f) for f in by.values())), (3, 1))
+            self.assertEqual(total, size)
 
     def test_no_report_is_an_empty_summary(self):
         s = cg.summary([])

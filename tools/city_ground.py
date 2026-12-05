@@ -52,7 +52,8 @@ its squares over the box are built here (26 s a square). Per tile, into reports/
   block ends (tools/tile_keys.py: what the block's process read, traced, and the city's files by place round the
   tile). --plan compares the keys now with those and names what changed; --changed (or --resume) builds only the
   tiles whose key differs, in their blocks. --assemble joins the tiles there into data/city.ground.bin and .json, a line's file's shape
-  (local: the batch's rebuild publishes). --against compares each built tile with its report from a run alone
+  (local: the batch's rebuild publishes). --publish writes each built tile as the page fetches it (#715 stage D):
+  data/tiles/TILE.ground.bin and the index data/tiles.json (tools/tile_file.py). --against compares each built tile with its report from a run alone
   (reports/places/city-TILE/place.json): the border from 200 m, and what stands in it.
 
 Many tiles take one shared turn of the heavy jobs and build --jobs at once, each in a process of its own (its peak
@@ -645,6 +646,63 @@ def assemble(tiles, out=None, root=ROOT):
     return len(rows), missing, off
 
 
+def publish(tiles, out=None, root=ROOT):
+    """The built tiles among `tiles` (names) as the page fetches them (#715 stage D, tools/tile_file.py): each tile's
+    ground in data/tiles/TILE.ground.bin (its layout and the graph build in the header), the files of tiles with no
+    ground now removed, and the ground's part of data/tiles.json (every tile's box, bytes and digest; the draw and
+    area names of each class across the tiles). (tiles written, those of `tiles` with none built, the bytes)."""
+    import ground_mesh as gm
+    import sources
+    import tile_file
+    from atomic import replacing
+    from geo import ORIGIN, tile_box
+    out = out or GROUND_DIR
+    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
+        graph = json.load(f)["build"]
+    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
+    rows, missing, size, names, classes = [], [], 0, {}, dict.fromkeys(gm.CLASS_IDS, 0)
+    for name in sorted(tiles):
+        rec = built_tile(name, out)
+        if rec is None:
+            missing.append(name)
+            continue
+        with open(os.path.join(out, f"{name}.bin"), "rb") as f:
+            blob = tile_file.pack({"tile": name, "layer": "ground", "graph": graph, "layout": rec["layout"]}, f.read())
+        with replacing(tile_file.path(name, "ground", root), "wb") as fh:
+            fh.write(blob)
+        size += len(blob)
+        lay = rec["layout"]
+        for c, k in lay["classes"].items():
+            classes[c] = classes.get(c, 0) + int(k)
+        rows.append({"name": name, "e": rec["e"], "n": rec["n"], "box": [round(v, 3) for v in tile_box(rec["e"], rec["n"])],
+                     "ground": {"bytes": len(blob), "digest": tile_file.digest(blob), "triangles": int(sum(lay["classes"].values()))}})
+        for layer in gm.LAYERS:
+            for c, v in (lay.get(layer) or {}).items():
+                names.setdefault(layer, {}).setdefault(c, set()).update(v)
+    keep = {tile_file.name_of(r["name"], "ground") for r in rows}
+    for f in os.listdir(os.path.join(root, "data", "tiles")):   # (a tile with no ground now: its file of an earlier build)
+        if f.endswith(".ground.bin") and f not in keep:
+            os.remove(os.path.join(root, "data", "tiles", f))
+    index = tile_file.load_index(root) or {}
+    index.update({"version": tile_file.VERSION, "tile": gm.TILE, "origin": list(ORIGIN), "unit": 1 / gm.Q, "graph": graph})
+    index.setdefault("layers", {})["ground"] = {"classes": classes} | {layer: {c: sorted(v) for c, v in by.items()}
+                                                                       for layer, by in names.items()}
+    # (each tile's entry: its box and one key per layer it has a file of; the other layers' entries kept as they were)
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    for t in entries.values():
+        t.pop("ground", None)
+    for r in rows:
+        entries[r["name"]] = entries.get(r["name"], {}) | r
+    index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    index["provenance"] = sources.stamp("city_ground.py", {
+        "ground": sources.single("terrain", "ipr-dtm", sum(r["ground"]["triangles"] for r in rows),
+                                 "triangles: the city mesh (IPR), the survey, the beds, the building plots, welded; built in blocks of tiles")})
+    index["attribution"] = sources.attribution(index["provenance"])
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return len(rows), missing, size
+
+
 def against_alone(tiles, label="200 m", out=None):
     """Each built tile against the same tile's report from a run alone (report_of): {tiles (with both), border the same
     (the block's against the build `label`'s), built the same (the mesh's digest against that build's; a report
@@ -945,6 +1003,8 @@ def main(argv=None):
     ap.add_argument("--city", action="store_true", help="every tile within the network's reach (tools/city_tiles.py)")
     ap.add_argument("--build", action="store_true", help="the tiles' ground built in blocks and written (the module's text)")
     ap.add_argument("--assemble", action="store_true", help="--build: data/city.ground.bin and .json of the tiles built")
+    ap.add_argument("--publish", action="store_true", help="--build: each built tile's ground as the page fetches it, "
+                    "data/tiles/TILE.ground.bin, and data/tiles.json (tools/tile_file.py)")
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
     ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
@@ -999,6 +1059,12 @@ def main(argv=None):
         if a.assemble:
             n, missing, size = assemble(tiles, a.out)
             print(f"data/city.ground.bin: {n} tiles, {size / 1e6:.1f} MB; {len(missing)} of the tiles asked for have no ground built", flush=True)
+        if a.publish:
+            if failed:
+                raise SystemExit("city_ground --publish: blocks failed, the tiles are not published")
+            n, missing, size = publish(tiles, a.out)
+            print(f"data/tiles/: {n} tiles' ground, {size / 1e6:.1f} MB, and data/tiles.json; {len(missing)} of the tiles "
+                  f"asked for have no ground built", flush=True)
         return 1 if failed else 0
     run = {"ring": a.ring, "margin": a.margin, "margins": sorted(a.margins)}
     failed = []
