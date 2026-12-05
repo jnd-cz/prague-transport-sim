@@ -1,0 +1,700 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
+for the city, not per line, part of the baseline every line is driven on).
+
+    python -P -E tools/street_graph.py            # data/city.roads.json and data/city.footways.json
+    python -P -E tools/street_graph.py --stats    # the numbers per line (its tiles) and for the city; writes nothing
+
+**What is in them.** OSM's ways from the snapshot's extract (tools/osm_local.py) that touch the city's tiles
+(tools/city_tiles.py: every 500 m tile within 1,200 m of the track graph, data/city.graph.json):
+- the **road graph**: the ways cars, buses and lorries drive (ROAD), split into edges at every node two of them share
+  and where one crosses a track at the street's level. A node is OSM's node (`id`), so a tile's piece of the graph
+  joins the next one's by ID (docs/decisions/2026-11-29-city-data-model.md §3); a node made where a road crosses a
+  track OSM has no shared node for has `id` 0 and is known by its place.
+- the **footway graph**: the ways people walk (FOOT), the same way; a street's sidewalks where OSM tags them on the
+  street (`sidewalk`, not `separate`) and the streets walked on their carriageway (WALKED_ON) run along the street's
+  line, the edge's `on` saying which. The survey's sidewalks (data/city.streets.*, as tools/network.py reads a line's)
+  are not in it yet.
+- **crossings** (in the roads file, one list for both graphs and the track graph): where a road or a footway crosses
+  a track at the street's level (`kind` level or tram), and where a footway crosses a road at OSM's crossing node
+  (`kind` road); each with its `control` (signals, zebra, none, unknown: OSM's crossing tags) and its places on each
+  graph it lies on: `track` [edge, mm along it] (the track graph's edge of `graph`), `road` [edge, mm], `foot` the
+  footway graph's node. One record a crossing: trams, cars and walkers read the same identity (the maintainer, #16).
+- **junctions** (roads file): the road graph's nodes where three edges or more meet, joined into one junction where
+  an edge of at most JOIN m links two of them, JOIN_ONE m where it is one-way or a link (a dual carriageway's crossing
+  is four of OSM's nodes; a bridge's edge or a motorway's joins none: an interchange's ramps meet it at merges);
+  and per junction
+  its **approaches**: each edge a car may enter it by, with the **stop place** on it (mm from the edge's `a`):
+  OSM's stop line where one is mapped on it within STOP_REACH m (traffic signals, stop, give way, by their direction),
+  else before the last zebra in the way (CLEAR m before it), else the junction's node; its `lanes` that way (OSM's).
+  The stop line per lane and the lanes' places across the carriageway are #556's division's.
+
+**The files**, column-wise as data/city.graph.json (tools/track_graph.py): `nodes` (`id`, `xy` flat mm in the city
+frame, `n` the edges meeting there), `edges` (`a`, `b`, `way` OSM's way ID, `length` mm, `xy` its points flat in mm,
+each after the first as the difference from the one before, and per graph its attributes below), `build` the CRC-32 of
+the file's own lists, `graph` the track graph's build the track places are of. Roads' edges: `cls` (CLASSES index),
+`oneway` (1 the way from a to b, -1 back, 0 both), `lanes` [that way, back] (0 not tagged), `level` (1 on a bridge,
+-1 in a tunnel, else 0, as placement.separated), `car` (1 open to cars: placement.road's `c`), `psv` (1 open to
+buses: a bus lane or a street closed to the rest is a road too). Footways' edges: `cls`
+(FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway), `level`.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import zlib
+from collections import Counter, defaultdict
+
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+from atomic import replacing  # noqa: E402
+import placement as pl  # noqa: E402
+import sources  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROADS_OUT = os.path.join(ROOT, "data", "city.roads.json")
+FOOT_OUT = os.path.join(ROOT, "data", "city.footways.json")
+FORMAT = 1
+MM = 1000
+CLASSES = ("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary",
+           "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential", "living_street", "service",
+           "busway", "road")
+ROAD = set(CLASSES)
+FOOT_CLASSES = ("footway", "path", "steps", "pedestrian", "cycleway", "platform", "corridor", "elevator", "bridleway",
+                "track") + CLASSES
+FOOT = {"footway", "path", "steps", "pedestrian", "platform", "corridor", "elevator", "bridleway", "track"}
+WALKED_ON = {"living_street", "residential", "service", "unclassified", "road"}  # (walked on where no sidewalk is
+                                                                                 # tagged: no kerb apart)
+NO_WALK = {"motorway", "motorway_link", "trunk", "trunk_link"}
+ALONG = 0.95     # |cos|: a way this much in line with the track runs along it, crossing it nowhere (city_placement)
+SNAP = 3.0       # m: OSM's node of the way on a tram way this near a crossing is the crossing's (its identity)
+TOUCH = 1.2      # m: a road's node this near a track it does not cross meets it there (a side street ending on the
+                 # tram's street: its cars cross the track turning; tools/city_placement.py HIT)
+JOIN = 15.0      # m: a road edge this short between two nodes of three edges or more joins them into one junction
+JOIN_ONE = 20.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane)
+STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
+CLEAR = 1.5      # m before a zebra the stop line stands where none is mapped
+STOP_TAGS = {"traffic_signals": "signals", "stop": "stop", "give_way": "give_way"}
+
+
+def mm(v):
+    return int(round(v * MM))
+
+
+def control(tags):
+    """A crossing's control from OSM's tags: signals, zebra, none or unknown."""
+    c = tags.get("crossing")
+    if c == "traffic_signals" or tags.get("crossing:signals") == "yes" or tags.get("highway") == "traffic_signals":
+        return "signals"
+    if c in ("zebra", "marked", "uncontrolled") or tags.get("crossing:markings") not in (None, "no") \
+            or tags.get("crossing_ref") == "zebra":
+        return "zebra"
+    if c in ("unmarked", "no", "informal") or tags.get("crossing:markings") == "no":
+        return "none"
+    return "unknown"
+
+
+def level(tags):
+    """1 on a bridge, -1 in a tunnel or below, 0 at the street's level (placement.separated)."""
+    if not pl.separated(tags):
+        return 0
+    if tags.get("bridge") not in (None, "no"):
+        return 1
+    if tags.get("tunnel") not in (None, "no"):
+        return -1
+    try:
+        return 1 if float(tags.get("layer", "0").split(";")[0]) > 0 else -1
+    except ValueError:
+        return 0
+
+
+def lanes(tags, way_dir):
+    """OSM's lanes the way from a to b (`way_dir` 1, the way's own) and back: [ahead, back], 0 where not tagged."""
+    def n(k):
+        try:
+            return int(str(tags.get(k, "")).split(";")[0])
+        except ValueError:
+            return 0
+    fwd, back, total = n("lanes:forward"), n("lanes:backward"), n("lanes")
+    ow = oneway(tags)
+    if ow:
+        one = fwd or total
+        fwd, back = (one, 0) if ow > 0 else (0, one)
+    elif total and not (fwd or back):
+        fwd = back = total // 2 if total > 1 else 0
+    elif total and fwd and not back:
+        back = max(0, total - fwd)
+    elif total and back and not fwd:
+        fwd = max(0, total - back)
+    return [fwd, back] if way_dir > 0 else [back, fwd]
+
+
+def oneway(tags):
+    """1 one way along the OSM way, -1 against it, 0 both."""
+    ow = tags.get("oneway")
+    if ow in ("yes", "true", "1") or tags.get("junction") in ("roundabout", "circular") \
+            or tags.get("highway") in ("motorway", "motorway_link") and ow != "no":
+        return 1
+    return -1 if ow == "-1" else 0
+
+
+def psv(tags):
+    """1 where buses may drive the road: open to vehicles, or to buses (`bus`, `psv`) where closed to the rest."""
+    if any(tags.get(k) in ("yes", "designated", "permissive") for k in ("bus", "psv")):
+        return 1
+    return 0 if any(tags.get(k) in ("no", "private") for k in ("access", "vehicle", "motor_vehicle")) else 1
+
+
+def sidewalk(tags):
+    """Whether walkers have the street's side: a sidewalk tagged on it (not `separate`, mapped as its own way)."""
+    keys = [tags.get(k) for k in ("sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right")]
+    return any(v in ("both", "left", "right", "yes") for v in keys)
+
+
+def walked(tags):
+    """The footway graph's `on` for an OSM way: 0 its own, 1 a sidewalk along the street, 2 on the carriageway, None
+    not walked (a motorway, or a street whose sidewalks are their own ways or none)."""
+    hw = tags.get("highway")
+    if tags.get("area") == "yes" or tags.get("foot") == "no" or (
+            tags.get("access") in ("no", "private") and tags.get("foot") not in ("yes", "designated", "permissive")):
+        return None
+    if hw in FOOT or (hw == "cycleway" and tags.get("foot") in ("yes", "designated", "permissive")):
+        return 0
+    if hw not in ROAD or hw in NO_WALK:
+        return None
+    if sidewalk(tags):
+        return 1
+    if any(tags.get(k) in ("separate", "no", "none") for k in ("sidewalk", "sidewalk:both")):
+        return None
+    return 2 if hw in WALKED_ON or tags.get("foot") in ("yes", "designated") else None
+
+
+class Graph:
+    """One graph from OSM ways: `ways` [(way, points m [(x, y)], node ids, attributes)]; `split` {way index: [(at, (x,
+    y), node id or 0)]} where an edge must end mid-segment or at a node the way does not share (the track crossings:
+    `at` is (segment index, t along it)); `force` the OSM nodes every way through them is split at (a footway's crossing
+    over a road: the road's node, met by the crossing way mid-way)."""
+
+    def __init__(self, ways, split=None, force=()):
+        split = split or {}
+        uses = Counter()
+        for _, _, ids, _ in ways:
+            for k, n in enumerate(ids):
+                uses[n] += 1 if 0 < k < len(ids) - 1 else 2  # (an end is a node whatever shares it)
+        for n in force:
+            uses[n] += 2
+        cut = defaultdict(list)    # way index: sorted [(segment index, t, xy, node id)]
+        for wi, pts in split.items():
+            cut[wi] = sorted(pts, key=lambda q: q[0])
+        self.node_of, self.nodes, self.edges = {}, [], []
+        self.ways = ways
+
+        def node(nid, xy):
+            key = nid or ("x", round(xy[0], 3), round(xy[1], 3))
+            k = self.node_of.get(key)
+            if k is None:
+                k = self.node_of[key] = len(self.nodes)
+                self.nodes.append({"id": nid, "xy": xy, "n": 0})
+            return k
+        for wi, (way, P, ids, attrs) in enumerate(ways):
+            marks = [(k, 0.0, P[k], ids[k]) for k in range(len(P)) if k in (0, len(P) - 1) or uses[ids[k]] > 1]
+            for (k, t), xy, nid in [((q[0][0], q[0][1]), q[1], q[2]) for q in cut.get(wi, ())]:
+                marks.append((k, t, xy, nid))
+            marks.sort(key=lambda q: (q[0], q[1]))
+            dedup = []
+            for m in marks:
+                if dedup and math.hypot(m[2][0] - dedup[-1][2][0], m[2][1] - dedup[-1][2][1]) < 0.01:
+                    if m[3] and not dedup[-1][3]:
+                        dedup[-1] = m
+                    continue
+                dedup.append(m)
+            for (k0, t0, xy0, n0), (k1, t1, xy1, n1) in zip(dedup, dedup[1:]):
+                if t1 > 0.0:    # (the cut lies past P[k1], within its segment)
+                    pts = [xy0] + [P[k] for k in range(k0 + 1, k1 + 1)] + [xy1]
+                else:
+                    pts = [xy0] + [P[k] for k in range(k0 + 1, k1)] + [xy1]
+                a, b = node(n0, xy0), node(n1, xy1)
+                if a == b and len(pts) < 3:
+                    continue
+                L = sum(math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(1, len(pts)))
+                self.edges.append({"a": a, "b": b, "way": way, "pts": pts, "length": L, "wi": wi, **attrs})
+                self.nodes[a]["n"] += 1
+                self.nodes[b]["n"] += 1
+
+    def pieces(self):
+        """[[edge indexes]] joined at nodes, largest (by length) first."""
+        up = list(range(len(self.nodes)))
+
+        def find(i):
+            while up[i] != i:
+                up[i] = up[up[i]]
+                i = up[i]
+            return i
+        for e in self.edges:
+            ra, rb = find(e["a"]), find(e["b"])
+            if ra != rb:
+                up[ra] = rb
+        by = defaultdict(list)
+        for i, e in enumerate(self.edges):
+            by[find(e["a"])].append(i)
+        return sorted(by.values(), key=lambda v: -sum(self.edges[i]["length"] for i in v))
+
+
+def edge_lines(g):
+    """The track graph's edges as shapely lines in m."""
+    import track_graph
+    return [shapely.LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
+
+
+def track_crossings(ways, tracks, tram_nodes):
+    """Where each way at the street's level crosses a track of the graph: {way index: [((segment, t), (x, y), OSM
+    node or 0, track edge, m along it)]}. A way's node on a tram way within SNAP m is the crossing's (OSM's crossing);
+    where the way runs along the track (|cos| over ALONG) it crosses nothing there."""
+    out = defaultdict(list)
+    if not ways or not tracks:
+        return out
+    tree = shapely.STRtree(tracks)
+    lines = [shapely.LineString(P) for _, P, _, _ in ways]
+    for wi, ti in zip(*tree.query(lines, predicate="intersects")):
+        wi, ti = int(wi), int(ti)
+        way, P, ids, attrs = ways[wi]
+        if attrs.get("level"):
+            continue
+        T = tracks[ti]
+        for k in range(len(P) - 1):
+            seg = shapely.LineString([P[k], P[k + 1]])
+            if not seg.intersects(T):
+                continue
+            hit = seg.intersection(T)
+            for h in getattr(hit, "geoms", [hit]):
+                if h.is_empty or h.geom_type != "Point":
+                    continue
+                x, y = h.x, h.y
+                m = T.project(h)
+                d = 0.5
+                p0, p1 = T.interpolate(max(0.0, m - d)), T.interpolate(min(T.length, m + d))
+                tx, ty = p1.x - p0.x, p1.y - p0.y
+                sx, sy = P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]
+                n1, n2 = math.hypot(tx, ty), math.hypot(sx, sy)
+                if n1 < 1e-9 or n2 < 1e-9 or abs((tx * sx + ty * sy) / n1 / n2) > ALONG:
+                    continue
+                # (OSM's node of this way on a tram way near it: the crossing's identity, the edge split there)
+                best, nid, at = SNAP, 0, None
+                for j in range(len(P)):
+                    if ids[j] in tram_nodes:
+                        dd = math.hypot(P[j][0] - x, P[j][1] - y)
+                        if dd < best:
+                            best, nid, at = dd, ids[j], j
+                if nid:
+                    xy, where = P[at], ((at, 0.0) if at < len(P) - 1 else (at - 1, 1.0))
+                    m = T.project(shapely.Point(xy))
+                else:
+                    xy = (x, y)
+                    t = math.hypot(x - P[k][0], y - P[k][1]) / n2
+                    where = (k, t) if t < 1.0 else (k + 1, 0.0) if k + 1 < len(P) - 1 else (k, 1.0)
+                out[wi].append((where, xy, nid, ti, m))
+    # (one crossing a way and track: two hits within SNAP m are the same, as at a node shared)
+    for wi, v in out.items():
+        v.sort(key=lambda q: q[0])
+        keep = []
+        for q in v:
+            if keep and keep[-1][3] == q[3] and math.hypot(q[1][0] - keep[-1][1][0], q[1][1] - keep[-1][1][1]) < SNAP:
+                continue
+            keep.append(q)
+        out[wi] = keep
+    return out
+
+
+def junctions(G, join=JOIN, join_one=JOIN_ONE):
+    """The road graph's junctions: [[node indexes]], the nodes of three edges or more joined by an edge of at most
+    `join` m, or `join_one` m where it is one-way or a link; each node's junction (or -1)."""
+    J = [i for i, n in enumerate(G.nodes) if n["n"] >= 3]
+    up = {i: i for i in J}
+
+    def find(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for e in G.edges:
+        c = CLASSES[e["cls"]]
+        short = e["length"] <= (join_one if e["oneway"] or c.endswith("_link") else join)
+        # (an interchange's ramps meet the motorway at merges, not at one junction: they and bridges join nothing)
+        if e["a"] in up and e["b"] in up and short and e["a"] != e["b"] and not e["level"]                 and not c.startswith("motorway"):
+            ra, rb = find(e["a"]), find(e["b"])
+            if ra != rb:
+                up[ra] = rb
+    groups = defaultdict(list)
+    for i in J:
+        groups[find(i)].append(i)
+    out = sorted((sorted(v) for v in groups.values()), key=lambda v: v[0])
+    of = [-1] * len(G.nodes)
+    for k, v in enumerate(out):
+        for i in v:
+            of[i] = k
+    return out, of
+
+
+def along(e, xy):
+    """m along edge `e` (its pts) of the point nearest `xy`."""
+    best, s, acc = math.inf, 0.0, 0.0
+    P = e["pts"]
+    for i in range(len(P) - 1):
+        ax, ay = P[i]
+        bx, by = P[i + 1]
+        L = math.hypot(bx - ax, by - ay)
+        t = 0.0 if L < 1e-9 else max(0.0, min(1.0, ((xy[0] - ax) * (bx - ax) + (xy[1] - ay) * (by - ay)) / L / L))
+        d = math.hypot(ax + (bx - ax) * t - xy[0], ay + (by - ay) * t - xy[1])
+        if d < best:
+            best, s = d, acc + L * t
+        acc += L
+    return s
+
+
+def approaches(G, groups, of, places):
+    """Each junction's approaches: [{edge, dir, junction, stop: m from a, src, sig, kind, lanes}]. `places` {edge:
+    [(m, kind, OSM node, its direction 1/-1/0 along the edge or None)]}: the stop lines and crossings mapped on it."""
+    out = []
+    for ei, e in enumerate(G.edges):
+        for d, end in ((1, e["b"]), (-1, e["a"])):
+            j = of[end]
+            start = e["a"] if d > 0 else e["b"]
+            if j < 0 or of[start] == j:
+                continue
+            if e["oneway"] and e["oneway"] != d:
+                continue
+            L = e["length"]
+            def far(m, L=L, d=d):    # (m before the junction's node)
+                return L - m if d > 0 else m
+            stop, src, sig, kind = (L if d > 0 else 0.0), "node", None, "none"
+            mapped = [(far(m), m, k, n) for m, k, n, dd in places.get(ei, ()) if k in STOP_TAGS.values()
+                      and (dd in (None, 0) or dd == d) and far(m) <= STOP_REACH]
+            if mapped:
+                _, stop, kind, sig = min(mapped)
+                src = "osm"
+            else:
+                zebras = [(far(m), m) for m, k, n, dd in places.get(ei, ()) if k == "zebra" and far(m) <= STOP_REACH]
+                if zebras:
+                    f, m = min(zebras)
+                    stop, src = (m - CLEAR if d > 0 else m + CLEAR), "zebra"
+                    stop = max(0.0, min(L, stop))
+            out.append({"edge": ei, "dir": d, "junction": j, "stop": stop, "src": src, "sig": sig, "kind": kind,
+                        "lanes": e["lanes"][0 if d > 0 else 1]})
+    return out
+
+
+def read_osm(cells, xy, src=None):
+    """OSM's highway ways touching the tiles `cells`, the tram ways' nodes, and the tagged nodes of the highways (stop
+    lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
+    import geo
+    import osm_local
+    hw = osm_local.ways(lambda t: "highway" in t and t.get("area") != "yes", src=src)
+    keep = []
+    for w in hw:
+        g = w["geometry"]
+        x, y = xy([q["lat"] for q in g], [q["lon"] for q in g])
+        e, n = geo.tile_index(x, y)
+        if any((int(a), int(b)) in cells for a, b in zip(e, n)):
+            if len(w["nodes"]) != len(g):
+                continue
+            keep.append((w["id"], list(zip(map(float, x), map(float, y))), w["nodes"], w["tags"]))
+    tram = osm_local.ways(lambda t: t.get("railway") in ("tram", "light_rail"), src=src)
+    tram_nodes = {n for w in tram for n in w["nodes"]}
+    tagged = {n["id"]: n["tags"] for n in osm_local.nodes(
+        lambda t: t.get("highway") in ("crossing", "traffic_signals", "stop", "give_way")
+        or t.get("railway") in ("tram_crossing", "level_crossing", "crossing"), src=src)}
+    return keep, tram_nodes, tagged
+
+
+def build(osm_ways, tram_nodes, tagged, g, log=print):
+    """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`."""
+    t0 = time.time()
+    roads, foot = [], []
+    for wid, P, ids, t in osm_ways:
+        hw = t.get("highway")
+        if hw in ROAD:    # (every road, whatever its access: a bus's, a private one; `car` and `psv` say who drives it)
+            r = pl.road(t, P) or {}
+            roads.append((wid, P, ids, {"cls": CLASSES.index(hw), "oneway": oneway(t), "lanes": lanes(t, 1),
+                                         "level": level(t), "car": int(bool(r.get("c"))), "psv": psv(t)}))
+        on = walked(t)
+        if on is not None:
+            cls = hw if hw in FOOT_CLASSES else "cycleway"
+            foot.append((wid, P, ids, {"cls": FOOT_CLASSES.index(cls), "on": on, "level": level(t)}))
+    tracks = edge_lines(g)
+    xr = track_crossings(roads, tracks, tram_nodes)
+    xf = track_crossings(foot, tracks, tram_nodes)
+    log(f"OSM: {len(roads)} road ways, {len(foot)} walked ways; over the track: {sum(map(len, xr.values()))} road "
+        f"crossings, {sum(map(len, xf.values()))} footway crossings ({time.time() - t0:.0f} s)")
+    R = Graph(roads, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xr.items()})
+    on_road = {n for _, _, ids, _ in roads for n in ids if tagged.get(n, {}).get("highway") == "crossing"}
+    Fg = Graph(foot, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xf.items()}, force=on_road)
+    # (the crossings: one record each, its places on the graphs it lies on)
+    crossings = []
+    at_node = {}
+
+    def node_at(G, xy, nid):
+        key = nid or ("x", round(xy[0], 3), round(xy[1], 3))
+        return G.node_of.get(key)
+
+    for G, xs, kind, gk in ((R, xr, "level", "road"), (Fg, xf, "tram", "foot")):
+        for wi, v in xs.items():
+            for where, xy, nid, ti, m in v:
+                k = node_at(G, xy, nid)
+                key = (nid or (round(xy[0], 1), round(xy[1], 1)), ti)
+                rec = at_node.get(key)
+                if rec is None:
+                    tags = tagged.get(nid, {}) if nid else {}
+                    rec = at_node[key] = {"id": nid, "xy": xy, "kind": kind, "control": control(tags),
+                                          "track": [ti, mm(m)]}
+                    crossings.append(rec)
+                rec[gk] = k
+    # (a road whose node lies on a track it does not cross there: a side street meeting the tram's street, `touch`)
+    tree = shapely.STRtree(tracks)
+    near = defaultdict(list)    # track edge: the crossings' points on it
+    for c in crossings:
+        near[c["track"][0]].append(c["xy"])
+    ends = [i for i, n in enumerate(R.nodes) if n["id"]]
+    lvl = defaultdict(int)
+    for e in R.edges:
+        if e["level"]:
+            lvl[e["a"]] += 1
+            lvl[e["b"]] += 1
+    heads = defaultdict(list)    # node: the ways out of it along its edges (the first 3 m)
+    for e in R.edges:
+        P = e["pts"]
+        heads[e["a"]].append((point_at(e, min(3.0, e["length"])), P[0]))
+        heads[e["b"]].append((point_at(e, max(0.0, e["length"] - 3.0)), P[-1]))
+    pts = shapely.points([R.nodes[i]["xy"] for i in ends])
+    for k, ti in zip(*tree.query(pts, predicate="dwithin", distance=TOUCH)):
+        i, ti = ends[int(k)], int(ti)
+        xy = R.nodes[i]["xy"]
+        if lvl[i] or any(math.dist(q, xy) < SNAP for q in near[ti]):
+            continue    # (a bridge's or a tunnel's end; a crossing of that track at the node or beside it)
+        T = tracks[ti]
+        m = T.project(shapely.Point(xy))
+        p0, p1 = T.interpolate(max(0.0, m - 0.5)), T.interpolate(min(T.length, m + 0.5))
+        tx, ty = p1.x - p0.x, p1.y - p0.y
+        if not any(abs((q[0] - o[0]) * tx + (q[1] - o[1]) * ty) < ALONG * math.hypot(q[0] - o[0], q[1] - o[1])
+                   * math.hypot(tx, ty) for q, o in heads[i]):
+            continue    # (every way out of it runs along the track: a bus on the tram's track, the street beside it)
+        near[ti].append(xy)
+        crossings.append({"id": R.nodes[i]["id"], "xy": xy, "kind": "level", "touch": 1,
+                          "control": control(tagged.get(R.nodes[i]["id"], {})),
+                          "track": [ti, mm(tracks[ti].project(shapely.Point(xy)))], "road": i})
+    # (a footway over a road at OSM's crossing node: on the road graph a place on its edge, on the footway graph the node)
+    road_nodes = defaultdict(list)    # OSM node: [(edge, m)]
+    for ei, e in enumerate(R.edges):
+        _, P, ids, _ = R.ways[e["wi"]]
+        for nid in ids:
+            if nid in tagged and tagged[nid].get("highway") in ("crossing", "traffic_signals", "stop", "give_way"):
+                road_nodes[nid].append(ei)
+    places, seen = defaultdict(list), set()
+    for nid, eis in road_nodes.items():
+        t = tagged[nid]
+        for ei in sorted(set(eis)):
+            e = R.edges[ei]
+            _, P, ids, _ = R.ways[e["wi"]]
+            xy = P[ids.index(nid)]
+            m = along(e, xy)
+            if math.hypot(xy[0] - point_at(e, m)[0], xy[1] - point_at(e, m)[1]) > 0.05:
+                continue    # (the way's node on another of its edges)
+            hw = t.get("highway")
+            if hw == "crossing":
+                places[ei].append((m, "zebra" if control(t) in ("zebra", "signals") else "crossing", nid, None))
+                fk = Fg.node_of.get(nid)
+                if fk is not None and nid not in seen:
+                    seen.add(nid)
+                    crossings.append({"id": nid, "xy": xy, "kind": "road", "control": control(t), "road": [ei, mm(m)],
+                                      "foot": fk})
+            else:
+                dd = direction(t, e, R.ways[e["wi"]], nid)
+                places[ei].append((m, STOP_TAGS[hw], nid, dd))
+    groups, of = junctions(R)
+    app = approaches(R, groups, of, places)
+    log(f"graphs: roads {len(R.nodes)} nodes, {len(R.edges)} edges, {len(groups)} junctions, {len(app)} approaches; "
+        f"footways {len(Fg.nodes)} nodes, {len(Fg.edges)} edges; crossings {len(crossings)} "
+        f"({time.time() - t0:.0f} s)")
+    return {"roads": R, "foot": Fg, "crossings": crossings, "junctions": groups, "of": of, "approaches": app,
+            "places": places}
+
+
+def point_at(e, m):
+    P = e["pts"]
+    acc = 0.0
+    for i in range(len(P) - 1):
+        L = math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])
+        if acc + L >= m or i == len(P) - 2:
+            t = 0.0 if L < 1e-9 else max(0.0, min(1.0, (m - acc) / L))
+            return (P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t)
+        acc += L
+    return P[-1]
+
+
+def direction(tags, e, way, nid):
+    """A stop line's direction along edge `e`: 1 the way from its a, -1 back, 0 both or not tagged (OSM's `direction`
+    or `traffic_signals:direction` forward/backward is along its way)."""
+    d = tags.get("traffic_signals:direction") or tags.get("direction")
+    if d not in ("forward", "backward"):
+        return 0
+    _, P, ids, _ = way
+    k = ids.index(nid)
+    # (the way's own direction against the edge's at the node)
+    j = k + 1 if k + 1 < len(P) else k - 1
+    wx, wy = (P[j][0] - P[k][0], P[j][1] - P[k][1]) if j > k else (P[k][0] - P[j][0], P[k][1] - P[j][1])
+    m = along(e, P[k])
+    a, b = point_at(e, max(0.0, m - 0.5)), point_at(e, min(e["length"], m + 0.5))
+    same = (b[0] - a[0]) * wx + (b[1] - a[1]) * wy >= 0
+    s = 1 if d == "forward" else -1
+    return s if same else -s
+
+
+def flat(pts):
+    """Points as flat mm, each after the first as the difference from the one before (tools/track_graph.py)."""
+    out, px, py = [], 0, 0
+    for i, (x, y) in enumerate(pts):
+        X, Y = mm(x), mm(y)
+        out += [X, Y] if i == 0 else [X - px, Y - py]
+        px, py = X, Y
+    return out
+
+
+def columns(G, keys):
+    nodes = {"id": [n["id"] for n in G.nodes], "xy": [v for n in G.nodes for v in (mm(n["xy"][0]), mm(n["xy"][1]))],
+             "n": [n["n"] for n in G.nodes]}
+    edges = {"a": [e["a"] for e in G.edges], "b": [e["b"] for e in G.edges], "way": [e["way"] for e in G.edges],
+             "length": [mm(e["length"]) for e in G.edges], "xy": [flat(e["pts"]) for e in G.edges]}
+    for k in keys:
+        edges[k] = [e[k] for e in G.edges]
+    return nodes, edges
+
+
+def crc(*parts):
+    return f"{zlib.crc32(json.dumps(parts, separators=(',', ':')).encode()) & 0xffffffff:08x}"
+
+
+def write(res, g, roads_out=ROADS_OUT, foot_out=FOOT_OUT):
+    R, Fg = res["roads"], res["foot"]
+    rn, re_ = columns(R, ("cls", "oneway", "lanes", "level", "car", "psv"))
+    fn, fe = columns(Fg, ("cls", "on", "level"))
+    xs = [{k: (([mm(v[0]), mm(v[1])] if k == "xy" else v)) for k, v in c.items()} for c in res["crossings"]]
+    app = [{**a, "stop": mm(a["stop"])} for a in res["approaches"]]
+    jn = res["junctions"]
+    fb = crc(fn, fe)
+    rb = crc(rn, re_, xs, jn, app, fb)
+    prov = sources.stamp("street_graph.py", {
+        "edges": sources.single("streets", "osm", len(R.edges), "edges"),
+        "crossings": sources.single("crossings", "osm", len(xs), "crossings")})
+    out = {"format": FORMAT, "build": rb, "graph": g["build"], "footways": fb, "classes": list(CLASSES),
+           "nodes": rn, "edges": re_, "junctions": jn, "approaches": app, "crossings": xs,
+           "provenance": prov, "attribution": sources.attribution(prov)}
+    with replacing(roads_out, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    fprov = sources.stamp("street_graph.py", {"edges": sources.single("streets", "osm", len(Fg.edges), "edges")})
+    fout = {"format": FORMAT, "build": fb, "graph": g["build"], "roads": rb, "classes": list(FOOT_CLASSES),
+            "nodes": fn, "edges": fe, "provenance": fprov, "attribution": sources.attribution(fprov)}
+    with replacing(foot_out, "w", encoding="utf-8") as fh:
+        json.dump(fout, fh, ensure_ascii=False, separators=(",", ":"))
+    return out, fout
+
+
+# ---------------------------------------------------------------- the numbers per line
+def stats(res, g, routes, cells_of, log=print):
+    """Per line (its route's track edges, its tiles) and for the city: the graphs' numbers, the crossings on its
+    track, the footway graph's pieces."""
+    import geo
+    R, Fg = res["roads"], res["foot"]
+    rows = []
+    lines = sorted({str(r.get("route")) for r in routes}, key=lambda v: (len(v), v))
+    edges_of = defaultdict(set)
+    for r in routes:
+        for e, *_ in r.get("edges", ()):
+            edges_of[str(r.get("route"))].add(int(e))
+
+    def tile_of(xy):
+        e, n = geo.tile_index([xy[0]], [xy[1]])
+        return int(e[0]), int(n[0])
+    rtile = [tile_of(n["xy"]) for n in R.nodes]
+    ftile = [tile_of(n["xy"]) for n in Fg.nodes]
+    pieces = Fg.pieces()
+    piece_of = {}
+    for k, v in enumerate(pieces):
+        for i in v:
+            piece_of[i] = k
+    for ln in ["all"] + lines:
+        cells = cells_of(ln)
+        rn = [i for i, t in enumerate(rtile) if t in cells]
+        rs = set(rn)
+        deg = Counter(R.nodes[i]["n"] for i in rn)
+        js = {res["of"][i] for i in rn if res["of"][i] >= 0}
+        multi = sum(1 for j in js if len(res["junctions"][j]) > 1)
+        app = [a for a in res["approaches"] if R.edges[a["edge"]]["a"] in rs or R.edges[a["edge"]]["b"] in rs]
+        src = Counter(a["src"] for a in app)
+        te = edges_of.get(ln) if ln != "all" else None
+        xs = [c for c in res["crossings"] if c.get("track") and (te is None or c["track"][0] in te)]
+        ck = Counter(c["kind"] for c in xs)
+        cid = sum(1 for c in xs if c["id"])
+        fe = [i for i, e in enumerate(Fg.edges) if ftile[e["a"]] in cells]
+        L = sum(Fg.edges[i]["length"] for i in fe)
+        byp = Counter()
+        for i in fe:
+            byp[piece_of[i]] += Fg.edges[i]["length"]
+        top = max(byp.values()) if byp else 0
+        rows.append({"line": ln, "tiles": len(cells), "road nodes": len(rn), "pass": deg.get(2, 0),
+                     "junction nodes": sum(v for k, v in deg.items() if k >= 3), "junctions": len(js),
+                     "of 2+ nodes": multi, "approaches": len(app), "stop osm": src.get("osm", 0),
+                     "stop zebra": src.get("zebra", 0), "stop node": src.get("node", 0),
+                     "level": ck.get("level", 0), "tram": ck.get("tram", 0), "with OSM node": cid,
+                     "foot km": round(L / 1000, 1), "foot pieces": len(byp),
+                     "largest": round(top / L, 3) if L else 0})
+    return rows
+
+
+def table(rows):
+    keys = list(rows[0])
+    out = ["| " + " | ".join(keys) + " |", "|" + "---|" * len(keys)]
+    for r in rows:
+        out.append("| " + " | ".join(f"{r[k]:,}" if isinstance(r[k], int) else str(r[k]) for k in keys) + " |")
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--stats", action="store_true", help="the numbers per line and for the city; writes nothing")
+    ap.add_argument("--json", help="the numbers also as JSON here")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    import city_tiles
+    import geo
+    t0 = time.time()
+    g = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
+    lines = city_tiles.edges(g)
+    cells = set(city_tiles.tiles(lines))
+    osm_ways, tram_nodes, tagged = read_osm(cells, geo.Frame().xy)
+    print(f"OSM read: {len(osm_ways)} highway ways in the city's {len(cells)} tiles ({time.time() - t0:.0f} s)")
+    res = build(osm_ways, tram_nodes, tagged, g)
+    if a.stats:
+        routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
+
+        def cells_of(ln):
+            if ln == "all":
+                return cells
+            es = {int(e) for r in routes if str(r.get("route")) == ln for e, *_ in r.get("edges", ())}
+            return set(city_tiles.tiles([lines[e] for e in es]))
+        rows = [r for r in stats(res, g, routes, cells_of) if r["line"] in ("all", "9", "17", "22", "23", "37")]
+        print(table(rows))
+        if a.json:
+            with open(a.json, "w", encoding="utf-8") as f:
+                json.dump(rows, f, indent=1)
+        return 0
+    out, fout = write(res, g)
+    print(f"wrote data/city.roads.json ({os.path.getsize(ROADS_OUT) / 1e6:.1f} MB, build {out['build']}) and "
+          f"data/city.footways.json ({os.path.getsize(FOOT_OUT) / 1e6:.1f} MB, build {fout['build']}) "
+          f"({time.time() - t0:.0f} s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

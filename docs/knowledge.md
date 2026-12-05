@@ -128,6 +128,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the side channels pass the weirs with no weir mapped across them, so the weirs close no pool (`WaterLevels`).
 - **OSM `maxheight`** under the route gives underpass clearances (`tools/clearances.py`; default 4.2 m
   car roads, 2.5 m footways), applied only where the track is already ≥ 2 m over the road.
+- **The city's road and footway graphs from OSM** (`tools/street_graph.py`, #16; extract of 2026-11-04, graph dd3fa0d9):
+  the 866 city tiles hold 122,676 highway ways; 40,313 are roads (50,262 nodes, 59,934 edges) and 103,584 are walked
+  (162,153 nodes, 203,030 edges). Roads tagged `access=no` are still roads: bus and tram-and-bus streets (`psv=yes`,
+  `bus=yes`, Milady Horákové's pedestrian part with the trams), so the graph keeps every road and says who drives it
+  (`car`, `psv`). `highway=busway` runs on the tram's track in places: its nodes lie on the track, so a road's node
+  "touching" a track counts only where a way out of it arrives at an angle (a side street ending on the tram's
+  street). OSM shares a node between the road or footway and the tram way at 94 % of the crossings over the track
+  (4,678 of 4,976), which keys them; the rest are known by their place. Against `tools/city_placement.py`'s roads over
+  the track (its own test: a road's point within 1.2 m) the (way, edge) pairs agree at 5,014; 573 only the graph has
+  (283 busways and cycleways, paths, steps it does not read), 365 only city_placement (101 bridges and tunnels, which
+  cross nothing at the street's level; 131 footways ending at the track, 133 roads passing within 1.2 m of it). The
+  footway graph's largest piece holds 97.8 % of its 6,285 km: the sidewalks OSM tags on the streets join what its own
+  footways leave apart (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %).
+- **A junction is several of OSM's nodes** (#16): nodes of three edges or more joined by an edge of at most 15 m, or
+  20 m where it is one-way or a link, give 21,299 junctions in the city, 8 of them over 80 m across (the widest 142 m,
+  50.13778, 14.44519); at 25 m for the one-way edges an interchange's ramps chained 27 nodes over 430 m (50.0722,
+  14.5431), so a bridge's or a motorway's edge joins none.
 
 ### PID timetable (GTFS)
 

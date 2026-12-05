@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's road and footway graphs (tools/street_graph.py, #16): python -P -E tools/test_street_graph.py.
+
+Made-up OSM ways in metres: a street along x with a side street, a tram track across both, a footway with its crossing
+over the street, and a dual carriageway's junction; the graphs, their shared crossings, the junctions and the stop
+places checked against what the rules say."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street_graph as sg  # noqa: E402
+
+TRACK = 9000    # the OSM node where the street crosses the tram way
+
+
+def graph_of(lines):
+    """A track graph dict of straight lines [((x0, y0), (x1, y1))] in m (tools/track_graph.py's columns)."""
+    xy, a, b = [], [], []
+    for i, ((x0, y0), (x1, y1)) in enumerate(lines):
+        xy.append([round(x0 * 1000), round(y0 * 1000), round((x1 - x0) * 1000), round((y1 - y0) * 1000)])
+        a.append(2 * i)
+        b.append(2 * i + 1)
+    return {"build": "test", "edges": {"a": a, "b": b, "xy": xy}}
+
+
+class Rules(unittest.TestCase):
+    def test_lanes_oneway_and_walking(self):
+        self.assertEqual(sg.lanes({"highway": "primary", "lanes": "4"}, 1), [2, 2])
+        self.assertEqual(sg.lanes({"highway": "primary", "lanes": "3", "lanes:forward": "2"}, -1), [1, 2])
+        self.assertEqual(sg.lanes({"highway": "primary", "lanes": "2", "oneway": "yes"}, 1), [2, 0])
+        self.assertEqual(sg.oneway({"highway": "residential", "oneway": "-1"}), -1)
+        self.assertEqual(sg.walked({"highway": "footway"}), 0)
+        self.assertEqual(sg.walked({"highway": "secondary", "sidewalk": "both"}), 1)
+        self.assertEqual(sg.walked({"highway": "residential"}), 2)
+        self.assertIsNone(sg.walked({"highway": "secondary", "sidewalk": "separate"}))
+        self.assertIsNone(sg.walked({"highway": "trunk", "sidewalk": "both"}))
+        self.assertIsNone(sg.walked({"highway": "footway", "access": "private"}))
+        self.assertEqual(sg.walked({"highway": "footway", "access": "private", "foot": "permissive"}), 0)
+        # (a bus street closed to cars is a road the buses drive)
+        self.assertEqual(sg.psv({"highway": "service", "access": "no", "psv": "yes"}), 1)
+        self.assertEqual(sg.psv({"highway": "service", "access": "no"}), 0)
+
+    def test_control_from_the_crossing_tags(self):
+        self.assertEqual(sg.control({"crossing": "traffic_signals"}), "signals")
+        self.assertEqual(sg.control({"crossing": "uncontrolled"}), "zebra")
+        self.assertEqual(sg.control({"crossing:markings": "zebra"}), "zebra")
+        self.assertEqual(sg.control({"crossing": "unmarked"}), "none")
+        self.assertEqual(sg.control({}), "unknown")
+
+
+class Graphs(unittest.TestCase):
+    def setUp(self):
+        # the street y=0 from x 0 to 200 (OSM nodes 1..5; 3 at x 100 the side street's, 4 at x 140 a crossing, 5 the
+        # signal at x 180 facing forward), the side street up from node 3 (nodes 3, 6), the tram way across the street
+        # at x 60 (node TRACK on both), a footway crossing the street at node 4 (nodes 7, 4, 8)
+        P = {1: (0, 0), TRACK: (60, 0), 3: (100, 0), 4: (140, 0), 5: (180, 0), 10: (200, 0), 6: (100, 80),
+             7: (140, -10), 8: (140, 10), 11: (200, -60), 12: (200, 60)}
+        way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
+        self.ways = [way(100, [1, TRACK, 3, 4, 5, 10], {"highway": "secondary", "lanes": "2", "sidewalk": "both"}),
+                     way(101, [3, 6], {"highway": "residential"}),
+                     way(102, [7, 4, 8], {"highway": "footway", "footway": "crossing", "crossing": "uncontrolled"}),
+                     way(103, [11, 10, 12], {"highway": "tertiary"})]
+        self.tagged = {4: {"highway": "crossing", "crossing": "uncontrolled"},
+                       5: {"highway": "traffic_signals", "traffic_signals:direction": "forward"},
+                       TRACK: {"railway": "tram_crossing"}}
+        self.g = graph_of([((60, -50), (60, 50)), ((120, 3), (125, 200))])
+        self.res = sg.build(self.ways, {TRACK}, self.tagged, self.g, log=lambda *a: None)
+
+    def test_one_crossing_record_for_trams_cars_and_walkers(self):
+        R, F = self.res["roads"], self.res["foot"]
+        level = [c for c in self.res["crossings"] if c["kind"] == "level"]
+        self.assertEqual(len(level), 1)
+        (c,) = level
+        # (OSM's node on the tram way is its identity; the street is walked along its sidewalks, so the footway graph
+        # has the same node: one record, on all three graphs)
+        self.assertEqual(c["id"], TRACK)
+        self.assertEqual(c["track"], [0, 50000])
+        self.assertEqual(R.nodes[c["road"]]["id"], TRACK)
+        self.assertEqual(F.nodes[c["foot"]]["id"], TRACK)
+        self.assertEqual(R.nodes[c["road"]]["n"], 2)    # (the street split there)
+
+    def test_a_footway_over_the_road_is_a_place_on_the_road_and_a_node_on_the_footways(self):
+        (c,) = [c for c in self.res["crossings"] if c["kind"] == "road"]
+        R, F = self.res["roads"], self.res["foot"]
+        self.assertEqual((c["id"], c["control"]), (4, "zebra"))
+        e = R.edges[c["road"][0]]
+        self.assertEqual(e["way"], 100)
+        self.assertEqual(F.nodes[c["foot"]]["id"], 4)
+        self.assertGreaterEqual(F.nodes[c["foot"]]["n"], 3)   # (the crossing way split at the street's node)
+
+    def test_a_side_street_ending_on_the_track_touches_it(self):
+        # (the second track runs along the street 0.5 m from node 3, where the side street ends: no crossing, a touch;
+        # the street running along it touches nothing)
+        g = graph_of([((60, -50), (60, 50)), ((50, -0.5), (150, -0.5))])
+        res = sg.build(self.ways[1:2], set(), {}, g, log=lambda *a: None)
+        touch = [c for c in res["crossings"] if c.get("touch")]
+        self.assertEqual([(c["id"], c["track"][0]) for c in touch], [(3, 1)])
+        res = sg.build([(100, [(100, 0), (200, 0)], [3, 10], {"highway": "secondary"})], set(), {}, g, log=lambda *a: None)
+        self.assertEqual([c for c in res["crossings"] if c.get("touch")], [])
+
+    def test_the_approaches_stop_at_the_mapped_signal_or_before_the_zebra(self):
+        R = self.res["roads"]
+        app = {(R.edges[a["edge"]]["way"], a["dir"], R.nodes[R.edges[a["edge"]]["b" if a["dir"] > 0 else "a"]]["id"]): a
+               for a in self.res["approaches"]}
+        # (into node 10 from the west: the signal at x 180 faces forward, the way's own direction; the edge runs from
+        # node 3 at x 100, so its stop line is 80 m along it)
+        a = app[(100, 1, 10)]
+        self.assertEqual((a["src"], a["kind"], a["sig"], round(a["stop"], 1)), ("osm", "signals", 5, 80.0))
+        # (into node 3 from the east: no stop line mapped; the zebra at x 140, 40 m before the node, within STOP_REACH:
+        # the stop line CLEAR m before it, the way the car comes)
+        a = app[(100, -1, 3)]
+        self.assertEqual((a["src"], round(a["stop"], 1)), ("zebra", 41.5))
+        # (into node 3 up the side street from the north: nothing on it, the node)
+        self.assertEqual(app[(101, -1, 3)]["src"], "node")
+        self.assertEqual(a["lanes"], 1)
+
+    def test_a_dual_carriageways_nodes_are_one_junction(self):
+        P = {1: (0, 0), 2: (100, 0), 3: (100, 12), 4: (0, 12), 5: (200, 0), 6: (200, 12), 7: (100, -80), 8: (100, 90)}
+        way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
+        one = {"highway": "primary", "oneway": "yes"}
+        ways = [way(1, [1, 2, 5], one), way(2, [6, 3, 4], one), way(3, [7, 2, 3, 8], {"highway": "secondary"})]
+        res = sg.build(ways, set(), {}, graph_of([((500, 500), (600, 500))]), log=lambda *a: None)
+        R = res["roads"]
+        (j,) = [v for v in res["junctions"] if len(v) > 1]
+        self.assertEqual(sorted(R.nodes[i]["id"] for i in j), [2, 3])
+        # (the 12 m piece of the side street between the carriageways is inside it: no approach by it)
+        self.assertFalse(any(R.edges[a["edge"]]["length"] < 13 for a in res["approaches"]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
