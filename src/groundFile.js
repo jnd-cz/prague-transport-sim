@@ -14,6 +14,7 @@
 // The lookup (GroundTiles.lookup) is one index of the drawn triangles that cars, walkers, stops, kerbs, the camera and
 // the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/terrain.js useGroundLookup).
 import { farTile } from './farGround.js';
+import { FAR_MARGIN } from './weather.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -139,11 +140,13 @@ export class GroundTiles {
     m.visible = !this.drawn.has(key);
     this.coarse.set(key, m);
   }
-  // The far ground from the city's far file: each of its tiles within `r` of `at` (the camera; r the fog's end) a far
-  // mesh, made here from the file's grid (src/farGround.js farTile), those past r + WINDOW_KEEP dropped once the world
-  // is placed (trim). A tile drawn in detail keeps its far mesh hidden (_make, update).
+  // The far ground from the city's far file: each of its tiles within `r` of `at` (the camera; r the fog's end, taken
+  // to the far plane past it: src/weather.js FAR_MARGIN) a far mesh, made here from the file's grid (src/farGround.js
+  // farTile), those past r + WINDOW_KEEP dropped once the world is placed (trim). Nothing past the far plane is drawn:
+  // the landmarks' own pass is (src/landmarks.js). A tile drawn in detail keeps its far mesh hidden (_make, update).
   farUpdate(at, r) {
     if (!this.far || this.keep) return;
+    r *= FAR_MARGIN;
     const has = (k) => this.far.at.has(k);
     for (const k of this.near([at], r, has)) {
       if (this.coarse.has(k)) continue;
