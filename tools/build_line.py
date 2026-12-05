@@ -952,18 +952,40 @@ def main():
     # ---------------- crossings and signals
     # (the rules and their reaches are tools/placement.py's, which the city's walks read too: tools/city_placement.py)
     pts_osm = overpass("points", Q_POINTS)
+    # (a road's signal only where what it guards meets a tram track, placement.guards: over the corridor's roads,
+    # footways and tram ways; the tram ways' own signals, railway=signal, from the tracks' nodes)
+    tll = {n: (e["lat"], e["lon"]) for n, e in tnodes.items()}
+    guard_ways = placement.Ways(
+        [(e.get("tags", {}), [P(g["lat"], g["lon"]) for g in e["geometry"]])
+         for e in overpass("roads", Q_ROADS)["elements"] if len(e.get("geometry") or ()) > 1]
+        + [(w.get("tags", {}), [P(*tll[n]) for n in w["nodes"] if n in tll]) for w in tways])
+
+    def guards_track(p, tags, s, d):
+        face = placement.on_tram(p[0], p[1], tags, guard_ways)
+        if face is not None:    # (the tram's own: its track alone, the way it faces)
+            a, b = path.at(max(0.0, s - 1)), path.at(s + 1)
+            return d < placement.TRAM_REACH and (b[0] - a[0]) * face[0] + (b[1] - a[1]) * face[1] >= 0
+        g = placement.guards(p[0], p[1], tags, guard_ways)
+        met = [q[0] for q in map(path.project, guard_ways.at_street(g)) if q[0] is not None and q[1] < placement.GUARD_MEET]
+        return guard_ways.meets_tram(g) and not placement.passed(s, met)
     sig_s, cross_s = [], []
-    for e in pts_osm["elements"]:
+    seen = set()
+    for e in pts_osm["elements"] + [n for n in tnodes.values() if n.get("tags", {}).get("railway") == "signal"]:
+        if e["id"] in seen:
+            continue
+        seen.add(e["id"])
         p = P(e["lat"], e["lon"])
         s, d, side = path.project(p)
-        kind = placement.point_kind(e.get("tags", {}))
-        if s is None or kind is None or d >= kind[1]:
+        t = e.get("tags", {})
+        if s is None:
             continue
-        if kind[0] == "signal":
-            sig_s.append((s, e["id"]))
-        else:
+        kind = placement.point_kind(t)
+        if kind and kind[0] != "signal" and d < kind[1]:
             cross_s.append(s)
-    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1)} for d in placement.raw_signals(sig_s, path.length)]
+        if placement.signal_source(t) and d < placement.SIGNAL_REACH and guards_track(p, t, s, d):
+            sig_s.append((s, e["id"], placement.signal_kind(t, placement.on_tram(p[0], p[1], t, guard_ways))))
+    signals = [{"s": round(d["s"], 1), "cross": round(d["cross"], 1), **({"own": True} if d.get("own") else {})}
+               for d in placement.raw_signals(sig_s, path.length)]
     crossings = [round(s, 1) for s in placement.merged_crossings(cross_s)]
     print(f"signals: {len(signals)}, crossings: {len(crossings)}")
 
