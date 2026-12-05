@@ -260,15 +260,34 @@ class Many(unittest.TestCase):
             lines, err = self.many({k: {"sleep": 0.3} for k in "abcdef"}, 4)
         self.assertIsNone(err)
         self.assertEqual(lines[0], "6 places, 1 at once, the longest first")
-        self.assertIn("  the room grew: up to 4 places at once within 14 GB", lines)
+        self.assertIn("  the room grew: up to 4 places at once within 14 GB and 4 cores", lines)
         self.assertEqual(claims[0], (gpl.PLACE_GB[0], 1))
         self.assertEqual(claims[-1], (4 * gpl.PLACE_GB[0], 4))
         self.assertEqual([ln for ln in lines if ln.endswith("holds")], [f"{k}: holds" for k in "abcdef"])
 
     def test_places_fit_by_their_peaks_the_largest_first(self):
-        self.assertEqual(gpl.fit([5.0, 2.0, 2.0, 2.0], 9.5, 24, 10), (3, 9.0))   # (5 + 2 + 2: the fourth does not fit)
-        self.assertEqual(gpl.fit([5.0, 2.0], 3.0, 24, 10), (1, 5.0))             # (one alone, whatever it takes)
-        self.assertEqual(gpl.fit([1.0] * 8, 64.0, 3, 10), (3, 3.0))              # (as many as the free cores)
+        one = [(5.0, 1.0), (2.0, 1.0), (2.0, 1.0), (2.0, 1.0)]
+        self.assertEqual(gpl.fit(one, 9.5, 24, 10), (3, 9.0, 3.0))                  # (5 + 2 + 2: the fourth does not fit)
+        self.assertEqual(gpl.fit([(5.0, 1.0), (2.0, 1.0)], 3.0, 24, 10), (1, 5.0, 1.0))  # (one alone, whatever it takes)
+        self.assertEqual(gpl.fit([(1.0, 1.0)] * 8, 64.0, 3, 10), (3, 3.0, 3.0))     # (as many as the free cores)
+
+    def test_places_fit_by_the_cores_each_keeps_busy(self):
+        # (#1051: a place builds on its threads, so six at once on 3 cores each fill 18 of 24 cores, a seventh does not fit)
+        self.assertEqual(gpl.fit([(3.0, 3.0)] * 8, 64.0, 20, 10), (6, 18.0, 18.0))
+        self.assertEqual(gpl.fit([(3.0, 6.0)], 64.0, 4, 10), (1, 3.0, 6.0))           # (one alone, whatever it takes)
+        self.assertEqual(gpl.fit([(3.0, 1.5)] * 12, 64.0, 24, 10), (10, 30.0, 15.0))  # (up to `most`)
+
+    def test_a_place_is_counted_at_its_cores_last_time(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "reports", "places", "p"))
+            with open(os.path.join(root, "reports", "places", "p", "place.json"), "w", encoding="utf-8") as f:
+                json.dump({"cpu s": 300.0, "wall s": 150.0}, f)
+            with mock.patch.object(gpl, "ROOT", root):
+                self.assertAlmostEqual(gpl.cores_of("p", threads=4), 2.0 * 1.1)
+                self.assertEqual(gpl.cores_of("p", threads=2), 2.0)            # (no more than its threads)
+                self.assertEqual(gpl.cores_of("p", rings=True, threads=4), 4.0)  # (a run without the rings: its threads)
+                self.assertEqual(gpl.cores_of("none", threads=4), 4.0)
 
     def test_a_place_is_counted_at_its_last_peak(self):
         from unittest import mock
