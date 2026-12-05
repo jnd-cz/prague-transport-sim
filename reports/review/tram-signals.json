@@ -9,28 +9,28 @@
   {
    "class": "guards",
    "rule": "an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards",
-   "members": 98,
+   "members": 96,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 88
+   "byRule": 86
   },
   {
    "class": "junction",
    "rule": "inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068)",
-   "members": 28,
+   "members": 27,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 18
+   "byRule": 17
   },
   {
    "class": "mapped",
    "rule": "OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped",
-   "members": 46,
+   "members": 44,
    "answered": 1,
    "against": 1,
-   "cards": 45,
+   "cards": 43,
    "byRule": 0
   },
   {
@@ -127,14 +127,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 5, 12, 15, 17, 20, 21; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 5, 12, 15, 17, 20, 21; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -265,14 +265,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 3, 15, 17, 20, 92; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 3, 15, 17, 20, 92; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -354,14 +354,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 21, 22, 26, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 21, 22, 26, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -449,14 +449,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -543,14 +543,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 4; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 4; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -649,14 +649,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 1, 2, 8, 18, 20, 22, 23, 25, 26, 91, 95, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 1, 2, 8, 18, 20, 22, 23, 25, 26, 91, 95, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -737,14 +737,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 1, 2, 4, 25, 91, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 1, 2, 4, 25, 91, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -849,14 +849,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 1, 2, 22, 23, 25, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 1, 2, 22, 23, 25, 96, 97; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -962,14 +962,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 22, 26, 97, 99; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 22, 26, 97, 99; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -1096,14 +1096,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 5, 12, 15, 21, 94; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 98 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 5, 12, 15, 21, 94; the rule: an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or footway meeting it) meets a tram track at the street's level, and not past the crossing it guards; 96 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -1366,14 +1366,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 12; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 12; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -1558,14 +1558,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -1762,14 +1762,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 1, 3, 4, 5, 6, 7, 12, 15, 17, 20, 21; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 1, 3, 4, 5, 6, 7, 12, 15, 17, 20, 21; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2082,14 +2082,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2211,14 +2211,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 5, 12, 15, 20, 21, 94; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 5, 12, 15, 20, 21, 94; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2295,14 +2295,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2378,14 +2378,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 25, 97; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 25, 97; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2626,14 +2626,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines none; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -2938,14 +2938,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 8, 37, 94; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 8, 37, 94; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3056,14 +3056,14 @@
    ],
    "options": [
     "removed rightly: no head here",
-    "missing: click where its stop line is",
+    "missing: click its stop line, then the head",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change removed (lines 5, 12, 15, 20, 21, 94, 98; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 28 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change removed (lines 5, 12, 15, 20, 21, 94, 98; the rule: inside a junction the tram has entered at a head there is none, in any direction: the junction's controller covers it whole (maintainer, #732, #1068); 27 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3159,15 +3159,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 22, 23; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 22, 23; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3236,15 +3236,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3453,15 +3453,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3531,15 +3531,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3695,15 +3695,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 11, 13; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 11, 13; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3802,15 +3802,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 4, 8, 11, 13, 18, 20, 21, 22, 25, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 4, 8, 11, 13, 18, 20, 21, 22, 25, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -3945,15 +3945,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 3, 15, 17, 20, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 3, 15, 17, 20, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4221,15 +4221,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 7, 9, 11, 13, 15, 22, 26, 91, 92, 94, 95, 96, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 7, 9, 11, 13, 15, 22, 26, 91, 92, 94, 95, 96, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4353,15 +4353,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 20, 26; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 20, 26; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4482,15 +4482,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 20, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 20, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4580,15 +4580,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 11, 13, 24, 96; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 11, 13, 24, 96; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4777,15 +4777,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -4902,119 +4902,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 22, 23, 25, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
-  },
-  {
-   "kind": "tram signal",
-   "id": "3893616890@294-",
-   "title": "new: tramHead, OSM 3893616890",
-   "x": -2599.26,
-   "y": 229.82,
-   "class": "mapped",
-   "status": "review",
-   "mag": 1,
-   "lines": [
-    {
-     "pts": [
-      [
-       -2581.11,
-       233.56
-      ],
-      [
-       -2583.1,
-       233.13
-      ],
-      [
-       -2587.93,
-       232.09
-      ],
-      [
-       -2591.52,
-       231.34
-      ],
-      [
-       -2594.25,
-       230.79
-      ],
-      [
-       -2596.99,
-       230.25
-      ],
-      [
-       -2599.26,
-       229.82
-      ]
-     ],
-     "color": "#8e8e93",
-     "label": "the tram comes along here"
-    },
-    {
-     "pts": [
-      [
-       -2599.26,
-       229.82
-      ],
-      [
-       -2599.73,
-       229.74
-      ],
-      [
-       -2601.1,
-       229.48
-      ],
-      [
-       -2601.85,
-       229.35
-      ]
-     ],
-     "color": "#0a84ff",
-     "label": "and runs on this way"
-    }
-   ],
-   "marks": [
-    {
-     "x": -2599.26,
-     "y": 229.82,
-     "color": "#34c759",
-     "label": "the head after the change (new): tramHead"
-    },
-    {
-     "x": -2599.09,
-     "y": 229.76,
-     "color": "#ff9500",
-     "label": "OSM's railway signal 3893616890"
-    }
-   ],
-   "routes": [
-    "22",
-    "23"
-   ],
-   "node": 3893616890,
-   "edge": 294,
-   "dir": -1,
-   "toward": [
-    -0.9827,
-    -0.1851
-   ],
-   "options": [
-    "correct position",
-    "wrong position: click where its stop line is",
-    "false: no head here",
-    "unsure"
-   ],
-   "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
-   },
-   "info": "A head this change adds (lines 22, 23; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 22, 23, 25, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5195,15 +5091,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5406,15 +5302,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 4; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 4; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5595,15 +5491,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 5, 25; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 5, 25; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5780,15 +5676,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5862,15 +5758,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -5947,15 +5843,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6047,15 +5943,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 4, 20, 22, 23, 25, 91, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 4, 20, 22, 23, 25, 91, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6144,15 +6040,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 5, 12, 15, 20, 21, 94, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 5, 12, 15, 20, 21, 94, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6242,15 +6138,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 8, 12, 25, 26, 91, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 8, 12, 25, 26, 91, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6534,15 +6430,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6626,15 +6522,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6795,15 +6691,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 9, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 9, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -6899,15 +6795,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7003,15 +6899,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 17, 18, 93, 95; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 17, 18, 93, 95; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7101,15 +6997,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 4, 8, 11, 13, 20, 21, 22, 25, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 4, 8, 11, 13, 20, 21, 22, 25, 26, 91; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7219,15 +7115,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 8, 12, 25, 26, 91, 96; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 8, 12, 25, 26, 91, 96; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7313,15 +7209,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 8, 18, 20, 22, 25, 26, 91, 95, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 8, 18, 20, 22, 25, 26, 91, 95, 96, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7406,15 +7302,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7491,118 +7387,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
-  },
-  {
-   "kind": "tram signal",
-   "id": "7360520003@267+",
-   "title": "new: tramHead, OSM 7360520003",
-   "x": -2667.65,
-   "y": 210.67,
-   "class": "mapped",
-   "status": "review",
-   "mag": 1,
-   "lines": [
-    {
-     "pts": [
-      [
-       -2706.53,
-       201.27
-      ],
-      [
-       -2702.83,
-       202.17
-      ],
-      [
-       -2693.47,
-       204.43
-      ],
-      [
-       -2684.15,
-       206.69
-      ],
-      [
-       -2674.85,
-       208.93
-      ],
-      [
-       -2667.65,
-       210.67
-      ]
-     ],
-     "color": "#8e8e93",
-     "label": "the tram comes along here"
-    },
-    {
-     "pts": [
-      [
-       -2667.65,
-       210.67
-      ],
-      [
-       -2665.98,
-       211.07
-      ],
-      [
-       -2656.84,
-       213.31
-      ],
-      [
-       -2655.07,
-       213.75
-      ]
-     ],
-     "color": "#0a84ff",
-     "label": "and runs on this way"
-    }
-   ],
-   "marks": [
-    {
-     "x": -2667.65,
-     "y": 210.67,
-     "color": "#34c759",
-     "label": "the head after the change (new): tramHead"
-    },
-    {
-     "x": -2667.63,
-     "y": 210.52,
-     "color": "#ff9500",
-     "label": "OSM's railway signal 7360520003"
-    }
-   ],
-   "routes": [
-    "20",
-    "22",
-    "23",
-    "25",
-    "97"
-   ],
-   "node": 7360520003,
-   "edge": 267,
-   "dir": 1,
-   "toward": [
-    0.972,
-    0.2352
-   ],
-   "options": [
-    "correct position",
-    "wrong position: click where its stop line is",
-    "false: no head here",
-    "unsure"
-   ],
-   "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
-   },
-   "info": "A head this change adds (lines 20, 22, 23, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7729,15 +7522,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 4, 10, 11, 21, 22, 91, 96, 97, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 4, 10, 11, 21, 22, 91, 96, 97, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7802,15 +7595,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -7993,15 +7786,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 3, 15, 17, 20, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 3, 15, 17, 20, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8166,15 +7959,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8379,15 +8172,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8496,15 +8289,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 5, 12, 15, 17, 21, 94, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 5, 12, 15, 17, 21, 94, 98; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8743,15 +8536,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 4; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 4; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8852,15 +8645,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 4, 5, 9, 10, 11, 12, 13, 15, 17, 18, 21, 23, 31, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 4, 5, 9, 10, 11, 12, 13, 15, 17, 18, 21, 23, 31, 92; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -8956,15 +8749,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 6, 10, 11, 21, 22, 26, 91, 95, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 6, 10, 11, 21, 22, 26, 91, 95, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9100,15 +8893,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 17, 21, 22, 23, 24, 25, 26, 31, 91, 92, 93, 94, 95, 96, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 17, 21, 22, 23, 24, 25, 26, 31, 91, 92, 93, 94, 95, 96, 98, 99; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9222,15 +9015,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 21, 22, 23, 25, 26, 30, 31, 37, 90; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 46 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 21, 22, 23, 25, 26, 30, 31, 37, 90; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9319,15 +9112,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 4, 10, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 4, 10, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9444,15 +9237,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 10, 17, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 10, 17, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9555,15 +9348,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 6, 9, 10, 12, 15, 17, 21, 23, 31, 92, 93, 98, 99; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 6, 9, 10, 12, 15, 17, 21, 23, 31, 92, 93, 98, 99; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9730,15 +9523,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 3, 4, 5, 6, 7, 12, 15, 17, 18, 20, 21, 24, 31, 93, 95; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 3, 4, 5, 6, 7, 12, 15, 17, 18, 20, 21, 24, 31, 93, 95; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -9974,15 +9767,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 5, 12, 15, 21, 94, 98; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 5, 12, 15, 21, 94, 98; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10059,15 +9852,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 10, 17, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 10, 17, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10162,15 +9955,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 15, 21, 25, 31, 98, 99; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 15, 21, 25, 31, 98, 99; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10290,15 +10083,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 4, 11, 12, 15, 17, 18, 20, 21, 22, 23, 93, 96, 97; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10383,15 +10176,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 23, 25, 97; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 23, 25, 97; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10489,15 +10282,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 3, 5, 6, 17, 24, 30, 90, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 3, 5, 6, 17, 24, 30, 90, 91; the rule: a signalled pedestrian crossing over the track with no other signal within 45 m gives a head; 30 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10590,15 +10383,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 4, 5, 9, 10, 11, 12, 13, 15, 17, 18, 21, 23, 31, 92; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 4, 5, 9, 10, 11, 12, 13, 15, 17, 18, 21, 23, 31, 92; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10685,15 +10478,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 12, 17, 37, 92, 94; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 12, 17, 37, 92, 94; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10825,15 +10618,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 4, 6, 7, 13, 19, 21, 22, 26, 91, 95; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 4, 6, 7, 13, 19, 21, 22, 26, 91, 95; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -10930,15 +10723,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 6, 10, 11, 19, 21, 22, 26, 91, 95, 98, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 6, 10, 11, 19, 21, 22, 26, 91, 95, 98, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11060,15 +10853,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 3, 4, 7, 10, 11, 13, 15, 17, 22, 25, 26, 31, 91, 95, 98; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 3, 4, 7, 10, 11, 13, 15, 17, 22, 25, 26, 31, 91, 95, 98; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11167,15 +10960,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 5, 12, 15, 21, 94; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 5, 12, 15, 21, 94; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11282,15 +11075,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 1, 2, 25, 96, 97; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 1, 2, 25, 96, 97; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11480,15 +11273,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 2, 3, 6, 7, 11, 15, 94, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 2, 3, 6, 7, 11, 15, 94, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11667,15 +11460,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 13, 22, 26, 91, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 13, 22, 26, 91, 99; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   },
   {
    "kind": "tram signal",
@@ -11761,15 +11554,15 @@
    ],
    "options": [
     "correct position",
-    "wrong position: click where its stop line is",
+    "wrong position: click its stop line, then the head",
     "false: no head here",
     "unsure"
    ],
    "placeOptions": {
-    "missing: click where its stop line is": 1,
-    "wrong position: click where its stop line is": 1
+    "missing: click its stop line, then the head": 2,
+    "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 3, 17, 21, 92; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where is its stop line? A head placed on the map stands there."
+   "info": "A head this change adds (lines 3, 17, 21, 92; the rule: a car signal whose road or crossing meets the tram's track gives a head; 20 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
   }
  ]
 }

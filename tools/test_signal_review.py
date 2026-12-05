@@ -40,7 +40,7 @@ class Classes(unittest.TestCase):
         self.assertEqual(sr.verdicts(truth), {"3@7+": True, "9@7+": False, "8@7+": False, "7@9+": True})
 
     def test_the_answers_by_the_side_of_the_change(self):
-        self.assertEqual(sr.PLACES, {sr.MISSING: 1, sr.MOVED: 1})
+        self.assertEqual(sr.PLACES, {sr.MISSING: 2, sr.MOVED: 2})   # (the stop line, then the head)
         self.assertEqual({v for v, h in sr.HEAD.items() if h}, {sr.MISSING, sr.MOVED, sr.RIGHT})
 
 
@@ -56,25 +56,28 @@ class Import(unittest.TestCase):
         with open(os.path.join(self.root, "reports", "review", sr.SET), "w", encoding="utf-8") as f:
             gone = {**card, "class": "guards", "options": [sr.GONE, sr.MISSING, sr.UNSURE]}
             json.dump({"findings": [card, {**gone, "id": "3@7+", "node": 3}, {**card, "id": "4@7+", "node": 4},
+                                    {**card, "id": "6@7+", "node": 6},
                                     {**gone, "id": "5@7+", "node": 5}]}, f)
         with open(os.path.join(self.root, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
             json.dump({"items": {"a": {"kind": sr.KIND, "id": "9@7+", "v": sr.FALSE, "t": 1764900000000},
                                  "b": {"kind": sr.KIND, "id": "3@7+", "v": sr.UNSURE, "t": 1764900000000},
                                  "c": {"kind": sr.KIND, "id": "4@7+", "v": sr.MOVED, "t": 1764900000000},
+                                 "c2": {"kind": sr.KIND, "id": "6@7+", "v": sr.MOVED, "t": 1764900000000,
+                                        "px": 30.0, "py": 2.5},
                                  "d": {"kind": sr.KIND, "id": "5@7+", "v": sr.MISSING, "t": 1764900000000,
-                                       "px": 30.0, "py": 2.5}}}, f)
+                                       "px": 30.0, "py": 2.5, "px2": 33.0, "py2": 8.0}}}, f)
 
     def tearDown(self):
         shutil.rmtree(self.root)
 
     def test_the_answers_become_facts_the_build_reads(self):
-        self.assertEqual(sr.do_import(self.root), 2)   # (the unsure one held, and the one moved with no point placed)
+        self.assertEqual(sr.do_import(self.root), 2)   # (held: the unsure one, and the moved ones short of two points)
         with open(os.path.join(self.root, "data", "truth.json"), encoding="utf-8") as f:
             truth = json.load(f)
         self.assertIn("tramSignals", truth["readers"])
         fact, missing = truth["tramSignals"]["facts"]
         self.assertEqual((fact["node"], fact["head"], fact["answer"]), (5, True, sr.MISSING))
-        self.assertEqual(fact["at"], [30.0, 2.5])
+        self.assertEqual((fact["at"], fact["pole"]), ([30.0, 2.5], [33.0, 8.0]))
         self.assertEqual((missing["node"], missing["head"], missing["answer"]), (9, False, sr.FALSE))
         facts = pl.head_facts(self.root)
         self.assertEqual(pl.head_at(facts, 5, 1.0, 0.0), (30.0, 2.5))
@@ -82,6 +85,14 @@ class Import(unittest.TestCase):
         self.assertIs(pl.head_fact(facts, 9, 0.9, 0.1), False)     # (the tram running that way)
         self.assertIsNone(pl.head_fact(facts, 9, -1.0, 0.0))       # (the other way: the rules decide)
         self.assertIsNone(pl.head_fact(facts, 3, 1.0, 0.0))
+
+    def test_a_fact_with_no_way_holds_in_every_direction(self):
+        # (a junction whose signals were taken down: Myslbekova's, maintainer #1068)
+        with open(os.path.join(self.root, "data", "truth.json"), "w", encoding="utf-8") as f:
+            json.dump({"tramSignals": {"facts": [{"id": "7@*", "node": 7, "head": False}]}}, f)
+        facts = pl.head_facts(self.root)
+        self.assertEqual([pl.head_fact(facts, 7, hx, hy) for hx, hy in ((1, 0), (-1, 0), (0, 1))], [False] * 3)
+        self.assertIsNone(pl.head_at(facts, 7, 1, 0))
 
 
 class Keep(unittest.TestCase):

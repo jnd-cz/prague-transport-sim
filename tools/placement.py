@@ -874,7 +874,8 @@ def built_geojson(line, data, placed, targets, C, R, build):
 
 def head_facts(root=ROOT):
     """The maintainer's word on OSM's signals as tram heads (data/truth.json `tramSignals`, tools/signal_review.py):
-    {OSM node: [((hx, hy) the way the tram runs there, a head: bool, (x, y) its stop line placed or None)]}."""
+    {OSM node: [((hx, hy) the way the tram runs there, None: every way; a head: bool; (x, y) its stop line placed or
+    None)]}."""
     try:
         with open(Path(root) / 'data' / 'truth.json', encoding='utf-8') as f:
             facts = json.load(f).get('tramSignals', {}).get('facts', [])
@@ -882,22 +883,22 @@ def head_facts(root=ROOT):
         return {}
     out = {}
     for f in facts:
-        out.setdefault(int(f['node']), []).append((tuple(f['toward']), bool(f['head']), tuple(f['at']) if f.get('at') else None))
+        out.setdefault(int(f['node']), []).append((tuple(f['toward']) if f.get('toward') else None, bool(f['head']), tuple(f['at']) if f.get('at') else None))
     return out
 
 
 def head_fact(facts, node, hx, hy):
     """The maintainer's word on OSM node `node` as a head for a tram running (hx, hy): True, False or None."""
-    for (tx, ty), head, _ in facts.get(node, ()):
-        if tx * hx + ty * hy > 0.5:
+    for t, head, _ in facts.get(node, ()):
+        if t is None or t[0] * hx + t[1] * hy > 0.5:
             return head
     return None
 
 
 def head_at(facts, node, hx, hy):
     """Where the maintainer placed the stop line of OSM node `node`'s head for a tram running (hx, hy): (x, y) or None."""
-    for (tx, ty), head, at in facts.get(node, ()):
-        if tx * hx + ty * hy > 0.5:
+    for t, head, at in facts.get(node, ()):
+        if t is None or t[0] * hx + t[1] * hy > 0.5:
             return at if head else None
     return None
 

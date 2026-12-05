@@ -10656,8 +10656,98 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram; `at` where its stop line is, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
   "facts": [
+   {
+    "id": "3893616890@*",
+    "node": 3893616890,
+    "head": false,
+    "class": "removed",
+    "x": -2599.09,
+    "y": 229.76,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520000@*",
+    "node": 7360520000,
+    "head": false,
+    "class": "removed",
+    "x": -2638.53,
+    "y": 246.38,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520001@*",
+    "node": 7360520001,
+    "head": false,
+    "class": "removed",
+    "x": -2634.29,
+    "y": 250.7,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520002@*",
+    "node": 7360520002,
+    "head": false,
+    "class": "removed",
+    "x": -2664.25,
+    "y": 206.57,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520003@*",
+    "node": 7360520003,
+    "head": false,
+    "class": "removed",
+    "x": -2667.63,
+    "y": 210.52,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378773546@*",
+    "node": 8378773546,
+    "head": false,
+    "class": "removed",
+    "x": -2604.93,
+    "y": 232.38,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924390@*",
+    "node": 8378924390,
+    "head": false,
+    "class": "removed",
+    "x": -2630.25,
+    "y": 243.63,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924406@*",
+    "node": 8378924406,
+    "head": false,
+    "class": "removed",
+    "x": -2629.4,
+    "y": 243.63,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924407@*",
+    "node": 8378924407,
+    "head": false,
+    "class": "removed",
+    "x": -2639.11,
+    "y": 243.43,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
    {
     "id": "8481134122@236+",
     "node": 8481134122,

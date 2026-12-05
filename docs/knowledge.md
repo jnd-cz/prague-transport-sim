@@ -2289,8 +2289,12 @@ Review these when realism matters; most move into the build in M2.
   has the platform's head alone (its crossing, Čuprova 24 m on, the branch's crossing 29 m further), the other way
   Českomoravská's alone. The maintainer's word on a head decides over these rules (`data/truth.json` `tramSignals`, by the OSM node and the
   way the tram runs; answered in `reports/review/tram-signals.json`, `tools/signal_review.py`: 10 cards for each class
-  of the heads the change moved, the rest following the answers): a head kept or dropped, and one whose stop line is
-  placed on the map stands there (`placedHead`). OSM's mapped heads lie 0–6 m before their junction's first conflict at
+  of the heads the change moved, the rest following the answers): a head kept or dropped, in one direction or all, and
+  one whose stop line is placed on the map has it there (`placedHead`), the head itself placed apart (`pole`: a head
+  and its stop line can stand well apart: Erbenova's, from the centre, for cars and trams alike, stand level with the
+  middle of the zebra, the stop line before it). OSM can be out of date: Bělohorská's
+  junction with Myslbekova (the Královka loop's switch) has had its tram and car signals taken down, the switch lamps
+  alone remain (maintainer, #1068), while OSM maps three heads, three car signals and three signalled crossings there. OSM's mapped heads lie 0–6 m before their junction's first conflict at
   67 of 131, 6–15 m at 35 (2026-12-05 extract); Erbenova's, 13 m before it, stands 9 m further on, at the side
   street's corner (maintainer, #1068, a street-view photo), so where a mapped head stands is the review's to settle.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal

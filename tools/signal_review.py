@@ -20,12 +20,13 @@ against a class's rule asks every member of it (no key splits the classes). A ca
 green: after, new), its OSM signal, the track the tram comes along and runs on, and, for `junction`, the heads in use
 within 60 m before it. It asks whether a tram head stands there for a tram running that way, and where: a gone head was removed rightly
 or is missing, a new one is in its correct position, in a wrong one or false; missing and wrong place its stop line
-on the map.
+and then the head itself on the map (the two can stand well apart: Erbenova's heads stand level with the middle of the zebra).
 
 The import takes each card's newest answer (city_stops_review.newest_answers); unsure ones are held. A fact is
 {id, node, edge, dir, toward: the way the tram runs (unit), head: bool, at: [x, y] the stop line placed, class, x, y,
-answer, source}: the build keeps or drops that node's head for a tram running within 60 degrees of `toward`, whatever
-the rules say; a kept head is never dropped inside a junction, and one with `at` stands there (placement.head_at).
+pole: [x, y] the head itself, answer, source}: the build keeps or drops that node's head for a tram running within 60
+degrees of `toward` (no `toward`: every way), whatever the rules say; a kept head is never dropped inside a junction,
+and one with `at` has its stop line there (placement.head_at). `pole` is where the head stands, kept for drawing it.
 """
 import argparse
 import json
@@ -41,11 +42,13 @@ SAME = 8.0       # m: a head this near on the same edge and way is the same head
 BEFORE_JUNCTION = 60.0   # m: the heads in use this far before a dropped one are shown with it
 TRACK = (40.0, 15.0)     # m of track shown before and past a head
 # the answers (the maintainer's, #1068): a gone head removed rightly or missing; a new one where it stands, elsewhere
-# or none at all. Missing and elsewhere place the head's stop line on the map (one point)
-GONE, MISSING = "removed rightly: no head here", "missing: click where its stop line is"
-RIGHT, MOVED, FALSE = "correct position", "wrong position: click where its stop line is", "false: no head here"
+# or none at all. Missing and elsewhere place two points on the map: the stop line, then the head itself (its pole or
+# the mast's light, which can stand well apart from the stop line: Erbenova's, from the centre, stand level with the
+# middle of the zebra, maintainer #1068)
+GONE, MISSING = "removed rightly: no head here", "missing: click its stop line, then the head"
+RIGHT, MOVED, FALSE = "correct position", "wrong position: click its stop line, then the head", "false: no head here"
 UNSURE = "unsure"
-PLACES = {MISSING: 1, MOVED: 1}
+PLACES = {MISSING: 2, MOVED: 2}
 HEAD = {GONE: False, FALSE: False, MISSING: True, MOVED: True, RIGHT: True}
 CLASSES = {   # class: (gone or new, its rule)
     "guards": ("gone", "an OSM car signal stands for a tram head only where what it guards (its road ahead, or a street or "
@@ -58,7 +61,8 @@ CLASSES = {   # class: (gone or new, its rule)
 }
 NOTE = ("The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the "
         "graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit "
-        "vector in the city frame); `head` whether a head stands there for that tram; `at` where its stop line is, placed on the map. "
+        "vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is "
+        "and `pole` where the head itself stands, placed on the map. "
         "tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of "
         "`toward`, whatever its rules say, and stands it at `at`.")
 READER = ("tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped "
@@ -144,8 +148,9 @@ def card(net, cls, k, rec, n, lines_at, nodes, live_after):
             "options": [RIGHT, MOVED, FALSE, UNSURE] if yes_rule else [GONE, MISSING, UNSURE], "placeOptions": PLACES,
             "info": (f"{'A head this change removed' if side == 'gone' else 'A head this change adds'} (lines "
                      f"{', '.join(lines) or 'none'}; the rule: {rule}; {n} such heads, the rest follow your answers here). "
-                     f"Is there a tram head here, for a tram running along the blue line, and where is its stop line? "
-                     f"A head placed on the map stands there.")}
+                     f"Is there a tram head here, for a tram running along the blue line, and where are its stop line and the "
+                     f"head itself? Placing them: first the stop line on the track, then the head (its pole, or the "
+                     f"mast's light).")}
 
 
 def write_set(before_path, root=ROOT):
@@ -180,6 +185,9 @@ def write_set(before_path, root=ROOT):
     by = members(before["signals"], after["signals"], kinds)
     # (a head an answer placed may now stand where it stood before the change: it stays in its class, whose rule
     # the answer went against)
+    # (a node the maintainer's word decides in every direction, as a junction whose signals were taken down, is not asked)
+    whole = {f["node"] for f in truth.get("tramSignals", {}).get("facts", []) if not f.get("toward")}
+    by = {c: [m for m in v if int(m[1]["id"].split("/")[-1]) not in whole] for c, v in by.items()}
     live = {key(r): r for r in after["signals"] if not r.get("drop")}
     have = {k for v in by.values() for k, _, _ in v}
     for f in truth.get("tramSignals", {}).get("facts", []):
@@ -219,11 +227,12 @@ def fact(c, r, when):
     v = r["v"]
     if v not in HEAD or v not in c["options"]:
         return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
-    at = [round(r["px"], 2), round(r["py"], 2)] if "px" in r else None
-    if PLACES.get(v) and at is None:
-        return "its stop line was not placed"
+    placed = [[round(r[f"px{k}"], 2), round(r[f"py{k}"], 2)] for k in ("", "2") if f"px{k}" in r]
+    if len(placed) < PLACES.get(v, 0):
+        return "its stop line and head were not both placed"
+    where = {"at": placed[0], "pole": placed[1]} if PLACES.get(v) else {}
     return {"id": c["id"], "node": c["node"], "edge": c["edge"], "dir": c["dir"], "toward": c["toward"],
-            "head": HEAD[v], **({"at": at} if PLACES.get(v) else {}), "class": c["class"], "x": c["x"], "y": c["y"],
+            "head": HEAD[v], **where, "class": c["class"], "x": c["x"], "y": c["y"],
             "answer": v, "source": f"the maintainer's answer, reports/review/{SET} ({when}, #{ISSUE})"}
 
 

@@ -300,7 +300,7 @@ def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
         near = set(int(i) for i in net.tree.query(lines, predicate="dwithin",
                                                   distance=pl.SIGNAL_REACH + pl.GUARD_ROAD)[0]) if lines else set()
         guarded(net, points, [(ways[i]["tags"], list(lines[i].coords)) for i in sorted(near)])
-        points = [p for p in points if p.get("guards", True) or any(h for _, h in p.get("facts", ()))]
+        points = [p for p in points if p.get("guards", True) or any(f[1] for f in p.get("facts", ()))]
     rds = []
     lines = [shapely.LineString(pts(w["geometry"])) for w in roads]
     near = sorted(set(int(i) for i in net.tree.query(lines, predicate="dwithin", distance=HIT + 1)[0])) if lines else []
