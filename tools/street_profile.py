@@ -61,6 +61,7 @@ SW_WAVE = 4.0  # m: the sidewalks' fill halves IPR's waves of this length (the j
 WALK_STEP = 0.12  # m within 1 m against the slope so far: a walker's step (src/streetbot.js walk-kerb)
 WALK_BUMP = 0.06  # m: a walker's 1 m bend (src/streetbot.js bumpy)
 RADII = (25, 50, 75, 100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000, 3000)  # m: the radii tried, tightest first
+SURVEY = True  # the streets fitted to the survey's surface (tools/survey_street.py, #1018), not to IPR's raster alone
 
 
 def is_car(t):
@@ -805,9 +806,12 @@ def pilot(at, radius, ln, out_dir, ctx=None):
                 cs.append({"name": c["name"], "highway": c["highway"], "s": s[a:b] - s[a], "p": p[a:b], "t": t[a:b]})
     cs.sort(key=lambda c: (RANK.get(c["highway"].replace("_link", ""), 9), -c["s"][-1]))
     cs = tracks + cs
+    # (the streets are fitted to the survey's surface where its areas hold it, IPR's raster elsewhere (#1018); a raised
+    # bed is read from IPR itself, whose step the survey's line between the tracks and the road does not carry)
+    lidar = street_lidar(ctx, box)
     for c in cs:
-        c["ipr"] = np.asarray(ipr.sample(c["p"][:, 0] + F.E0, c["p"][:, 1] + F.N0), float)
-        c["fall"], c["width"] = crossfall(F, ipr, c["p"], c["t"], road, c["s"])
+        c["ipr"] = np.asarray(lidar.sample(c["p"][:, 0] + F.E0, c["p"][:, 1] + F.N0), float)
+        c["fall"], c["width"] = crossfall(F, lidar, c["p"], c["t"], road, c["s"])
         if "track_z" in c:
             c["z"] = c["track_z"]
             ok = np.isfinite(c["tilt"])
@@ -1262,7 +1266,8 @@ def contours(cs, F, ipr, svy, road, field, at, radius, out_dir, cell=0.25, step=
 def pilot_report(at, radius, ln, out_dir):
     ctx = context(ln)
     cs, dtm, F, ipr, road = pilot(at, radius, ln, out_dir, ctx)
-    field = junctions(cs, F, ipr, ctx["carriageway"], [(at[0] - radius, at[1] - radius), (at[0] + radius, at[1] + radius)])
+    box = [(at[0] - radius, at[1] - radius), (at[0] + radius, at[1] + radius)]
+    field = junctions(cs, F, street_lidar(ctx, box), ctx["carriageway"], box)
     tris = ctx["tris"]
 
     def svy(x, y):
@@ -1875,7 +1880,11 @@ def sidewalks(ctx, road_z, box, cell=SW_CELL):
     the walkway's edge. Returns a field for bilinear()."""
     import shapely
     from kerbs import KERB
-    F, ipr, walk = ctx["F"], ctx["ipr"], ctx["walk"]
+    F, walk = ctx["F"], ctx["walk"]
+    # (the sidewalks read the survey's surface where their areas hold it, IPR elsewhere (#1018): under Libeň's railway
+    # deck, line 37 (5948, 692), the road on the survey's level lay 1.2 m under IPR, every walkway's plane left IPR by
+    # more than STEP_CUT, ended as a wall at the kerb, and the fill beyond stood the sidewalk on IPR 1.2 m over the road)
+    ipr = street_lidar(ctx, box, walk=True)
     if walk is not None:
         walk = near_box(ctx, "walk", box)
     xs = np.arange(box[0][0], box[1][0] + cell, cell)
@@ -2168,17 +2177,31 @@ def context(ln, box=None):
         ways = ways_by_square(ways, box)
     ipr = covers.CoveredIpr(raw, covers.Covers(dtm, lambda x, y: np.asarray(raw.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float), ways=ways), F)
     walls = wall_areas(dtm)
+    import survey_street
+    survey = survey_street.SurveyStreet(dtm, raw, F, cover=cover, covers=ipr.covers) if SURVEY else None
+    survey_walk = (survey_street.SurveyStreet(dtm, raw, F, cover=cover, classes=survey_street.WALKS, covers=ipr.covers)
+                   if SURVEY else None)
 
     def lidar(x, y):
         return np.asarray(ipr.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float)
     ctx = {"F": F, "ipr": ipr, "dtm": dtm, "L": L, "road": road, "carriageway": carriageway, "parking": park,
-           "cover": cover, "tris": tris,
+           "cover": cover, "tris": tris, "survey": survey, "survey_walk": survey_walk,
            "sw_tris": sw_tris, "kerb_edges": edges, "walk": walk, "tram": class_area(dtm, ("tram",)),
            "rings": outlines(dtm), "wall_edges": wall_edges(dtm, walls), "wall_levels": WallLevels(dtm, walls),
            "walk_trusted": TrustedWalks(dtm, walls, lidar, ln),
            # (a square of the city without a sidewalk in its survey has none: a line's survey always has some)
            "strip_edges": lambda box: strip_edges(ln, near_box(ctx, "walk", box), box, lidar) if walk is not None else (None, None)}
     return ctx
+
+
+def street_lidar(ctx, box, walk=False):
+    """What a square's streets are fitted to: the survey's street surface (tools/survey_street.py, #1018) on the
+    carriageway areas that hold it (walk: on the sidewalks), the raster with its covers (ctx["ipr"]) elsewhere; an
+    IprDtm-like sampler."""
+    s = ctx.get("survey_walk" if walk else "survey")
+    if s is None:
+        return ctx["ipr"]
+    return s.target(((box[0][0], box[0][1]), (box[1][0], box[1][1])), ctx["ipr"])
 
 
 def ways_by_square(ways, box):
@@ -2324,7 +2347,7 @@ def wide_square(ln, cell, ij, raised_xy, ctx=None):
                 n += int(near.sum())
                 r += int(c["raised"][near].any(1).sum())
         out["raised"].append((n, r))
-    field = junctions(cs, F, ipr, ctx.get("carriageway", road), box)
+    field = junctions(cs, F, street_lidar(ctx, box), ctx.get("carriageway", road), box)
     xg, yg = np.meshgrid(np.arange(at[0] - radius, at[0] + radius, 0.5), np.arange(at[1] + radius, at[1] - radius, -0.5))
     x, y = xg.ravel(), yg.ravel()
     inner = shapely.contains_xy(near_box(ctx, "road inside", box), x, y)
@@ -2538,7 +2561,7 @@ def _square(ln, cell, ij, ctx, at, radius, box):
     cs, _, F, ipr, road = pilot(at, radius, ln, None, ctx)
     if not cs:
         return None
-    field = junctions(cs, F, ipr, ctx.get("carriageway", road), box)
+    field = junctions(cs, F, street_lidar(ctx, box), ctx.get("carriageway", road), box)
     swf = sidewalks(ctx, lambda a, b: generated(cs, np.asarray(a, float), np.asarray(b, float), road, field), box)
     sr = surface_raster(ctx, cs, road, field, swf, box, F, ipr)
     on_road, on_walk = sr["road"], sr["street"] & ~sr["road"]
@@ -2704,11 +2727,40 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
     meta["attribution"] = sources.attribution(meta["provenance"])
     if keys is not None:
         meta["keys"] = keys
+    if SURVEY:
+        meta["survey"] = survey_log(ln, root)
     with replacing(place_files.data(root, ln, "streets.json"), "w") as fh:
         json.dump(meta, fh, separators=(",", ":"))
     print(f"wrote {os.path.relpath(place_files.data(root, ln, 'streets.bin'), root).replace(os.sep, '/')} ({off / 1e6:.1f} MB): "
           f"{len(meta_sq)} squares of {len(sq)}, road {n_road}, sidewalk {n_walk} cells, {time.time() - t0:.0f} s")
     return meta
+
+
+def survey_log(ln, root=ROOT):
+    """Which of the line's (or the city's) carriageway areas and sidewalks took the lidar and why
+    (tools/survey_street.py, #1018), printed and returned for the streets file's .json: {"carriageway" | "sidewalks":
+    {"areas", "lidar": [{"c", "at", "why", "off", "m2"}], "dropped", "vertices"}}."""
+    import place_files
+    import survey_street
+    from ipr_dtm import IprDtm
+    path = place_files.data(root, ln, "dtm.json")
+    if not os.path.exists(path):  # (a test's line or city with its context made up)
+        return None
+    if str(ln) == CITY:
+        dtm = city_inputs(None, root)[0]
+    else:
+        with open(path, encoding="utf-8") as fh:
+            dtm = json.load(fh)
+    ipr, F, out = IprDtm(), Frame(), {}
+    for kind, classes in (("carriageway", survey_street.CARRIAGEWAY), ("sidewalks", survey_street.WALKS)):
+        lg = out[kind] = survey_street.SurveyStreet(dtm, ipr, F, classes=classes).log()
+        why = defaultdict(int)
+        for q in lg["lidar"]:
+            why[q["why"]] += 1
+        print(f"the survey's surface, {kind}: {lg['areas']} areas, {len(lg['lidar'])} on the lidar "
+              f"({', '.join(f'{k} {v}' for k, v in sorted(why.items()))}), {lg['dropped']} of {lg['vertices']} outline "
+              f"vertices read off IPR, their segments holding no height")
+    return out
 
 
 def old_squares(root=ROOT, cell=300.0):
