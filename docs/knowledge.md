@@ -84,6 +84,28 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   over the rails); a road tunnel under 60 m is drawn open at its portals' grade, so an underpass under the tram lies across
   the rails (50.0755 N 14.4303 E, 28 cm; 50.0884 N 14.4325 E, 15 cm); a road crossing the track between two of its nodes
   is linear between them (50.0707 N 14.3802 E, 7 cm). W3's ground surface (#276, #301) replaces this drawing.
+- **OSM's pedestrian crossings are short ways of their own** (`footway=crossing`, 2026-11 extract, #683): median 8.6 m,
+  90 % under 15 m round line 23. A crossing over the tram tracks is often split into several ways: sidewalk to the first
+  track, the rails, the refuge between, each 1.4-7 m, joined to the sidewalks by footways of 2-3 m. Their kind: the way's
+  `crossing` (traffic_signals, uncontrolled, unmarked, zebra, marked) and `crossing:markings`, else a `highway=crossing`
+  node on it; Prague's `uncontrolled` is a zebra (marked, no light). Round line 23, 2286 crossing ways: 910
+  uncontrolled, 357 signals, 302 unmarked, 275 zebra, 222 untagged. Many more crossings are a `highway=crossing`
+  node on the road alone, the sidewalks being the road's tags: on line 17, 398 of the 1600 crossing nodes in its reach
+  have no crossing way within 12 m. The line's roads (`tools/build_line.py`) keep footway, pedestrian and living street
+  ways, not `path`, `steps`, passages through buildings under other highways, nor footways in a tunnel as walks:
+  round line 23 OSM has 1,600 steps, 300 paths, 400 passages and 18 indoor corridors besides, and a park's paths ended
+  10-20 m short of the street they join by steps (line 23 at -650, 620). `tools/network.py` reads them from the extract.
+- **The survey has no crossing markings and no lowered kerbs** (`tools/zps_layers.py`, `tools/kerbs.py`), but where a
+  sidewalk or paved area runs across a track it is a crossing over it (#146): 2-26 a line under the route's centre
+  line, a few with no OSM way (`tools/network.py` survey_crossings, #683).
+- **The footway network round a line is a band** (`tools/network.py`, #683; `tools/walk_graph.py`): built from the
+  roads within 200 m of the route, it holds together along the route only where walks run on beside the tram. It fell
+  apart where OSM's footway runs on across a road or the tracks untagged (the part there cut away), where it is drawn
+  on the survey's carriageway beside the sidewalk (Trojská, line 17: 140 m), where a street closed to cars had no
+  sidewalks drawn (Trojská by Hercovka), and where a sidewalk ends on the carriageway with its continuation across the
+  road (line 9 at Řepy). With those as crossings and walks, the largest piece holds 93-97 % of each line's footway and
+  every platform but 1-3 a line is reached. No footway lies within 40 m of the track on line 37 between Krejcárek and
+  Palmovka (69 m).
 - **OSM has no grassed-track tag on the tram ways**; mappers draw the grass as areas over the track (`landuse=grass`,
   `village_green`, `leisure=park`: 2026-11 extract, #503). Inside the known grass spans (the maintainer's marks and
   prazsketramvaje.cz's list) they cover 3.7 km and stop 2-5 m short of a footway crossing, 5-15 m of a street's edge
@@ -2451,6 +2473,19 @@ Review these when realism matters; most move into the build in M2.
   23): the branches, loops and depot tracks a route passes carry theirs too. Line 9's route runs both tracks, so its
   own rule hangs a set of spans over each (1,662 supports to the city's 1,379). A line's support has a city's one 4
   to 9 m away at the median: the spans start elsewhere, so the two sets are not the same places.
+  **From the survey** (#277, `catenary.survey_points`, `Rule.supports(survey=…)`): the spans hang from the supports a
+  source has, the two sides within 12 m along one span, a centre pole between the tracks too (1 m off a track's axis
+  and more); a pole alone within 9 m of the route carries an arm, a rosette or a far pole alone a span to the
+  rule's anchor (none found: it carries nothing, as the page draws no arm further); the rule's stations fill a gap over
+  1.5 intervals evenly and go on past the survey's ends (`fill`).
+  On straight track (R ≥ 200 m) the surveyed spans follow each other at a median of 24–28 m (quartiles 18–35 m), in
+  curves under 100 m at 16–17 m: the rule's interval on the straight is 25 m since #277 (it was 32; the maintainer).
+  Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
+  service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
+  surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+- **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
+  archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
+  service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

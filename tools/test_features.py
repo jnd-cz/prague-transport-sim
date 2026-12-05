@@ -70,7 +70,7 @@ class File(unittest.TestCase):
 
     def test_the_groups_give_the_records_back(self):
         out, counts, states = F.compile_line(self.RAW, LINE, {"shelters": [Shelters.FOOT]}, XY)
-        self.assertEqual((out["version"], counts, states, out["merged"]), (F.VERSION, [0, 5, 1, 0, 0], [], 0))  # (the chain's levels)
+        self.assertEqual((out["version"], counts, states, out["merged"]), (F.VERSION, [0, 0, 5, 1, 0, 0], [], 0))  # (the chain's levels)
         self.assertEqual([(g["kind"], g["source"], g["mount"], len(g["id"])) for g in out["groups"]],
                          [("gutter_inlet", "dtmpoints", "ground", 2), ("light_on_building", "dtmpoints", "wall", 1),
                           ("light_on_pole", "dtmpoints", "ground", 1), ("manhole", "dtmpoints", "ground", 1), ("shelter", "zps", "ground", 1)])
@@ -162,7 +162,7 @@ class Build(unittest.TestCase):
         for line in ("9", "17", "22", "23", "37"):
             self.assertEqual(rebuild.after(line)[-1], ["features.py", "--line", line])
             self.assertNotIn("dtm_points.py", [w[0] for w in rebuild.writers(line)])  # (it fetches; the layer is features.py's)
-        self.assertEqual(sources.LAYERS["furniture"][:4], ("truth", "dtmpoints", "zps", "osm"))
+        self.assertEqual(sources.LAYERS["furniture"][:5], ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm"))
         self.assertEqual(sources.OVERRIDES["features"][0], ("features", "facts"))
 
     def test_the_page_and_the_build_know_the_same_kinds(self):
@@ -329,6 +329,20 @@ class Facts(unittest.TestCase):
             else:
                 self.assertTrue({"x", "y"} <= set(f.get("was") or {}), f"{f['id']}: the source's place when it was recorded")
                 self.assertTrue(set(f) & {"x", "heading", "drop", "variant", "bench"}, f["id"])
+
+
+class OnSupports(unittest.TestCase):
+    def test_an_archive_pole_is_the_surveyed_one_a_light_stands_on_it(self):
+        sup = [{'id': 'catenary_pole:ti:1', 'kind': 'catenary_pole', 'source': 'dtm-ti-wms', 'x': 10.0, 'y': 5.0},
+               {'id': 'catenary_pole:rule:x', 'kind': 'catenary_pole', 'source': 'rule:placement', 'x': 50.0, 'y': 5.0}]
+        recs = [{'id': 'dtmp:1', 'kind': 'pole', 'x': 10.3, 'y': 5.0}, {'id': 'dtmp:2', 'kind': 'light_on_pole', 'x': 9.6, 'y': 5.2},
+                {'id': 'dtmp:3', 'kind': 'pole', 'x': 50.2, 'y': 5.0}, {'id': 'dtmp:4', 'kind': 'manhole', 'x': 10.0, 'y': 5.0},
+                {'id': 'dtmp:5', 'kind': 'pole', 'x': 12.0, 'y': 5.0}]
+        kept, dropped = F.on_supports(recs, sup)
+        self.assertEqual(dropped, 1)
+        self.assertEqual([(o['id'], o.get('on')) for o in kept],
+                         [('dtmp:2', 'catenary_pole:ti:1'), ('dtmp:3', None), ('dtmp:4', None), ('dtmp:5', None)])
+        self.assertEqual(sup[0]['ids'], ['dtmp:1'])       # (the rule's support takes none: it stands by no source)
 
 
 if __name__ == "__main__":
