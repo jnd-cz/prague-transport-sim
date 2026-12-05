@@ -17,9 +17,13 @@ tunnel of data/city.structures.json, where the wire hangs from the roof (2.3 and
 **A card** a window: the squares of 2 HALF m of a grid that the gaps pass through, CELL_MIN m of them or more (the two
 tracks of a pair share theirs, neighbours do not overlap), keyed by its centre in S-JTSK to the metre: the review's
 orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
+its `lines` the gaps' track in its square (the page draws them: two ends close together are often one track's gap ending
+and the other's, the stretch running out of the square, #1046);
 `mag` the metres of gap in the window. The answers:
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
-  holds the answer: they are placed again);
+  holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
+  and a pole an earlier answer placed (`placed`, from data/truth.json) clicked is marked to be taken away (`rm`): the
+  import drops each pole of `tractionPoles` within TAKEN of one (#1046);
 - the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
 - unsure: held.
 The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
@@ -45,6 +49,7 @@ LAMP = 606560    # the archive's lamp post (tools/city_points.py)
 POLES = "the poles: click each on the map, then this button again to save"
 WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
 UNSURE = "unsure"
+TAKEN = 0.05     # m: a pole of data/truth.json this near a point an answer takes away (`rm`) goes (the page's marks: cm)
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
           "gap": "#ff9e31"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
@@ -168,8 +173,15 @@ def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
                 if abs(px - x) <= half and abs(py - y) <= half:
                     mk.append({"x": round(px, 2), "y": round(py, 2), "label": LABELS["gap"], "color": COLORS["gap"]})
         where = f" near {names(x, y)}" if names else ""
+        runs = []
+        for p in pieces:
+            g = p.intersection(box)
+            for q in getattr(g, "geoms", [g]):
+                if q.geom_type == "LineString" and q.length > 0:
+                    runs.append({"pts": [[round(a, 2), round(b, 2)] for a, b in q.coords], "color": COLORS["gap"],
+                                 "label": "track with no support known"})
         out.append({"kind": KIND, "id": f"poles@{e:.0f},{n:.0f}", "title": f"{m:.0f} m{where}", "x": round(x, 2), "y": round(y, 2),
-                    "mag": round(m / 100, 2), "status": "review", "pick": True, "marks": mk,
+                    "mag": round(m / 100, 2), "status": "review", "pick": True, "marks": mk, "lines": runs,
                     "options": [POLES, WALLS, UNSURE], "place_options": {POLES: "many"}, "place_option": POLES,
                     "info": (f"{m:.0f} m of track in this {2 * half:.0f} m square{where} has no support of the overhead line known "
                              f"within {T.REACH:.0f} m: the archive is of June 2024, and neither the map service nor OSM has one "
@@ -208,10 +220,14 @@ def load(root=ROOT):
         st = json.load(f)
     if st.get("graph") != g["build"]:
         raise SystemExit(f"data/city.structures.json is of graph {st.get('graph')}, the graph is {g['build']}")
-    doc = {}
-    if os.path.exists(os.path.join(root, os.path.relpath(T.OUT, T.ROOT))):
-        with open(os.path.join(root, os.path.relpath(T.OUT, T.ROOT)), encoding="utf-8") as f:
-            doc = json.load(f)
+    # (the map service's supports are no snapshot's: tools/ti_supports.py --gaps writes them. Without them the set came
+    # out with 141 cards for 108, the 327 supports they hold unknown, #1046)
+    out = os.path.join(root, os.path.relpath(T.OUT, T.ROOT))
+    if not os.path.exists(out):
+        raise SystemExit(f"{os.path.relpath(out, root)} is missing: python -P -E tools/ti_supports.py --gaps writes it (or copy "
+                         "it from the checkout that has it)")
+    with open(out, encoding="utf-8") as f:
+        doc = json.load(f)
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         placed = json.load(f).get("tractionPoles", {}).get("poles", [])
     lines = city_tiles.edges(g)
@@ -256,10 +272,12 @@ def newest_answers(folder, found):
 def facts_of(card, r, source):
     """{"poles": [...]} or {"walls": [...]} of an answer, or why it is held (a string)."""
     if r["v"] == POLES:
-        if not r.get("pts"):
+        if not isinstance(r.get("pts"), list):
             return "one point kept (a page without the answer of many points): place them again"
+        # (every point taken away: no poles of its own, its removals all the same, #1046)
         return {"poles": [{"id": card["id"], "x": round(float(x), 2), "y": round(float(y), 2), "how": "placed on the map",
-                           "source": source} for x, y in r["pts"]]}
+                           "source": source} for x, y in r["pts"]],
+                "rm": [(float(x), float(y)) for x, y in r.get("rm") or []]}
     if r["v"] == WALLS:
         return {"walls": [{"id": card["id"], "x": card["x"], "y": card["y"], "source": source}]}
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
@@ -282,8 +300,12 @@ def do_import(root=ROOT, reviews=None):
             continue
         for k in ("poles", "walls"):
             sec[k] = [q for q in sec.get(k, []) if q["id"] != i] + got.get(k, [])
+        gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= TAKEN for x, y in got.get("rm", []))]
+        if gone:
+            sec["poles"] = [q for q in sec["poles"] if q not in gone]
         n += 1
-        print(f"  {i}: {r['v']}" + (f" ({len(got['poles'])} poles)" if "poles" in got else ""))
+        print(f"  {i}: {r['v']}" + (f" ({len(got['poles'])} poles)" if "poles" in got else "")
+              + (f", {len(gone)} taken away" if gone else ""))
     for k in ("poles", "walls"):
         sec[k] = sorted(sec.get(k, []), key=lambda q: (q["id"], q["x"], q["y"]))
     write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})

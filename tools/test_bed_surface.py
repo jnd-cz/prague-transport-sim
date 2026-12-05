@@ -30,6 +30,22 @@ def track(p, z, w=200, meet=0, n=None):
 
 
 class Rows(unittest.TestCase):
+    def test_tracks_as_near_go_by_their_place_not_their_order(self):
+        # (#715: three tracks from one point; the first's bed meets the others, both as near its first row's edges. The
+        # edge took one or the other by the order a tree of every track's points gave them, and a block's tile stood
+        # 5 mm over the same tile built alone)
+        a = track([[0, 0], [0, 50]], 200.0, meet=3)
+        b, c = track([[0, 0], [10, 0], [40, -30]], 200.05), track([[0, 0], [10, 0], [40, 30]], 200.1)   # (one way to 10 m)
+        far = track([[500, 0], [500, 50]], 190.0)
+        rows = []
+        for ts in ([a, b, c], [a, c, b], [far, c, a, b]):
+            L = line(ts)
+            L["path"] = []
+            B = bs.Beds(L)
+            rows.append(B.rows[next(k for k, t in enumerate(B.tracks) if t is a)][0][5])
+        self.assertEqual(rows[0], rows[1])
+        self.assertEqual(rows[0], rows[2])
+
     def test_densify_as_the_page(self):
         p = bs.densify([[0, 0], [3, 0], [3, 1]])
         self.assertEqual(len(p), 1 + 2 + 1)

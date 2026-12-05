@@ -953,6 +953,38 @@ def sha256(path, h=None):
     return h.hexdigest()
 
 
+def hashes_file():
+    return os.path.join(cache_root(quiet=True), "hashes.json")
+
+
+def kept_sha256(paths, memo=None):
+    """{path: sha256} of files, each read once per machine: kept by the file's path, size and time of change in
+    `memo` (hashes_file()). The key hashes the raster and every DMR 5G tile, 5 GB together, and a tile's build asks for
+    the mesh of the current inputs (cached()): 13 s of every tile's process, a fifth of a build from 200 m round a
+    tile (#715). A file written again has another time of change and is read again."""
+    from atomic import replacing
+    memo = memo or hashes_file()
+    try:
+        with open(memo, encoding="utf-8") as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        kept = {}
+    out, new = {}, False
+    for p in paths:
+        st = os.stat(p)
+        k = os.path.abspath(p).replace(os.sep, "/")
+        v = kept.get(k)
+        if not v or v[0] != st.st_size or v[1] != st.st_mtime_ns:
+            v = kept[k] = [st.st_size, st.st_mtime_ns, sha256(p)]
+            new = True
+        out[p] = v[2]
+    if new:
+        os.makedirs(os.path.dirname(memo), exist_ok=True)
+        with replacing(memo, "w", encoding="utf-8") as f:
+            json.dump(kept, f)
+    return out
+
+
 def key(raster, tiles, grids, tracks, osm, floor=TERRAIN_FLOOR, tolerance=(TOL, D0, TOL_MAX, LAT, CAP), code="",
         box=None, fills=None):
     """The cache key: the raster's hash, the DMR 5G tiles' and 10 m grids' hashes ({name: sha256}), the track network
@@ -965,12 +997,13 @@ def key(raster, tiles, grids, tracks, osm, floor=TERRAIN_FLOOR, tolerance=(TOL, 
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:32]
 
 
-def cache_root():
+def cache_root(quiet=False):
     c = os.environ.get("TRAMDATA_CACHE")
     if not c:
         import tempfile
         c = os.path.join(tempfile.gettempdir(), "tramdata-cache")
-        print(f"TRAMDATA_CACHE is not set: the mesh goes to {c}")
+        if not quiet:
+            print(f"TRAMDATA_CACHE is not set: the mesh goes to {c}")
     return os.path.join(c, "city-terrain")
 
 
@@ -1027,9 +1060,12 @@ def inputs(box=None):
     code = code_hash()
 
     def tile_hashes():
-        return {f: sha256(os.path.join(dmr5g.DIR, f)) for f in sorted(os.listdir(dmr5g.DIR)) if f.endswith(".tif")}
-    grids_h = {os.path.relpath(p, ROOT).replace(os.sep, "/"): sha256(p) for p in grid_paths}
-    parts = dict(raster=sha256(TIF), fills=sha256(FILLS) if os.path.exists(FILLS) else None, tiles=tile_hashes(), grids=grids_h, tracks=segs, osm=osm_local.base_id(), code=code,
+        names = [f for f in sorted(os.listdir(dmr5g.DIR)) if f.endswith(".tif")]
+        got = kept_sha256([os.path.join(dmr5g.DIR, f) for f in names])
+        return {f: got[os.path.join(dmr5g.DIR, f)] for f in names}
+    one = kept_sha256(grid_paths + [TIF] + ([FILLS] if os.path.exists(FILLS) else []))
+    grids_h = {os.path.relpath(p, ROOT).replace(os.sep, "/"): one[p] for p in grid_paths}
+    parts = dict(raster=one[TIF], fills=one.get(FILLS), tiles=tile_hashes(), grids=grids_h, tracks=segs, osm=osm_local.base_id(), code=code,
                  box=box)
     return parts, net, grid_paths, tile_hashes
 

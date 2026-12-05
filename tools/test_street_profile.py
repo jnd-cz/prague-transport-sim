@@ -564,7 +564,12 @@ class Build(unittest.TestCase):
             finally:
                 sp.build_square, sp._wide_init = keep
             got, _ = sp.read_streets(99, root=root)
+            near, _ = sp.read_streets(99, root=root, box=(10.0, 610.0, 20.0, 620.0))
+            far, _ = sp.read_streets(99, root=root, box=(2000.0, 610.0, 2010.0, 620.0))
         self.assertEqual(sorted(got), [(0, 2), (1, 2), (2, 2)])
+        # (a box's squares: the one it lies in and the ones next to it)
+        self.assertEqual((sorted(near), sorted(far)), ([(0, 2), (1, 2)], []))
+        self.assertTrue(np.array_equal(near[(1, 2)][2], got[(1, 2)][2], equal_nan=True))
         self.assertEqual([q["road"] for q in meta["squares"]], [1700] * 3)
         x0, y1, r, w = got[(1, 2)]
         self.assertEqual((x0, y1), (300.0, 900.0))
@@ -577,6 +582,60 @@ class Build(unittest.TestCase):
         self.assertTrue(np.array_equal(np.isfinite(w2), np.isfinite(zw)))
         self.assertLess(np.nanmax(np.abs(w2 - zw)), sp.STREETS_SCALE)
         self.assertLess(np.nanmax(np.abs(r2 - zr)), sp.STREETS_SCALE)
+
+
+class CityChanged(unittest.TestCase):
+    """The city's street file keeps each square's key; with `changed` only the squares whose key differs are built,
+    the others keep their blocks as written (#715)."""
+
+    def test_only_the_squares_whose_key_changed_are_built(self):
+        import json
+        import tempfile
+        from unittest import mock
+        import tile_keys
+        n = int(round(300.0 / sp.SW_CELL))
+        built = []
+
+        def square(ln, cell, ij):   # (a street in squares (0, 0) and (1, 0), none in (2, 0))
+            built.append(ij)
+            if ij == (2, 0):
+                return None, {"python": "x", "modules": {}, "inputs": {}}
+            on = np.zeros((n, n), bool)
+            on[5:9, 10:50] = True
+            q = np.full(int(on.sum()), 100 + ij[0] + 10 * len(built), np.int16)
+            return (ij, 200.0, np.packbits(on.ravel()), np.packbits(np.zeros(n * n, bool)), q, int(on.sum()), 0,
+                    sp.STREETS_SCALE), {"python": "x", "modules": {}, "inputs": {}}
+
+        def run(root, places):
+            built.clear()
+            with mock.patch.object(sp, "squares", lambda L, cell, root: [(0, 0), (1, 0), (2, 0)]), \
+                    mock.patch.object(sp, "city_square", square), mock.patch.object(sp, "_wide_init", lambda ln: None), \
+                    mock.patch.object(tile_keys, "places", lambda sq, *a, **k: {sp.square_name(*ij): dict(places[ij]) for ij in sq}), \
+                    mock.patch.object(tile_keys, "changed_reads", lambda reads, root=None, hashes=None: []):
+                sp.build(sp.CITY, jobs=1, root=root, changed=True)
+            with open(os.path.join(root, "data", "city.streets.bin"), "rb") as f:
+                blob = f.read()
+            meta = json.load(open(os.path.join(root, "data", "city.streets.json"), encoding="utf-8"))
+            return list(built), blob, meta
+
+        places = {ij: {s: "a" for s in tile_keys.SOURCES} for ij in [(0, 0), (1, 0), (2, 0)]}
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data"))
+            first, blob1, meta1 = run(root, places)
+            again, blob2, _ = run(root, places)
+            places[(1, 0)]["edges"] = "b"
+            third, blob3, meta3 = run(root, places)
+            got, _ = sp.read_streets(sp.CITY, root=root)
+        self.assertEqual(first, [(0, 0), (1, 0), (2, 0)])
+        self.assertEqual((again, blob2), ([], blob1))          # (nothing changed: nothing built, the file as it was)
+        self.assertEqual(third, [(1, 0)])                       # (one square's records changed: that one built)
+        self.assertEqual(sorted(meta3["keys"]["tiles"]), ["0_0", "1_0", "2_0"])
+        self.assertEqual(meta3["keys"]["tiles"]["1_0"]["places"]["edges"], "b")
+        b1 = {(m["i"], m["j"]): blob1[m["offset"]:m["offset"] + m["bytes"]] for m in meta1["squares"]}
+        b3 = {(m["i"], m["j"]): blob3[m["offset"]:m["offset"] + m["bytes"]] for m in meta3["squares"]}
+        self.assertEqual(b3[(0, 0)], b1[(0, 0)])                # (the kept square's block as written)
+        self.assertNotEqual(b3[(1, 0)], b1[(1, 0)])
+        self.assertEqual(sorted(got), [(0, 0), (1, 0)])
 
 
 class WalkwayAtAWall(unittest.TestCase):
@@ -647,6 +706,59 @@ class WalkwayAtAWall(unittest.TestCase):
         off = {"c": "sidewalk", "l": 0, "r": [[20, 0, 198.6], [30, 0, 198.6], [30, 4, 198.6], [20, 4, 198.6]]}
         t = sp.TrustedWalks({"areas": [on, off]}, [], lidar)
         self.assertEqual(t.ok(np.array([5.0, 25.0, 50.0]), np.array([2.0, 2.0, 2.0])).tolist(), [True, False, False])
+
+
+class Roofs(unittest.TestCase):
+    def test_the_buildings_in_plan_whole_or_those_reaching_a_box(self):
+        import json
+        import tempfile
+        import shapely
+        q = 0.05
+        tri = lambda x, y: [[x, y, 0], [x + 4, y, 0], [x, y + 4, 0]]  # noqa: E731
+        # (two chunks 2 km apart; the first holds a building, a bridge (left out) and a second building 20 m on)
+        chunks, raw, at = [], b"", 0
+        for o, tris, kinds in (((0.0, 0.0, 200.0), [tri(1, 1), tri(8, 8), tri(21, 1)], [0, 1, 0]), ((2000.0, 0.0, 200.0), [tri(2, 2)], [0])):
+            v = np.round(np.array(tris, float).reshape(-1, 3) / q).astype("<i2")
+            chunks.append({"o": list(o), "v": at, "n": len(v), "b": [3] * len(tris), "k": kinds})
+            raw += v.tobytes()
+            at += len(v)
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+                f.write(raw)
+            whole = sp.lod2_plan("9", d)
+            self.assertEqual(len(whole.geometries), 3)
+            near = sp.lod2_plan("9", d, (0.0, 0.0, 10.0, 10.0))
+            self.assertEqual(len(near.geometries), 1)       # (the first chunk's first building; not the one 20 m on)
+            for p, n in (((2.0, 2.0), 1), ((9.0, 9.0), 0), ((22.0, 2.0), 0)):
+                self.assertEqual(len(near.query(shapely.Point(p), predicate="within")), n)
+                self.assertEqual(len(whole.query(shapely.Point(p), predicate="within")), 1 if p != (9.0, 9.0) else 0)
+            self.assertIsNone(sp.lod2_plan("9", d, (500.0, 500.0, 600.0, 600.0)))
+
+
+class CitySquares(unittest.TestCase):
+    def test_a_long_tunnel_is_cut_to_the_squares_tiles_and_their_window(self):
+        import shapely
+        import covers
+        from geo import tile_box, tile_index
+        box = [(0.0, 0.0), (300.0, 300.0)]
+        long_way = shapely.LineString([(-5000.0, 150.0), (5000.0, 150.0)])   # (a road tunnel through the square)
+        far_way = shapely.LineString([(4000.0, 4000.0), (4100.0, 4000.0)])   # (one in the survey area's box, far off)
+        near_way = shapely.LineString([(100.0, 100.0), (120.0, 100.0)])
+        got = sp.ways_by_square([long_way, far_way, near_way], box)
+        self.assertEqual(len(got), 2)
+        (e0, e1), (n0, n1) = tile_index([-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND], [-sp.CITY_ROUND, 300.0 + sp.CITY_ROUND])
+        a, b = tile_box(int(e0), int(n0)), tile_box(int(e1), int(n1))
+        r = covers.WINDOW + covers.LIMIT + covers.NEAR + 2 * covers.STEP
+        x0, _, x1, _ = got[0].bounds
+        self.assertAlmostEqual(x0, a[0] - r)
+        self.assertAlmostEqual(x1, b[2] + r)
+        self.assertLess(got[0].length, 2500.0)
+        self.assertTrue(got[1].equals(near_way))
+        # (what a cover reads of a passage: the tiles' windows and the passage's reach lie inside the cut)
+        self.assertGreaterEqual(-sp.CITY_ROUND - x0, covers.WINDOW + covers.LIMIT)
 
 
 if __name__ == "__main__":

@@ -265,7 +265,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
 | `edge_structures` (once, after the heights) | `city.decks.json` | every edge's spans, decks, walled ramps and the roads under it, from the built top of rail (`city.heights.json`, which `line_heights` writes with the lines') |
 | `edge_cross_level` (once, after the heights) | `city.crosslevel.json` | every edge's cross level, one value where edges meet (17 min) |
-| `street_profile --city` (once, after the cross level) | `city.streets.bin`, `.json` | the city's street surface, 2,580 squares of 300 m in a pool of 12 (about 1.5 h, estimated from 26 s a square): what a tile's ground reads (`ground_place.py --city`) |
+| `street_profile --city --changed` (once, after the cross level) | `city.streets.bin`, `.json` | the city's street surface, 2,580 squares of 300 m, 1,012 with a street: 55 min on 10 workers holding 21 GB together (2026-12-03): what a tile's ground reads (`city_ground.py`). Each square's key is kept in the `.json` (`tools/tile_keys.py`, #715): only the squares whose key changed are built again |
 | `ground_mesh` (`--no-network`) | `lineN.ground.*` | after `street_profile`: the ground welded into one mesh (below, **Ground**); written only when the file decodes to the mesh built, its vertices and each class's triangles with their names, else the build fails (#702) |
 | `network` | `lineN.network.json` | on the ground file: the traffic's roads, lanes, walks, doors, the signals bound to the lanes (below, **The network**) |
 | `build_id` | the line's other files | the line's build ID, `data/lineN.json`'s CRC-32, into the provenance (`build`) of the files the page loads with it (`FILES`); the page computes the line file's and refuses a set of another build, or with a file that carries none, naming `rebuild.py N` (`src/buildId.js`, #702). A tool that writes one of those files stamps its provenance afresh, so a file built by hand after a rebuild carries none; a set where no file carries one (built before #702) is refused too (#829). `python -I tools/build_id.py --check N` lists them |
@@ -970,7 +970,13 @@ place), `cityPlatforms` and `stopPlaces` (#967); a set with no card left goes. T
 (own marks 0.4-3.8 m from OSM's), and its other 24 stops are asked too, on the maintainer's word (`ASK_ALL`): a
 point on the track is asked for the sign's place beside it, as is a stop whose point lies on the track without one
 (`track`: 10, the five lines' answers at a track pin and a survey sign on the centre line). An answer in a card's `place_options` places one point or two (`px2`,
-`py2`).
+`py2`), or many (`"many"`, the poles of `tools/pole_review.py`, #277). Placing many starts from the points saved; one
+clicked again is taken away, and a point a source marks as placed (`#c070ff`) clicked is saved in `rm` to be taken
+away (#1046). A card's `lines` are drawn with it (a pole gap's track with no support known in its square: two end marks
+close together are often both tracks' gap ending, the stretch running out of the square). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
+level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
+pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
+the photo and the pins stand on it.
 `?line=17&review=reports/review/track-sources-17.json` lists where the track is not from DI and where DI and
 OSM disagree on a switch (#20, `tools/track_sources.py`); "matches reality" recorded in `data/truth.json`
 (`trackSources.reviewAnswers`) takes a finding off the list, anything else goes in a note.
@@ -1049,7 +1055,7 @@ the pinned #291 and only proposes.
   holds its turn, so that it does not spoil another's measurement (#516). These take their
   turn themselves: `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py`;
   `build_line.py`, `dtm.py`, `line_heights.py`, `import_track_heights.py`, `street_profile.py` and
-  `ground_partition.py` when run alone; `ground_place.py` for several places or `--rings` (one place runs as it
+  `ground_partition.py` when run alone; `city_ground.py`; `ground_place.py` for several places or `--rings` (one place runs as it
   is); `test_all.py` for the whole suite (`tools/test_heavy.py` holds this list to the code). Anything else runs
   through `heavy.py`.
 - Two kinds. A job alone (a timing, or one of unknown size: every tool that does not say otherwise, plain
@@ -1236,7 +1242,9 @@ go into a "Findings" section of the PR.
   again; with no key left, every member of the part is asked. The card says its class's rule and counts, the review
   directory how many findings the rules decide. Over the whole network a card a finding grows four to seven times.
   A set per line keeps one sample over the lines (`restrict` counts each line's file). The first: the bed troughs
-  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge.
+  (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge. The stairs flights a rule change
+  moved (`tools/stairs_review.py --flights --before <the build before>`, #1010): two builds' ground compared inside
+  each flight, those moved 0.5 m or more by whether they lie nearer their outline's heights than before.
 
 ### Page checks and tests
 

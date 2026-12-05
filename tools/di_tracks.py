@@ -550,8 +550,20 @@ def photo_source():
     return Source('ortho', photo) if photo else None
 
 
-def load_sources():
+def maintainer_records(kind, truth=None):
+    """The DI record IDs the maintainer named in data/truth.json trackSources[kind]: {record ID: the fact's place}.
+    'droppedRecords': no track a tram drives, left out before the network (load_sources); 'notInUse': track kept and
+    drawn, outside the drivable network (tools/graph_drive.py). #934."""
+    import json
+    path = truth or Path(__file__).resolve().parent.parent / 'data' / 'truth.json'
+    facts = json.loads(Path(path).read_text(encoding='utf-8'))['trackSources'].get(kind, [])
+    return {str(r): f['place'] for f in facts for r in f['records']}
+
+
+def load_sources(truth=None):
+    """DI's records and the archive's as sources; DI's without the records the maintainer dropped (maintainer_records)."""
     from dtmp_tracks import archive_data, di_data
     _, di = di_data()
     _, _, archived = archive_data()
-    return [Source('di', di), Source('dtmp', archived)]
+    drop = maintainer_records('droppedRecords', truth)
+    return [Source('di', [p for p in di if str(p['id']) not in drop]), Source('dtmp', archived)]

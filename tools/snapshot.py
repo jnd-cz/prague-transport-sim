@@ -87,15 +87,23 @@ SOURCES = [
                "97d2c9c11aa9478cb21b469b8a4f820e; URLs, date and hashes in raw/ipr-dtm/provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/ipr_dtm.py --fetch (2 GB); fetch unzips it; the city mesh's build checks the datum (dmr5g.datum_check)"},
+    {"name": "ipr-dsm", "globs": ["raw/ipr-dsm/DSM.zip", "raw/ipr-dsm/*.json"], "unzip": True,
+     "source": "IPR Praha, Digitální model povrchu - 1m (photogrammetric, aerial images of spring 2026), ArcGIS item "
+               "a6120ef1652e4df2b1202c1a8ad4e0c7 of opendatapraha; URLs, date and hashes in raw/ipr-dsm/provenance.json",
+     "licence": "CC BY (the item states no version), datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/ipr_dsm.py --fetch (1.8 GB); fetch unzips it"},
     {"name": "dtmpoints", "globs": ["raw/dtmpoints/*.json"],
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -I tools/dtm_points.py N --refresh"},
-    {"name": "dtm-ti-wms", "globs": ["raw/dtm-ti-wms/*.json"],
+    {"name": "dtm-ti-wms", "globs": ["raw/dtm-ti-wms/*.json", "raw/dtm-ti-wms/*.zip"], "unzip": True,
      "source": "DTM kraje - WMS technická infrastruktura (veřejná část), CZ-70883858-DTMK-dtm_ti_ver: the supports at the "
-               "archive's poles and the dots of its drawing in the archive's gaps (GetFeatureInfo answers, tools/ti_supports.py)",
+               "archive's poles and the dots of its drawing in the archive's gaps (GetFeatureInfo answers, tools/ti_supports.py); "
+               "the drawings and answers along the tram, trolleybus and railway, the network's stations and the cables' "
+               "drawings (tools/ti_scan.py: scan.json; drawings.zip, stations.zip, cables.zip of PNGs, unzipped by fetch)",
      "licence": "CC BY 4.0, datový podklad © IPR Praha (map viewing services, rules I.8)",
-     "refresh": "python -P -E tools/ti_supports.py --ask --minutes N (resumable), then --gaps --ask; the maintainer approves a run"},
+     "refresh": "python -P -E tools/ti_supports.py --ask --minutes N (resumable), then --gaps --ask; python -P -E tools/ti_scan.py "
+                "--run --extras small,stations,cables, then zip each PNG folder flat; the maintainer approves a run"},
     {"name": "dtmp-tracks", "globs": ["raw/dtmp-tracks/*.json"],
      "source": "Archived DTMP tram track axes, CTMTP_KOD=55010, https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; query batches, dates and hashes in provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",

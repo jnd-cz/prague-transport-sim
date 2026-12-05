@@ -164,6 +164,65 @@ class File(unittest.TestCase):
         self.assertEqual(sorted(names2), ["bed", "survey"])
 
 
+class TileBorders(unittest.TestCase):
+    """A line crossing a tile's border half a mm between grid points is cut at either mm in the two tiles (#1040)."""
+
+    def test_two_points_a_mm_apart_on_a_border_are_one_and_the_sliver_goes(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)      # (the border y1 shared with tile n -2084, north of it)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        z = 235262
+        # south: a sliver between the crossing at either mm, then a triangle to the border's next point; north: the one
+        V = np.array([[X + 1000, Y - 1870, z], [X + 1203 - 1, Y, z], [X + 1203, Y, z], [X + 1500, Y, z], [X + 1500, Y - 1870, z],
+                      [X + 1200, Y + 170, z]], np.int64)
+        F = np.array([[0, 1, 2], [0, 2, 4], [2, 3, 4], [1, 5, 3]])   # (south: 0-2, north: 3 shares the border 1-3)
+        V2, F2, n = gm.weld_tile_borders(V, F)
+        self.assertEqual(n, 2)                                               # (2 moved onto 1, and one with it)
+        self.assertEqual(V2[2].tolist(), V2[1].tolist())
+        good = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+        self.assertEqual(len(good), 3)                                       # (the sliver gone)
+        def uses(F, a, b):
+            E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+            return int((E == sorted((a, b))).all(1).sum())
+        self.assertEqual((uses(F, 2, 3), uses(F, 1, 3)), (1, 1))      # (a crack: each side its own border edge)
+        self.assertEqual(uses(good, 1, 3), 2)                         # (welded to the first along it: one edge, both sides)
+
+    def test_a_wall_on_a_border_keeps_its_two_heights(self):
+        from geo import tile_box
+        x0, y0, x1, y1 = tile_box(-1487, -2085)
+        X, Y = round(x0 * Q), round(y1 * Q)
+        V = np.array([[X + 1000, Y, 200000], [X + 1001, Y, 203000], [X + 3000, Y + 10, 200000]], np.int64)
+        V2, F2, n = gm.weld_tile_borders(V, np.array([[0, 1, 2]]))
+        # (a mm apart along the border but 3 m apart in height: a wall's two corners, at one place, each its own)
+        self.assertEqual(F2.tolist(), [[0, 1, 2]])
+        self.assertEqual(V2[:2].tolist(), [[X + 1000, Y, 200000], [X + 1000, Y, 203000]])
+
+    def test_a_steps_foot_moves_with_its_top(self):
+        # (batch J, #1065, line 9 at the border x -1194: a survey area 88 mm over a plot, their step crossing the border
+        # at -314.920 for the top and at both -314.921 and -314.920 for the foot, a 1 mm sliver of plot between. Welding
+        # the foot's -314.920 alone to -314.921 left the top's edge at -314.920 and the foot's at -314.921: a crack in plan)
+        V = np.array([[-1199000, -314417, 192252], [-1199000, -314417, 192340],    # 0, 1: the step's west end, foot and top
+                      [-1194000, -314921, 192112], [-1194000, -314920, 192112],    # 2, 3: the foot at the border
+                      [-1194000, -314920, 192200],                                 # 4: the top at the border
+                      [-1189440, -315380, 192051], [-1189440, -315380, 192074],    # 5, 6: the step's east end
+                      [-1194000, -315320, 192124], [-1194000, -313749, 192194],    # 7, 8: the plot's and the area's on the border
+                      [-1194720, -313660, 192206]], np.int64)                      # 9: the area's
+        survey, plot = [[9, 4, 8], [9, 1, 4], [8, 4, 6]], [[7, 2, 0], [2, 3, 0], [2, 5, 3], [2, 7, 5]]
+        walls = [[3, 4, 0], [4, 1, 0], [3, 5, 6], [3, 6, 4]]
+        V2, F2, n = gm.weld_tile_borders(V, np.array(survey + plot + walls))
+        self.assertEqual(V2[4].tolist(), [-1194000, -314921, 192200])            # (the top moves with the foot, its height kept)
+        self.assertEqual(F2[len(survey) + 1].tolist(), [2, 2, 0])                # (the sliver goes)
+        flat = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+        flat = flat[~gm.is_wall(V2, flat)]
+        xy = {tuple(p) for p in V2[:, :2].tolist()}
+        ids = {p: i for i, p in enumerate(sorted(xy))}
+        k = np.array([ids[tuple(p)] for p in V2[:, :2].tolist()])
+        E = np.sort(np.vstack([k[flat[:, [0, 1]]], k[flat[:, [1, 2]]], k[flat[:, [2, 0]]]]), axis=1)
+        def uses(a, b):
+            return int((E == sorted((k[a], k[b]))).all(1).sum())
+        self.assertEqual((uses(0, 2), uses(2, 5)), (2, 2))   # (the step's edge in plan: the area's above, the plot's below)
+
+
 class Lattice(unittest.TestCase):
     def test_lines_on_the_tiles_grid_clipped_to_the_area(self):
         # (two pieces side by side get lines at the same x: their faces' corners meet on the shared edge; the grid is
@@ -371,6 +430,43 @@ class Stairs(unittest.TestCase):
         s = gm.SurveySurface({"areas": [self.LEVEL]}, [0], sh)   # (the surface takes it: IPR's plane, then the steps)
         self.assertIsInstance(s.flights[0], gm.FlightProfile)
 
+    # (#715: stairs 7578 at (686, -1047), between a level foot and a street falling along them: six step lines, the upper
+    # ones shorter, the two longest as long as each other and drawn opposite ways)
+    FAN = {"c": "stairs", "l": 0, "r": [
+        [683.06, -1046.63, 220.82], [681.33, -1047.64, 220.84], [682.21, -1049.3, 221.8], [682.39, -1049.52, 221.8],
+        [686.02, -1047.37, 221.64], [685.87, -1047.1, 221.64], [689.52, -1044.93, 221.48], [689.35, -1044.67, 221.48],
+        [692.98, -1042.53, 221.32], [692.82, -1042.25, 221.32], [696.48, -1040.08, 221.18], [696.25, -1039.83, 221.18],
+        [695.82, -1039.02, 220.74], [689.96, -1042.5, 220.75]]}
+    FAN_STEPS = [[[681.51, -1047.99], [695.97, -1039.27]], [[696.12, -1039.56], [681.65, -1048.27]],
+                 [[681.78, -1048.54], [696.25, -1039.83]], [[692.82, -1042.25], [681.89, -1048.73]],
+                 [[682.02, -1048.97], [689.35, -1044.67]], [[685.87, -1047.1], [682.21, -1049.3]]]
+
+    def fan(self, order, far=()):
+        lines = [("step", np.array([[*q, 0.0] for q in self.FAN_STEPS[j]])) for j in order] + list(far)
+        sh = gm.StairsHeights({"areas": [self.FAN]}, lines, self.unseen)
+        return sh.stepped(self.FAN, gm.flight(self.FAN))
+
+    def test_a_flight_past_both_its_end_lines_runs_one_way(self):
+        f = self.fan(range(6))
+        self.assertIsInstance(f, gm.FlightProfile)
+        self.assertTrue((np.diff(f.t) > 0).all())   # (both ends went in: the far one was put one short of the end)
+        P = np.array(self.FAN["r"])
+        off = np.asarray(gm.flight_at(f, P[:, 0], P[:, 1]), float) - P[:, 2]
+        self.assertLess(np.abs(off).max(), 0.25)   # (0.47 m under the top edge before)
+        self.assertLess(abs(off[4]), 0.1)          # (the moved spot's corner, (686.02, -1047.37): 221.64 m)
+
+    def test_a_flights_steps_do_not_follow_the_order_they_come_in(self):
+        # (the first of the longest lines gives the profile its direction; the tree's order follows every step line of
+        # the build, and a box 1,000 m wider turned this flight round)
+        rng = np.random.default_rng(7)
+        P = np.array(self.FAN["r"])
+        ref = np.asarray(gm.flight_at(self.fan(range(6)), P[:, 0], P[:, 1]), float)
+        for order in ([0, 2, 1, 3, 4, 5], [5, 4, 3, 2, 1, 0]):
+            np.testing.assert_allclose(gm.flight_at(self.fan(order), P[:, 0], P[:, 1]), ref, atol=1e-9)
+        for n in (40, 700, 3000):
+            far = [("step", np.array([[x, y, 240.0], [x + 2.0, y, 240.0]])) for x, y in rng.uniform(1500, 4000, (n, 2))]
+            np.testing.assert_allclose(gm.flight_at(self.fan(range(6), far), P[:, 0], P[:, 1]), ref, atol=1e-9)
+
     @staticmethod
     def unseen(x, y):   # (IPR sees nothing there: the outline judges, steps_hold)
         return np.full(len(x), np.nan)
@@ -402,6 +498,18 @@ class Stairs(unittest.TestCase):
         upper = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS[14:], self.flight_lidar).stepped(self.LEVEL, plane)
         self.assertIsInstance(upper, gm.FlightProfile)   # (the lines on the upper flight alone: the plane below them)
         np.testing.assert_allclose(upper.at(np.ones(3), np.array([0.0, 2.0, 5.0])), [100.0, 101.0, 102.5], atol=1e-6)
+
+    def test_a_closed_line_in_the_flight_is_no_step(self):
+        # (#715: stairs 64591 by street-over-an-underpass holds pillars drawn as rings, longer round than its steps are
+        # wide: the longest line gave the flight no direction (its ends one point) and every step fell out)
+        plane = (1.0, 5.0, (0.0, 0.5, 102.5))
+        pillar = ("step", np.array([[0.2, 4.4, 241.5], [0.8, 4.4, 241.5], [0.8, 6.0, 241.5], [0.2, 6.0, 241.5], [0.2, 4.4, 241.5]]))
+        dot = ("step", np.array([[1.0, 4.6, 241.5], [1.0, 4.6, 241.5]]))
+        once = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS, self.flight_lidar).stepped(self.LEVEL, plane)
+        f = gm.StairsHeights({"areas": [self.LEVEL]}, self.STEPS + [pillar, dot], self.flight_lidar).stepped(self.LEVEL, plane)
+        self.assertIsInstance(f, gm.FlightProfile)
+        y = np.linspace(0.3, 9.8, 20)
+        np.testing.assert_allclose(f.at(np.ones(20), y), once.at(np.ones(20), y), atol=1e-9)
 
     def test_too_few_steps_or_lines_along_the_flight_leave_it(self):
         plane = (1.0, 5.0, (0.0, 0.5, 102.5))
@@ -609,6 +717,25 @@ class Walls(unittest.TestCase):
         self.assertEqual(np.round(gm.meet_lidar(x, y, zc, zf, lidar, area, held)[0] - zc, 4)[2], 0.0)
         zf[0] = 298.986 - gm.MEET_STEP - 0.01
         self.assertEqual(gm.meet_lidar(x, y, zc, zf, lidar, area)[1], 0)
+
+    def test_edge_corners_as_near_all_count_whatever_their_order(self):
+        # (#715: a lattice corner of a lawn with ten edge corners 1 m off, more than MEET_NEAR, six to be moved 0.1 m up
+        # and four 0.2 m down: it took eight of them by the order a tree gave them, and that moved with the box)
+        a = np.linspace(0, 2 * np.pi, 10, endpoint=False)
+        ex, ey = np.cos(a), np.sin(a)
+        x = np.concatenate([[0.0], ex, ex])
+        y = np.concatenate([[0.0], ey, ey])
+        lidar = np.concatenate([[True], np.ones(10, bool), np.zeros(10, bool)])
+        area = np.concatenate([[7], np.full(10, 7), np.full(10, -1)])
+        zc = np.full(21, 200.0)
+        zf = zc.copy()
+        zf[1:11] = 200.0 + np.where(np.arange(10) % 3 == 0, -0.2, 0.1)
+        got = []
+        for o in (np.arange(21), np.concatenate([[0], np.arange(20, 0, -1)]), np.concatenate([[0], np.roll(np.arange(1, 21), 7)])):
+            out, _ = gm.meet_lidar(x[o], y[o], zc[o], zf[o], lidar[o], area[o])
+            got.append(round(float(out[0] - 200.0), 9))
+        self.assertEqual(len(set(got)), 1)
+        self.assertAlmostEqual(got[0], -0.02 * (1 - 1 / gm.MEET_FADE), places=9)
 
     def test_a_lidar_corner_a_wall_holds_keeps_the_walls_level(self):
         # (#770: line 37 (3389.13, -10.60), the cutting's wall north of Ohrada: the paved ground's corner on the wall's
@@ -981,7 +1108,7 @@ class StreetsBuiltHere(unittest.TestCase):
         zw = np.full((n, n), np.nan)
         zw[0:10, 0:10] = 200.0   # (rows from the square's north-west corner)
 
-        def none(ln, root=None):
+        def none(ln, root=None, box=None):
             raise OSError("no file")
         keep = sp.read_streets
         sp.read_streets = none
@@ -1585,6 +1712,62 @@ class Border(unittest.TestCase):
 
 
 class Faces(unittest.TestCase):
+    def test_the_indexes_per_key_as_a_mask_per_key_picks_them(self):
+        rng = np.random.default_rng(3)
+        keys, mask = rng.integers(0, 40, 5000), rng.random(5000) < 0.6
+        got = gm.by_key(keys, mask)
+        self.assertEqual([k for k, _ in got], np.unique(keys[mask]).tolist())
+        for k, idx in got:
+            np.testing.assert_array_equal(idx, np.flatnonzero(mask & (keys == k)))
+        self.assertTrue(all(isinstance(k, int) for k, _ in got))
+        self.assertEqual(gm.by_key(keys, np.zeros(5000, bool)), [])
+
+    def _area_and_lines(self):
+        """An area like the beds' outline (bands with holes over 1.2 km, on the mm grid and keeping it) and 3,000 lines
+        up to 12 m long across it."""
+        rng = np.random.default_rng(5)
+        bands = [shapely.LineString([(0, 60 * k), (300, 60 * k + 37.5), (700, 60 * k - 20.25), (1200, 60 * k + 11.125)]).buffer(4.0, quad_segs=3)
+                 for k in range(6)]
+        holes = shapely.union_all([shapely.Point(x, y).buffer(1.5, quad_segs=2) for x, y in rng.uniform(0, 1200, (400, 2)) * [1, 0.3]])
+        area = shapely.set_precision(shapely.set_precision(shapely.union_all(bands).difference(holes), 1e-6), 0.001)
+        c = rng.uniform(0, 1, (3000, 2)) * [1200, 360] - [0, 30]
+        d = rng.uniform(-6, 6, (3000, 2))
+        return area, np.array([shapely.LineString([p - q, p, p + q * [1, 0.7]]) for p, q in zip(c, d)], dtype=object)
+
+    def test_many_short_lines_clipped_by_a_large_area_cell_by_cell_as_by_the_whole(self):
+        area, lines = self._area_and_lines()
+        area = gm.free(area)
+        lines = np.concatenate([lines, np.array([shapely.LineString([(-10, 0), (1210, 5)]), shapely.LineString([(100, -40), (130, 400)])],
+                                                dtype=object)])   # (two long ones)
+        same = lambda g: [q.wkb for q in shapely.normalize(gm.on_um(g))]  # noqa: E731
+        whole = shapely.intersection(lines, area)
+        for cell in (200.0, 55.0):
+            self.assertEqual(same(gm.clip_lines(lines, area, cell)), same(whole))   # (on the µm the same lines, bit for bit)
+        self.assertGreater(sum(not g.is_empty for g in whole), 300)
+        self.assertEqual(len(gm.clip_lines([], area)), 0)
+
+    def test_a_line_cut_by_a_piece_without_its_grid_ends_the_same_whatever_the_piece_holds_far_off(self):
+        area, lines = self._area_and_lines()
+        self.assertEqual(float(shapely.get_precision(area)), 0.001)
+        near = np.array([g.bounds[2] < 600 for g in lines])   # (the lines 100 m or more from where a box cuts the area)
+        same = lambda g: [q.wkb for q in shapely.normalize(gm.on_um(g))]  # noqa: E731
+        box = shapely.box(-100, -100, 700, 500)
+        kept = sum(a != b for a, b in zip(same(shapely.intersection(lines[near], area)), same(shapely.intersection(lines[near], area.intersection(box)))))
+        self.assertGreater(kept, 10)   # (with the grid kept: 33 of 1,477 with GEOS 3.14.1, the reason for free())
+        loose = gm.free(area)
+        self.assertEqual(same(shapely.intersection(lines[near], loose)), same(shapely.intersection(lines[near], loose.intersection(box))))
+
+    def test_a_lattice_lines_ends_are_on_the_um(self):
+        # (an outline no lattice line meets at a grid point: every end is a crossing GEOS computed)
+        g = shapely.Polygon([(0.137, 0.211), (23.713, 1.409), (21.301, 17.823), (2.559, 19.017)])
+        for got in (gm.lattice(g), gm.lattice(g, 1.0), gm.bends(g, lambda x, y: 2.0 * np.sin(x))):
+            c = shapely.get_coordinates(got)
+            self.assertGreater(len(c), 8)
+            np.testing.assert_array_equal(c, np.round(c, 6))
+        # (and where they were: a crossing moves by less than a µm)
+        raw = shapely.get_coordinates(gm.lattice(g))
+        self.assertTrue(g.buffer(2e-6).covers(shapely.MultiPoint(raw)))
+
     def test_distant_line_keeps_the_diagonal_and_height_of_a_lattice_face(self):
         # A 5 m cell with four heights like the lidar green on line 23. Two entries per tree node reproduce
         # the changed order of a real tile's spatial query with only one line outside this cell.
@@ -1638,6 +1821,19 @@ class Rails(unittest.TestCase):
                   {"c": "road", "g": shapely.box(-5, 80, 5, 85)}]  # (not raised)
         self.assertEqual(gm.crossing_pieces(survey, beds).tolist(), [True, False, False])
 
+    def test_a_crossing_is_where_the_axis_runs_through_the_piece_not_the_whole_piece(self):
+        # (#715: a sidewalk along a track that crosses it 350 m on was a crossing all along, in a box that held the
+        # crossing; beside the track, far from it, its corners lie as its own, whatever the box)
+        import bed_surface
+        beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {})]))
+        walk = {"c": "sidewalk", "g": shapely.Polygon([(0.5, 0), (4, 0), (4, 95), (-5, 95), (-5, 90), (0.5, 90)])}
+        x = gm.crossings([walk], beds)[0]
+        self.assertIsNotNone(x)
+        self.assertEqual([round(v, 3) for v in x.bounds], [0.0, 90.0, 0.0, 95.0])
+        far, near = shapely.Point(1.0, 20.0), shapely.Point(1.0, 88.0)
+        self.assertFalse(shapely.dwithin(x, far, gm.CROSS_NEAR))
+        self.assertTrue(shapely.dwithin(x, near, gm.CROSS_NEAR))
+
     def test_corners_on_the_rails_inside_the_outline(self):
         import bed_surface
         beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {}), ([[10, 0], [10, 100]], {"b": 1})]))
@@ -1684,6 +1880,23 @@ class Rails(unittest.TestCase):
         split = gm.cut_back(edge, [shapely.LineString(path[:3]), shapely.LineString(path[2:])])[0]
         self.assertTrue(shapely.normalize(whole).equals_exact(shapely.normalize(split), 0.0))
         self.assertLess(whole.distance(shapely.Point(-732.837, -1495.619)), gm.EDGE_APART + 1e-9)
+
+    def test_bed_edges_are_the_same_wherever_the_outlines_ring_starts(self):
+        # (#715, e-1490_n-2084: the outline's ring is cut in chunks of 64 points from where it starts, and that went by
+        # the box; a bed's edge ending at a notch of the outline joined an outline vertex 9 cm on in one box only)
+        import bed_surface
+        beds = bed_surface.Beds(level_line([([[0, 0], [0, 100]], {}), ([[4, 0], [4, 100]], {})]))
+        notch = shapely.Polygon([(1.93, 59.0), (2.09, 60.06), (2.2, 60.5), (2.15, 61.0)])
+        outline = shapely.segmentize(shapely.box(-2, 0, 6, 100).difference(notch), 0.5)
+        ring = shapely.get_coordinates(outline.exterior)[:-1]
+        got = []
+        for k in (0, 37, 101, 250, 333):
+            r = np.roll(ring, -k, axis=0)
+            o = shapely.Polygon(np.vstack([r, r[:1]]))
+            got.append(sorted(shapely.to_wkb(shapely.normalize(g)) for g in gm.bed_edges(beds, o)))
+        self.assertTrue(got[0])
+        for g in got[1:]:
+            self.assertEqual(g, got[0])
 
     def test_a_point_off_the_rail_is_judged_at_the_rail(self):
         # (the outline's edge on the right rail: a point 0.5 mm past it lies outside, its foot on the rail on the edge;
@@ -1739,7 +1952,9 @@ class Rails(unittest.TestCase):
 
 class Built(unittest.TestCase):
     def test_every_built_line_has_no_t_junction_and_no_crack(self):
-        names = [f[4:-len(".ground.bin")] for f in sorted(os.listdir(os.path.join(ROOT, "data"))) if f.endswith(".ground.bin")]
+        # (the lines' files: data/city.ground.bin, the city's tiles assembled by tools/city_ground.py --assemble, is not one)
+        names = [f[4:-len(".ground.bin")] for f in sorted(os.listdir(os.path.join(ROOT, "data")))
+                 if f.startswith("line") and f.endswith(".ground.bin")]
         if not names:
             self.skipTest("no data/lineN.ground.bin: python -P -E tools/ground_mesh.py --line N")
         for ln in names:

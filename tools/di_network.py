@@ -71,6 +71,16 @@ GAP = 2.0                # m: two track ends facing each other this near are one
 CROSS_GAP = 8.0          # m: two track ends facing each other across a crossing this far apart are one track
 CROSS_TURN = 30.0        # degrees: such ends face each other, and the gap runs along them, within this
 ARCHIVE_NEAR = 1.0       # m: the archive's axis this near both ends of a gap fills it
+RESURVEY = 1.0, 10.0     # m: a track entered later whose dead end lies this near an older track's middle and runs beside
+                         # it, this near, for this far is the older track surveyed again (Nádraží Holešovice: 2026-08-31 over
+                         # 2026-01-20, 0.24 m beside it, 0.44 m at its end; the one such end in the city over 0.2 m, 2026-12-04)
+WELD_EASE = 25.0         # m from each joint of a track surveyed again with the old track over which it eases from the old
+                         # track's line onto its own survey (_eased; Nádraží Holešovice: the new record lies 0.27 m off the
+                         # old 5 m before it meets it, which made an 18-20 m radius over 5 m in the loop's 40 m curve)
+BRANCH_GAP = 4.0         # m: a dead end this near another track's middle may be a branch DI ended short of it (_branch_gaps)
+BRANCH_MEET = 0.5        # m: the archive's axis this near that track is where the branch meets it
+OSM_JOIN = 12.0          # m: OSM's tram ways along the branch and along the track share a node this near its end (Vysočanská:
+                         # 8.9 m, the ways' join jagged; Ústřední dílny 11.7 m)
 SHORT = 2.0              # m: nodes where tracks meet, joined by a shorter edge, are one node
 ZONE = 2.7               # m: another track this near makes a junction (plain double track: 2.75-3.5 m apart)
 TOUCH_LOOK = 15.0        # m along both tracks either way from where they touch
@@ -364,6 +374,8 @@ class Network:
         self._gaps()
         self._stubs()
         self._crossing_gaps(self.archive)
+        self._resurveyed()
+        self._branch_gaps(self.archive)
         self._contract()
         self._folded_stubs()
         self._sections()
@@ -800,6 +812,197 @@ class Network:
                 self.split_at(e, se, c)
                 e = next(g for g, gd in self.edges.items() if gd.get('chain') == chain and c in (gd['a'], gd['b']) and m in (gd['a'], gd['b']))
                 self.report['crossings on filled gaps'] += 1
+
+    @staticmethod
+    def _entered(ed):
+        """The dates an edge's DI records were entered: (earliest, latest), '' where it has none."""
+        ds = [r['attrs'].get('DatumVkladu') or '' for r in ed.get('records') or [] if isinstance(r, dict) and r.get('attrs')]
+        return (min(ds), max(ds)) if ds else ('', '')
+
+    def _resurveyed(self):
+        """A track surveyed again beside its old record: an edge entered later than the tracks near it, with a dead end
+        within RESURVEY[0] of an older track's middle, running beside the older tracks within RESURVEY[0] for
+        RESURVEY[1] m or more and meeting them again at its other end. The old track's stretch beside it goes, and the new
+        track's dead end is joined to the old one where it comes off (Nádraží Holešovice: DI's track of 2026-08-31 runs
+        0.24 m beside that of 2026-01-20 for 37 m and met it at its far end as a switch; the maintainer, #934,
+        2026-12-04: weld it together over the gap, both for driving and for display)."""
+        R, along = RESURVEY
+        for n in [n for n in list(self.at) if len(self.at[n]) == 1]:
+            if len(self.at.get(n, ())) != 1:
+                continue
+            e, end = self.at[n][0]
+            ed = self.edges[e]
+            new0, _ = self._entered(ed)
+            if not new0:
+                continue
+            p, ln = Point(self.nodes[n]['xy']), ed['line']
+            old = [f for f, fd in self.edges.items() if f != e and fd['line'].distance(ln) <= R and fd.get('records')
+                   and self._entered(fd)[1] and self._entered(fd)[1] < new0]
+            f = next((f for f in old if END_CLEAR < self.edges[f]['line'].project(p) < self.edges[f]['line'].length - END_CLEAR
+                      and self.edges[f]['line'].distance(p) <= R), None)
+            if f is None:
+                continue
+            olds = shapely.MultiLineString([self.edges[g]['line'] for g in old])
+            L = ln.length
+            ss = np.arange(0.0, L + 1e-9, 1.0)
+            pts = shapely.line_interpolate_point(ln, ss if end == 0 else L - ss)
+            d = shapely.distance(pts, olds)
+            far = (d > R).nonzero()[0]
+            run = int(far[0]) if len(far) else len(d)
+            other = Point(ln.coords[-1] if end == 0 else ln.coords[0])
+            if run < along or (len(far) and run < len(d) - 1) or olds.distance(other) > R:
+                continue   # (not beside them all along, or not meeting them again at its other end)
+            fl = self.edges[f]['line']
+            k = self.split(f, fl.project(p), 'resurvey')
+            # (the old pieces beside the new track: nine tenths of their length within R of it)
+            for g in [g for g, gd in list(self.edges.items()) if g != e and gd.get('records') and self._entered(gd)[1] < new0
+                      and gd['line'].distance(ln) <= R]:
+                gl = self.edges[g]['line']
+                m = max(2, int(gl.length / 0.5) + 1)
+                dg = shapely.distance(shapely.line_interpolate_point(gl, np.linspace(0, gl.length, m)), ln)
+                if (dg <= R).mean() >= 0.9:
+                    self.remove_edge(g)
+                    self.report['old track beside a track surveyed again dropped'] += 1
+            # (the new track's dead end onto the old track where it comes off, and both its joints eased)
+            c = list(ed['line'].coords)
+            if end == 0:
+                c[0] = self.nodes[k]['xy']
+            else:
+                c[-1] = self.nodes[k]['xy']
+            c = self._eased(c, olds)
+            self.remove_edge(e)
+            self.add_edge(k if end == 0 else ed['a'], ed['b'] if end == 0 else k, c, ed['src'], ed['records'], ed.get('chain'))
+            self.nodes[k]['kind'] = 'resurvey'
+            self.report['tracks surveyed again welded'] += 1
+
+    @staticmethod
+    def _eased(coords, olds, ease=WELD_EASE, step=1.0):
+        """A track surveyed again, its ends on the old track (`olds`: the old tracks' lines), eased onto the old track's
+        line near both ends: within `ease` m of an end a point lies at the nearest point of the old line, moved toward
+        its own place by the share w = t^3 (10 - 15 t + 6 t^2), t its distance from the end over `ease`. w and its first
+        two derivatives are 0 at the end, so at each joint the track runs on in the old track's direction and with its
+        radius, and leaves it for its own survey in an S of the least curvature over that length (#934: the maintainer,
+        2026-12-04, a weld in a smooth curve, matching the radius before or after it). Between the two stretches the
+        survey's own points stay."""
+        line = LineString(coords)
+        L = line.length
+        if L <= 0 or olds.is_empty:
+            return coords
+        k = int(math.ceil(min(ease, L / 2) / step))
+        head = np.linspace(0.0, min(ease, L / 2), k + 1)
+        tail = L - head[::-1]
+        mid = [s for s in (line.project(Point(q)) for q in coords) if head[-1] < s < tail[0]]
+        ss = np.concatenate([head, mid, tail]) if tail[0] > head[-1] else np.concatenate([head, tail[1:]])
+        q = shapely.get_coordinates(shapely.line_interpolate_point(line, ss))
+        o = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(shapely.points(q), olds), 1))
+        t = np.clip(np.minimum(ss, L - ss) / ease, 0.0, 1.0)
+        w = t ** 3 * (10 - 15 * t + 6 * t ** 2)
+        out = o + w[:, None] * (q - o)
+        return [tuple(v) for v in out]
+
+    def _branch_gaps(self, archive):
+        """A branch DI ends short of the track it leaves: a dead end within BRANCH_GAP of another track's middle, the
+        archive's axis running on from it to within BRANCH_MEET of that track, and OSM's tram ways along the branch and
+        along the track sharing a node within OSM_JOIN of the end. Joined along the archive's axis, the track split where
+        the axis meets it (Vysočanská: DI's branch stops 2.9 m short of the curve, the archive carries it on 6.7 m to
+        it and OSM's ways join 8.9 m on; the maintainer, #934, 2026-12-04: it needs to be bridged). Without OSM, or
+        where OSM has the ways as no tram track in use (Smíchov's disused links, which the archive also joins), no
+        join."""
+        if archive is None:
+            return
+        try:
+            import osm_local
+            if not osm_local.available():
+                return
+        except ImportError:
+            return
+        from geo import Frame
+        frame = Frame()
+        arch = [c['line'] for c in archive.chains]
+        atree = shapely.STRtree(arch) if arch else None
+        if atree is None:
+            return
+        for n in [n for n in list(self.at) if len(self.at[n]) == 1]:
+            if len(self.at.get(n, ())) != 1:
+                continue
+            e, end = self.at[n][0]
+            p = Point(self.nodes[n]['xy'])
+            u = self.out_dir(e, end)                 # into the branch: the gap lies the other way
+            near = [f for f, fd in self.edges.items() if f != e and fd['line'].distance(p) <= BRANCH_GAP
+                    and END_CLEAR < fd['line'].project(p) < fd['line'].length - END_CLEAR and fd['line'].distance(p) > 0.05]
+            if not near:
+                continue
+            best = None
+            for j in atree.query(p.buffer(ARCHIVE_NEAR)):
+                a = arch[int(j)]
+                if a.distance(p) > ARCHIVE_NEAR:
+                    continue
+                s0 = a.project(p)
+                q0 = a.interpolate(min(a.length, s0 + 1.0))
+                sgn = 1.0 if (q0.x - p.x) * -u[0] + (q0.y - p.y) * -u[1] >= 0 else -1.0
+                for s in np.arange(0.25, 3 * BRANCH_GAP, 0.25):
+                    t = s0 + sgn * s
+                    if not 0.0 <= t <= a.length:
+                        break
+                    q = a.interpolate(t)
+                    hit = [f for f in near if self.edges[f]['line'].distance(q) <= BRANCH_MEET]
+                    if hit:
+                        f = min(hit, key=lambda f: self.edges[f]['line'].distance(q))
+                        if best is None or s < best[0]:
+                            best = (s, a, s0, t, f)
+                        break
+            if best is None:
+                continue
+            _, a, s0, t, f = best
+            if not self._osm_joined(frame, osm_local, self.edges[e]['line'], self.edges[f]['line'], p, a.interpolate(t)):
+                self.report['branch gaps the archive closes and OSM does not join'] += 1
+                continue
+            # (the branch meets the track on along it from where the archive comes within BRANCH_MEET, so that it joins
+            # within TURN / 2 and a tram passes there: Vysočanská's archive came in 20° off the curve, no pass)
+            fl, q = self.edges[f]['line'], a.interpolate(t)
+            sq, h = fl.project(q), fl.distance(q)
+            q1 = a.interpolate(t - (1.0 if s0 <= t else -1.0))
+            hd = _unit((q.x - q1.x, q.y - q1.y))
+            t0, t1 = fl.interpolate(max(0.0, sq - 0.5)), fl.interpolate(min(fl.length, sq + 0.5))
+            tq = _unit((t1.x - t0.x, t1.y - t0.y))
+            way = 1.0 if tq[0] * hd[0] + tq[1] * hd[1] >= 0 else -1.0
+            sm = min(fl.length - END_CLEAR, max(END_CLEAR, sq + way * h / math.tan(math.radians(TURN / 2))))
+            k = self.split(f, sm, 'gap')
+            piece = substring(a, min(s0, t), max(s0, t))
+            c = list(piece.coords) if s0 <= t else list(piece.coords)[::-1]
+            self.add_edge(n, k, [p.coords[0]] + c[1:-1] + [q.coords[0], self.nodes[k]['xy']], 'dtmp', [], f'branch-{n}-{k}')
+            self.nodes[n]['kind'] = 'gap'
+            self.report['branches joined across a gap along the archive'] += 1
+
+    @staticmethod
+    def _osm_joined(frame, osm_local, branch, track, p, q):
+        """Whether OSM's tram ways along the branch (within 1 m of it 3 m in from its end p) and along the track (within
+        1 m of it where the branch meets it at q) share a node within OSM_JOIN of p."""
+        la, lo = frame.ll(p.x, p.y)
+        dlat, dlon = OSM_JOIN * 3 / 111_000, OSM_JOIN * 3 / 71_000
+        ways = osm_local.ways(lambda t: t.get('railway') == 'tram',
+                              (float(la) - dlat, float(lo) - dlon, float(la) + dlat, float(lo) + dlon))
+        sb = branch.project(p)
+        pb = branch.interpolate(min(branch.length, sb + 3.0) if sb < branch.length / 2 else max(0.0, sb - 3.0))
+        pt = track.interpolate(track.project(q))
+        along_b, along_t = [], []
+        for w in ways:
+            gm = w['geometry']
+            x, y = frame.xy([g['lat'] for g in gm], [g['lon'] for g in gm])
+            xy = list(zip(np.ravel(x).tolist(), np.ravel(y).tolist()))
+            if len(xy) < 2:
+                continue
+            wl = LineString(xy)
+            nodes = dict(zip(w.get('nodes', []), xy))
+            if wl.distance(pb) <= 1.0:
+                along_b.append(nodes)
+            if wl.distance(pt) <= 1.0:
+                along_t.append(nodes)
+        for nb in along_b:
+            for nt in along_t:
+                if any(math.dist(nb[k], p.coords[0]) <= OSM_JOIN for k in set(nb) & set(nt)):
+                    return True
+        return False
 
     def _gaps(self):
         """Two track ends facing each other within GAP join with a straight edge: a record the provider ended short
@@ -1543,7 +1746,10 @@ def load_network():
     archive_checked()
     truth = Path(__file__).resolve().parent.parent / 'data' / 'truth.json'
     tracks = json.loads(truth.read_text(encoding='utf-8'))['trackSources']
-    key = [sha(DI / 'provenance.json'), sha(RAW / 'provenance.json'), json.dumps(tracks, sort_keys=True)]
+    import osm_local
+    # (OSM's extract too: _branch_gaps asks it whether a branch joins its track)
+    key = [sha(DI / 'provenance.json'), sha(RAW / 'provenance.json'), json.dumps(tracks, sort_keys=True),
+           osm_local.base_id() if osm_local.available() else None]
 
     def build():
         di, archive = di_tracks.load_sources()
@@ -1780,7 +1986,10 @@ class Drawn:
                 head, tail = c[:1] if 0 in walk else [], c[-1:] if 1 in walk else []
                 # (a track leaving an interlaced tip: no points on DI's tongue chord, the fit eases it off the approach)
                 cut = [tongue(net, e, end) if not wb and (e, end) in leaving else 0.0 for end, wb in ((0, head), (1, tail))]
-                mid = without_steps(without_chords(dense(c[len(head):len(c) - len(tail)])), (not head, not tail))
+                body = c[len(head):len(c) - len(tail)]
+                # (walked back from both ends to nothing between: a short join, Vysočanská's branch across its gap, which
+                # the fit draws from node to node)
+                mid = without_steps(without_chords(dense(body)), (not head, not tail)) if body else []
                 c = head + without_tongue(mid, cut) + tail
             key = k(a, b)
             pts[key] = c if key == (a, b) else c[::-1]

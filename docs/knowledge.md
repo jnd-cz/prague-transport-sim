@@ -265,6 +265,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the old where both had them (median 0, p90 2 cm): DI heights now reach 63-71 % of each line's path (were
   25-47 %). The old records at Podolské nábřeží run on through the new Dvorecký most junction, where the re-entries
   end at its switches. `di_tracks._latest` drops an older record lying on newer ones (1,057 city-wide).
+- **Where DI leaves track joined to nothing** (#934, #988's drivable-network check, 2026-12-04; graph 40d6f444, 8 edges
+  outside the drivable network, 0 after):
+  - A track surveyed again beside its old record: at Nádraží Holešovice the record of 2026-08-31 runs 0.24 m beside
+    that of 2026-01-20 for 37 m, its free end 0.44 m off it (the one such end over 0.2 m in the city). The old stretch
+    goes and the new joins the old where it comes off (`di_network._resurveyed`): line 17 runs over it. Joined as
+    surveyed, the new record's last 5 m closed its 0.27 m offset at the old node: an 18.8 m radius over 5 m in the
+    loop's 40 m curve (batch I's lint). Each joint now eases from the old track's line onto the new survey over 25 m
+    (`WELD_EASE`, the share's first two derivatives 0 at the joint), so the old track's direction and radius run on
+    into it: the tightest radius there 37.8 m, the loop's own, and no other edge of the network moves by 1 cm
+    (`tools/graph_diff.py`).
+  - A branch DI ends short of its track: at Vysočanská 2.9 m short of the curve. The archive carries it on and OSM's
+    ways join there, 8.9 m on; joined along the archive where it runs within 8° of the track (`_branch_gaps`). Of the
+    five dead ends the archive closes in the city, OSM joins one; Smíchov's two links are OSM's disused track.
+  - Pieces that are no track a tram drives, and track lying there joined to nothing, by DI's record IDs in
+    `data/truth.json` `trackSources` (`droppedRecords`, `notInUse`): Vokovice's bogie track with its turntable,
+    Ústřední dílny's dual-gauge test track (three axes of one track, 0.14-0.45 m apart; one kept), a 2 m leftover at
+    Hloubětín's hall door; Smíchov's disconnected link (the maintainer, #934).
+  - OSM has 17.8 km of depot and yard track DI lacks (Hloubětín 3.2 km, Motol 2.8, Pankrác 2.7): #1037.
 - **DI's scatter and joints** (#237): a curve through DI's points within 2 cm reads a 25 m radius over 2 m from scatter
   alone, so a radius is read over 5 m and only a kink over 2 m. Record ends meeting at a fork lie up to 0.5 m apart
   (their mean up to 12 cm off the straight track), some record joints step sideways by up to 26 cm (Čechův most's
@@ -1523,6 +1541,49 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     levels' banks, 30 m for the covers' cut, 4 m for the thin strips, 18 m (LIMIT + NEAR) for the passages a cover
     looks at, a platform's length for its plane. Ties are settled by place or by meaning, never by an order the box
     sets, and every snap to the grid goes through the µm.
+- **A tile's ground from the city: its margin, blocks, what a process reads** (#715, measured 2026-12-03 and 04 with
+  `tools/city_ground.py` on the 561 tiles the five lines list; the numbers are in PR #1010).
+  - **200 m round a tile stand for the ring of tiles.** A tile built from 200 m round it was the same as from the
+    ring on 539 of 558 tiles; from 100 m on 32 of 34, from 50 m on 20 of 34 (84 cm at the most: a wall's two sides).
+    What reads farther is named and guarded: a level's banks (`WATER_FAR`, 500 m: a box's water is read that far past
+    it, or a pond drawn as two areas had half its banks and stood 58 cm off). The others differ by a vertex or two,
+    1 mm to a few cm apart, 4.6 cm in height at the most; their cause is not found (not the lattice lines' ends, not
+    the grid of the pieces the rows are cut by: both tried on those tiles).
+  - **Blocks.** N x N tiles built as one box with the margin round the block give the same tiles as each built alone
+    (3 x 3 at Anděl: 9 of 9) for less work: the box built is 3.2 times a tile's kept area alone, 1.6 times for 3 x 3.
+    A block's time went with the square of what it holds in four steps until 2026-12-04 (a tree of every wall
+    segment made per line, the covers' places gone through per asking, a mask over every corner per survey area, each
+    bed row cut by the whole beds' outline): a 6 x 6 block took 66 s a tile against 38 s for 3 x 3. Memory does not
+    limit a block: 11.6 GB at the most for 6 x 6 (11.6 km²).
+  - **A line cut by a piece is cut without the piece's grid** (`ground_mesh.free`). GEOS keeps a geometry's mm grid
+    and, cutting a line by it, adds points along the line by the whole geometry, its far parts too: of 1,477 lines cut
+    by an area 1.2 km long, 33 came out another way once the area was cut 100 m from the nearest of them, up to 4 cm
+    apart. Without the grid, and rounded to the µm, none.
+  - **What a build's process read of the whole city**, whatever its box: the terrain's cache key hashed 5 GB of
+    rasters (11-13 s; kept by size and time of change now), the water's rule read 139 untagged ways of the extract's
+    multipolygons by two passes over it (15-16 s; kept beside the index), `city.dtm.json` and `city.zps.json` were
+    parsed whole (1.0 GB, 13 s; read by box, `tools/boxed.py`), every roof of `city.bld.bin` went into a tree (0.5 GB;
+    those over the build's areas). A tile from 200 m: 39.9 -> 8.6 s on a quiet tile, 2.9 -> 1.9 GB held at Anděl.
+  - **A tile's key** (`tools/tile_keys.py`, 2026-12-04): what the block's process read, traced as a rebuild step's
+    (38 modules and 9 files besides the city's own at Anděl), and the city's files by place: each record hashed
+    without its index, a tile's sum of those within 200 m. An edge added renumbers the edges after it and leaves their
+    tiles' keys as they were; a change in a module the build imported, in the raster or in a section of `truth.json`
+    it read makes every tile stale. Proven on batch H's data against batch I's (#1044; 2026-12-04, the city's 866
+    tiles built on both): a tile whose key held kept its mesh, every one. Over-built at first: 338 stale tiles came
+    out the same against 51 that changed. A tile now takes of an edge only its stretch within its reach (grown to the
+    known heights either side, a gap in them is filled between its ends), and of the pits' fills only the cells the
+    raster takes: 232 against 51, 583 held, 48 s for the 866. Two narrowings were wrong and are not in it:
+    - an outline clipped to its sides near the tile (an area round the whole reach has none, its heights come from all
+      of it);
+    - a platform's rail clipped without its edges' whole lines (the rail is whole edges, 2.4 km at e-1474_n-2096,
+      read every 2 m from the chain's start: a far vertex moved by a mm moved the plane).
+
+    Each left two tiles with a held key and a changed mesh. The over-build left is survey areas changed within 200 m,
+    most of them batch I's new footings at decks.
+  - **The seams.** A wall standing on the tiles' line belongs to one tile (its triangles' centres): 99 of 904 shared
+    sides hold one height more in one tile, in the lines' published tiles as well. The ground's extent is the city's
+    tiles (`city_tiles.REACH` from a track), each whole: taken from the tracks in a slice's own box, two neighbours
+    at the city's edge ended at different places.
 - **Where walls stand** (#697, measured 2026-11-19 on the five lines; asked by the maintainer: where the open data
   puts real walls rather than blends between heights). Four sources, best first:
   - *The survey's wall areas* (`lineN.dtm.json` class `wall`): used since #653. They lie under only 2-5 % of the
@@ -1765,6 +1826,26 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   the archive alike) and the model's top falls 2 %, 0.06-0.19 m into the ballast; `src/buildings.js` brings the
   model's corners in the trams' sweep, both tracks', under the bed top (#742). It has gaps: no bridge between the Libeň
   river bridge and its viaduct (14.4624–14.4660 E).
+- **IPR's surface model** (DSM 1 m, `tools/ipr_dsm.py`, #1052): photogrammetry of the 2026 spring flight, the
+  terrain with what stands on it. Measured on the five lines by `tools/bench/ipr_dsm.py` (2 m grid, 1.5 m inside
+  each survey area; the peak is the most common difference):
+  - **It lies 0.13 m high.** On open street (the survey's road, tram and parking areas on the ground) it peaks at
+    +0.13 m over IPR's terrain on every line, and +0.13 to +0.17 m over the survey. The terrain and the survey agree
+    within 0.01–0.03 m. Whether the photogrammetry or its stated datum ("Baltic 1977 height", the terrain's is Bpv)
+    makes it is not known.
+  - **What stands on a street lifts it:** 27–37 % of open-street points lie over 1 m above the terrain (cars,
+    trees, lamps), so a single cell is no street height. Even its lowest tenth lies 0.09–0.11 m over the terrain.
+  - **Decks:** it gives the deck's top where the terrain has the ground 7–9 m below. On the survey's deck-level areas
+    it peaks 0.11–0.23 m over the survey (line 22's few points, many under trees: −0.03 m), and within 0.09 m of
+    Mosty 3D's top (median, lines 9, 17, 22, 23; line 37 +0.31 m, where Mosty 3D sinks under the survey at
+    Krejcárek). Mosty 3D covers 56–92 % of the deck points. A deck's top read from it needs the 0.13 m off.
+  - **Its age against IPR's LOD2 buildings** (within 60 m of each route): 91–98 % of the models stand at least
+    2.5 m over the terrain in it, and its roofs lie a median 0.36–0.68 m over the models'. 13–119 a line do not
+    stand (built over or gone since; line 17's largest: 10,137 m² at (-2552, -7726), level with the terrain). Smooth
+    roofs at least 3 m high outside every model, bridge and street area: 11–48 a line, 809–5,349 m² (line 17's
+    largest near Holešovice, 679 m² at (1090, 1779)): buildings newer than the models (#986), or vehicles and
+    structures off the streets.
+  - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
   median along the footprint is off by 0.29 m (median |error|, p90 1.42 m, mean +0.08 m); its 10th percentile 0.49 /

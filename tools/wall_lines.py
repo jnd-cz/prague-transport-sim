@@ -97,11 +97,11 @@ def sample(p, spacing=SPACING):
     return np.vstack(out + [last])
 
 
-def _cross(P, Q, A, B, ties=False):
+def _cross(P, Q, A, B, ties=False, tree=None):
     """Per ray P->Q (n, 2) the parameter t in (0, 1] of its first crossing with segments A->B (m, 2) and the crossed
     segment's index and parameter there: (t (inf where none), index, u). ties: and every crossing as near as a ray's
     first (within TIE of t), as (rays, indexes, u): which of them comes first goes by the tree's order, and that by
-    everything in it."""
+    everything in it. tree: the segments' tree where the caller keeps one (_wall_tree)."""
     import shapely
     t = np.full(len(P), np.inf)
     seg = np.full(len(P), -1)
@@ -109,7 +109,8 @@ def _cross(P, Q, A, B, ties=False):
     none = (np.zeros(0, int), np.zeros(0, int), np.zeros(0))
     if not len(A) or not len(P):
         return (t, seg, us, none) if ties else (t, seg, us)
-    tree = shapely.STRtree(shapely.linestrings(np.stack([A, B], 1)))
+    if tree is None:
+        tree = shapely.STRtree(shapely.linestrings(np.stack([A, B], 1)))
     ri, si = tree.query(shapely.linestrings(np.stack([P, Q], 1)), predicate="intersects")
     if not len(ri):
         return (t, seg, us, none) if ties else (t, seg, us)
@@ -130,6 +131,19 @@ def _cross(P, Q, A, B, ties=False):
     return t, seg, us, (ri[tie], si[tie], np.clip(uu[tie], 0, 1))
 
 
+_WALL_TREE = [None, None, None]   # (the wall segments a tree was last made of, and the tree)
+
+
+def _wall_tree(A, B):
+    """The tree of wall segments A->B, made once for the same segments: every line's two sides ask for the walls of
+    the whole build, and a tree made at each asking took the square of what the box holds (150 s of a 4 x 4 block's
+    179 s of wall stretches, 20 times a 2 x 2's for 3 times the area, #715)."""
+    import shapely
+    if _WALL_TREE[0] is not A or _WALL_TREE[1] is not B:
+        _WALL_TREE[:] = [A, B, shapely.STRtree(shapely.linestrings(np.stack([A[:, :2], B[:, :2]], 1)))]
+    return _WALL_TREE[2]
+
+
 def _next_wall(S, sign, walls):
     """Along each sampled point's normal on one side: (the distance to the first wall segment across it, inf where none
     within the readings' reach; the heights there of the segments crossed that near, (n, k), NaN where one has none or
@@ -142,7 +156,7 @@ def _next_wall(S, sign, walls):
     nrm = sign * S[:, 3:5]
     P = S[:, :2] + nrm * 0.05  # (off the line itself: its own segments start no crossing)
     Q = S[:, :2] + nrm * far
-    t, seg, _, (ri, si, u) = _cross(P, Q, A[:, :2], B[:, :2], ties=True)
+    t, seg, _, (ri, si, u) = _cross(P, Q, A[:, :2], B[:, :2], ties=True, tree=_wall_tree(A, B))
     reach = np.where(seg >= 0, 0.05 + t * (far - 0.05), np.inf)
     # (a wall's top and foot lines over each other, crossed at one point: both heights, #812)
     rank = np.zeros(len(ri), int)
@@ -394,10 +408,12 @@ def source_lines(ln, root=ROOT, box=None, levels=False):
     if not os.path.exists(path):
         return ([], []) if levels else []
     # (kept while the file is the same one: a line's street squares each ask for their own box, #786)
-    key = (path, os.path.getmtime(path))
+    # (the city's file by box, tools/boxed.py: parsed whole it is 0.26 GB and 1.9 s of every build's process, #715)
+    by_box = box is not None and str(ln) == place_files.CITY
+    key = (path, os.path.getmtime(path), tuple(box) if by_box else None)
     if source_lines.kept[0] != key:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
+        import boxed
+        d = boxed.load(path, "lines", boxed.line_box, box if by_box else None)
         lines = []
         k = d["kinds"].index(KIND) if KIND in d["kinds"] else None
         for r in d["lines"] if k is not None else ():

@@ -196,6 +196,105 @@ class Network(unittest.TestCase):
         net = dn.Network(dt.Source('di', [dict(old), dict(new)]))
         self.assertEqual(net.report['overlaps joined'], 0)
 
+    def test_a_track_surveyed_again_beside_its_old_one_takes_its_place(self):
+        # Nádraží Holešovice (#934): the track entered 2026-08-31 runs beside 2026-01-20's, its free end 0.44 m off it,
+        # and meets it again at its other end; here 0.6 m off at its free end
+        old1 = rec(0, [(0, 0), (90, 0)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        old2 = rec(1, [(90, 0), (200, 0)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        new = rec(2, [(40, 0.6), (90, 0)]) | {'attrs': {'DatumVkladu': '2026-08-31T09:34:06'}}
+        net = dn.Network(dt.Source('di', [old1, old2, new]))
+        self.assertEqual(net.report['tracks surveyed again welded'], 1)
+        at65 = [ed['line'] for ed in net.edges.values() if ed['line'].distance(dn.Point(65, 0.3)) < 0.5]
+        self.assertEqual(len(at65), 1)                                  # (one track there, the new one)
+        self.assertGreater(at65[0].interpolate(at65[0].project(dn.Point(65, 0))).y, 0.2)
+        self.assertFalse([n for n in net.nodes if len(net.at.get(n, ())) == 1 and 30 < net.nodes[n]['xy'][0] < 100])
+        # (entered on one date: two tracks side by side, as an interlaced pair is)
+        new2 = dict(new) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        net = dn.Network(dt.Source('di', [dict(old1), dict(old2), new2]))
+        self.assertEqual(net.report['tracks surveyed again welded'], 0)
+
+    def test_a_track_surveyed_again_is_eased_onto_the_old_one_with_the_curve_s_radius(self):
+        # Nádraží Holešovice (#934): in the loop's 40 m curve the record of 2026-08-31 lies 0.27 m inside the old one 5 m
+        # before it meets it; welded as surveyed, the track turned at a radius of 18-20 m over 5 m there
+        import math
+        import numpy as np
+        R = 40.0
+
+        def at(a, off=0.0):
+            return ((R - off) * math.sin(a), R - (R - off) * math.cos(a))
+
+        old1 = rec(0, [at(a) for a in np.linspace(-1.2, 1.0, 120)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        old2 = rec(1, [at(a) for a in np.linspace(1.0, 2.0, 60)]) | {'attrs': {'DatumVkladu': '2026-01-20T11:17:41'}}
+        a0, a1 = 0.05, 1.0 - 5.0 / R
+        new = rec(2, [at(a, 0.27 + 0.33 * max(0.0, 1 - (a - a0) * R / 5.0)) for a in np.linspace(a0, a1, 40)] + [at(1.0)]) \
+            | {'attrs': {'DatumVkladu': '2026-08-31T09:34:06'}}
+
+        def radii(line, h=2.5):   # (the circle through points 2.5 m apart along the line, as the lint reads a radius over 5 m)
+            out = []
+            for s in np.arange(h, line.length - h, 0.5):
+                p = [np.array(line.interpolate(v).coords[0]) for v in (s - h, s, s + h)]
+                a, b, c = (np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[1]), np.linalg.norm(p[2] - p[0]))
+                cross = abs((p[1] - p[0])[0] * (p[2] - p[0])[1] - (p[1] - p[0])[1] * (p[2] - p[0])[0])
+                out.append(a * b * c / (2 * cross) if cross > 1e-12 else math.inf)
+            return np.array(out)
+
+        def through(net):   # (the track along the curve: the edges within 0.4 m of its middle, joined in order)
+            mid = dn.LineString([at(a, 0.135) for a in np.linspace(-1.1, 1.9, 300)])
+            pts = []
+            for ed in sorted((ed for ed in net.edges.values() if max(dn.Point(c).distance(mid) for c in ed['line'].coords) < 0.6),
+                             key=lambda ed: mid.project(dn.Point(ed['line'].coords[len(ed['line'].coords) // 2]))):
+                c = list(ed['line'].coords)
+                if mid.project(dn.Point(c[0])) > mid.project(dn.Point(c[-1])):
+                    c = c[::-1]
+                pts += c if not pts else c[1:]
+            return dn.LineString(pts)
+
+        net = dn.Network(dt.Source('di', [old1, old2, new]))
+        self.assertEqual(net.report['tracks surveyed again welded'], 1)
+        r = radii(through(net))
+        self.assertGreater(r.min(), 0.85 * R, f"the welded track's tightest radius over 5 m: {r.min():.1f} m")
+        welded = next(ed['line'] for ed in net.edges.values() if any(x.get('id') == '2' for x in ed['records'] or []))
+        own = dn.LineString([(x, y) for x, y, _ in new['coords']])
+        self.assertLess(welded.interpolate(welded.length / 2).distance(own), 0.03)   # (between its eased ends: its survey)
+
+    def test_a_branch_ended_short_of_its_track_joins_along_the_archive_where_osm_joins_them(self):
+        # Vysočanská (#934): DI's branch stops 2.9 m short of the track, the archive carries it on to the track, and OSM's
+        # ways along the two share a node 8.9 m from the branch's end
+        import types
+        import numpy as np
+
+        class Frame:   # (a linear stand-in for geo.Frame: CI has no raw/proj grid for the real one)
+            def ll(self, x, y):
+                return np.asarray(y, float) / 111_000 + 50.0, np.asarray(x, float) / 71_000 + 14.4
+
+            def xy(self, lat, lon):
+                return (np.asarray(lon, float) - 14.4) * 71_000, (np.asarray(lat, float) - 50.0) * 111_000
+        frame = Frame()
+        whole = turnout(50, r=60.0, length=40.0, n=80)
+        cut = next(k for k, (x, y) in enumerate(whole) if y >= 2.9)
+        track, branch = [(0, 0), (100, 0)], whole[cut:]
+
+        def way(i, pts, nodes):
+            la, lo = frame.ll([p[0] for p in pts], [p[1] for p in pts])
+            return {'id': i, 'tags': {'railway': 'tram'}, 'nodes': nodes,
+                    'geometry': [{'lat': float(a), 'lon': float(b)} for a, b in zip(la, lo)]}
+
+        def osm(shared):
+            ways = [way(1, [(0, 0), (60, 0), (100, 0)], [10, 11, 12]),
+                    way(2, [(60, 0)] + whole[cut + 10::10], [11 if shared else 20] + list(range(21, 21 + len(whole[cut + 10::10]))))]
+            return types.SimpleNamespace(available=lambda: True, ways=lambda match, bbox=None: [w for w in ways if match(w['tags'])])
+        archive = dt.Source('dtmp', [rec(9, whole)])
+        with mock.patch.dict(sys.modules, {'osm_local': osm(True)}), mock.patch('geo.Frame', Frame):
+            net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
+        self.assertEqual(net.report['branches joined across a gap along the archive'], 1)
+        self.assertFalse([n for n in net.nodes if len(net.at.get(n, ())) == 1 and 40 < net.nodes[n]['xy'][0] < 70])
+        fork = next(n for n in net.nodes if len(net.at.get(n, ())) == 3)
+        self.assertAlmostEqual(net.nodes[fork]['xy'][1], 0.0, delta=0.01)
+        with mock.patch.dict(sys.modules, {'osm_local': osm(False)}), mock.patch('geo.Frame', Frame):   # (OSM's ways not joined)
+            net = dn.Network(dt.Source('di', [rec(0, track), rec(1, branch)]), archive=archive)
+        self.assertEqual(net.report['branches joined across a gap along the archive'], 0)
+        self.assertEqual(net.report['branch gaps the archive closes and OSM does not join'], 1)
+
     def test_a_branch_starting_where_records_end_on_a_track_joins_it(self):
         # north of Vítězné náměstí (#934): the straight branch starts on the curving track where two more records end
         curve = [(0, 0), (40, 0), (80, 4), (110, 14)]
@@ -608,8 +707,12 @@ class Chords(unittest.TestCase):
 class Kept(unittest.TestCase):
     def test_kept_network_is_the_built_one(self):
         """DI's network kept per machine (#517): read back, it is the network built, to its last byte."""
+        import types
         smoothed = dn.SMOOTHED
-        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'TRAMDATA_CACHE': d}):
+        # (no OSM: its index would be built in the passing cache and held open; _branch_gaps then joins nothing)
+        no_osm = types.SimpleNamespace(available=lambda: False)
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'TRAMDATA_CACHE': d}), \
+                mock.patch.dict(sys.modules, {'osm_local': no_osm}):
             try:
                 dn.SMOOTHED = smoothed
                 built = dn.load_network()

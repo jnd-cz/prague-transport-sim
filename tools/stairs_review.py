@@ -5,6 +5,8 @@
     python -P -E tools/stairs_review.py --table [--lines ...]           # the table alone
     python -P -E tools/stairs_review.py --table --odd [--lines ...]     # and the places still steeper than 1:1
     python -P -E tools/stairs_review.py --import [--reviews reports/reviews]
+    python -P -E tools/stairs_review.py --flights --before ../tg-before [--after .] [--lines ...]   # the flights' set
+    python -P -E tools/stairs_review.py --import-flights [--reviews reports/reviews]
 
 - **The table** (per line): the level-0 stairs areas with a height at every outline point; those on the stairs' own
   heights (ground_mesh.StairsHeights); those that are one flight (ground_mesh.flight, #762, on those heights); the rest,
@@ -24,6 +26,17 @@
   `stairsReview`, keyed by place: a point inside the area, as lat/lon (survey area numbers change with a rebuild).
   An area holding an answered place gets no card again, unsure included: the maintainer answers unsure where the imagery
   does not show the stairs (a private garden, 2026-11-22), and another look would not either.
+- **--flights** (reports/review/stairs-flights-N.json): the flights whose ground moved MOVED m or more between two
+  builds, the build before (`--before`, a checkout or a folder holding its data/) and the one after (`--after`, this
+  checkout by default; its survey files name the flights). A flight is a level-0 stairs area the stairs' rule draws on
+  the survey's step lines (ground_mesh.StairsHeights.stepped, here without the lidar: flights()); #1010
+  changed that rule on every line, and the maintainer asked for the flights moved over 0.5 m by rule and sample
+  (#729, tools/review_rule.py; #1010's question 4, 2026-12-04). The two grounds are compared on a MOVE_GRID inside each
+  flight; its fit is the 90th percentile of |the ground - the outline's own height| at its outline points, in each
+  build. A class by the fit (FLIGHT_RULES): nearer its outline than before, as near, or farther (no rule: every one
+  asked); an answer against a class's rule splits it by how far the flight moved (FAR_MOVE), then by line. An area on
+  two lines is one place, on the first line's set. --import-flights takes the answers into data/truth.json
+  `stairsFlightsReview` by place (a point inside the area, lat/lon); an area holding an answered place gets no card.
 """
 import argparse
 import json
@@ -310,6 +323,253 @@ def write_truth(p, section, key="stairsReview"):
         fh.write(text)
 
 
+# The flights that moved between two builds (--flights; #729, the stairs' rule of #1010)
+MOVED = 0.5       # m: a flight whose ground moved this far between the builds gets into the set (maintainer, #1010)
+MOVE_GRID = 0.5   # m: the grid inside a flight its two grounds are compared on
+MOVE_INSET = 0.1  # m: that far inside the outline (on it the ground meets its neighbours')
+FIT_SAME = 0.05   # m: a fit that changed less than this is as near as before
+FAR_MOVE = 1.0    # m: the first split of a class: the flights that moved under this, and this or more
+FLIGHT_ISSUE = 715   # (the stairs' rule changed under #715's tiles, #1010; the set waits for its answers there)
+DRAWN = "as drawn: the flight's foot and top lie where the stairs' do, and it rises the way they do"
+WRONG = "wrong: the flight lies too high or too low, or rises the wrong way, or these are no such stairs"
+FLIGHT_ANSWER = {DRAWN: "drawn", WRONG: "wrong", UNSURE: UNSURE}
+FLIGHT_RULE = "the flight as the stairs' rule draws it now (#1010): on its steps, each end at its own side"
+FLIGHT_RULES = {"nearer": f"{FLIGHT_RULE}; its ground lies nearer its outline's heights than before",
+                "same": f"{FLIGHT_RULE}; its ground lies as near its outline's heights as before",
+                "farther": None}   # (farther from the outline than before, or not measured: every one asked)
+FLIGHT_SET_RULE = (f"Stairs flights whose ground moved {MOVED} m or more with the stairs' rule of #1010, by how near "
+                   "their outline's heights they lie now: a sample of each class is asked, its rule decides the rest; an "
+                   "answer against it splits the class and asks again.")
+FLIGHT_READER = ("tools/stairs_review.py --flights (an answered flight gets no card); `wrong` is evidence against the "
+                 "stairs' rule (ground_mesh.StairsHeights.stepped) for #715")
+FLIGHT_NOTE = ("The user's answers to the stairs flights review (reports/review/stairs-flights-N.json, tools/stairs_review.py "
+               "--flights, #729): whether a flight the stairs' rule of #1010 moved lies as the real stairs do. `place` is a "
+               "point inside the survey's stairs area (lat, lon); `answer` is drawn, wrong or unsure (kept for its note, "
+               "not asked again).")
+
+
+def flights(D, lines):
+    """The level-0 stairs areas of a survey file (stairs()) that the stairs' rule draws on the survey's step lines
+    (ground_mesh.StairsHeights.stepped; lines: ground_mesh.survey_edges'), judged without the lidar: the heights at the
+    first and last step come from the outline's points near them, as the rule takes them where IPR sees no flight.
+    {index: outline}. (On line 9, 748 areas hold three step lines or more; #1010 counted 174 flights.)"""
+    sh = gm.StairsHeights(D, lines, lambda x, y: np.full(len(x), np.nan))
+    return {i: outline(D["areas"][i]) for i in stairs(D) if sh.stepped(D["areas"][i], None) is not None}
+
+
+def mesh(V, F):
+    """(x, y) -> a mesh's height at points (V (n, 3) m, F triangles; ground_mesh.mesh_at: NaN off it, the highest where
+    triangles overlap), on the triangles round the points asked."""
+    Vq = np.round(np.asarray(V) * gm.Q).astype(np.int64)
+    F = np.asarray(F)
+    cx = [V[F[:, j], 0] for j in range(3)]
+    cy = [V[F[:, j], 1] for j in range(3)]
+    lo = np.column_stack([np.minimum.reduce(cx), np.minimum.reduce(cy)])
+    hi = np.column_stack([np.maximum.reduce(cx), np.maximum.reduce(cy)])
+    del cx, cy
+
+    def at(x, y):
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        if not len(x):
+            return np.zeros(0)
+        m = (hi[:, 0] >= x.min()) & (lo[:, 0] <= x.max()) & (hi[:, 1] >= y.min()) & (lo[:, 1] <= y.max())
+        return gm.mesh_at(Vq, F[m], x, y) if m.any() else np.full(len(x), np.nan)
+    return at
+
+
+def ground_of(root, ln):
+    """A build's ground of line ln (root/data/lineN.ground.json and .bin) as mesh(), or None where it has none."""
+    p = Path(root) / "data" / f"line{ln}.ground.json"
+    if not p.exists():
+        return None
+    V, by = gm.decode((Path(root) / "data" / f"line{ln}.ground.bin").read_bytes(), json.loads(p.read_text(encoding="utf-8")))
+    F = [f for f in by.values() if len(f)]
+    return mesh(V, np.vstack(F)) if F else None
+
+
+def moved(a, g, before, after, grid=MOVE_GRID):
+    """How a stairs area's ground moved from one build to the other (before, after: (x, y) -> height): {"move": the
+    largest |dz| inside it (m), "dz": that dz, "at": (x, y) of it, "fit": (before, after) the 90th percentile of
+    |ground - the outline's own height| at the outline's points (NaN where a ground has none)}, or None where the two
+    grounds share no point inside it."""
+    inner = g.buffer(-MOVE_INSET)
+    inner = g if inner.is_empty else inner
+    x0, y0, x1, y1 = inner.bounds
+    X, Y = np.meshgrid(np.arange(x0, x1 + 1e-6, grid), np.arange(y0, y1 + 1e-6, grid))
+    m = shapely.contains_xy(inner, X, Y)
+    if m.any():
+        x, y = X[m], Y[m]
+    else:   # (narrower than the grid)
+        p = inner.representative_point()
+        x, y = np.array([p.x]), np.array([p.y])
+    d = after(x, y) - before(x, y)
+    ok = np.flatnonzero(np.isfinite(d))
+    if not len(ok):
+        return None
+    j = int(ok[np.argmax(np.abs(d[ok]))])
+    P = np.array([q[:3] for q in a["r"]], float)
+    fit = []
+    for h in (before, after):
+        e = np.abs(h(P[:, 0], P[:, 1]) - P[:, 2])
+        fit.append(float(np.percentile(e[np.isfinite(e)], 90)) if np.isfinite(e).any() else float("nan"))
+    return {"move": float(abs(d[j])), "dz": float(d[j]), "at": (float(x[j]), float(y[j])), "fit": tuple(fit)}
+
+
+def flight_class(r):
+    """A moved flight's class by its fit, before against after (FLIGHT_RULES)."""
+    b, a = r["fit"]
+    if not (np.isfinite(a) and np.isfinite(b)):
+        return "farther"
+    return "nearer" if a <= b - FIT_SAME else "farther" if a >= b + FIT_SAME else "same"
+
+
+def flight_card(p, frame):
+    """The card of a moved flight p (a place: its line, area, outline g, x, y, the survey area a, moved()'s r)."""
+    lat, lon = (float(v) for v in frame.ll(p["x"], p["y"]))
+    a, r = p["a"], p["r"]
+    lo, hi = min(a["r"], key=lambda q: q[2]), max(a["r"], key=lambda q: q[2])
+    b, f = r["fit"]
+    info = (f"The stairs' rule changed (#1010): this flight's ground moved {r['dz']:+.2f} m at the red pin from the build "
+            f"before. Its outline runs from {lo[2]:.2f} m (blue pin) to {hi[2]:.2f} m (white pin); the ground at the outline "
+            f"lies {f:.2f} m from those heights (90th percentile), {b:.2f} m before. Does the flight lie as the real "
+            f"stairs do? (area {p['area']} of line {p['line']} in this build)")
+    return {"kind": "stairs flight", "id": f"flight-{lat:.5f}-{lon:.5f}", "line": p["line"], "lines": p["lines"],
+            "x": round(p["x"], 1), "y": round(p["y"], 1), "mag": round(r["move"] * 100), "status": "review",
+            "place": [round(lat, 7), round(lon, 7)],
+            "marks": [{"x": round(lo[0], 1), "y": round(lo[1], 1), "label": f"lowest {lo[2]:.2f} m", "color": FOOT},
+                      {"x": round(hi[0], 1), "y": round(hi[1], 1), "label": f"highest {hi[2]:.2f} m", "color": TOP},
+                      {"x": round(r["at"][0], 1), "y": round(r["at"][1], 1), "label": f"moved {r['dz']:+.2f} m",
+                       "color": "#ff5a3e"}],
+            "options": [DRAWN, WRONG, UNSURE], "info": info}
+
+
+def compare(lines, before, after):
+    """{line: [row]} of the flights of each line (the survey files of `after`) and how they moved from `before` to
+    `after` (roots holding data/), and the counts per line for the log."""
+    import place_files
+    rows, counts = {}, {}
+    for ln in lines:
+        D = json.loads(Path(place_files.data(str(after), ln, "dtm.json")).read_text(encoding="utf-8"))
+        fl = flights(D, gm.survey_edges(ln, root=str(after)))
+        hb, ha = ground_of(before, ln), ground_of(after, ln)
+        n = {"flights": len(fl), "compared": 0, "moved": 0, "fit": []}
+        rows[ln] = []
+        if hb is None or ha is None:
+            counts[ln] = {**n, "missing": "before" if hb is None else "after"}
+            continue
+        for i, g in fl.items():
+            r = moved(D["areas"][i], g, hb, ha)
+            if r is None:
+                continue
+            n["compared"] += 1
+            if r["move"] >= MOVED:
+                n["moved"] += 1
+                n["fit"].append(r["fit"])
+                p = g.representative_point()
+                rows[ln].append({"area": i, "g": g, "x": p.x, "y": p.y, "a": D["areas"][i], "r": r, "steep": r["move"]})
+        counts[ln] = n
+    return rows, counts
+
+
+def flight_plan(P, answers):
+    """(classes, {id: class} of the places that get a card, leaf, verdicts) over the places P (places() of compare()'s
+    rows, each with its card's id as "id"), the answered ones (answers: [(Point, answer)], inside the area) as
+    verdicts."""
+    import review_rule
+    members, verdicts, by = {c: [] for c in FLIGHT_RULES}, {}, {}
+    for p in P:
+        k, cls = p["id"], flight_class(p["r"])
+        members[cls].append(k)
+        by[k] = p
+        got = next((v for pt, v in answers if p["g"].contains(pt)), None)
+        if got is not None:
+            verdicts[k] = None if got == UNSURE else got == "drawn"
+    splits = [("moved", lambda k: f"{FAR_MOVE:.0f} m or more" if by[k]["r"]["move"] >= FAR_MOVE else f"under {FAR_MOVE:.0f} m"),
+              ("line", lambda k: by[k]["line"])]
+    leaf = {}
+    classes, ask, _ = review_rule.plan(members, FLIGHT_RULES, verdicts, {c: splits for c in FLIGHT_RULES if FLIGHT_RULES[c]},
+                                       leaf=leaf)
+    return classes, ask, leaf, verdicts
+
+
+def flight_sets(lines, before, after, frame=None):
+    """reports/review/stairs-flights-N.json of the flights that moved MOVED m or more from `before` to `after`."""
+    import review_rule
+    frame = frame or Frame()
+    rows, counts = compare(lines, before, after)
+    for ln, n in counts.items():
+        f = np.array(n["fit"]).reshape(-1, 2)
+        fit = (f"; their fit at the median {np.nanmedian(f[:, 0]):.2f} -> {np.nanmedian(f[:, 1]):.2f} m" if len(f) else "")
+        print(f"line {ln}: {n['flights']} flights on the survey's steps, {n['compared']} compared, {n['moved']} moved "
+              f"{MOVED} m or more{fit}" + (f" (no ground {n['missing']})" if n.get("missing") else ""))
+    P = places(rows)
+    for p in P:
+        p["card"] = flight_card(p, frame)
+        p["id"] = p["card"]["id"]
+    truth = json.loads((ROOT / "data" / "truth.json").read_text(encoding="utf-8"))
+    answers = [(shapely.Point(*(float(v) for v in frame.xy(*a["place"]))), a["answer"])
+               for a in (truth.get("stairsFlightsReview") or {}).get("answers", [])]
+    classes, ask, leaf, verdicts = flight_plan(P, answers)
+    for c in classes:
+        print(f"  {c['class']}: {c['members']} flights, {c['answered']} answered ({c['against']} against the rule)"
+              + (f", split by {c['splitBy']}" if c.get("into") else f", {c['cards']} cards, {c['byRule']} by the rule"))
+    for ln in lines:
+        mine = [p["id"] for p in P if p["line"] == ln]
+        cs = [{**p["card"], "class": ask[p["id"]]} for p in P if p["line"] == ln and p["id"] in ask]
+        path = ROOT / "reports" / "review" / f"stairs-flights-{ln}.json"
+        if not cs:   # (a set with no card left goes, #729)
+            if path.exists():
+                path.unlink()
+            print(f"line {ln}: no cards")
+            continue
+        body = {"schema": 1, "issue": FLIGHT_ISSUE, "line": ln, "title": "Stairs flights the stairs' rule moved: as drawn?",
+                "rule": FLIGHT_SET_RULE, "classes": review_rule.restrict(classes, leaf, verdicts, ask, mine), "findings": cs}
+        with replacing(path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(body, f, ensure_ascii=False, indent=1)
+        print(f"line {ln}: {len(cs)} cards of {len(mine)} flights")
+    return P, classes
+
+
+def import_flights(lines, reviews, frame=None):
+    """Each flight card's newest answer into data/truth.json `stairsFlightsReview`; an answer to a card no set holds
+    now (written again since) is taken at the x, y the answer keeps."""
+    found, newest, gone = {}, {}, {}
+    for ln in lines:
+        cp = ROOT / "reports" / "review" / f"stairs-flights-{ln}.json"
+        if cp.exists():
+            for c in json.loads(cp.read_text(encoding="utf-8"))["findings"]:
+                found.setdefault(c["id"], c)
+        ap = ROOT / reviews / f"line{ln}.json"
+        if ap.exists():
+            a = json.loads(ap.read_text(encoding="utf-8"))
+            items = a.get("items", a) if isinstance(a, dict) else a
+            for r in (items.values() if isinstance(items, dict) else items):
+                if r.get("kind") == "stairs flight" and r.get("v") in FLIGHT_ANSWER and str(r.get("id", "")).startswith("flight-"):
+                    if r["id"] not in newest or r.get("t", 0) > newest[r["id"]].get("t", 0):
+                        newest[r["id"]] = r
+                        if r["id"] not in found and isinstance(r.get("x"), (int, float)) and isinstance(r.get("y"), (int, float)):
+                            gone[r["id"]] = (ln, r["x"], r["y"])
+    newest = {i: r for i, r in newest.items() if i in found or i in gone}
+    for i in newest:
+        if i not in found:
+            frame = frame or Frame()
+            ln, x, y = gone[i]
+            found[i] = {"line": ln, "lines": [ln], "place": [round(float(v), 7) for v in frame.ll(x, y)]}
+    truth_p = ROOT / "data" / "truth.json"
+    got = {a["id"]: a for a in json.loads(truth_p.read_text(encoding="utf-8")).get("stairsFlightsReview", {}).get("answers", [])}
+    for i, r in newest.items():
+        c = found[i]
+        day = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "?"
+        got[i] = {"id": i, "lines": c.get("lines") or [c["line"]], "place": c["place"], "answer": FLIGHT_ANSWER[r["v"]],
+                  **({"note": r["note"]} if r.get("note") else {}),
+                  "source": f"user, stairs flights review (reports/review/stairs-flights-{c['line']}.json), {day} (#729)"}
+    write_truth(truth_p, {"note": FLIGHT_NOTE, "answers": sorted(got.values(), key=lambda a: a["id"])}, "stairsFlightsReview")
+    readers = json.loads(truth_p.read_text(encoding="utf-8"))["readers"]
+    if "stairsFlightsReview" not in readers:
+        write_truth(truth_p, {**readers, "stairsFlightsReview": FLIGHT_READER}, "readers")
+    print(f"data/truth.json stairsFlightsReview: {len(got)} answers ({len(newest)} from this import)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lines", default=LINES)
@@ -317,10 +577,24 @@ def main():
     ap.add_argument("--odd", action="store_true", help="and the places still steeper than 1:1")
     ap.add_argument("--import", dest="imp", action="store_true", help="the user's answers into data/truth.json")
     ap.add_argument("--reviews", default="reports/reviews")
+    ap.add_argument("--flights", action="store_true", help="the flights that moved between two builds: their review set")
+    ap.add_argument("--before", help="--flights: the build before (a checkout or a folder holding its data/)")
+    ap.add_argument("--after", default=str(ROOT), help="--flights: the build after (this checkout)")
+    ap.add_argument("--import-flights", dest="imp_flights", action="store_true", help="the flights' answers into data/truth.json")
     a = ap.parse_args()
     lines = a.lines.split(",")
     if a.imp:
         do_import(lines, a.reviews)
+        return
+    if a.imp_flights:
+        import_flights(lines, a.reviews)
+        return
+    if a.flights:
+        if not a.before:
+            ap.error("--flights needs --before")
+        t0 = time.time()
+        flight_sets(lines, a.before, a.after)
+        print(f"({time.time() - t0:.0f} s)")
         return
     import snapshot
     snapshot.require_current_data()  # (#835)

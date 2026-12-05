@@ -60,7 +60,7 @@ SECTION_STEP = 0.25  # m: a section's samples
 SLOPING = (0.2, 3.0)  # rise over run: between these the ground slopes; under, it is level; over, it is a wall
 OFF_LIDAR = 0.5  # m: the ground this far from IPR's raster is off it (the raster spreads a wall over 1-2 m)
 Q = 1000
-JOBS = 4  # places built at once (#843)
+JOBS = 10  # places built at once at the most (#843; #1051: 2-6 GB a place and its cores, a 24-core 64 GB machine)
 # (what one place's build takes, as the heavy-job queue counts it: GB alone and with --rings, heavy.py --history of
 # 2026-11-24 (the most of --all 3.5 GB, of --rings 5.0); one core, its CPU time 99 s in 94 s of wall)
 PLACE_GB = (3.5, 5.0)
@@ -136,10 +136,19 @@ def middle(built, mid):
     return V[used], fl.reshape(-1, 3), built["cls"][m]
 
 
-def locality(mine, theirs, corners=None):
+def moved_by(moved):
+    """Points' moves (m) counted: {points, median cm, max cm, over 1 / 5 / 20 cm}."""
+    moved = np.asarray(moved, float)
+    return {"points": int(len(moved)), "median cm": round(float(np.median(moved)) * 100, 1) if len(moved) else 0,
+            "max cm": round(float(moved.max()) * 100, 1) if len(moved) else 0,
+            "over 1 / 5 / 20 cm": [int((moved > c / 100).sum()) for c in (1, 5, 20)]}
+
+
+def locality(mine, theirs, corners=None, near=None):
     """The place's build against the written file on the middle tiles (each (V mm, F, cls)): the vertices and triangles
     of one that the other lacks; the points both hold at another height, by what gave the build's vertex its height
-    (corners: the build's {x, y, z, label})."""
+    (corners: the build's {x, y, z, label}), and with `near` (which of points (n, 2) m lie near something: a line's
+    route, tools/city_ground.py) those near it apart from those past it."""
     (V, F, _), (W, G, _) = mine, theirs
     kv, kw = keys(V), keys(W)
     only_v, only_w = V[~np.isin(kv, kw)], W[~np.isin(kw, kv)]
@@ -148,6 +157,9 @@ def locality(mine, theirs, corners=None):
            "triangles": {"built": len(F), "written": len(G), "only built": int((~np.isin(kt, ku)).sum()),
                          "only written": int((~np.isin(ku, kt)).sum())}}
     rep["same %"] = round(100 * (1 - len(only_w) / max(len(W), 1)), 3)
+    # (where: the first few of each, so that a handful of them can be looked at)
+    rep["vertices"]["only built at"] = (only_v[:5] / Q).tolist()
+    rep["vertices"]["only written at"] = (only_w[:5] / Q).tolist()
     # the same point in the plane at another height
     pa, pb = keys(only_v[:, :2]), keys(only_w[:, :2])
     both = np.intersect1d(pa, pb)
@@ -160,10 +172,11 @@ def locality(mine, theirs, corners=None):
             moved.append(min(abs(v[2] - z) for z in zb[k]) / Q)
             where.append(v)
     moved = np.asarray(moved)
-    rep["points at another height"] = {
-        "points": int(len(both)), "median cm": round(float(np.median(moved)) * 100, 1) if len(moved) else 0,
-        "max cm": round(float(moved.max()) * 100, 1) if len(moved) else 0,
-        "over 1 / 5 / 20 cm": [int((moved > c / 100).sum()) for c in (1, 5, 20)]}
+    rep["points at another height"] = dict(moved_by(moved), points=int(len(both)))
+    if near is not None:
+        m = np.asarray(near(np.asarray(where, float).reshape(-1, 3)[:, :2] / Q), bool) if len(where) else np.zeros(0, bool)
+        rep["points at another height"]["near the route"] = moved_by(moved[m])
+        rep["points at another height"]["past it"] = moved_by(moved[~m])
     rep["points in one only"] = {"built": int((~np.isin(pa, pb)).sum()), "written": int((~np.isin(pb, pa)).sum())}
     if corners is not None and len(where):
         ck = keys(np.column_stack([np.round(corners["x"] * Q), np.round(corners["y"] * Q), np.round(corners["z"] * Q)]).astype(np.int64))
@@ -420,14 +433,17 @@ def streets_of(ln, within):
     return {"squares": len(sq), "cells changed": n, "most m": round(most, 2)}
 
 
-def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False, build=True, over=False, streets=False):
+def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False, build=True, over=False, streets=False,
+        peak=None):
     """One place built, compared and measured: its report (also written to reports/places/NAME/place.json). build=False:
-    the written file alone. streets: the street surface's squares round it built too, by these tools (streets_of)."""
+    the written file alone. streets: the street surface's squares round it built too, by these tools (streets_of).
+    peak: a function giving the most memory the place's process held, GB (many()'s workers: a process a place), into
+    the report as "peak GB" for the next run's count (peak_of)."""
     import ground_mesh as gm
     ln, at, reach = str(pl["line"]), pl["at"], float(pl.get("reach") or REACH)
     mid, within = tiles_of(at, reach, ring)
     box = (at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach)
-    t0 = time.time()
+    t0, c0 = time.time(), time.process_time()
     built = mine = None
     m = STREETS_MARGIN
     st = streets_of(ln, (box[0] - m, box[1] - m, box[2] + m, box[3] + m)) if streets and build else None
@@ -463,62 +479,17 @@ def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False
         gm.picture(ln, box, os.path.join(out, "built.png"), px, by_class(*mine))
     if theirs is not None:
         gm.picture(ln, box, os.path.join(out, "written.png"), px, by_class(*theirs))
+    got = peak() if peak is not None and build else None
+    if got is not None:
+        rep["peak GB"] = round(got, 2)
+        # (the process's CPU, its threads' together: a place in a process of its own, many(). A place builds on
+        # `threads`, so the cores it keeps busy are its CPU over its seconds, not one: #1051's 12 places ran 1.5 times
+        # slower each at 6 at once than at 3. cores_of counts it so the next time)
+        rep["cpu s"] = round(time.process_time() - c0, 1)
+        rep["wall s"] = round(time.time() - t0, 1)
     with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(rep, f, indent=1, ensure_ascii=False)
     log(line_of(rep))
-    return rep
-
-
-def city_run(tile, ring=1, mesh=None, threads=4, out=None, log=print, streets=False):
-    """A tile's ground built from the city's files (#715 stage C5): the tile's slice of the city in a line's shape
-    (tools/city_tile.py, its OSM layers too) held as the city's line (tools/place_files.py HELD) and built by
-    ground_mesh.build(within=the tile and `ring` tiles round it), then against each line's written copy of the tile
-    (locality: the vertices and triangles one has, the points at another height). Its report and the pictures into
-    reports/places/city-TILE/. A line's copy holds the tracks within 60 m of its route and its survey 80 m round it,
-    the tile every track and the survey of the whole box: beds and streets the line's copy has as terrain differ by
-    rule (the issue's expected differences)."""
-    import city_tile
-    import city_tiles
-    import ground_mesh as gm
-    import place_files
-    e, n = city_tile.cell(tile)
-    city = city_tile.City(ROOT)
-    t0 = time.time()
-    sl = city_tile.slice_of(city, e, n, ring, city_tile.terrain(), osm=True)
-    place_files.HELD[place_files.CITY] = (city_tile.as_line(sl), {"areas": [a for _, a in sl["areas"]]})
-    mid, within = [(e, n)], city_tile.box_of(e, n, ring)
-    try:
-        # (the city's street surface: its file, data/city.streets.* (street_profile --city, a rebuild step), else or with
-        # `streets` its squares over the box built here, 26 s a square)
-        if streets or not os.path.exists(place_files.data(ROOT, place_files.CITY, "streets.json")):
-            import street_profile
-            t1 = time.time()
-            gm.STREETS[place_files.CITY] = street_profile.rebuilt(place_files.CITY, within)
-            log(f"city {tile}: {len(gm.STREETS[place_files.CITY])} squares of the street surface in {time.time() - t1:.0f} s")
-        built = gm.build(place_files.CITY, mesh, threads, log=log, within=within)
-    finally:
-        place_files.HELD.pop(place_files.CITY, None)
-        gm.STREETS.pop(place_files.CITY, None)
-    mine = middle(built, mid)
-    box = tile_box(e, n)
-    rep = {"tile": tile, "ring": ring, "seconds": round(time.time() - t0, 1),
-           "slice": {k: len(sl.get(k) or []) for k in ("tracks", "areas", "platforms", *city_tile.OSM)},
-           "built": measures(*mine, box), "lines": {}}
-    for ln in city_tiles.listed().get((e, n), []):
-        theirs = written(ln, mid)
-        if theirs is not None:
-            rep["lines"][ln] = {"written": measures(*theirs, box), "locality": locality(mine, theirs, built.get("corners"))}
-    out = out or os.path.join(ROOT, "reports", "places", f"city-{tile}")
-    os.makedirs(out, exist_ok=True)
-    px = 4
-    gm.picture(place_files.CITY, box, os.path.join(out, "built.png"), px, by_class(*mine))
-    for ln in rep["lines"]:
-        gm.picture(ln, box, os.path.join(out, f"line{ln}.png"), px, by_class(*written(ln, mid)))
-    with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(rep, f, indent=1, ensure_ascii=False)
-    log(f"city {tile}: {rep['built']['triangles'] if 'triangles' in rep['built'] else ''} built in {rep['seconds']:.0f} s; "
-        + "; ".join(f"line {ln} {r['locality']['same %']} % of its vertices the same, "
-                    f"{r['locality']['points at another height']['points']} at another height" for ln, r in rep["lines"].items()))
     return rep
 
 
@@ -535,12 +506,42 @@ def estimate(name, rings=False):
     return PLACE_S[1 if rings else 0]
 
 
+def peak_of(name, rings=False):
+    """The GB a place is counted at: its last run's peak (with --rings one that built the wider ring too) and a margin,
+    else PLACE_GB."""
+    try:
+        with open(os.path.join(ROOT, "reports", "places", name, "place.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        if r.get("peak GB") and (r.get("rings") or not rings):
+            return float(r["peak GB"]) * 1.15 + 0.3
+    except (OSError, ValueError):
+        pass
+    return PLACE_GB[1 if rings else 0]
+
+
+def cores_of(name, rings=False, threads=4):
+    """The cores a place is counted at: its last run's CPU over its seconds (with --rings one that built the wider ring
+    too) and a tenth more, one at the least and `threads` at the most, else `threads` (a place builds on that many)."""
+    try:
+        with open(os.path.join(ROOT, "reports", "places", name, "place.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        if r.get("cpu s") and r.get("wall s") and (r.get("rings") or not rings):
+            return max(1.0, min(float(threads), float(r["cpu s"]) / float(r["wall s"]) * 1.1))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    return float(threads)
+
+
 def one(job):
     """A place in a worker process (many()): (its name, whether it ran, all it printed, a failure's traceback too)."""
     import contextlib
     import io
     import traceback
+    import stepcache
     name, pl, kw = job
+    # (the process is the place's own, many() gives each place a fresh one: its peak is the place's)
+    own = stepcache.own_job()
+    kw = dict(kw, peak=lambda: stepcache.peak_gb(own))
     # (a text stream over bytes, not a StringIO: tools imported during the build reconfigure sys.stdout, #843)
     buf, ok = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", newline="\n"), True
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
@@ -553,38 +554,71 @@ def one(job):
     return name, ok, buf.buffer.getvalue().decode("utf-8", "replace")
 
 
-def many(todo, a, work=one, out=None):
-    """Several places in one shared turn of the heavy jobs (#843), a.jobs at once in worker processes, the longest
-    first. The turn queues for one place, then sizes the workers to what the queue leaves free once it comes
-    (HeavyJob.room) and claims what they take together. Each place's lines print whole, in the list's order; a failure prints its place's
-    and stops the rest. a.jobs 1: one after another in this process."""
-    import multiprocessing
-    from baseline_store import HeavyJob
-    out = out or sys.stdout
-    gb = PLACE_GB[1 if a.rings else 0]
-    kw = dict(ring=a.ring, mesh=a.mesh, threads=a.threads, rings=a.rings, over=a.overlay, streets=getattr(a, "streets", False))
-    n = max(1, min(a.jobs, len(todo)))
-    est = {k: estimate(k, a.rings) for k in todo}
+def fit(places, gb, cores, most):
+    """(how many places run at once, the GB and the cores they take together): of `places` (GB, cores) the largest
+    first while they fit in `gb` and `cores`, one at the least, up to `most`."""
+    n, s, c = 0, 0.0, 0.0
+    for g, k in sorted(places, reverse=True)[:max(1, most)]:
+        if n and (s + g > gb or c + k > cores + 1e-9):
+            break
+        n, s, c = n + 1, s + g, c + k
+    return n, s, c
 
-    def expect(n):  # (n at once, the longest first: the board's and the watch's time, and the backfill's)
-        return sum(est.values()) / n + max(est.values())
-    # (it queues for one place, so that it starts as soon as one fits beside the other shared jobs, and takes up to n
-    # of what they leave once its turn comes, as headless.py sizes its pages)
-    heavy = HeavyJob("ground places", share={"gb": gb, "cores": 1}, expect=expect(n))
+
+def many(todo, a, work=one, out=None):
+    """Several places in one shared turn of the heavy jobs (#843), in worker processes, the longest first, each in a
+    process of its own (its peak and its cores are the place's: peak_of and cores_of count them so the next time). The
+    turn queues for one place, then sizes itself to what the queue leaves free once it comes (HeavyJob.room): as many
+    places as their peaks and cores fit, up to a.jobs, and claims what they take together. As each place ends it reads the room again
+    and grows to what has come free since (#1051: batch I's run took 3 places for 2 h on a 24-core machine because the
+    u3 compare held 12 GB when it began, and ended minutes later). Each place's lines print whole, in the list's
+    order; a failure prints its place's and stops the rest. a.jobs 1: one after another in this process."""
+    import multiprocessing
+    import queue
+    from baseline_store import HeavyJob, processes, usage
+    out = out or sys.stdout
+    kw = dict(ring=a.ring, mesh=a.mesh, threads=a.threads, rings=a.rings, over=a.overlay, streets=getattr(a, "streets", False))
+    most = max(1, min(a.jobs, len(todo)))
+    est = {k: estimate(k, a.rings) for k in todo}
+    gbs = {k: peak_of(k, a.rings) for k in todo}
+    cos = {k: cores_of(k, a.rings, a.threads) for k in todo}
+
+    def expect(n, left=None):  # (n at once, the longest first: the board's and the watch's time, and the backfill's)
+        left = list(todo) if left is None else left
+        return sum(est[k] for k in left) / n + max((est[k] for k in left), default=0.0)
+    # (it queues for one place, so that it starts as soon as one fits beside the other shared jobs, and takes what they
+    # leave once its turn comes, as headless.py sizes its pages)
+    heavy = HeavyJob("ground places", share={"gb": max(gbs.values()), "cores": math.ceil(max(cos.values()))},
+                     expect=expect(most))
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["gb"] // gb), int(room["cores"])))
-        heavy.claim(gb=gb * n, cores=n)
+        n, budget, cbudget = fit([(gbs[k], cos[k]) for k in todo], room["gb"], room["cores"], most)
+        heavy.claim(gb=budget, cores=math.ceil(cbudget))
         heavy.expect(expect(n))
-        if n == 1:
+        if most == 1:
             for k, v in todo.items():
                 run(k, v, log=lambda s: print(s, file=out, flush=True), **kw)
             return 0
         print(f"{len(todo)} places, {n} at once, the longest first", file=out, flush=True)
-        names, done, shown = list(todo), {}, 0
-        jobs = [(k, todo[k], kw) for k in sorted(todo, key=lambda k: -est[k])]
-        with multiprocessing.get_context("spawn").Pool(n) as pool:  # (its end terminates the workers still building)
-            for name, ok, text in pool.imap_unordered(work, jobs):
+        names, done, shown, t0 = list(todo), {}, 0, time.time()
+        left = [(k, todo[k], kw) for k in sorted(todo, key=lambda k: -est[k])]
+        got, running = queue.Queue(), {}
+        # (a process a place, so its peak is its own; the pool's end terminates the workers still building)
+        with multiprocessing.get_context("spawn").Pool(most, maxtasksperchild=1) as pool:
+            while left or running:
+                for item in list(left):   # (the longest that fits; one alone whatever it takes)
+                    g, c = gbs[item[0]], cos[item[0]]
+                    if len(running) >= n:
+                        break
+                    if running and (sum(v[0] for v in running.values()) + g > budget
+                                    or sum(v[1] for v in running.values()) + c > cbudget + 1e-9):
+                        continue
+                    left.remove(item)
+                    running[item[0]] = (g, c)
+                    pool.apply_async(work, (item,), callback=got.put,
+                                     error_callback=lambda e, k=item[0]: got.put((k, False, f"{k}: {e!r}\n")))
+                name, ok, text = got.get()
+                running.pop(name, None)
                 done[name] = text
                 while shown < len(names) and (names[shown] in done or not ok):
                     if names[shown] in done:
@@ -593,6 +627,18 @@ def many(todo, a, work=one, out=None):
                 out.flush()
                 if not ok:
                     raise SystemExit(f"ground_place: {name} failed (its lines above); the places still building were stopped")
+                if left:   # (the room again: what other jobs have freed since; this run's own places hold what they hold)
+                    room = heavy.room()
+                    mine = usage(os.getpid(), processes())
+                    # (room's cores leave out this turn's own claim: they are the machine's less the other jobs')
+                    n2, b2, c2 = fit([(gbs[k], cos[k]) for k, _, _ in left] + list(running.values()),
+                                     room["gb"] + (mine[1] if mine else 0.0), room["cores"], most)
+                    if n2 > n or b2 > budget or c2 > cbudget:
+                        n, budget, cbudget = max(n, n2), max(budget, b2), max(cbudget, c2)
+                        heavy.claim(gb=budget, cores=math.ceil(cbudget))
+                        heavy.expect(time.time() - t0 + expect(n, [k for k, _, _ in left]))
+                        print(f"  the room grew: up to {n} places at once within {budget:.0f} GB and {cbudget:.0f} cores",
+                              file=out, flush=True)
     return 0
 
 
@@ -645,16 +691,7 @@ def main(argv=None):
     ap.add_argument("--locality", action="store_true", help="the fixed locality set (tools/ground_rules.py) with one "
                     "ring and with two: exit 1 unless each is 0 triangles and 0 heights differing (#865)")
     ap.add_argument("--rule", help="the places of these rules (tools/ground_rules.py RULES), comma-separated (#865)")
-    ap.add_argument("--city", help="a tile (e-1487_n-2089) built from the city's files, against each line's copy of it "
-                    "(#715 stage C5)")
     a = ap.parse_args(argv)
-    if a.city:
-        import snapshot
-        from baseline_store import HeavyJob
-        snapshot.require_current_data(ROOT)
-        with HeavyJob("city tile", share={"gb": PLACE_GB[0], "cores": 1}, expect=PLACE_S[1]):
-            city_run(a.city, a.ring, a.mesh, a.threads, streets=a.streets)
-        return 0
     import ground_rules as gr
     known = places()
     if a.list:
