@@ -69,7 +69,8 @@ SOURCES = {
     "dtmpoints": Source("archived Prague technical map (DTMP), surface points", "dtmpoints",
                         f"Street furniture (archived DTM Praha): {IPR}", "state 2024-06-30", "state"),
     # IPR Geoportál layers
-    "lod2": Source("IPR Praha 3D buildings (LOD2)", "geoportal", f"3D buildings: {IPR}", "fetched 2026-10-21..23", "fetched", "Bpv"),
+    "lod2": Source("IPR Praha 3D buildings (LOD2)", "geoportal", f"3D buildings: {IPR}",
+                   "2020 (the layer's alias BD3_2020_mp); fetched 2026-10-21..23, the whole layer 2026-12-05", "state", "Bpv"),
     "mosty3d": Source("IPR Praha 3D bridges (Mosty 3D)", "geoportal", f"3D bridges: {IPR}",
                       "photogrammetry 2001-2008", "capture", "Bpv"),
     "walls": Source("IPR Praha retaining walls", "geoportal", f"Retaining walls: {IPR}", "fetched 2026-11-06", "fetched"),
