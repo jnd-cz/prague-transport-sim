@@ -74,6 +74,9 @@ ARCHIVE_NEAR = 1.0       # m: the archive's axis this near both ends of a gap fi
 RESURVEY = 1.0, 10.0     # m: a track entered later whose dead end lies this near an older track's middle and runs beside
                          # it, this near, for this far is the older track surveyed again (Nádraží Holešovice: 2026-08-31 over
                          # 2026-01-20, 0.24 m beside it, 0.44 m at its end; the one such end in the city over 0.2 m, 2026-12-04)
+WELD_EASE = 25.0         # m from each joint of a track surveyed again with the old track over which it eases from the old
+                         # track's line onto its own survey (_eased; Nádraží Holešovice: the new record lies 0.27 m off the
+                         # old 5 m before it meets it, which made an 18-20 m radius over 5 m in the loop's 40 m curve)
 BRANCH_GAP = 4.0         # m: a dead end this near another track's middle may be a branch DI ended short of it (_branch_gaps)
 BRANCH_MEET = 0.5        # m: the archive's axis this near that track is where the branch meets it
 OSM_JOIN = 12.0          # m: OSM's tram ways along the branch and along the track share a node this near its end (Vysočanská:
@@ -860,16 +863,42 @@ class Network:
                 if (dg <= R).mean() >= 0.9:
                     self.remove_edge(g)
                     self.report['old track beside a track surveyed again dropped'] += 1
-            # (the new track's dead end onto the old track where it comes off)
+            # (the new track's dead end onto the old track where it comes off, and both its joints eased)
             c = list(ed['line'].coords)
             if end == 0:
                 c[0] = self.nodes[k]['xy']
             else:
                 c[-1] = self.nodes[k]['xy']
+            c = self._eased(c, olds)
             self.remove_edge(e)
             self.add_edge(k if end == 0 else ed['a'], ed['b'] if end == 0 else k, c, ed['src'], ed['records'], ed.get('chain'))
             self.nodes[k]['kind'] = 'resurvey'
             self.report['tracks surveyed again welded'] += 1
+
+    @staticmethod
+    def _eased(coords, olds, ease=WELD_EASE, step=1.0):
+        """A track surveyed again, its ends on the old track (`olds`: the old tracks' lines), eased onto the old track's
+        line near both ends: within `ease` m of an end a point lies at the nearest point of the old line, moved toward
+        its own place by the share w = t^3 (10 - 15 t + 6 t^2), t its distance from the end over `ease`. w and its first
+        two derivatives are 0 at the end, so at each joint the track runs on in the old track's direction and with its
+        radius, and leaves it for its own survey in an S of the least curvature over that length (#934: the maintainer,
+        2026-12-04, a weld in a smooth curve, matching the radius before or after it). Between the two stretches the
+        survey's own points stay."""
+        line = LineString(coords)
+        L = line.length
+        if L <= 0 or olds.is_empty:
+            return coords
+        k = int(math.ceil(min(ease, L / 2) / step))
+        head = np.linspace(0.0, min(ease, L / 2), k + 1)
+        tail = L - head[::-1]
+        mid = [s for s in (line.project(Point(q)) for q in coords) if head[-1] < s < tail[0]]
+        ss = np.concatenate([head, mid, tail]) if tail[0] > head[-1] else np.concatenate([head, tail[1:]])
+        q = shapely.get_coordinates(shapely.line_interpolate_point(line, ss))
+        o = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(shapely.points(q), olds), 1))
+        t = np.clip(np.minimum(ss, L - ss) / ease, 0.0, 1.0)
+        w = t ** 3 * (10 - 15 * t + 6 * t ** 2)
+        out = o + w[:, None] * (q - o)
+        return [tuple(v) for v in out]
 
     def _branch_gaps(self, archive):
         """A branch DI ends short of the track it leaves: a dead end within BRANCH_GAP of another track's middle, the

@@ -58,7 +58,7 @@ SECTION_STEP = 0.25  # m: a section's samples
 SLOPING = (0.2, 3.0)  # rise over run: between these the ground slopes; under, it is level; over, it is a wall
 OFF_LIDAR = 0.5  # m: the ground this far from IPR's raster is off it (the raster spreads a wall over 1-2 m)
 Q = 1000
-JOBS = 4  # places built at once (#843)
+JOBS = 10  # places built at once at the most (#843; #1051: 2-6 GB a place and its cores, a 24-core 64 GB machine)
 # (what one place's build takes, as the heavy-job queue counts it: GB alone and with --rings, heavy.py --history of
 # 2026-11-24 (the most of --all 3.5 GB, of --rings 5.0); one core, its CPU time 99 s in 94 s of wall)
 PLACE_GB = (3.5, 5.0)
@@ -406,14 +406,17 @@ def streets_of(ln, within):
     return {"squares": len(sq), "cells changed": n, "most m": round(most, 2)}
 
 
-def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False, build=True, over=False, streets=False):
+def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False, build=True, over=False, streets=False,
+        peak=None):
     """One place built, compared and measured: its report (also written to reports/places/NAME/place.json). build=False:
-    the written file alone. streets: the street surface's squares round it built too, by these tools (streets_of)."""
+    the written file alone. streets: the street surface's squares round it built too, by these tools (streets_of).
+    peak: a function giving the most memory the place's process held, GB (many()'s workers: a process a place), into
+    the report as "peak GB" for the next run's count (peak_of)."""
     import ground_mesh as gm
     ln, at, reach = str(pl["line"]), pl["at"], float(pl.get("reach") or REACH)
     mid, within = tiles_of(at, reach, ring)
     box = (at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach)
-    t0 = time.time()
+    t0, c0 = time.time(), time.process_time()
     built = mine = None
     m = STREETS_MARGIN
     st = streets_of(ln, (box[0] - m, box[1] - m, box[2] + m, box[3] + m)) if streets and build else None
@@ -449,6 +452,14 @@ def run(name, pl, ring=1, mesh=None, threads=4, out=None, log=print, rings=False
         gm.picture(ln, box, os.path.join(out, "built.png"), px, by_class(*mine))
     if theirs is not None:
         gm.picture(ln, box, os.path.join(out, "written.png"), px, by_class(*theirs))
+    got = peak() if peak is not None and build else None
+    if got is not None:
+        rep["peak GB"] = round(got, 2)
+        # (the process's CPU, its threads' together: a place in a process of its own, many(). A place builds on
+        # `threads`, so the cores it keeps busy are its CPU over its seconds, not one: #1051's 12 places ran 1.5 times
+        # slower each at 6 at once than at 3. cores_of counts it so the next time)
+        rep["cpu s"] = round(time.process_time() - c0, 1)
+        rep["wall s"] = round(time.time() - t0, 1)
     with open(os.path.join(out, "place.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(rep, f, indent=1, ensure_ascii=False)
     log(line_of(rep))
@@ -468,12 +479,42 @@ def estimate(name, rings=False):
     return PLACE_S[1 if rings else 0]
 
 
+def peak_of(name, rings=False):
+    """The GB a place is counted at: its last run's peak (with --rings one that built the wider ring too) and a margin,
+    else PLACE_GB."""
+    try:
+        with open(os.path.join(ROOT, "reports", "places", name, "place.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        if r.get("peak GB") and (r.get("rings") or not rings):
+            return float(r["peak GB"]) * 1.15 + 0.3
+    except (OSError, ValueError):
+        pass
+    return PLACE_GB[1 if rings else 0]
+
+
+def cores_of(name, rings=False, threads=4):
+    """The cores a place is counted at: its last run's CPU over its seconds (with --rings one that built the wider ring
+    too) and a tenth more, one at the least and `threads` at the most, else `threads` (a place builds on that many)."""
+    try:
+        with open(os.path.join(ROOT, "reports", "places", name, "place.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        if r.get("cpu s") and r.get("wall s") and (r.get("rings") or not rings):
+            return max(1.0, min(float(threads), float(r["cpu s"]) / float(r["wall s"]) * 1.1))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    return float(threads)
+
+
 def one(job):
     """A place in a worker process (many()): (its name, whether it ran, all it printed, a failure's traceback too)."""
     import contextlib
     import io
     import traceback
+    import stepcache
     name, pl, kw = job
+    # (the process is the place's own, many() gives each place a fresh one: its peak is the place's)
+    own = stepcache.own_job()
+    kw = dict(kw, peak=lambda: stepcache.peak_gb(own))
     # (a text stream over bytes, not a StringIO: tools imported during the build reconfigure sys.stdout, #843)
     buf, ok = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", errors="replace", newline="\n"), True
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
@@ -486,38 +527,71 @@ def one(job):
     return name, ok, buf.buffer.getvalue().decode("utf-8", "replace")
 
 
-def many(todo, a, work=one, out=None):
-    """Several places in one shared turn of the heavy jobs (#843), a.jobs at once in worker processes, the longest
-    first. The turn queues for one place, then sizes the workers to what the queue leaves free once it comes
-    (HeavyJob.room) and claims what they take together. Each place's lines print whole, in the list's order; a failure prints its place's
-    and stops the rest. a.jobs 1: one after another in this process."""
-    import multiprocessing
-    from baseline_store import HeavyJob
-    out = out or sys.stdout
-    gb = PLACE_GB[1 if a.rings else 0]
-    kw = dict(ring=a.ring, mesh=a.mesh, threads=a.threads, rings=a.rings, over=a.overlay, streets=getattr(a, "streets", False))
-    n = max(1, min(a.jobs, len(todo)))
-    est = {k: estimate(k, a.rings) for k in todo}
+def fit(places, gb, cores, most):
+    """(how many places run at once, the GB and the cores they take together): of `places` (GB, cores) the largest
+    first while they fit in `gb` and `cores`, one at the least, up to `most`."""
+    n, s, c = 0, 0.0, 0.0
+    for g, k in sorted(places, reverse=True)[:max(1, most)]:
+        if n and (s + g > gb or c + k > cores + 1e-9):
+            break
+        n, s, c = n + 1, s + g, c + k
+    return n, s, c
 
-    def expect(n):  # (n at once, the longest first: the board's and the watch's time, and the backfill's)
-        return sum(est.values()) / n + max(est.values())
-    # (it queues for one place, so that it starts as soon as one fits beside the other shared jobs, and takes up to n
-    # of what they leave once its turn comes, as headless.py sizes its pages)
-    heavy = HeavyJob("ground places", share={"gb": gb, "cores": 1}, expect=expect(n))
+
+def many(todo, a, work=one, out=None):
+    """Several places in one shared turn of the heavy jobs (#843), in worker processes, the longest first, each in a
+    process of its own (its peak and its cores are the place's: peak_of and cores_of count them so the next time). The
+    turn queues for one place, then sizes itself to what the queue leaves free once it comes (HeavyJob.room): as many
+    places as their peaks and cores fit, up to a.jobs, and claims what they take together. As each place ends it reads the room again
+    and grows to what has come free since (#1051: batch I's run took 3 places for 2 h on a 24-core machine because the
+    u3 compare held 12 GB when it began, and ended minutes later). Each place's lines print whole, in the list's
+    order; a failure prints its place's and stops the rest. a.jobs 1: one after another in this process."""
+    import multiprocessing
+    import queue
+    from baseline_store import HeavyJob, processes, usage
+    out = out or sys.stdout
+    kw = dict(ring=a.ring, mesh=a.mesh, threads=a.threads, rings=a.rings, over=a.overlay, streets=getattr(a, "streets", False))
+    most = max(1, min(a.jobs, len(todo)))
+    est = {k: estimate(k, a.rings) for k in todo}
+    gbs = {k: peak_of(k, a.rings) for k in todo}
+    cos = {k: cores_of(k, a.rings, a.threads) for k in todo}
+
+    def expect(n, left=None):  # (n at once, the longest first: the board's and the watch's time, and the backfill's)
+        left = list(todo) if left is None else left
+        return sum(est[k] for k in left) / n + max((est[k] for k in left), default=0.0)
+    # (it queues for one place, so that it starts as soon as one fits beside the other shared jobs, and takes what they
+    # leave once its turn comes, as headless.py sizes its pages)
+    heavy = HeavyJob("ground places", share={"gb": max(gbs.values()), "cores": math.ceil(max(cos.values()))},
+                     expect=expect(most))
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["gb"] // gb), int(room["cores"])))
-        heavy.claim(gb=gb * n, cores=n)
+        n, budget, cbudget = fit([(gbs[k], cos[k]) for k in todo], room["gb"], room["cores"], most)
+        heavy.claim(gb=budget, cores=math.ceil(cbudget))
         heavy.expect(expect(n))
-        if n == 1:
+        if most == 1:
             for k, v in todo.items():
                 run(k, v, log=lambda s: print(s, file=out, flush=True), **kw)
             return 0
         print(f"{len(todo)} places, {n} at once, the longest first", file=out, flush=True)
-        names, done, shown = list(todo), {}, 0
-        jobs = [(k, todo[k], kw) for k in sorted(todo, key=lambda k: -est[k])]
-        with multiprocessing.get_context("spawn").Pool(n) as pool:  # (its end terminates the workers still building)
-            for name, ok, text in pool.imap_unordered(work, jobs):
+        names, done, shown, t0 = list(todo), {}, 0, time.time()
+        left = [(k, todo[k], kw) for k in sorted(todo, key=lambda k: -est[k])]
+        got, running = queue.Queue(), {}
+        # (a process a place, so its peak is its own; the pool's end terminates the workers still building)
+        with multiprocessing.get_context("spawn").Pool(most, maxtasksperchild=1) as pool:
+            while left or running:
+                for item in list(left):   # (the longest that fits; one alone whatever it takes)
+                    g, c = gbs[item[0]], cos[item[0]]
+                    if len(running) >= n:
+                        break
+                    if running and (sum(v[0] for v in running.values()) + g > budget
+                                    or sum(v[1] for v in running.values()) + c > cbudget + 1e-9):
+                        continue
+                    left.remove(item)
+                    running[item[0]] = (g, c)
+                    pool.apply_async(work, (item,), callback=got.put,
+                                     error_callback=lambda e, k=item[0]: got.put((k, False, f"{k}: {e!r}\n")))
+                name, ok, text = got.get()
+                running.pop(name, None)
                 done[name] = text
                 while shown < len(names) and (names[shown] in done or not ok):
                     if names[shown] in done:
@@ -526,6 +600,18 @@ def many(todo, a, work=one, out=None):
                 out.flush()
                 if not ok:
                     raise SystemExit(f"ground_place: {name} failed (its lines above); the places still building were stopped")
+                if left:   # (the room again: what other jobs have freed since; this run's own places hold what they hold)
+                    room = heavy.room()
+                    mine = usage(os.getpid(), processes())
+                    # (room's cores leave out this turn's own claim: they are the machine's less the other jobs')
+                    n2, b2, c2 = fit([(gbs[k], cos[k]) for k, _, _ in left] + list(running.values()),
+                                     room["gb"] + (mine[1] if mine else 0.0), room["cores"], most)
+                    if n2 > n or b2 > budget or c2 > cbudget:
+                        n, budget, cbudget = max(n, n2), max(budget, b2), max(cbudget, c2)
+                        heavy.claim(gb=budget, cores=math.ceil(cbudget))
+                        heavy.expect(time.time() - t0 + expect(n, [k for k, _, _ in left]))
+                        print(f"  the room grew: up to {n} places at once within {budget:.0f} GB and {cbudget:.0f} cores",
+                              file=out, flush=True)
     return 0
 
 
