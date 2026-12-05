@@ -13,7 +13,9 @@ vertex takes the structure's height plus the offset the deck's own vertices keep
 ballast is 0.73 m under the rails on the Krejcárek viaduct). Only on a deck that has vertices on that structure, or
 an area that lies inside a model with every vertex under it (Výtoň's railway on Železniční most); any other level-1
 area under a structure is another one (a lower deck) and stays, counted. The model reaches EDGE past its faces: the
-survey's outlines and its edges part by up to a metre.
+survey's outlines and its edges part by up to a metre. Then an area's outline that still steps between storeys (a run of
+corners on another deck's edge over it, or on the storey below where no structure saw the deck) takes its own storey's
+plane there (storeys).
 
 Openings. Over an OSM way that passes under a deck (`tunnel=*`, `covered=yes`, layer -1 or above: not the metro), the
 deck's top stays on its plane across the opening: its length from the way, its width from the survey's level-0
@@ -64,6 +66,8 @@ SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
 CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
 SURFACE_TOL = 1.0  # m: a corner within it of the surface lies on it; under it by more, on a level below the deck
 SURFACE_STEP = 0.5  # m in a metre along the surface: more is a step (a bridge's edge over a lower deck), less a ramp
+STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plane a run off it takes
+STOREY_ACROSS = 1.0  # m of spread across their line: fewer, and an area's own storey is one side of it, a line
 SURFACE_REACH = 30.0  # m: the corners on their structure a low corner walks the surface from, the nearest of them
 
 
@@ -334,7 +338,9 @@ def check(areas, model, rails, surface=None):
     with np.errstate(invalid="ignore"):
         over_rails = np.isfinite(sz) & (sz - rz > SURFACE_TOL)
     on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER) & ~over_rails
-    on_surface = ~on_model & ~on_rails & np.isfinite(sz) & (z <= sz + OVER)
+    # (no OVER here: the surface is seen from above, a corner over it by more than SURFACE_TOL stands where it sees
+    # nothing, unless a cover is there, and it comes down as a low one goes up)
+    on_surface = ~on_model & ~on_rails & np.isfinite(sz)
     ref = np.where(on_model, mz, np.where(on_rails, rz, np.where(on_surface, sz, np.nan)))
     key = [("model", int(f)) if m else ("rails", 0) if r else ("surface", 0) if sf else None
            for m, f, r, sf in zip(on_model, mid, on_rails, on_surface)]
@@ -371,26 +377,40 @@ def check(areas, model, rails, surface=None):
     out["surfaceKept"] = 0
     if surface is not None:
         sf = np.array([k is not None and k[0] == "surface" for k in key])
-        cand = np.flatnonzero(low & sf)
+        # (a corner over the surface too: Hlavní nádraží's road 1258, its corner at 207.14 m among the ramp's 204-205 m,
+        # the surface 204.26 m, a peak in the deck)
+        high = (off > tol) & sf
+        cand = np.flatnonzero((low | high) & sf)
         if len(cand):
             grp = np.array([group.get(w[0], w[0]) for w in where])
             own = np.array([w[0] for w in where])
             base = np.flatnonzero(agree & np.isfinite(ref))
+            # (the walk starts where the surface sees the corner it starts from, within SURFACE_TOL of its height: by a
+            # bridge's edge the surface reads the quay 1 m inside corners Mosty 3D holds on the deck, and the walk from
+            # them ran on the quay: line 17 (-840, -1190), two corners of a notch lowered from 195.5 m to 186.6 m. And a
+            # corner comes down only to its area's own level, walked from a corner within TOL of the area's median)
+            with np.errstate(invalid="ignore"):
+                base = base[np.abs(z[base] - sz[base]) <= SURFACE_TOL]
+            med = {ai: float(np.nanmedian(z[own == ai])) for ai in set(own[cand].tolist())}
             keep = np.zeros(len(cand), bool)
             for i, n in enumerate(cand):
                 d = np.hypot(x[base] - x[n], y[base] - y[n])
-                m = base[(d <= SURFACE_REACH) & (own[base] == own[n])]
+                level = ~high[n] | (np.abs(z[base] - med[own[n]]) <= TOL)
+                m = base[(d <= SURFACE_REACH) & (own[base] == own[n]) & level]
                 if not len(m):
-                    m = base[(d <= SURFACE_REACH) & (grp[base] == grp[n])]
+                    m = base[(d <= SURFACE_REACH) & (grp[base] == grp[n]) & level]
                 if not len(m):
                     continue
                 j = m[np.argmin(np.hypot(x[m] - x[n], y[m] - y[n]))]
                 keep[i] = surface.joined(areas, where[n], where[j])
             drop = cand[~keep]
             low[drop] = False
+            high[drop] = False
             out["surfaceKept"] = int(len(drop))
+    else:
+        high = np.zeros(len(z), bool)
     held = {}
-    for n in np.flatnonzero(low):
+    for n in np.flatnonzero(low | high):
         ai, ri, vi = where[n]
         k, gr, rn = key[n], group.get(ai, ai), ref[n]
         if (gr, k) not in ok and k[0] == "model":
@@ -403,7 +423,8 @@ def check(areas, model, rails, surface=None):
                         k, rn = k2, zf
                         break
         if (gr, k) not in ok:
-            held.setdefault(ai, []).append(k)
+            if low[n]:
+                held.setdefault(ai, []).append(k)
             continue
         o = by_area.get((ai, k)) or by_class.get((gr, areas[ai]["c"], k)) or by_group[(gr, k)]
         _ring(areas[ai], ri)[vi][2] = round(float(rn + np.median(o)), 2)
@@ -559,6 +580,136 @@ def split(areas, model, checked=None):
                         checked[(idx, ri, vi)] = q[2]
         out["areas"] += 1
         out["pieces"] += len(pieces)
+    return out
+
+
+def _deck_plane(p):
+    """z over (x, y) through points p (n x 3, least squares): along their line where they lie on one (spread across it
+    under STOREY_ACROSS: one side of an area, a plane's tilt across it unknown), their median for one or two."""
+    p = np.asarray(p, float)
+    c = p[:, :2].mean(axis=0)
+    if len(p) < 2:
+        m = float(p[0, 2])
+        return lambda x, y: np.full(np.shape(x), m)
+    u, s, vt = np.linalg.svd(p[:, :2] - c, full_matrices=False)
+    across = s[1] / np.sqrt(len(p)) if len(s) > 1 else 0.0
+    if len(p) >= 3 and across >= STOREY_ACROSS:
+        A = np.column_stack([np.ones(len(p)), p[:, 0] - c[0], p[:, 1] - c[1]])
+        k = np.linalg.lstsq(A, p[:, 2], rcond=None)[0]
+        return lambda x, y: k[0] + k[1] * (np.asarray(x) - c[0]) + k[2] * (np.asarray(y) - c[1])
+    d = vt[0]
+    t = (p[:, :2] - c) @ d
+    if np.ptp(t) < 1.0:
+        m = float(np.median(p[:, 2]))
+        return lambda x, y: np.full(np.shape(x), m)
+    k = np.polyfit(t, p[:, 2], 1)
+    return lambda x, y: k[1] + k[0] * ((np.asarray(x) - c[0]) * d[0] + (np.asarray(y) - c[1]) * d[1])
+
+
+def storeys(areas, ground, checked=None, surface=None):
+    """A deck area whose outline steps between storeys takes the plane of its own storey there (in place).
+
+    Two neighbouring corners of a ring more than TOL apart and steeper than GRADE between them are a step (a deck's edge
+    over the storey below, or another deck's edge over this one); the steps cut the rings into runs. Runs within TOL
+    of one plane are one storey, the longest along the outline first; the longest storey is the area's, and the other
+    runs' corners take its plane, fitted to its corners within STOREY_REACH of them. Hlavní nádraží, line 9 (1080, -337):
+    the ramp by the station (road 1258, maintainer #1018: a smooth ramp to the junction, a one-lane connector under the
+    Magistrála's bridges) has 15 corners on the ramp at 203.8-205.2 m and two at 208.2-208.5 m, the Magistrála deck's
+    edge it passes under, 3 m up within 2-3 m.
+
+    A run stays (held) where the move cannot be: down to the storey below (the longest storey on the ground, every
+    corner within TOL of it, and another higher); more than TOL under IPR's ground (where a deck meets the street, its
+    longest storey a level below: Národní divadlo's bridgehead, line 9 (-620, -598), a sidewalk's two corners on the
+    street at 193.3 m, six by the quay at 188-189 m); and where the surface (Surface, read at the corners, the median
+    over a run) says otherwise: over it by more than SURFACE_TOL, nothing standing there seen from above (Výtoň, line 17
+    (-770, -2163): rail areas on the 197.5 m deck would have gone up to the truss's 207-210 m, the surface 197-205 m);
+    or within SURFACE_TOL of the run's own heights where it is off the longest storey's by more, the run's storey the
+    deck it sees. Beside or under another deck the surface sees that one over the run and the area's own storey where it
+    is open, and neither refusal holds (Hlavní nádraží's ramp: 207.6-209.4 m over the two corners, the ramp's own
+    within 1 m; Libeň's rail areas, line 37, their edge on the next viaduct's 210 m).
+    checked: check's record, the moved corners leave it (no structure holds them).
+    Returns {"areas": n, "vertices": n, "held": runs, "found": the areas on two storeys or more}."""
+    out = {"areas": 0, "vertices": 0, "held": 0, "found": 0}
+    for ai, a in enumerate(areas):
+        if a["l"] < 1 or a["c"] in NOT_DECK or len(a["r"]) < 3:
+            continue
+        rings = [a["r"]] + list(a.get("h", []))
+        if any(q[2] is None for ring in rings for q in ring):
+            continue
+        runs, pts, wts, ids = [], [], [], []
+        for ri, ring in enumerate(rings):
+            if len(ring) < 3:
+                continue
+            p = np.asarray(ring, float)
+            n = len(p)
+            d = np.hypot(*(np.roll(p[:, :2], -1, 0) - p[:, :2]).T)  # (segment i: from corner i to i+1)
+            dz = np.abs(np.roll(p[:, 2], -1) - p[:, 2])
+            st = np.flatnonzero((dz > TOL) & (dz > GRADE * d))
+            base = len(pts)
+            pts.extend(p.tolist())
+            wts.extend(((d + np.roll(d, 1)) / 2).tolist())
+            ids.extend((ri, vi) for vi in range(n))
+            if len(st) < 2:
+                runs.append([base + i for i in range(n)])
+                continue
+            for s0, s1 in zip(st, np.roll(st, -1)):
+                runs.append([base + (k % n) for k in range(s0 + 1, s1 + 1 + (n if s1 <= s0 else 0))])
+        if len(runs) < 2:
+            continue
+        P, W = np.asarray(pts, float), np.asarray(wts, float)
+        g = np.asarray(ground(P[:, 0], P[:, 1]), float)
+        # (the storeys: runs joined to the longest left while within TOL of its plane)
+        left = sorted(range(len(runs)), key=lambda i: -W[runs[i]].sum())
+        levels = []
+        while left:
+            mine = [left.pop(0)]
+            plane = _deck_plane(P[runs[mine[0]]])
+            for i in list(left):
+                r = runs[i]
+                if np.all(np.abs(P[r, 2] - plane(P[r, 0], P[r, 1])) <= TOL):
+                    mine.append(i)
+                    left.remove(i)
+                    plane = _deck_plane(P[[k for j in mine for k in runs[j]]])
+            levels.append(mine)
+        if len(levels) < 2:
+            continue
+        out["found"] += 1
+        levels.sort(key=lambda m: -sum(W[runs[i]].sum() for i in m))
+        own = [k for i in levels[0] for k in runs[i]]
+        with np.errstate(invalid="ignore"):
+            on_ground = bool(np.all(np.abs(P[own, 2] - g[own]) <= TOL))
+        rest = [k for m in levels[1:] for i in m for k in runs[i]]
+        if on_ground and np.any(P[rest, 2] > np.max(P[own, 2]) + TOL):
+            out["held"] += sum(len(m) for m in levels[1:])
+            continue
+        sz = surface.at(areas, [(ai, ri, vi) for ri, vi in ids]) if surface is not None else np.full(len(P), np.nan)
+        seen = np.isfinite(sz)
+        own_off = float(np.median(np.abs(P[own, 2] - sz[own])[seen[own]])) if seen[own].any() else np.nan
+        O = P[own]
+        moved = 0
+        for m in levels[1:]:
+            for i in m:
+                r = np.asarray(runs[i])
+                near = np.min(np.hypot(O[:, None, 0] - P[None, r, 0], O[:, None, 1] - P[None, r, 1]), axis=1) <= STOREY_REACH
+                plane = _deck_plane(O[near] if near.sum() >= 2 else O)
+                zr = plane(P[r, 0], P[r, 1])
+                with np.errstate(invalid="ignore"):
+                    hold = bool(np.any(zr < g[r] - TOL))
+                v = seen[r]
+                if not hold and v.any():
+                    hold = (float(np.median(zr[v] - sz[r][v])) > SURFACE_TOL
+                            or (float(np.median(np.abs(P[r, 2][v] - sz[r][v]))) <= SURFACE_TOL and own_off > SURFACE_TOL))
+                if hold:
+                    out["held"] += 1
+                    continue
+                for k, zz in zip(r, zr):
+                    ri, vi = ids[k]
+                    rings[ri][vi][2] = round(float(zz), 2)
+                    if checked is not None:
+                        checked.pop((ai, ri, vi), None)
+                    moved += 1
+        out["areas"] += bool(moved)
+        out["vertices"] += moved
     return out
 
 
@@ -731,6 +882,7 @@ def thickness(areas, model, flat):
 def summary(checked, flat, n_ramps, decks):
     """The build's record (provenance checks.decks)."""
     return {"vertices": {**checked["vertices"], "opening": flat["vertices"]}, "split": checked.get("split", {}),
+            "storeys": checked.get("storeys", {}),
             "held": checked["held"],
             "heldAreas": checked["heldAreas"], "over": checked["over"], "ramps": n_ramps, "decks": decks,
             "openings": [o for o in flat["openings"] if o.get("sagging") or o.get("src", "default") != "default"]}

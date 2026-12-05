@@ -13,10 +13,13 @@ raw/, tools/dtm.py tree_crowns), as the build reads them:
 - **on the storey below:** more than TOL under it, in a deck group (zps_decks.deck_groups) with corners on it: the
   issue's two-storey areas, the corners the check now lifts;
 - **under the surface alone:** more than TOL under it in a group with none on it (a yard under a glass roof, a deck the
-  model sees nothing of): held, as the check holds them;
+  model sees nothing of): held, as the check holds them; "below" counts by deck group, so it holds whole areas on one
+  level under a roof or a canopy the cover misses too: the issue's two-storey areas are those whose outline steps
+  between storeys (zps_decks.storeys's "found"), counted before the checks and after them;
 - **masked:** under a cover; **none:** the surface has no height there.
-Then the build's check is run with the surface (zps_decks.check(..., surface)) on a copy of the areas, and the corners
-counted again; the lifts it made (how far, where).
+Then the build's check is run with the surface (zps_decks.check(..., surface)) and the outlines' storeys
+(zps_decks.storeys) on a copy of the areas, and the corners counted again; the lifts and the lowerings made (how far,
+where).
 """
 import copy
 import json
@@ -91,40 +94,52 @@ def run_line(ln, dsm, F, model, rails_pts, top):
     ipr_ground = _ground()
     surface = zd.Surface(dsm, F, cover=cover, ground=ipr_ground)
     before, where, s = classify(areas, surface)
+    # (the areas whose outline steps between storeys, zps_decks.storeys's own count: before the checks, after both)
+    two_storeys = [zd.storeys(copy.deepcopy(areas), ipr_ground)["found"]]
     after_areas = copy.deepcopy(areas)
     checked = zd.check(after_areas, model, zd.Rails(rails_pts, ipr_ground), surface)
+    stor = zd.storeys(after_areas, ipr_ground, checked["checked"], surface)
+    two_storeys.append(zd.storeys(copy.deepcopy(after_areas), ipr_ground)["found"])
     after, _, _ = classify(after_areas, surface)
     count = lambda c: {k: sum(1 for v in c.values() if v == k) for k in ("on", "below", "under alone", "over", "none")}  # noqa: E731
     cb, ca = count(before), count(after)
     two_b = {w[0] for w, v in before.items() if v == "below"}
     two_a = {w[0] for w, v in after.items() if v == "below"}
     # (how far the check lifted the corners the surface gives)
-    lifts = []
+    lifts, downs = [], []
     for (ai, ri, vi) in where:
         z0 = zd._ring(areas[ai], ri)[vi][2]
         z1 = zd._ring(after_areas[ai], ri)[vi][2]
-        if z0 is not None and z1 is not None and abs(z1 - z0) > 1e-6 and before.get((ai, ri, vi)) == "below":
-            lifts.append((z1 - z0, ai))
+        if z0 is not None and z1 is not None and abs(z1 - z0) > 1e-6:
+            if before.get((ai, ri, vi)) == "below":
+                lifts.append((z1 - z0, ai))
+            elif before.get((ai, ri, vi)) == "over":
+                downs.append((z1 - z0, ai))
     up = np.array([d for d, _ in lifts]) if lifts else np.zeros(0)
+    dn = np.array([d for d, _ in downs]) if downs else np.zeros(0)
     by_area = {}
-    for d, ai in lifts:
+    for d, ai in lifts + downs:
         by_area.setdefault(ai, []).append(d)
     places = []
     for ai, v in sorted(by_area.items(), key=lambda kv: -len(kv[1]))[:top]:
         r = np.asarray(areas[ai]["r"], float)
-        places.append({"area": ai, "c": areas[ai]["c"], "corners": len(v), "up to": round(max(v), 2),
+        places.append({"area": ai, "c": areas[ai]["c"], "corners": len(v), "by": round(max(v, key=abs), 2),
                        "at": [round(float(r[:, 0].mean()), 1), round(float(r[:, 1].mean()), 1)]})
     out = {"cover": {"buildings": ns[0], "roofs": ns[1], "crowns": ns[2]}, "before": cb, "after": ca,
            "two-storey areas": [len(two_b), len(two_a)], "moved by the surface": checked["vertices"]["surface"],
            "lifted by (p10 / median / p90)": [round(float(np.percentile(up, p)), 2) for p in (10, 50, 90)] if len(up) else [],
-           "places": places}
+           "lowered": len(dn),
+           "lowered by (p10 / median / p90)": [round(float(np.percentile(dn, p)), 2) for p in (10, 50, 90)] if len(dn) else [],
+           "storeys": stor, "outlines on two storeys": two_storeys, "places": places}
     print(f"line {ln}: deck corners {len(where)} (cover: {ns[0]} buildings, {ns[1]} roofs, {ns[2]} crowns)")
     print(f"   before: {cb}; two-storey areas {len(two_b)}")
     out["kept"] = checked.get("surfaceKept", 0)
     print(f"   after:  {ca}; two-storey areas {len(two_a)}; the check moved {checked['vertices']}, lifted by "
-          f"{out['lifted by (p10 / median / p90)']} m; kept off the ground or off their deck's plane {out['kept']}")
+          f"{out['lifted by (p10 / median / p90)']} m, lowered {out['lowered']} by {out['lowered by (p10 / median / p90)']} m; "
+          f"kept (a step on the surface to their deck) {out['kept']}; runs of an outline on another storey {stor}; "
+          f"areas whose outline steps between storeys {two_storeys[0]} -> {two_storeys[1]}")
     for p in places:
-        print(f"      area {p['area']:5} {p['c']:9} {p['corners']:3} corners up to {p['up to']} m at ({p['at'][0]}, {p['at'][1]})")
+        print(f"      area {p['area']:5} {p['c']:9} {p['corners']:3} corners by up to {p['by']:+} m at ({p['at'][0]}, {p['at'][1]})")
     return out
 
 

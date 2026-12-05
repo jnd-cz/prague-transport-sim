@@ -617,6 +617,38 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   underside 1.2 m apart, and Libeň's railway areas lie about 1 m under the top: a piece keeps its offset from the top,
   the nearest face flipped between the two.
   The rails, not our track profile, check the decks: `line_heights.py` runs after `dtm.py` and reads its sidecar.
+- **Where neither Mosty 3D nor the rails are, IPR's surface model checks the decks, and an outline's runs on another
+  storey take the deck's own plane** (#1018 step 3, `tools/zps_decks.py` `Surface`, `storeys`;
+  `tools/bench/deck_planes.py`). The surface model (#1052, 0.13 m high) is read 1 m inside the area at each corner,
+  under no OSM building, survey roof or register tree (a 4 m crown); it gives a deck within 0.11-0.23 m, so a corner
+  within 1 m of it is on it. One further off, under or over, takes it and its deck's offset only where the surface runs
+  on from the area's nearest corner on a structure (30 m at most) without a step over 0.5 m in a metre: under a higher
+  bridge it climbs that bridge's edge (lifts of 19-27 m without the walk, a sidewalk under the Chotkova ramp at Klárov,
+  line 22). The walk starts at a corner the surface sees at its height (within 1 m), and one that comes down walks
+  from its area's own level (within 2 m of the area's median): by a bridge's edge on line 17 (-840, -1190) the surface
+  reads the quay 1 m inside corners Mosty 3D holds on the deck, and a walk from them brought a notch down 8.9 m.
+  Raised rails yield where the surface stands over 1 m above them (Hlavní nádraží's ramp beside the tram's cutting,
+  line 9: its edge pinned to the rails at 201.83 m under the ramp's 203.4-204.4 m, a tent across it).
+  The surface cannot see a deck under another one: there the outline tells. Neighbouring corners more than 2 m apart
+  and steeper than 25 % (the split's GRADE) are a step; runs between steps on one plane are a storey; the longest
+  storey along the outline is the area's, and the other runs take its plane. Hlavní nádraží's ramp (road 1258; the
+  maintainer, #1018: a smooth ramp to the junction over the tram track, a one-lane connector under the Magistrála's
+  bridges) kept two corners on the Magistrála deck's edge at 208.2-208.5 m, 3 m over its own within 2-3 m; they now
+  meet the connector's 204.8-205.2 m. A run stays where the move cannot be: down to the storey below (a longest storey
+  on the ground with a higher one beside it); more than 2 m under IPR's ground (on line 9 four such lowerings went
+  2.3-5.5 m under it, the surface agreeing with the old heights within 0.4-0.6 m; Národní divadlo's bridgehead: a
+  sidewalk's two corners on the street at 193.3 m, six by the quay at 188-189 m); over the surface by more than 1 m
+  (Výtoň, line 17: rail areas on the 197.5 m deck would have gone up to the truss's 207-210 m, the surface 197-205 m;
+  a deck on line 17 9 m up over corners the surface sees on the ground); or where the surface sees the run's heights
+  and not the longest storey's. Beside or under another deck the surface sees that one over the run and the area's own
+  storey where it is open, and the run moves: the ramp's two corners, Libeň's rail areas whose edge took the next
+  viaduct's 210 m. On the five lines (lines 9, 17, 22, 23, 37): the areas whose outline steps between storeys went
+  from 26 / 17 / 5 / 5 / 14 to 5 / 12 / 2 / 1 / 8, each one left held for one of those reasons; the surface moved
+  108 / 93 / 49 / 21 / 75 corners (the lifts a median 2.4-4.4 m) and kept 224-719 for a step on the way; the runs
+  moved 182 corners in 49 areas. Deck corners more than 2 m under the surface in a deck with corners on it went from
+  442 / 824 / 499 / 267 / 348 to 390 / 762 / 481 / 264 / 261; of line 9's left, the most are whole areas on one level
+  under something the cover misses (a paved area's 16 corners all at 196.5 m by Národní divadlo, the surface
+  200-205 m over it) and corners of the decks there beside the theatre, not a storey under their own.
 - **The contact wire comes down under a low structure** (#71, `src/wire.js`, the lint `wireUnderStructures`). What of the
   bridge models stands within 1.0 m of a drawn track's axis from 3.6 m over its rails is over the collector; the wire
   passes 0.15 m under the lowest of it, never lower than 3.9 m (the T3's collector reaches down to 3.89 m,
