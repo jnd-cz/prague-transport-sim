@@ -62,7 +62,7 @@ RAMP_OVER, RAMP_LOW = 4.0, 1.0  # a deck area this far over IPR somewhere and wi
 SURFACE_OFFSET = 0.13  # m: the surface model over the terrain and the survey on open street, every line (#1052)
 SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
 CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
-SURFACE_GROUND = 0.7  # m off IPR's terrain: a corner on the storey below, which the surface may lift
+SURFACE_TOL = 1.0  # m: a corner within it of the surface lies on it; under it by more, on a level below the deck
 
 
 class Model:
@@ -302,8 +302,10 @@ def check(areas, model, rails, surface=None):
     key = [("model", int(f)) if m else ("rails", 0) if r else ("surface", 0) if sf else None
            for m, f, r, sf in zip(on_model, mid, on_rails, on_surface)]
     off = z - ref
-    agree = np.abs(off) <= TOL
-    low = off < -TOL
+    # (the surface model reads a deck within 0.1-0.2 m, #1052; a model's top stands up to 1.7 m over it, parapets)
+    tol = np.array([SURFACE_TOL if k is not None and k[0] == "surface" else TOL for k in key])
+    agree = np.abs(off) <= tol
+    low = off < -tol
     out["over"] = int((off > TOL).sum())
     out["checked"] = {where[n]: float(ref[n]) for n in np.flatnonzero(np.isfinite(ref))}
     group = deck_groups(areas)
@@ -323,21 +325,20 @@ def check(areas, model, rails, surface=None):
     # (the surface is everywhere: a lower deck's corner under a higher bridge, or under a roof the cover misses, is
     # more than TOL under it too, and its deck has corners on it where it peeks out. A corner the surface lifts took
     # the ground's line: it lies on IPR's terrain (SURFACE_GROUND), and the surface there lies within TOL of the plane
-    # through its deck's own corners on the surface within PLANE_REACH; else it stays, counted. Without these, lifts of
+    # through its deck's own corners on their structure (a model's, the rails', the surface's) within PLANE_REACH;
+    # else it stays, counted. Without these, lifts of
     # 19-27 m: a sidewalk under the Chotkova ramp at Klárov, line 22 (-1014, 224), onto the road over it)
     out["surfaceKept"] = 0
     if surface is not None:
         sf = np.array([k is not None and k[0] == "surface" for k in key])
         cand = np.flatnonzero(low & sf)
         if len(cand):
-            g = np.asarray(surface.ground(x[cand], y[cand]), float) if surface.ground is not None else np.full(len(cand), np.nan)
             grp = np.array([group.get(w[0], w[0]) for w in where])
             own = np.array([w[0] for w in where])
-            base = np.flatnonzero(agree & sf)
+            # (the deck's level from every corner on its own structure: a model's, the rails', the surface's)
+            base = np.flatnonzero(agree & np.isfinite(ref))
             keep = np.zeros(len(cand), bool)
             for i, n in enumerate(cand):
-                if not abs(z[n] - g[i]) <= SURFACE_GROUND:
-                    continue
                 # (the area's own corners on the surface first, its deck group's where it has too few: a ramp joined
                 # to a higher viaduct, Hlavní nádraží's road 1258 by the station, line 9 (1089, -330), took the
                 # viaduct's 208-210 m plane against its own 204-205 m and kept its corner on the ground)
@@ -349,7 +350,7 @@ def check(areas, model, rails, surface=None):
                     continue
                 A = np.column_stack([x[m] - x[n], y[m] - y[n], np.ones(len(m))])
                 c, *_ = np.linalg.lstsq(A, z[m], rcond=None)
-                keep[i] = abs(ref[n] - c[2]) <= TOL
+                keep[i] = abs(ref[n] - c[2]) <= SURFACE_TOL
             drop = cand[~keep]
             low[drop] = False
             out["surfaceKept"] = int(len(drop))
