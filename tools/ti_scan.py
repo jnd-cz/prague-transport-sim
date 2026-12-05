@@ -39,7 +39,9 @@ import ti_supports as T  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "raw", "dtm-ti-wms", "scan.json")
-PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "drawings")
+PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "drawings")      # (each folder a zip of the snapshot's, unzipped flat)
+ST_PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "stations")
+CABLE_PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "cables")
 GTFS = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 PHASES = ("tram", "trolleybus", "rail", "rest")
 WIN = T.WIN              # m: half a drawing's side (160 m at 0.2 m a pixel), and the grid's step
@@ -353,7 +355,7 @@ def blobs(rgb, e0, n0, half, least=2):
     return out
 
 
-def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, stop=None, log=print, save=None, pngs=PNGS):
+def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, stop=None, log=print, save=None, pngs=ST_PNGS):
     """The electric network's stations over Prague: drawings of 2 ST_HALF m, each station within ST_NEAR m of `near`
     (shapely, city frame) asked."""
     import numpy as np
@@ -379,8 +381,8 @@ def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, sto
             p["layers"] = "el_ved_st_p"
             png = draw(p)
             if pngs:
-                os.makedirs(os.path.join(pngs, "stations"), exist_ok=True)
-                with replacing(os.path.join(pngs, "stations", f"{e0:.0f}_{n0:.0f}_{ST_HALF:.0f}.png"), "wb") as fh:
+                os.makedirs(pngs, exist_ok=True)
+                with replacing(os.path.join(pngs, f"{e0:.0f}_{n0:.0f}_{ST_HALF:.0f}.png"), "wb") as fh:
                     fh.write(png)
             st["tiles"][key] = {"e": round(e0, 1), "n": round(n0, 1),
                                 "blobs": blobs(np.asarray(Image.open(io.BytesIO(png)).convert("RGB")), e0, n0, ST_HALF)}
@@ -402,7 +404,7 @@ def stations(held, frame, near, city, draw=fetch_png, ask=None, pause=PAUSE, sto
     return n
 
 
-def cables(held, frame, draw=fetch_png, pause=PAUSE, stop=None, log=print, save=None, pngs=PNGS):
+def cables(held, frame, draw=fetch_png, pause=PAUSE, stop=None, log=print, save=None, pngs=CABLE_PNGS):
     """The electric routes' drawing (el_ved_trasa: every owner's cables) over each tram and trolleybus window, kept."""
     cb = held.doc.setdefault("cables", {})
     todo = [(k, w) for k, w in held.doc["windows"].items() if w["phase"] in ("tram", "trolleybus") and k not in cb]
@@ -413,8 +415,8 @@ def cables(held, frame, draw=fetch_png, pause=PAUSE, stop=None, log=print, save=
         p = T.drawing(w["e"], w["n"])
         p["layers"] = "el_ved_trasa"
         png = draw(p)
-        os.makedirs(os.path.join(pngs, "cables"), exist_ok=True)
-        with replacing(os.path.join(pngs, "cables", f"{w['e']:.0f}_{w['n']:.0f}.png"), "wb") as fh:
+        os.makedirs(pngs, exist_ok=True)
+        with replacing(os.path.join(pngs, f"{w['e']:.0f}_{w['n']:.0f}.png"), "wb") as fh:
             fh.write(png)
         cb[key] = len(png)
         if save and i % 20 == 0:
