@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
     python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions
+    python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
     {"host": "<FTP host>", "user": "<FTP user>", "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
@@ -35,6 +36,11 @@ A rollback is a deploy from the older commit.
 --reports also uploads reports/headless/*.json (for ?review=reports/headless/line17-lint.json).
 Review verdicts (#136): tools/review.php goes up as review.php and stores them in reviews/ (no direct
 access); --pull-reviews only fetches reviews/*.json into reports/reviews/, merged with what is there.
+The review directory's index (reports/review/index.json) is shared with the branches (#1076): --review-set, run in a
+branch's worktree (the config then from ../tg-deploy when the checkout has none), uploads only its sets (by default
+those it changed since origin/main) and adds or replaces only their entries in the host's index, leaving the
+manifest alone; a deploy keeps the host's entries of sets it does not send while their files are on the host and
+their issue is open (tools/review_sets.py kept).
 """
 import argparse
 import base64
@@ -280,6 +286,97 @@ def password(cfg):
     return getpass.getpass(f"FTP password for {cfg['user']}@{cfg['host']}: ")
 
 
+INDEX = "reports/review/index.json"
+# a branch's worktree has no deploy.local.json: --review-set reads the deploy checkout's (tools/autodeploy.py's)
+DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
+
+
+def fetch(ftp, rel):
+    """A file's bytes from the host, None when it is not there."""
+    buf = io.BytesIO()
+    try:
+        ftp.retrbinary(f"RETR {rel}", buf.write)
+    except ftplib.error_perm:
+        return None
+    return buf.getvalue()
+
+
+def as_json(raw):
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def keep_review_sets(ftp, local, hashes, remote, up, gone):
+    """A deploy of main keeps the sets the host's index lists that main does not send (#1076: every deploy of main
+    dropped the branches' sets, uploaded by hand, from the review directory, #447): review_sets.kept on the host's
+    index and the names in its reports/review/ after the deploy. Returns local, hashes and the plan with that index."""
+    raw = ftp.again(INDEX, lambda: fetch(ftp, INDEX))
+    folder = review_sets.PREFIX.rstrip("/")
+    on_host = set(ftp.again(folder, lambda: listing(ftp, folder))) - {r.rsplit("/", 1)[-1] for r in gone if r.startswith(review_sets.PREFIX)}
+    shas = {r: h for r, h in hashes.items() if r.startswith(review_sets.PREFIX)}
+    index, keep, closed = review_sets.kept(json.loads(local[INDEX]), as_json(raw), on_host, set(up), shas,
+                                           info=review_sets.issues)
+    said = [f"{what} {len(fs)} ({', '.join(f.rsplit('/', 1)[-1] for f in fs)})"
+            for what, fs in (("kept the branches' sets:", keep), ("dropped, their issue closed:", closed)) if fs]
+    if said:
+        print("review index: " + "; ".join(said))
+    local = {**local, INDEX: json.dumps(index, ensure_ascii=False, indent=1).encode()}
+    hashes = {**hashes, INDEX: digest(local[INDEX])}
+    # (the index is compared with the host's own, not with the manifest's record of it: a branch's upload changed it)
+    up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None else None})
+    return local, hashes, up, gone
+
+
+def changed_sets():
+    """The sets this checkout changed since it left origin/main, uncommitted and new ones too (--review-set's default)."""
+    base = git("merge-base", "origin/main", "HEAD")
+    names = git("diff", "--name-only", "--diff-filter=AMR", base, "--", review_sets.PREFIX).splitlines()
+    names += git("ls-files", "--others", "--exclude-standard", "--", review_sets.PREFIX).splitlines()
+    return sorted({n for n in names if n.endswith(".json") and n != INDEX})
+
+
+def review_set_up(conf, names, connect, dry_run=False):
+    """A branch's review sets onto the test host (#1076): the files, and the host's index with only their entries
+    added or replaced (review_sets.with_sets). The server's manifest is left alone: a set file that is not in it is
+    never deleted by a deploy, and a deploy of main keeps its entry while the host has the file (keep_review_sets)."""
+    cfg = target(conf, None)  # (only the test site has the review tools)
+    files = sorted({review_sets.PREFIX + os.path.basename(n) for n in names} if names else changed_sets())
+    if not files:
+        raise SystemExit("no review set changed on this branch: name the files (--review-set reports/review/NAME.json)")
+    ours = review_sets.build(root=ROOT)
+    missing = [f for f in files if f not in {s["file"] for s in ours["sets"]}]
+    if missing:
+        raise SystemExit(f"not a review set here (no such file, or no findings): {', '.join(missing)}")
+    shas = {f: digest(os.path.join(ROOT, f)) for f in files}
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    ftp = Host(connect, cfg, password(cfg))
+    try:
+        def merged():
+            return review_sets.with_sets(as_json(ftp.again(INDEX, lambda: fetch(ftp, INDEX))), ours, set(files), branch, shas)
+        index = merged()
+        print(f"{cfg['name']}: {len(files)} review sets of {branch} ({', '.join(os.path.basename(f) for f in files)}); "
+              f"the index then lists {len(index['sets'])} sets")
+        if dry_run:
+            return
+        made = set()
+        for f in files:
+            ftp.again(f, lambda f=f: upload(ftp, f, os.path.join(ROOT, f), made))
+        # (the host's index read again just before it is replaced: another upload meanwhile stays in it)
+        body = json.dumps(merged(), ensure_ascii=False, indent=1).encode()
+        ftp.again(INDEX, lambda: upload(ftp, INDEX, body, made))
+        back = as_json(ftp.again(INDEX, lambda: fetch(ftp, INDEX))) or {}
+        lost = [f for f in files if f not in {s.get("file") for s in back.get("sets") or []}]
+        if lost:
+            raise SystemExit(f"the host's index lacks {', '.join(lost)} after the upload: run it again")
+    finally:
+        try:
+            ftp.quit()
+        except (ftplib.Error, OSError):
+            pass
+
+
 def connect(cfg, pw):
     ftp = ftplib.FTP_TLS(cfg["host"], timeout=60)
     ftp.login(cfg["user"], pw)
@@ -509,11 +606,18 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     ap.add_argument("--target", help="the target in deploy.local.json (default: test, the top level)")
     ap.add_argument("--pull", "--pull-reviews", dest="pull", action="store_true",
                     help="only fetch the review verdicts and the feedback notes (every target unless --target)")
+    ap.add_argument("--review-set", nargs="*", metavar="FILE",
+                    help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
     args = ap.parse_args(argv)
-    if not os.path.exists(CONFIG):
+    config = CONFIG if os.path.exists(CONFIG) or args.review_set is None else DEPLOY_CHECKOUT_CONFIG
+    if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
-    with open(CONFIG, encoding="utf-8") as fh:
+    with open(config, encoding="utf-8") as fh:
         conf = json.load(fh)
+    if args.review_set is not None:
+        if args.target not in (None, "test"):
+            raise SystemExit("--review-set goes to the test site only: the review tools are there")
+        return review_set_up(conf, args.review_set, connect, args.dry_run)
     if args.pull:
         failed = []
         for name in [args.target] if args.target else ["test", *(conf.get("targets") or {})]:
@@ -548,6 +652,8 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
         # (version.json changes every time; it goes up last, whatever else does. Planned with the rest, so
         # the manifest's entry for it is not taken for a file gone from the site: #207)
         up, gone = plan(hashes, remote)
+        if not public:
+            local, hashes, up, gone = keep_review_sets(ftp, local, hashes, remote, up, gone)
         up = [r for r in up if r != "version.json"]
         size = sum(len(local[r]) if isinstance(local[r], bytes) else os.path.getsize(local[r]) for r in up)
         print(f"{cfg['name']} {commit[:7]}{' ' + tag(commit) if tag(commit) else ''}: {len(up)} files to upload ({size / 1e6:.1f} MB), {len(gone)} to delete, "
