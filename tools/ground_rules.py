@@ -27,7 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # rule's, tried on places (tools/tiers.py).
 TOOLS = ("tools/ground_mesh.py", "tools/ground_partition.py", "tools/bed_surface.py", "tools/wall_lines.py",
          "tools/covers.py", "tools/ties.py", "tools/ipr_dtm.py", "tools/ipr_pits.py", "tools/street_profile.py",
-         "tools/place_files.py")   # (whose files the build reads: a line's or the city's, #715)
+         "tools/place_files.py",   # (whose files the build reads: a line's or the city's, #715)
+         "tools/survey_street.py")  # (what street_profile.py fits the streets to, #1018)
 # (street_profile.py builds the street surface the ground reads from data/lineN.streets.*: its rules show on a place
 # built with its squares, `streets` below, ground_place.py --streets)
 
@@ -150,6 +151,18 @@ RULES = {
                    "ramp-to-an-underpass-between-walls", "walkway-under-a-slab", "rasinovo-quay", "sidewalk-on-a-quay-wall", "sidewalk-under-a-road-wall",
                    "wall-above-a-lower-walkway", "krejcarek-ramp", "branik-platform-ramps", "modranska-skola-ramp",
                    "vysehrad-wall-over-the-ramp"],
+    },
+    "survey-streets": {
+        "what": "the streets fitted to the survey's surface: each carriageway area's level from its outline, a crown from "
+                "the lidar held to 0 on the survey's lines, the lidar where an area fails (#1018); tried on places with the "
+                "street surface's squares built (--streets)",
+        "code": ["survey_street.*", "street_profile.street_lidar", "street_profile.SURVEY", "street_profile.survey_log",
+                 "street_profile.pilot"],
+        "streets": True,
+        "places": ["liben-street-under-the-railway-deck", "slanska-street-under-a-bridge", "narodni-divadlo-bridgehead",
+                   "street-over-an-underpass", "hlavni-nadrazi-under-the-magistrala", "krejcarek-ramp",
+                   "modrany-viaduct-ramps", "taboritska-road-pit", "platnerska-road-pit", "vinohradska-raised-corridor",
+                   "vinohradska-crossing", "belohorska-plain-kerb"],
     },
     "lidar-pits": {
         "what": "IPR's pits under the survey's streets, filled from their rim, and its ramps under a deck's end, cut to "
