@@ -106,6 +106,29 @@ class Places(unittest.TestCase):
         self.assertNotEqual(a[far]["edges"], b[far]["edges"])
         self.assertEqual(a[near], b[near])
 
+    def test_a_long_edge_changed_far_from_a_tile_leaves_its_key(self):
+        # (#1044's proof: a change along a long edge 300 m from a tile left it stale and its mesh as it was)
+        x0, y0, x1, y1 = box(E0, N0)
+        long = [(x0 + 10 + 10 * k, y0 + 100) for k in range(200)]            # (2 km east from the tile)
+        edges, heights = [long], [[100 + k for k in range(1000)]]
+        cells = [(E0, N0), (E0 + 3, N0)]
+        a = K.places_of(city(edges, heights, []), cells)
+        far = [list(heights[0])]
+        far[0][900] += 1                                                     # (1.8 km along: in the far tile's reach)
+        b = K.places_of(city(edges, far, []), cells)
+        near, there = K.geo.tile_name(*cells[0]), K.geo.tile_name(*cells[1])
+        self.assertEqual(a[near]["edges"], b[near]["edges"])
+        self.assertNotEqual(a[there]["edges"], b[there]["edges"])
+        # (a gap in the heights from the near tile to the change: the gap is filled between its ends, so the near
+        # tile's stretch reaches the far end's height)
+        gap = [list(heights[0])]
+        for k in range(100, 905):
+            gap[0][k] = None
+        c = K.places_of(city(edges, gap, []), cells)
+        gap[0][905] += 1
+        d = K.places_of(city(edges, gap, []), cells)
+        self.assertNotEqual(c[near]["edges"], d[near]["edges"])
+
     def test_a_pass_changed_changes_the_edges_it_joins(self):
         near = K.geo.tile_name(*self.cells[0])
         a, b = self.digests(), self.digests(passes=[(0, 1, 1, 1)])
