@@ -618,7 +618,7 @@ ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-
 GPU_ARGS = [*gpu.HARDWARE, *ARGS[3:]]  # (WebGL on the machine's GPU, tools/gpu.py)
 PAGES = 8  # pages at once by default (sysinfo.workers caps it by cores and free memory)
 PAGE_GB, PAGE_CORES = 4.0, 2  # a page's memory and cores, as the queue counts them (HeavyJob's share, #728)
-PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True}  # (how the pages draw: --draw, --viewport, --gpu,
+PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": ""}  # (how the pages draw: --draw, --viewport, --gpu,
 # #411; keepgeo: every ground tile held and the geometry kept, as the checks read it; False: as a player loads it, #30)
 
 
@@ -761,7 +761,7 @@ def load_page(browser, url, line, timeout, opts=None):
     page.on("pageerror", lambda e: errors.append(str(e)))
     t0 = time.monotonic()
     try:
-        page.goto(f"{url}/index.html?line={line}{'&keepgeo' if opts['keepgeo'] else ''}", timeout=min(120_000, timeout * 1000))
+        page.goto(f"{url}/index.html?line={line}{'&keepgeo' if opts['keepgeo'] else ''}{''.join('&' + q for q in opts['params'].split('&') if q)}", timeout=min(120_000, timeout * 1000))
         # loaded: the loading screen is hidden and the title names the line (as batch.html waits)
         page.wait_for_function(
             f"() => document.getElementById('loading')?.classList.contains('hidden') && document.title.includes('{line}')",
@@ -975,6 +975,8 @@ def main():
     ap.add_argument("--player", action="store_true",
                     help="each run twice: in the checks' world (?keepgeo) and loaded as a player loads it (the ground's "
                          "tiles streamed round the tram, drawn), the counts side by side (#710)")
+    ap.add_argument("--params", default="", help="added to each page's address, e.g. ground=tiles (the ground from the "
+                    "city's tile files, #715); the baselines compared with are the plain pages'")
     ap.add_argument("--no-measure-base", action="store_true",
                     help="with --compare: do not measure seedless runs at the merge base when it has no baseline")
     a = ap.parse_args()
@@ -997,7 +999,7 @@ def main():
         vw, vh = (int(v) for v in a.viewport.lower().split("x"))
     except ValueError:
         ap.error(f"--viewport WxH, not {a.viewport!r}")
-    page_opts = {"draw": a.draw, "viewport": (vw, vh), "gpu": a.gpu}
+    page_opts = {"draw": a.draw, "viewport": (vw, vh), "gpu": a.gpu, "params": a.params}
     checks = [c.strip() for c in a.checks.split(",") if c.strip()]
     for c in checks:
         if c not in CALLS:
