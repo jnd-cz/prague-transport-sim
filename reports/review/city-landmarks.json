@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "issue": 715,
+ "line": "17",
+ "title": "The city's landmarks: where the 3D buildings (2020) and the surface model (2026) disagree",
+ "findings": [
+  {
+   "kind": "landmark the surface misses",
+   "id": "b3d:183806",
+   "title": "a landmark 77 m high in the 3D buildings (2020), 15 m in the surface model (2026)",
+   "x": 267.87,
+   "y": -7947.99,
+   "mag": 62.7,
+   "status": "review",
+   "height": 77.3,
+   "surface": 14.6,
+   "base": 228.6,
+   "marks": [
+    {
+     "x": 267.87,
+     "y": -7947.99,
+     "label": "the building's middle",
+     "color": "#ff2fd0"
+    }
+   ],
+   "options": [
+    "it stands as the 3D buildings have it: a landmark",
+    "gone or lower since 2020: no landmark",
+    "unsure"
+   ],
+   "info": "IPR's 3D buildings (2020) have a building 77 m high here (its base at 229 m), which the landmark rule draws far away. IPR's surface model of 2026 sees at most 15 m over the terrain within its outline. Does it stand as the 3D buildings have it (a slender spire the surface's 1 m cells miss), or is it gone or lower now? The orthophoto (2026) and Street View show it."
+  }
+ ]
+}

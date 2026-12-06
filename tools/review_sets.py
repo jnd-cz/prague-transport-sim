@@ -20,6 +20,10 @@ their rules decide without a card (`classes`, `byRule`), and lists what does not
 The kerb review lists are sets too (#334), though no file holds them: they lie in each line's survey data
 (tools/kerbs.py), where review mode reads them, so they always match the published build. Their entries carry the
 findings' ids, for the page to count answers without loading a 10 MB survey file for each line.
+
+On the test host the index is shared by main and the branches (#1076): a branch's set goes up alone into the index
+the host has (`python -P -E tools/deploy.py --review-set FILE`, with_sets), and a deploy of main keeps the host's sets
+it does not send (kept).
 """
 import json
 import os
@@ -202,6 +206,50 @@ def build(root=ROOT, github=True):
     # page takes the deploy's time from version.json, #386)
     return {"commit": commit, "repo": "jnd-cz/prague-transport-sim",
             "lines": known_lines, "sets": ss, "questions": questions() if github else []}
+
+
+# The test host's index is shared by main and the branches (#1076): a branch's set goes up alone (deploy.py
+# --review-set), into the index the host has, and a deploy of main keeps the sets it does not send.
+PREFIX = "reports/review/"
+
+
+def with_sets(host, ours, files, branch, shas):
+    """The host's index with these files' entries taken from ours (a branch's index), each marked with its branch and
+    the hash of the file sent (`branch`, `sha256`: a deploy of main keeps it while the host holds that file). A host
+    without an index gets ours with only these sets and the kerb lists."""
+    mine = {s["file"]: {**s, "branch": branch, "sha256": shas[s["file"]]} for s in ours["sets"] if s["file"] in files}
+    base = host if isinstance(host, dict) and isinstance(host.get("sets"), list) else \
+        {**ours, "sets": [s for s in ours["sets"] if not s["file"].startswith(PREFIX)]}
+    sets = [mine.pop(s.get("file"), s) for s in base["sets"]]
+    return {**base, "sets": sets + sorted(mine.values(), key=lambda s: s["file"]),
+            **({"questions": ours["questions"]} if ours.get("questions") else {})}
+
+
+def kept(index, host, on_host, sent, shas, info=issues):
+    """Main's index for a deploy, with the host index's sets that stay: a set whose file is on the host after the
+    deploy (on_host: the names in reports/review/) and not in main's index, and a branch's version of a main set when
+    the deploy does not send main's file again (sent) and main's differs from it (shas: main's files' sha256). Their
+    issues are asked again (info), and a set whose issue has closed is dropped, as build() drops the kerb lists.
+    Returns (the index, the files kept, the files dropped as closed)."""
+    ours = {s["file"]: s for s in index["sets"]}
+    keep = []
+    hs = host.get("sets") if isinstance(host, dict) else None
+    for s in hs if isinstance(hs, list) else []:
+        f = s.get("file") if isinstance(s, dict) else None
+        if not isinstance(f, str) or not f.startswith(PREFIX) or f[len(PREFIX):] not in on_host:
+            continue
+        if f in ours and (not s.get("branch") or f in sent or s.get("sha256") == shas.get(f)):
+            continue
+        keep.append(dict(s))
+    got = info({n for s in keep for n in (s.get("issue"), s.get("waitsFor")) if isinstance(n, int)}) if keep else {}
+    for s in keep:  # (GitHub not reachable: the host's last answer stays)
+        s["issueInfo"] = got.get(s.get("issue")) or s.get("issueInfo")
+        s["waitsForInfo"] = got.get(s.get("waitsFor")) or s.get("waitsForInfo")
+    closed = sorted(s["file"] for s in keep if (s["waitsForInfo"] or {}).get("state") == "CLOSED")
+    keep = {s["file"]: s for s in keep if s["file"] not in closed}
+    kept_files = sorted(keep)
+    sets = [keep.pop(s["file"], s) for s in index["sets"]]
+    return {**index, "sets": sets + [keep[f] for f in sorted(keep)]}, kept_files, closed
 
 
 def main():
