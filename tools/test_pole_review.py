@@ -56,6 +56,44 @@ class Cards(unittest.TestCase):
         covered = P.roofs(self.lines, [[[150.0, 250.0]]], [])                   # (a tunnel from 150 to 250 m)
         self.assertEqual(T.gaps(self.lines, np.array([(0, 12), (400, 12)], float), covered=covered), [(0, 25.0, 145.0, 120.0), (0, 255.0, 375.0, 120.0)])
 
+    def test_the_surface_models_spikes_no_source_explains(self):
+        from geo import ORIGIN
+        S = sources(archive=[(0, 12), (400, 12)])
+        c = P.cards(self.lines, T.gaps(self.lines, P.known(S)), S, Frame())
+        seen = []
+
+        def scan(box, log):
+            seen.append(box)
+            return [{"e": x + ORIGIN[0], "n": y + ORIGIN[1], "h": h} for x, y, h in
+                    [(100, 15, 8.0), (1.5, 12, 9.0), (160, 5, 6.0), (220, 4, 7.0), (900, 4, 7.0)]]
+        got = P.dsm_hints(c, S, np.array([(220.5, 4.0)]), scan=scan)
+        self.assertEqual(seen, [[(0.0, 0.0, 140.0, 140.0), (140.0, 0.0, 280.0, 140.0), (280.0, 0.0, 420.0, 140.0)]])
+        # (the one 1.5 m from the archive's pole is that pole; the one by a lamp of the archive is the lamp)
+        self.assertEqual(got, {c[0]["id"]: [(100.0, 15.0, 8.0)], c[1]["id"]: [(160.0, 5.0, 6.0)]})
+
+        def bars(box, log):
+            o = np.array(ORIGIN)
+            return [{"kind": k, "a": list(o + a), "b": list(o + b), "h": 6.0} for k, a, b in
+                    [("bracket", (300, 4), (300, 14)), ("portal", (100, 0), (100, 20)), ("bracket", (900, 4), (900, 14))]]
+        arms = P.bracket_hints(c, scan=bars)
+        self.assertEqual(list(arms), [c[2]["id"]])                    # (a portal is no bracket; one outside every square)
+        self.assertEqual(arms[c[2]["id"]][0]["a"], [ORIGIN[0] + 300, ORIGIN[1] + 4])
+
+    def test_the_services_supports_that_carry_the_wire(self):
+        class Plain:
+            def from_jtsk(self, e, n):
+                return e, n
+
+        def ans(e, kind, owner, desc="n/a"):
+            return {"e": e, "n": 0.0, "features": [{"layer": "sdil_st_ti_podp_zar", "podpernezarizeni_t": kind,
+                                                    "nazevvlastnika": owner, "popisobjektu": desc}]}
+        dpp, city = "Dopravní podnik hl. m. Prahy", "HLAVNÍ MĚSTO PRAHA"
+        scan = {"found": {k: r for k, r in enumerate([
+            ans(0.0, "sloup trakčního vedení", dpp, "sloup - 101"), ans(50.0, "sloup trakčního vedení", dpp, "sloup - 701"),
+            ans(10.0, "sloup trakčního vedení", city), ans(90.0, "sloup trakčního vedení", city), ans(200.0, "hák", city)])}}
+        got = sorted(P.service_points({}, Plain(), scan)[:, 0].tolist())
+        self.assertEqual(got, [0.0, 50.0, 90.0])     # (the city's 10 m from DPP's is a lamp; the hook a lamp's span wire)
+
     def test_a_bridges_lamp_posts_carry_the_wire(self):
         lamps = np.array([(200, 14), (200, 80)], float)
         self.assertEqual(P.bridge_lamps(lamps, self.lines, [[[180.0, 260.0]]]).tolist(), [[200.0, 14.0]])
@@ -113,6 +151,18 @@ class Import(unittest.TestCase):
                 sec = json.load(f)["tractionPoles"]
         self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]], [("poles@a", 60.0, 65.0), ("poles@b", 200.0, 70.0)])
         self.assertEqual(P.facts_of(cards[2], {"v": P.POLES, "pts": []}, "s"), {"poles": [], "rm": []})
+
+    def test_a_pole_placed_twice_or_on_a_known_support(self):
+        # (#277: neighbours' squares overlap on the page's photo, so one pole was placed in two cards; a click on a
+        # white mark placed a pole on the archive's own. Two poles of one card 2.26 m apart stay: a pair in a depot)
+        poles = [{"id": "poles@a", "x": 100.0, "y": 10.0}, {"id": "poles@a", "x": 102.26, "y": 10.0},
+                 {"id": "poles@a", "x": 50.0, "y": 10.0}, {"id": "poles@b", "x": 101.0, "y": 11.0},
+                 {"id": "poles@b", "x": 140.0, "y": 10.0}, {"id": "poles@b", "x": 200.2, "y": 10.3}]
+        kept, dropped = P.dedupe(poles, {"osm": np.array([[50.0, 10.5]]), "archive": np.array([[200.0, 10.0]])})
+        self.assertEqual([(q["id"], q["x"], q.get("on")) for q in kept],
+                         [("poles@a", 100.0, None), ("poles@a", 102.26, None), ("poles@a", 50.0, None),   # (OSM's: a check only)
+                          ("poles@b", 140.0, None), ("poles@b", 200.2, "archive")])
+        self.assertEqual([(q["x"], why) for q, why in dropped], [(101.0, "placed in poles@a too")])
 
 
 if __name__ == "__main__":

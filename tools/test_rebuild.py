@@ -495,9 +495,11 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "graph_structures": (["raw/in.txt"], "data/city.structures.json", True),
     "graph_routes": (["raw/in.txt"], "data/city.routes.json", True),
     "city_platforms": (["data/city.graph.json"], "data/city.platforms.json", True),
+    "city_landmarks": (["data/city.graph.json", "raw/in.txt"], "data/city.landmarks.json", True),  # (data/tiles/landmarks.bin)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
+    "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
@@ -677,6 +679,12 @@ class ExpectTest(unittest.TestCase):
         self.assertEqual(rebuild.full_time(["9", "17"], False), (120 + 300 + 840 + 480 + 120, []))
         self.assertEqual(rebuild.full_time(["9", "17"], True, 2), (120 + 840 + 480 + 120, []))  # (the longest line)
         self.assertEqual(rebuild.full_time(["9", "17"], True, 1), (120 + 1140 + 480 + 120, []))  # (one at a time)
+
+    def test_a_rebuild_of_every_line_builds_the_citys_tiles_too(self):
+        # (#715 stage D: a batch's rebuild publishes the city's tiles last; one line's run builds none)
+        with mock.patch.object(rebuild, "ALL_LINES", ("9", "17")):
+            self.assertEqual(rebuild.full_time(["17", "9"], False)[0], 120 + 300 + 840 + 480 + 120 + rebuild.CITY_TILES_S)
+            self.assertEqual(rebuild.full_time(["17"], False)[0], 120 + 840 + 300 + 60)   # (no street surfaces: not in DTM)
 
     def test_steps_without_a_record_take_at_least_the_historys_time(self):
         rebuild.CACHE.none = {("line17", "geoportal.py"), ("heights", "line_heights.py")}

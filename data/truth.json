@@ -38,7 +38,10 @@
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
-  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet"
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet",
+  "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
+  "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
+  "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it"
  },
  "t3PhotoModel": [
   {
@@ -10696,6 +10699,2147 @@
      "9": "Hloubětín",
      "10": "Hloubětín"
     }
+   }
+  ]
+ },
+ "tramSignals": {
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
+  "facts": [
+   {
+    "id": "3893616890@*",
+    "node": 3893616890,
+    "head": false,
+    "class": "removed",
+    "x": -2599.09,
+    "y": 229.76,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520000@*",
+    "node": 7360520000,
+    "head": false,
+    "class": "removed",
+    "x": -2638.53,
+    "y": 246.38,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520001@*",
+    "node": 7360520001,
+    "head": false,
+    "class": "removed",
+    "x": -2634.29,
+    "y": 250.7,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520002@*",
+    "node": 7360520002,
+    "head": false,
+    "class": "removed",
+    "x": -2664.25,
+    "y": 206.57,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7360520003@*",
+    "node": 7360520003,
+    "head": false,
+    "class": "removed",
+    "x": -2667.63,
+    "y": 210.52,
+    "answer": "no head in any direction (OSM railway=signal)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378773546@*",
+    "node": 8378773546,
+    "head": false,
+    "class": "removed",
+    "x": -2604.93,
+    "y": 232.38,
+    "answer": "no head in any direction (OSM traffic_signals)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924390@*",
+    "node": 8378924390,
+    "head": false,
+    "class": "removed",
+    "x": -2630.25,
+    "y": 243.63,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924406@*",
+    "node": 8378924406,
+    "head": false,
+    "class": "removed",
+    "x": -2629.4,
+    "y": 243.63,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8378924407@*",
+    "node": 8378924407,
+    "head": false,
+    "class": "removed",
+    "x": -2639.11,
+    "y": 243.43,
+    "answer": "no head in any direction (OSM signalled crossing)",
+    "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "8481134122@236+",
+    "node": 8481134122,
+    "edge": 236,
+    "dir": 1,
+    "toward": [
+     0.9978,
+     0.067
+    ],
+    "head": true,
+    "at": [
+     -2496.13,
+     -1397.68
+    ],
+    "class": "mapped",
+    "x": -2505.29,
+    "y": -1398.29,
+    "answer": "wrong position: click where its stop line is",
+    "source": "maintainer, #1068 (2026-12-05): a street-view photo of Erbenova shows the eastbound head on the pole at the corner of the side street, 9 m past OSM railway=signal 8481134122, where the car-signal head stood before"
+   }
+  ]
+ },
+ "tractionPoles": {
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.",
+  "poles": [
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7574.53,
+    "y": -2830.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7579.96,
+    "y": -2849.49,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7596.81,
+    "y": -2844.13,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7606.16,
+    "y": -2841.54,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7614.49,
+    "y": -2837.63,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7631.08,
+    "y": -2831.88,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7664.55,
+    "y": -2821.5,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7731.42,
+    "y": -2800.74,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735036,-1045754",
+    "x": 7795.09,
+    "y": -2783.99,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393057621 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7497.52,
+    "y": -2236.87,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7520.31,
+    "y": -2250.83,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7543.62,
+    "y": -2265.71,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7564.54,
+    "y": -2280.12,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7586.58,
+    "y": -2296.31,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7618.22,
+    "y": -2320.81,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7641.22,
+    "y": -2340.11,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7661.61,
+    "y": -2358.13,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7681.63,
+    "y": -2377.18,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7703.48,
+    "y": -2399.61,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7715.54,
+    "y": -2411.38,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-735176,-1045334",
+    "x": 7726.29,
+    "y": -2422.7,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296936447 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7580.38,
+    "y": -2718.72,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7580.43,
+    "y": -2723.25,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7584.54,
+    "y": -2734.75,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7586.47,
+    "y": -2742.5,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7588.39,
+    "y": -2747.49,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7590.09,
+    "y": -2753.09,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7590.63,
+    "y": -2714.69,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7591.64,
+    "y": -2758.97,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7593.46,
+    "y": -2722.25,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7594.67,
+    "y": -2767.27,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7596.53,
+    "y": -2774.04,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7596.79,
+    "y": -2776.28,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7600.9,
+    "y": -2787.58,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7602.29,
+    "y": -2742.53,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7603.14,
+    "y": -2726.27,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7603.15,
+    "y": -2794.11,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7603.93,
+    "y": -2798.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7606.6,
+    "y": -2805.3,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7608.91,
+    "y": -2763.49,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7609.49,
+    "y": -2815.36,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7610.22,
+    "y": -2724.9,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7610.28,
+    "y": -2743.69,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7614.97,
+    "y": -2783.18,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7616.71,
+    "y": -2764.04,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7617.15,
+    "y": -2723.08,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7620.59,
+    "y": -2833.0,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7621.18,
+    "y": -2802.98,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7622.53,
+    "y": -2783.52,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7622.6,
+    "y": -2740.55,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7625.86,
+    "y": -2824.13,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7628.92,
+    "y": -2804.06,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7634.73,
+    "y": -2779.95,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7635.07,
+    "y": -2822.58,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7643.37,
+    "y": -2734.04,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7646.97,
+    "y": -2818.9,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7649.52,
+    "y": -2753.39,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7655.44,
+    "y": -2773.26,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7661.96,
+    "y": -2793.32,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7665.27,
+    "y": -2727.0,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7667.85,
+    "y": -2812.54,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7671.45,
+    "y": -2746.55,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7677.5,
+    "y": -2766.56,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7683.64,
+    "y": -2786.23,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7688.38,
+    "y": -2719.62,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7689.94,
+    "y": -2805.59,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7694.22,
+    "y": -2739.71,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7700.22,
+    "y": -2759.33,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7706.82,
+    "y": -2779.0,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7711.47,
+    "y": -2713.67,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7712.99,
+    "y": -2798.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7717.47,
+    "y": -2732.26,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7720.62,
+    "y": -2714.42,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7723.63,
+    "y": -2752.06,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7724.11,
+    "y": -2725.54,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7725.9,
+    "y": -2731.89,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7729.76,
+    "y": -2771.96,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7730.12,
+    "y": -2745.43,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7731.67,
+    "y": -2752.51,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7735.68,
+    "y": -2791.35,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7736.02,
+    "y": -2766.55,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7737.84,
+    "y": -2772.59,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-735176,-1045754",
+    "x": 7742.12,
+    "y": -2785.55,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796392992694 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6165.89,
+    "y": -4403.44,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6183.3,
+    "y": -4387.63,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6186.38,
+    "y": -4424.71,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6203.5,
+    "y": -4408.39,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6208.13,
+    "y": -4446.04,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6224.28,
+    "y": -4429.03,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6227.13,
+    "y": -4469.05,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6245.58,
+    "y": -4449.66,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6248.28,
+    "y": -4491.2,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6267.42,
+    "y": -4471.39,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6280.58,
+    "y": -4522.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6300.54,
+    "y": -4503.38,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6304.46,
+    "y": -4542.25,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6322.9,
+    "y": -4522.11,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6325.67,
+    "y": -4563.26,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6346.44,
+    "y": -4541.96,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6350.86,
+    "y": -4603.14,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6360.97,
+    "y": -4603.98,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6368.75,
+    "y": -4611.26,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6373.96,
+    "y": -4568.77,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6378.21,
+    "y": -4574.05,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6390.02,
+    "y": -4631.52,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6391.98,
+    "y": -4587.04,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-736576,-1047434",
+    "x": 6412.93,
+    "y": -4607.2,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296856975 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4534.83,
+    "y": 3909.91,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4553.56,
+    "y": 3934.24,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4560.65,
+    "y": 3905.83,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4578.67,
+    "y": 3940.99,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4584.66,
+    "y": 3912.35,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4608.28,
+    "y": 3949.92,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4614.53,
+    "y": 3917.51,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4636.31,
+    "y": 3958.46,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4644.21,
+    "y": 3924.17,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)"
+   },
+   {
+    "id": "poles@-738116,-1039034",
+    "x": 4791.65,
+    "y": 3979.55,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296137923 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3709.49,
+    "y": 1288.22,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3711.11,
+    "y": 1309.49,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3739.41,
+    "y": 1284.8,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3741.76,
+    "y": 1305.75,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3769.25,
+    "y": 1281.42,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3771.11,
+    "y": 1301.9,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3794.03,
+    "y": 1276.73,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3796.25,
+    "y": 1300.2,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3816.29,
+    "y": 1271.69,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3819.45,
+    "y": 1297.84,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-738956,-1041694",
+    "x": 3846.43,
+    "y": 1294.78,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296346643 (#277)"
+   },
+   {
+    "id": "poles@-739096,-1041694",
+    "x": 3680.07,
+    "y": 1292.88,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393331069 (#277)"
+   },
+   {
+    "id": "poles@-739096,-1041694",
+    "x": 3681.13,
+    "y": 1314.54,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393331069 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3396.94,
+    "y": 3899.95,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3398.48,
+    "y": 3852.51,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3419.03,
+    "y": 3862.29,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3419.76,
+    "y": 3888.58,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3448.95,
+    "y": 3861.22,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3450.31,
+    "y": 3886.91,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3477.68,
+    "y": 3859.07,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3480.24,
+    "y": 3884.62,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3507.51,
+    "y": 3856.79,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3509.93,
+    "y": 3882.37,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3537.5,
+    "y": 3854.06,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739376,-1039174",
+    "x": 3539.79,
+    "y": 3879.79,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393454222 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3197.01,
+    "y": 1349.29,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3198.42,
+    "y": 1369.41,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3222.88,
+    "y": 1346.32,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3223.85,
+    "y": 1366.41,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3245.29,
+    "y": 1343.66,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3246.81,
+    "y": 1363.98,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3266.26,
+    "y": 1338.02,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3268.38,
+    "y": 1362.12,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3287.9,
+    "y": 1334.12,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3293.13,
+    "y": 1359.18,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3309.83,
+    "y": 1336.01,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3318.66,
+    "y": 1355.71,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3338.71,
+    "y": 1332.34,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3341.94,
+    "y": 1354.39,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3363.37,
+    "y": 1329.59,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739516,-1041694",
+    "x": 3365.43,
+    "y": 1351.69,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393229589 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3011.81,
+    "y": 1371.29,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3021.23,
+    "y": 1391.75,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3057.05,
+    "y": 1365.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3066.16,
+    "y": 1386.82,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3102.23,
+    "y": 1360.42,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3105.16,
+    "y": 1381.64,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3144.18,
+    "y": 1354.84,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739656,-1041694",
+    "x": 3145.9,
+    "y": 1375.53,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+   },
+   {
+    "id": "poles@-739796,-1041694",
+    "x": 2918.35,
+    "y": 1381.6,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+   },
+   {
+    "id": "poles@-739796,-1041694",
+    "x": 2928.39,
+    "y": 1403.1,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+   },
+   {
+    "id": "poles@-739796,-1041694",
+    "x": 2965.07,
+    "y": 1376.23,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+   },
+   {
+    "id": "poles@-739796,-1041694",
+    "x": 2975.24,
+    "y": 1397.83,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1215.23,
+    "y": 455.63,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1215.32,
+    "y": 510.94,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1215.33,
+    "y": 487.63,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1215.53,
+    "y": 537.24,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1223.63,
+    "y": 455.32,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1224.01,
+    "y": 487.64,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1224.24,
+    "y": 511.28,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-741616,-1042534",
+    "x": 1224.67,
+    "y": 537.78,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393564670 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7723.45,
+    "y": -1487.79,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7713.34,
+    "y": -1514.01,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7697.79,
+    "y": -1477.77,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7689.45,
+    "y": -1503.84,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7671.6,
+    "y": -1469.3,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7664.45,
+    "y": -1495.11,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7644.61,
+    "y": -1461.15,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7639.13,
+    "y": -1487.63,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7619.35,
+    "y": -1455.47,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7616.13,
+    "y": -1482.86,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7592.64,
+    "y": -1451.25,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7589.45,
+    "y": -1478.24,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7567.08,
+    "y": -1446.81,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7565.44,
+    "y": -1474.93,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7539.05,
+    "y": -1473.2,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7538.67,
+    "y": -1445.05,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7529.42,
+    "y": -1443.84,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7524.96,
+    "y": -1473.05,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)",
+    "on": "archive"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7514.01,
+    "y": -1472.8,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   },
+   {
+    "id": "poles@-750436,-1044494",
+    "x": -7512.32,
+    "y": -1445.89,
+    "how": "placed on the map",
+    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
+   }
+  ],
+  "walls": []
+ },
+ "landmarks": {
+  "note": "The city's landmarks as the maintainer answered the review of where IPR's 3D buildings (2020) and its surface model (2026) disagree (tools/city_landmarks.py, #715). `buildings`: a building of the 3D buildings the landmark rule picks (src/landmarks.js) that the surface sees under LANDMARK_HIGH; `landmark` whether it is one, keyed by its feature ID in the layer (`b3d:N`; `members` every feature of a building in parts). `structures`: a structure the surface sees LANDMARK_TALL m tall with no building of the 3D buildings there, keyed by its highest 8 m block's centre in S-JTSK (`dsm@E,N`); `what` tower, building, crane or none, `landmark` whether it is drawn as one, `top` its height over the terrain (m), `area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py). A chimney found gone stays a landmark (the maintainer, 2026-12-06; tools/city_landmarks.py CHIMNEY).",
+  "buildings": [
+   {
+    "id": "b3d:10207",
+    "at": [
+     7692.66,
+     5802.93
+    ],
+    "height": 74.0,
+    "surface": 1.0,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:113721",
+    "at": [
+     681.62,
+     -2218.89
+    ],
+    "height": 49.8,
+    "surface": 29.4,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:122679",
+    "at": [
+     -6257.92,
+     -2855.96
+    ],
+    "height": 32.7,
+    "surface": 20.4,
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): it stands as the 3D buildings have it: a landmark"
+   },
+   {
+    "id": "b3d:141175",
+    "at": [
+     2928.91,
+     -4126.4
+    ],
+    "height": 120.5,
+    "surface": 3.6,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark; note: I see only chimney a bit further from this spot"
+   },
+   {
+    "id": "b3d:169509",
+    "members": [
+     "b3d:169509",
+     "b3d:169511",
+     "b3d:169528",
+     "b3d:169531"
+    ],
+    "at": [
+     5846.02,
+     -6431.51
+    ],
+    "height": 34.6,
+    "surface": 7.3,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:90056",
+    "at": [
+     3323.39,
+     -900.64
+    ],
+    "height": 83.3,
+    "surface": 17.4,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   }
+  ],
+  "structures": [
+   {
+    "id": "dsm@-729768,-1042020",
+    "at": [
+     13038.0,
+     1004.0
+    ],
+    "top": 44.7,
+    "area": 576,
+    "what": "tower",
+    "landmark": true,
+    "name": "possible mast on a building which is already quite tall, maybe building is missing here?",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: possible mast on a building which is already quite tall, maybe building is missing here?"
+   },
+   {
+    "id": "dsm@-729832,-1042012",
+    "at": [
+     12974.0,
+     1012.0
+    ],
+    "top": 43.5,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "name": "older building, looks like missing from 3d files",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: older building, looks like missing from 3d files"
+   },
+   {
+    "id": "dsm@-732976,-1036012",
+    "at": [
+     9830.0,
+     7012.0
+    ],
+    "top": 42.7,
+    "area": 1920,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-734776,-1044332",
+    "at": [
+     8030.0,
+     -1308.0
+    ],
+    "top": 123.1,
+    "area": 64,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-734936,-1042284",
+    "at": [
+     7870.0,
+     740.0
+    ],
+    "top": 47.0,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "name": "There's a building but older than 2020",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: There's a building but older than 2020"
+   },
+   {
+    "id": "dsm@-734992,-1041628",
+    "at": [
+     7814.0,
+     1396.0
+    ],
+    "top": 45.0,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735040,-1035396",
+    "at": [
+     7766.0,
+     7628.0
+    ],
+    "top": 149.8,
+    "area": 256,
+    "what": "tower",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark"
+   },
+   {
+    "id": "dsm@-735072,-1041652",
+    "at": [
+     7734.0,
+     1372.0
+    ],
+    "top": 47.6,
+    "area": 704,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735248,-1036652",
+    "at": [
+     7558.0,
+     6372.0
+    ],
+    "top": 50.1,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735592,-1041460",
+    "at": [
+     7214.0,
+     1564.0
+    ],
+    "top": 48.6,
+    "area": 1152,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735944,-1041468",
+    "at": [
+     6862.0,
+     1556.0
+    ],
+    "top": 44.3,
+    "area": 960,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-736448,-1042060",
+    "at": [
+     6358.0,
+     964.0
+    ],
+    "top": 43.4,
+    "area": 640,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-736504,-1042044",
+    "at": [
+     6302.0,
+     980.0
+    ],
+    "top": 58.2,
+    "area": 704,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737280,-1041828",
+    "at": [
+     5526.0,
+     1196.0
+    ],
+    "top": 44.6,
+    "area": 2944,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737664,-1050108",
+    "at": [
+     5142.0,
+     -7084.0
+    ],
+    "top": 42.2,
+    "area": 1536,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737704,-1039484",
+    "at": [
+     5102.0,
+     3540.0
+    ],
+    "top": 41.4,
+    "area": 768,
+    "what": "building",
+    "landmark": true,
+    "name": "older building, maybe missing?",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: older building, maybe missing?"
+   },
+   {
+    "id": "dsm@-738104,-1053044",
+    "at": [
+     4702.0,
+     -10020.0
+    ],
+    "top": 55.0,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   },
+   {
+    "id": "dsm@-738648,-1044636",
+    "at": [
+     4158.0,
+     -1612.0
+    ],
+    "top": 49.1,
+    "area": 2048,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-738664,-1043500",
+    "at": [
+     4142.0,
+     -476.0
+    ],
+    "top": 49.9,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-738776,-1044612",
+    "at": [
+     4030.0,
+     -1588.0
+    ],
+    "top": 43.2,
+    "area": 832,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-740200,-1041612",
+    "at": [
+     2606.0,
+     1412.0
+    ],
+    "top": 44.9,
+    "area": 704,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-740888,-1047612",
+    "at": [
+     1918.0,
+     -4588.0
+    ],
+    "top": 75.4,
+    "area": 3008,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-741096,-1040596",
+    "at": [
+     1710.0,
+     2428.0
+    ],
+    "top": 43.7,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-741536,-1042524",
+    "at": [
+     1270.0,
+     500.0
+    ],
+    "top": 54.4,
+    "area": 1280,
+    "what": "tower",
+    "landmark": true,
+    "name": "mast on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: mast on top of a building"
+   },
+   {
+    "id": "dsm@-741912,-1043036",
+    "at": [
+     894.0,
+     -12.0
+    ],
+    "top": 42.5,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-742104,-1047284",
+    "at": [
+     702.0,
+     -4260.0
+    ],
+    "top": 120.9,
+    "area": 1792,
+    "what": "tower",
+    "landmark": true,
+    "name": "mast on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: mast on top of a building"
+   },
+   {
+    "id": "dsm@-743424,-1056900",
+    "at": [
+     -618.0,
+     -13876.0
+    ],
+    "top": 46.6,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-744208,-1045388",
+    "at": [
+     -1402.0,
+     -2364.0
+    ],
+    "top": 62.7,
+    "area": 576,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-744448,-1040332",
+    "at": [
+     -1642.0,
+     2692.0
+    ],
+    "top": 74.1,
+    "area": 960,
+    "what": "tower",
+    "landmark": true,
+    "name": "spire on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: spire on top of a building"
+   },
+   {
+    "id": "dsm@-745312,-1050660",
+    "at": [
+     -2506.0,
+     -7636.0
+    ],
+    "top": 53.7,
+    "area": 1536,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-745320,-1050628",
+    "at": [
+     -2514.0,
+     -7604.0
+    ],
+    "top": 43.6,
+    "area": 1280,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-745408,-1050636",
+    "at": [
+     -2602.0,
+     -7612.0
+    ],
+    "top": 41.1,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-746936,-1056636",
+    "at": [
+     -4130.0,
+     -13612.0
+    ],
+    "top": 44.2,
+    "area": 768,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-747160,-1058732",
+    "at": [
+     -4354.0,
+     -15708.0
+    ],
+    "top": 80.5,
+    "area": 128,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
+   },
+   {
+    "id": "dsm@-747864,-1048772",
+    "at": [
+     -5058.0,
+     -5748.0
+    ],
+    "top": 62.5,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-748128,-1057316",
+    "at": [
+     -5322.0,
+     -14292.0
+    ],
+    "top": 53.0,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   },
+   {
+    "id": "dsm@-748448,-1059004",
+    "at": [
+     -5642.0,
+     -15980.0
+    ],
+    "top": 50.7,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
+   },
+   {
+    "id": "dsm@-749864,-1046908",
+    "at": [
+     -7058.0,
+     -3884.0
+    ],
+    "top": 51.0,
+    "area": 960,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-750408,-1036884",
+    "at": [
+     -7602.0,
+     6140.0
+    ],
+    "top": 48.3,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-750448,-1036940",
+    "at": [
+     -7642.0,
+     6084.0
+    ],
+    "top": 48.1,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-751344,-1046404",
+    "at": [
+     -8538.0,
+     -3380.0
+    ],
+    "top": 41.7,
+    "area": 576,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-751392,-1046412",
+    "at": [
+     -8586.0,
+     -3388.0
+    ],
+    "top": 42.6,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-753456,-1039436",
+    "at": [
+     -10650.0,
+     3588.0
+    ],
+    "top": 48.9,
+    "area": 640,
+    "what": "tower",
+    "landmark": true,
+    "name": "radar on top of airport control tower",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: radar on top of airport control tower"
+   },
+   {
+    "id": "dsm@-754824,-1051812",
+    "at": [
+     -12018.0,
+     -8788.0
+    ],
+    "top": 54.4,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
    }
   ]
  }

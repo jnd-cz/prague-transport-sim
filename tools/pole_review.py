@@ -7,7 +7,7 @@ the orthophoto, and the answers into data/truth.json.
 
 **The supports known** (`known`): the archive's poles and wall brackets (raw/dtmpoints/city.json, of June 2024), the
 supports the TI map service drew in the archive's gaps (raw/dtm-ti-wms/supports.json `gaps`, tools/ti_supports.py
---gaps: DPP's, numbered or not), OSM's catenary masts, the poles placed in this review (data/truth.json
+--gaps: DPP's, numbered or not) and along every track (raw/dtm-ti-wms/scan.json, tools/ti_scan.py), OSM's catenary masts, the poles placed in this review (data/truth.json
 `tractionPoles`) and, on a bridge, the archive's lamp posts within REACH of its track: a bridge's lamp posts carry the
 wire (the maintainer, 2026-12-02, #277).
 
@@ -19,11 +19,14 @@ tracks of a pair share theirs, neighbours do not overlap), keyed by its centre i
 orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
 its `lines` the gaps' track in its square (the page draws them: two ends close together are often one track's gap ending
 and the other's, the stretch running out of the square, #1046);
-`mag` the metres of gap in the window. The answers:
+`mag` the metres of gap in the window. With IPR's surface model in raw/ it shows hints, in pink, never counted as a
+support known: its pole-like spikes in the square no source explains (EXPLAINED of a support or a standing thing of the
+archive's, tools/dsm_spikes.py) and its brackets over the track (tools/dsm_bars.py). The answers:
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
   holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
   and a pole an earlier answer placed (`placed`, from data/truth.json) clicked is marked to be taken away (`rm`): the
-  import drops each pole of `tractionPoles` within TAKEN of one (#1046);
+  import drops each pole of `tractionPoles` within TAKEN of one (#1046). A pole placed in two neighbouring cards (TWICE)
+  is kept once, and one placed on a support already known (ON_KNOWN) is kept with `on`, the source it confirms (#277);
 - the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
 - unsure: held.
 The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
@@ -50,16 +53,26 @@ POLES = "the poles: click each on the map, then this button again to save"
 WALLS = "no poles: the wire hangs from the buildings (wall brackets)"
 UNSURE = "unsure"
 TAKEN = 0.05     # m: a pole of data/truth.json this near a point an answer takes away (`rm`) goes (the page's marks: cm)
+TWICE = 2.5      # m: a pole another card's answer placed this near is the same pole (the first 13 answers: 16 pairs
+                 # across neighbours 0.0-1.95 m apart; two poles of one card 2.26 m apart, a pair in a depot)
+ON_KNOWN = 1.5   # m: a pole placed this near a support known (the cards' marks) is that support (16 of the first 213,
+                 # 0.06-1.44 m, all the archive's)
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
-          "gap": "#ff9e31"}
+          "gap": "#ff9e31", "dsm": "#ff4fd8"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
           "osm": "OSM's catenary mast", "lamp": "a lamp post on a bridge (carries the wire)", "placed": "a pole you placed",
-          "gap": "a stretch with no support known begins or ends"}
+          "gap": "a stretch with no support known begins or ends",
+          "dsm": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo)",
+          "bracket": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end"}
+EXPLAINED = 2.5  # m: a spike of the surface model this near a support or a standing thing known is that one
+STANDING = (606560, 606570, 706010, 606021, 605250, 605161, 605240, 605270, 605280, 606780, 736750, 606650)
+# (the archive's lamps, low-voltage poles, lattice masts, traffic lights, signs, beacons, clocks, booths, transformers)
 READER = ("tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import "
           "writes it (#277)")
 NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
         "each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame "
-        "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer.")
+        "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole "
+        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire.")
 
 
 def archive_points(raw, frame, kods):
@@ -73,12 +86,22 @@ def archive_points(raw, frame, kods):
     return np.column_stack([np.ravel(x), np.ravel(y)])
 
 
-def service_points(doc, frame):
-    """The supports the map service drew in the gaps (DPP's) as an (n, 2) array in the city frame."""
-    found = [r for r in (doc.get("gaps") or {}).get("found", {}).values() if T.what(r) in ("numbered", "unnumbered", "NB", "ÚD")]
-    if not found:
-        return np.zeros((0, 2))
-    return np.array([[float(v) for v in frame.from_jtsk(r["e"], r["n"])] for r in found], float)
+def service_points(doc, frame, scan=None):
+    """The supports the map service drew (tools/ti_supports.py's dots; tools/ti_scan.py's, `scan`) that carry the wire, as
+    an (n, 2) array in the city frame: DPP's poles, the trolleybus's too, and other owners' overhead line poles where no
+    DPP pole stands near; not the hooks on buildings, a lamp's span wire (tools/catenary.py `ti_support`, `alone`: the
+    maintainer's sample review, #277)."""
+    import catenary
+    found = list((doc.get("gaps") or {}).get("found", {}).values()) + list((scan or {}).get("found", {}).values())
+    dpp, others = [], []
+    for r in found:
+        got = catenary.ti_support(r)
+        if got is None:
+            continue
+        x, y = (float(v) for v in frame.from_jtsk(r["e"], r["n"]))
+        (others if got[0] == "other" else dpp).append((x, y))
+    pts = dpp + [q[:2] for q in catenary.alone(others, dpp)]
+    return np.array(pts, float).reshape(-1, 2)
 
 
 def bridge_lamps(lamps, lines, bridges, reach=T.REACH):
@@ -129,6 +152,47 @@ def osm_buildings(frame):
         poly = shapely.Polygon(np.column_stack([np.ravel(x), np.ravel(y)]))
         if poly.is_valid and poly.area > 0:
             out.append(poly)
+    return out
+
+
+def dsm_hints(cards, sources, standing, half=HALF, scan=None):
+    """{card ID: [(x, y, h)]}: the surface model's pole-like spikes (tools/dsm_spikes.py) in each card's square that
+    stand EXPLAINED or more from every support known (`sources`) and every standing thing of the archive (`standing`,
+    (n, 2)). Hints only: a spike is no support known, on the maintainer's 13 cards two in three stood on a pole (#277)."""
+    import dsm_spikes as D
+    from geo import ORIGIN
+    if not cards:
+        return {}
+    sp = (scan or D.scan)(box=[(c["x"] - half, c["y"] - half, c["x"] + half, c["y"] + half) for c in cards],
+                          log=lambda s: None)
+    k = np.vstack([known(sources), standing]) if len(standing) else known(sources)
+    out = {}
+    for q in sp:
+        x, y = q["e"] - ORIGIN[0], q["n"] - ORIGIN[1]
+        if len(k) and np.min(np.hypot(k[:, 0] - x, k[:, 1] - y)) < EXPLAINED:
+            continue
+        for c in cards:
+            if abs(x - c["x"]) <= half and abs(y - c["y"]) <= half:
+                out.setdefault(c["id"], []).append((round(x, 2), round(y, 2), q["h"]))
+    return out
+
+
+def bracket_hints(cards, half=HALF, scan=None):
+    """{card ID: [bar]}: the surface model's brackets (tools/dsm_bars.py: a bar over a tram track, a pole's arm or a
+    span's hangers) whose middle lies in each card's square."""
+    import dsm_bars as B
+    from geo import ORIGIN
+    if not cards:
+        return {}
+    out = {}
+    for q in (scan or B.scan)(box=[(c["x"] - half, c["y"] - half, c["x"] + half, c["y"] + half) for c in cards],
+                              log=lambda s: None):
+        if q["kind"] != "bracket":
+            continue
+        x, y = (q["a"][0] + q["b"][0]) / 2 - ORIGIN[0], (q["a"][1] + q["b"][1]) / 2 - ORIGIN[1]
+        for c in cards:
+            if abs(x - c["x"]) <= half and abs(y - c["y"]) <= half:
+                out.setdefault(c["id"], []).append(q)
     return out
 
 
@@ -185,9 +249,12 @@ def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
                     "options": [POLES, WALLS, UNSURE], "place_options": {POLES: "many"}, "place_option": POLES,
                     "info": (f"{m:.0f} m of track in this {2 * half:.0f} m square{where} has no support of the overhead line known "
                              f"within {T.REACH:.0f} m: the archive is of June 2024, and neither the map service nor OSM has one "
-                             f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto within "
-                             f"{2 * half:.0f} m of the pin, then press the answer's button again; the known supports are "
-                             f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts)."
+                             f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this "
+                             f"square ({half:.0f} m each way from the pin: the neighbouring squares have cards of their own), "
+                             f"then press the answer's button again; the known supports are "
+                             f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink "
+                             f"the surface model's narrow spikes no source explains, a pole about two times in three, "
+                             f"and its arms over the track (a pole's bracket or a span, the pole at one end)."
                              f" A page that keeps one point only keeps the first: such an answer is held.")})
     return out
 
@@ -233,7 +300,12 @@ def load(root=ROOT):
     lines = city_tiles.edges(g)
     ms = osm_local.nodes(lambda t: t.get("power") == "catenary_mast")
     mx, my = F.xy([m["lat"] for m in ms], [m["lon"] for m in ms]) if ms else ([], [])
-    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F),
+    scan = None
+    sp = os.path.join(root, "raw", "dtm-ti-wms", "scan.json")
+    if os.path.exists(sp):   # (tools/ti_scan.py: the service's drawings along every track, 2026-12-05)
+        with open(sp, encoding="utf-8") as f:
+            scan = json.load(f)
+    sources = {"archive": archive_points(raw, F, (T.POLE, T.WALL)), "service": service_points(doc, F, scan),
                "osm": np.column_stack([np.ravel(mx), np.ravel(my)]) if ms else np.zeros((0, 2)),
                "lamp": bridge_lamps(archive_points(raw, F, (LAMP,)), lines, st["bridges"]),
                "placed": np.array([[q["x"], q["y"]] for q in placed], float).reshape(-1, 2)}
@@ -245,6 +317,24 @@ def write_set(root=ROOT):
     lines, sources, F, covered = load(root)
     st = T.gaps(lines, known(sources), covered=covered)
     found = cards(lines, st, sources, F, platform_names(root))
+    if os.path.exists(os.path.join(root, "raw", "ipr-dsm", "DSM", "DSM_1m_voda.tif")):
+        with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as f:
+            standing = archive_points(json.load(f), F, STANDING)
+        hints = dsm_hints(found, sources, standing)
+        for c in found:
+            for x, y, h in hints.get(c["id"], []):
+                c["marks"].append({"x": x, "y": y, "label": f"{LABELS['dsm']}, {h:.0f} m", "color": COLORS["dsm"]})
+        print(f"{sum(len(v) for v in hints.values())} spikes of the surface model on {len(hints)} cards")
+        from geo import ORIGIN
+        arms = bracket_hints(found)
+        for c in found:
+            for q in arms.get(c["id"], []):
+                c["lines"].append({"pts": [[round(q["a"][0] - ORIGIN[0], 2), round(q["a"][1] - ORIGIN[1], 2)],
+                                           [round(q["b"][0] - ORIGIN[0], 2), round(q["b"][1] - ORIGIN[1], 2)]],
+                                   "color": COLORS["dsm"], "label": f"{LABELS['bracket']}, {q['h']:.0f} m high"})
+        print(f"{sum(len(v) for v in arms.values())} brackets of the surface model on {len(arms)} cards")
+    else:
+        print("no raw/ipr-dsm: the cards go without the surface model's spikes (python -I tools/snapshot.py fetch)")
     path = os.path.join(root, SET)
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "title": "The overhead line's supports where no source has one",
@@ -283,8 +373,30 @@ def facts_of(card, r, source):
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
 
 
-def do_import(root=ROOT, reviews=None):
-    """Each card's newest answer into data/truth.json `tractionPoles`, the facts of the cards answered again replaced."""
+def dedupe(poles, known_src=None, twice=TWICE, on_known=ON_KNOWN):
+    """(kept, dropped) of `poles` ([{id, x, y}], in order): one within `twice` m of a pole another card placed and kept
+    before it goes (the neighbours' squares overlap on the page's photo); two poles of one card stay, the answer placed
+    both. A pole within `on_known` m of a support known (`known_src` {source: (n, 2)}, OSM's left out: a check only) is
+    kept with `on`, the source it confirms: the archive's poles of the first layer are lamps and others as often as the
+    wire's (#277), so a click on one says it carries the wire, and the build places it once."""
+    kept, dropped = [], []
+    for q in poles:
+        q = {k: v for k, v in q.items() if k != "on"}
+        for kind, k in (known_src or {}).items():
+            if kind != "osm" and len(k) and np.min(np.hypot(k[:, 0] - q["x"], k[:, 1] - q["y"])) <= on_known:
+                q["on"] = kind
+                break
+        other = next((p for p in kept if p["id"] != q["id"] and np.hypot(p["x"] - q["x"], p["y"] - q["y"]) <= twice), None)
+        if other is not None:
+            dropped.append((q, f"placed in {other['id']} too"))
+            continue
+        kept.append(q)
+    return kept, dropped
+
+
+def do_import(root=ROOT, reviews=None, known_src=None):
+    """Each card's newest answer into data/truth.json `tractionPoles`, the facts of the cards answered again replaced;
+    then a pole placed twice (in two cards) kept once, and one on a support known (`known_src`) marked `on` (dedupe)."""
     from city_stops_review import write_section
     folder = reviews or os.path.join(root, "reports", "reviews")
     truth_p = os.path.join(root, "data", "truth.json")
@@ -308,6 +420,15 @@ def do_import(root=ROOT, reviews=None):
               + (f", {len(gone)} taken away" if gone else ""))
     for k in ("poles", "walls"):
         sec[k] = sorted(sec.get(k, []), key=lambda q: (q["id"], q["x"], q["y"]))
+    sec["poles"], dropped = dedupe(sec["poles"], known_src)
+    for q, why in dropped:
+        print(f"  left out: {q['id']} ({q['x']}, {q['y']}): {why}")
+    on = {}
+    for q in sec["poles"]:
+        if q.get("on"):
+            on[q["on"]] = on.get(q["on"], 0) + 1
+    if on:
+        print("  on a support known (kept, marked `on`): " + ", ".join(f"{n} the {k}'s" for k, n in on.items()))
     write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})
     with open(truth_p, encoding="utf-8") as f:
         readers = json.load(f)["readers"]
@@ -323,7 +444,8 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.imp:
-        do_import(reviews=a.reviews)
+        _, sources, _, _ = load()
+        do_import(reviews=a.reviews, known_src={k: v for k, v in sources.items() if k != "placed"})
     else:
         write_set()
     return 0

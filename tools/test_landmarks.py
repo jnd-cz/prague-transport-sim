@@ -5,7 +5,8 @@ Its own server on a free port; the line loaded in Chromium on the GPU (tools/gpu
 - the rule picked buildings, each LANDMARK_TALL m high or LANDMARK_HIGH m on high ground, and they are drawn in meshes of
   their own (userData.landmark, part 'buildings', still read by the lints as buildings);
 - the camera's far plane and the landmarks' haze follow the weather's fog (dry 950 m, snow 480 m);
-- the pass past the far plane draws: a frame from the start stop has more than the sky where the copy lies.
+- the pass past the far plane draws: a frame from the start stop has more than the sky where the copy lies;
+- it draws the city's landmarks and silhouette where the data has data/tiles/landmarks.bin (#715), else the line's.
 Needs data/line<N>.json (python -I tools/snapshot.py data-fetch); skips without it.
 """
 import argparse
@@ -34,9 +35,12 @@ PROBE = r"""async () => {
   const lm = await import('/src/landmarks.js');
   const L = window.landmarks, meshes = [];
   window.world.traverse((o) => { if (o.isMesh && o.userData.landmark) meshes.push({ part: o.userData.part, building: !!o.userData.building }); });
-  const out = { n: L?.list.length ?? 0, triangles: L?.triangles ?? 0, list: L?.list.slice(0, 400) ?? [], meshes: meshes.length,
-    parts: [...new Set(meshes.map((m) => m.part))], buildings: meshes.every((m) => m.building),
-    rule: [lm.LANDMARK_TALL, lm.LANDMARK_HIGH, lm.LANDMARK_RISE], stretch: lm.LANDMARK_STRETCH, base: window.world.userData.landmarks?.baseMed };
+  // (the rule's buildings only: a structure the review made a landmark, dsm@E,N, is no building of the rule)
+  const ruled = (L?.list ?? []).filter((_, i) => !L.ids || L.ids[i].startsWith('b3d:'));
+  const out = { n: L?.list.length ?? 0, triangles: L?.triangles ?? 0, list: ruled.slice(0, 400), meshes: meshes.length,
+    parts: [...new Set(meshes.map((m) => m.part))], buildings: meshes.every((m) => m.building), source: L?.source,
+    passMeshes: L?.meshes ?? 0, occluders: L?.occluders ?? 0, rule: [lm.LANDMARK_TALL, lm.LANDMARK_HIGH, lm.LANDMARK_RISE], stretch: lm.LANDMARK_STRETCH,
+    base: L?.base };
   out.dry = { far: Math.round(window.camera.far), fog: window.scene.fog.far, haze: lm.LANDMARK_UNIFORMS.uLandmarkFar.value };
   // the copy alone, drawn by the pass: pixels other than the sky's colour
   const r = window.renderer, cam = window.camera;
@@ -94,7 +98,8 @@ def main():
     fails = []
     if not r["n"] or not r["meshes"]:
         fails.append(f"no landmarks: {r['n']} buildings, {r['meshes']} meshes")
-    bad = [b for b in r["list"] if not (b[2] >= tall or (b[2] >= high and b[3] >= r["base"] + rise))]
+    # (the list's metres rounded: half a metre's slack)
+    bad = [b for b in r["list"] if not (b[2] >= tall - 0.5 or (b[2] >= high - 0.5 and b[3] >= r["base"] + rise - 0.5))]
     if bad:
         fails.append(f"buildings outside the rule: {bad[:5]}")
     if r["parts"] != ["buildings"] or not r["buildings"]:
@@ -105,10 +110,17 @@ def main():
             fails.append(f"{w}: far plane {x['far']}, fog {x['fog']}, haze {x['haze']}")
     if r["passPixels"] < 50:
         fails.append(f"the pass past the far plane drew {r['passPixels']} pixels besides the sky at {r['camera']}")
+    # (the city's landmarks and silhouette where the data has the file, #715 stage D step 4; else the line's)
+    city = os.path.exists(os.path.join(ROOT, "data", "tiles", "landmarks.bin"))
+    if r["source"] != ("city" if city else "line"):
+        fails.append(f"the pass draws the {r['source']}'s landmarks, the data has {'the city file' if city else 'none'}")
+    if city and (r["n"] < 1000 or r["passMeshes"] < 20 or r["occluders"] < 20):
+        fails.append(f"the city's landmarks: {r['n']} in {r['passMeshes']} meshes, the silhouette in {r['occluders']}")
     if fails:
         sys.exit("; ".join(fails))
-    print(f"landmarks on line {args.line}: {r['n']} by the rule in meshes of their own, far plane and haze by the weather, "
-          f"the far pass draws ({r['passPixels']} pixels): pass")
+    print(f"landmarks on line {args.line}: the {r['source']}'s {r['n']} by the rule ({r['triangles']:.0f} triangles in "
+          f"{r['passMeshes']} meshes past the far plane), the world's in meshes of their own, far plane and haze by the "
+          f"weather, the far pass draws ({r['passPixels']} pixels): pass")
 
 
 if __name__ == "__main__":

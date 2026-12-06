@@ -6,6 +6,12 @@ for the city's tiles within REACH m of a track (tools/city_tiles.py), as the cit
 
     python -P -E tools/city_points.py            # what is there: the answer's counts, or how many tiles a fetch asks
     python -P -E tools/city_points.py --fetch    # asks the map server: raw/dtmpoints/city.json (a snapshot input)
+    python -P -E tools/city_points.py --railway --fetch   # the same round the railway: raw/dtmpoints/rail.json
+
+`--railway`: the railway's tracks (OSM's railway=rail, sidings too) and yards (landuse=railway) inside Prague instead of
+the trams' (tools/ti_scan.py `railway`, `prague`). The map service of the current TI holds Správa železnic's poles only
+on two rebuilt stretches; the archive holds no overhead line poles there either, but the lights on poles, the signals
+and the stations' lamps (4 places measured, 2026-12-05, #277).
 
 The source is tools/dtm_points.py's (Archivní DTM Prahy, the state of 30 June 2024, CC BY 4.0, datový podklad © IPR
 Praha), a second between two requests, the answers kept raw in WGS 84 and in a line's form ({fetched, features}), so
@@ -33,6 +39,7 @@ import track_graph  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "raw", "dtmpoints", "city.json")
+RAIL_OUT = os.path.join(ROOT, "raw", "dtmpoints", "rail.json")
 LAYERS = city_signs.LAYERS  # (tools/dtm_points.py's layer, and the archive's second)
 ALSO = {606031: "wall_bracket"}  # nástěnná konzola - nadzemní vedení: where the overhead wire's rosettes are (maintainer, #277)
 FIELDS = ("objectid", "ctmtp_kod", "uhel", "rok", "dat_zmena")  # (of these, what a layer has)
@@ -83,11 +90,23 @@ def fetch(boxes, ask=city_signs.ask, pause=1.0, log=None, layers=LAYERS):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--fetch", action="store_true", help="ask the map server and write raw/dtmpoints/city.json")
+    ap.add_argument("--railway", action="store_true", help="round the railway instead: raw/dtmpoints/rail.json")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    with open(track_graph.OUT, encoding="utf-8") as f:
-        g = json.load(f)
-    boxes = city_signs.envelopes(city_tiles.edges(g), geo.Frame(), REACH)
+    global OUT
+    if args.railway:
+        import ti_scan
+        F = geo.Frame()
+        city = ti_scan.prague(F)
+        yards, rails = ti_scan.railway(F)
+        lines = [r.intersection(city) for r in rails] + [y.intersection(city).boundary for y in yards]
+        lines = [q for ln in lines for q in getattr(ln, "geoms", [ln]) if not q.is_empty and q.length > 0]
+        g, OUT = {"build": "railway (OSM)"}, RAIL_OUT
+        boxes = city_signs.envelopes(lines, F, REACH)
+    else:
+        with open(track_graph.OUT, encoding="utf-8") as f:
+            g = json.load(f)
+        boxes = city_signs.envelopes(city_tiles.edges(g), geo.Frame(), REACH)
     asks = f"{len(boxes)} tiles within {REACH:.0f} m of a track, {len(LAYERS)} layers"
     if args.fetch:
         print(f"{asks}: over {len(boxes) * len(LAYERS) * 1.5 / 60:.0f} min")

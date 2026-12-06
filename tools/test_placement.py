@@ -158,9 +158,77 @@ class Rules(unittest.TestCase):
         self.assertLess(d, 1.0)
         self.assertEqual(R.at(3)[:2], (3.0, 0.0))
 
+    def test_inside_a_junction_already_entered_there_is_none(self):
+        # (#1068: the second street 20 m on is the same junction, its signal at the far side; 40 m on it is another)
+        out, _ = self.placed([{'s': 480, 'cross': 500}, {'s': 505, 'cross': 520}], [street(500), street(520)])
+        self.assertEqual([d.get('rule') for d in out], ['junctionEdge', 'inJunction'])
+        self.assertTrue(out[1]['drop'])
+        out, _ = self.placed([{'s': 480, 'cross': 500}, {'s': 525, 'cross': 540}], [street(500), street(540)])
+        self.assertEqual([d.get('rule') for d in out], ['junctionEdge', 'junctionEdge'])
+        # (Balabenka towards Lehovec: the platform's crossing, Čuprova 24 m on, the branch's crossing 29 m further: one
+        # junction, the head before the last inside it, maintainer #1068)
+        out, _ = self.placed([{'s': 480, 'cross': 500}, {'s': 540, 'cross': 553}], [street(500), street(524), street(553)])
+        self.assertEqual([d.get('rule') for d in out], ['junctionEdge', 'inJunction'])
+
+
+    def test_a_signalled_crossing_stands_alone_or_not_at_all(self):
+        # (#1068: alone it is the stop's crossing, Bertramka; near a junction's signals that junction's, not a link)
+        self.assertEqual([d['ids'] for d in pl.raw_signals([(500, 1, 'crossing')], 1000)], [[1]])
+        self.assertEqual([d['ids'] for d in pl.raw_signals([(500, 1), (540, 2, 'crossing'), (580, 3)], 1000)], [[1], [3]])
+
+    def test_the_tram_s_own_head_is_its_junction_s_tram_signal(self):
+        # (#1068: the loop's head at Královka, Myslbekova's car signals 44 m on in its group)
+        (d,) = pl.raw_signals([(500, 1, 'tram'), (530, 2), (544, 3)], 1000)
+        self.assertEqual((d['s'], d['cross'], d['ids'], d['own']), (500, 500, [1, 2, 3], True))
+        placed, _ = pl.place_signals([d], pl.route_conflicts(Rules.R, [street(530), street(544)], [], None, [], []), [], [])
+        self.assertEqual((placed[0]['rule'], placed[0]['s']), ('tramHead', 500))
+        (d,) = pl.raw_signals([(500, 1, 'tram'), (517, 2)], 1000)    # (Erbenova's: the junction's middle)
+        self.assertEqual(d['cross'], 508.5)
+
+
+class Guards(unittest.TestCase):
+    """Which of OSM's signals stand for a tram signal (#1068, placement.guards): the track runs along y = 0."""
+    TRAM = {'railway': 'tram'}
+    CAR = {'highway': 'secondary'}
+    W = pl.Ways([
+        (TRAM, [(0, 0), (150, 0), (200, 0)]),
+        (CAR, [(50, -40), (50, -10), (50, 40)]),            # a street over the track
+        (CAR, [(0, -8), (100, -8), (120, -8), (200, -8)]),  # a carriageway beside it
+        (CAR, [(120, -8), (120, -40)]),                     # a side street off the carriageway
+        ({'highway': 'footway', 'footway': 'crossing'}, [(80, -14), (80, -8), (80, 3)]),  # a crossing over both
+        ({**CAR, 'bridge': 'yes'}, [(170, -30), (170, 30)]),  # a bridge over the track
+        (CAR, [(30, -40), (30, -30), (30, -10)]), (CAR, [(30, -10), (30, 10)]),  # a street split before the track
+    ])
+    SIG = {'highway': 'traffic_signals'}
+
+    def meets(self, x, y, tags=None):
+        return self.W.meets_tram(pl.guards(x, y, tags or self.SIG, self.W))
+
+    def test_a_street_s_signal_over_the_track_stands(self):
+        self.assertTrue(self.meets(50, -10))
+        self.assertTrue(self.meets(30, -30))     # (straight on into the street's next way)
+
+    def test_a_carriageway_s_signal_beside_the_track_does_not(self):
+        self.assertFalse(self.meets(100, -8, {**self.SIG, 'traffic_signals:direction': 'forward'}))
+        self.assertFalse(self.meets(170, -20))   # (the street over the track on a bridge)
+
+    def test_a_signal_at_a_crossing_over_the_track_stands(self):
+        self.assertTrue(self.meets(80, -8))
+        self.assertTrue(self.meets(80, -8, {'highway': 'crossing', 'crossing': 'traffic_signals'}))
+        self.assertTrue(pl.signal_source({'highway': 'crossing', 'crossing': 'traffic_signals'}))
+        self.assertFalse(pl.signal_source({'highway': 'crossing', 'crossing': 'uncontrolled'}))
+
+    def test_the_tram_s_own_signal_faces_its_way_a_railway_signal_off_the_tram_guards_nothing(self):
+        self.assertEqual(pl.on_tram(150, 0, {'railway': 'signal', 'railway:signal:direction': 'backward'}, self.W), (-1, 0))
+        self.assertEqual(pl.on_tram(150, 0, self.SIG, self.W), (0, 0))
+        self.assertIsNone(pl.on_tram(50, -10, self.SIG, self.W))
+        self.assertFalse(self.meets(120, -40, {'railway': 'signal'}))
+
 
 class GameAgrees(unittest.TestCase):
-    """The game's own rules on each line agree with the build's placement (src/game.js placementDiffs)."""
+    """The game's own rules on each line agree with the build's placement (src/game.js placementDiffs), on the line
+    file's lists (?lists=line): the game's rules run on the line file's raw signals, and the page reads the city's lists
+    since #32 (src/cityLists.js), which test_placement_along and test_city_lists hold."""
 
     def test_no_line_differs(self):
         built = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json'))
@@ -176,7 +244,7 @@ class GameAgrees(unittest.TestCase):
                 b = gpu.launch(pw)[0]
                 for line in built:
                     page = b.new_page()
-                    page.goto(f"{url}/?line={line}", wait_until='load')
+                    page.goto(f"{url}/?line={line}&lists=line", wait_until='load')
                     page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
                     diffs = page.evaluate("""async () => { window.headless = true;
                         const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();

@@ -16,7 +16,8 @@ its own rules as the fallback for data built before this and logs every place wh
 build's (`game.placementDiffs`).
 
 Every decision carries its `rule` (data/lineN.built.geojson, docs/architecture.md §10.4): junctionEdge, onDemand,
-afterJunction, droppedFarSide, keptPastCross, keptFar, sameStopLine, platformHead, platformHang.
+afterJunction, droppedFarSide, inJunction, keptPastCross, keptFar, sameStopLine, tramHead, placedHead, platformHead,
+platformHang.
 """
 import argparse
 import json
@@ -36,6 +37,8 @@ from step_inputs import there  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 STOP_AHEAD = 6.0     # m: without a sign in the data the front stops this far past the GTFS point (src/game.js STOP_AHEAD)
 GAP = 20.0           # m between conflicts of one junction (a wide junction has 18 m between its streets' centre lines)
+HEAD_AT = 6.0  # m: a stop line the maintainer placed (head_at) this near the track is the head's (#1068)
+JUNCTION_GAP = 30.0  # m between the conflicts of the junction a tram has entered at a head (Balabenka's: 24 and 29 m, #1068)
 
 
 class Route:
@@ -208,10 +211,217 @@ def point_kind(tags):
     return None
 
 
-def raw_signals(found, length):
-    """The tram signals before OSM's traffic signals: `found` [(s, id)] along the route, those within SIGNAL_GROUP of
-    the one before one junction: [{s, cross, ids}], s SIGNAL_BACK m before its first, `cross` the middle of the
-    junction's; none within SIGNAL_END m of the route's ends."""
+# Which of OSM's signals stand for a tram signal (#1068). The maintainer's rule (#732): a tram signal stands at a
+# platform's end, or at the edge of a junction before the tram enters it; at the junction's far side there is none, in
+# any direction (the junction's controller covers the whole junction, with its pedestrian signals). A node of a tram way
+# (the tram's own head, railway=signal or a traffic signal there, or a signalled crossing over that track) stands for
+# its track alone, within TRAM_REACH m, in the direction tagged (on_tram): the loop's head at Královka and the crossing
+# over the loop's track stood for line 22's track beside them too. Mostly the junction's car signals and signalled
+# pedestrian crossings stand for the tram's heads. One of those does only where what it guards meets a tram track (GUARD_MEET m;
+# any: a junction's heads stand for the tracks through it, the depot's at Motol for line 9's too): its
+# road ahead (GUARD_ROAD m in its traffic_signals:direction, straight on through the junctions, turning under
+# acos(GUARD_STRAIGHT)), or a crossing at it (the footway through it, or a footway or a street that meets its road
+# within GUARD_AT m on, followed GUARD_CROSS m either way: the junction it guards). Not at another level: a way or a tram way on a bridge or in a tunnel. A car signal on a
+# carriageway beside the track guards nothing the tram crosses: Plzeňská at Makovského, Bělohorská where the Královka
+# loop crosses its lane, Pod Krejcárkem (maintainer, #732).
+GUARD_ROAD, GUARD_AT, GUARD_CROSS, GUARD_MEET, GUARD_STRAIGHT, TRAM_REACH = 40.0, 12.0, 30.0, 1.5, 0.8, 1.5
+# (and on a route, a road's signal whose crossing of that route's own track lies over GUARD_PASSED m behind it stands at
+# that crossing's far side: none for that way, Plzeňská's at Makovského towards Řepy, maintainer #732)
+GUARD_PASSED = 15.0
+FOOT = ('footway', 'path', 'cycleway', 'pedestrian', 'steps')
+
+
+def signal_kind(tags, face):
+    """raw_signals' kind of an OSM signal (signal_source): 'crossing' a signalled pedestrian crossing, 'tram' the tram's
+    own head (on a tram way: on_tram's `face` not None), None a road's signal."""
+    if tags.get('highway') == 'crossing' and tags.get('railway') != 'signal':
+        return 'crossing'
+    return 'tram' if face is not None else None
+
+
+def signal_source(tags):
+    """Whether an OSM node may stand for a tram signal (`guards` decides): a traffic signal, a signalled pedestrian
+    crossing, a railway signal."""
+    return tags.get('highway') == 'traffic_signals' or tags.get('railway') == 'signal' or (
+        tags.get('highway') == 'crossing' and (tags.get('crossing') == 'traffic_signals' or tags.get('crossing:signals') == 'yes'))
+
+
+def separated(tags):
+    """A way at another level than the street: on a bridge, in a tunnel, on another layer (a building's passage is at
+    the street's: the tram at Motol under the hospital's wing)."""
+    if tags.get('tunnel') == 'building_passage':
+        return False
+    return tags.get('bridge') not in (None, 'no') or tags.get('tunnel') not in (None, 'no') \
+        or tags.get('layer') not in (None, '0')
+
+
+def _key(p):
+    return (round(p[0], 1), round(p[1], 1))
+
+
+class Ways:
+    """OSM's ways near the track by their vertices (`ways` [(tags, [(x, y)])], the roads, footways and tram ways), to
+    follow a road from a signal."""
+
+    def __init__(self, ways):
+        self.ways = [(t, [tuple(q[:2]) for q in p]) for t, p in ways]
+        self.at, self._tram = {}, None
+        for i, (_, p) in enumerate(self.ways):
+            for j, q in enumerate(p):
+                self.at.setdefault(_key(q), []).append((i, j))
+
+    def meets_tram(self, pts):
+        """Whether one of the points lies within GUARD_MEET m of a tram way at the street's level, not where one on a
+        bridge or in a tunnel passes."""
+        street = self._trams()[0]
+        pts = self.at_street(pts)
+        return bool(pts) and street is not None and len(street.query(shapely.points(pts), predicate='dwithin',
+                                                                       distance=GUARD_MEET)[0]) > 0
+
+    def at_street(self, pts):
+        """The points not where a tram way on a bridge or in a tunnel passes."""
+        sep = self._trams()[1]
+        if not pts or sep is None:
+            return list(pts)
+        out = set(int(i) for i in sep.query(shapely.points(pts), predicate='within')[0])
+        return [q for k, q in enumerate(pts) if k not in out]
+
+    def _trams(self):
+        if self._tram is None:
+            street, sep = [], []
+            for t, p in self.ways:
+                if t.get('railway') in ('tram', 'light_rail') and len(p) > 1:
+                    (sep if separated(t) else street).append(LineString(p))
+            self._tram = (shapely.STRtree(street) if street else None,
+                          shapely.STRtree([g.buffer(GUARD_MEET + 1) for g in sep]) if sep else None)
+        return self._tram
+
+    def trace(self, i, j, d, length, keep):
+        """Along way i from its vertex j in direction d (+1, -1) for `length` m, on through its end into the way that
+        goes straightest on (one `keep(tags)` takes): [(x, y, metres from the start, vertex: bool, tags)]."""
+        p = self.ways[i][1]
+        out, run, seen = [(*p[j], 0.0, True, self.ways[i][0])], 0.0, {i}
+        while run < length:
+            p, t = self.ways[i][1], self.ways[i][0]
+            k = j + d
+            if 0 <= k < len(p):
+                a, b = p[j], p[k]
+                L = math.hypot(b[0] - a[0], b[1] - a[1])
+                if run + L >= length:
+                    u = (length - run) / (L or 1)
+                    out.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, length, False, t))
+                    break
+                run += L
+                out.append((*b, run, True, t))
+                j = k
+                continue
+            if len(p) < 2:
+                break
+            hx, hy = p[j][0] - p[j - d][0], p[j][1] - p[j - d][1]
+            hl = math.hypot(hx, hy) or 1
+            best = None
+            for i2, j2 in self.at.get(_key(p[j]), ()):
+                q = self.ways[i2][1]
+                if i2 in seen or not keep(self.ways[i2][0]):
+                    continue
+                for d2 in (1, -1):
+                    if 0 <= j2 + d2 < len(q):
+                        vx, vy = q[j2 + d2][0] - q[j2][0], q[j2 + d2][1] - q[j2][1]
+                        c = (vx * hx + vy * hy) / (hl * (math.hypot(vx, vy) or 1))
+                        if c > GUARD_STRAIGHT and (best is None or c > best[0]):
+                            best = (c, i2, j2, d2)
+            if best is None:
+                break
+            _, i, j, d = best
+            seen.add(i)
+        return out
+
+
+def _foot(t):
+    return t.get('highway') in FOOT and t.get('footway') != 'sidewalk'
+
+
+def on_tram(x, y, tags, ways):
+    """For an OSM signal at (x, y) on a tram way (signal_source): the way it faces, (dx, dy) along the track or (0, 0)
+    both ways; None off the tram ways."""
+    for i, j in ways.at.get(_key((x, y)), []):
+        t, p = ways.ways[i]
+        if t.get('railway') not in ('tram', 'light_rail') or len(p) < 2:
+            continue
+        dr = tags.get('railway:signal:direction') or tags.get('traffic_signals:direction')
+        if dr not in ('forward', 'backward'):
+            return (0.0, 0.0)
+        a, b = p[max(0, j - 1)], p[min(len(p) - 1, j + 1)]
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        k = 1 if dr == 'forward' else -1
+        return ((b[0] - a[0]) / L * k, (b[1] - a[1]) / L * k)
+    return None
+
+
+def passed(s, met):
+    """Whether a road's signal at s on a route guards only a crossing of the route's track it has passed: `met` the s of
+    the points where what it guards meets that track (none: it guards another track, kept)."""
+    return bool(met) and max(met) < s - GUARD_PASSED
+
+
+def guards(x, y, tags, ways):
+    """What an OSM signal at (x, y) off the tram ways (signal_source, on_tram) guards: the points [(x, y)] every metre
+    or less of its road ahead and of the crossings at it, at the street's level (none: it guards nothing, a railway
+    signal off the tram ways)."""
+    at = ways.at.get(_key((x, y)), [])
+    hw = tags.get('highway')
+    if hw not in ('traffic_signals', 'crossing'):
+        return []
+    lines = []
+    cross_at = set()
+    for i, j in at:
+        t = ways.ways[i][0]
+        if 'highway' not in t:
+            continue
+        if _foot(t):
+            # the crossing it is (a signalled crossing, a pedestrians' signal)
+            lines += [ways.trace(i, j, d, GUARD_CROSS, _foot) for d in (1, -1)]
+            continue
+        if hw == 'crossing':
+            continue
+        dr = tags.get('traffic_signals:direction')
+        for d in ((1,) if dr == 'forward' else (-1,) if dr == 'backward' else (1, -1)):
+            tr = ways.trace(i, j, d, GUARD_ROAD, lambda t2: 'highway' in t2 and not _foot(t2))
+            lines.append(tr)
+            cross_at |= {_key(q[:2]) for q in tr if q[3] and q[2] <= GUARD_AT}
+    own = {i for i, _ in at}
+    for k in cross_at:
+        for i, j in ways.at.get(k, ()):
+            t = ways.ways[i][0]
+            if i in own or 'highway' not in t or t.get('footway') == 'sidewalk':
+                continue
+            keep = _foot if _foot(t) else (lambda t2: 'highway' in t2 and not _foot(t2))
+            lines += [ways.trace(i, j, d, GUARD_CROSS, keep) for d in (1, -1)]
+    pts = []
+    for tr in lines:
+        for a, b in zip(tr, tr[1:]):
+            if separated(b[4]):
+                continue
+            n = max(1, math.ceil(b[2] - a[2]))
+            pts += [(a[0] + (b[0] - a[0]) * u / n, a[1] + (b[1] - a[1]) * u / n) for u in range(n + 1)]
+    return pts
+
+
+def raw_signals(found, length, keep=()):
+    """The tram signals before OSM's traffic signals: `found` [(s, id)] or [(s, id, kind)] along the route, those within
+    SIGNAL_GROUP of the one before one junction: [{s, cross, ids}], s SIGNAL_BACK m before its first, `cross` the middle
+    of the junction's; none within SIGNAL_END m of the route's ends. Kinds (#1068): 'crossing', a signalled crossing,
+    stands for one only where no other signal stands within SIGNAL_GROUP m (Bertramka's, maintainer #732): near one it
+    is that junction's pedestrian signal, under its controller, and does not chain the junction into the next
+    (Balabenka's crossings joined the platform's head and Českomoravská's into one). 'tram', the tram's own head on its
+    track, with the group's last signal over GAP m past it, is where the junction's tram signal stands: its `cross` (the
+    loop's head at Královka, Myslbekova's car signals 44 m on took line 22's head to their junction's edge; Erbenova's
+    car signal 17 m past its head leaves it as it was). `keep`: the ids the maintainer's word keeps as heads
+    (head_facts): their group is never dropped inside a junction. 'placed': a head whose stop line the maintainer placed
+    (head_at, its s there): its group's stands there (place_signals' placedHead)."""
+    kind = {q[1]: (q[2] if len(q) > 2 else None) for q in found}
+    strong = sorted(q[0] for q in found if kind[q[1]] != 'crossing')
+    found = [q[:2] for q in found if kind[q[1]] != 'crossing' or not any(abs(t - q[0]) < SIGNAL_GROUP for t in strong)]
     groups = []
     for s, i in sorted(found, key=lambda q: q[0]):
         if groups and s - groups[-1][-1][0] < SIGNAL_GROUP:
@@ -220,10 +430,16 @@ def raw_signals(found, length):
             groups.append([(s, i)])
     out = []
     for g in groups:
-        s0 = g[0][0] - SIGNAL_BACK
+        placed = [s for s, i in g if kind[i] == 'placed']
+        head = bool(placed) or kind[g[0][1]] == 'tram'    # (a head on the track stands where it is: place_signals' tramHead)
+        s0 = placed[0] if placed else g[0][0] - (0 if head else SIGNAL_BACK)
         if s0 < SIGNAL_END or s0 > length - SIGNAL_END:
             continue
-        out.append({'s': s0, 'cross': (g[0][0] + g[-1][0]) / 2, 'ids': [i for _, i in g]})
+        own = placed or [s for s, i in g if kind[i] == 'tram']
+        far = own and g[-1][0] - own[0] > GAP
+        out.append({'s': s0, 'cross': own[0] if far else (g[0][0] + g[-1][0]) / 2, 'ids': [i for _, i in g],
+                    **({'own': True} if head else {}), **({'placed': True} if placed else {}),
+                    **({'keep': True} if placed or any(i in keep for _, i in g) else {})})
     return out
 
 
@@ -294,6 +510,12 @@ def place_signals(signals, C, stops, targets):
     def edge(lo, hi):
         return min(c['start'] for c in C[lo:hi + 1])
 
+    def junction_end(hi):
+        # (the last conflict of the junction a head lets the tram into: on while the next lies within JUNCTION_GAP)
+        while hi < len(C) - 1 and C[hi + 1]['s'] - C[hi]['s'] < JUNCTION_GAP:
+            hi += 1
+        return C[hi]['s']
+
     def cluster_of(k):
         lo = hi = k
         while lo > 0 and C[lo]['s'] - C[lo - 1]['s'] < GAP:
@@ -303,12 +525,15 @@ def place_signals(signals, C, stops, targets):
         return lo, hi
     out = [dict(d) for d in signals]
     moved = []
+    ends, plats = {}, set()    # (the last conflict of the junction each signal guards; the signals along a platform)
     for d in out:
         s0 = d['s']
         d['s0'] = s0
         plat = next((i for i, st in enumerate(stops)
                      if d['s'] > (st['p0'] if st.get('p0') is not None else targets[i] - 30) - 1 and d['s'] < targets[i] + 2), None)
         frm = max(d['s'], targets[plat]) if plat is not None else d['s']
+        if plat is not None:
+            plats.add(id(d))
         k = next((i for i, c in enumerate(C) if c['s'] > frm - 3), -1)
         best = C[k]['s'] - frm if k >= 0 else math.inf
         if best > 40:
@@ -319,6 +544,12 @@ def place_signals(signals, C, stops, targets):
                     best, k = e, i
             if best > 30:
                 k = -1
+        if d.get('own'):
+            # (OSM's head on the tram's track, first of its junction's: where it is mapped, #1068)
+            d['edge'], d['rule'] = d['s'] + 4, 'placedHead' if d.get('placed') else 'tramHead'
+            if k >= 0:
+                ends[id(d)] = junction_end(cluster_of(k)[1])
+            continue
         if k < 0:
             d['demand'], d['rule'] = True, 'onDemand'
             moved.append(f"{round(s0)} on demand")
@@ -330,6 +561,7 @@ def place_signals(signals, C, stops, targets):
             blo, bhi = cluster_of(C.index(behind[-1]))
             first = edge(blo, bhi)
             if not any(o is not d and first - 30 < o['s'] < first for o in signals):
+                ends[id(d)] = junction_end(bhi)
                 d['s'], d['edge'] = first - 4, first
                 d['cross'] = next(c for c in C[blo:] if c['car'])['s']
                 d['rule'] = 'afterJunction'
@@ -339,6 +571,7 @@ def place_signals(signals, C, stops, targets):
             moved.append(f"{round(s0)} dropped (a far-side crossing of the junction before it)")
             continue
         d['edge'] = edge(lo, hi)
+        ends[id(d)] = junction_end(hi)
         if plat is None and d.get('cross') is not None and d['edge'] > d['cross'] + 5 and d['cross'] > d['s']:
             moved.append(f"{round(s0)} kept (the first conflict at {round(d['edge'])} lies past its own crossing {round(d['cross'])})")
             d['edge'], d['rule'] = d['cross'], 'keptPastCross'
@@ -352,12 +585,26 @@ def place_signals(signals, C, stops, targets):
         if abs(want - d['s']) > 1:
             d['s'] = want
             moved.append(f"{round(s0)}→{round(d['s'])}")
+    # (a junction is entered once: a signal whose stop line lies before the last conflict of the junction the signal
+    # before it lets the tram into stands inside it, where there is none, in any direction: the junction's controller
+    # covers it as a whole (maintainer, #732, #1068). A platform's signal stays, for the platform rule)
+    prev = None
+    for d in sorted([d for d in out if not d.get('drop')], key=lambda d: d['s']):
+        if id(d) not in ends:
+            continue
+        if prev is not None and id(d) not in plats and not d.get('keep') and prev['s'] < d['s'] < ends[id(prev)]:
+            d['drop'], d['rule'] = True, 'inJunction'
+            moved.append(f"{round(d['s0'])} dropped (inside the junction entered at {round(prev['s'])})")
+            continue
+        prev = d
     live = sorted([d for d in out if not d.get('drop')], key=lambda d: d['s'])
     for i in range(1, len(live)):
         a, b = live[i - 1], live[i]
         if b['s'] - a['s'] >= 8 or a.get('drop'):
             continue
         later = b if b.get('cross', b['s']) >= a.get('cross', a['s']) else a
+        if later.get('placed'):    # (the stop line the maintainer placed stays)
+            later = a if later is b else b
         later['drop'], later['rule'] = True, 'sameStopLine'
         moved.append(f"{round(later['s0'])} dropped (at the stop line of {round((a if later is b else b)['s0'])})")
     return out, moved
@@ -371,7 +618,7 @@ def platform_rule(placed, stops, targets):
     in place; the signals' `head` is the stop's index."""
     before = []
     for d in placed:
-        if d.get('drop'):
+        if d.get('drop') or d.get('placed'):    # (a stop line the maintainer placed stands there)
             continue
         for i, st in enumerate(stops):
             a = (st['p0'] if st.get('p0') is not None else targets[i] - 30) - 1
@@ -623,6 +870,37 @@ def built_geojson(line, data, placed, targets, C, R, build):
              s=round(c['start'], 1), car=c['car'])
     return {'type': 'FeatureCollection', 'crs': {'type': 'name', 'properties': {'name': 'urn:ogc:def:crs:EPSG::5514'}},
             'properties': {'line': line, 'build': build, 'origin': [e0, n0]}, 'features': feats}
+
+
+def head_facts(root=ROOT):
+    """The maintainer's word on OSM's signals as tram heads (data/truth.json `tramSignals`, tools/signal_review.py):
+    {OSM node: [((hx, hy) the way the tram runs there, None: every way; a head: bool; (x, y) its stop line placed or
+    None)]}."""
+    try:
+        with open(Path(root) / 'data' / 'truth.json', encoding='utf-8') as f:
+            facts = json.load(f).get('tramSignals', {}).get('facts', [])
+    except OSError:
+        return {}
+    out = {}
+    for f in facts:
+        out.setdefault(int(f['node']), []).append((tuple(f['toward']) if f.get('toward') else None, bool(f['head']), tuple(f['at']) if f.get('at') else None))
+    return out
+
+
+def head_fact(facts, node, hx, hy):
+    """The maintainer's word on OSM node `node` as a head for a tram running (hx, hy): True, False or None."""
+    for t, head, _ in facts.get(node, ()):
+        if t is None or t[0] * hx + t[1] * hy > 0.5:
+            return head
+    return None
+
+
+def head_at(facts, node, hx, hy):
+    """Where the maintainer placed the stop line of OSM node `node`'s head for a tram running (hx, hy): (x, y) or None."""
+    for t, head, at in facts.get(node, ()):
+        if t is None or t[0] * hx + t[1] * hy > 0.5:
+            return at if head else None
+    return None
 
 
 def osm_tram_signals(line):

@@ -67,7 +67,7 @@ class Rule(unittest.TestCase):
         self.assertTrue(all(side == -1 for _, side in sides))  # (one pole south carries an arm over both tracks)
 
     def test_spans_closer_on_curves(self):
-        self.assertEqual(C.Rule(line()).stations()[:3], [8, 40, 72])  # (straight: every 32 m)
+        self.assertEqual(C.Rule(line()).stations()[:3], [8, 33, 58])  # (straight: every 25 m, the surveyed spans' median, #277)
         tight = C.Rule(line(curv=int(1 / 40 / 1e-9)))  # (a 40 m radius: every 12 m)
         self.assertEqual(tight.stations()[:3], [8, 20, 32])
 
@@ -143,8 +143,8 @@ class City(unittest.TestCase):
         g = graph((0, 1, [(0, 0), (200, 0)]), (2, 3, [(200, -3), (0, -3)]))
         recs = C.city_records(g, flat(g), [{"p": [[0, 0], [200, 0]], "w": 12.6}])
         self.assertEqual({o["edge"] for o in recs}, {0})  # (the other track's stations lie beside the first's)
-        self.assertEqual(sorted({o["span"] for o in recs}), [8, 40, 72, 104, 136, 168, 200])
-        self.assertEqual(len(recs), 14)
+        self.assertEqual(sorted({o["span"] for o in recs}), [8, 33, 58, 83, 108, 133, 158, 183])
+        self.assertEqual(len(recs), 16)
         self.assertEqual({(o["side"], o["lat"], o["y"] > 0) for o in recs}, {(1, 8.05, True), (-1, 8.05, False)})
         # a third track 10 m further is not beside them: it carries its own
         g = graph((0, 1, [(0, 0), (200, 0)]), (2, 3, [(200, -3), (0, -3)]), (4, 5, [(0, -13), (200, -13)]))
@@ -155,7 +155,8 @@ class City(unittest.TestCase):
         g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
         recs = C.city_records(g, flat(g), [], [{"p": box(0, 3.5, 190, 20)}])
         at = {(o["edge"], o["span"]): o for o in recs if o["kind"] == "wall_rosette"}
-        self.assertEqual(sorted(at), [(0, 8), (0, 40), (0, 72), (1, 32), (1, 64), (1, 96)])  # (the run's 104 m: 96 from that edge's start)
+        self.assertEqual(sorted(at), [(0, 8), (0, 33), (0, 58), (0, 83), (1, 17), (1, 42), (1, 67), (1, 92)])  # (the run's 108 m: 92
+                                                                                                                # from that edge's start)
         self.assertEqual({o["side"] for (e, _), o in at.items() if e == 0}, {1})
         self.assertEqual({o["side"] for (e, _), o in at.items() if e == 1}, {-1})
         self.assertTrue(all(o["y"] > 0 for o in at.values()))
@@ -165,8 +166,89 @@ class City(unittest.TestCase):
         g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
         recs = C.city_records(g, flat(g), [], spans=[[], [[20, 70]]])  # (the run's 130 to 180 m)
         on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
-        self.assertEqual(on, [32, 32, 64, 64])  # (the run's 136 and 168 m; within 4 m of the bridge's ends counts)
+        self.assertEqual(on, [17, 17, 42, 42, 67, 67])  # (the run's 133, 158 and 183 m; within 4 m of the bridge's ends counts)
+
+
+def sv(*pts):
+    """A Survey of (x, y, wall, sid[, label])."""
+    return C.Survey([(x, y, w, {"sid": sid, "source": "dtm-ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
+
+
+class Surveyed(unittest.TestCase):
+    # (#277: the spans hang from the supports a source has; the rule fills where none stands)
+    def test_the_supports_along_the_route(self):
+        got = sorted((round(s, 2), round(lat, 2), q[3]["sid"]) for s, lat, q in sv((50, 8, False, "a"), (60, -7, False, "b"),
+                                                                                  (70, 40, False, "far")).along(C.Route([[0, 0], [200, 0]]), 22))
+        self.assertEqual(got, [(50.0, 8.0, "a"), (60.0, -7.0, "b")])
+
+    def test_two_sides_within_the_pair_window_hang_one_span(self):
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 8, False, "L", "221 07"), (108, -8, False, "R"), (190, 30, False, "far")))
+        spans = sorted({round(s, 1) for s, _, _ in sup})
+        self.assertIn(104.0, spans)                          # (the two surveyed: one span between them, staggered 8 m)
+        here = [(side, a[4]["sid"]) for s, side, a in sup if round(s, 1) == 104.0]
+        self.assertEqual(sorted(here), [(-1, "R"), (1, "L")])
+        # (the rule goes on from them at its 25 m, to the route's ends)
+        self.assertEqual(spans, [29.0, 54.0, 79.0, 104.0, 129.0, 154.0, 179.0])
+
+    def test_a_centre_pole_between_the_tracks_carries(self):
+        # (our track on y 0, the other on y -3: a pole between them 1.5 m off ours; one 0.6 m off is no support of it)
+        sup = C.Rule(line()).supports(survey=sv((100, -1.5, False, "centre"), (150, -0.6, False, "on the axis")))
+        self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(100, -1, "centre")])
+
+    def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
+        r = C.Rule(line())
+        self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)
+
+    def test_a_pole_alone_carries_an_arm_a_rosette_a_span(self):
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 6, False, "pole")))
+        self.assertEqual([(side, len(a)) for s, side, a in sup if round(s) == 100], [(1, 5)])   # (no rule anchor across)
+        sup = r.supports(survey=sv((100, 6, True, "hook")))
+        self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])  # (the rule's across)
+
+    def test_a_far_pole_alone_takes_the_rules_anchor_across_or_carries_nothing(self):
+        # (#277: a lone anchor over 9 m off the route has no arm on the page; 19 on line 17 were drawn by nothing)
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((100, 12, False, "far")))
+        self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])
+        r = C.Rule(line(roads=[{"p": [[0, 0], [200, 0]], "w": 60}]))   # (a carriageway 30 m each way: no anchor across)
+        sup = r.supports(survey=sv((100, 12, False, "far")))
+        self.assertFalse([s for s, _, _ in sup if round(s) == 100])
+
+    def test_records_name_the_source(self):
+        recs = C.records(line(), (), sv((100, 8, False, "ti:1", "ÚD 5"), (100.5, -8, False, "ti:2")))
+        mine = {q["id"]: q for q in recs if q["source"] != "rule:placement"}
+        self.assertEqual(sorted(mine), ["catenary_pole:ti:1", "catenary_pole:ti:2"])
+        self.assertEqual((mine["catenary_pole:ti:1"]["source"], mine["catenary_pole:ti:1"]["label"]), ("dtm-ti-wms", "ÚD 5"))
+        self.assertTrue(all("label" not in q for q in recs if q["source"] == "rule:placement"))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def answer(kind, owner, desc="n/a"):
+    """A TI map service answer of one support."""
+    return {"features": [{"layer": "sdil_st_ti_podp_zar", "id": "1", "podpernezarizeni_t": kind, "nazevvlastnika": owner,
+                          "popisobjektu": desc}]}
+
+
+class ServiceSupports(unittest.TestCase):
+    """What the map service's answers give the tram (the maintainer's sample review, #277)."""
+
+    def test_kinds(self):
+        dpp = "Dopravní podnik hl. m. Prahy, akciová společnost"
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - 123")), ("dpp", "123"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - NB 41")), ("dpp", "NB 41"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - 712")), ("trolleybus", "712"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", "HLAVNÍ MĚSTO PRAHA")), ("other", None))
+        self.assertIsNone(C.ti_support(answer("sloup trakčního vedení", "Správa železnic, státní organizace")))
+        self.assertIsNone(C.ti_support(answer("hák", "HLAVNÍ MĚSTO PRAHA")))       # (a lamp's span wire)
+        self.assertIsNone(C.ti_support(answer("sloup jiný", "CETIN a.s.")))
+
+    def test_others_only_away_from_dpps(self):
+        dpp = [(0.0, 0.0), (100.0, 0.0)]
+        others = [(3.0, 0.0, "same pole"), (14.7, 0.0, "a lamp"), (127.6, 0.0, "alone")]
+        self.assertEqual([q[2] for q in C.alone(others, dpp)], ["alone"])
+        self.assertEqual(len(C.alone(others, [])), 3)

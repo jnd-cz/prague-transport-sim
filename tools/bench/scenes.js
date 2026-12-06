@@ -374,6 +374,28 @@ export const SCENES = {
     }, report: () => ({ clear: car.clear, through: car.through, atCross }) };
   },
 
+  // Two cars standing before our track (along x at y 0), each on the other's way past it (#1075, line 17 at (3006, 4461),
+  // seeds 3 and 4 on #683's branch: a connector into a junction's short lanes that loop back by the lane the other enters).
+  // Car 1 on a one-way street north at x 0, its front 2 m before the band; car 2 on a one-way street west at y 6 that turns
+  // south over the track at x -4 and back east at y -5, under car 1. Each stood on the stretch past the track the other
+  // must have free (Traffic._crossedBy), so each held the other off it, and no circle let one go: they stood for good. Car 3
+  // stands behind car 1.
+  // Reports when each is past (car 1 north of y 20; car 2 east of x 4 at y -5, or gone).
+  crossedEachOther() {
+    const T = build({ roads: [{ p: [[0, -40], [0, 40]], o: 1 }, { p: [[12, 6], [-4, 6], [-4, -5], [12, -5]], o: 1 }], track: [[-100, 0], [100, 0]] });
+    const A = addCar(T, { road: 0, dir: 1, s: 0, v: 10, vNow: 0, id: 1 });
+    A.s = -4.6 - A.half - A.path.at(0).y; // (its front at y -4.6, 2 m before the band)
+    const B = addCar(T, { road: 1, dir: 1, s: 5.5, v: 10, vNow: 0, id: 2 }); // (its middle at x 1.5, y 6: on car 1's way)
+    const C = addCar(T, { road: 0, dir: 1, s: 0, v: 10, vNow: 0, id: 3 }); // (one behind car 1)
+    C.s = A.s - A.half - 1.5 - C.half;
+    let a = null, b = null;
+    return { T, t: 30, each: (T, clock) => {
+      const pa = A.active && A.path.at(A.s), pb = B.active && B.path.at(B.s);
+      if (a === null && (!pa || pa.y > 20)) a = r1(clock);
+      if (b === null && (!pb || (pb.y < -4 && pb.x > 4))) b = r1(clock);
+    }, report: () => ({ a, b, held: [A.kcFor?.id ?? null, B.kcFor?.id ?? null] }) };
+  },
+
   // A one-way street south over the opposite track (y 3.4) and ours (y 0), a short lane over both, its exit full by a
   // standing queue; the car on that lane, its front on the opposite track's band. The queue moves off at 0.2 s as our tram
   // comes at 12 m/s, 85 m off: the car, past the group's first band, waits for it there and crosses after its tail (#602,
