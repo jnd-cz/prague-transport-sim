@@ -20,15 +20,18 @@ REAL = "j4696978825"    # Jiráskovo náměstí (lines 5 and 17), #33's note of 
 
 # A controller run for plan.t s at 0.1 s steps, the requests at their times: every step, each pair of conflicting groups
 # both open (`overlap`); each group's green that came sooner after a conflicting group's ended than their intergreen
-# (`ig`); each group's greens; each request and when its group went.
+# (`ig`); each group's greens; each request and when its group went; with `checkout`, the trams' check-outs at their
+# times (`leaves`) and the seconds each group's call was lit (`called`).
 SIM = """async ([rec, plan]) => {
   const { Junction } = await import('/src/junction.js');
-  const J = new Junction(rec, { cycle: plan.cycle ?? 75 });
-  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, served: [], aspects: {} };
+  const J = new Junction(rec, { cycle: plan.cycle ?? 75, checkout: !!plan.checkout });
+  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, served: [], aspects: {}, called: {} };
   const lastEnd = new Map(), was = new Map(rec.groups.map((g) => [g.id, J.green.has(g.id)]));
   const asks = [...(plan.asks || [])].sort((a, b) => a.t - b.t), pending = [];
-  let ai = 0;
+  const leaves = [...(plan.leaves || [])].sort((a, b) => a.t - b.t);
+  let ai = 0, li = 0;
   for (let k = 0; k * dt < plan.t; k++) {
+    while (li < leaves.length && leaves[li].t <= J.clock + 1e-9) J.leave(leaves[li++].id);
     while (ai < asks.length && asks[ai].t <= J.clock + 1e-9) {
       const a = asks[ai++];
       J.request(a.id, a.ready ?? J.clock);
@@ -52,6 +55,7 @@ SIM = """async ([rec, plan]) => {
       if (!gr && was.get(g.id)) lastEnd.set(g.id, J.clock);
       was.set(g.id, gr);
       (out.aspects[g.id] ||= new Set()).add(J.aspect(g.id));
+      if (J.called(g.id)) out.called[g.id] = +((out.called[g.id] || 0) + dt).toFixed(1);
     }
     for (const [a, m] of J.conf) for (const b of m.keys()) {
       if (a < b && J.open(a) && J.open(b)) out.overlap.push([+J.clock.toFixed(1), a, b]);
@@ -88,13 +92,14 @@ def straight(*segs):
 
 def t_junction():
     """A street along x with both tracks on it (eastbound y 1.5, westbound y -1.5) and a side street from the south at x
-    0; a car head on the side street 10 m before the junction, one on the street from the west; a walkers' crossing over
-    the side street 8 m south of it."""
+    0; a car head on the side street 10 m before the junction, two on the street from the west (straight on along the
+    tracks, and right into the side street over them); a walkers' crossing over the side street 8 m south of it."""
     track = straight((0, 1, [(-100, 1.5), (100, 1.5)]), (2, 3, [(100, -1.5), (-100, -1.5)]))
     # road nodes: 0 west, 1 the junction, 2 east, 3 south
     roads = straight((0, 1, [(-100, 0), (0, 0)]), (1, 2, [(0, 0), (100, 0)]), (3, 1, [(0, -60), (0, 0)]))
     heads = [head("tram", "tE", [0, 90000, 1], [[0, 1]]), head("tram", "tW", [1, 90000, 1], [[1, 1]]),
-             head("car", "cS", [2, 50000, 1], [[0, -1], [1, 1]]), head("car", "cW", [0, 90000, 1], [[1, 1], [2, -1]])]
+             head("car", "cS", [2, 50000, 1], [[0, -1], [1, 1]]), head("car", "cW", [0, 90000, 1], [[1, 1]]),
+             head("car", "cWr", [0, 90000, 1], [[2, -1]])]
     heads += walker("wS", (-4, -8), (4, -8))
     return scene(heads, track, roads)
 
@@ -132,8 +137,10 @@ class Paths(unittest.TestCase):
         p = pairs(t_junction())
         self.assertIn(frozenset(("tW", "cS")), p)      # (the side street crosses the westbound track)
         self.assertIn(frozenset(("cS", "wS")), p)
-        self.assertIn(frozenset(("cW", "wS")), p)      # (its right turn into the side street)
+        self.assertIn(frozenset(("cWr", "wS")), p)     # (the right turn into the side street)
+        self.assertIn(frozenset(("cWr", "tW")), p)
         self.assertIn(frozenset(("cS", "cW")), p)
+        self.assertNotIn(frozenset(("cW", "tE")), p)   # (straight on along the tracks)
         self.assertNotIn(frozenset(("tE", "tW")), p)   # (side by side, either way: no meeting)
         self.assertNotIn(frozenset(("tE", "wS")), p)
 
@@ -195,18 +202,22 @@ class Controller(unittest.TestCase):
 
     def test_t_junction(self):
         rec = t_junction()
-        # (the eastbound tram calls at 100 s; the westbound one waits at the stop before from 240 s, ready at 260 s)
-        r = self.run_plan(rec, t=600, asks=[{"t": 100, "id": "tE"}, {"t": 240, "id": "tW", "ready": 260}])
+        # (nobody calls: both tram heads go beside the street's straight cars, to an empty track, and stop for the side
+        # street's cars and the right turn)
+        r = self.run_plan(rec, t=600)
         self.safe(r)
-        for g in ("cS", "cW", "wS"):
+        for g in ("tE", "tW"):
             self.assertGreaterEqual(r["greens"].get(g, 0), 4, g)
-        s = {x["id"]: x for x in r["served"]}
-        self.assertLess(s["tE"]["go"] - s["tE"]["asked"], 25)
-        # (the tram at the stop: its go not before it is ready, and soon after)
-        self.assertGreaterEqual(s["tW"]["go"], 260 - 0.05)
-        self.assertLess(s["tW"]["go"], 260 + 15)
+            self.assertIn("warn", r["aspects"][g])
+        for g in ("cS", "cW", "cWr", "wS"):
+            self.assertGreaterEqual(r["greens"].get(g, 0), 4, g)
         self.assertIn("redamber", r["aspects"]["cS"])
-        self.assertIn("warn", r["aspects"]["tE"])
+        # (the westbound tram calls through the cycle: within a change under way, the stage it led to's minimum and the
+        # change to the tram)
+        r = self.run_plan(rec, t=600, asks=[{"t": t, "id": "tW"} for t in range(50, 600, 37)])
+        self.safe(r)
+        for x in r["served"]:
+            self.assertLess(x["go"] - x["asked"], 20, x)
 
     def test_crossroads_with_a_tram_turning(self):
         rec = crossroads()
@@ -218,6 +229,34 @@ class Controller(unittest.TestCase):
             self.assertLess(x["go"] - x["asked"], 25)
         for g in ("cN", "cE"):
             self.assertGreaterEqual(r["greens"][g], 5, g)
+
+    def test_a_tram_ready_at_the_stop_before(self):
+        # (the turning tram meets every car flow, so goes on demand; it waits at the stop before from 240 s, ready at
+        # 260 s: its go not before it is ready, and soon after)
+        r = self.run_plan(crossroads(), t=400, asks=[{"t": 240, "id": "tSW", "ready": 260}])
+        self.safe(r)
+        x = next(x for x in r["served"] if x["id"] == "tSW")
+        self.assertGreaterEqual(x["go"], 260 - 0.05)
+        self.assertLess(x["go"], 260 + 15)
+
+    def test_a_call_with_no_check_out_is_offered_again(self):
+        rec = crossroads()
+        # (the tram checks out 8 s into its go: one green, its call lit from the call to the check-out)
+        ask = [{"t": 60, "id": "tSW"}]
+        r = self.run_plan(rec, t=400, asks=ask, checkout=True, leaves=[])
+        go = next(x for x in r["served"] if x["id"] == "tSW")["go"]
+        r = self.run_plan(rec, t=400, asks=ask, checkout=True, leaves=[{"t": go + 8, "id": "tSW"}])
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], 1)
+        self.assertAlmostEqual(r["called"]["tSW"], go + 8 - 60, delta=0.3)
+        # (it never checks out: its go offered RETRIES times more, then the call dropped)
+        r = self.run_plan(rec, t=600, asks=ask, checkout=True)
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], 3)
+        self.assertLess(r["called"]["tSW"], 300)
+        # (no check-out detector: one green to a call)
+        r = self.run_plan(rec, t=600, asks=ask)
+        self.assertEqual(r["greens"]["tSW"], 1)
 
     def test_a_crossing_alone_rests_on_the_trams(self):
         rec = crossing_alone()

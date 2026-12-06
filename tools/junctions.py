@@ -181,13 +181,25 @@ class Edges:
 
 def meet(A, B, near):
     """Where two paths (resampled) first meet across each other: (m along A, m along B), the least sum, or None. Points
-    where they run side by side, either way (|cos| over ALONG), are no meeting: one queue, or a street the tram shares."""
+    where they run side by side, either way (|cos| over ALONG), are no meeting: one queue, or a street the tram shares.
+    Nor is where two paths from one stop line, the same way, part (straight on and a turn): till they are `near` apart
+    they are one queue, and where they part they leave each other."""
     best = None
     n2 = near * near
+    split = -1.0
+    if A and B and (A[0][0] - B[0][0]) ** 2 + (A[0][1] - B[0][1]) ** 2 < n2 \
+            and A[0][3] * B[0][3] + A[0][4] * B[0][4] >= ALONG:
+        split = float("inf")
+        for (ax, ay, sa, *_), (bx, by, *_) in zip(A, B):
+            if (ax - bx) ** 2 + (ay - by) ** 2 >= n2:
+                split = sa
+                break
     for ax, ay, sa, ahx, ahy in A:
         if best is not None and sa >= best[0] + best[1]:
             break
         for bx, by, sb, bhx, bhy in B:
+            if sa <= split + near and sb <= split + near:
+                continue
             if (ax - bx) ** 2 + (ay - by) ** 2 < n2 and abs(ahx * bhx + ahy * bhy) < ALONG \
                     and (best is None or sa + sb < best[0] + best[1]):
                 best = (sa, sb)
