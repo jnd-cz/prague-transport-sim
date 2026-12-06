@@ -913,7 +913,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   open ground and the decks alone at 490 m, the ramp's profile is the one the drawn street takes now, within 0.06-0.08
   m. A deck's inside took its heights from its corners alone, by inverse distance to the fourth power: the
   Magistrála's ramp by Hlavní nádraží (road 66, 149 m, corners 11.5 m apart) climbed in steps, its grade 0-12 % every
-  13 m; from its outline every 2 m, linear along each edge, it climbs at 4-6 %.
+  13 m; from its outline every 2 m, linear along each edge, it climbs at 4-6 %. Its foot, the two-lane link up from
+  the junction (line 9 (1068, -305)), had its lanes laid 5 m off it: the network's kerb fit took the road in the
+  tram's cutting 3 m below as its carriageway, joined by a parking strip, and cars rolled 150 % on the cutting's rim.
+  A carriageway more than 1 m off the survey's height at the road's centre is no longer its own (`network.py`
+  `FIT_LEVEL`; line 9: 1743 -> 1745 roads fitted); its lanes are on the ramp, 3.3 and 3.7 m either side.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**

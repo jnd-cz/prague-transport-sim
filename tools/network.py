@@ -81,6 +81,7 @@ VERSION = 4  # (2: the heights Start stands things on, #682; 3: our stops' one r
 # deck (tools/bench/lanes.js drive). src/terrain.js DtmSurface's DECK: the level-1+ classes cars and walkers stand on
 DECK = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}
 DECK_STEP = 2.0   # m along a road
+FIT_LEVEL = 1.0   # m off the survey's height at a road's centre: a carriageway beside it on another level is not its own
 DECK_CLEAR = 2.5  # m over the road's own surface: the deck stands on a structure there (zps_decks.RAMP_OVER is 4 for a deck
 # over IPR somewhere; here a car's own street, one storey down: 2.5 m is less than any clearance under a deck)
 DECK_JOIN = 1.0   # m: the deck meets the road's surface where the road comes onto it; a street under a bridge stays a
@@ -812,25 +813,34 @@ class Network:
         # (a road tunnel: the underground survey of its floor)
         tun = np.concatenate([np.full(len(xs[j[7]]), bool(j[0]["t"])) for j in jobs])
         names = np.full(len(X), None, dtype=object)
+        zs = np.full(len(X), np.nan)  # (the survey's height across: a carriageway at another level is another road's)
         if (~tun).any():
             names[~tun] = S.class_at(X[~tun], Y[~tun])
+            zs[~tun] = S.survey(X[~tun], Y[~tun])[1]
         if tun.any():
             names[tun] = S.class_under(X[tun], Y[tun])
         k0 = 0
         for road, n, x, y, hx, hy, on, _ in jobs:
             m = int(on.sum()) * 65
-            self._fit_one(road, n, x, y, hx, hy, on, names[k0:k0 + m].reshape(-1, 65))
+            self._fit_one(road, n, x, y, hx, hy, on, names[k0:k0 + m].reshape(-1, 65), zs[k0:k0 + m].reshape(-1, 65))
             k0 += m
 
-    def _fit_one(self, road, n, x, y, hx, hy, on, names):
+    def _fit_one(self, road, n, x, y, hx, hy, on, names, zs=None):
         code = {"road": 1, "tram": 2, "parking": 3, "median": 0 if road["o"] else 4}
         lo, hi, med = [None] * n, [None] * n, [None] * n
         anyfit = False
         rows = iter(names.tolist())
+        levels = iter(zs if zs is not None else [None] * len(names))
         for i in range(n):
             if not on[i]:
                 continue
             row = [code.get(c, 0) for c in next(rows)]
+            # (a carriageway more than FIT_LEVEL off the survey's height at the road's centre is another road's, on
+            # another level: Hlavní nádraží's ramp up onto the Magistrála, line 9 (1068, -305), took the road in the
+            # tram's cutting 3 m under it, joined by a parking strip, and its lanes ran there, 5 m off it, rolling 150 %)
+            zr = next(levels)
+            if zr is not None and np.isfinite(zr[32]):
+                row = [c if not (abs(z - zr[32]) > FIT_LEVEL) else 0 for c, z in zip(row, zr)]
             k, d = 32, 0
             while d <= 16 and not row[k]:
                 k = 32 + d if row[32 + d] else 32 - d if row[32 - d] else 32

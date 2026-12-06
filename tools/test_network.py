@@ -64,8 +64,12 @@ class Geometry(unittest.TestCase):
 class FakeSurvey:
     """A survey of straight bands across y: [(y0, y1, class)], first match; or of boxes [(x0, x1, y0, y1, class)]."""
 
-    def __init__(self, bands):
+    def __init__(self, bands, z=None):
         self.bands = bands
+        self.z = z  # (the survey's height at points, a function of x, y; level 0 where None)
+
+    def survey(self, x, y):
+        return None, (np.zeros(len(x)) if self.z is None else np.asarray(self.z(np.asarray(x), np.asarray(y)), float))
 
     def class_at(self, x, y):
         out = np.full(len(y), None, dtype=object)
@@ -87,6 +91,15 @@ def roads(survey, *ways):
 
 
 class Fit(unittest.TestCase):
+    def test_a_road_on_another_level_beside_is_not_its_own(self):
+        """Hlavní nádraží's ramp: a parking strip, then a road 3 m down in the tram's cutting; the ramp keeps its own."""
+        sv = FakeSurvey([(-4, 4, "road"), (4, 6, "parking"), (6, 15, "road")], z=lambda x, y: np.where(y > 6, -3.0, 0.0))
+        r = roads(sv, ([[0, 0], [100, 0]], 8, {}))[0]
+        self.assertLess(max(r["fitHi"]), 6.5)
+        # (on one level the strip and the road beyond are its carriageway, too wide for it: no fit, its own width)
+        r = roads(FakeSurvey([(-4, 4, "road"), (4, 6, "parking"), (6, 15, "road")]), ([[0, 0], [100, 0]], 8, {}))[0]
+        self.assertIsNone(r["fitHi"])
+
     def test_kerbs(self):
         r = roads(FakeSurvey([(-4, 4, "road"), (-9, 9, "sidewalk")]), ([[0, 0], [100, 0]], 8, {}))[0]
         self.assertEqual(set(r["fitLo"]), {-4.25})
