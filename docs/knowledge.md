@@ -2728,7 +2728,13 @@ Review these when realism matters; most move into the build in M2.
 - **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
   lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
   of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
-  the lamps' positions come from the archive (#734).
+  the lamps' positions come from the archive (#734). What an answer says (#1089, 2026-12-06: 372 archive lamps
+  sampled by the nearest OSM way's class and three distance bands from the centre): a lighting pole at 183. That is
+  72-75 % on primary to residential streets and footways, 47-56 % in parks and on paths and pedestrian streets, 25 %
+  on service roads and of the decorative lamps, 0 of 24 lamps on buildings. The material is `kovový` at 178 and
+  `nezjištěno` at 5. No pole type, height, arm or luminaire. Kept by Technologie hlavního města Prahy (178) with its
+  register number (`evidencnicisloobjektu`), entered 2024-2025. So it confirms that a lamp still stands but cannot
+  choose its model.
 - **The archive's lamps over the whole city** (#1089; `tools/city_points.py --prague`, `raw/dtmpoints/prague.json`,
   fetched 2026-12-06: 1,127,491 points of the kept kinds, the server's own count). 222,878 lamps (on poles 220,932,
   decorative 757, on buildings 1,189), 160,907 once the second layer's twins within 1 m of a first-layer lamp are
