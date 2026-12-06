@@ -246,6 +246,10 @@ edge (known in `src/platforms.js`): 0.15 m kerb, about 0.38 m of dark mosaic, th
    rows and 0.66 m sleepers on the render, its colours by the same bands, render and photo side by side by commit SHA
    (DEVELOPING.md); frame time by `tools/frametime.py` under `heavy.py`.
 
-**To download, if the user approves** (2K JPG): ambientCG Asphalt023L, Asphalt033, PavingStones034, PavingStones038,
-PavingStones151, Concrete048, Grass004, Gravel038; Poly Haven cobblestone_floor_08, stone_tiles_03, granite_tile_04,
-gravel_stones, withered_grass, gravel_floor_04.
+**Downloaded** on the user's word (2026-12-07): `raw/reference/textures-cc0/` in snapshot 2026-12-07b, 342 MB, all
+CC0 1.0. It holds ambientCG's 2K-JPG zips as served and Poly Haven's colour, normal (GL), roughness and displacement
+maps at 2k, each size checked against the library's API (`_downloaded.json`, SOURCES.md):
+- **ambientCG:** Asphalt023L, Asphalt033, PavingStones034, PavingStones038, PavingStones151, Concrete048, Grass004, Gravel038.
+- **Poly Haven:** cobblestone_floor_08, stone_tiles_03, granite_tile_04, gravel_stones, withered_grass, gravel_floor_04.
+
+The game takes 1K cuts of the chosen maps into `assets/` with their ASSETS.md entries when the texture step applies them.
