@@ -12329,6 +12329,18 @@
     "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: older building, looks like missing from 3d files"
    },
    {
+    "id": "dsm@-732976,-1036012",
+    "at": [
+     9830.0,
+     7012.0
+    ],
+    "top": 42.7,
+    "area": 1920,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
     "id": "dsm@-734776,-1044332",
     "at": [
      8030.0,
@@ -12695,6 +12707,18 @@
     "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
    },
    {
+    "id": "dsm@-747160,-1058732",
+    "at": [
+     -4354.0,
+     -15708.0
+    ],
+    "top": 80.5,
+    "area": 128,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
+   },
+   {
     "id": "dsm@-747864,-1048772",
     "at": [
      -5058.0,
@@ -12705,6 +12729,31 @@
     "what": "building",
     "landmark": true,
     "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-748128,-1057316",
+    "at": [
+     -5322.0,
+     -14292.0
+    ],
+    "top": 53.0,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   },
+   {
+    "id": "dsm@-748448,-1059004",
+    "at": [
+     -5642.0,
+     -15980.0
+    ],
+    "top": 50.7,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
    },
    {
     "id": "dsm@-749864,-1046908",
@@ -12778,6 +12827,19 @@
     "landmark": true,
     "name": "radar on top of airport control tower",
     "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: radar on top of airport control tower"
+   },
+   {
+    "id": "dsm@-754824,-1051812",
+    "at": [
+     -12018.0,
+     -8788.0
+    ],
+    "top": 54.4,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
    }
   ]
  }
