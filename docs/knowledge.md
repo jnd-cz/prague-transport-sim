@@ -129,8 +129,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **OSM `maxheight`** under the route gives underpass clearances (`tools/clearances.py`; default 4.2 m
   car roads, 2.5 m footways), applied only where the track is already ≥ 2 m over the road.
 - **The city's road and footway graphs from OSM** (`tools/street_graph.py`, #16; extract of 2026-11-04, graph dd3fa0d9):
-  the 866 city tiles hold 122,676 highway ways; 40,313 are roads (50,262 nodes, 59,934 edges) and 104,007 are walked or ridden
-  (162,718 nodes, 203,990 edges; the cycleways closed to walkers among them for the bikes). Roads tagged `access=no` are still roads: bus and tram-and-bus streets (`psv=yes`,
+  the 866 city tiles hold 122,676 highway ways; 40,313 are roads (50,262 nodes, 59,934 edges) and 104,372 are walked or ridden
+  (163,169 nodes, 205,015 edges; the cycleways closed to walkers among them for the bikes). Roads tagged `access=no` are still roads: bus and tram-and-bus streets (`psv=yes`,
   `bus=yes`, Milady Horákové's pedestrian part with the trams), so the graph keeps every road and says who drives it
   (`car`, `psv`). `highway=busway` runs on the tram's track in places: its nodes lie on the track, so a road's node
   "touching" a track counts only where a way out of it arrives at an angle (a side street ending on the tram's
@@ -139,8 +139,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the track (its own test: a road's point within 1.2 m) the (way, edge) pairs agree at 5,014; 573 only the graph has
   (283 busways and cycleways, paths, steps it does not read), 365 only city_placement (101 bridges and tunnels, which
   cross nothing at the street's level; 131 footways ending at the track, 133 roads passing within 1.2 m of it). The
-  footway graph's largest piece holds 97.8 % of its 6,306 km: the sidewalks OSM tags on the streets join what its own
-  footways leave apart (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %).
+  footway graph's largest piece holds 97.8 % of its 6,482 km: the sidewalks OSM tags on the streets join what its own
+  footways leave apart; the survey's sidewalks walk 714 km of streets OSM tags none on, and place the walkers on
+  749 km of its sidewalks (both sides), without joining more of the graph (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %).
+- **The survey's sidewalks along OSM's streets** (#16, `tools/street_graph.py` `survey_sidewalks`, 2026-12-06): probed
+  out from the street's line each side every 3 m on the sides OSM speaks of (`sidewalk=*`, or its own footway
+  beside), the survey's sidewalk or cycle area within 12 m is found on 85 % of the sides OSM has a sidewalk on and on
+  15 % of those it says have none and maps no footway beside; with `paved` 86 % and 24 %, within 20 m 88 % and 43 %.
+  From the survey's kerb (the end of its carriageway areas along the probe, network.py's way with a fitted kerb) it is
+  worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
+  have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
+  15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),

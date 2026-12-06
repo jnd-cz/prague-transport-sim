@@ -156,5 +156,37 @@ class Graphs(unittest.TestCase):
         self.assertFalse(any(R.edges[a["edge"]]["length"] < 13 for a in res["approaches"]))
 
 
+class Sidewalks(unittest.TestCase):
+    """The survey's sidewalks along the streets: an untagged street walked on them, one whose sidewalk OSM maps as its
+    own way, one whose sidewalks are `separate`, one OSM tags a sidewalk on one side of."""
+
+    def test_the_survey_gives_the_streets_their_sidewalks(self):
+        import shapely
+        box = shapely.box
+        P = {1: (0, 0), 2: (100, 0), 3: (0, 100), 4: (100, 100), 5: (0, 200), 6: (100, 200), 7: (0, 300),
+             8: (100, 300), 9: (0, 104), 10: (100, 104)}
+        way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
+        ways = [way(1, [1, 2], {"highway": "residential"}),
+                way(2, [3, 4], {"highway": "residential"}),
+                way(3, [9, 10], {"highway": "footway"}),    # (street 2's left sidewalk, mapped as its own way)
+                way(4, [5, 6], {"highway": "secondary", "sidewalk": "separate"}),
+                way(5, [7, 8], {"highway": "secondary", "sidewalk": "right"})]
+        # (a sidewalk 3-6 m out on the left of each street; on the right of the last one too, 2-5 m out)
+        survey = [box(0, y + 3, 100, y + 6) for y in (0, 100, 200, 300)] + [box(0, 295, 100, 298)]
+        res = sg.build(ways, set(), {}, graph_of([((500, 500), (600, 500))]), log=lambda *a: None, survey=survey)
+        on = {e["way"]: (e["on"], e["side"]) for e in res["foot"].edges}
+        # (street 1: none tagged, walked on the survey's sidewalk, its left 3 m out and 1 m into it; none on the right)
+        self.assertEqual(on[1][0], 3)
+        self.assertEqual(set(on[1][1][0]), {400})
+        self.assertEqual(set(on[1][1][1]), {0})
+        self.assertEqual(len(on[1][1][0]), 35)    # (every 3 m from a to 99 m, and at b)
+        # (street 2: OSM's footway runs on its sidewalk: that is the sidewalk; the street stays walked on the carriageway)
+        self.assertEqual(on[2], (2, None))
+        self.assertNotIn(4, on)    # (sidewalks separate: OSM's own ways, the street not walked)
+        # (street 5: OSM tags its right sidewalk; the survey places it there, and leaves the left alone)
+        self.assertEqual(on[5][0], 1)
+        self.assertEqual((set(on[5][1][0]), set(on[5][1][1])), ({0}, {300}))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -12,9 +12,12 @@ for the city, not per line, part of the baseline every line is driven on).
   joins the next one's by ID (docs/decisions/2026-11-29-city-data-model.md §3); a node made where a road crosses a
   track OSM has no shared node for has `id` 0 and is known by its place.
 - the **footway graph**: the ways people walk (FOOT), the same way; a street's sidewalks where OSM tags them on the
-  street (`sidewalk`, not `separate`) and the streets walked on their carriageway (WALKED_ON) run along the street's
-  line, the edge's `on` saying which. The survey's sidewalks (data/city.streets.*, as tools/network.py reads a line's)
-  are not in it yet.
+  street (`sidewalk`, not `separate`), the streets OSM tags none on where the survey has them, and the streets walked
+  on their carriageway (WALKED_ON) run along the street's line, the edge's `on` saying which. The **survey's
+  sidewalks** (its sidewalk and cycle areas, DTM ZPS, every district package: read_survey) give such an edge `side`,
+  where its walkers walk: each side's offset from the street's line every SIDE_STEP m, the first of those areas out to
+  SIDE_OUT m and SIDE_IN m into it, none where OSM's own footway runs within COVER m (it is that sidewalk, mapped
+  apart) or OSM says that side has none or a separate one; on a street OSM tags a sidewalk on, only the sides it tags.
 - **crossings** (in the roads file, one list for both graphs and the track graph): where a road or a footway crosses
   a track at the street's level (`kind` level or tram), and where a footway crosses a road at OSM's crossing node
   (`kind` road); each with its `control` (signals, zebra, none, unknown: OSM's crossing tags) and its places on each
@@ -36,8 +39,11 @@ the file's own lists, `graph` the track graph's build the track places are of. R
 `oneway` (1 the way from a to b, -1 back, 0 both), `lanes` [that way, back] (0 not tagged), `level` (1 on a bridge,
 -1 in a tunnel, else 0, as placement.separated), `car` (1 open to cars: placement.road's `c`), `psv` (1 open to
 buses: a bus lane or a street closed to the rest is a road too). Footways' edges: `cls`
-(FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway), `level`, `walk`
-(0 a cycleway closed to walkers).
+(FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway, 3 the survey's
+sidewalk along a street OSM tags none on), `level`, `walk` (0 a cycleway closed to walkers), `side` (on 1 and 3: [left,
+right] of the way's direction, each a list of offsets in cm from the edge's line at its points every SIDE_STEP m from
+`a` and at `b`, 0 where that side has no sidewalk; null without the survey's).
+The edges keep OSM's topology: a walker on a sidewalk reaches the street's node and crosses there.
 
 **Bicycles** ride both graphs, with no graph of their own (the maintainer, 2026-12-06: Prague's cycling is mostly
 shared roads, bus lanes, painted lanes, footways open to bikes): a road edge's `bike` (1 bikes may ride it: not a
@@ -87,6 +93,17 @@ JOIN_ONE = 20.0  # m: a one-way or link edge this short does (a dual carriageway
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
 CLEAR = 1.5      # m before a zebra the stop line stands where none is mapped
 STOP_TAGS = {"traffic_signals": "signals", "stop": "stop", "give_way": "give_way"}
+# the survey's sidewalks along a street (tools/network.py's rule for a line's, #683, from the survey's own areas)
+# (measured city-wide on the sides OSM speaks of, 2026-12-06: the survey's sidewalk or cycle area within 12 m of the
+# street's line is found on 85 % of the sides OSM has a sidewalk on, its own way or tagged on the street, and on 15 % of
+# those it says have none and maps no footway beside; with `paved` 86 % and 24 %, within 20 m 88 % and 43 %; from the
+# survey's kerb, as network.py from the fitted one, worse: its carriageway runs on into car parks and cross streets)
+WALK_AREAS = ("sidewalk", "cycle")    # the survey's classes a street's sidewalk is
+SIDE_STEP = 3.0    # m between a street's samples
+SIDE_OUT = (0.5, 12.0)    # m out from the street's line where its sidewalk is looked for, each side
+SIDE_IN = 1.0      # m into the sidewalk the walkers' line runs (network.py's)
+SIDE_RUN = 15.0    # m: a shorter run of sidewalk is none (network.py's)
+COVER = 5.0        # m: OSM's own footway this near the survey's sidewalk is that sidewalk, mapped (network.py's COVER)
 
 
 def mm(v):
@@ -210,7 +227,7 @@ def foot_bike(tags, on, road=None):
     walk = 0 if f == "no" or (hw == "cycleway" and f not in YES) else 1
     if on == 2:
         bike = road[0] if road else 1
-    elif on == 1:
+    elif on in (1, 3):
         bike = 1 if any(tags.get(k) in YES for k in ("sidewalk:bicycle", "sidewalk:both:bicycle",
                                                      "sidewalk:right:bicycle", "sidewalk:left:bicycle")) else 0
     elif b in ("no", "dismount", "use_sidepath"):
@@ -282,6 +299,9 @@ class Graph:
                         dedup[-1] = m
                     continue
                 dedup.append(m)
+            cum = [0.0]    # (m along the way at each of its points: an edge's `s0`, where it starts on its way)
+            for k in range(1, len(P)):
+                cum.append(cum[-1] + math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]))
             for (k0, t0, xy0, n0), (k1, t1, xy1, n1) in zip(dedup, dedup[1:]):
                 if t1 > 0.0:    # (the cut lies past P[k1], within its segment)
                     pts = [xy0] + [P[k] for k in range(k0 + 1, k1 + 1)] + [xy1]
@@ -291,7 +311,8 @@ class Graph:
                 if a == b and len(pts) < 3:
                     continue
                 L = sum(math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(1, len(pts)))
-                self.edges.append({"a": a, "b": b, "way": way, "pts": pts, "length": L, "wi": wi, **attrs})
+                s0 = cum[k0] + (t0 * (cum[k0 + 1] - cum[k0]) if t0 > 0.0 else 0.0)
+                self.edges.append({"a": a, "b": b, "way": way, "pts": pts, "length": L, "wi": wi, "s0": s0, **attrs})
                 self.nodes[a]["n"] += 1
                 self.nodes[b]["n"] += 1
 
@@ -457,6 +478,162 @@ def approaches(G, groups, of, places):
     return out
 
 
+def read_survey(root=ROOT):
+    """The survey's walking areas at the street's level (WALK_AREAS, DTM ZPS OPL: every district package of the
+    snapshot, tools/dtm_packages.py) as shapely polygons in the city frame; [] without the packages."""
+    import geo
+    import gpkg
+    import zps_layers
+    from dtm_packages import select_packages
+    F = geo.Frame()
+    try:
+        packages = select_packages(root)
+    except (SystemExit, OSError, ValueError):
+        return []
+    out, seen = [], set()
+
+    def walk(geom):
+        t, c = geom
+        if t == "Polygon":
+            yield c
+        elif t == "MultiPolygon":
+            for part in c:
+                yield from walk(part)
+    for p in packages:
+        for t in gpkg.layers(p.opl):
+            try:
+                cls = zps_layers.classify(t)
+            except ValueError:
+                continue
+            if cls not in WALK_AREAS:
+                continue
+            for f in gpkg.features(p.opl, t):
+                if not f["geom"] or (f.get("UrovenUmisteniObjektuZPS") or 0) != 0:
+                    continue
+                for rings in walk(f["geom"]):
+                    key = tuple((q[0], q[1]) for q in rings[0])
+                    if key in seen:    # (an area on a district border is in both districts' packages, #316)
+                        continue
+                    seen.add(key)
+                    loc = [[(q[0] - F.E0, q[1] - F.N0) for q in r] for r in rings]
+                    poly = shapely.Polygon(loc[0], [r for r in loc[1:] if len(r) > 3])
+                    if not poly.is_valid:
+                        poly = shapely.make_valid(poly)
+                    if not poly.is_empty:
+                        out.append(poly)
+    return out
+
+
+def survey_street(tags):
+    """Whether the survey may give a street its sidewalks: a road walkers may use, at the street's level, whose
+    sidewalks OSM does not map as ways of their own or deny on both sides."""
+    hw = tags.get("highway")
+    if hw not in ROAD or hw in NO_WALK or level(tags) or tags.get("area") == "yes" or tags.get("foot") == "no":
+        return False
+    if tags.get("access") in ("no", "private") and tags.get("foot") not in YES:
+        return False
+    return not any(tags.get(k) in ("separate", "no", "none") for k in ("sidewalk", "sidewalk:both"))
+
+
+def side_tags(tags):
+    """OSM's word on each side's sidewalk [left, right] along the way: 1 tagged on the street, 0 separate or none, None
+    not said."""
+    out = [None, None]
+    for k, i in (("left", 0), ("right", 1)):
+        for v in (tags.get("sidewalk"), tags.get("sidewalk:both"), tags.get(f"sidewalk:{k}")):
+            if v in ("both", k, "yes"):
+                out[i] = 1
+            elif v in ("separate", "no", "none") or (v in ("left", "right") and v != k and out[i] is None):
+                out[i] = 0
+    return out
+
+
+def survey_sidewalks(lines, polys, footways=()):
+    """The survey's sidewalk along each street of `lines` [shapely lines]: {line index: (s m along it every SIDE_STEP,
+    [left offsets, right offsets] m out from it, NaN where none)}. Each sample's sidewalk is the first walking area out
+    to SIDE_OUT m each side, SIDE_IN m into it; where OSM's own footway `footways` runs within COVER m of it, none
+    (OSM maps it apart); a run under SIDE_RUN m is none."""
+    import numpy as np
+    out = {}
+    if not polys or not lines:
+        return out
+    tree = shapely.STRtree(polys)
+    ftree = shapely.STRtree(list(footways)) if footways else None
+    S, idx = [], []
+    for li, L in enumerate(lines):
+        n = int(L.length // SIDE_STEP) + 1
+        s = np.minimum(np.arange(n + (L.length > (n - 1) * SIDE_STEP + 0.5)) * SIDE_STEP, L.length)
+        S.append(s)
+        idx.append(np.full(len(s), li))
+    s_all, l_all = np.concatenate(S), np.concatenate(idx)
+    G = np.array(lines, dtype=object)[l_all]
+    P = shapely.line_interpolate_point(G, s_all)
+    A = shapely.line_interpolate_point(G, np.maximum(s_all - 0.5, 0.0))
+    B = shapely.line_interpolate_point(G, s_all + 0.5)
+    px, py = shapely.get_x(P), shapely.get_y(P)
+    hx, hy = shapely.get_x(B) - shapely.get_x(A), shapely.get_y(B) - shapely.get_y(A)
+    hn = np.hypot(hx, hy)
+    hn[hn < 1e-9] = 1.0
+    hx, hy = hx / hn, hy / hn
+    off = []
+    for side in (1, -1):    # (left of the way's direction, then right)
+        nx, ny = -hy * side, hx * side
+        a0, a1 = SIDE_OUT
+        segs = shapely.linestrings(np.stack([np.stack([px + nx * a0, py + ny * a0], 1),
+                                             np.stack([px + nx * a1, py + ny * a1], 1)], 1))
+        si, pi = tree.query(segs, predicate="intersects")
+        d = np.full(len(segs), np.nan)
+        if len(si):
+            hit = shapely.intersection(segs[si], np.array(polys, dtype=object)[pi])
+            dd = shapely.distance(P[si], hit)
+            ok = np.isfinite(dd)
+            best = np.full(len(segs), np.inf)
+            np.minimum.at(best, si[ok], dd[ok])
+            d = np.where(np.isfinite(best), best + SIDE_IN, np.nan)
+        if ftree is not None:
+            q = np.isfinite(d)
+            k = np.flatnonzero(q)
+            pts = shapely.points(px[k] + nx[k] * d[k], py[k] + ny[k] * d[k])
+            near = ftree.query(pts, predicate="dwithin", distance=COVER)[0]
+            d[k[np.unique(near)]] = np.nan
+        off.append(d)
+    start = 0
+    for li, s in enumerate(S):
+        sides = []
+        for d in off:
+            v = d[start:start + len(s)].copy()
+            k = 0
+            while k < len(v):    # (runs: a shorter one than SIDE_RUN is none)
+                if np.isnan(v[k]):
+                    k += 1
+                    continue
+                j = k
+                while j + 1 < len(v) and not np.isnan(v[j + 1]):
+                    j += 1
+                if s[j] - s[k] < SIDE_RUN:
+                    v[k:j + 1] = np.nan
+                k = j + 1
+            sides.append(v)
+        start += len(s)
+        if any(not np.isnan(v).all() for v in sides):
+            out[li] = (s, sides)
+    return out
+
+
+def edge_sides(e, found):
+    """A footway edge's sidewalks from its way's survey_sidewalks: [left, right] offsets in cm at the edge's own samples
+    (every SIDE_STEP m from its `a`, and its `b`), 0 where none; None where the survey has none along it."""
+    import numpy as np
+    s, sides = found
+    L = e["length"]
+    n = int(L // SIDE_STEP) + 1
+    t = np.minimum(np.arange(n + (L > (n - 1) * SIDE_STEP + 0.5)) * SIDE_STEP, L) + e["s0"]
+    k = np.clip(np.searchsorted(s, t), 1, len(s) - 1)
+    k = np.where(np.abs(s[k - 1] - t) <= np.abs(s[k] - t), k - 1, k)    # (the nearest sample of the way's)
+    out = [[0 if np.isnan(v) else max(1, round(v * 100)) for v in d[k].tolist()] for d in sides]
+    return out if any(any(v) for v in out) else None
+
+
 def read_osm(cells, xy, src=None):
     """OSM's highway ways touching the tiles `cells`, the tram ways' nodes, and the tagged nodes of the highways (stop
     lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
@@ -480,10 +657,24 @@ def read_osm(cells, xy, src=None):
     return keep, tram_nodes, tagged
 
 
-def build(osm_ways, tram_nodes, tagged, g, log=print):
-    """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`."""
+def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None):
+    """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`; `survey`
+    the survey's walking areas (read_survey), which give the streets their sidewalks (`on` 1 or 3, the edges' `side`)."""
     t0 = time.time()
     roads, foot = [], []
+    # (the survey's sidewalks along the streets: OSM's own footways beside them are those sidewalks, mapped apart)
+    cand = [(wid, P, t) for wid, P, ids, t in osm_ways if survey_street(t)]
+    own = [shapely.LineString(P) for _, P, _, t in osm_ways
+           if walked(t) == 0 and t.get("footway") != "crossing" and not level(t)]
+    found = survey_sidewalks([shapely.LineString(P) for _, P, _ in cand], survey or [], own)
+    side_of = {}
+    for li, (s_, sides) in found.items():
+        wid, _, t = cand[li]
+        st = side_tags(t)
+        tagged_street = sidewalk(t)
+        sides = [v if (st[i] == 1 if tagged_street else st[i] != 0) else v * float("nan")
+                 for i, v in enumerate(sides)]
+        side_of[wid] = (s_, sides)
     for wid, P, ids, t in osm_ways:
         hw = t.get("highway")
         if hw in ROAD:    # (every road, whatever its access: a bus's, a private one; `car` and `psv` say who drives it)
@@ -493,6 +684,9 @@ def build(osm_ways, tram_nodes, tagged, g, log=print):
                                          "level": level(t), "car": int(bool(r.get("c"))), "psv": psv(t),
                                          "bike": bike, "cyc": cyc, "contra": contra}))
         on = walked(t)
+        if on != 1 and wid in side_of and survey_street(t) and any(
+                v == v for d in side_of[wid][1] for v in d.tolist()):
+            on = 3    # (a street OSM tags no sidewalk on, walked on the survey's)
         if on is not None:
             cls = hw if hw in FOOT_CLASSES else "cycleway"
             walk, bike, seg = foot_bike(t, on, road_bike(t) if hw in ROAD else None)
@@ -506,6 +700,8 @@ def build(osm_ways, tram_nodes, tagged, g, log=print):
     R = Graph(roads, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xr.items()})
     on_road = {n for _, _, ids, _ in roads for n in ids if tagged.get(n, {}).get("highway") == "crossing"}
     Fg = Graph(foot, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xf.items()}, force=on_road)
+    for e in Fg.edges:
+        e["side"] = edge_sides(e, side_of[e["way"]]) if e["on"] in (1, 3) and e["way"] in side_of else None
     # (the crossings: one record each, its places on the graphs it lies on)
     crossings = []
     at_node = {}
@@ -653,7 +849,7 @@ def crc(*parts):
 def write(res, g, roads_out=ROADS_OUT, foot_out=FOOT_OUT):
     R, Fg = res["roads"], res["foot"]
     rn, re_ = columns(R, ("cls", "oneway", "lanes", "level", "car", "psv", "bike", "cyc", "contra"))
-    fn, fe = columns(Fg, ("cls", "on", "level", "walk", "bike", "seg"))
+    fn, fe = columns(Fg, ("cls", "on", "level", "walk", "bike", "seg", "side"))
     xs = [{k: (([mm(v[0]), mm(v[1])] if k == "xy" else v)) for k, v in c.items()} for c in res["crossings"]]
     app = [{**a, "stop": mm(a["stop"])} for a in res["approaches"]]
     jn = res["junctions"]
@@ -667,7 +863,8 @@ def write(res, g, roads_out=ROADS_OUT, foot_out=FOOT_OUT):
            "provenance": prov, "attribution": sources.attribution(prov)}
     with replacing(roads_out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
-    fprov = sources.stamp("street_graph.py", {"edges": sources.single("streets", "osm", len(Fg.edges), "edges")})
+    nz = sum(1 for e in Fg.edges if e.get("side"))
+    fprov = sources.stamp("street_graph.py", {"edges": sources.entry("streets", [nz, 0, len(Fg.edges) - nz], "edges")})
     fout = {"format": FORMAT, "build": fb, "graph": g["build"], "roads": rb, "classes": list(FOOT_CLASSES),
             "nodes": fn, "edges": fe, "provenance": fprov, "attribution": sources.attribution(fprov)}
     with replacing(foot_out, "w", encoding="utf-8") as fh:
@@ -722,7 +919,12 @@ def stats(res, g, routes, cells_of, log=print):
                      "of 2+ nodes": multi, "approaches": len(app), "stop osm": src.get("osm", 0),
                      "stop zebra": src.get("zebra", 0), "stop node": src.get("node", 0),
                      "level": ck.get("level", 0), "tram": ck.get("tram", 0), "with OSM node": cid,
-                     "foot km": round(L / 1000, 1), "foot pieces": len(byp),
+                     "foot km": round(L / 1000, 1),
+                     "survey's sidewalks km": round(sum(sum(1 for v in d if v) for i in fe for d in (
+                         Fg.edges[i].get("side") or ())) * SIDE_STEP / 1000, 1),
+                     "streets walked on them km": round(sum(Fg.edges[i]["length"] for i in fe
+                                                            if Fg.edges[i]["on"] == 3) / 1000, 1),
+                     "foot pieces": len(byp),
                      "largest": round(top / L, 3) if L else 0})
     return rows
 
@@ -813,7 +1015,9 @@ def main():
     cells = set(city_tiles.tiles(lines))
     osm_ways, tram_nodes, tagged = read_osm(cells, geo.Frame().xy)
     print(f"OSM read: {len(osm_ways)} highway ways in the city's {len(cells)} tiles ({time.time() - t0:.0f} s)")
-    res = build(osm_ways, tram_nodes, tagged, g)
+    survey = read_survey()
+    print(f"survey: {len(survey)} sidewalk and cycle areas ({time.time() - t0:.0f} s)")
+    res = build(osm_ways, tram_nodes, tagged, g, survey=survey)
     if a.stats:
         routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
 
