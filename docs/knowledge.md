@@ -1878,10 +1878,11 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     at, never a pole: the pole cards show those no source explains (90 on 43 of the 87 open cards).
   - **What is long, thin and high shows well** (`tools/dsm_bars.py`): the railway's portals (north of Hlavní nádraží
     30–38 m long, 8.2 m high: 16 of 16 sampled are portals), the traffic lights' arms over a road (6 m), sign
-    gantries, and the tram's brackets: a pole's arm over the track or a span's hangers, 5.3–7.2 m high. Of the 189
-    bars over a tram track 60 start at a support a source has, and 71 of the other 129 have one on their line across
-    the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it: roofs' edges and
-    crowns' branches otherwise make most bars.
+    gantries, and the tram's brackets: a pole's arm over the track or a span's hangers, 5.3–7.2 m high. Of the 190
+    bars over a tram track 60 start at a support a source has, 1 at a lamp, and 71 of the other 129 have a support on
+    their line across the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it: roofs' edges and
+    crowns' branches otherwise make most bars. Within 25 m of the tram tracks and 15 m of the railways: 1,690 bars, 757 portals, 190
+    brackets, 19 arms by a light of the archive's, 724 others.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's

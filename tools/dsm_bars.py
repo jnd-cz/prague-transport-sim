@@ -9,12 +9,12 @@ a bar, its ends and height kept. A bar is told by what it crosses and what stand
 - `portal`: across a railway (OSM's railway=rail, light_rail) at CROSS degrees or more, passing over its axis:
   a beam carried on two masts, the overhead line hung from it (north of Hlavní nádraží: 30-38 m, 8 m high);
 - `arm`: an end within NEAR of a traffic light the archive has (raw/dtmpoints/city.json 605250, tools/features.py
-  `signal`): the light's mast and its arm over the road (16 of 23 in the city, 2026-12-06; most arms have no light of
-  the archive's at their ends: they are among the bars);
+  `signal`): the light's mast and its arm over the road (16 of 23 looked at, 2026-12-06; most arms have no light of the
+  archive's at their ends: they are among the bars);
 - `bracket`: passing over a tram track's axis (data/city.graph.json): a pole's arm over the track or the hangers of a
-  span across the street, 5.3-7.2 m high (p10-p90). Of 189 such bars in the city (2026-12-06) 60 start at a support the
-  archive, the map service or the maintainer has, and 71 of the other 129 have one on their line across the street
-  (15 when moved 12 m along it): a bracket seen from its far end;
+  span across the street, 5.3-7.2 m high (p10-p90). Of 190 such bars in the city (2026-12-06) 60 start at a support the
+  archive, the map service or the maintainer has, 1 at a lamp, and 71 of the other 129 have a support on their line
+  across the street (15 when moved 12 m along it): a bracket seen from its far end;
 - `bar`: the rest (a wall's top, a canopy's edge, a sign gantry, a tree's branch).
 Within REACH of a tram track or RAIL_REACH of a railway.
 
