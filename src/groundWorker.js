@@ -17,9 +17,9 @@
 //   class's edge, the normals averaged over its triangles, the neighbours' too on the tile's border (cls: each
 //   vertex's land class, null where the mesh's styles carry none);
 // - coarse: { pos, nor, col, cls, idx }, the far ground (#30): the lookup's heights, colours and land classes on a
-//   `coarse` m grid from the tile's corner, a cell drawn where all four corners lie on the ground, and a skirt
-//   COARSE_SKIRT m down its border (a detailed tile beside it meets it at its own vertices, not at the grid's: the
-//   skirt covers what is between).
+//   `coarse` m grid from the tile's corner, made a mesh as the city's far file's grid is (src/farMesh.js); asked only
+//   where that file is not there.
+import { farMesh } from './farMesh.js';
 
 function varints(bytes, n, off, out) {
   for (let i = 0; i < n; i++) {
@@ -259,7 +259,8 @@ function find(lk, px, py) {
   return [best, bz];
 }
 
-const COARSE_SKIRT = 5; // m: the far ground's skirt down its border
+// the far ground from the tile's lookup: its grid sampled here, its mesh by src/farMesh.js (asked only where the city's
+// far file is not there: src/groundFile.js GroundTiles)
 function coarse(lk, col, side, step) {
   const n = Math.round(side / step) + 1, z = new Float64Array(n * n).fill(NaN), C = new Float32Array(3 * n * n), L = new Uint8Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -269,34 +270,7 @@ function coarse(lk, col, side, step) {
     C[3 * (j * n + i)] = col[4 * t]; C[3 * (j * n + i) + 1] = col[4 * t + 1]; C[3 * (j * n + i) + 2] = col[4 * t + 2];
     L[j * n + i] = col[4 * t + 3];
   }
-  const ok = (i, j) => i >= 0 && j >= 0 && i < n && j < n && !Number.isNaN(z[j * n + i]);
-  const pos = [], nor = [], cols = [], cls = [], idx = [], at = new Int32Array(n * n).fill(-1);
-  const add = (i, j, dz) => {
-    const k = j * n + i;
-    // (the normal from the grid's differences, as three.js takes it: x, up, -y)
-    const l = ok(i - 1, j) ? i - 1 : i, r = ok(i + 1, j) ? i + 1 : i, b = ok(i, j - 1) ? j - 1 : j, f = ok(i, j + 1) ? j + 1 : j;
-    const dx = r > l ? (z[j * n + r] - z[j * n + l]) / ((r - l) * step) : 0, dy = f > b ? (z[f * n + i] - z[b * n + i]) / ((f - b) * step) : 0;
-    const len = Math.hypot(dx, 1, dy);
-    pos.push(i * step, z[k] - dz, -j * step);
-    nor.push(-dx / len, 1 / len, dy / len);
-    cols.push(C[3 * k], C[3 * k + 1], C[3 * k + 2]);
-    cls.push(L[k]);
-    return pos.length / 3 - 1;
-  };
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (ok(i, j)) at[j * n + i] = add(i, j, 0);
-  for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) {
-    const a = at[j * n + i], b = at[j * n + i + 1], c = at[(j + 1) * n + i + 1], d = at[(j + 1) * n + i];
-    if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-    idx.push(a, b, c, a, c, d); // (counter-clockwise from above, as the ground file's)
-  }
-  // the skirt: each border edge with both ends on the ground, down COARSE_SKIRT m
-  const edge = (i0, j0, i1, j1) => {
-    if (!ok(i0, j0) || !ok(i1, j1)) return;
-    const a = at[j0 * n + i0], b = at[j1 * n + i1], a2 = add(i0, j0, COARSE_SKIRT), b2 = add(i1, j1, COARSE_SKIRT);
-    idx.push(a, a2, b2, a, b2, b);
-  };
-  for (let k = 0; k + 1 < n; k++) { edge(k, 0, k + 1, 0); edge(k + 1, n - 1, k, n - 1); edge(0, k + 1, 0, k); edge(n - 1, k, n - 1, k + 1); }
-  return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(cols), cls: new Uint8Array(cls), idx: new Uint32Array(idx) };
+  return farMesh(z, C, L, n, step);
 }
 
 let cfg = null;

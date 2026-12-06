@@ -31,6 +31,7 @@ DRIVE = """async ({ step }) => {
     for (let d = 0; d <= 1000; d += 100) { const q = route.at(Math.min(route.length, s + d)); pts.push([q.x, q.y]); }
     const was = { ...g.times }, t0 = performance.now();
     await g.update(pts, R);
+    g.farUpdate?.([p.x, p.y], fog); // (the far ground from the city's far file, where the page has it: src/farGround.js)
     g.drain();
     const wait = performance.now() - t0, t1 = performance.now();
     window.renderer.render(window.scene, cam);

@@ -128,6 +128,45 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the side channels pass the weirs with no weir mapped across them, so the weirs close no pool (`WaterLevels`).
 - **OSM `maxheight`** under the route gives underpass clearances (`tools/clearances.py`; default 4.2 m
   car roads, 2.5 m footways), applied only where the track is already ≥ 2 m over the road.
+- **The city's road and footway graphs from OSM** (`tools/street_graph.py`, #16; extract of 2026-11-04, graph dd3fa0d9):
+  the 866 city tiles hold 122,676 highway ways; 40,313 are roads (50,262 nodes, 59,934 edges) and 104,372 are walked or ridden
+  (163,169 nodes, 205,015 edges; the cycleways closed to walkers among them for the bikes). Roads tagged `access=no` are still roads: bus and tram-and-bus streets (`psv=yes`,
+  `bus=yes`, Milady Horákové's pedestrian part with the trams), so the graph keeps every road and says who drives it
+  (`car`, `psv`). `highway=busway` runs on the tram's track in places: its nodes lie on the track, so a road's node
+  "touching" a track counts only where a way out of it arrives at an angle (a side street ending on the tram's
+  street). OSM shares a node between the road or footway and the tram way at 94 % of the crossings over the track
+  (4,730 of 5,033), which keys them; the rest are known by their place. Against `tools/city_placement.py`'s roads over
+  the track (its own test: a road's point within 1.2 m) the (way, edge) pairs agree at 5,014; 573 only the graph has
+  (283 busways and cycleways, paths, steps it does not read), 365 only city_placement (101 bridges and tunnels, which
+  cross nothing at the street's level; 131 footways ending at the track, 133 roads passing within 1.2 m of it). The
+  footway graph's largest piece holds 97.8 % of its 6,482 km: the sidewalks OSM tags on the streets join what its own
+  footways leave apart (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %). The
+  survey's sidewalks walk 714 km of streets OSM tags none on and place the walkers on 749 km of its sidewalks (both
+  sides), without joining more of the graph.
+- **The survey's sidewalks along OSM's streets** (#16, `tools/street_graph.py` `survey_sidewalks`, 2026-12-06): probed
+  out from the street's line each side every 3 m on the sides OSM speaks of (`sidewalk=*`, or its own footway
+  beside), the survey's sidewalk or cycle area within 12 m is found on 85 % of the sides OSM has a sidewalk on and on
+  15 % of those it says have none and maps no footway beside; with `paved` 86 % and 24 %, within 20 m 88 % and 43 %.
+  From the survey's kerb (the end of its carriageway areas along the probe, network.py's way with a fitted kerb) it is
+  worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
+  have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
+  15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
+  their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
+  lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
+  paths open to bikes 608 km, tracks 254 km, footways `bicycle=yes` 103 km; roads closed to bikes (motorways,
+  `motorroad`, `bicycle=no`) 454 km. Without the plain roads, the ways made for bikes (cycleways, designated ways,
+  lanes, tracks, bus lanes) are 297 km in 723 pieces, the largest 13.1 km (4.4 %), 61 of 1 km or more; with every way
+  open to bikes, 1,412 km in 3,391 pieces, the largest 64.5 km (4.6 %): a bike's route runs mostly on the streets.
+- **A junction is several of OSM's nodes** (#16): nodes of three edges or more joined by an edge of at most 15 m, or
+  20 m where it is one-way or a link, give 21,299 junctions in the city, 8 of them over 80 m across (the widest 142 m,
+  50.13778, 14.44519); at 25 m for the one-way edges an interchange's ramps chained 27 nodes over 430 m (50.0722,
+  14.5431), so a bridge's or a motorway's edge joins none. An edge with a stop line or crossing mapped inside it joins
+  none either (a car may stop there): 21,595 junctions, 296 more. OSM maps one on 2-7 % of the main streets' joining
+  edges under 10 m, 15 % at 15-20 m, 20 % at 20-25 m (one-way 20 % and 33 %). No source in the snapshot says where a
+  junction ends (OSM's signals carry no controller's number: 7 of 4,672 a `ref`; the survey has no road markings);
+  the maintainer's known large junctions (Spojovací, Ohrada, Balabenka, Kbelská) have inner edges of 35-59 m on
+  primary and secondary streets, which a 15/20 m cap parts: tools/junction_review.py's cards set the cap.
 
 ### PID timetable (GTFS)
 
@@ -1867,6 +1906,40 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     roofs at least 3 m high outside every model, bridge and street area: 11–48 a line, 809–5,349 m² (line 17's
     largest near Holešovice, 679 m² at (1090, 1779)): buildings newer than the models (#986), or vehicles and
     structures off the streets.
+  - **Poles and lamps are mostly lost in it** (#277, `tools/dsm_spikes.py`, 2026-12-06). A spike 2 m over the
+    75th percentile of the heights 2.5–4.5 m round it, at most 6 cells wide, lies within 2 m of 17 % of DPP's tram
+    poles the TI map service places, 10 % of the trolleybus's, 16 % of the 213 poles the maintainer clicked on the
+    pole cards, 41 % of Správa železnic's masts, 33 % of the service's lamps and 17 % of the archive's, 5 % of CETIN's
+    poles, and 1–2 % of points on and beside the tracks with nothing known there. Its rule for a pole-like spike
+    (narrow, alone: no row of trees, crown or crowded square round it) keeps 2,442 along the city's tracks, 55 % on a
+    support, a lamp or a sign some source has; on the maintainer's 13 cards, where every pole was clicked, 13 of the
+    20 that no source explains stand on a clicked pole, and 12 of the 213 poles have one. A spike is a hint to look
+    at, never a pole: the pole cards show those no source explains (90 on 43 of the 87 open cards).
+  - **What is long, thin and high shows well** (`tools/dsm_bars.py`): the railway's portals (north of Hlavní nádraží
+    30–38 m long, 8.2 m high: 16 of 16 sampled are portals), the traffic lights' arms over a road (6 m), sign
+    gantries, and the tram's brackets: a pole's arm over the track or a span's hangers, 5.3–7.2 m high. Of the 190
+    bars over a tram track 60 start at a support a source has, 1 at a lamp, and 71 of the other 129 have a support on
+    their line across the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it:
+    roofs' edges and crowns' branches otherwise make most bars. Within 25 m of the tram tracks and 15 m of the
+    railways: 1,690 bars, 757 portals, 190 brackets, 19 arms by a light of the archive's, 724 others. The railway's
+    portals stand 8.2 m over the terrain (p10–p90 7.9–8.6) and grow about 5 m a track: over 1 track 7.6 m long
+    (median), 2 tracks 10.2, 3 tracks 16.2, 4 tracks 21.2, 6 tracks 32.1.
+  - **From the rails** (`tools/dsm_corridor.py`): the surface less the top of rail at the nearest track point
+    (data/city.heights.json), so a deck reads 0 and what stands on it its own height. Barrandov's viaducts: portals
+    over both tracks 8–11 m long, 6.9 m over the rail (p10–p90 6.5–7.0), the top level for about 6 m (a half circle
+    and a frame are hard to tell apart at 1 m), off centre: 1.2–2.9 m past one track's axis and 3.4–5.5 m past the
+    other's, the axes 3.0 m apart; 18 seen on the viaducts, 44–48 m apart (p10–p50) where consecutive ones are seen.
+    Across a street at the wire's height (5.2–5.9 m) a piece passing both sides is a span: of 69 in a first pass, 49
+    have a known support on their line across the street (7 when moved 12 m). Over the tracks alone it is a tram, a
+    pantograph or a branch (17 of 189 on a support's line, 38 moved): left out, as is a piece with a road's deck
+    beside it. Along every tram track: 472 pieces, 31 portals (18 on bridges), 37 spans, 404 brackets (3.0–7.3 m
+    long, 5.3–6.5 m over the rail). Krejcárek's viaduct reads flat: its poles' arms are too thin. The city's rail
+    heights miss 7,918 points of 747,095 (half Libeňský most's): read from the surface along the axis there.
+  - **The river bridges' poles** (the lamp posts that carry the wire, and the supports some source has, 1.5–12 m from
+    a track): the old bridges' ornamental posts show, the slim modern poles do not. With a spike within 2 m:
+    Čechův most 19 of 21 lamp posts (in pairs on both edges, the deck between clean), Libeňský most 12 of 13,
+    Mánesův most 6 of 6; Trojský most 3 of 48 lamp posts and 3 of 30 supports; 58 of 160 on ten bridges. The
+    pole-like rule keeps 20 of the 58: a deck's railing and its posts make a spike's ring busy.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
@@ -2514,6 +2587,14 @@ Review these when realism matters; most move into the build in M2.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
   service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
+- **What the map service's kinds are** (#277, the maintainer's sample review `reports/review/ti-samples.json`, 92 of
+  108 cards answered 2026-12-06; `tools/ti_review.py --tally`): THMP's hooks on buildings, 11 of 12 a lamp's span wire
+  only (no tram support); the city's "traction poles", 6 of 12 a lamp only (4.2–14.7 m from DPP's nearest pole), 3
+  carrying both 2.5–3.4 m from DPP's (the same pole recorded twice), 1 carrying both 27.6 m from any, 2 unsure (so
+  `catenary.alone`: one counts only with no DPP pole within 20 m); Správa železnic's traction poles 11 of 12 the
+  railway's; DPP's `NB`/`ÚD` 6 of 12 an insulator or a feeder seen, 6 unsure (the trolleybus's too new for Street
+  View: accepted as given); the lattice masts the airport's lighting masts (11 of 12) or power pylons (12 of 12); the
+  lighting poles lamps. The surveyed supports go 12,583 → 11,246: the 1,285 hooks out, 93 city poles by DPP's.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

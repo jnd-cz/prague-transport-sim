@@ -55,6 +55,7 @@ ARM = 9.0  # m off the route: a pole alone carries a bracket arm this far out (s
 SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a centre pole between two tracks stands 1-2.3 m
                     # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
 SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
+OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 
@@ -381,17 +382,54 @@ class Survey:
         return [(s, lat, q) for _, s, lat, q in best.values()]
 
 
+def ti_support(r):
+    """What the TI map service's answer `r` gives the tram's overhead line: ('dpp', label) for DPP's tram pole
+    (numbered, unnumbered, NB n, ÚD n), ('trolleybus', label) for DPP's trolleybus pole (its number from
+    TROLLEYBUS_SERIES), ('other', None) for another owner's overhead line pole but Správa železnic's, else None. The
+    hooks on buildings are no tram support: 11 of 12 sampled hold a lamp's span wire only (the maintainer's sample
+    review, reports/review/ti-samples.json, #277)."""
+    import ti_supports as T
+    w = T.what(r)
+    if w not in ("numbered", "unnumbered", "NB", "ÚD", "traction"):
+        return None
+    sup = [f for f in r["features"] if f.get("layer") == "sdil_st_ti_podp_zar"]
+    if w == "traction":
+        return None if any("Správa železnic" in (f.get("nazevvlastnika") or "") for f in sup) else ("other", None)
+    label = None
+    for f in sup:
+        d = f.get("popisobjektu") or ""
+        if " - " in d and "Dopravní podnik" in (f.get("nazevvlastnika") or ""):
+            label = d.split(" - ", 1)[1].strip() or None
+            break
+    num = (label or "").replace("NB ", "").replace("ÚD ", "")[:3]
+    return ("trolleybus" if num.isdigit() and int(num) >= TROLLEYBUS_SERIES else "dpp"), label
+
+
+def alone(others, dpp, reach=None):
+    """Of `others` [(x, y, ...)] (other owners' overhead line poles), those with no DPP pole of `dpp` [(x, y)] within
+    `reach` (OTHER_ALONE) m: the city's "traction poles" are mostly lamps, and one carrying the wire beside DPP's is
+    the same pole recorded twice (the maintainer's 12 samples: the 3 carrying both 2.5-3.4 m from DPP's, the 6 lamps
+    4.2-14.7 m, 2 unsure 10.4-10.5 m, one carrying both 27.6 m from any, #277)."""
+    reach = OTHER_ALONE if reach is None else reach
+    if not len(dpp):
+        return list(others)
+    from scipy.spatial import cKDTree
+    t = cKDTree([(p[0], p[1]) for p in dpp])
+    return [q for q in others if t.query((q[0], q[1]))[0] > reach]
+
+
 def survey_points(root=ROOT, frame=None):
     """The overhead line's supports a source has, as Survey's points (#277): the TI map service's (its answers at the
     archive's second-layer poles, raw/dtm-ti-wms/supports.json, and at the poles its drawings showed, there and in
-    raw/dtm-ti-wms/scan.json: the tram's poles of DPP, numbered or not, other owners' overhead line poles and the hooks
-    on buildings; not the trolleybus's, by their number, nor Správa železnic's), the archive's wall brackets
-    (raw/dtmpoints/city.json, 606031) and the poles the maintainer placed (data/truth.json tractionPoles). OSM's masts
-    are a check only (the maintainer, #15). Two within 1 m are one, the first of these sources kept."""
+    raw/dtm-ti-wms/scan.json: the tram's poles of DPP, numbered or not, and other owners' overhead line poles where no
+    DPP pole stands near (`alone`); not the trolleybus's, by their number, nor Správa železnic's, nor the hooks on
+    buildings: `ti_support`), the archive's wall brackets (raw/dtmpoints/city.json, 606031) and the poles the
+    maintainer placed (data/truth.json tractionPoles). OSM's masts are a check only (the maintainer, #15). Two within
+    1 m are one, the first of these sources kept."""
     import ti_supports as T
     from geo import Frame
     F = frame or Frame()
-    out, cells = [], {}
+    out, cells, dpp, others = [], {}, [], []
 
     def add(e, n, wall, sid, source, label=None, xy=None):
         x, y = xy if xy else (float(v) for v in F.from_jtsk(e, n))
@@ -406,23 +444,18 @@ def survey_points(root=ROOT, frame=None):
         out.append(q)
 
     def take(r, sid):
-        w = T.what(r)
-        if w not in ("numbered", "unnumbered", "NB", "ÚD", "traction", "hook"):
+        got = ti_support(r)
+        if got is None:
             return
         sup = [f for f in r["features"] if f.get("layer") == "sdil_st_ti_podp_zar"]
-        if w == "traction" and any("Správa železnic" in (f.get("nazevvlastnika") or "") for f in sup):
-            return
-        label = None
-        for f in sup:
-            d = f.get("popisobjektu") or ""
-            if " - " in d and "Dopravní podnik" in (f.get("nazevvlastnika") or ""):
-                label = d.split(" - ", 1)[1].strip() or None
-                break
-        num = (label or "").replace("NB ", "").replace("ÚD ", "")[:3]
-        if num.isdigit() and int(num) >= TROLLEYBUS_SERIES:
-            return
         tid = next((f.get("id") for f in sup if f.get("id")), None)
-        add(r["e"], r["n"], w == "hook", f"ti:{tid}" if tid else sid, "dtm-ti-wms", label)
+        x, y = (float(v) for v in F.from_jtsk(r["e"], r["n"]))
+        if got[0] == "other":
+            others.append((x, y, f"ti:{tid}" if tid else sid))
+            return
+        dpp.append((x, y))
+        if got[0] == "dpp":
+            add(None, None, False, f"ti:{tid}" if tid else sid, "dtm-ti-wms", got[1], xy=(x, y))
 
     base = os.path.join(root, "raw", "dtm-ti-wms")
     with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as fh:
@@ -440,6 +473,8 @@ def survey_points(root=ROOT, frame=None):
             found += list(json.load(fh).get("found", {}).values())
     for r in found:
         take(r, f"ti:{r['e']:.1f},{r['n']:.1f}")
+    for x, y, sid in alone(others, dpp):
+        add(None, None, False, sid, "dtm-ti-wms", xy=(x, y))
     for f in raw["features"]:
         if f["attributes"].get("ctmtp_kod") == T.WALL and "geometry" in f:
             x, y = F.xy(f["geometry"]["y"], f["geometry"]["x"])

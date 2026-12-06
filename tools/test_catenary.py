@@ -226,3 +226,29 @@ class Surveyed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def answer(kind, owner, desc="n/a"):
+    """A TI map service answer of one support."""
+    return {"features": [{"layer": "sdil_st_ti_podp_zar", "id": "1", "podpernezarizeni_t": kind, "nazevvlastnika": owner,
+                          "popisobjektu": desc}]}
+
+
+class ServiceSupports(unittest.TestCase):
+    """What the map service's answers give the tram (the maintainer's sample review, #277)."""
+
+    def test_kinds(self):
+        dpp = "Dopravní podnik hl. m. Prahy, akciová společnost"
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - 123")), ("dpp", "123"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - NB 41")), ("dpp", "NB 41"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", dpp, "sloup - 712")), ("trolleybus", "712"))
+        self.assertEqual(C.ti_support(answer("sloup trakčního vedení", "HLAVNÍ MĚSTO PRAHA")), ("other", None))
+        self.assertIsNone(C.ti_support(answer("sloup trakčního vedení", "Správa železnic, státní organizace")))
+        self.assertIsNone(C.ti_support(answer("hák", "HLAVNÍ MĚSTO PRAHA")))       # (a lamp's span wire)
+        self.assertIsNone(C.ti_support(answer("sloup jiný", "CETIN a.s.")))
+
+    def test_others_only_away_from_dpps(self):
+        dpp = [(0.0, 0.0), (100.0, 0.0)]
+        others = [(3.0, 0.0, "same pole"), (14.7, 0.0, "a lamp"), (127.6, 0.0, "alone")]
+        self.assertEqual([q[2] for q in C.alone(others, dpp)], ["alone"])
+        self.assertEqual(len(C.alone(others, [])), 3)
