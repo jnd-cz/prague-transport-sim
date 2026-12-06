@@ -45,13 +45,13 @@ export async function loadLine(load, lineId, params) {
     // ?tracks=city: the tracks drawn from the city's edges and their heights, beds and styles, in place of the line
     // file's own records (src/cityTracks.js, #715 stage D): the heights the city's ground tiles were built with
     if (params.get('tracks') === 'city') {
-      const [h, bd, st] = await Promise.all(['heights', 'beds', 'styles'].map(async (n) => {
+      const [h, bd, st, cl, ca] = await Promise.all(['heights', 'beds', 'styles', 'crosslevel', 'cant'].map(async (n) => {
         const r = await load.get(`data/city.${n}.json`);
         if (!r.ok) throw new Error(`line ${lineId}: no data/city.${n}.json (tools/rebuild.py), which ?tracks=city draws the track from`);
         return r.json();
       }));
       const own = data.tracks.length;
-      data.tracks = cityTracks(graphJson, h, bd, st, data.tracks);
+      data.tracks = cityTracks(graphJson, h, bd, st, data.tracks, cl, ca);
       console.log(`line ${lineId}: the city's tracks: ${data.tracks.length} edges in the line's tiles (the line file's own: ${own})`);
     }
     // the routes the trams drive: the timetable's shapes' routes (data/city.routes.json, src/routeFile.js), along the

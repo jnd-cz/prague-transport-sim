@@ -18,9 +18,12 @@ function points(xy) {
 }
 
 // graph: data/city.graph.json; heights, beds, styles: the city's per-edge files; lineTracks: the line file's tracks
-// (which tiles the line's world covers). Returns the track records, each with its edge's index (`e`).
-export function cityTracks(graph, heights, beds, styles, lineTracks) {
-  for (const [name, f] of [['heights', heights], ['beds', beds], ['styles', styles]]) {
+// (which tiles the line's world covers); crossLevel, cant: data/city.crosslevel.json and data/city.cant.json, the
+// rails' lean per edge (+ = the left rail lower as the edge is drawn). Returns the track records, each with its edge's
+// index (`e`), its own `lift` and lean as a city tile's bed takes them (tools/city_tile.py track): src/world.js lays
+// such a track by them, not by the drawn route's profile.
+export function cityTracks(graph, heights, beds, styles, lineTracks, crossLevel, cant) {
+  for (const [name, f] of [['heights', heights], ['beds', beds], ['styles', styles], ['crosslevel', crossLevel], ['cant', cant]]) {
     if (f.graph !== graph.build) throw new Error(`data/city.${name}.json: graph build ${f.graph}, the graph's ${graph.build}: python -P -E tools/rebuild.py`);
   }
   const tiles = new Set();
@@ -33,6 +36,9 @@ export function cityTracks(graph, heights, beds, styles, lineTracks) {
     if (z?.length) t.zs = z.map((v) => v / 1000);
     if (styles.styles[e]?.length) t.styles = styles.styles[e];
     if (beds.bed[e]) t.bed = beds.bed[e];
+    const L = styles.lift;
+    if (L?.v[e]?.length) t.lift = { step: L.step, unit: L.unit, v: L.v[e] };
+    t.lean = [[crossLevel, 'crossLevel'], [cant, 'cant']].filter(([f, k]) => f[k][e]).map(([f, k]) => ({ step: f.step, unit: f.unit, v: f[k][e] }));
     out.push(t);
   }
   return out;
