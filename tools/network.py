@@ -678,6 +678,8 @@ PLATFORM_NEAR = 3.0  # m: a footway ending this near a platform's line or outlin
 SHARED = 0.1  # m: a walk's end this near an underpass's node is the stairs down to it (OSM's shared node)
 TRK = 1.0  # m: a crossing passing this near a track's centre line crosses the tracks
 ISLAND = 30.0  # m: a piece of the footway network with less footway than this is dropped
+STUB = 4.0  # m: a dead-end walk shorter than this, or a walk from a node back to it, is dropped (_cut, #683)
+RING = 10.0  # m: a ring of three walks or links shorter than this round loses its longest (_cut, #1075)
 COVER = 5.0  # m: a tram street's sidewalk this near an OSM footway is that footway's
 NODE_FREE = 10.0  # m: a crossing node or survey crossing with a crossing walk this near has its crossing
 NODE_ON = 4.0  # m: a crossing node this near a road's (a track's) centre line lies on it
@@ -1957,14 +1959,75 @@ class Network:
         keep = [j for j, (p0, _) in enumerate(ends) if size.get(whole(p0), 0.0) >= ISLAND]
         # (a link walk between two places of one node, or a second between the same two nodes: dropped. #683: at a
         # corner on line 23 two links 1.5 m long joined the same ends twice, and walkers flicked across them)
+        # Nor a link between two nodes a walk joins already (line 17: a 1.5 m link beside the walk it doubled, a ring
+        # walkers circled until they left), nor a walk under STUB m from a node back to it (line 9: one of no length).
         pairs, kept = set(), []
+        for j in keep:
+            a, c = find(ends[j][0]), find(ends[j][1])
+            if not out[j]["link"]:
+                if a == c and out[j]["path"].length < STUB:
+                    continue
+                pairs.add((min(a, c), max(a, c)))
         for j in keep:
             if out[j]["link"]:
                 a, c = find(ends[j][0]), find(ends[j][1])
                 if a == c or (min(a, c), max(a, c)) in pairs:
                     continue
                 pairs.add((min(a, c), max(a, c)))
+            elif find(ends[j][0]) == find(ends[j][1]) and out[j]["path"].length < STUB:
+                continue
             kept.append(j)
+        # (a dead end under STUB m: a walker on it only turns back, twice within TURN_ROOM, and leaves; line 17 s 15000,
+        # a 3 m stub of a footway joined in its middle, 10 walkers of five runs left there. Taken off until none is left.
+        # Nor a link with a dead end, whatever its length: it joins nothing. Line 17 at (418, 621): a 3 m walk cut in two,
+        # each half doubled by a link; with those gone, a 4.7 m link to the node stayed with its other end on nothing.)
+        # (and a ring of three walks or links under RING m round loses its longest, a crossing's or a stair's kept: walkers
+        # went round it on the spot, and cars stood over them. Line 17 at (-187, 579): a 3.4 m walk from a crossing's end
+        # whose other end links to two nodes beside it, 1.7 and 2.4 m off, 4 of 5 seeds with a walker held in a car there for
+        # up to 110 s once the tangles 400 m on were gone; line 23 at (808, -116): a 4.7 m walk, each end linked to one node.)
+        def rings_cut(kept):
+            fixed = lambda j: bool(out[j].get("x") or out[j].get("under"))  # noqa: E731
+            by = {}
+            for j in kept:
+                u, v = find(ends[j][0]), find(ends[j][1])
+                if u != v:
+                    by.setdefault(u, []).append((v, j))
+                    by.setdefault(v, []).append((u, j))
+            cut, kept_for = set(), set()
+            for j in sorted(kept, key=lambda j: -out[j]["path"].length):
+                u, v = find(ends[j][0]), find(ends[j][1])
+                if u == v or fixed(j) or j in kept_for or out[j]["path"].length >= RING:
+                    continue
+                vs = {}
+                for w, k in by.get(v, []):
+                    if k != j and k not in cut:
+                        vs.setdefault(w, []).append(k)
+                ring = None
+                for w, k in by.get(u, []):
+                    if ring or k == j or k in cut or w == v or w not in vs:
+                        continue
+                    for m in vs[w]:
+                        L = [out[i]["path"].length for i in (j, k, m)]
+                        if m != k and sum(L) < RING and L[0] >= max(L[1:]):
+                            ring = (k, m)
+                            break
+                if ring:  # (the longest of a ring, a crossing's or a stair's not; its two others kept this pass, so nothing parts)
+                    cut.add(j)
+                    kept_for.update(ring)
+            return cut
+
+        while True:
+            deg = {}
+            for j in kept:
+                for p in ends[j]:
+                    deg[find(p)] = deg.get(find(p), 0) + 1
+            drop = {j for j in kept if (out[j]["path"].length < STUB or out[j]["link"]) and not out[j].get("under")
+                    and (deg[find(ends[j][0])] == 1) != (deg[find(ends[j][1])] == 1)}
+            if not drop:
+                drop = rings_cut(kept)
+                if not drop:
+                    break
+            kept = [j for j in kept if j not in drop]
         keep = kept
         out, ends = [out[j] for j in keep], [ends[j] for j in keep]
         at = {}

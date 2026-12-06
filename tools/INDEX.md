@@ -16,6 +16,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · DEVELOPING.md › Review findings files
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
+- `budovy3d.py` (-P -E): IPR Budovy 3D (the 3D buildings, LOD2) for the whole city: the layer's every leaf mesh, for the city's landmarks
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
@@ -23,6 +24,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DATA.md › Publishing
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035), step 1: the tram heads, each tied to the crossings it guards and
+- `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one line'… · DEVELOPING.md › The city's steps
 - `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
 - `city_placement_check.py` (-P -E): The check of tools/city_placement.py (#1025, point 5): the five lines' own direction against their line files, and

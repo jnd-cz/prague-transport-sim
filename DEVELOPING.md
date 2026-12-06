@@ -888,6 +888,15 @@ line's survey data, not in a file. A set by rule and sample (Review findings fil
 findings its rules decide. The project overview gives each issue labelled `needs-user` the number of cards that wait
 for it (#729).
 
+**A branch's set on the test host** (#1076): `python -P -E tools/deploy.py --review-set [FILE ...]`, run in the
+branch's worktree, uploads the named sets (by default those the branch changed since `origin/main`) and adds or
+replaces only their entries in the host's index, each marked with its branch; the config comes from `../tg-deploy`,
+the server's `.deploy-manifest.json` is left alone, and `--dry-run` says what the index would list. A deploy of main
+keeps the host index's sets it does not send while their files are on the host and their issue is open, and a
+branch's version of a set main has until main sends its own again. Before this every upload replaced the whole index
+and every deploy of main dropped the branches' sets (#447; twice on 2026-12-05). The host runs main's review page: a
+set that needs a newer page works there after the merge.
+
 ### The project overview
 
 **The project overview** (`overview.html`, test site only; #826) is for the phone: what waits for the user (PRs ready

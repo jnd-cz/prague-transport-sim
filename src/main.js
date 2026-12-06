@@ -9,6 +9,7 @@ import { groundStyles } from './groundDraw.js';
 import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
 import { Landmarks } from './landmarks.js';
+import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud } from './hud.js';
@@ -77,6 +78,7 @@ for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'fea
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
+load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
 if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
@@ -241,8 +243,16 @@ async function buildCity() {
   // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
   if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
-  const lm = world.userData.landmarks;
-  if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list);
+  // (the city's landmarks and silhouette past the far plane, #715 stage D step 4; data before the file: the line's)
+  let city = null;
+  try { city = await fetchLandmarks(load); } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  const lm = city || world.userData.landmarks;
+  if (lm) {
+    landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
+    landmarks.source = city ? 'city' : 'line';
+    landmarks.base = city ? city.base : lm.baseMed; // (the ground the rule's "high" stands over)
+    landmarks.ids = city?.ids || null; // (b3d:N a building of the rule, dsm@E,N a structure the review made one)
+  }
   ground.dtm?.seal(); // (the survey's heights are final now: faster lookups for the simulation, #245)
   window.world = world; // read by the lints (tools/lint.js)
 }

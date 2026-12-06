@@ -284,6 +284,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
         (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),  # (after the speeds' one-way tracks)
         (["geoportal.py", "--city"], "city_geoportal.log", "Geoportál round every track"),  # (LOD2, bridges, walls, trees; #715)
+        # (the whole Budovy 3D layer by #610's rule, the review's answers, the terrain's silhouette; #715 stage D step 4)
+        (["city_landmarks.py", "--build"], "city_landmarks.log", "the city's landmarks and silhouette"),
         # the city's world along the graph (#715 step 4): each reads the ones before it
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
