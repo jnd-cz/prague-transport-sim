@@ -898,6 +898,22 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     Carriageway areas: 22 / 25 / 8 / 7 / 19 of 590 / 699 / 583 / 209 / 468. Sidewalks: 59 / 65 / 57 / 23 / 53 of
     1236 / 1154 / 1064 / 448 / 736. Vertices off by more than 0.3 m: 3-4.5 % on the carriageway, 7-9 % on the sidewalks.
     The streets file's `.json` lists them under `survey`.
+- **A street leaving a deck that carries it is held at the deck's edge; a multi-lane road has no sudden bumps; a deck
+  is filled from its outline** (#1018 step 4, `tools/street_profile.py` `deck_joints`, `MULTI_FLOOR`; `src/terrain.js`
+  `ringZ`; `tools/bench/lanes.js` `drive()`). Hlavní nádraží's ramp, line 9: past the bridge over the tram's cutting
+  the survey's road area runs along the cutting's wall, its outline on the wall's foot (197.8 m) and top (203 m), and
+  its surface sagged 2.7 m under the lidar (199.8 m where IPR has 202.5 m). Step 2's region rule keeps the survey
+  there, a region touching a deck with IPR over it (#996), and the street's fit, loosened round where it stayed off
+  its target, followed: in a car's drive a hump of 1 m and a fall of 14 %. The maintainer, #1018: for multi-lane
+  highways we can expect no sudden bumps. So a street's piece that leaves a deck is pinned at the deck's edge where
+  IPR sees open ground within 4 m of it (its terrain and the surface model within 0.3 m; 0.61 m apart at the
+  abutment's edge, 0.05 m 2 m on) and the deck lies within 1 m of that terrain (a deck over a street stands a storey
+  up); and a road of two lanes or more one way is loosened no further than ČSN 73 6110's least sag radius at 40 km/h,
+  350 m (at its class's 500 m, the junction's real dip of 0.35 m past the ramp was held flat). Fitted to the lidar's
+  open ground and the decks alone at 490 m, the ramp's profile is the one the drawn street takes now, within 0.06-0.08
+  m. A deck's inside took its heights from its corners alone, by inverse distance to the fourth power: the
+  Magistrála's ramp by Hlavní nádraží (road 66, 149 m, corners 11.5 m apart) climbed in steps, its grade 0-12 % every
+  13 m; from its outline every 2 m, linear along each edge, it climbs at 4-6 %.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**
