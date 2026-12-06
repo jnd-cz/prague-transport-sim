@@ -161,7 +161,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **A junction is several of OSM's nodes** (#16): nodes of three edges or more joined by an edge of at most 15 m, or
   20 m where it is one-way or a link, give 21,299 junctions in the city, 8 of them over 80 m across (the widest 142 m,
   50.13778, 14.44519); at 25 m for the one-way edges an interchange's ramps chained 27 nodes over 430 m (50.0722,
-  14.5431), so a bridge's or a motorway's edge joins none.
+  14.5431), so a bridge's or a motorway's edge joins none. An edge with a stop line or crossing mapped inside it joins
+  none either (a car may stop there): 21,595 junctions, 296 more. OSM maps one on 2-7 % of the main streets' joining
+  edges under 10 m, 15 % at 15-20 m, 20 % at 20-25 m (one-way 20 % and 33 %). No source in the snapshot says where a
+  junction ends (OSM's signals carry no controller's number: 7 of 4,672 a `ref`; the survey has no road markings);
+  the maintainer's known large junctions (Spojovací, Ohrada, Balabenka, Kbelská) have inner edges of 35-59 m on
+  primary and secondary streets, which a 15/20 m cap parts: tools/junction_review.py's cards set the cap.
 
 ### PID timetable (GTFS)
 
