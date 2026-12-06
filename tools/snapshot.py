@@ -96,7 +96,8 @@ SOURCES = [
     {"name": "dtmpoints", "globs": ["raw/dtmpoints/*.json"],
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
-     "refresh": "python -I tools/dtm_points.py N --refresh"},
+     "refresh": "python -I tools/dtm_points.py N --refresh; python -P -E tools/city_points.py --fetch (--railway, --prague: "
+                "the whole city, #1089)"},
     {"name": "dtm-ti-wms", "globs": ["raw/dtm-ti-wms/*.json", "raw/dtm-ti-wms/*.zip"], "unzip": True,
      "source": "DTM kraje - WMS technická infrastruktura (veřejná část), CZ-70883858-DTMK-dtm_ti_ver: the supports at the "
                "archive's poles and the dots of its drawing in the archive's gaps (GetFeatureInfo answers, tools/ti_supports.py); "
