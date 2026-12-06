@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// One controller per junction (#33): the signal groups of one junction's tram, car and walkers' heads, run by one
+// program for every line through it. Apart from drawing and from the traffic (no Three.js, no randomness): the game and
+// the benches drive it by update(dt) and request(), and read each group's aspect.
+//
+// It reads a controller's record as tools/junctions.py writes it (data/city.junctions.json): `ctl` (the road junction's
+// lowest OSM node, the maintainer's answer on #33, 2026-12-06), `groups` [{ id, kind: 'tram' | 'car' | 'walk', button,
+// before }] and `conflicts` [[a, b, m, m]]: two groups whose movements meet, each one's metres from its stop line to
+// where they first do.
+//
+// The program:
+// - **Stages** are sets of groups that may go together: no two of a stage conflict. Built greedily, the tram groups
+//   first (each its own stage unless it goes with one already made), then cars and walkers into the first stage they
+//   fit, each stage then filled with every group that fits it (a group may go in several stages).
+// - **Intergreens** from the conflicts (the German RiLSA's form, as ČSN 73 6021 takes it): the group that ends clears
+//   the meeting point, its distance and its own length at its clearing speed, after its amber (cars) or the tram's
+//   warning; the one that starts reaches it at its entering speed. At least ALL_RED s of red between.
+// - **Cycle:** the stages in turn, each its share of `cycle` s and at least its groups' MIN_GREEN.
+// - **Tram priority:** a tram's request (its call, 140 m before the head today, src/game.js) cuts the stage running
+//   once it had its minimum and jumps to the tram's stage. A tram at the stop before the junction asks with the time it
+//   will be ready to leave (its departure, the maintainer on #33, 2026-11-26: "let the tram go as soon as it closes door
+//   and would start moving"): the cut waits until the change-over ends at that time, not before, so the cross street
+//   keeps its green while the tram dwells. A tram committed to the junction holds its stage up to PHASE_HOLD s.
+// - **On demand:** walkers with a button, and a tram group where cars meet it, go only when asked: a tram head shows
+//   go for a tram that calls, not to an empty track. A request while its stage runs starts the group in it, the stage
+//   lasting its minimum more; a stage of none but such groups is skipped while nobody asks. With nothing else wanted
+//   the program goes back to its first stage and rests there: a crossing with no car rests on the trams' go until a
+//   walker asks, as src/game.js's on-demand crossings.
+
+export const AMBER = 3;        // s of amber after a car's green; a tram head's warning (src/game.js 'warn') as long
+export const REDAMBER = 2;     // s of red and amber before a car's green (src/traffic.js lightAspect)
+export const ALL_RED = 1;      // s: the least red between two conflicting groups
+export const PHASE_HOLD = 10;  // s: the most a stage is held for a committed tram (src/game.js)
+export const MIN_GREEN = { tram: 5, car: 8, walk: 6 };
+const LENGTH = { tram: 15, car: 5, walk: 0 };       // m: a T3's length, a car's; walkers clear by their path
+const CLEAR = { tram: 5, car: 10, walk: 1.2 };      // m/s through the meeting point after the end of its green
+const ENTER = { tram: 4, car: 8, walk: 1.2 };       // m/s to it from the stop line at the start of green
+const WIDE = { tram: 2.6, car: 2, walk: 3 };        // m across: past the meeting point by this before it is clear
+
+
+export class Junction {
+  constructor(rec, { cycle = 75, clock = 0 } = {}) {
+    this.ctl = rec.ctl;
+    this.groups = rec.groups.map((g) => ({ ...g }));
+    this.byId = new Map(this.groups.map((g) => [g.id, g]));
+    this.conf = new Map(this.groups.map((g) => [g.id, new Map()]));
+    for (const [a, b, da, db] of rec.conflicts) {
+      if (!this.byId.has(a) || !this.byId.has(b)) continue;
+      this.conf.get(a).set(b, [da, db]);
+      this.conf.get(b).set(a, [db, da]);
+    }
+    // (a tram head goes on demand where cars meet it: it shows go only for a tram that asks; at a crossing with no car
+    // it rests on go)
+    this.hasCars = this.groups.some((g) => g.kind === 'car');
+    this.stages = this._stages();
+    this.cycle = cycle;
+    this.share = this._shares();
+    this.clock = clock;
+    this.requests = new Map(); // group id -> the clock it is ready from
+    this.holds = new Map();    // group id -> the clock it last asked to be held
+    this.held = 0;             // s the running stage was held
+    this.green = new Set(this.stages[0].groups.filter((id) => !this._onDemand(id)));
+    this.endedAt = new Map();  // group id -> the clock its last green ended (its amber, the tram's warning, began)
+    this.ending = new Map();   // group id -> the clock its green ended, while its amber or warning lasts
+    this.starting = new Map(); // group id -> the clock it goes green
+    this.stage = 0;
+    this.stageSince = clock;
+    this.until = clock;        // the running stage lasts at least till then (a group started in it had its minimum)
+    this.next = null;          // the stage changed to
+  }
+
+  // the seconds from the end of `a`'s green (its amber, the tram's warning) to the start of `b`'s, or null where
+  // they do not conflict
+  intergreen(a, b) {
+    const c = this.conf.get(a)?.get(b);
+    if (!c) return null;
+    const A = this.byId.get(a), B = this.byId.get(b);
+    const clear = (c[0] + LENGTH[A.kind] + WIDE[B.kind]) / CLEAR[A.kind];
+    const enter = c[1] / ENTER[B.kind];
+    const amber = A.kind === 'walk' ? 0 : AMBER;
+    return amber + Math.max(ALL_RED, clear - enter);
+  }
+
+  _stages() {
+    const order = { tram: 0, car: 1, walk: 2 };
+    const gs = [...this.groups].sort((a, b) => order[a.kind] - order[b.kind] || (a.id < b.id ? -1 : 1));
+    const fits = (st, g) => st.every((id) => id !== g.id && !this.conf.get(g.id).has(id));
+    const stages = [];
+    for (const g of gs) {
+      const st = stages.find((s) => fits(s, g));
+      if (st) st.push(g.id); else stages.push([g.id]);
+    }
+    for (const st of stages) for (const g of gs) if (!st.includes(g.id) && fits(st, g)) st.push(g.id);
+    return stages.map((ids) => ({ groups: ids, trams: ids.filter((id) => this.byId.get(id).kind === 'tram') }));
+  }
+
+  _shares() {
+    const n = this.stages.length, change = n * (AMBER + 2 * ALL_RED);
+    return this.stages.map((st) => Math.max(this._minGreen(st), (this.cycle - change) / n));
+  }
+
+  _minGreen(st) {
+    return Math.max(...st.groups.map((id) => MIN_GREEN[this.byId.get(id).kind]));
+  }
+
+  // a group that goes only when asked: walkers' with a button; a tram's where cars meet it
+  _onDemand(id) {
+    const g = this.byId.get(id);
+    return !!g.button || (g.kind === 'tram' && this.hasCars);
+  }
+
+  // whether group id asks to go now (a request ready by then)
+  _asks(id, now = this.clock) {
+    return (this.requests.get(id) ?? Infinity) <= now + 1e-9;
+  }
+
+  // whether stage k has anyone for it: a stage of none but groups on demand waits for one of them to ask
+  _wanted(k) {
+    return this.stages[k].groups.some((id) => !this._onDemand(id) || this._asks(id));
+  }
+
+  // a tram's call (ready: the clock it can go from, its departure at the stop before; now where omitted) or a walker's
+  // button: the group asks for its stage
+  request(id, ready = this.clock) {
+    if (this.byId.has(id)) this.requests.set(id, Math.min(this.requests.get(id) ?? Infinity, ready));
+  }
+
+  // a tram committed to the junction (too close to stop when its warning comes): its stage held, PHASE_HOLD s at most
+  hold(id) {
+    if (this.byId.has(id)) this.holds.set(id, this.clock);
+  }
+
+  // the clock group b may go green from: every group it conflicts with cleared, by their intergreens from the end of
+  // their green (those still green clear from now), and at least `from`
+  _greenFrom(b, from) {
+    let at = from;
+    for (const [a] of this.conf.get(b)) {
+      const end = this.green.has(a) ? from : this.endedAt.get(a);
+      if (end !== undefined) at = Math.max(at, end + this.intergreen(a, b));
+    }
+    return at;
+  }
+
+  // the seconds a change from the running stage to stage k takes until the last group it starts is green
+  _changeTime(k, now) {
+    let t = 0;
+    const to = new Set(this.stages[k].groups);
+    for (const b of to) {
+      if (this.green.has(b) || (this._onDemand(b) && !this.requests.has(b))) continue;
+      let at = now;
+      for (const [a] of this.conf.get(b)) {
+        const end = this.green.has(a) && !to.has(a) ? now : this.endedAt.get(a);
+        if (end !== undefined) at = Math.max(at, end + this.intergreen(a, b));
+      }
+      t = Math.max(t, at - now);
+    }
+    return t;
+  }
+
+  update(dt) {
+    this.clock += dt;
+    const now = this.clock;
+    this._tick(now);
+    if (this.next !== null) return;
+    const st = this.stages[this.stage], ran = now - this.stageSince;
+    // (a group of this stage on demand that asks now goes within it, the stage lasting its minimum more)
+    for (const id of st.groups) {
+      if (this.green.has(id) || this.starting.has(id)) { if (this.green.has(id)) this.requests.delete(id); continue; }
+      if (!this._asks(id, now)) continue;
+      const at = this._greenFrom(id, now);
+      this.starting.set(id, at);
+      this.until = Math.max(this.until, at + MIN_GREEN[this.byId.get(id).kind]);
+    }
+    // (a committed tram of this stage holds it)
+    const holding = st.trams.some((id) => this.green.has(id) && now - (this.holds.get(id) ?? -Infinity) < 0.5);
+    if (holding && this.held < PHASE_HOLD && ran >= this.share[this.stage]) { this.held += dt; return; }
+    if (now < this.until || this.starting.size) return;
+    // (a tram asking for another stage: cut this one once it had its minimum, timed so the change ends when the tram is
+    // ready; else on in turn)
+    let want = null;
+    for (const [id, ready] of this.requests) {
+      if (this.byId.get(id).kind !== 'tram' || st.groups.includes(id)) continue;
+      const k = this.stages.findIndex((s) => s.groups.includes(id));
+      if (ran >= this._minGreen(st) && now + this._changeTime(k, now) >= ready) { want = k; break; }
+    }
+    if (want === null && ran >= this.share[this.stage]) {
+      for (let i = 1; i < this.stages.length; i++) {
+        const k = (this.stage + i) % this.stages.length;
+        if (this._wanted(k)) { want = k; break; }
+      }
+      // (none: back to the first stage, unless this one is still wanted)
+      if (want === null && this.stage !== 0 && !this._wanted(this.stage)) want = 0;
+    }
+    if (want !== null && want !== this.stage) this._begin(want, now);
+  }
+
+  _begin(k, now) {
+    const to = new Set(this.stages[k].groups);
+    for (const id of [...this.green]) if (!to.has(id)) {
+      this.green.delete(id);
+      this.ending.set(id, now);
+      this.endedAt.set(id, now);
+    }
+    for (const id of [...this.starting.keys()]) if (!to.has(id)) this.starting.delete(id);
+    for (const b of to) {
+      if (this.green.has(b) || this.starting.has(b) || (this._onDemand(b) && !this._asks(b, now))) continue;
+      this.starting.set(b, this._greenFrom(b, now));
+    }
+    this.next = k;
+    this._tick(now);
+  }
+
+  _tick(now) {
+    for (const [id, t] of this.ending) {
+      const end = this.byId.get(id).kind === 'walk' ? 0 : AMBER;
+      if (now - t >= end) this.ending.delete(id);
+    }
+    for (const [id, t] of this.starting) {
+      if (now >= t - 1e-9 && !this.ending.has(id)) {
+        this.starting.delete(id);
+        this.green.add(id);
+        this.requests.delete(id);
+      }
+    }
+    if (this.next !== null && this.starting.size === 0 && this.ending.size === 0) {
+      this.stage = this.next;
+      this.next = null;
+      this.stageSince = now;
+      this.until = now;
+      this.held = 0;
+      for (const id of this.stages[this.stage].groups) if (this.green.has(id)) this.requests.delete(id);
+    }
+  }
+
+  // what a group shows: a tram head 'go' | 'warn' | 'stop'; a car head 'green' | 'amber' | 'red' | 'redamber'; a walkers'
+  // head 'green' | 'red'
+  aspect(id) {
+    const g = this.byId.get(id);
+    if (this.green.has(id)) return g.kind === 'tram' ? 'go' : 'green';
+    if (this.ending.has(id)) return g.kind === 'tram' ? 'warn' : g.kind === 'car' ? 'amber' : 'red';
+    const s = this.starting.get(id);
+    if (g.kind === 'car' && s !== undefined && s - this.clock <= REDAMBER) return 'redamber';
+    return g.kind === 'tram' ? 'stop' : 'red';
+  }
+
+  // whether a group may move into the junction now (its go, green, warning or amber)
+  open(id) {
+    return this.green.has(id) || (this.ending.has(id) && this.byId.get(id).kind !== 'walk');
+  }
+}

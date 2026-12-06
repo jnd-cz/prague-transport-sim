@@ -1,0 +1,256 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The junction controller (#33): junctions built in code through tools/junctions.py's paths and conflicts (a T
+junction, a crossroads with a tram turning, a signalled crossing alone) and one real junction of line 17 from the
+built records (Jiráskovo náměstí, skipped without data/city.heads.json), each run on src/junction.js in a page:
+    python -P -E tools/test_junction.py (own free-port server)."""
+import faulthandler
+from pathlib import Path
+import sys
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from headless import serve, stop_server  # noqa: E402
+import gpu  # noqa: E402
+import junctions as jn  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+REAL = "j4696978825"    # Jiráskovo náměstí (lines 5 and 17), #33's note of 2026-12-06
+
+# A controller run for plan.t s at 0.1 s steps, the requests at their times: every step, each pair of conflicting groups
+# both open (`overlap`); each group's green that came sooner after a conflicting group's ended than their intergreen
+# (`ig`); each group's greens; each request and when its group went.
+SIM = """async ([rec, plan]) => {
+  const { Junction } = await import('/src/junction.js');
+  const J = new Junction(rec, { cycle: plan.cycle ?? 75 });
+  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, served: [], aspects: {} };
+  const lastEnd = new Map(), was = new Map(rec.groups.map((g) => [g.id, J.green.has(g.id)]));
+  const asks = [...(plan.asks || [])].sort((a, b) => a.t - b.t), pending = [];
+  let ai = 0;
+  for (let k = 0; k * dt < plan.t; k++) {
+    while (ai < asks.length && asks[ai].t <= J.clock + 1e-9) {
+      const a = asks[ai++];
+      J.request(a.id, a.ready ?? J.clock);
+      const x = { id: a.id, asked: +J.clock.toFixed(2), ready: a.ready ?? +J.clock.toFixed(2) };
+      if (J.green.has(a.id)) out.served.push({ ...x, go: x.asked }); else pending.push(x); // (asked while it goes)
+    }
+    J.update(dt);
+    for (const g of rec.groups) {
+      const gr = J.green.has(g.id);
+      if (gr && !was.get(g.id)) {
+        out.greens[g.id] = (out.greens[g.id] || 0) + 1;
+        for (const [o, t] of lastEnd) {
+          const ig = J.intergreen(o, g.id);
+          if (ig !== null && J.clock - t < ig - 1e-6) out.ig.push([o, g.id, +(J.clock - t).toFixed(2), +ig.toFixed(2)]);
+        }
+        for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === g.id) {
+          out.served.push({ ...pending[i], go: +J.clock.toFixed(2) });
+          pending.splice(i, 1);
+        }
+      }
+      if (!gr && was.get(g.id)) lastEnd.set(g.id, J.clock);
+      was.set(g.id, gr);
+      (out.aspects[g.id] ||= new Set()).add(J.aspect(g.id));
+    }
+    for (const [a, m] of J.conf) for (const b of m.keys()) {
+      if (a < b && J.open(a) && J.open(b)) out.overlap.push([+J.clock.toFixed(1), a, b]);
+    }
+  }
+  for (const k in out.aspects) out.aspects[k] = [...out.aspects[k]].sort();
+  out.unserved = pending;
+  out.stages = J.stages.map((s) => s.groups);
+  return out;
+}"""
+
+
+def head(kind, gid, stop, exits=None, **kw):
+    h = {"id": gid, "kind": kind, "ctl": "jtest", "group": gid, "stop": stop}
+    if exits is not None:
+        h["exits"] = exits
+    h.update(kw)
+    return h
+
+
+def walker(gid, a, b, button=False):
+    return [head("walk", f"{gid}>0", list(a), faces=list(b), button=button) | {"group": gid},
+            head("walk", f"{gid}>1", list(b), faces=list(a), button=button) | {"group": gid}]
+
+
+def scene(heads, track, roads, routes=()):
+    return jn.record("jtest", heads, track, roads, lambda h: None, list(routes))
+
+
+def straight(*segs):
+    """Edges from [(a node, b node, [(x, y)...])]."""
+    return jn.Edges([s[2] for s in segs], [s[0] for s in segs], [s[1] for s in segs])
+
+
+def t_junction():
+    """A street along x with both tracks on it (eastbound y 1.5, westbound y -1.5) and a side street from the south at x
+    0; a car head on the side street 10 m before the junction, one on the street from the west; a walkers' crossing over
+    the side street 8 m south of it."""
+    track = straight((0, 1, [(-100, 1.5), (100, 1.5)]), (2, 3, [(100, -1.5), (-100, -1.5)]))
+    # road nodes: 0 west, 1 the junction, 2 east, 3 south
+    roads = straight((0, 1, [(-100, 0), (0, 0)]), (1, 2, [(0, 0), (100, 0)]), (3, 1, [(0, -60), (0, 0)]))
+    heads = [head("tram", "tE", [0, 90000, 1], [[0, 1]]), head("tram", "tW", [1, 90000, 1], [[1, 1]]),
+             head("car", "cS", [2, 50000, 1], [[0, -1], [1, 1]]), head("car", "cW", [0, 90000, 1], [[1, 1], [2, -1]])]
+    heads += walker("wS", (-4, -8), (4, -8))
+    return scene(heads, track, roads)
+
+
+def crossroads():
+    """Two streets crossing at (0, 0); the track comes from the south and turns west there; car heads on the streets from
+    the north and the east, 10 m before the crossing; a walkers' crossing over the north street."""
+    track = straight((0, 1, [(0, -100), (0, 0)]), (1, 2, [(0, 0), (-100, 0)]))
+    # road nodes: 0 north, 1 the crossing, 2 south, 3 east, 4 west
+    roads = straight((0, 1, [(0, 100), (0, 0)]), (1, 2, [(0, 0), (0, -100)]), (3, 1, [(100, 0), (0, 0)]),
+                     (1, 4, [(0, 0), (-100, 0)]))
+    heads = [head("tram", "tSW", [0, 90000, 1], [[1, 1]]),
+             head("car", "cN", [0, 90000, 1], [[1, 1], [2, -1], [3, 1]]),
+             head("car", "cE", [2, 90000, 1], [[0, -1], [1, 1], [3, 1]])]
+    heads += walker("wN", (-5, 8), (5, 8))
+    return scene(heads, track, roads)
+
+
+def crossing_alone():
+    """Both tracks along x and a walkers' crossing over them at x 0, with a button; nothing else."""
+    track = straight((0, 1, [(-100, 1.5), (100, 1.5)]), (2, 3, [(100, -1.5), (-100, -1.5)]))
+    heads = [head("tram", "tE", [0, 90000, 1], [[0, 1]]), head("tram", "tW", [1, 90000, 1], [[1, 1]])]
+    heads += walker("wX", (0, -5), (0, 5), button=True)
+    return scene(heads, track, straight())
+
+
+def pairs(rec):
+    return {frozenset(c[:2]) for c in rec["conflicts"]}
+
+
+class Paths(unittest.TestCase):
+    """The build's side: tools/junctions.py's paths and conflicts on the scenes."""
+
+    def test_t_junction_conflicts(self):
+        p = pairs(t_junction())
+        self.assertIn(frozenset(("tW", "cS")), p)      # (the side street crosses the westbound track)
+        self.assertIn(frozenset(("cS", "wS")), p)
+        self.assertIn(frozenset(("cW", "wS")), p)      # (its right turn into the side street)
+        self.assertIn(frozenset(("cS", "cW")), p)
+        self.assertNotIn(frozenset(("tE", "tW")), p)   # (side by side, either way: no meeting)
+        self.assertNotIn(frozenset(("tE", "wS")), p)
+
+    def test_a_tram_turning_meets_the_cross_street(self):
+        p = pairs(crossroads())
+        self.assertIn(frozenset(("tSW", "cE")), p)
+        self.assertIn(frozenset(("tSW", "cN")), p)
+        self.assertIn(frozenset(("cN", "wN")), p)
+
+    def test_a_crossing_alone(self):
+        rec = crossing_alone()
+        p = pairs(rec)
+        self.assertEqual(p, {frozenset(("tE", "wX")), frozenset(("tW", "wX"))})
+        self.assertTrue(next(g for g in rec["groups"] if g["id"] == "wX")["button"])
+
+    def test_the_distances_are_from_the_stop_line(self):
+        # (cS stops 10 m before the junction's node, the westbound track at y -1.5 8.5 m on; tW stops at x 10, the side
+        # street 10 m on; they meet within the two half widths, 2.3 m, of that point, at the least sum)
+        c = next(c for c in t_junction()["conflicts"] if set(c[:2]) == {"tW", "cS"})
+        d = dict(zip(c[:2], c[2:]))
+        self.assertTrue(8.5 - 2.4 <= d["cS"] <= 8.5 + 0.1, d)
+        self.assertTrue(10 - 2.4 <= d["tW"] <= 10 + 0.1, d)
+        self.assertLess(abs(d["cS"] + d["tW"] - (18.5 - 2.3 * 2 ** 0.5)), 0.6, d)
+
+    def test_the_stop_before_a_tram_head(self):
+        track = straight((0, 1, [(-200, 0), (200, 0)]))
+        routes = [{"edges": [[0, 1, 0.0, 400.0]], "stops": [["U1Z1P", 120.0, 0], ["U2Z1P", 300.0, 0]]}]
+        h = head("tram", "t", [0, 200000, 1], [[0, 1]])
+        self.assertEqual(jn.stops_before(h, routes, track), [["U1Z1P", 80.0]])
+
+
+class Controller(unittest.TestCase):
+    """src/junction.js on the scenes and on Jiráskovo náměstí."""
+
+    @classmethod
+    def setUpClass(cls):
+        faulthandler.dump_traceback_later(240, exit=True)
+        cls.server, cls.url = serve(0)
+        cls.pw = sync_playwright().start()
+        cls.browser = gpu.launch(cls.pw)[0]
+        cls.page = cls.browser.new_page()
+        cls.page.route('**/junction-test', lambda r: r.fulfill(body='<!doctype html>', content_type='text/html'))
+        cls.page.goto(cls.url + '/junction-test')
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        stop_server(cls.server)
+        faulthandler.cancel_dump_traceback_later()
+
+    def run_plan(self, rec, **plan):
+        return self.page.evaluate(SIM, [rec, plan])
+
+    def safe(self, r):
+        self.assertEqual(r["overlap"][:5], [], "two conflicting groups open at once")
+        self.assertEqual(r["ig"][:5], [], "a group green sooner than its intergreen after one it conflicts with")
+        self.assertEqual(r["unserved"], [], "a request never served")
+
+    def test_t_junction(self):
+        rec = t_junction()
+        # (the eastbound tram calls at 100 s; the westbound one waits at the stop before from 240 s, ready at 260 s)
+        r = self.run_plan(rec, t=600, asks=[{"t": 100, "id": "tE"}, {"t": 240, "id": "tW", "ready": 260}])
+        self.safe(r)
+        for g in ("cS", "cW", "wS"):
+            self.assertGreaterEqual(r["greens"].get(g, 0), 4, g)
+        s = {x["id"]: x for x in r["served"]}
+        self.assertLess(s["tE"]["go"] - s["tE"]["asked"], 25)
+        # (the tram at the stop: its go not before it is ready, and soon after)
+        self.assertGreaterEqual(s["tW"]["go"], 260 - 0.05)
+        self.assertLess(s["tW"]["go"], 260 + 15)
+        self.assertIn("redamber", r["aspects"]["cS"])
+        self.assertIn("warn", r["aspects"]["tE"])
+
+    def test_crossroads_with_a_tram_turning(self):
+        rec = crossroads()
+        asks = [{"t": t, "id": "tSW"} for t in range(60, 600, 120)]
+        r = self.run_plan(rec, t=650, asks=asks)
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], len(asks))
+        for x in r["served"]:
+            self.assertLess(x["go"] - x["asked"], 25)
+        for g in ("cN", "cE"):
+            self.assertGreaterEqual(r["greens"][g], 5, g)
+
+    def test_a_crossing_alone_rests_on_the_trams(self):
+        rec = crossing_alone()
+        # (nobody asks for 100 s: the trams' stage rests, the walkers red)
+        r = self.run_plan(rec, t=100)
+        self.safe(r)
+        self.assertEqual(r["greens"], {})
+        self.assertEqual(r["aspects"]["wX"], ["red"])
+        # (a walker asks at 30 s: green within a minimum and the change; then back to the trams', who call later)
+        r = self.run_plan(rec, t=300, asks=[{"t": 30, "id": "wX"}, {"t": 150, "id": "tE"}])
+        self.safe(r)
+        w = next(x for x in r["served"] if x["id"] == "wX")
+        self.assertLess(w["go"] - w["asked"], 15)
+        self.assertEqual(r["greens"].get("wX"), 1)
+
+    @unittest.skipUnless((ROOT / "data" / "city.heads.json").exists() and (ROOT / "data" / "city.roads.json").exists(),
+                         "no data/city.heads.json or city.roads.json (tools/street_graph.py, tools/city_heads.py)")
+    def test_jiraskovo_namesti(self):
+        res = jn.build(only=REAL, log=lambda *a: None)
+        rec = res["junctions"][0]
+        trams = [g["id"] for g in rec["groups"] if g["kind"] == "tram"]
+        self.assertEqual(len(trams), 2)
+        # (the southbound tram's stop before: Jiráskovo náměstí's platform, about 60 m before its head)
+        before = {g["id"]: g.get("before") for g in rec["groups"] if g["kind"] == "tram"}
+        self.assertTrue(any(b and b[0][0].startswith("U208Z") for b in before.values()), before)
+        asks = [{"t": t, "id": trams[i % 2]} for i, t in enumerate(range(40, 900, 90))]
+        r = self.run_plan(rec, t=950, asks=asks)
+        self.safe(r)
+        for g in rec["groups"]:
+            self.assertGreaterEqual(r["greens"].get(g["id"], 0) + (1 if g["id"] in r["stages"][0] else 0), 1, g["id"])
+        for x in r["served"]:
+            self.assertLess(x["go"] - x["asked"], 30, x)
+
+
+if __name__ == "__main__":
+    unittest.main()
