@@ -1189,8 +1189,12 @@ class Network:
             off = ~np.isfinite(zg)
             if off.any() and self.survey.grid:
                 zg[off] = self.survey.grid.height(x[off], y[off]) + 0.12
+            # (a stretch runs on while a deck is over the road, clear of its surface or at its level: where the street is
+            # built up to the deck's edge beneath it, a run broke in two, and the cars past the first fell into the
+            # cutting at the second, Hlavní nádraží's ramp on its place's street, 2026-12-06)
             with np.errstate(invalid="ignore"):
-                on = zd - zg > DECK_CLEAR
+                clear = zd - zg > DECK_CLEAR
+                on = clear | (np.abs(zd - zg) <= DECK_JOIN)
             out = []
             i = 0
             while i < len(s):
@@ -1200,11 +1204,12 @@ class Network:
                 j = i
                 while j + 1 < len(s) and on[j + 1]:
                     j += 1
-                # (where the road comes onto the deck and leaves it: the nearest sample within DECK_REACH whose
-                # surface meets the deck's end within DECK_JOIN; one of the two at least)
-                if s[j] - s[i] < DECK_MIN:
+                c = np.flatnonzero(clear[i:j + 1])
+                if not len(c) or s[i + c[-1]] - s[i + c[0]] < DECK_MIN:
                     i = j + 1
                     continue
+                # (where the road comes onto the deck and leaves it: the nearest sample within DECK_REACH whose
+                # surface meets the deck's end within DECK_JOIN; one of the two at least)
                 a = next((k for k in range(i - 1, -1, -1) if s[i] - s[k] <= DECK_REACH and np.isfinite(zg[k])
                           and abs(zd[i] - zg[k]) <= DECK_JOIN), None)
                 b = next((k for k in range(j + 1, len(s)) if s[k] - s[j] <= DECK_REACH and np.isfinite(zg[k])

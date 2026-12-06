@@ -83,9 +83,22 @@ def ways(F, pts, margin=150):
         g = w["geometry"]
         x, y = F.xy([p["lat"] for p in g], [p["lon"] for p in g])
         out.append({"id": w["id"], "name": w["tags"].get("name", ""), "highway": w["tags"]["highway"],
-                    "oneway": w["tags"].get("oneway", "no"), "nodes": w["nodes"],
+                    "oneway": w["tags"].get("oneway", "no"), "nodes": w["nodes"], "lanes": lanes_one_way(w["tags"]),
                     "xy": np.column_stack([x, y])})
     return out
+
+
+def lanes_one_way(t):
+    """OSM's lanes a way carries one way: `lanes` on a one-way street, else the more of lanes:forward and :backward,
+    else half its `lanes` (0 where it says none)."""
+    def num(k):
+        try:
+            return int(str(t.get(k, "")).split(";")[0])
+        except ValueError:
+            return 0
+    if t.get("oneway") in ("yes", "true", "1", "-1") or t.get("junction") == "roundabout":
+        return num("lanes")
+    return max(num("lanes:forward"), num("lanes:backward"), num("lanes") // 2)
 
 
 def _turn(a, b):
@@ -104,7 +117,7 @@ def chains(ws):
     out = []
     while left:
         c = left.pop(0)
-        xy, nodes, ids = c["xy"], list(c["nodes"]), [c["id"]]
+        xy, nodes, ids, lanes = c["xy"], list(c["nodes"]), [c["id"]], c.get("lanes", 0)
         grew = True
         while grew:
             grew = False
@@ -129,10 +142,11 @@ def chains(ws):
                 else:
                     xy, nodes = np.vstack([a[:-1], b]), wn[:-1] + nodes
                 ids.append(w["id"])
+                lanes = min(lanes, w.get("lanes", 0))
                 left.pop(k)
                 grew = True
                 break
-        out.append({"ids": ids, "name": c["name"], "highway": c["highway"], "nodes": nodes, "xy": xy})
+        out.append({"ids": ids, "name": c["name"], "highway": c["highway"], "nodes": nodes, "xy": xy, "lanes": lanes})
     return out
 
 
@@ -449,6 +463,19 @@ MOUTH = 1.0  # m: the most a street's width reaches beyond its usual width (a wi
 OFF_LIDAR = 0.10  # m: a fit further than this off the smoothed lidar is held by its radius, not noise (BAND 5 cm)
 LOOSEN = 20.0  # m either side of such a place over which the radius is halved
 R_FLOOR = 25.0  # m: the tightest radius a street is given (the calibration's tightest, RADII[0])
+# where a street leaves a deck that carries it (#1018 step 4): Hlavní nádraží's ramp, line 9 (1098, -321), comes off
+# the bridge over the tram's cutting at 203.1 m onto a road area whose outline runs along the cutting's wall, its
+# foot 197.8 m and its top 203 m; its surface sagged 2.7 m under the lidar there (199.8 m), and the street's fit,
+# loosened round it, followed: a hump and a fall of 14 % in a car's drive. Held at the deck's edge, with a multi-lane
+# road's radius not loosened (the maintainer, #1018: no sudden bumps on multi-lane highways), it runs on smoothly
+JOINT_OPEN = 0.3  # m: IPR's terrain and surface model this near each other where the street leaves the deck: open ground
+JOINT_JOIN = 1.0  # m: the deck this near the terrain there carries the street (a deck over it stands a storey up)
+JOINT_REACH = 4  # samples (m) into the street over which the open ground is looked for: the abutment's edge smears over
+# the surface model's 1 m cells (the ramp: 0.61 m over the terrain at the deck's edge, 0.05 m 2 m on)
+MULTI_LANE = 2  # OSM lanes one way from which a street's radius is loosened no further than MULTI_FLOOR
+MULTI_FLOOR = 350.0  # m: ČSN 73 6110's least sag radius at 40 km/h (table 14), the speed Prague's main streets' tightest
+# curves meet (docs/knowledge.md, the norm); at the full class radius (500 m) the junction past the ramp, its dip of
+# 0.35 m the lidar has, was held flat
 OWN_LANES = 3.0  # m either side of a street's centreline where it lies inside the street that governs it (a lane)
 FALL_FIT = 0.15  # m: a street's crown (its centre's height and its side's crossfall) further than this off IPR for 1 m
 # across is not the road's surface there: the street's width ends before it
@@ -547,9 +574,10 @@ def smooth_pins(s, pins, pin_z, smooth=SMOOTH_M):
     return out
 
 
-def profile(s, z, rmin=None, pins=(), pin_z=None, smooth=SMOOTH_M):
+def profile(s, z, rmin=None, pins=(), pin_z=None, smooth=SMOOTH_M, floor=R_FLOOR):
     """A centreline's heights: IPR's samples (NaN skipped) fitted by the track's vertical-curve solver at rmin, robust
-    to the lidar's noise (NOISE); pins: sample indices held at pin_z (where the street meets its governing one)."""
+    to the lidar's noise (NOISE); pins: sample indices held at pin_z (where the street meets its governing one); floor:
+    the tightest radius the fit loosens to where it stays off its target (a multi-lane road's is its class radius)."""
     rmin = rmin or R_STREET
     ok = np.isfinite(z)
     zz = np.where(ok, z, np.interp(s, s[ok], z[ok]) if ok.any() else 0.0)
@@ -568,12 +596,12 @@ def profile(s, z, rmin=None, pins=(), pin_z=None, smooth=SMOOTH_M):
     for _ in range(4):
         f = np.asarray(tp.vertical_profile(list(s), list(zz), list(r), weight=list(w), pins=list(pins), scale=NOISE)["z"])
         off = ok & (np.abs(f - zz) > OFF_LIDAR)
-        if not off.any() or r.min() <= R_FLOOR:
+        if not off.any() or r.min() <= floor:
             break
         near = np.zeros(len(s), bool)
         for i in np.flatnonzero(off):
             near |= np.abs(s - s[i]) <= LOOSEN
-        r = np.where(near, np.maximum(r / 2, R_FLOOR), r)
+        r = np.where(near, np.maximum(r / 2, floor), r)
     return f
 
 
@@ -799,11 +827,12 @@ def pilot(at, radius, ln, out_dir, ctx=None):
             continue
         inbox = (np.abs(p[:, 0] - at[0]) <= radius) & (np.abs(p[:, 1] - at[1]) <= radius)
         on = shapely.contains_xy(road, p[:, 0], p[:, 1]) & inbox
-        if cover is not None:
-            on &= ~shapely.contains_xy(cover, p[:, 0], p[:, 1])
+        in_cover = shapely.contains_xy(cover, p[:, 0], p[:, 1]) if cover is not None else np.zeros(len(s), bool)
+        on &= ~in_cover
         for a, b in runs(on):
             if b - a >= 10:
-                cs.append({"name": c["name"], "highway": c["highway"], "s": s[a:b] - s[a], "p": p[a:b], "t": t[a:b]})
+                cs.append({"name": c["name"], "highway": c["highway"], "s": s[a:b] - s[a], "p": p[a:b], "t": t[a:b],
+                           "lanes": c.get("lanes", 0), "deck_pins": deck_joints(ctx, p, a, b, in_cover)})
     cs.sort(key=lambda c: (RANK.get(c["highway"].replace("_link", ""), 9), -c["s"][-1]))
     cs = tracks + cs
     # (the streets are fitted to the survey's surface where its areas hold it, IPR's raster elsewhere (#1018); a raised
@@ -869,9 +898,77 @@ def pilot(at, radius, ln, out_dir, ctx=None):
             c["gov"] = cs[max(by, key=by.get)]
             c["pin_s"] = c["s"][pins]
             c["pin_gov"] = [cs[j] for j in pin_by]
-        c["z"] = profile(c["s"], c["ipr"], rmin=R_CLASS.get(c["highway"].replace("_link", ""), R_STREET), pins=pins,
-                         pin_z=np.array(pz) if pins else None)
+        # (and where it leaves a deck that carries it, at the deck's edge: deck_joints)
+        dp = [(i, z) for i, z in c.get("deck_pins", ()) if i not in pins]
+        allp, allz = pins + [i for i, _ in dp], pz + [z for _, z in dp]
+        rmin = R_CLASS.get(c["highway"].replace("_link", ""), R_STREET)
+        c["z"] = profile(c["s"], c["ipr"], rmin=rmin, pins=allp, pin_z=np.array(allz) if allp else None,
+                         floor=min(rmin, MULTI_FLOOR) if c.get("lanes", 0) >= MULTI_LANE else R_FLOOR)
     return cs, dtm, F, ipr, road
+
+
+class Decks:
+    """The survey's level-1+ areas cars stand on (src/terrain.js DECK), read at points as the page reads a deck inside its
+    outline (zps_decks._deck_z: its corners by inverse distance to the fourth power), the highest holding a point."""
+
+    CLASSES = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}
+
+    def __init__(self, dtm):
+        import shapely
+        self.polys, self.corners = [], []
+        for a in dtm["areas"]:
+            if a["l"] < 1 or a["c"] not in self.CLASSES or len(a["r"]) < 3 or any(q[2] is None for q in a["r"]):
+                continue
+            g = shapely.Polygon([q[:2] for q in a["r"]]).buffer(0)
+            if not g.is_empty:
+                self.polys.append(g)
+                self.corners.append(np.asarray(a["r"], float))
+        self.tree = shapely.STRtree(self.polys) if self.polys else None
+
+    def at(self, x, y):
+        import shapely
+        import zps_decks
+        x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
+        out = np.full(len(x), np.nan)
+        if self.tree is None:
+            return out
+        for i, j in zip(*self.tree.query(shapely.points(x, y), predicate="within")):
+            z = zps_decks._deck_z(self.corners[j], x[i], y[i])
+            if not z <= out[i]:
+                out[i] = z
+        return out
+
+
+def deck_joints(ctx, p, a, b, in_cover):
+    """Where a street's piece (samples a to b of its centreline p) leaves a deck that carries it: the sample next to the
+    deck at either end, with the deck's height 1 m in (Decks), where IPR sees open ground within JOINT_REACH of it (its
+    terrain and the surface model within JOINT_OPEN) and the deck lies within JOINT_JOIN of that terrain; a deck over
+    the street stands a storey up. [(the sample's index in the piece, the deck's height)]."""
+    decks, raw, dsm, F = ctx.get("decks"), ctx.get("raw"), ctx.get("dsm"), ctx["F"]
+    if decks is None or raw is None:
+        return []
+    out = []
+    for i, j, step in ((a, a - 1, 1), (b - 1, b, -1)):
+        if not (0 <= j < len(p) and in_cover[j]):
+            continue
+        zd = float(decks.at(p[j, 0], p[j, 1])[0])
+        if not np.isfinite(zd):
+            continue
+        # (the first sample within JOINT_REACH of the deck where IPR sees open ground, its terrain there)
+        k = np.arange(i, i + step * JOINT_REACH, step)
+        k = k[(k >= a) & (k < b)]
+        zt = np.asarray(raw.sample(p[k, 0] + F.E0, p[k, 1] + F.N0), float)
+        if dsm is not None:
+            E, N = F.to_jtsk(p[k, 0], p[k, 1])
+            zs = np.asarray(dsm.sample(E, N), float) - 0.13  # (zps_decks.SURFACE_OFFSET)
+            with np.errstate(invalid="ignore"):
+                ok = np.isfinite(zt) & ~(np.abs(zs - zt) > JOINT_OPEN)
+        else:
+            ok = np.isfinite(zt)
+        if not ok.any() or abs(zd - zt[np.argmax(ok)]) > JOINT_JOIN:
+            continue
+        out.append((i - a, zd))
+    return out
 
 
 def governing_height(g, pts, reach=None, own=False, ahead=1.0):
@@ -2184,7 +2281,13 @@ def context(ln, box=None):
 
     def lidar(x, y):
         return np.asarray(ipr.sample(np.asarray(x) + F.E0, np.asarray(y) + F.N0), float)
-    ctx = {"F": F, "ipr": ipr, "dtm": dtm, "L": L, "road": road, "carriageway": carriageway, "parking": park,
+    try:
+        from ipr_dsm import IprDsm
+        dsm = IprDsm()
+    except SystemExit:
+        dsm = None
+    ctx = {"F": F, "ipr": ipr, "raw": raw, "dsm": dsm, "decks": Decks(dtm),
+           "dtm": dtm, "L": L, "road": road, "carriageway": carriageway, "parking": park,
            "cover": cover, "tris": tris, "survey": survey, "survey_walk": survey_walk,
            "sw_tris": sw_tris, "kerb_edges": edges, "walk": walk, "tram": class_area(dtm, ("tram",)),
            "rings": outlines(dtm), "wall_edges": wall_edges(dtm, walls), "wall_levels": WallLevels(dtm, walls),

@@ -56,6 +56,68 @@ class Profiles(unittest.TestCase):
         self.assertLess(abs(z[-1] - (300 + 0.02 * 59)), 0.05)
 
 
+class DeckJoints(unittest.TestCase):
+    """Where a street leaves a deck that carries it, and multi-lane roads' radius (#1018 step 4): Hlavní nádraží's ramp."""
+
+    def test_lanes_one_way(self):
+        self.assertEqual(sp.lanes_one_way({"oneway": "yes", "lanes": "3"}), 3)
+        self.assertEqual(sp.lanes_one_way({"lanes": "4"}), 2)
+        self.assertEqual(sp.lanes_one_way({"lanes": "2", "lanes:forward": "1", "lanes:backward": "1"}), 1)
+        self.assertEqual(sp.lanes_one_way({"lanes:forward": "2", "lanes": "3"}), 2)
+        self.assertEqual(sp.lanes_one_way({}), 0)
+
+    def test_held_at_the_decks_edge_a_multi_lane_road_spans_the_sag(self):
+        """Off the deck at 203.1 m, falling 5 %, the survey's surface sagging 2.7 m under that over its first 15 m."""
+        s = np.arange(0, 60.0)
+        line = 203.1 - 0.05 * s
+        target = line - 2.7 * np.clip(1 - s / 15, 0, 1)
+        held = sp.profile(s, target, rmin=500, pins=[0], pin_z=np.array([203.1]), floor=sp.MULTI_FLOOR)
+        self.assertLess(np.abs(held - line).max(), 0.3)
+        self.assertLessEqual(np.abs(np.diff(held, 2)).max(), 1 / sp.MULTI_FLOOR * 1.05)
+        # (loosened to the default floor, the fit follows the sag: 0.53 m under the line, the held one 0.05 m)
+        loose = sp.profile(s, target, rmin=500, pins=[0], pin_z=np.array([203.1]))
+        self.assertGreater(np.abs(loose - line).max(), np.abs(held - line).max() + 0.2)
+
+    @staticmethod
+    def ctx(deck, terrain, surface):
+        from types import SimpleNamespace
+
+        class Decks:
+            def at(self, x, y):
+                return np.atleast_1d(np.where(np.asarray(x) < 0, deck, np.nan)).astype(float)
+
+        class Raster:
+            def __init__(self, z):
+                self.z = z
+
+            def sample(self, E, N):
+                return np.full(np.shape(E), self.z)
+        F = SimpleNamespace(E0=0.0, N0=0.0, to_jtsk=lambda x, y: (np.asarray(x, float), np.asarray(y, float)))
+        return {"decks": Decks(), "raw": Raster(terrain), "dsm": Raster(surface + 0.13), "F": F}
+
+    def test_a_street_leaves_the_deck_that_carries_it(self):
+        p = np.column_stack([np.arange(-5, 20.0), np.zeros(25)])
+        in_cover = p[:, 0] < 0
+        self.assertEqual(sp.deck_joints(self.ctx(203.1, 202.6, 202.6), p, 5, 25, in_cover), [(0, 203.1)])
+
+    def test_the_open_ground_past_the_abutments_smear(self):
+        """The surface model 0.6 m over the terrain at the deck's edge, open 2 m on: held all the same."""
+        ctx = self.ctx(203.1, 202.6, 202.6)
+
+        class Smear:
+            def sample(self, E, N):
+                return np.where(np.asarray(E) < 2, 203.2, 202.6) + 0.13
+        ctx["dsm"] = Smear()
+        p = np.column_stack([np.arange(-5, 20.0), np.zeros(25)])
+        self.assertEqual(sp.deck_joints(ctx, p, 5, 25, p[:, 0] < 0), [(0, 203.1)])
+
+    def test_a_deck_over_the_street_or_something_on_the_ground_holds_nothing(self):
+        p = np.column_stack([np.arange(-5, 20.0), np.zeros(25)])
+        in_cover = p[:, 0] < 0
+        self.assertEqual(sp.deck_joints(self.ctx(207.5, 202.6, 202.6), p, 5, 25, in_cover), [])
+        self.assertEqual(sp.deck_joints(self.ctx(203.1, 202.6, 204.6), p, 5, 25, in_cover), [])
+
+
 class Junctions(unittest.TestCase):
     def test_the_fill_follows_a_tilted_junction_through_the_noise(self):
         # a junction tilted 2 % one way and 1 % the other (Palmovka's, by the tracks), lidar noise 3 cm, held at its

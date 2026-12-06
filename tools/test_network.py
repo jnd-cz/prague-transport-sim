@@ -349,11 +349,12 @@ class DeckStretches(unittest.TestCase):
         n = nw.Network.deck_stretches(net, self.decks(lambda x: 205.0 - 0.05 * x))
         self.assertEqual(n, 1)
         [st] = road["dk"]
-        # (from 2 m before the first sample clear of the cutting to 2 m past the last, the road's own surface there)
-        self.assertAlmostEqual(st[0], 20, delta=0.01)
-        self.assertAlmostEqual(st[3], 40, delta=0.01)
-        self.assertAlmostEqual(st[2], 204.0, delta=0.01)
-        self.assertAlmostEqual(st[5], 203.0, delta=0.01)
+        # (the deck from 20 to 40 m, at the road's level at its ends: from 2 m before it to 2 m past it, the road's own
+        # surface there)
+        self.assertAlmostEqual(st[0], 18, delta=0.01)
+        self.assertAlmostEqual(st[3], 42, delta=0.01)
+        self.assertAlmostEqual(st[2], 204.1, delta=0.01)
+        self.assertAlmostEqual(st[5], 202.9, delta=0.01)
 
     def test_a_street_under_a_bridge(self):
         net, road = self.net(lambda x: np.full(np.shape(x), 200.0))
@@ -369,6 +370,12 @@ class DeckStretches(unittest.TestCase):
     def test_one_sample_is_no_stretch(self):
         net, road = self.net(lambda x: np.where(x > 59, 197.0, 205.0))
         self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 205.0), 55, 70)), 0)
+
+    def test_a_stretch_runs_on_where_the_street_meets_the_deck_beneath_it(self):
+        """Hlavní nádraží's place: the street built up to the deck's level for 4 m under it, then the cutting again."""
+        net, road = self.net(lambda x: np.where((x > 20) & (x < 30) | (x > 34) & (x < 40), 197.0, 205.0 - 0.05 * x))
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: 205.0 - 0.05 * x)), 1)
+        self.assertEqual(len(road["dk"]), 1)
 
     def test_bridges_keep_their_own(self):
         net, road = self.net(lambda x: np.where((x > 20) & (x < 40), 197.0, 205.0), {"b": 1, "t": 0, "path": nw.Path([[0, 0], [60, 0]])})

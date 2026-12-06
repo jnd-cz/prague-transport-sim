@@ -308,6 +308,8 @@ export function rockTunnels(T, route, profile) {
 import { ROAD_BELOW, BED_BELOW, resampleHeights } from './heights.js';
 
 export const DTM_LIFT = { road: 0.03, parking: 0.03, cycle: 0.035, tram: 0.035, sidewalk: 0.05, island: 0.05, median: 0.05, platform: 0.06, paved: 0.04, stairs: 0.05, green: 0.02, rail: 0.02, water: 0.01 };
+// m between the points of a deck's outline its inside takes its heights from (DtmSurface: ringZ)
+const RING_STEP = 2;
 // level 1+ surfaces that carry traffic: what cars and walkers on a bridge stand on
 const DECK = new Set(['deck', 'road', 'tram', 'paved', 'sidewalk', 'cycle', 'island', 'parking']);
 // `lookup`: the prebuilt ground's (src/groundFile.js, #509). The ground level is not triangulated here: its heights,
@@ -369,10 +371,19 @@ export class DtmSurface {
       const area = { c: a.c, l: a.l, ring: outer, holes, mesh: [], kerbs, sourceId, t: a.t, g: a.g, s: a.s };
       // on a structure: a long deck outline (the Modřany estakáda's track bed runs from the foot of
       // one ramp to the other) must not be spanned by long triangles; inner points take the height
-      // of the outline's own corners nearby
+      // of the outline nearby: its points every RING_STEP m, linear along each edge between its corners. (Of the
+      // corners alone, a long sloping deck stood flat round each pair of them and stepped between: the Magistrála's
+      // ramp by Hlavní nádraží, line 9, 149 m with corners 11.5 m apart, climbed in steps of 0-12 %, #1018)
+      const dense = [];
+      for (const r of [outer, ...holes]) {
+        r.forEach((p, i) => {
+          const q = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / RING_STEP));
+          for (let j = 0; j < n; j++) dense.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n, p[2] + (q[2] - p[2]) * j / n]);
+        });
+      }
       const ringZ = (x, y) => {
         let sw = 0, sz = 0;
-        for (const v of all) { const d2 = (v[0] - x) ** 2 + (v[1] - y) ** 2, w = 1 / (d2 * d2 + 1e-3); sw += w; sz += w * v[2]; }
+        for (const v of dense) { const d2 = (v[0] - x) ** 2 + (v[1] - y) ** 2, w = 1 / (d2 * d2 + 1e-3); sw += w; sz += w * v[2]; }
         return sz / sw;
       };
       for (const [i, j, k] of tri) {

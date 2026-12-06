@@ -366,8 +366,9 @@ export class Traffic {
     return (x, y) => {
       for (const [xa, ya, za, xb, yb, zb] of dk) {
         const ex = xb - xa, ey = yb - ya, l2 = ex * ex + ey * ey || 1e-9;
-        const t = Math.max(0, Math.min(1, ((x - xa) * ex + (y - ya) * ey) / l2));
-        if ((xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
+        const t = ((x - xa) * ex + (y - ya) * ey) / l2;
+        // (past a stretch's ends the street: clamped there, a car stood on the end's height 12 m on)
+        if (t < 0 || t > 1 || (xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
         const span = za + (zb - za) * t, z = ground.dtm?.deckAt(x, y, span, DECK_JOIN);
         if (z !== null && z !== undefined) return z + 0.02;
         // (between the deck's end and where the road meets it again: the span, never under the street)
