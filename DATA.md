@@ -111,7 +111,9 @@ and download it only with `--fetch` (#223).
 **Tiles** (#715 stage D): the city's tiles as the page fetches them, a file per tile and layer in `data/tiles/`
 (`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
 `data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
-ground's (`city_ground.py --city --build --changed --publish`). The manifest lists them as `tiles/NAME`
+ground's (`city_ground.py --city --build --changed --publish`), then the buildings', trees' and retaining walls' on
+that ground (`tile_objects.py`: `TILE.buildings.bin`, `.trees.bin`, `.walls.bin`, each object in the tile of its
+middle, its heights from the build). The manifest lists them as `tiles/NAME`
 (`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file. Two files there are the city's
 whole, loaded at Start: `far.bin`, every tile's far ground (`city_ground.py`), and `landmarks.bin`, the landmarks and
 the terrain's silhouette past the far plane (`city_landmarks.py --build`, a city step of `rebuild.py`; it reads the
