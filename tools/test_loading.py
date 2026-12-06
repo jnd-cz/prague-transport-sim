@@ -93,7 +93,9 @@ def ground_window(page, check):
       const t = g.tiles.get(bad), [x, y] = g.box(t), at = [[x + g.T / 2, y + g.T / 2]], job = g._job.bind(g);
       let asked = 0;
       g._job = (k, m) => (k === bad ? (asked++, Promise.reject(new Error('a test tile'))) : job(k, m));
-      for (let i = 0; i < 3; i++) await g.update(at, 10);
+      // (as each tick does, src/groundFile.js: the window, then the far ground round it; the far file's tiles have a far
+      // mesh only within the fog's reach, #715)
+      for (let i = 0; i < 3; i++) { await g.update(at, 10); g.farUpdate(at[0], window.scene.fog.far); }
       const f = g.failed.get(bad), wait = f.next - performance.now();
       g._job = job;
       return { asked, n: f.n, wait, far: g.coarse.get(bad)?.visible === true, logged: window.perfLog.tileFails };

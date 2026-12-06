@@ -128,6 +128,45 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the side channels pass the weirs with no weir mapped across them, so the weirs close no pool (`WaterLevels`).
 - **OSM `maxheight`** under the route gives underpass clearances (`tools/clearances.py`; default 4.2 m
   car roads, 2.5 m footways), applied only where the track is already ≥ 2 m over the road.
+- **The city's road and footway graphs from OSM** (`tools/street_graph.py`, #16; extract of 2026-11-04, graph dd3fa0d9):
+  the 866 city tiles hold 122,676 highway ways; 40,313 are roads (50,262 nodes, 59,934 edges) and 104,372 are walked or ridden
+  (163,169 nodes, 205,015 edges; the cycleways closed to walkers among them for the bikes). Roads tagged `access=no` are still roads: bus and tram-and-bus streets (`psv=yes`,
+  `bus=yes`, Milady Horákové's pedestrian part with the trams), so the graph keeps every road and says who drives it
+  (`car`, `psv`). `highway=busway` runs on the tram's track in places: its nodes lie on the track, so a road's node
+  "touching" a track counts only where a way out of it arrives at an angle (a side street ending on the tram's
+  street). OSM shares a node between the road or footway and the tram way at 94 % of the crossings over the track
+  (4,730 of 5,033), which keys them; the rest are known by their place. Against `tools/city_placement.py`'s roads over
+  the track (its own test: a road's point within 1.2 m) the (way, edge) pairs agree at 5,014; 573 only the graph has
+  (283 busways and cycleways, paths, steps it does not read), 365 only city_placement (101 bridges and tunnels, which
+  cross nothing at the street's level; 131 footways ending at the track, 133 roads passing within 1.2 m of it). The
+  footway graph's largest piece holds 97.8 % of its 6,482 km: the sidewalks OSM tags on the streets join what its own
+  footways leave apart (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %). The
+  survey's sidewalks walk 714 km of streets OSM tags none on and place the walkers on 749 km of its sidewalks (both
+  sides), without joining more of the graph.
+- **The survey's sidewalks along OSM's streets** (#16, `tools/street_graph.py` `survey_sidewalks`, 2026-12-06): probed
+  out from the street's line each side every 3 m on the sides OSM speaks of (`sidewalk=*`, or its own footway
+  beside), the survey's sidewalk or cycle area within 12 m is found on 85 % of the sides OSM has a sidewalk on and on
+  15 % of those it says have none and maps no footway beside; with `paved` 86 % and 24 %, within 20 m 88 % and 43 %.
+  From the survey's kerb (the end of its carriageway areas along the probe, network.py's way with a fitted kerb) it is
+  worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
+  have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
+  15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
+  their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
+  lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
+  paths open to bikes 608 km, tracks 254 km, footways `bicycle=yes` 103 km; roads closed to bikes (motorways,
+  `motorroad`, `bicycle=no`) 454 km. Without the plain roads, the ways made for bikes (cycleways, designated ways,
+  lanes, tracks, bus lanes) are 297 km in 723 pieces, the largest 13.1 km (4.4 %), 61 of 1 km or more; with every way
+  open to bikes, 1,412 km in 3,391 pieces, the largest 64.5 km (4.6 %): a bike's route runs mostly on the streets.
+- **A junction is several of OSM's nodes** (#16): nodes of three edges or more joined by an edge of at most 15 m, or
+  20 m where it is one-way or a link, give 21,299 junctions in the city, 8 of them over 80 m across (the widest 142 m,
+  50.13778, 14.44519); at 25 m for the one-way edges an interchange's ramps chained 27 nodes over 430 m (50.0722,
+  14.5431), so a bridge's or a motorway's edge joins none. An edge with a stop line or crossing mapped inside it joins
+  none either (a car may stop there): 21,595 junctions, 296 more. OSM maps one on 2-7 % of the main streets' joining
+  edges under 10 m, 15 % at 15-20 m, 20 % at 20-25 m (one-way 20 % and 33 %). No source in the snapshot says where a
+  junction ends (OSM's signals carry no controller's number: 7 of 4,672 a `ref`; the survey has no road markings);
+  the maintainer's known large junctions (Spojovací, Ohrada, Balabenka, Kbelská) have inner edges of 35-59 m on
+  primary and secondary streets, which a 15/20 m cap parts: tools/junction_review.py's cards set the cap.
 
 ### PID timetable (GTFS)
 
@@ -2479,6 +2518,34 @@ Review these when realism matters; most move into the build in M2.
   at a shallow angle the graph's edges never come within 1.2 m of (line 22 s 14347, 14.6 m). Stops keep the city's
   signs (`city.platforms.json` `points`); a terminus's point differs by the line's 2 m before its route's end. OSM
   tags no tram way with `maxspeed:forward`/`:backward` (0 of 2,625, extract 2026-11-04): one speed both ways.
+  **Which of OSM's signals stand for a tram's head** (#1068, `tools/placement.py` `guards`, `on_tram`, `raw_signals`,
+  `place_signals`). A tram head stands at a platform's end, or at the edge of a junction before the tram enters it;
+  inside the junction and at its far end there is none, in any direction: the junction's controller covers it whole,
+  with the pedestrians' signals, which don't concern trams (maintainer, #732, #1068). OSM maps the tram's own heads on
+  the tram way here and there (`railway=signal`, or a traffic signal on the tram way: 337 nodes, 336 within 1.5 m of the
+  graph's track): such a head stands for its own track alone, the way it is tagged to face, where it is mapped
+  (`tramHead`; before, a 30 m reach took the loop's head at Královka onto line 22's track). Mostly the junction's car
+  signals stand for the heads; one does only where what it guards meets a tram track at the street's level: its road
+  ahead (40 m, straight on through the junctions) or a footway or a street meeting its road within 12 m. Not where a
+  bridge or tunnel parts them (Modřanská's embankment and bridges on line 17: V Náklích, Komořanská, Československého
+  exilu pass under the tram), nor where the crossing it guards on the route's own track lies over 15 m behind it
+  (Plzeňská's carriageway signal at Makovského towards Řepy). A car signal on a carriageway beside the track guards
+  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A signalled
+  pedestrian crossing whose footway meets the track stands for a head where no other signal stands within 45 m (the
+  stop's crossing at Bertramka, OSM `highway=crossing` `crossing=traffic_signals`, no `traffic_signals` node); beside a
+  junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
+  head before it lets the tram into, conflicts chained within 30 m, is dropped (`inJunction`): Balabenka towards Lehovec
+  has the platform's head alone (its crossing, Čuprova 24 m on, the branch's crossing 29 m further), the other way
+  Českomoravská's alone. The maintainer's word on a head decides over these rules (`data/truth.json` `tramSignals`, by the OSM node and the
+  way the tram runs; answered in `reports/review/tram-signals.json`, `tools/signal_review.py`: 10 cards for each class
+  of the heads the change moved, the rest following the answers): a head kept or dropped, in one direction or all, and
+  one whose stop line is placed on the map has it there (`placedHead`), the head itself placed apart (`pole`: a head
+  and its stop line can stand well apart: Erbenova's, from the centre, for cars and trams alike, stand level with the
+  middle of the zebra, the stop line before it). OSM can be out of date: Bělohorská's
+  junction with Myslbekova (the Královka loop's switch) has had its tram and car signals taken down, the switch lamps
+  alone remain (maintainer, #1068), while OSM maps three heads, three car signals and three signalled crossings there. OSM's mapped heads lie 0–6 m before their junction's first conflict at
+  67 of 131, 6–15 m at 35 (2026-12-05 extract); Erbenova's, 13 m before it, stands 9 m further on, at the side
+  street's corner (maintainer, #1068, a street-view photo), so where a mapped head stands is the review's to settle.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).

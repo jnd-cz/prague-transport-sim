@@ -241,14 +241,42 @@ def osm_inputs(net, xy=None):
         xs, ys = xy([q["lat"] for q in geom], [q["lon"] for q in geom])
         return list(zip(map(float, xs), map(float, ys)))
     nodes = osm_local.nodes(lambda t: pl.point_kind(t) is not None or t.get("crossing") == "traffic_signals"
-                            or t.get("railway") == "tram_crossing")
+                            or t.get("railway") == "tram_crossing" or pl.signal_source(t))
     tram_ways = osm_local.ways(lambda t: t.get("railway") in ("tram", "light_rail"))
     on_tram = {n for w in tram_ways if w["tags"].get("railway") == "tram" for n in w.get("nodes", ())}
     roads = osm_local.ways(lambda t: t.get("highway") in pl.ROAD_WIDTH)
-    return dict(inputs(net, nodes, tram_ways, on_tram, roads, pts), tram_ways=tram_ways, pts=pts)
+    foot = osm_local.ways(lambda t: t.get("highway") in pl.FOOT and t.get("highway") not in pl.ROAD_WIDTH)
+    return dict(inputs(net, nodes, tram_ways, on_tram, roads, pts, foot), tram_ways=tram_ways, pts=pts)
 
 
-def inputs(net, nodes, tram_ways, on_tram, roads, pts):
+def guarded(net, points, ways):
+    """Which OSM signals stand for a tram signal: on a tram way (placement.on_tram) its `face` and the reach of its own
+    track; else `guards` (placement.guards): what it guards meets a tram track, and `meets` {edge: [m]} where it meets
+    the graph's (placement.passed)."""
+    W = pl.Ways(ways)
+    facts = pl.head_facts()
+    for p in points:
+        if p["kind"] != "signal":
+            continue
+        t = p.pop("tags")
+        if p["id"] in facts:
+            p["facts"] = facts[p["id"]]
+        face = pl.on_tram(p["x"], p["y"], t, W)
+        p["sig"] = pl.signal_kind(t, face)
+        if face is not None:
+            p["face"], p["reach"] = face, pl.TRAM_REACH
+        else:
+            g = pl.guards(p["x"], p["y"], t, W)
+            p["guards"] = W.meets_tram(g)
+            meets, g = {}, W.at_street(g)
+            if p["guards"] and g:
+                q = shapely.points(g)
+                for k, e in zip(*net.tree.query(q, predicate="dwithin", distance=pl.GUARD_MEET)):
+                    meets.setdefault(int(e), set()).add(round(net.project(int(e), *g[int(k)]), 0))
+            p["meets"] = meets
+
+
+def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=()):
     """The OSM inputs near the graph's tracks (osm_inputs; elements as tools/osm_local.py gives them)."""
     points, tram = [], []
     for el in nodes:
@@ -258,12 +286,21 @@ def inputs(net, nodes, tram_ways, on_tram, roads, pts):
         if t.get("railway") == "tram_crossing" or (t.get("crossing") == "traffic_signals" and el["id"] in on_tram):
             tram.append((x, y))
         kind = pl.point_kind(t)
-        if kind:
+        if kind and kind[0] != "signal":
             points.append({"id": el["id"], "x": x, "y": y, "kind": kind[0], "reach": kind[1]})
+        if pl.signal_source(t):
+            points.append({"id": el["id"], "x": x, "y": y, "kind": "signal", "reach": pl.SIGNAL_REACH, "tags": t})
     if points:
         near = net.tree.query(shapely.points([(p["x"], p["y"]) for p in points]), predicate="dwithin",
                               distance=pl.SIGNAL_REACH)[0]
         points = [points[i] for i in sorted(set(int(i) for i in near))]
+        # (what each signal guards: the roads, footways and tram ways near the track)
+        ways = [w for w in list(roads) + list(foot) + list(tram_ways)]
+        lines = [shapely.LineString(pts(w["geometry"])) for w in ways]
+        near = set(int(i) for i in net.tree.query(lines, predicate="dwithin",
+                                                  distance=pl.SIGNAL_REACH + pl.GUARD_ROAD)[0]) if lines else set()
+        guarded(net, points, [(ways[i]["tags"], list(lines[i].coords)) for i in sorted(near)])
+        points = [p for p in points if p.get("guards", True) or any(f[1] for f in p.get("facts", ()))]
     rds = []
     lines = [shapely.LineString(pts(w["geometry"])) for w in roads]
     near = sorted(set(int(i) for i in net.tree.query(lines, predicate="dwithin", distance=HIT + 1)[0])) if lines else []
@@ -363,20 +400,48 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops):
 
 
 def walk_points(w, points, tree):
-    """OSM's signals [(s, id)] and crossings [s] along the walk, each within its reach (placement.point_kind)."""
+    """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
+    and the signals the maintainer's word keeps as heads (placement.head_fact); one whose stop line the maintainer
+    placed stands there, kind 'placed' (placement.head_at)."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
-    sig, cross = [], []
+    sig, cross, keep = [], [], set()
     for i in near:
         p = points[i]
         s, d = w.R.nearest(p["x"], p["y"])
         if s is None or d >= p["reach"]:
             continue
         if p["kind"] == "signal":
-            sig.append((s, p["id"]))
+            # (the tram way's own signal: the way it faces, placement.on_tram)
+            face = p.get("face")
+            if face and face != (0.0, 0.0):
+                _, _, hx, hy = w.R.at(s)
+                if hx * face[0] + hy * face[1] <= 0:
+                    continue
+            # (the maintainer's word, placement.head_fact: it decides; else a road's signal past its crossing of
+            # this walk's track is none, placement.passed)
+            fact = pl.head_fact({p["id"]: p["facts"]}, p["id"], *w.R.at(s)[2:]) if p.get("facts") else None
+            if fact is False:
+                continue
+            if fact:
+                keep.add(p["id"])
+                # (a stop line the maintainer placed: the head stands there, placement.head_at)
+                at = pl.head_at({p["id"]: p["facts"]}, p["id"], *w.R.at(s)[2:])
+                s2, d2 = w.R.nearest(*at) if at else (None, None)
+                if s2 is not None and d2 < pl.HEAD_AT and abs(s2 - s) < pl.SIGNAL_GROUP:
+                    sig.append((s2, p["id"], "placed"))
+                    continue
+            elif not p.get("guards", True):
+                continue
+            else:
+                met = [m for m in (w.s_of(e, m, dd) for e, ms in (p.get("meets") or {}).items() for m in ms
+                                   for dd in (1, -1)) if m is not None]
+                if pl.passed(s, met):
+                    continue
+            sig.append((s, p["id"], p.get("sig")))
         else:
             cross.append(s)
-    return sig, pl.merged_crossings(cross)
+    return sig, pl.merged_crossings(cross), keep
 
 
 def walk_stops(w, stops, places, plats, flags):
@@ -425,10 +490,10 @@ def vienna_of(w, srv, st, target):
 def place_walk(w, hits, ins, tree, stops, places, plats, flags):
     """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals)."""
     st = walk_stops(w, stops, places, plats, flags)
-    sig, cross = walk_points(w, ins["points"], tree)
+    sig, cross, keep = walk_points(w, ins["points"], tree)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st)
-    raw = pl.raw_signals(sig, w.R.length)
+    raw = pl.raw_signals(sig, w.R.length, keep)
     placed, _ = pl.place_signals(raw, C, st, targets)
     placed, _ = pl.platform_rule(placed, st, targets)
     return placed, st, targets, C, raw, cross

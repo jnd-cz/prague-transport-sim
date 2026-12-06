@@ -516,7 +516,7 @@ def main():
         fails.append(f"an answer after placing keeps the placed point: {p}")
     w = r["two"]
     pts = [v if v is not None else 1e9 for v in w["pts"]]
-    if (w["place"] or not w["between"]["placing"] or "one end" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
+    if (w["place"] or not w["between"]["placing"] or "the first at" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
             or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
     m = r["many"]
