@@ -23,7 +23,9 @@ asphalt; OSM's concrete is the scheme's BKV panels on half its length. On the se
 (source `user` or `review`) the scheme's grass is ours on 5.3 of 5.3 km, its asphalt 0.6 of 0.6 (embedded), its panels
 1.5 of 2.5, its open track 0.6 of 0.9, and its setts none of 2.1: those marks are older than the setts style (#574),
 when a paved track was `embedded` whatever it was laid in. A candidate for the styles where they have none (189 km of
-the graph) and for review cards where they part, not a fact over the user's marks.
+the graph) and for review cards where they part, not a fact over the user's marks. The maintainer (#1095): the scheme
+exaggerates the junctions' size and the tracks' spacing, but is a very useful source of where each surface lies; the
+exact borders are refined later by reviews and orthophoto comparisons.
 """
 import argparse
 import collections

@@ -100,7 +100,9 @@ page, then by a field of local shifts, and reads each track's colour on its own 
 - **Where it adds most:** BKV panels on 25 km, against 1.9 km of our panels style; setts on 68 km, against our 1.4. Our styles have no section on 189 km of the graph.
 - **Two pages:** each page's drawing holds the whole spread, clipped to its page; the tool keeps each page's own part, or the tracks near the gutter come in twice.
 
-It is a candidate for those, and for #574's review cards where it parts from OSM or our sections. It is not a fact over the user's marks. Its output is `reports/ipr-track-scheme.json`. The strokes are in `raw/reference/ipr-katalog/derived/`, dumped once with pdf.js.
+The maintainer judged the source (#1095): the scheme exaggerates the junctions' size and the tracks' spacing, but
+is a very useful source of where each surface lies; the exact borders are refined later by reviews and orthophoto
+comparisons. It is a candidate for those, and for #574's review cards where it parts from OSM or our sections. It is not a fact over the user's marks. Its output is `reports/ipr-track-scheme.json`. The strokes are in `raw/reference/ipr-katalog/derived/`, dumped once with pdf.js.
 
 ## What could not be read
 
