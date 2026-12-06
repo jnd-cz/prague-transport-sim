@@ -38,29 +38,48 @@ def get(url):
     raise SystemExit('download failed: ' + url)
 
 
-def fetch():
-    os.makedirs(RAW, exist_ok=True)
-    layer = get(SERVICE + '?f=json')
-    with replacing(os.path.join(RAW, 'layer.json'), 'wb') as f:
+def fetch_layer(service, raw, workers=1):
+    """An I3S layer's description, every node page and every leaf mesh into `raw` (layer.json, npN.json, gRES.bin).
+    A mesh already there is not fetched again (each file is written whole: a stopped fetch goes on where it stopped);
+    `workers` meshes at a time. Returns (nodes, leaf meshes, meshes fetched, their bytes)."""
+    from concurrent.futures import ThreadPoolExecutor
+    os.makedirs(raw, exist_ok=True)
+    layer = get(service + '?f=json')
+    with replacing(os.path.join(raw, 'layer.json'), 'wb') as f:
         f.write(layer)
     nodes, page = [], 0
     while True:
-        data = json.loads(get(f'{SERVICE}/nodepages/{page}?f=json'))
+        data = json.loads(get(f'{service}/nodepages/{page}?f=json'))
         if 'nodes' not in data:
             break
-        with replacing(os.path.join(RAW, f'np{page}.json'), 'w', encoding='utf-8') as f:
+        with replacing(os.path.join(raw, f'np{page}.json'), 'w', encoding='utf-8') as f:
             json.dump(data, f)
         nodes += data['nodes']
         if len(data['nodes']) < json.loads(layer)['nodePages']['nodesPerPage']:
             break
         page += 1
-    meshes = [n for n in nodes if n.get('mesh') and not n.get('children')]
-    for k, n in enumerate(meshes):
-        res = n['mesh']['geometry']['resource']
-        with replacing(os.path.join(RAW, f'g{res}.bin'), 'wb') as f:
-            f.write(get(f'{SERVICE}/nodes/{res}/geometries/0'))
-        print(f'  {k + 1}/{len(meshes)} g{res}.bin')
-    print(f'{len(nodes)} nodes, {len(meshes)} leaf meshes in {RAW}')
+    meshes = [n['mesh']['geometry']['resource'] for n in nodes if n.get('mesh') and not n.get('children')]
+    todo = [r for r in meshes if not os.path.exists(os.path.join(raw, f'g{r}.bin'))]
+    print(f'{len(nodes)} nodes, {len(meshes)} leaf meshes, {len(todo)} to fetch', flush=True)
+
+    def one(res):
+        data = get(f'{service}/nodes/{res}/geometries/0')
+        with replacing(os.path.join(raw, f'g{res}.bin'), 'wb') as f:
+            f.write(data)
+        return len(data)
+
+    size, t0 = 0, time.time()
+    with ThreadPoolExecutor(workers) as ex:
+        for k, n in enumerate(ex.map(one, todo)):
+            size += n
+            if (k + 1) % 200 == 0 or k + 1 == len(todo):
+                print(f'  {k + 1}/{len(todo)} meshes, {size / 1e6:.0f} MB, {time.time() - t0:.0f} s', flush=True)
+    print(f'{len(nodes)} nodes, {len(meshes)} leaf meshes in {raw}')
+    return len(nodes), len(meshes), len(todo), size
+
+
+def fetch():
+    return fetch_layer(SERVICE, RAW)
 
 
 def merc_to_latlon(mx, my):

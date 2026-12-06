@@ -12,6 +12,9 @@ python -P -E tools/shot.py --line 17 --s 18149 --view review --drawn            
     python -P -E tools/shot.py --line 17 --s 12568 --view review --at=-755,-1450 --ref . --overlay reports/places/rasinovo-quay/overlay
                                                                    # a place's ground (tools/ground_place.py --overlay,
                                                                    # #757) against the checkout's own
+    python -P -E tools/shot.py --line 9 --view review --from=2207.4,-675.9,241.7 --at=-1422.2,589.9,298 --fov 12
+                                                                   # stand in Seifertova at Lipanská, zoomed on the
+                                                                   # castle 3.8 km off (the landmarks past the fog, #715)
     python -P -E tools/shot.py --line 17 --s 5064 --view cab --ref . --params gfx=front   # what a drawing switch
                                                                    # changes (src/gfx.js, #705)
     python -P -E tools/shot.py --line 37 --s 0 --view review --at 5959,688 --orbit 4 --pitch 20 --dist 40 --ref origin/main
@@ -159,7 +162,7 @@ def font(size=20):
 
 
 def capture(browser, root, line, s, view, output, timeout, pose=None, target=None, dist=60, pitch=45, picks=(), plain=False, weather='dry',
-            overlay=None, params='', drawn=False, cams=None, page_view=''):
+            overlay=None, params='', drawn=False, cams=None, page_view='', fov=None):
     """One page load, one picture or several. cams: [(output, camera)] for several, each camera a review camera
     ({'yaw', 'pitch', 'dist'}: degrees and m round the target) or {'pose': a captured camera} (a reference locked to
     the current one's) or {'section': [x1, y1, x2, y2, w]} (a side view of a slab, src/reviewView.js); then a list of
@@ -258,6 +261,10 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                     page.evaluate('''c => { const R = window.review;
                       R.yaw = c.yaw * Math.PI / 180; R.pitch = c.pitch * Math.PI / 180; R.dist = c.dist;
                       R._render = window._shotRender; R._render(); }''', cam)
+                if fov and not cam.get('pose'):  # (--fov: the camera's field of view, a zoomed view; a reference takes the pose's)
+                    # (window.freeCam: the game's own posing, src/cameras.js poseCamera, would set its field of view back)
+                    page.evaluate('''f => { const R = window.review, c = R ? R.camera : window.camera; window.freeCam = true;
+                      c.fov = f; c.updateProjectionMatrix(); if (R) { R._render = window._shotRender; R._render(); } }''', fov)
                 info = page.evaluate('''pose => {
                   const R = window.review, cam = R ? R.camera : window.camera;
                   cam.clearViewOffset(); cam.updateProjectionMatrix();
@@ -453,6 +460,8 @@ def main(argv=None, root=ROOT):
     ap.add_argument('--orbit', type=int, help='review: N cameras round the place, from --yaw on, at --pitch and --dist')
     # (#1020: the review page's views, src/reviewView.js, on both sides)
     ap.add_argument('--from', dest='from_', help='review: stand at X,Y,Z and look at --at (under a deck: Z under it)')
+    ap.add_argument('--fov', type=float, help='the camera\'s vertical field of view in degrees: a zoomed view under the '
+                    'page\'s own (the reference drawn through the same)')
     ap.add_argument('--hide', help='review: the world\'s parts left out, e.g. decks,buildings (src/reviewView.js PARTS)')
     ap.add_argument('--xray', help='review: the world\'s parts drawn see-through, e.g. decks')
     ap.add_argument('--section', action='append', help='review: a side view of a slab X1,Y1,X2,Y2[,W] (W m wide, '
@@ -561,7 +570,7 @@ def main(argv=None, root=ROOT):
     folder.mkdir(parents=True, exist_ok=True)
     stem = a.name or (f'line{a.line}' + (f'-{a.place}' if a.place else '') + (f'-s{a.s:g}' if a.s is not None else '') + f'-{a.view}'
                       + (f"-at{at['x']:g}_{at['y']:g}" if at and not a.place else '')
-                      + (f"-from{frm[0]:g}_{frm[1]:g}_{frm[2]:g}" if frm else '')
+                      + (f"-from{frm[0]:g}_{frm[1]:g}_{frm[2]:g}" if frm else '') + (f'-fov{a.fov:g}' if a.fov else '')
                       + ''.join(f'-{x}' for x in (a.vehicle, a.livery, a.weather if a.weather != 'dry' else None, re.sub(r'[^\w.,]+', '_', a.params), 'drawn' if a.drawn else None) if x)
                       + (f'-{cam_name(cams[0])}' if cams and len(cams) == 1 else ''))
     names = [stem] if not cams or len(cams) == 1 else [f'{stem}-{cam_name(c)}' for c in cams]
@@ -580,7 +589,7 @@ def main(argv=None, root=ROOT):
                 nows = capture(browser, root, a.line, s, a.view, currents[0], a.timeout, target=at, dist=a.dist,
                                pitch=a.pitch, picks=picks, plain=a.plain, weather=a.weather,
                                overlay=a.overlay and a.overlay.resolve(), params=a.params, drawn=a.drawn,
-                               cams=list(zip(currents, cams or [None])), page_view=page_view)
+                               cams=list(zip(currents, cams or [None])), page_view=page_view, fov=a.fov)
                 commit = git(root, 'rev-parse', 'HEAD')
                 changes = git(root, 'status', '--porcelain', '--', 'src', 'index.html', 'data/truth.json', 'data/MANIFEST.json')
                 report = {'line': a.line, 's': a.s, 'view': a.view, 'renderer': renderer, 'current': nows[0], 'params': a.params,

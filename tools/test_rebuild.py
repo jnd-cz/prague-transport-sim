@@ -495,6 +495,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "graph_structures": (["raw/in.txt"], "data/city.structures.json", True),
     "graph_routes": (["raw/in.txt"], "data/city.routes.json", True),
     "city_platforms": (["data/city.graph.json"], "data/city.platforms.json", True),
+    "city_landmarks": (["data/city.graph.json", "raw/in.txt"], "data/city.landmarks.json", True),  # (data/tiles/landmarks.bin)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),

@@ -108,7 +108,7 @@ function glassTexture() {
   return t;
 }
 
-const FACADE_COLORS = ['#e8d9b5', '#d9c7a0', '#efe3c8', '#c9b79a', '#e3c9b0', '#d6d0c2', '#e6d2a8', '#cfc3ad',
+export const FACADE_COLORS = ['#e8d9b5', '#d9c7a0', '#efe3c8', '#c9b79a', '#e3c9b0', '#d6d0c2', '#e6d2a8', '#cfc3ad',
   '#e0b9a0', '#b9c4c9', '#d8cfb8', '#f0e6d2'].map((c) => new THREE.Color(c));
 const MODEL_UNDER = 0.05; // m: a bridge model's top lies this far under the bed top inside the trams' sweep (#742) ...
 const MODEL_REACH = 1.5;  // m: ... its corners from there up to this far over the rail heads (as over a street,
@@ -127,7 +127,7 @@ const MODEL_SIDE = 0.1, BODY_TOP = WIRE_FROM, COLLECTOR_OVER = 0.1; // m: the tr
 const LIFT_FROM = 3.0, TOP_OVER = 30;
 const ROAD_CLEAR = 4.5, DECK_ROADS = ['road', 'parking', 'cycle']; // m: the vehicles' space over a surveyed deck's carriageway
 const MODEL_STREETS = new Set(['road', 'sidewalk', 'island', 'median', 'tram', 'parking', 'cycle', 'platform', 'paved']);
-const ROOF_COLORS = ['#8c4a32', '#7a3f2c', '#5f5a55', '#6d6862', '#9a5638', '#4f4b47'].map((c) => new THREE.Color(c));
+export const ROOF_COLORS = ['#8c4a32', '#7a3f2c', '#5f5a55', '#6d6862', '#9a5638', '#4f4b47'].map((c) => new THREE.Color(c));
 
 // Fallback: OSM footprints extruded to their tagged height, sitting on the terrain.
 export function buildOsmBuildings(group, data, route, ground) {
