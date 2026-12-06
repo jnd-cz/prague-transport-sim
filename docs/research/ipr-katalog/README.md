@@ -13,6 +13,7 @@ claims marked "checked" were confirmed against our code.
 | [surfaces.md](surfaces.md) | BSE, BSE joint patterns, KS1, KS2, KBS, KSV, park paths, TSK's surface standards, rolling noise |
 | [catalogue-kerbs-grates.md](catalogue-kerbs-grates.md) | the 2022 catalogue booklet, the element table (178 real entries of 185), the Prague kerb standard, gutter grates |
 | [furniture-equipment.md](furniture-equipment.md) | *Nový městský mobiliář*, bench placement, parcel boxes, charging (ZZDI, slow chargers), the EV-ready lamp brief, drinking fountains, safety barriers |
+| [standards-vs-ours.md](standards-vs-ours.md) | the notes' dimensions beside the constants in `src/` and `tools/` (#1100): 81 rows, 18 differ, 22 not drawn |
 
 ## What was used before
 
