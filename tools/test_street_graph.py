@@ -41,6 +41,34 @@ class Rules(unittest.TestCase):
         self.assertEqual(sg.psv({"highway": "service", "access": "no", "psv": "yes"}), 1)
         self.assertEqual(sg.psv({"highway": "service", "access": "no"}), 0)
 
+    def test_the_bicycles_flags_on_a_road(self):
+        self.assertEqual(sg.road_bike({"highway": "secondary"}), (1, [0, 0], 0))
+        self.assertEqual(sg.road_bike({"highway": "secondary", "cycleway:right": "lane"}), (1, [1, 0], 0))
+        self.assertEqual(sg.road_bike({"highway": "primary", "cycleway:both": "share_busway"}), (1, [3, 3], 0))
+        # (a one-way street open to bikes both ways, its contraflow lane on the left; and against the way's own run)
+        self.assertEqual(sg.road_bike({"highway": "residential", "oneway": "yes", "oneway:bicycle": "no",
+                                       "cycleway:left": "lane"}), (1, [0, 1], 1))
+        self.assertEqual(sg.road_bike({"highway": "residential", "oneway": "yes", "cycleway": "opposite_lane"}),
+                         (1, [0, 5], 1))
+        self.assertEqual(sg.road_bike({"highway": "residential", "oneway": "-1", "cycleway:right": "lane"}),
+                         (1, [0, 1], 0))
+        self.assertEqual(sg.road_bike({"highway": "trunk", "motorroad": "yes"})[0], 0)
+        self.assertEqual(sg.road_bike({"highway": "motorway"})[0], 0)
+        self.assertEqual(sg.road_bike({"highway": "service", "access": "no", "bicycle": "yes"})[0], 1)
+
+    def test_the_bicycles_flags_on_a_footway(self):
+        self.assertEqual(sg.foot_bike({"highway": "cycleway"}, 0), (0, 2, 0))
+        self.assertEqual(sg.foot_bike({"highway": "cycleway", "foot": "designated", "segregated": "yes"}, 0), (1, 2, 1))
+        self.assertEqual(sg.foot_bike({"highway": "footway"}, 0), (1, 0, 0))
+        self.assertEqual(sg.foot_bike({"highway": "footway", "bicycle": "yes", "segregated": "no"}, 0), (1, 1, 2))
+        self.assertEqual(sg.foot_bike({"highway": "path"}, 0), (1, 1, 0))
+        self.assertEqual(sg.foot_bike({"highway": "steps"}, 0), (1, 0, 0))
+        self.assertEqual(sg.foot_bike({"highway": "residential"}, 2, (1, [0, 0], 0)), (1, 1, 0))
+        # (a cycleway closed to walkers is in the footway graph for the bikes, its `walk` 0)
+        self.assertEqual(sg.walked({"highway": "cycleway"}), 0)
+        self.assertEqual(sg.walked({"highway": "cycleway", "foot": "no"}), 0)
+        self.assertIsNone(sg.walked({"highway": "footway", "foot": "no"}))
+
     def test_control_from_the_crossing_tags(self):
         self.assertEqual(sg.control({"crossing": "traffic_signals"}), "signals")
         self.assertEqual(sg.control({"crossing": "uncontrolled"}), "zebra")

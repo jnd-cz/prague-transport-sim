@@ -36,7 +36,16 @@ the file's own lists, `graph` the track graph's build the track places are of. R
 `oneway` (1 the way from a to b, -1 back, 0 both), `lanes` [that way, back] (0 not tagged), `level` (1 on a bridge,
 -1 in a tunnel, else 0, as placement.separated), `car` (1 open to cars: placement.road's `c`), `psv` (1 open to
 buses: a bus lane or a street closed to the rest is a road too). Footways' edges: `cls`
-(FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway), `level`.
+(FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway), `level`, `walk`
+(0 a cycleway closed to walkers).
+
+**Bicycles** ride both graphs, with no graph of their own (the maintainer, 2026-12-06: Prague's cycling is mostly
+shared roads, bus lanes, painted lanes, footways open to bikes): a road edge's `bike` (1 bikes may ride it: not a
+motorway or a `motorroad`, no `bicycle=no` or `use_sidepath`), `cyc` [the way's own direction, back] the cycle lane OSM
+tags on the street each way (CYC_KINDS: 1 a painted lane, 2 a track, 3 a bus lane shared, 4 a shared lane's marks,
+5 a lane against a one-way street's traffic) and `contra` (1 a one-way street bikes ride both ways, `oneway:bicycle=no`
+or a contraflow lane); a footway edge's `bike` (0 no, 1 allowed: a path, `bicycle=yes`; 2 designated: a cycleway,
+`bicycle=designated`; steps none unless tagged) and `seg` (`segregated`: 1 yes, 2 no, 0 not tagged).
 """
 import argparse
 import json
@@ -154,14 +163,76 @@ def sidewalk(tags):
     return any(v in ("both", "left", "right", "yes") for v in keys)
 
 
+YES = ("yes", "designated", "permissive")
+# OSM's cycle lanes on a street (`cycleway`, `cycleway:left|right|both`): a road edge's `cyc` per direction
+CYC = {"lane": 1, "track": 2, "share_busway": 3, "opposite_share_busway": 3, "shared_lane": 4, "opposite_lane": 5,
+       "opposite_track": 5, "opposite": 5}
+CYC_KINDS = ("none", "lane", "track", "shared bus lane", "shared lane", "contraflow")
+
+
+def road_bike(tags):
+    """A road's bicycle flags: (bike: 1 bikes may ride it, 0 not; cyc: [the way's own direction, back] the cycle lane
+    kind each way (CYC, 0 none); contra: 1 a one-way street bikes ride both ways)."""
+    hw, b = tags.get("highway", ""), tags.get("bicycle")
+    closed = hw.startswith("motorway") or tags.get("motorroad") == "yes" or b in ("no", "use_sidepath") or (
+        any(tags.get(k) in ("no", "private") for k in ("access", "vehicle")) and b not in YES)
+    ow = oneway(tags)
+    contra = int(bool(ow) and tags.get("oneway:bicycle") == "no")
+    fwd = back = 0
+    both = CYC.get(tags.get("cycleway"), 0) or CYC.get(tags.get("cycleway:both"), 0)
+    right, left = CYC.get(tags.get("cycleway:right"), 0), CYC.get(tags.get("cycleway:left"), 0)
+    if ow:    # (the lanes as the traffic runs: a left one on a one-way street against it where it says so)
+        if both == 5:
+            back = 5
+        elif both:
+            fwd = both
+            back = both if contra and tags.get("cycleway:both") else 0
+        fwd = right if right and right != 5 else fwd
+        if left:
+            if left == 5 or tags.get("cycleway:left:oneway") == "-1" or contra:
+                back = left
+            else:
+                fwd = fwd or left
+        back = 5 if right == 5 else back
+        if back:
+            contra = 1
+        fwd, back = (fwd, back) if ow > 0 else (back, fwd)
+    else:
+        fwd = back = both
+        fwd, back = right or fwd, left or back
+    return (0 if closed else 1), [fwd, back], contra
+
+
+def foot_bike(tags, on, road=None):
+    """A walked edge's flags: (walk: 1 walkers may use it; bike: 0 no, 1 bikes may, 2 designated for them; seg: 1
+    segregated, 2 not, 0 not tagged). `road`: road_bike's for a street walked on its carriageway (`on` 2)."""
+    hw, b, f = tags.get("highway"), tags.get("bicycle"), tags.get("foot")
+    walk = 0 if f == "no" or (hw == "cycleway" and f not in YES) else 1
+    if on == 2:
+        bike = road[0] if road else 1
+    elif on == 1:
+        bike = 1 if any(tags.get(k) in YES for k in ("sidewalk:bicycle", "sidewalk:both:bicycle",
+                                                     "sidewalk:right:bicycle", "sidewalk:left:bicycle")) else 0
+    elif b in ("no", "dismount", "use_sidepath"):
+        bike = 0
+    elif hw == "cycleway" or b == "designated":
+        bike = 2
+    elif b in ("yes", "permissive"):
+        bike = 1
+    else:
+        bike = 1 if hw in ("path", "track", "bridleway") else 0
+    return walk, bike, {"yes": 1, "no": 2}.get(tags.get("segregated"), 0)
+
+
 def walked(tags):
     """The footway graph's `on` for an OSM way: 0 its own, 1 a sidewalk along the street, 2 on the carriageway, None
     not walked (a motorway, or a street whose sidewalks are their own ways or none)."""
     hw = tags.get("highway")
-    if tags.get("area") == "yes" or tags.get("foot") == "no" or (
-            tags.get("access") in ("no", "private") and tags.get("foot") not in ("yes", "designated", "permissive")):
+    if tags.get("area") == "yes" or (tags.get("foot") == "no" and not (
+            hw == "cycleway" or tags.get("bicycle") in YES)) or (
+            tags.get("access") in ("no", "private") and tags.get("foot") not in YES and tags.get("bicycle") not in YES):
         return None
-    if hw in FOOT or (hw == "cycleway" and tags.get("foot") in ("yes", "designated", "permissive")):
+    if hw in FOOT or hw == "cycleway":    # (a cycleway closed to walkers too, its `walk` 0: the bikes' own ways)
         return 0
     if hw not in ROAD or hw in NO_WALK:
         return None
@@ -417,12 +488,16 @@ def build(osm_ways, tram_nodes, tagged, g, log=print):
         hw = t.get("highway")
         if hw in ROAD:    # (every road, whatever its access: a bus's, a private one; `car` and `psv` say who drives it)
             r = pl.road(t, P) or {}
+            bike, cyc, contra = road_bike(t)
             roads.append((wid, P, ids, {"cls": CLASSES.index(hw), "oneway": oneway(t), "lanes": lanes(t, 1),
-                                         "level": level(t), "car": int(bool(r.get("c"))), "psv": psv(t)}))
+                                         "level": level(t), "car": int(bool(r.get("c"))), "psv": psv(t),
+                                         "bike": bike, "cyc": cyc, "contra": contra}))
         on = walked(t)
         if on is not None:
             cls = hw if hw in FOOT_CLASSES else "cycleway"
-            foot.append((wid, P, ids, {"cls": FOOT_CLASSES.index(cls), "on": on, "level": level(t)}))
+            walk, bike, seg = foot_bike(t, on, road_bike(t) if hw in ROAD else None)
+            foot.append((wid, P, ids, {"cls": FOOT_CLASSES.index(cls), "on": on, "level": level(t), "walk": walk,
+                                       "bike": bike, "seg": seg}))
     tracks = edge_lines(g)
     xr = track_crossings(roads, tracks, tram_nodes)
     xf = track_crossings(foot, tracks, tram_nodes)
@@ -577,8 +652,8 @@ def crc(*parts):
 
 def write(res, g, roads_out=ROADS_OUT, foot_out=FOOT_OUT):
     R, Fg = res["roads"], res["foot"]
-    rn, re_ = columns(R, ("cls", "oneway", "lanes", "level", "car", "psv"))
-    fn, fe = columns(Fg, ("cls", "on", "level"))
+    rn, re_ = columns(R, ("cls", "oneway", "lanes", "level", "car", "psv", "bike", "cyc", "contra"))
+    fn, fe = columns(Fg, ("cls", "on", "level", "walk", "bike", "seg"))
     xs = [{k: (([mm(v[0]), mm(v[1])] if k == "xy" else v)) for k, v in c.items()} for c in res["crossings"]]
     app = [{**a, "stop": mm(a["stop"])} for a in res["approaches"]]
     jn = res["junctions"]
@@ -652,6 +727,70 @@ def stats(res, g, routes, cells_of, log=print):
     return rows
 
 
+def bike_stats(res):
+    """The bicycles' network city-wide: km per kind, and the pieces the edges a bike has a way of its own on fall into
+    without the plain roads (a cycleway, a footway or path open to bikes, a street with a cycle lane, shared bus lane,
+    shared lane's marks or open against its one way), joined where they share a node (OSM's ID, else the place)."""
+    R, Fg = res["roads"], res["foot"]
+    km = Counter()
+    for e in R.edges:
+        L = e["length"] / 1000
+        if not e["bike"]:
+            km["roads closed to bikes"] += L
+        for k in e["cyc"]:
+            if k:
+                km[f"street: {CYC_KINDS[k]} (each way)"] += L
+        if e["contra"]:
+            km["street: one-way, bikes both ways"] += L
+    for e in Fg.edges:
+        L = e["length"] / 1000
+        cls = FOOT_CLASSES[e["cls"]]
+        if e["on"] == 1 and e["bike"]:
+            km["sidewalk open to bikes"] += L
+        if e["on"]:
+            continue
+        if cls == "cycleway":
+            km["cycleway" + (", walkers too" if e["walk"] else "")] += L
+        elif e["bike"] == 2:
+            km[f"{cls} designated for bikes" + (", segregated" if e["seg"] == 1 else "")] += L
+        elif e["bike"] == 1:
+            km[f"{cls} open to bikes"] += L
+    up = {}
+
+    def find(k):
+        up.setdefault(k, k)
+        while up[k] != k:
+            up[k] = up[up[k]]
+            k = up[k]
+        return k
+
+    def key(n):
+        return n["id"] or ("x", round(n["xy"][0], 1), round(n["xy"][1], 1))
+    def pieces(foot_ok, road_ok):
+        up.clear()
+        used = []
+        for G, ok in ((Fg, foot_ok), (R, road_ok)):
+            for e in G.edges:
+                if ok(e):
+                    a, b = find(key(G.nodes[e["a"]])), find(key(G.nodes[e["b"]]))
+                    up[a] = b
+                    used.append((G, e))
+        by = Counter()
+        for G, e in used:
+            by[find(key(G.nodes[e["a"]]))] += e["length"] / 1000
+        total = sum(by.values())
+        sizes = sorted(by.values(), reverse=True)
+        return {"km": round(total, 1), "pieces": len(sizes), "the largest km": round(sizes[0], 1) if sizes else 0,
+                "the largest's share": round(sizes[0] / total, 3) if total else 0,
+                "pieces of 1 km or more": sum(1 for v in sizes if v >= 1),
+                "pieces under 200 m": sum(1 for v in sizes if v < 0.2), "the ten largest km": [round(v, 1) for v in sizes[:10]]}
+    # (any way a bike has of its own; and the ways made for bikes alone: cycleways, ways designated for them, a street's
+    # painted lane, track, shared bus lane or contraflow lane, not a shared lane's marks)
+    every = pieces(lambda e: e["on"] == 0 and e["bike"], lambda e: e["bike"] and (any(e["cyc"]) or e["contra"]))
+    made = pieces(lambda e: e["on"] == 0 and e["bike"] == 2, lambda e: e["bike"] and any(k in (1, 2, 3, 5) for k in e["cyc"]))
+    return {k: round(v, 1) for k, v in sorted(km.items())}, {"open to bikes": every, "made for bikes": made}
+
+
 def table(rows):
     keys = list(rows[0])
     out = ["| " + " | ".join(keys) + " |", "|" + "---|" * len(keys)]
@@ -685,9 +824,12 @@ def main():
             return set(city_tiles.tiles([lines[e] for e in es]))
         rows = [r for r in stats(res, g, routes, cells_of) if r["line"] in ("all", "9", "17", "22", "23", "37")]
         print(table(rows))
+        km, pieces = bike_stats(res)
+        print("bicycles, km:", json.dumps(km, ensure_ascii=False, indent=1))
+        print("bicycles, the pieces without the plain roads:", json.dumps(pieces, ensure_ascii=False))
         if a.json:
             with open(a.json, "w", encoding="utf-8") as f:
-                json.dump(rows, f, indent=1)
+                json.dump({"lines": rows, "bike km": km, "bike pieces": pieces}, f, indent=1, ensure_ascii=False)
         return 0
     out, fout = write(res, g)
     print(f"wrote data/city.roads.json ({os.path.getsize(ROADS_OUT) / 1e6:.1f} MB, build {out['build']}) and "
