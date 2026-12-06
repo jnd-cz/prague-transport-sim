@@ -13,8 +13,16 @@ import * as THREE from 'three';
 // the line's typical ground, the median of the ground along its route (17: +12 at Barrandov, 9: +61, Řepy's panel
 // blocks at 355 m; 37: none)
 export const LANDMARK_TALL = 40, LANDMARK_HIGH = 30, LANDMARK_RISE = 60;
-export const LANDMARK_STRETCH = 5; // the landmarks' haze ends this many times farther than the fog
+// the landmarks' haze ends this many times farther than the fog: 7.6 km in dry weather. At 5 (4.75 km) St Vitus, 3.8 km
+// down Seifertova from Lipanská, stood 90 % in the haze; the maintainer's photo from there shows it clearly, about half
+// (#715, 2026-12-06: "I would make the haze less strong"); at 8 it stands 49 % in it
+export const LANDMARK_STRETCH = 8;
 export const LANDMARK_UNIFORMS = { uLandmarkFar: { value: 950 * LANDMARK_STRETCH } };
+// The city's hills past the far plane (src/cityLandmarks.js silhouette; the maintainer, #715, 2026-12-06: drawn "so it
+// looks more natural, not like floating in the air"): the fog's colour at the far plane, as the world's ground there,
+// then HILL's tone faded in over HILL_IN of the far plane's distance, as much as the landmarks' haze lets it (HILL_K at
+// most), so that a landmark stands on a hill as hazy as itself.
+const HILL = new THREE.Color('#5d6a5b'), HILL_K = 0.55, HILL_IN = 0.6;
 
 // a material's fog made the landmarks' haze: from the fog's start to LANDMARK_UNIFORMS' end
 export function landmarkHaze(material) {
@@ -47,25 +55,55 @@ export function textureMean(tex) {
   return m;
 }
 
-// The pass past the far plane: one mesh of every landmark's triangles (position, normal, colour), its own lights
-// following the world's.
+// The pass past the far plane: every landmark's triangles (position, normal, colour), its own lights following the
+// world's. The line's landmarks are one mesh (pos, nor, col); the city's (src/cityLandmarks.js) come as `geoms`, a
+// geometry a square, so the frustum leaves out what lies behind the camera or past the haze's end. `occluders`, the
+// city's silhouette, are its hills (HILL): a hill hides the landmark behind it.
 export class Landmarks {
-  constructor(pos, nor, col, lights, list = []) {
+  constructor(pos, nor, col, lights, list = [], geoms = null, occluders = []) {
     this.list = list; // [x, y, height, base] of each landmark building
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera();
     this.lights = lights.map((l) => { const c = l.clone(); this.scene.add(c); return [l, c]; });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeBoundingSphere();
+    if (!geoms) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geoms = [g];
+    }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.customProgramCacheKey = () => 'landmark-far';
-    this.mesh = new THREE.Mesh(g, landmarkHaze(mat));
-    this.mesh.matrixAutoUpdate = false;
-    this.scene.add(this.mesh);
-    this.triangles = pos.length / 9;
+    landmarkHaze(mat);
+    this.triangles = 0;
+    for (const g of geoms) {
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.matrixAutoUpdate = false;
+      this.scene.add(m);
+      this.triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    }
+    this.meshes = geoms.length;
+    this.hill = { uWorldFar: { value: 1000 }, uHill: { value: HILL } };
+    this.hide = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    this.hide.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, LANDMARK_UNIFORMS, this.hill);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uLandmarkFar;\nuniform float uWorldFar;\nuniform vec3 uHill;')
+        .replace('#include <fog_fragment>', `#ifdef USE_FOG
+          float lift = smoothstep(uWorldFar, uWorldFar * ${(1 + HILL_IN).toFixed(2)}, vFogDepth)
+            * (1.0 - smoothstep(fogNear, uLandmarkFar, vFogDepth));
+          gl_FragColor.rgb = mix(fogColor, uHill, ${HILL_K.toFixed(2)} * lift);
+        #endif`);
+    };
+    this.hide.customProgramCacheKey = () => 'landmark-hill';
+    for (const g of occluders) {
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.hide);
+      m.matrixAutoUpdate = false;
+      this.scene.add(m);
+    }
+    this.occluders = occluders.length;
   }
 
   // the sky and the landmarks past camera.far; the caller then draws the world without clearing the colour
@@ -79,6 +117,7 @@ export class Landmarks {
     camera.matrixWorld.decompose(cam.position, cam.quaternion, cam.scale);
     this.scene.background = scene.background;
     this.scene.fog = scene.fog;
+    this.hill.uWorldFar.value = camera.far;
     renderer.render(this.scene, cam);
   }
 }

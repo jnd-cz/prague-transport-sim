@@ -67,7 +67,7 @@ KINDS = [
                  "src/benches.js", "src/shelters.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
-                 "src/farGround.js", "src/farMesh.js", "src/loading.js", "src/hud.js",
+                 "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
                  "src/provenance.js", "src/buildId.js", "src/main.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/perfTest.js",
@@ -75,7 +75,8 @@ KINDS = [
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "tools/frametime.py", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
      "with main's", "seeded checks"),
-    ("loading", ("src/groundFile.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/world.js",
+    ("loading", ("src/groundFile.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",
+                 "src/world.js",
                  "src/loading.js", "src/localFiles.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),

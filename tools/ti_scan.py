@@ -10,7 +10,10 @@ answer at each support drawn, along what the game needs, in the maintainer's ord
    2 END m round each shape's end (the loops and the stands at a terminus); a support within ROAD m of a shape;
 3. `rail`: the railway's yards and stations (OSM's landuse=railway) whole, then its tracks (railway=rail, sidings too)
    within RAIL m: Správa železnic's poles and the lamps of stations and yards;
-4. `rest`: every support drawn in the windows of 1-3 and not asked yet (the lamps the archive misses, mostly).
+4. `streets`: the streets (OSM's, STREETS) within CENTRE_R of Staroměstské náměstí, STREET m each way, where 1-3 drew
+   no window: the hooks on the old town's buildings, a lamp's span wire across the street (the maintainer, 2026-12-06:
+   1,248 of the 1,285 hooks 1-3 found stand within 3 km of the centre, where 1-3 drew 71 % of the streets);
+5. `rest`: every support drawn in the windows of 1-4 and not asked yet (the lamps the archive misses, mostly).
 
 A window is the service's drawing of 2 WIN m at 0.2 m a pixel (tools/ti_supports.py `drawing`, `dots`), on a grid of
 STEP m in the city frame, inside Prague's boundary (OSM); its PNG is kept as drawn (raw/dtm-ti-wms/drawings/), its dots by place. A support is asked as
@@ -43,10 +46,14 @@ PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "drawings")      # (each folder a
 ST_PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "stations")
 CABLE_PNGS = os.path.join(ROOT, "raw", "dtm-ti-wms", "cables")
 GTFS = os.path.join(ROOT, "raw", "PID_GTFS.zip")
-PHASES = ("tram", "trolleybus", "rail", "rest")
+PHASES = ("tram", "trolleybus", "rail", "streets", "rest")
 WIN = T.WIN              # m: half a drawing's side (160 m at 0.2 m a pixel), and the grid's step
 TRAM, ROAD, RAIL = 60.0, 40.0, 40.0   # m from a track or route: a support asked
 END = 120.0              # m: half the square round a trolleybus shape's end
+CENTRE = (50.0875, 14.4213)   # Staroměstské náměstí (WGS 84)
+CENTRE_R = 4000.0        # m: the streets phase's reach from it
+STREET = 30.0            # m from a street's axis: its buildings' facades
+STREETS = ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "pedestrian")
 STEP = 150.0             # m between two windows' centres (a window is 2 WIN = 160 m: 10 m of overlap)
 KNOWN = T.KNOWN          # m: a support this near one asked before is that one
 PAUSE = 1.0              # s between two requests
@@ -95,6 +102,25 @@ def railway(frame):
     rails = [shapely.LineString(xy(w["geometry"])) for w in osm_local.ways(lambda t: t.get("railway") == "rail", bbox=BOX)
              if len(w.get("geometry") or []) >= 2]
     return [p.buffer(0) for p in yards if p.area > 0], sorted(rails, key=lambda r: -r.length)
+
+
+def streets(frame, reach=CENTRE_R, width=STREET):
+    """The streets (OSM's local extract, STREETS) within `reach` m of the centre, `width` m each way, as one shapely
+    shape in the city frame."""
+    import osm_local
+    import shapely
+    cx, cy = (float(v) for v in frame.xy(*CENTRE))
+    disc = shapely.Point(cx, cy).buffer(reach)
+    out = []
+    for w in osm_local.ways(lambda t: t.get("highway") in STREETS, bbox=BOX):
+        g = w.get("geometry") or []
+        if len(g) < 2:
+            continue
+        x, y = frame.xy([p["lat"] for p in g], [p["lon"] for p in g])
+        ln = shapely.LineString(list(zip((float(a) for a in x), (float(b) for b in y))))
+        if ln.intersects(disc):
+            out.append(ln.intersection(disc).buffer(width))
+    return shapely.union_all(out) if out else shapely.Polygon()
 
 
 def prague(frame):
@@ -146,7 +172,8 @@ def plan(root=ROOT, frame=None):
     parts = [("tram", [shapely.union_all([t.buffer(TRAM) for t in tracks])]),
              ("trolleybus", [shapely.union_all([shapely.box(p.x - END, p.y - END, p.x + END, p.y + END) for p in ends]),
                              shapely.union_all([t.buffer(ROAD) for t in tl])]),
-             ("rail", [shapely.union_all(yards), shapely.union_all([r.buffer(RAIL) for r in rails])])]
+             ("rail", [shapely.union_all(yards), shapely.union_all([r.buffer(RAIL) for r in rails])]),
+             ("streets", [streets(F)])]
     out, seen = [], set()
     for phase, zones in parts:
         zones = [z.intersection(city) for z in zones]

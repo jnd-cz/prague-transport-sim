@@ -1876,6 +1876,28 @@ Chapter 7 is the tram's; the platform surface and the bus clauses in 6.2.2 apply
 - **IPR Geoportál** (CC BY 4.0): LOD2 buildings (untextured, gzipped I3S, we read the non-Draco buffer:
   breaks if IPR goes Draco-only), retaining walls with `vyska` (which side is retained is not in the
   data), tree register (multipoint) and tree rows.
+- **Budovy 3D, the whole layer** (`tools/budovy3d.py`, snapshot 2026-12-05b, #715): 1,525 nodes, 1,007 leaf meshes,
+  972 MB, 199,312 buildings, 8.97 M triangles. Its alias `BD3_2020_mp` dates the model to 2020 (cached 2023-08-03); IPR's
+  surface model is of spring 2026. #610's landmark rule over it (`tools/city_landmarks.py`), "high ground" over the
+  ground's median along every track (227 m; the page takes its line's route, src/buildings.js): 1,872 buildings, all
+  but 2 within 4.75 km of a track (the landmarks' haze's end until 2026-12-06; 7.6 km since), 232,000 triangles. The
+  page's file (`data/tiles/landmarks.bin`, with the review's answers): 1,894 landmarks, 2.48 MB, 1.1 MB with brotli.
+  Over the city's median ground instead (260 m, the far
+  file's) it would be 1,293. Their heights against the surface model (its highest 8 m block over the outline less the
+  terrain): 99 % within 6 m below the model's, median +0.5 m, p90 +3.1; 10 features of 7 buildings stand 10 m or more
+  lower there, under 30 m (on the review, below). Petřín's lookout tower is in the model (56 m) and the rule picks it.
+- **Tall things the LOD2 lacks:** of the surface model's 1,315 structures 40 m over the terrain within 4.75 km of a
+  track, 358 have no building of the model near that reaches within 10 m of their top (the first count, any 30 m
+  building near, was 393 and hid towers beside lower halls); 39 are 80 m tall or cover 500-5,000 m² at 40 m. Among
+  them: masts, cranes (60-80 m, a cluster on Smíchov's building site), towers built after 2020 (Pankrác, 121 m), and the
+  terrain changed between the 2023 lidar and the 2026 flight (a 10,000 m² block in the south-west's quarries). The
+  review set `reports/review/city-landmarks.json` asked both kinds (46 cards, #715); the maintainer's answers
+  (2026-12-06): 22 buildings the 2020 layer lacks or has lower (older ones among them), 7 towers, masts and spires (several
+  on buildings the model has), 5 cranes or trees; of the 7 buildings the surface misses, 5 gone (masts, a building, a
+  model error) and one standing, and the gone chimney kept (Michle's 120 m one, beside the 140 m one).
+- **The landmarks' haze** (src/landmarks.js LANDMARK_STRETCH): ends 8 times the fog's end, 7.6 km in dry weather. At 5
+  (4.75 km) St Vitus, 3.8 km down Seifertova from Lipanská, stood 90 % in it, where the maintainer's photo from there
+  shows it about half (2026-12-06).
 - **Mosty 3D**: photogrammetry 2001–2008, ±0.5 m, blocks from the highest surface seen from the air
   (parapets) down; can predate rebuilds. **The survey deck wins wherever it exists**; the model gives
   sides, piers and spans elsewhere, and is trimmed over surveyed decks. The whole layer is small (49 meshes,
@@ -2595,6 +2617,15 @@ Review these when realism matters; most move into the build in M2.
   railway's; DPP's `NB`/`ÚD` 6 of 12 an insulator or a feeder seen, 6 unsure (the trolleybus's too new for Street
   View: accepted as given); the lattice masts the airport's lighting masts (11 of 12) or power pylons (12 of 12); the
   lighting poles lamps. The surveyed supports go 12,583 → 11,246: the 1,285 hooks out, 93 city poles by DPP's.
+- **Where the hooks on buildings are** (#277, `tools/ti_scan.py` with its `streets` phase, 2026-12-06): the map
+  service drawn in 5,112 windows (117.5 km²): every street within 3 km of Staroměstské náměstí (421 km of OSM's
+  residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
+  905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
+  a lamp on a span wire between two facing hooks (#734).
+- **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
+  lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
+  of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
+  the lamps' positions come from the archive (#734).
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

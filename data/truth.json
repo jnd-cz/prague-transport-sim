@@ -40,7 +40,8 @@
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
   "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet",
   "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
-  "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)"
+  "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
+  "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it"
  },
  "t3PhotoModel": [
   {
@@ -12223,5 +12224,623 @@
    }
   ],
   "walls": []
+ },
+ "landmarks": {
+  "note": "The city's landmarks as the maintainer answered the review of where IPR's 3D buildings (2020) and its surface model (2026) disagree (tools/city_landmarks.py, #715). `buildings`: a building of the 3D buildings the landmark rule picks (src/landmarks.js) that the surface sees under LANDMARK_HIGH; `landmark` whether it is one, keyed by its feature ID in the layer (`b3d:N`; `members` every feature of a building in parts). `structures`: a structure the surface sees LANDMARK_TALL m tall with no building of the 3D buildings there, keyed by its highest 8 m block's centre in S-JTSK (`dsm@E,N`); `what` tower, building, crane or none, `landmark` whether it is drawn as one, `top` its height over the terrain (m), `area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py). A chimney found gone stays a landmark (the maintainer, 2026-12-06; tools/city_landmarks.py CHIMNEY).",
+  "buildings": [
+   {
+    "id": "b3d:10207",
+    "at": [
+     7692.66,
+     5802.93
+    ],
+    "height": 74.0,
+    "surface": 1.0,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:113721",
+    "at": [
+     681.62,
+     -2218.89
+    ],
+    "height": 49.8,
+    "surface": 29.4,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:122679",
+    "at": [
+     -6257.92,
+     -2855.96
+    ],
+    "height": 32.7,
+    "surface": 20.4,
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): it stands as the 3D buildings have it: a landmark"
+   },
+   {
+    "id": "b3d:141175",
+    "at": [
+     2928.91,
+     -4126.4
+    ],
+    "height": 120.5,
+    "surface": 3.6,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark; note: I see only chimney a bit further from this spot"
+   },
+   {
+    "id": "b3d:169509",
+    "members": [
+     "b3d:169509",
+     "b3d:169511",
+     "b3d:169528",
+     "b3d:169531"
+    ],
+    "at": [
+     5846.02,
+     -6431.51
+    ],
+    "height": 34.6,
+    "surface": 7.3,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   },
+   {
+    "id": "b3d:90056",
+    "at": [
+     3323.39,
+     -900.64
+    ],
+    "height": 83.3,
+    "surface": 17.4,
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): gone or lower since 2020: no landmark"
+   }
+  ],
+  "structures": [
+   {
+    "id": "dsm@-729768,-1042020",
+    "at": [
+     13038.0,
+     1004.0
+    ],
+    "top": 44.7,
+    "area": 576,
+    "what": "tower",
+    "landmark": true,
+    "name": "possible mast on a building which is already quite tall, maybe building is missing here?",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: possible mast on a building which is already quite tall, maybe building is missing here?"
+   },
+   {
+    "id": "dsm@-729832,-1042012",
+    "at": [
+     12974.0,
+     1012.0
+    ],
+    "top": 43.5,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "name": "older building, looks like missing from 3d files",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: older building, looks like missing from 3d files"
+   },
+   {
+    "id": "dsm@-732976,-1036012",
+    "at": [
+     9830.0,
+     7012.0
+    ],
+    "top": 42.7,
+    "area": 1920,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-734776,-1044332",
+    "at": [
+     8030.0,
+     -1308.0
+    ],
+    "top": 123.1,
+    "area": 64,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-734936,-1042284",
+    "at": [
+     7870.0,
+     740.0
+    ],
+    "top": 47.0,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "name": "There's a building but older than 2020",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: There's a building but older than 2020"
+   },
+   {
+    "id": "dsm@-734992,-1041628",
+    "at": [
+     7814.0,
+     1396.0
+    ],
+    "top": 45.0,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735040,-1035396",
+    "at": [
+     7766.0,
+     7628.0
+    ],
+    "top": 149.8,
+    "area": 256,
+    "what": "tower",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark"
+   },
+   {
+    "id": "dsm@-735072,-1041652",
+    "at": [
+     7734.0,
+     1372.0
+    ],
+    "top": 47.6,
+    "area": 704,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735248,-1036652",
+    "at": [
+     7558.0,
+     6372.0
+    ],
+    "top": 50.1,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735592,-1041460",
+    "at": [
+     7214.0,
+     1564.0
+    ],
+    "top": 48.6,
+    "area": 1152,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-735944,-1041468",
+    "at": [
+     6862.0,
+     1556.0
+    ],
+    "top": 44.3,
+    "area": 960,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-736448,-1042060",
+    "at": [
+     6358.0,
+     964.0
+    ],
+    "top": 43.4,
+    "area": 640,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-736504,-1042044",
+    "at": [
+     6302.0,
+     980.0
+    ],
+    "top": 58.2,
+    "area": 704,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737280,-1041828",
+    "at": [
+     5526.0,
+     1196.0
+    ],
+    "top": 44.6,
+    "area": 2944,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737664,-1050108",
+    "at": [
+     5142.0,
+     -7084.0
+    ],
+    "top": 42.2,
+    "area": 1536,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-737704,-1039484",
+    "at": [
+     5102.0,
+     3540.0
+    ],
+    "top": 41.4,
+    "area": 768,
+    "what": "building",
+    "landmark": true,
+    "name": "older building, maybe missing?",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark; note: older building, maybe missing?"
+   },
+   {
+    "id": "dsm@-738104,-1053044",
+    "at": [
+     4702.0,
+     -10020.0
+    ],
+    "top": 55.0,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   },
+   {
+    "id": "dsm@-738648,-1044636",
+    "at": [
+     4158.0,
+     -1612.0
+    ],
+    "top": 49.1,
+    "area": 2048,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-738664,-1043500",
+    "at": [
+     4142.0,
+     -476.0
+    ],
+    "top": 49.9,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-738776,-1044612",
+    "at": [
+     4030.0,
+     -1588.0
+    ],
+    "top": 43.2,
+    "area": 832,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-740200,-1041612",
+    "at": [
+     2606.0,
+     1412.0
+    ],
+    "top": 44.9,
+    "area": 704,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-740888,-1047612",
+    "at": [
+     1918.0,
+     -4588.0
+    ],
+    "top": 75.4,
+    "area": 3008,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-741096,-1040596",
+    "at": [
+     1710.0,
+     2428.0
+    ],
+    "top": 43.7,
+    "area": 896,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-741536,-1042524",
+    "at": [
+     1270.0,
+     500.0
+    ],
+    "top": 54.4,
+    "area": 1280,
+    "what": "tower",
+    "landmark": true,
+    "name": "mast on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: mast on top of a building"
+   },
+   {
+    "id": "dsm@-741912,-1043036",
+    "at": [
+     894.0,
+     -12.0
+    ],
+    "top": 42.5,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-742104,-1047284",
+    "at": [
+     702.0,
+     -4260.0
+    ],
+    "top": 120.9,
+    "area": 1792,
+    "what": "tower",
+    "landmark": true,
+    "name": "mast on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: mast on top of a building"
+   },
+   {
+    "id": "dsm@-743424,-1056900",
+    "at": [
+     -618.0,
+     -13876.0
+    ],
+    "top": 46.6,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-744208,-1045388",
+    "at": [
+     -1402.0,
+     -2364.0
+    ],
+    "top": 62.7,
+    "area": 576,
+    "what": "crane",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a crane or scaffolding: no landmark"
+   },
+   {
+    "id": "dsm@-744448,-1040332",
+    "at": [
+     -1642.0,
+     2692.0
+    ],
+    "top": 74.1,
+    "area": 960,
+    "what": "tower",
+    "landmark": true,
+    "name": "spire on top of a building",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: spire on top of a building"
+   },
+   {
+    "id": "dsm@-745312,-1050660",
+    "at": [
+     -2506.0,
+     -7636.0
+    ],
+    "top": 53.7,
+    "area": 1536,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-745320,-1050628",
+    "at": [
+     -2514.0,
+     -7604.0
+    ],
+    "top": 43.6,
+    "area": 1280,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-745408,-1050636",
+    "at": [
+     -2602.0,
+     -7612.0
+    ],
+    "top": 41.1,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-746936,-1056636",
+    "at": [
+     -4130.0,
+     -13612.0
+    ],
+    "top": 44.2,
+    "area": 768,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-747160,-1058732",
+    "at": [
+     -4354.0,
+     -15708.0
+    ],
+    "top": 80.5,
+    "area": 128,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
+   },
+   {
+    "id": "dsm@-747864,-1048772",
+    "at": [
+     -5058.0,
+     -5748.0
+    ],
+    "top": 62.5,
+    "area": 1024,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-748128,-1057316",
+    "at": [
+     -5322.0,
+     -14292.0
+    ],
+    "top": 53.0,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   },
+   {
+    "id": "dsm@-748448,-1059004",
+    "at": [
+     -5642.0,
+     -15980.0
+    ],
+    "top": 50.7,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): trees, a slope or the surface model's error: no landmark; note: power line wires"
+   },
+   {
+    "id": "dsm@-749864,-1046908",
+    "at": [
+     -7058.0,
+     -3884.0
+    ],
+    "top": 51.0,
+    "area": 960,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-750408,-1036884",
+    "at": [
+     -7602.0,
+     6140.0
+    ],
+    "top": 48.3,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-750448,-1036940",
+    "at": [
+     -7642.0,
+     6084.0
+    ],
+    "top": 48.1,
+    "area": 576,
+    "what": "none",
+    "landmark": false,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): trees, a slope or the surface model's error: no landmark"
+   },
+   {
+    "id": "dsm@-751344,-1046404",
+    "at": [
+     -8538.0,
+     -3380.0
+    ],
+    "top": 41.7,
+    "area": 576,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-751392,-1046412",
+    "at": [
+     -8586.0,
+     -3388.0
+    ],
+    "top": 42.6,
+    "area": 512,
+    "what": "building",
+    "landmark": true,
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a building newer than the 3D buildings (2020): a landmark"
+   },
+   {
+    "id": "dsm@-753456,-1039436",
+    "at": [
+     -10650.0,
+     3588.0
+    ],
+    "top": 48.9,
+    "area": 640,
+    "what": "tower",
+    "landmark": true,
+    "name": "radar on top of airport control tower",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-05 (#715): a tower, a mast or a chimney: a landmark; note: radar on top of airport control tower"
+   },
+   {
+    "id": "dsm@-754824,-1051812",
+    "at": [
+     -12018.0,
+     -8788.0
+    ],
+    "top": 54.4,
+    "area": 512,
+    "what": "tower",
+    "landmark": true,
+    "name": "power pylon",
+    "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   }
+  ]
  }
 }

@@ -16,6 +16,7 @@ import brotli
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import deploy  # noqa: E402
+import review_sets  # noqa: E402
 import reviews  # noqa: E402
 
 SOME = ["index.html", "src/main.js", "src/route.js", "data/MANIFEST.json"]
@@ -520,6 +521,57 @@ class DeployTest(unittest.TestCase):
             up, _ = self.run_deploy()
         self.assertFalse({r + ".part" for r in man} & set(up), "nothing recorded as up goes up again")
         self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
+
+    def host_index(self):
+        with open(os.path.join(self.server, "reports", "review", "index.json"), encoding="utf-8") as fh:
+            return {s["file"].rsplit("/", 1)[-1]: s for s in json.load(fh)["sets"]}
+
+    def branch_set(self, branch, name, issue):
+        """deploy.py --review-set run in a branch's worktree that has one set, name."""
+        wt = os.path.join(self.tmp, branch)
+        os.makedirs(os.path.join(wt, "reports", "review"))
+        with open(os.path.join(wt, "reports", "review", name), "w", encoding="utf-8") as fh:
+            json.dump({"issue": issue, "title": name, "findings": [{"x": 1, "y": 2, "line": 17}]}, fh)
+        ftp = FakeFtp(self.server)
+        with mock.patch.object(deploy, "ROOT", wt), mock.patch.object(deploy, "git", lambda *a: branch):
+            deploy.main(["--review-set", f"reports/review/{name}"], connect=lambda cfg, pw: ftp)
+        return [r for op, r in ftp.log if op == "STOR"]
+
+    def test_a_branch_set_joins_the_hosts_index_and_a_deploy_of_main_keeps_it(self):
+        # #1076: each upload by hand replaced the whole index, and each deploy of main dropped the branches' sets
+        # (#447, and twice on 2026-12-05)
+        state = {715: "OPEN", 1068: "OPEN"}
+        for p in (mock.patch.object(review_sets, "issues", lambda ns: {n: {"title": "t", "state": state.get(n, "OPEN")} for n in ns}),
+                  mock.patch.object(review_sets, "questions", lambda: [])):
+            p.start()
+            self.addCleanup(p.stop)
+        self.run_deploy()
+        mains = set(self.host_index())
+        man = open(os.path.join(self.server, deploy.MANIFEST), "rb").read()
+        self.assertEqual(self.branch_set("715-landmarks", "landmarks.json", 715),
+                         ["reports/review/landmarks.json.part", "reports/review/index.json.part"])
+        # (a branch's worktree has no deploy.local.json: the deploy checkout's is read)
+        with mock.patch.object(deploy, "DEPLOY_CHECKOUT_CONFIG", deploy.CONFIG), \
+                mock.patch.object(deploy, "CONFIG", os.path.join(self.tmp, "none.json")):
+            self.branch_set("1068-signals", "signals.json", 1068)
+        idx = self.host_index()
+        self.assertEqual(set(idx), mains | {"landmarks.json", "signals.json"}, "the second upload kept the first")
+        self.assertEqual((idx["landmarks.json"]["branch"], idx["signals.json"]["branch"]), ("715-landmarks", "1068-signals"))
+        self.assertEqual(open(os.path.join(self.server, deploy.MANIFEST), "rb").read(), man, "the manifest left alone")
+        # a deploy of main keeps both; the sets' files stay
+        up, gone = self.run_deploy()
+        self.assertEqual(set(self.host_index()), mains | {"landmarks.json", "signals.json"})
+        self.assertFalse({r for r in gone if "review" in r})
+        # its issue closed, a set leaves the index; a file gone from the host takes its set along
+        state[1068] = "CLOSED"
+        os.remove(os.path.join(self.server, "reports", "review", "landmarks.json"))
+        self.run_deploy()
+        self.assertEqual(set(self.host_index()), mains)
+        # not a set, or another target: refused
+        with self.assertRaises(SystemExit):
+            deploy.main(["--review-set", "reports/review/nothing.json"], connect=lambda cfg, pw: FakeFtp(self.server))
+        with self.assertRaises(SystemExit):
+            deploy.main(["--review-set", "--target", "alpha"], connect=lambda cfg, pw: FakeFtp(self.server))
 
     def test_merge_newer_wins(self):
         out = reviews.merge({"meta": {"a": 1}, "items": {"k": {"v": 1, "t": 5}}},
