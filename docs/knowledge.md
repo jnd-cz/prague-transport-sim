@@ -2587,6 +2587,14 @@ Review these when realism matters; most move into the build in M2.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
   service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
+- **What the map service's kinds are** (#277, the maintainer's sample review `reports/review/ti-samples.json`, 92 of
+  108 cards answered 2026-12-06; `tools/ti_review.py --tally`): THMP's hooks on buildings, 11 of 12 a lamp's span wire
+  only (no tram support); the city's "traction poles", 6 of 12 a lamp only (4.2–14.7 m from DPP's nearest pole), 3
+  carrying both 2.5–3.4 m from DPP's (the same pole recorded twice), 1 carrying both 27.6 m from any, 2 unsure (so
+  `catenary.alone`: one counts only with no DPP pole within 20 m); Správa železnic's traction poles 11 of 12 the
+  railway's; DPP's `NB`/`ÚD` 6 of 12 an insulator or a feeder seen, 6 unsure (the trolleybus's too new for Street
+  View: accepted as given); the lattice masts the airport's lighting masts (11 of 12) or power pylons (12 of 12); the
+  lighting poles lamps. The surveyed supports go 12,583 → 11,246: the 1,285 hooks out, 93 city poles by DPP's.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

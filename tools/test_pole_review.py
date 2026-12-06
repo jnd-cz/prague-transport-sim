@@ -79,6 +79,21 @@ class Cards(unittest.TestCase):
         self.assertEqual(list(arms), [c[2]["id"]])                    # (a portal is no bracket; one outside every square)
         self.assertEqual(arms[c[2]["id"]][0]["a"], [ORIGIN[0] + 300, ORIGIN[1] + 4])
 
+    def test_the_services_supports_that_carry_the_wire(self):
+        class Plain:
+            def from_jtsk(self, e, n):
+                return e, n
+
+        def ans(e, kind, owner, desc="n/a"):
+            return {"e": e, "n": 0.0, "features": [{"layer": "sdil_st_ti_podp_zar", "podpernezarizeni_t": kind,
+                                                    "nazevvlastnika": owner, "popisobjektu": desc}]}
+        dpp, city = "Dopravní podnik hl. m. Prahy", "HLAVNÍ MĚSTO PRAHA"
+        scan = {"found": {k: r for k, r in enumerate([
+            ans(0.0, "sloup trakčního vedení", dpp, "sloup - 101"), ans(50.0, "sloup trakčního vedení", dpp, "sloup - 701"),
+            ans(10.0, "sloup trakčního vedení", city), ans(90.0, "sloup trakčního vedení", city), ans(200.0, "hák", city)])}}
+        got = sorted(P.service_points({}, Plain(), scan)[:, 0].tolist())
+        self.assertEqual(got, [0.0, 50.0, 90.0])     # (the city's 10 m from DPP's is a lamp; the hook a lamp's span wire)
+
     def test_a_bridges_lamp_posts_carry_the_wire(self):
         lamps = np.array([(200, 14), (200, 80)], float)
         self.assertEqual(P.bridge_lamps(lamps, self.lines, [[[180.0, 260.0]]]).tolist(), [[200.0, 14.0]])

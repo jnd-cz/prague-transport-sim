@@ -12406,18 +12406,6 @@
      "color": "#ffffff"
     },
     {
-     "x": -1126.86,
-     "y": -544.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -1108.46,
-     "y": -567.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
      "x": -1083.54,
      "y": -545.55,
      "label": "OSM's catenary mast",
@@ -18584,30 +18572,6 @@
      "color": "#3e9dff"
     },
     {
-     "x": -3620.0,
-     "y": -1487.3,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3605.66,
-     "y": -1489.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3624.74,
-     "y": -1511.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3610.6,
-     "y": -1514.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
      "x": -3596.92,
      "y": -1433.3,
      "label": "a stretch with no support known begins or ends",
@@ -19608,54 +19572,6 @@
      "color": "#ffffff"
     },
     {
-     "x": -2359.2,
-     "y": -1328.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2324.66,
-     "y": -1333.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2343.7,
-     "y": -1334.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2342.74,
-     "y": -1354.3,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2359.0,
-     "y": -1355.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2233.2,
-     "y": -1329.9,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2267.1,
-     "y": -1331.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2298.7,
-     "y": -1332.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
      "x": -2343.56,
      "y": -1241.27,
      "label": "the map service's support, newer than the archive",
@@ -19692,18 +19608,6 @@
      "color": "#3e9dff"
     },
     {
-     "x": -2326.2,
-     "y": -1320.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2343.4,
-     "y": -1320.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
      "x": -2284.72,
      "y": -1285.26,
      "label": "the map service's support, newer than the archive",
@@ -19712,24 +19616,6 @@
     {
      "x": -2294.44,
      "y": -1286.67,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2233.86,
-     "y": -1316.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2267.8,
-     "y": -1317.9,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2298.86,
-     "y": -1319.3,
      "label": "the map service's support, newer than the archive",
      "color": "#3e9dff"
     },
