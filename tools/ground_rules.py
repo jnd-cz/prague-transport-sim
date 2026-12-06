@@ -164,6 +164,16 @@ RULES = {
                    "modrany-viaduct-ramps", "taboritska-road-pit", "platnerska-road-pit", "vinohradska-raised-corridor",
                    "vinohradska-crossing", "belohorska-plain-kerb"],
     },
+    "deck-joints": {
+        "what": "a street that leaves a deck carrying it is held at the deck's edge, and a multi-lane road's radius is not "
+                "loosened below its class's (#1018 step 4: Hlavní nádraží's ramp off the bridge over the tram's cutting, a "
+                "hump of 1 m in a car's drive); streets under a deck stay as they are",
+        "code": ["street_profile.deck_joints", "street_profile.Decks", "street_profile.lanes_one_way",
+                 "street_profile.profile", "street_profile.JOINT_*", "street_profile.MULTI_*"],
+        "streets": True,
+        "places": ["hlavni-nadrazi-under-the-magistrala", "narodni-divadlo-bridgehead", "krejcarek-ramp",
+                   "modrany-viaduct-ramps", "liben-street-under-the-railway-deck", "slanska-street-under-a-bridge"],
+    },
     "lidar-pits": {
         "what": "IPR's pits under the survey's streets, filled from their rim, and its ramps under a deck's end, cut to "
                 "the street, in every reader of the raster (#867, #996)",
