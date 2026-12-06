@@ -498,6 +498,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
+    "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
