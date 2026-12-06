@@ -10703,8 +10703,744 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (within 8 m on the same edge and way): kept once, on that one, and this node's `head` false.",
   "facts": [
+   {
+    "id": "10294116097@2047-",
+    "node": 10294116097,
+    "edge": 2047,
+    "dir": -1,
+    "toward": [
+     -0.9902,
+     0.1398
+    ],
+    "head": true,
+    "at": [
+     7123.88,
+     1633.79
+    ],
+    "pole": [
+     7120.9,
+     1636.31
+    ],
+    "class": "road",
+    "x": 7105.88,
+    "y": 1636.23,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "11593158787@407+",
+    "node": 11593158787,
+    "edge": 407,
+    "dir": 1,
+    "toward": [
+     0.9991,
+     0.0415
+    ],
+    "head": false,
+    "class": "mapped",
+    "x": -1899.14,
+    "y": 913.46,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1208829381@1292-",
+    "node": 1208829381,
+    "edge": 1292,
+    "dir": -1,
+    "toward": [
+     -0.9919,
+     0.1268
+    ],
+    "head": true,
+    "at": [
+     1196.82,
+     -1514.22
+    ],
+    "pole": [
+     1192.03,
+     -1510.54
+    ],
+    "class": "crossing",
+    "x": 1197.36,
+    "y": -1514.38,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1208829381@1294+",
+    "node": 1208829381,
+    "edge": 1294,
+    "dir": 1,
+    "toward": [
+     0.9919,
+     -0.1269
+    ],
+    "head": true,
+    "at": [
+     1186.62,
+     -1516.08
+    ],
+    "pole": [
+     1190.78,
+     -1519.06
+    ],
+    "class": "crossing",
+    "x": 1173.5,
+    "y": -1514.36,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1209805444@2040+",
+    "node": 1209805444,
+    "edge": 2040,
+    "dir": 1,
+    "toward": [
+     0.9918,
+     -0.128
+    ],
+    "head": false,
+    "class": "crossing",
+    "x": 7024.26,
+    "y": 1644.16,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "12200022792@1476-",
+    "node": 12200022792,
+    "edge": 1476,
+    "dir": -1,
+    "toward": [
+     -0.0716,
+     0.9974
+    ],
+    "head": true,
+    "at": [
+     2665.42,
+     -1465.08
+    ],
+    "pole": [
+     2668.63,
+     -1456.44
+    ],
+    "class": "mapped",
+    "x": 2665.63,
+    "y": -1465.24,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "12312636297@880+",
+    "node": 12312636297,
+    "edge": 880,
+    "dir": 1,
+    "toward": [
+     0.9704,
+     0.2414
+    ],
+    "head": true,
+    "at": [
+     -268.77,
+     756.1
+    ],
+    "pole": [
+     -260.69,
+     754.33
+    ],
+    "class": "mapped",
+    "x": -268.79,
+    "y": 755.91,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1276794525@637+",
+    "node": 1276794525,
+    "edge": 637,
+    "dir": 1,
+    "toward": [
+     -0.0392,
+     0.9992
+    ],
+    "head": true,
+    "at": [
+     -813.29,
+     1230.05
+    ],
+    "pole": [
+     -810.9,
+     1233.64
+    ],
+    "class": "junction",
+    "x": -816.25,
+    "y": 1245.86,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "12873857557@860-",
+    "node": 12873857557,
+    "edge": 860,
+    "dir": -1,
+    "toward": [
+     0.1145,
+     0.9934
+    ],
+    "head": false,
+    "class": "junction",
+    "x": -316.56,
+    "y": -2132.58,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "12874980942@870-",
+    "node": 12874980942,
+    "edge": 870,
+    "dir": -1,
+    "toward": [
+     -0.9849,
+     0.1732
+    ],
+    "head": false,
+    "class": "crossing",
+    "x": -84.05,
+    "y": -2498.72,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "13156958022@534+",
+    "node": 13156958022,
+    "edge": 534,
+    "dir": 1,
+    "toward": [
+     0.5855,
+     0.8107
+    ],
+    "head": true,
+    "at": [
+     -1409.5,
+     -4001.52
+    ],
+    "pole": [
+     -1404.55,
+     -4000.73
+    ],
+    "class": "crossing",
+    "x": -1410.77,
+    "y": -4002.74,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "13363378851@866-",
+    "node": 13363378851,
+    "edge": 866,
+    "dir": -1,
+    "toward": [
+     -0.3122,
+     0.95
+    ],
+    "head": true,
+    "at": [
+     -304.49,
+     -2174.16
+    ],
+    "pole": [
+     -302.54,
+     -2167.66
+    ],
+    "class": "junction",
+    "x": -307.0,
+    "y": -2165.04,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "13542631781@583-",
+    "node": 13542631781,
+    "edge": 583,
+    "dir": -1,
+    "toward": [
+     -0.7818,
+     -0.6235
+    ],
+    "head": false,
+    "class": "junction",
+    "x": -1274.59,
+    "y": -2581.69,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "13598145683@556+",
+    "node": 13598145683,
+    "edge": 556,
+    "dir": 1,
+    "toward": [
+     0.9913,
+     -0.1314
+    ],
+    "head": false,
+    "class": "guards",
+    "x": -1363.02,
+    "y": -3981.13,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-05, #1068)"
+   },
+   {
+    "id": "14156896667@980-",
+    "node": 14156896667,
+    "edge": 980,
+    "dir": -1,
+    "toward": [
+     -0.857,
+     0.5153
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": 727.13,
+    "y": -1032.91,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1550989746@527+",
+    "node": 1550989746,
+    "edge": 527,
+    "dir": 1,
+    "toward": [
+     0.2892,
+     -0.9573
+    ],
+    "head": false,
+    "class": "junction",
+    "x": -1385.78,
+    "y": -1812.3,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1572509412@1294+",
+    "node": 1572509412,
+    "edge": 1294,
+    "dir": 1,
+    "toward": [
+     0.9919,
+     -0.127
+    ],
+    "head": false,
+    "class": "crossing",
+    "x": 1268.3,
+    "y": -1526.51,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1616806389@236+",
+    "node": 1616806389,
+    "edge": 236,
+    "dir": 1,
+    "toward": [
+     0.9997,
+     -0.0234
+    ],
+    "head": true,
+    "at": [
+     -2215.14,
+     -1391.53
+    ],
+    "pole": [
+     -2211.12,
+     -1393.35
+    ],
+    "class": "crossing",
+    "x": -2215.45,
+    "y": -1391.42,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1826150984@2316-",
+    "node": 1826150984,
+    "edge": 2316,
+    "dir": -1,
+    "toward": [
+     -0.9779,
+     -0.2092
+    ],
+    "head": true,
+    "at": [
+     8339.94,
+     928.62
+    ],
+    "pole": [
+     8336.86,
+     930.75
+    ],
+    "class": "road",
+    "x": 8348.98,
+    "y": 930.95,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1826281329@1970-",
+    "node": 1826281329,
+    "edge": 1970,
+    "dir": -1,
+    "toward": [
+     -0.0572,
+     0.9984
+    ],
+    "head": true,
+    "at": [
+     4654.13,
+     -1854.66
+    ],
+    "pole": [
+     4657.74,
+     -1850.21
+    ],
+    "class": "road",
+    "x": 4654.97,
+    "y": -1861.49,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1826301615@1976-",
+    "node": 1826301615,
+    "edge": 1976,
+    "dir": -1,
+    "toward": [
+     -0.9988,
+     0.049
+    ],
+    "head": true,
+    "at": [
+     5983.49,
+     -1899.66
+    ],
+    "pole": [
+     5980.64,
+     -1896.98
+    ],
+    "class": "road",
+    "x": 5965.23,
+    "y": -1898.84,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "2014792258@1661-",
+    "node": 2014792258,
+    "edge": 1661,
+    "dir": -1,
+    "toward": [
+     -0.9645,
+     0.2642
+    ],
+    "head": true,
+    "at": [
+     3560.13,
+     -1494.3
+    ],
+    "pole": [
+     3557.67,
+     -1489.66
+    ],
+    "class": "road",
+    "x": 3567.36,
+    "y": -1496.26,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "21714225@531-",
+    "node": 21714225,
+    "edge": 531,
+    "dir": -1,
+    "toward": [
+     -0.7473,
+     -0.6645
+    ],
+    "head": true,
+    "at": [
+     -1461.98,
+     -4046.51
+    ],
+    "pole": [
+     -1467.02,
+     -4046.67
+    ],
+    "class": "road",
+    "x": -1451.84,
+    "y": -4036.55,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "2490226171@467-",
+    "node": 2490226171,
+    "edge": 467,
+    "dir": -1,
+    "toward": [
+     0.3897,
+     -0.9209
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": -1641.07,
+    "y": 1122.82,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "2561018307@431+",
+    "node": 2561018307,
+    "edge": 431,
+    "dir": 1,
+    "toward": [
+     0.6844,
+     0.7291
+    ],
+    "head": false,
+    "class": "guards",
+    "x": -1467.69,
+    "y": -4955.67,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-05, #1068)"
+   },
+   {
+    "id": "2889335083@572-",
+    "node": 2889335083,
+    "edge": 572,
+    "dir": -1,
+    "toward": [
+     -0.0974,
+     -0.9952
+    ],
+    "head": true,
+    "at": [
+     -1241.64,
+     -58.19
+    ],
+    "pole": [
+     -1243.42,
+     -63.35
+    ],
+    "class": "crossing",
+    "x": -1241.55,
+    "y": -57.58,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "304320920@1643-",
+    "node": 304320920,
+    "edge": 1643,
+    "dir": -1,
+    "toward": [
+     -0.1146,
+     0.9934
+    ],
+    "head": false,
+    "class": "junction",
+    "x": 3458.17,
+    "y": -812.81,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3150939676@309+",
+    "node": 3150939676,
+    "edge": 309,
+    "dir": 1,
+    "toward": [
+     0.7069,
+     0.7073
+    ],
+    "head": true,
+    "at": [
+     -2345.04,
+     900.09
+    ],
+    "pole": [
+     -2342.52,
+     899.9
+    ],
+    "class": "junction",
+    "x": -2342.78,
+    "y": 902.52,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3234296621@429-",
+    "node": 3234296621,
+    "edge": 429,
+    "dir": -1,
+    "toward": [
+     -0.5426,
+     -0.84
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": -1456.06,
+    "y": -4933.67,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "332148828@1154+",
+    "node": 332148828,
+    "edge": 1154,
+    "dir": 1,
+    "toward": [
+     0.9324,
+     -0.3613
+    ],
+    "head": true,
+    "at": [
+     1331.41,
+     -427.76
+    ],
+    "pole": [
+     1337.49,
+     -433.51
+    ],
+    "class": "mapped",
+    "x": 1331.41,
+    "y": -426.59,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3414139069@13+",
+    "node": 3414139069,
+    "edge": 13,
+    "dir": 1,
+    "toward": [
+     0.9967,
+     -0.0815
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": -6678.08,
+    "y": 1507.65,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3414139075@20-",
+    "node": 3414139075,
+    "edge": 20,
+    "dir": -1,
+    "toward": [
+     -0.9819,
+     0.1894
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": -6728.22,
+    "y": 1517.28,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3476928516@189-",
+    "node": 3476928516,
+    "edge": 189,
+    "dir": -1,
+    "toward": [
+     -0.9999,
+     -0.0129
+    ],
+    "head": true,
+    "at": [
+     -5404.27,
+     -114.55
+    ],
+    "pole": [
+     -5409.06,
+     -112.65
+    ],
+    "class": "junction",
+    "x": -5425.82,
+    "y": -118.57,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "355652827@388-",
+    "node": 355652827,
+    "edge": 388,
+    "dir": -1,
+    "toward": [
+     -0.9996,
+     -0.0299
+    ],
+    "head": false,
+    "class": "road",
+    "x": -1958.19,
+    "y": 1073.74,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3686657749@1348+",
+    "node": 3686657749,
+    "edge": 1348,
+    "dir": 1,
+    "toward": [
+     0.6784,
+     -0.7347
+    ],
+    "head": true,
+    "at": [
+     3232.29,
+     -4296.72
+    ],
+    "pole": [
+     3232.02,
+     -4300.78
+    ],
+    "class": "mapped",
+    "x": 3239.09,
+    "y": -4304.51,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "3750570060@482-",
+    "node": 3750570060,
+    "edge": 482,
+    "dir": -1,
+    "toward": [
+     -0.9812,
+     -0.1932
+    ],
+    "head": true,
+    "at": [
+     -1595.74,
+     1086.67
+    ],
+    "pole": [
+     -1610.36,
+     1086.26
+    ],
+    "class": "mapped",
+    "x": -1595.8,
+    "y": 1086.17,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
    {
     "id": "3893616890@*",
     "node": 3893616890,
@@ -10714,6 +11450,680 @@
     "y": 229.76,
     "answer": "no head in any direction (OSM railway=signal)",
     "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "3893616923@290+",
+    "node": 3893616923,
+    "edge": 290,
+    "dir": 1,
+    "toward": [
+     0.7884,
+     0.6151
+    ],
+    "head": true,
+    "at": [
+     -2510.71,
+     490.35
+    ],
+    "pole": [
+     -2505.46,
+     491.12
+    ],
+    "class": "crossing",
+    "x": -2511.85,
+    "y": 489.53,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "392131982@1329-",
+    "node": 392131982,
+    "edge": 1329,
+    "dir": -1,
+    "toward": [
+     -0.7972,
+     -0.6038
+    ],
+    "head": true,
+    "at": [
+     1152.89,
+     261.51
+    ],
+    "pole": [
+     1147.99,
+     261.37
+    ],
+    "class": "mapped",
+    "x": 1152.9,
+    "y": 261.44,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4096923670@1556-",
+    "node": 4096923670,
+    "edge": 1556,
+    "dir": -1,
+    "toward": [
+     -0.9412,
+     0.3378
+    ],
+    "head": true,
+    "at": [
+     3224.93,
+     3191.94
+    ],
+    "pole": [
+     3222.31,
+     3196.23
+    ],
+    "class": "crossing",
+    "x": 3223.09,
+    "y": 3192.93,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4098653968@2003+",
+    "node": 4098653968,
+    "edge": 2003,
+    "dir": 1,
+    "toward": [
+     0.6325,
+     -0.7746
+    ],
+    "head": true,
+    "at": [
+     6059.31,
+     -4259.88
+    ],
+    "pole": [
+     6059.55,
+     -4263.43
+    ],
+    "class": "guards",
+    "x": 6059.0,
+    "y": -4259.39,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4579257472@272+",
+    "node": 4579257472,
+    "edge": 272,
+    "dir": 1,
+    "toward": [
+     0.2558,
+     0.9667
+    ],
+    "head": true,
+    "at": [
+     -1548.03,
+     -2456.45
+    ],
+    "pole": [
+     -1543.95,
+     -2453.66
+    ],
+    "class": "mapped",
+    "x": -1546.92,
+    "y": -2451.5,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4680424706@1373+",
+    "node": 4680424706,
+    "edge": 1373,
+    "dir": 1,
+    "toward": [
+     0.6189,
+     -0.7854
+    ],
+    "head": true,
+    "at": [
+     1439.69,
+     1057.57
+    ],
+    "pole": [
+     1441.87,
+     1049.48
+    ],
+    "class": "mapped",
+    "x": 1441.98,
+    "y": 1054.35,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4680425041@1763-",
+    "node": 4680425041,
+    "edge": 1763,
+    "dir": -1,
+    "toward": [
+     -0.9431,
+     -0.3324
+    ],
+    "head": false,
+    "class": "mapped",
+    "x": 3959.55,
+    "y": 1072.34,
+    "answer": "false: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4697401117@18+",
+    "node": 4697401117,
+    "edge": 18,
+    "dir": 1,
+    "toward": [
+     0.9702,
+     0.2422
+    ],
+    "head": true,
+    "at": [
+     -5916.96,
+     -249.93
+    ],
+    "pole": [
+     -5913.61,
+     -251.46
+    ],
+    "class": "mapped",
+    "x": -5916.88,
+    "y": -249.85,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4697401118@19-",
+    "node": 4697401118,
+    "edge": 19,
+    "dir": -1,
+    "toward": [
+     -0.9703,
+     -0.2421
+    ],
+    "head": true,
+    "at": [
+     -5886.6,
+     -239.3
+    ],
+    "pole": [
+     -5889.39,
+     -237.26
+    ],
+    "class": "mapped",
+    "x": -5870.05,
+    "y": -235.07,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4744925985@410+",
+    "node": 4744925985,
+    "edge": 410,
+    "dir": 1,
+    "toward": [
+     0.9997,
+     0.0251
+    ],
+    "head": true,
+    "at": [
+     -1667.86,
+     1075.45
+    ],
+    "pole": [
+     -1663.02,
+     1071.61
+    ],
+    "class": "mapped",
+    "x": -1667.8,
+    "y": 1075.13,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "4788152830@598+",
+    "node": 4788152830,
+    "edge": 598,
+    "dir": 1,
+    "toward": [
+     0.0738,
+     0.9973
+    ],
+    "head": true,
+    "at": [
+     -1234,
+     -2603.9
+    ],
+    "pole": [
+     -1228.83,
+     -2600.92
+    ],
+    "class": "mapped",
+    "x": -1234.17,
+    "y": -2603.88,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5242493618@810+",
+    "node": 5242493618,
+    "edge": 810,
+    "dir": 1,
+    "toward": [
+     0.9966,
+     0.0829
+    ],
+    "head": true,
+    "at": [
+     -539.82,
+     1288.87
+    ],
+    "pole": [
+     -536.17,
+     1287.41
+    ],
+    "class": "mapped",
+    "x": -539.75,
+    "y": 1288.73,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5265912611@1891+",
+    "node": 5265912611,
+    "edge": 1891,
+    "dir": 1,
+    "toward": [
+     0.7263,
+     -0.6874
+    ],
+    "head": false,
+    "class": "junction",
+    "x": 4596.38,
+    "y": 1272.53,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5320970452@572-",
+    "node": 5320970452,
+    "edge": 572,
+    "dir": -1,
+    "toward": [
+     -0.9584,
+     -0.2854
+    ],
+    "head": true,
+    "class": "mapped",
+    "x": -1049.71,
+    "y": 288.78,
+    "answer": "correct position",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5395804512@572-",
+    "node": 5395804512,
+    "edge": 572,
+    "dir": -1,
+    "toward": [
+     -0.1222,
+     -0.9925
+    ],
+    "head": false,
+    "at": [
+     -1285.35,
+     -495.09
+    ],
+    "pole": [
+     -1290.19,
+     -499.97
+    ],
+    "class": "guards",
+    "x": -1284.35,
+    "y": -484.37,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); its stop line and head lie within 1 m of 5395804514@572-'s, answered on that head's card: one head, kept there (#1068, the import's duplicate check)",
+    "same": "5395804514@572-"
+   },
+   {
+    "id": "5395804514@572-",
+    "node": 5395804514,
+    "edge": 572,
+    "dir": -1,
+    "toward": [
+     -0.1222,
+     -0.9925
+    ],
+    "head": true,
+    "at": [
+     -1285.6,
+     -495.02
+    ],
+    "pole": [
+     -1289.2,
+     -500.45
+    ],
+    "class": "mapped",
+    "x": -1285.51,
+    "y": -493.84,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5395804516@570+",
+    "node": 5395804516,
+    "edge": 570,
+    "dir": 1,
+    "toward": [
+     0.029,
+     0.9996
+    ],
+    "head": true,
+    "at": [
+     -1285.99,
+     -548.45
+    ],
+    "pole": [
+     -1282.61,
+     -541.94
+    ],
+    "class": "mapped",
+    "x": -1286.03,
+    "y": -548.02,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5395820602@533-",
+    "node": 5395820602,
+    "edge": 533,
+    "dir": -1,
+    "toward": [
+     -0.3022,
+     0.9532
+    ],
+    "head": false,
+    "class": "junction",
+    "x": -1374.71,
+    "y": -1837.63,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5395820612@445-",
+    "node": 5395820612,
+    "edge": 445,
+    "dir": -1,
+    "toward": [
+     -0.0199,
+     0.9998
+    ],
+    "head": false,
+    "class": "guards",
+    "x": -1677.66,
+    "y": -1552.26,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5424544799@491-",
+    "node": 5424544799,
+    "edge": 491,
+    "dir": -1,
+    "toward": [
+     -0.9366,
+     -0.3504
+    ],
+    "head": false,
+    "class": "guards",
+    "x": -1393.18,
+    "y": 1152.54,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5562595709@381+",
+    "node": 5562595709,
+    "edge": 381,
+    "dir": 1,
+    "toward": [
+     0.9939,
+     0.1099
+    ],
+    "head": true,
+    "at": [
+     -2011.35,
+     1065.46
+    ],
+    "pole": [
+     -2002.93,
+     1063.02
+    ],
+    "class": "guards",
+    "x": -1992.38,
+    "y": 1067.62,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5562616133@301+",
+    "node": 5562616133,
+    "edge": 301,
+    "dir": 1,
+    "toward": [
+     0.7067,
+     0.7075
+    ],
+    "head": true,
+    "at": [
+     -2346.25,
+     899.31
+    ],
+    "pole": [
+     -2342.85,
+     899.67
+    ],
+    "class": "mapped",
+    "x": -2346.18,
+    "y": 899.12,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5654374419@743-",
+    "node": 5654374419,
+    "edge": 743,
+    "dir": -1,
+    "toward": [
+     -0.9121,
+     0.4099
+    ],
+    "head": true,
+    "at": [
+     -729.09,
+     392.86
+    ],
+    "pole": [
+     -732.43,
+     400.67
+    ],
+    "class": "mapped",
+    "x": -721.31,
+    "y": 389.62,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5654378197@98+",
+    "node": 5654378197,
+    "edge": 98,
+    "dir": 1,
+    "toward": [
+     0.9909,
+     0.1344
+    ],
+    "head": true,
+    "at": [
+     -5141.88,
+     1657.56
+    ],
+    "pole": [
+     -5138.36,
+     1656.08
+    ],
+    "class": "mapped",
+    "x": -5141.84,
+    "y": 1657.72,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5654378322@645-",
+    "node": 5654378322,
+    "edge": 645,
+    "dir": -1,
+    "toward": [
+     -0.9999,
+     0.0159
+    ],
+    "head": true,
+    "at": [
+     -784.97,
+     1277.81
+    ],
+    "pole": [
+     -797.19,
+     1281.38
+    ],
+    "class": "mapped",
+    "x": -785.53,
+    "y": 1277.72,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "5663878318@210-",
+    "node": 5663878318,
+    "edge": 210,
+    "dir": -1,
+    "toward": [
+     -0.9908,
+     -0.1352
+    ],
+    "head": true,
+    "at": [
+     -4829.12,
+     1703.23
+    ],
+    "pole": [
+     -4837.31,
+     1704.62
+    ],
+    "class": "mapped",
+    "x": -4829.29,
+    "y": 1703.24,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "6657441838@654+",
+    "node": 6657441838,
+    "edge": 654,
+    "dir": 1,
+    "toward": [
+     0.998,
+     -0.0636
+    ],
+    "head": true,
+    "at": [
+     -764.25,
+     -1508.62
+    ],
+    "pole": [
+     -754.79,
+     -1515.2
+    ],
+    "class": "road",
+    "x": -763.91,
+    "y": -1511.03,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "7126725314@482-",
+    "node": 7126725314,
+    "edge": 482,
+    "dir": -1,
+    "toward": [
+     -0.9855,
+     -0.1697
+    ],
+    "head": false,
+    "at": [
+     -1596.03,
+     1086.47
+    ],
+    "pole": [
+     -1610.51,
+     1086.28
+    ],
+    "class": "guards",
+    "x": -1607.71,
+    "y": 1083.95,
+    "answer": "missing: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); its stop line and head lie within 1 m of 3750570060@482-'s, answered on that head's card: one head, kept there (#1068, the import's duplicate check)",
+    "same": "3750570060@482-"
+   },
+   {
+    "id": "7360502784@203-",
+    "node": 7360502784,
+    "edge": 203,
+    "dir": -1,
+    "toward": [
+     -0.9983,
+     -0.0588
+    ],
+    "head": true,
+    "at": [
+     -4545.02,
+     150.16
+    ],
+    "pole": [
+     -4548.89,
+     152.18
+    ],
+    "class": "mapped",
+    "x": -4545.29,
+    "y": 149.76,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "7360519991@203-",
+    "node": 7360519991,
+    "edge": 203,
+    "dir": -1,
+    "toward": [
+     -0.9953,
+     -0.0973
+    ],
+    "head": true,
+    "at": [
+     -3012.04,
+     166.07
+    ],
+    "pole": [
+     -3015.17,
+     167.29
+    ],
+    "class": "mapped",
+    "x": -3012.01,
+    "y": 166.02,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
     "id": "7360520000@*",
@@ -10756,6 +12166,70 @@
     "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
    },
    {
+    "id": "7490635720@1989-",
+    "node": 7490635720,
+    "edge": 1989,
+    "dir": -1,
+    "toward": [
+     -0.9077,
+     0.4197
+    ],
+    "head": false,
+    "class": "guards",
+    "x": 5213.76,
+    "y": -3120.28,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "7706715349@1001-",
+    "node": 7706715349,
+    "edge": 1001,
+    "dir": -1,
+    "toward": [
+     -0.7472,
+     0.6646
+    ],
+    "head": true,
+    "at": [
+     957.19,
+     -1538.23
+    ],
+    "pole": [
+     956.08,
+     -1532.45
+    ],
+    "class": "mapped",
+    "x": 957.33,
+    "y": -1538.08,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8373017819@188+",
+    "node": 8373017819,
+    "edge": 188,
+    "dir": 1,
+    "toward": [
+     0.979,
+     -0.204
+    ],
+    "head": true,
+    "at": [
+     -5474.03,
+     -113.62
+    ],
+    "pole": [
+     -5469.22,
+     -118.52
+    ],
+    "class": "mapped",
+    "x": -5473.01,
+    "y": -113.73,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
     "id": "8378773546@*",
     "node": 8378773546,
     "head": false,
@@ -10796,6 +12270,102 @@
     "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
    },
    {
+    "id": "8457661519@431+",
+    "node": 8457661519,
+    "edge": 431,
+    "dir": 1,
+    "toward": [
+     0.5447,
+     0.8386
+    ],
+    "head": true,
+    "at": [
+     -1517.01,
+     -5009.82
+    ],
+    "pole": [
+     -1513.63,
+     -5009.8
+    ],
+    "class": "mapped",
+    "x": -1516.29,
+    "y": -5008.8,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8461434480@584+",
+    "node": 8461434480,
+    "edge": 584,
+    "dir": 1,
+    "toward": [
+     0.9355,
+     -0.3532
+    ],
+    "head": true,
+    "at": [
+     -1264.98,
+     -2686.5
+    ],
+    "pole": [
+     -1263.74,
+     -2691.88
+    ],
+    "class": "mapped",
+    "x": -1268.67,
+    "y": -2684.99,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8461837285@422+",
+    "node": 8461837285,
+    "edge": 422,
+    "dir": 1,
+    "toward": [
+     0.8627,
+     0.5057
+    ],
+    "head": true,
+    "at": [
+     -1760.07,
+     -4702.19
+    ],
+    "pole": [
+     -1755.09,
+     -4701.73
+    ],
+    "class": "mapped",
+    "x": -1760.03,
+    "y": -4702.21,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8480993913@446+",
+    "node": 8480993913,
+    "edge": 446,
+    "dir": 1,
+    "toward": [
+     0.0699,
+     0.9976
+    ],
+    "head": true,
+    "at": [
+     -1677.88,
+     -1537.27
+    ],
+    "pole": [
+     -1675.16,
+     -1532.89
+    ],
+    "class": "mapped",
+    "x": -1677.78,
+    "y": -1537.46,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
     "id": "8481134122@236+",
     "node": 8481134122,
     "edge": 236,
@@ -10814,6 +12384,166 @@
     "y": -1398.29,
     "answer": "wrong position: click where its stop line is",
     "source": "maintainer, #1068 (2026-12-05): a street-view photo of Erbenova shows the eastbound head on the pole at the corner of the side street, 9 m past OSM railway=signal 8481134122, where the car-signal head stood before"
+   },
+   {
+    "id": "8532701228@2047-",
+    "node": 8532701228,
+    "edge": 2047,
+    "dir": -1,
+    "toward": [
+     -0.91,
+     0.4147
+    ],
+    "head": true,
+    "at": [
+     6223.18,
+     1823.67
+    ],
+    "pole": [
+     6209.49,
+     1836.44
+    ],
+    "class": "mapped",
+    "x": 6223.19,
+    "y": 1823.56,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8535984306@1882-",
+    "node": 8535984306,
+    "edge": 1882,
+    "dir": -1,
+    "toward": [
+     -0.9393,
+     -0.3431
+    ],
+    "head": true,
+    "at": [
+     4465.89,
+     -2355.21
+    ],
+    "pole": [
+     4461.77,
+     -2353.65
+    ],
+    "class": "road",
+    "x": 4456.78,
+    "y": -2357.23,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8549671625@2071-",
+    "node": 8549671625,
+    "edge": 2071,
+    "dir": -1,
+    "toward": [
+     -0.978,
+     0.2088
+    ],
+    "head": true,
+    "at": [
+     6782.45,
+     -2032.98
+    ],
+    "pole": [
+     6778.73,
+     -2030.13
+    ],
+    "class": "mapped",
+    "x": 6782.42,
+    "y": -2033.31,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8595905259@249-",
+    "node": 8595905259,
+    "edge": 249,
+    "dir": -1,
+    "toward": [
+     -0.9066,
+     -0.4219
+    ],
+    "head": false,
+    "class": "guards",
+    "x": -2300.42,
+    "y": -5336.5,
+    "answer": "removed rightly: no head here",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8699401593@1352+",
+    "node": 8699401593,
+    "edge": 1352,
+    "dir": 1,
+    "toward": [
+     0.7424,
+     0.67
+    ],
+    "head": true,
+    "at": [
+     3884.44,
+     1031.51
+    ],
+    "pole": [
+     3893.74,
+     1034.64
+    ],
+    "class": "mapped",
+    "x": 3884.45,
+    "y": 1031.28,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "8699401595@1624+",
+    "node": 8699401595,
+    "edge": 1624,
+    "dir": 1,
+    "toward": [
+     0.5365,
+     0.8439
+    ],
+    "head": true,
+    "at": [
+     3900.78,
+     1016.76
+    ],
+    "pole": [
+     3905.14,
+     1018.81
+    ],
+    "class": "mapped",
+    "x": 3899.48,
+    "y": 1014.64,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "9595872926@690+",
+    "node": 9595872926,
+    "edge": 690,
+    "dir": 1,
+    "toward": [
+     0.0586,
+     0.9983
+    ],
+    "head": true,
+    "at": [
+     -744.47,
+     -2159.14
+    ],
+    "pole": [
+     -738.74,
+     -2154.21
+    ],
+    "class": "road",
+    "x": -743.5,
+    "y": -2152.04,
+    "answer": "wrong position: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    }
   ]
  },
