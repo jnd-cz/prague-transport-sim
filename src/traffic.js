@@ -212,7 +212,7 @@ export function carPose(hf, x, y, hx, hy, a = 1.6, b = 0.8) {
 
 // a road the survey's deck carries (Traffic._deckFn): a point this near its stretch's chord (half a wide road and its
 // curve) reads the deck within DECK_JOIN m of the span (tools/network.py's)
-const DECK_NEAR = 12, DECK_JOIN = 1;
+const DECK_NEAR = 12, DECK_JOIN = 1, DECK_PAST = 10, DECK_EASE = 8;
 
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
@@ -365,12 +365,21 @@ export class Traffic {
   _deckFn(dk, ground) {
     return (x, y) => {
       for (const [xa, ya, za, xb, yb, zb] of dk) {
-        const ex = xb - xa, ey = yb - ya, l2 = ex * ex + ey * ey || 1e-9;
-        const t = ((x - xa) * ex + (y - ya) * ey) / l2;
-        // (past a stretch's ends the street: clamped there, a car stood on the end's height 12 m on)
-        if (t < 0 || t > 1 || (xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
+        const ex = xb - xa, ey = yb - ya, l2 = ex * ex + ey * ey || 1e-9, len = Math.sqrt(l2);
+        const t = ((x - xa) * ex + (y - ya) * ey) / l2, e = DECK_PAST / len;
+        if (t < -e || t > 1 + e || (xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
         const span = za + (zb - za) * t, z = ground.dtm?.deckAt(x, y, span, DECK_JOIN);
-        if (z !== null && z !== undefined) return z + 0.02;
+        if (z !== null && z !== undefined) {
+          // (eased onto the deck over DECK_EASE m from each end, where the span starts at the street's own height: a
+          // deck's edge 0.2-0.3 m over the street drawn before it pitched the cars 13 % eased over 3 m, Hlavní nádraží's
+          // sister ramp)
+          const k = Math.min(1, Math.max(0, Math.min(t, 1 - t) * len / DECK_EASE));
+          return span + (z + 0.02 - span) * k;
+        }
+        // (past a stretch's ends a deck near the span continued, else the street: the road's own end lies where its
+        // junction's connector runs on over the deck, and fell to the street there, a dip of 0.5 m; held at the end's
+        // height, a car stood on it 12 m on)
+        if (t < 0 || t > 1) continue;
         // (between the deck's end and where the road meets it again: the span, never under the street)
         return Math.max(span, ground.surface(x, y));
       }

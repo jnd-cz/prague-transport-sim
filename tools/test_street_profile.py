@@ -83,7 +83,7 @@ class DeckJoints(unittest.TestCase):
         from types import SimpleNamespace
 
         class Decks:
-            def at(self, x, y):
+            def at(self, x, y, ref=None):
                 return np.atleast_1d(np.where(np.asarray(x) < 0, deck, np.nan)).astype(float)
 
         class Raster:

@@ -82,8 +82,10 @@ VERSION = 4  # (2: the heights Start stands things on, #682; 3: our stops' one r
 DECK = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}
 DECK_STEP = 2.0   # m along a road
 FIT_LEVEL = 1.0   # m off the survey's height at a road's centre: a carriageway beside it on another level is not its own
-DECK_CLEAR = 2.5  # m over the road's own surface: the deck stands on a structure there (zps_decks.RAMP_OVER is 4 for a deck
-# over IPR somewhere; here a car's own street, one storey down: 2.5 m is less than any clearance under a deck)
+DECK_CLEAR = 0.3  # m over the road's own surface: the deck, not the street drawn under it, is what the road drives on
+# where the road comes onto it at its level (DECK_JOIN). 2.5 m (a structure over a storey) missed Hlavní nádraží's
+# sister ramp, line 9 (1066, -308): its deck 0.6-1.3 m over a parking area that sags under the lidar, the deck within
+# 0.1-0.4 m of it; a street under a deck never comes onto it at its edge, the join tells them apart
 DECK_JOIN = 1.0   # m: the deck meets the road's surface where the road comes onto it; a street under a bridge stays a
 # storey under it, the deck's slab and the clearance (4.2 m and more for cars). At Hlavní nádraží 0.13 m where the ramp
 # comes onto the bridge, 0.84 m where it leaves the invented deck (zps_decks.invent); with 2 m, two roads on line 9 took
@@ -699,8 +701,9 @@ class Decks:
             self.corners.append(np.asarray([q for r in rings for q in r], float))
         self.tree = shapely.STRtree(self.polys) if self.polys else None
 
-    def at(self, x, y):
-        """The highest deck's height at each point, NaN where none holds it."""
+    def at(self, x, y, ref=None):
+        """The highest deck's height at each point, NaN where none holds it; with ref (a height per point), the deck
+        nearest it (overlapping decks: Hlavní nádraží's sister ramp has two 0.2-0.5 m apart, the lower on the lidar)."""
         import shapely
         x, y = np.asarray(x, float), np.asarray(y, float)
         out = np.full(len(x), np.nan)
@@ -711,7 +714,10 @@ class Decks:
             c = self.corners[j]
             w = 1 / (((c[:, 0] - x[i]) ** 2 + (c[:, 1] - y[i]) ** 2) ** 2 + 1e-3)
             z = float((w * c[:, 2]).sum() / w.sum())
-            if not z <= out[i]:
+            if ref is None or not np.isfinite(ref[i]):
+                if not z <= out[i]:
+                    out[i] = z
+            elif not abs(z - ref[i]) >= abs(out[i] - ref[i]):
                 out[i] = z
         return out
 
@@ -1199,6 +1205,9 @@ class Network:
             off = ~np.isfinite(zg)
             if off.any() and self.survey.grid:
                 zg[off] = self.survey.grid.height(x[off], y[off]) + 0.12
+            # (of overlapping decks the one nearest the road's own level: the highest gave a stretch's end on the upper
+            # of two 0.5 m apart, and the page's cars, reading the deck nearest the span, jumped between them, 21 %)
+            zd = decks.at(x, y, ref=zg)
             # (a stretch runs on while a deck is over the road, clear of its surface or at its level: where the street is
             # built up to the deck's edge beneath it, a run broke in two, and the cars past the first fell into the
             # cutting at the second, Hlavní nádraží's ramp on its place's street, 2026-12-06)

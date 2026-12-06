@@ -352,7 +352,7 @@ class DeckStretches(unittest.TestCase):
     @staticmethod
     def decks(z, x0=20, x1=40):
         class D:
-            def at(self, x, y):
+            def at(self, x, y, ref=None):
                 x = np.asarray(x, float)
                 return np.where((x >= x0) & (x <= x1), z(x), np.nan)
         return D()
@@ -389,6 +389,13 @@ class DeckStretches(unittest.TestCase):
         net, road = self.net(lambda x: np.where((x > 20) & (x < 30) | (x > 34) & (x < 40), 197.0, 205.0 - 0.05 * x))
         self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: 205.0 - 0.05 * x)), 1)
         self.assertEqual(len(road["dk"]), 1)
+
+    def test_of_overlapping_decks_the_one_at_the_roads_level(self):
+        """Hlavní nádraží's sister ramp: two decks 0.5 m apart over its foot, the lower on the lidar."""
+        sq = lambda z: {"c": "road", "l": 1, "r": [[0, 0, z], [10, 0, z], [10, 10, z], [0, 10, z]]}  # noqa: E731
+        d = nw.Decks("9", areas=[sq(203.6), sq(203.1)])
+        self.assertAlmostEqual(d.at([5.0], [5.0])[0], 203.6)
+        self.assertAlmostEqual(d.at([5.0], [5.0], ref=np.array([202.9]))[0], 203.1)
 
     def test_bridges_keep_their_own(self):
         net, road = self.net(lambda x: np.where((x > 20) & (x < 40), 197.0, 205.0), {"b": 1, "t": 0, "path": nw.Path([[0, 0], [60, 0]])})

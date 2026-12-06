@@ -659,14 +659,27 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   invented where along a car road the surface model stands more than 2.5 m over the terrain and over what the survey
   draws at level 0 for 3 m or more, runs on without a step and meets the terrain within 0.5 m within 4 m of each end
   (the abutment smears over the 1 m cells: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past): the road's width
-  there, less the survey's decks, at the surface model's profile shifted by what the survey's deck keeps from it where
-  they meet. Without the level-0 test it invented 4-10 a line, the surface 0.1-1.5 m over the terrain's median
-  (culverts the survey draws the street across); with it 1 / 3 / 4 / 4 / 4 (lines 9, 17, 22, 23, 37: the ramp, 84 m²;
+  there at the surface model's profile, averaged over 3 m either side (its 1 m cells see joints and cars: 4.5 % for
+  2 m, then 10 %), shifted by an offset blended straight from the abutment, 4 m before the road leaves the ground, to
+  where it comes back: the survey deck's offset there, else the street's (the survey's level 0 where it lies on the
+  terrain, else the terrain: the ramp's end has the connector's road drawn 2.9 m under it, going down into the
+  cutting). The survey's road deck along it gives up the road's band and its corners over the road within 1 m of the
+  profile take it, unless it draws the whole road's deck (Národní by the theatre). At the ramp the survey's deck runs
+  0.45 m over the surface model, its street before the bridge 0.35 m, the street after it 0.1 m, while the surface
+  model along the lane falls a steady 7-9 %: with the survey's deck as drawn and the offset dropped in its last 5 m a
+  car fell 17-22 %, now 10-11 % (the check's 12 %; the sister ramp, on a deck the survey draws whole, 10.4 %). Lines
+  9 / 17 / 22 / 23 / 37: survey decks cut 1 / 3 / 0 / 0 / 0, corners moved 5 / 6 / 0 / 0 / 7. Without the level-0
+  test it invented 4-10 a line, the surface 0.1-1.5 m over the terrain's median (culverts the survey draws the street
+  across); with it 1 / 2 / 4 / 4 / 4 (lines 9, 17, 22, 23, 37: the ramp, 173 m² with the band its survey deck gave up;
   Svatovítská over the railway by Hradčanská on lines 22 and 23). The cars' network then puts a road OSM tags no bridge
-  on the deck where the deck stands 2.5 m clear of the road's own surface for 2 m or more and meets it within 1 m
-  where the road comes on or leaves (within 6 m of the deck's end): with 2 m and single samples, line 9 had seven,
-  two of them a deck 1.9 m over a junction; with these, the ramp alone. The page stands its cars on the deck nearest
-  the span between those heights, on the span where no deck is (never under the street).
+  on the deck where the deck stands 0.3 m clear of the road's own surface for 2 m or more and meets it within 1 m
+  where the road comes on or leaves (within 6 m of the deck's end), of overlapping decks the one nearest the road's
+  level: with 2 m and single samples, line 9 had seven, two of them a deck 1.9 m over a junction; with 2.5 m clear,
+  the ramp alone, its sister's deck 0.6-1.3 m over a parking area sagging under the lidar left on the ground; with
+  0.3 m, five (the two ramps and three roads at Anděl's Na Knížecí, 50.0727 N 14.400 E, to look at). The page stands
+  its cars on the deck nearest the span between those heights, eased onto it over 8 m from each end, a deck near the
+  span 10 m past the ends (the road ends where its junction's connector runs on over the deck), and on the span where
+  no deck is (never under the street).
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data

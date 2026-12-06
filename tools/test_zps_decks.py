@@ -443,19 +443,51 @@ class Invent(unittest.TestCase):
         return np.where((x > 40) & (x < 60), 192.0, GROUND)
 
     def test_the_rest_of_a_bridge_the_survey_draws_half_of(self):
-        """Hlavní nádraží's ramp: the survey's deck on the first half of the bridge, 0.4 m over the surface model; the
-        rest invented at the surface model's height, the 0.4 m blended out to the ground at its far end."""
-        deck = area([(40, -4, 200.4), (50, -4, 200.4), (50, 4, 200.4), (40, 4, 200.4)])
+        """Hlavní nádraží's ramp: the survey's deck from the street over the first half of the bridge, 0.4 m over the
+        surface model; the rest invented at the surface model's height, and both on one offset from it, blended from
+        the survey deck's 0.4 m at its abutment (x 36, 4 m before the road comes on) to the street's height where it
+        leaves (x 60). The survey's deck gives the road's band over the run to the deck along it, cut at x 40.5."""
+        deck = area([(38, -4, 200.4), (50, -4, 200.4), (50, 4, 200.4), (38, 4, 200.4)])
         areas = [deck]
         out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
-        self.assertEqual((out["areas"], out["roads"]), (1, 1))
+        self.assertEqual((out["areas"], out["roads"], out["moved"], out["cut"]), (1, 1, 4, 1))
+        r = np.asarray(deck["r"], float)
+        self.assertEqual((r[:, 0].min(), r[:, 0].max()), (38, 40.5))
+        self.assertTrue(np.allclose(r[:, 2], 200 + 0.4 * (60 - r[:, 0]) / 24, atol=0.015))
         new = np.asarray(areas[1]["r"], float)
         self.assertEqual((areas[1]["l"], areas[1]["c"], areas[1]["inv"]), (1, "road", 1))
-        self.assertAlmostEqual(new[:, 0].min(), 50, delta=0.1)
+        self.assertAlmostEqual(new[:, 0].min(), 40.5, delta=0.1)
         self.assertAlmostEqual(new[:, 0].max(), 59.5, delta=0.6)
-        self.assertAlmostEqual(new[np.argmin(new[:, 0]), 2], 200.4, delta=0.05)
-        self.assertLess(new[np.argmax(new[:, 0]), 2], 200.1)
+        self.assertAlmostEqual(new[np.argmin(new[:, 0]), 2], 200.325, delta=0.01)
+        mid = np.abs(new[:, 0] - 50) < 1.5
+        self.assertTrue(np.allclose(new[mid, 2], 200.167, atol=0.04))
+        self.assertLess(new[np.argmax(new[:, 0]), 2], 200.05)  # (the street there: the terrain, the surface's)
         self.assertAlmostEqual(new[:, 1].max() - new[:, 1].min(), 8, delta=0.1)
+
+    def test_a_bridge_the_survey_draws_whole_is_left_to_it(self):
+        deck = area([(38, -4, 200.4), (62, -4, 200.4), (62, 4, 200.4), (38, 4, 200.4)])
+        areas = [deck]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["areas"], out["moved"], out["cut"], len(areas)), (0, 0, 0, 1))
+        self.assertEqual([q[2] for q in deck["r"]], [200.4] * 4)
+
+    def test_a_deck_over_the_road_keeps_its_outline(self):
+        """A survey road deck 5 m over the road's profile (a bridge over the ramp) is not cut, the band goes round it."""
+        over = area([(45, -4, 205.0), (48, -4, 205.0), (48, 4, 205.0), (45, 4, 205.0)])
+        areas = [over]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["cut"], len(over["r"])), (0, 4))
+        self.assertEqual(out["areas"], 2)
+
+    def test_the_end_meets_the_street_not_a_road_drawn_down_into_the_cutting(self):
+        """Hlavní nádraží's ramp: where it leaves the deck, the survey draws the connector's road at level 0 going down
+        into the cutting under it; the deck ends at the terrain's height, which the street keeps, not 0.5 m under it."""
+        conn = area([(55, -4, 192.0), (75, -4, 199.0), (75, 4, 199.0), (55, 4, 192.0)], level=0)
+        areas = [conn]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 1)
+        new = np.asarray(areas[1]["r"], float)
+        self.assertGreater(new[np.argmax(new[:, 0]), 2], 199.9)
 
     def test_a_street_under_a_bridge(self):
         """The surface steps up to the bridge over the street: the road does not come onto it, nothing is invented."""

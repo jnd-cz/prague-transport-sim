@@ -925,7 +925,8 @@ class Decks:
                 self.corners.append(np.asarray(a["r"], float))
         self.tree = shapely.STRtree(self.polys) if self.polys else None
 
-    def at(self, x, y):
+    def at(self, x, y, ref=None):
+        """With ref (a height), of overlapping decks the one nearest it, else the highest."""
         import shapely
         import zps_decks
         x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
@@ -934,7 +935,10 @@ class Decks:
             return out
         for i, j in zip(*self.tree.query(shapely.points(x, y), predicate="within")):
             z = zps_decks._deck_z(self.corners[j], x[i], y[i])
-            if not z <= out[i]:
+            if ref is None:
+                if not z <= out[i]:
+                    out[i] = z
+            elif not abs(z - ref) >= abs(out[i] - ref):
                 out[i] = z
         return out
 
@@ -951,7 +955,9 @@ def deck_joints(ctx, p, a, b, in_cover):
     for i, j, step in ((a, a - 1, 1), (b - 1, b, -1)):
         if not (0 <= j < len(p) and in_cover[j]):
             continue
-        zd = float(decks.at(p[j, 0], p[j, 1])[0])
+        # (of overlapping decks the one nearest the terrain beside it)
+        zt0 = float(np.asarray(raw.sample(np.array([p[i, 0] + F.E0]), np.array([p[i, 1] + F.N0])), float)[0])
+        zd = float(decks.at(p[j, 0], p[j, 1], ref=zt0 if np.isfinite(zt0) else None)[0])
         if not np.isfinite(zd):
             continue
         # (the first sample within JOINT_REACH of the deck where IPR sees open ground, its terrain there)

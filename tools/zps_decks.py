@@ -75,6 +75,7 @@ INVENT_CLEAR = 2.5  # m of the surface over the terrain along a car road: a stru
 INVENT_JOIN = 0.5   # m: the surface meets the terrain where the road comes onto the structure and leaves it
 INVENT_MIN = 3.0    # m of road at least: a structure, not a car or a sign the cover misses
 INVENT_STEP = 1.0   # m along the road
+INVENT_SMOOTH = 3.0  # m either side along the road the deck's profile averages the surface over (below)
 INVENT_REACH = 4.0  # m past the structure the surface may take to meet the terrain: the abutment, its edge smeared over the
 # model's 1 m cells (Hlavní nádraží: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past)
 STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plane a run off it takes
@@ -748,6 +749,23 @@ def _deck_z(corners, x, y):
     return float((w * corners[:, 2]).sum() / w.sum())
 
 
+def _cut_outline(cs, was, line, s, z):
+    """A ring of a deck cut along a road's band: the corners it had keep their heights (was: (x, y) to cm), the new ones
+    on the band's edge, and every 3 m along an edge between two of them, the road's profile z at s along line."""
+    cs = np.asarray(cs)[:-1, :2]
+    key = lambda q: (round(float(q[0]), 2), round(float(q[1]), 2))  # noqa: E731
+    pts = []
+    for p0, p1 in zip(cs, np.roll(cs, -1, axis=0)):
+        n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0))) if key(p0) not in was and key(p1) not in was else 1
+        pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
+    out = []
+    for q in pts:
+        k = key(q)
+        zq = was.get(k)
+        out.append([k[0], k[1], zq if zq is not None else round(float(np.interp(line.project(shapely.Point(q)) + s[0], s, z)), 2)])
+    return out
+
+
 def invent(areas, roads, surface, ground):
     """Decks the survey does not draw where a car road runs on a structure (in place: appended to areas, level 1,
     class road, `inv` 1). Along each car road OSM tags no bridge or tunnel (data.roads: `c`, 5 m wide or more), every
@@ -757,12 +775,14 @@ def invent(areas, roads, surface, ground):
     the terrain within INVENT_JOIN where the road comes onto it and leaves it, a structure carries the road: a bridge
     or a ramp's span. (A street under a bridge does not come onto it: the surface steps up to the bridge over it.) Where
     the survey's own deck (DECK_CLASSES, level 1+) is not there, the road's width over the run takes a deck at the
-    surface model's heights along it, shifted by what the survey's deck keeps from the surface where they meet (blended
-    along it, none where it meets the ground). Returns {"areas": n, "m2": area, "roads": n}."""
-    out = {"areas": 0, "m2": 0.0, "roads": 0}
+    surface model's heights along it, shifted by an offset blended straight from where the road comes onto it to where
+    it leaves (the survey deck's offset from the surface there, else the street's); the survey deck's corners over the
+    road within SURFACE_TOL of that profile take it too. Returns {"areas": n, "m2": area, "roads": n, "moved": the
+    survey decks' corners}."""
+    out = {"areas": 0, "m2": 0.0, "roads": 0, "moved": 0, "cut": 0}
     if surface is None:
         return out
-    decks, corners, flat, flat_c = [], [], [], []
+    decks, corners, deck_src, flat, flat_c = [], [], [], [], []
     for a in areas:
         if a["l"] < 0 or len(a["r"]) < 3 or any(q[2] is None for q in a["r"]):
             continue
@@ -772,8 +792,11 @@ def invent(areas, roads, surface, ground):
         if poly.is_empty:
             continue
         (decks if a["l"] >= 1 else flat).append(poly)
+        if a["l"] >= 1:
+            deck_src.append(a)
         (corners if a["l"] >= 1 else flat_c).append(np.asarray(a["r"], float))
     tree = shapely.STRtree(decks) if decks else None
+    cut = set()
     ground0 = shapely.STRtree(flat) if flat else None
     new = []
     for r in roads:
@@ -795,6 +818,12 @@ def invent(areas, roads, surface, ground):
                 z0[k] = _deck_z(flat_c[d], x[k], y[k])
         with np.errstate(invalid="ignore"):
             lifted = (sd - tg > INVENT_CLEAR) & (sd - z0 > INVENT_CLEAR)
+        # (the deck's profile: the surface averaged over INVENT_SMOOTH either side, its 1 m cells seeing joints, kerbs and
+        # cars: along the ramp's centre line it fell 4.5 % for 2 m, then 10 %, and the cars drove 12.5 %)
+        fin = np.isfinite(sd)
+        w = np.ones(min(2 * int(round(INVENT_SMOOTH / INVENT_STEP)) + 1, len(s) - 1 + len(s) % 2))  # (odd, no longer than s)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            sm = np.convolve(np.where(fin, sd, 0), w, "same") / np.convolve(fin.astype(float), w, "same")
         i, made = 0, False
         while i < len(s):
             if not lifted[i]:
@@ -820,27 +849,98 @@ def invent(areas, roads, surface, ground):
                     continue
             # (the survey's deck along it: its height less the surface's where a sample lies on it, within TOL; at the
             # ends, on the ground, none unless a deck is there)
-            ss, zs = s[a:b + 1], seg
+            ss, zs = s[a:b + 1], sm[a:b + 1]
             off = np.full(len(ss), np.nan)
             if tree is not None:
                 for k, d in zip(*tree.query(shapely.points(x[a:b + 1], y[a:b + 1]), predicate="within")):
                     o = _deck_z(corners[d], x[a + k], y[a + k]) - zs[k]
                     if abs(o) <= TOL and (np.isnan(off[k]) or abs(o) < abs(off[k])):
                         off[k] = o
+            # (where the road comes onto it from the street and leaves it for the street, what the street keeps from the
+            # surface: the survey's level 0 where it lies on the terrain within INVENT_JOIN, else the terrain, which meets
+            # the surface there within INVENT_JOIN: the deck meets the street at both ends. Blended to the surface itself
+            # over the 12 m to its far end, the ramp's invented deck fell at 15 %; held at the survey deck's offset all
+            # along, it ended 0.6 m over the street, which fell 18 % back to it; taking the level 0 drawn there (the
+            # connector's, sagging 2.9 m under the ramp's end into the cutting) it fell 22 %)
             for e in (0, len(ss) - 1):
                 if np.isnan(off[e]):
-                    off[e] = 0.0
-            known = np.isfinite(off)
-            off = np.interp(ss, ss[known], off[known])
+                    k = a + e
+                    st = z0[k] if np.isfinite(z0[k]) and abs(z0[k] - tg[k]) <= INVENT_JOIN else tg[k]
+                    d = st - zs[e]
+                    off[e] = float(np.clip(d, -INVENT_JOIN, INVENT_JOIN)) if np.isfinite(d) else 0.0
+            # (the survey's deck along the road and the one invented beside it are one deck, the surface's profile
+            # shifted by an offset blended straight from its abutment, INVENT_REACH before where the road comes onto
+            # it, to where it leaves: the survey's deck at Hlavní nádraží's ramp runs 0.45 m over the surface model to
+            # 2 m before the street, which keeps 0.1 m; the cars fell 17 % there, on the surface's 7-9 %; blended from
+            # where the road comes on, 12.2 %, the survey's street before it 0.35 m over the surface)
+            e0 = int(np.searchsorted(s, s[a] - INVENT_REACH))
+            e1 = int(np.searchsorted(s, s[b] + INVENT_REACH, side="right")) - 1
+            knots, ends = [s[e0], ss[-1]], [off[0], off[-1]]
+            off = np.interp(ss, knots, ends)
             line = shapely.LineString(np.column_stack([x[a:b + 1], y[a:b + 1]]))
             # (over the structure and its abutments: from half a step past where the road comes onto it to half a step
             # before where it leaves it; the approaches lie on the ground and are drawn there)
             band = shapely.ops.substring(line, INVENT_STEP / 2, s[b] - ss[0] - INVENT_STEP / 2).buffer(
                 r["w"] / 2, cap_style="flat")
             if tree is not None:
+                # (where the survey draws the whole road's deck, nothing: at Národní by the theatre its deck went)
                 near = tree.query(band)
                 if len(near):
-                    band = band.difference(shapely.union_all([decks[k] for k in near]))
+                    left = band.difference(shapely.union_all([decks[k] for k in near]))
+                    if not any(g.geom_type == "Polygon" and g.area >= 4 for g in getattr(left, "geoms", [left])):
+                        continue
+                # (the survey deck's corners over the road from INVENT_REACH before where it comes on to INVENT_REACH
+                # after it leaves, within SURFACE_TOL of the profile: this deck, not one over or under it; the profile
+                # past where it leaves at its offset. Moved within the run alone, the ramp's deck kept 0.5 m over the
+                # surface on its abutment and fell 0.15 m in 4 m to the run's 0.35 m)
+                se, ze = s[e0:e1 + 1], sm[e0:e1 + 1]
+                ze = ze + np.interp(se, knots, ends)
+                fin = np.isfinite(ze)
+                line_e = shapely.LineString(np.column_stack([x[e0:e1 + 1], y[e0:e1 + 1]]))
+                reach = line_e.buffer(r["w"] / 2, cap_style="flat")
+                for d in tree.query(reach):
+                    for ring in [deck_src[d]["r"]] + list(deck_src[d].get("h") or []):
+                        for q in ring:
+                            if q[2] is None or not reach.covers(shapely.Point(q[0], q[1])):
+                                continue
+                            zz = float(np.interp(line_e.project(shapely.Point(q[0], q[1])) + se[0], se[fin], ze[fin]))
+                            if abs(q[2] - zz) <= SURFACE_TOL and round(zz, 2) != q[2]:
+                                q[2] = round(zz, 2)
+                                out["moved"] += 1
+                # (a survey road deck on the profile gives up the road's band to the deck along it, its outline cut
+                # along the band's edges at the profile's heights: the page reads a deck inside from its outline, and
+                # the ramp's survey deck reaches 6 m past the road to the connector under the Magistrála, which held
+                # the lane 0.15-0.2 m off the profile between its corners, 12-13 % on the surface's 8 %)
+                keep = []
+                for d in tree.query(band):
+                    src, part = deck_src[d], decks[d].intersection(band)
+                    if src["c"] != "road" or d in cut or part.area < 1:
+                        keep.append(d)
+                        continue
+                    c = part.representative_point()
+                    zz = float(np.interp(line_e.project(c) + se[0], se[fin], ze[fin]))
+                    if abs(_deck_z(np.asarray(src["r"], float), c.x, c.y) - zz) > SURFACE_TOL:
+                        keep.append(d)
+                        continue
+                    rest = decks[d].difference(band)
+                    pieces = sorted((p for p in getattr(rest, "geoms", [rest]) if p.geom_type == "Polygon" and p.area >= 1),
+                                    key=lambda p: -p.area)
+                    if not pieces:
+                        keep.append(d)
+                        continue
+                    was = {(round(q[0], 2), round(q[1], 2)): q[2] for ring in [src["r"]] + list(src.get("h") or []) for q in ring}
+                    for pi, p in enumerate(pieces):
+                        tgt = src if pi == 0 else {k: v for k, v in src.items() if k not in ("r", "h")}
+                        tgt["r"] = _cut_outline(p.exterior.coords, was, line_e, se[fin], ze[fin])
+                        tgt.pop("h", None)
+                        if p.interiors:
+                            tgt["h"] = [_cut_outline(h.coords, was, line_e, se[fin], ze[fin]) for h in p.interiors]
+                        if pi:
+                            new.append(tgt)
+                    cut.add(d)
+                    out["cut"] += 1
+                if keep:
+                    band = band.difference(shapely.union_all([decks[k] for k in keep]))
             for g in getattr(band, "geoms", [band]):
                 if g.geom_type != "Polygon" or g.area < 4:
                     continue
