@@ -1880,9 +1880,27 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     30–38 m long, 8.2 m high: 16 of 16 sampled are portals), the traffic lights' arms over a road (6 m), sign
     gantries, and the tram's brackets: a pole's arm over the track or a span's hangers, 5.3–7.2 m high. Of the 190
     bars over a tram track 60 start at a support a source has, 1 at a lamp, and 71 of the other 129 have a support on
-    their line across the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it: roofs' edges and
-    crowns' branches otherwise make most bars. Within 25 m of the tram tracks and 15 m of the railways: 1,690 bars, 757 portals, 190
-    brackets, 19 arms by a light of the archive's, 724 others.
+    their line across the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it:
+    roofs' edges and crowns' branches otherwise make most bars. Within 25 m of the tram tracks and 15 m of the
+    railways: 1,690 bars, 757 portals, 190 brackets, 19 arms by a light of the archive's, 724 others. The railway's
+    portals stand 8.2 m over the terrain (p10–p90 7.9–8.6) and grow about 5 m a track: over 1 track 7.6 m long
+    (median), 2 tracks 10.2, 3 tracks 16.2, 4 tracks 21.2, 6 tracks 32.1.
+  - **From the rails** (`tools/dsm_corridor.py`): the surface less the top of rail at the nearest track point
+    (data/city.heights.json), so a deck reads 0 and what stands on it its own height. Barrandov's viaducts: portals
+    over both tracks 8–11 m long, 6.9 m over the rail (p10–p90 6.5–7.0), the top level for about 6 m (a half circle
+    and a frame are hard to tell apart at 1 m), off centre: 1.2–2.9 m past one track's axis and 3.4–5.5 m past the
+    other's, the axes 3.0 m apart; 18 seen on the viaducts, 44–48 m apart (p10–p50) where consecutive ones are seen.
+    Across a street at the wire's height (5.2–5.9 m) a piece passing both sides is a span: of 69 in a first pass, 49
+    have a known support on their line across the street (7 when moved 12 m). Over the tracks alone it is a tram, a
+    pantograph or a branch (17 of 189 on a support's line, 38 moved): left out, as is a piece with a road's deck
+    beside it. Along every tram track: 472 pieces, 31 portals (18 on bridges), 37 spans, 404 brackets (3.0–7.3 m
+    long, 5.3–6.5 m over the rail). Krejcárek's viaduct reads flat: its poles' arms are too thin. The city's rail
+    heights miss 7,918 points of 747,095 (half Libeňský most's): read from the surface along the axis there.
+  - **The river bridges' poles** (the lamp posts that carry the wire, and the supports some source has, 1.5–12 m from
+    a track): the old bridges' ornamental posts show, the slim modern poles do not. With a spike within 2 m:
+    Čechův most 19 of 21 lamp posts (in pairs on both edges, the deck between clean), Libeňský most 12 of 13,
+    Mánesův most 6 of 6; Trojský most 3 of 48 lamp posts and 3 of 30 supports; 58 of 160 on ten bridges. The
+    pole-like rule keeps 20 of the 58: a deck's railing and its posts make a spike's ring busy.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
