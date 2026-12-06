@@ -41,6 +41,14 @@ class Strokes(unittest.TestCase):
         self.assertTrue(np.all(P[L == "asphalt"][:, 1] == 1))
 
 
+    def test_only_what_is_on_the_page(self):
+        # (each page's drawing holds the whole spread: the part off the page is the other page's, kept there)
+        doc = {"size": [10, 10], "paths": [{"c": "#0000ff", "w": 0.728, "p": [[[-5, 5], [15, 5]]]}]}
+        P, L = S.strokes(doc, dense=0.5)
+        self.assertTrue(np.all((P[:, 0] >= 0) & (P[:, 0] <= 10)))
+        self.assertEqual(len(P), 21)
+
+
 class Fit(unittest.TestCase):
     def test_a_page_found_from_rough_termini_then_its_rails(self):
         true = np.array([[21.4, 0, -3000.0], [0, 21.4, -5000.0]])

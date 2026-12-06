@@ -16,12 +16,12 @@ locally where it is dense (the centre's two tracks drawn ~50 m apart, lines up t
 - then every 5 m of every edge takes the nearest colour within REACH m on its own side, away from its parallel twin
   (`classify`).
 
-Calibrated 2026-12-06 (`--calibrate`; the graph 346 km, the scheme names a class on 291 km of it): of the user's 17
+Calibrated 2026-12-06 (`--calibrate`; the graph 346 km, the scheme names a class on 285 km of it): of the user's 17
 track-surface answers (truth `trackSurfaceReview`: 13 setts, 4 embedded) the scheme's most frequent class there is the
-answer at 14. Where OSM tags a surface, the scheme says setts on 80 % of OSM's setts and asphalt on 72 % of OSM's
+answer at 15. Where OSM tags a surface, the scheme says setts on 81 % of OSM's setts and asphalt on 73 % of OSM's
 asphalt; OSM's concrete is the scheme's BKV panels on half its length. On the sections the user marked for the styles
-(source `user` or `review`) the scheme's grass is ours on 4.7 of 4.7 km, its panels 1.3 of 2.1, its asphalt 0.4 of 0.6
-(embedded), its open track 0.5 of 0.8, and its setts none of 3.2: those marks are older than the setts style (#574),
+(source `user` or `review`) the scheme's grass is ours on 5.3 of 5.3 km, its asphalt 0.6 of 0.6 (embedded), its panels
+1.5 of 2.5, its open track 0.6 of 0.9, and its setts none of 2.1: those marks are older than the setts style (#574),
 when a paved track was `embedded` whatever it was laid in. A candidate for the styles where they have none (189 km of
 the graph) and for review cards where they part, not a fact over the user's marks.
 """
@@ -64,8 +64,10 @@ WINDOWS = ((900.0, (150.0, 100.0, 70.0)), (600.0, (90.0, 60.0, 45.0)), (400.0, (
 
 
 def strokes(doc, dense=0.2):
-    """The scheme's strokes of one page as points every `dense` pt: (n, 2) page points and their classes: a legend
-    class, its `_49e1` form, or 'rail' (a black hairline: the tracks, also the labels' outlines)."""
+    """The scheme's strokes of one page as points every `dense` pt, only those on the page (`doc['size']`, when
+    given): (n, 2) page points and their classes: a legend class, its `_49e1` form, or 'rail' (a black hairline: the
+    tracks, also the labels' outlines). Each page's drawing holds the whole spread, the part off the page clipped
+    from view: kept, it would put the other page's tracks in twice (p. 18: 26,380 of its 41,335 colour points)."""
     pts, lab = [], []
     for q in doc["paths"]:
         c, w = q["c"], q.get("w", 0)
@@ -85,7 +87,12 @@ def strokes(doc, dense=0.2):
                 for t in np.arange(n) / n:
                     pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
                     lab.append(kind)
-    return np.asarray(pts, float).reshape(-1, 2), np.asarray(lab)
+    P, L = np.asarray(pts, float).reshape(-1, 2), np.asarray(lab)
+    if doc.get("size"):
+        w, h = doc["size"]
+        on = (P[:, 0] >= 0) & (P[:, 0] <= w) & (P[:, 1] >= 0) & (P[:, 1] <= h)
+        P, L = P[on], L[on]
+    return P, L
 
 
 def similarity(src, dst):

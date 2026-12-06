@@ -75,10 +75,37 @@ place is built. The rule is the booklet's table (p. 24): place character → fam
 [catalogue-kerbs-grates.md](catalogue-kerbs-grates.md) §7 and [surfaces.md](surfaces.md); the issue is #1097. The
 places to try it are the 211 km of streets the archive never surveyed (#1089, docs/knowledge.md).
 
+## The track surface maps (track standards pp. 18–22)
+
+Four maps, all vector drawings:
+
+| pages | what | read |
+|---|---|---|
+| 18–19 | *schéma kolejové sítě: povrchy a rekonstrukce*, the network as it was at 31 December 2025: each track a black hairline (its rail), its surface's colour drawn beside it on its own side, a thin colour for the surface with 49E1 rails; the years of reconstruction (figures drawn as outlines, not text) | `tools/ipr_track_scheme.py` |
+| 20–21 | the recommended cover per section (*přehledová mapa*, recommendation): 13 kinds by where the track lies (in the carriageway, separate in the middle or at the side, off the street, tunnel) and its cover (cast, laid, grass, open) | not yet: for #1097 |
+| 22 | existing lines and the planned ones (state, proposal, reserve, to be removed, rebuild) | not yet |
+
+The legend of pp. 18–19, by colour (thick: the surface; thin: the same with 49E1 rails): red BKV large panels, crimson
+precast concrete, light grey granite setts, cyan concrete (interlocking) pavers, blue asphalt, yellow infill panels,
+green grass, black open track, brown concrete, orange drainage concrete (49E1), purple unpaved. The drawing is to
+scale at the city's size: 21.4 m a point, no turn against our frame (12 termini). It is displaced locally where the
+network is dense: the centre's two tracks are drawn ~50 m apart and lines up to ~100 m off. The tool fits it page by
+page, then by a field of local shifts, and reads each track's colour on its own side.
+
+**Calibrated** (`--calibrate`, 2026-12-06):
+- **Coverage:** the scheme names a class on 285 of the graph's 346 km.
+- **The user's 17 track-surface answers:** the scheme agrees at 15.
+- **OSM:** setts on 81 % of OSM's setts, asphalt on 73 % of OSM's asphalt.
+- **The user's style marks:** grass on 5.3 of 5.3 km. Its setts never meet those marks: they predate the setts style (#574), when every paved track was marked embedded.
+- **Where it adds most:** BKV panels on 25 km, against 1.9 km of our panels style; setts on 68 km, against our 1.4. Our styles have no section on 189 km of the graph.
+- **Two pages:** each page's drawing holds the whole spread, clipped to its page; the tool keeps each page's own part, or the tracks near the gutter come in twice.
+
+It is a candidate for those, and for #574's review cards where it parts from OSM or our sections. It is not a fact over the user's marks. Its output is `reports/ipr-track-scheme.json`. The strokes are in `raw/reference/ipr-katalog/derived/`, dumped once with pdf.js.
+
 ## What could not be read
 
-Figures only: the city-wide track surface maps (track standards pp. 18, 20–22; their coloured lines could be read from
-the PDF's vector content), some width splits (pp. 32, 82), booklet pp. 8–9, 32–41, 68–70, kerb standard pp. 11, 17,
-18, grate sheet pp. 3–4, the TSK territorial maps. The track standards' chapter 10 (stop signs) is missing from
+Figures only: some width splits (track standards pp. 32, 82), booklet pp. 8–9, 32–41, 68–70, kerb standard pp. 11,
+17, 18, grate sheet pp. 3–4, the TSK territorial maps (the drawings: [drawings.md](drawings.md)). The scheme's
+reconstruction years are drawn as outlines, not text. The track standards' chapter 10 (stop signs) is missing from
 v1.00, and what the 24 cm stop edge is measured from is not stated. The barriers booklet is photos only and marked not
 for free distribution.
