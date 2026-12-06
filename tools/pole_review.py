@@ -19,7 +19,9 @@ tracks of a pair share theirs, neighbours do not overlap), keyed by its centre i
 orthophoto is a 150 m square round its target. Its marks are the supports known within MARKS m, by source, and where a gap begins or ends in it;
 its `lines` the gaps' track in its square (the page draws them: two ends close together are often one track's gap ending
 and the other's, the stretch running out of the square, #1046);
-`mag` the metres of gap in the window. The answers:
+`mag` the metres of gap in the window. With IPR's surface model in raw/ it shows hints, in pink, never counted as a
+support known: its pole-like spikes in the square no source explains (EXPLAINED of a support or a standing thing of the
+archive's, tools/dsm_spikes.py) and its brackets over the track (tools/dsm_bars.py). The answers:
 - the poles placed on the map, each clicked (the page's answer of many points; a page that keeps one point only
   holds the answer: they are placed again). Placing again starts from those saved; one clicked again is taken away,
   and a pole an earlier answer placed (`placed`, from data/truth.json) clicked is marked to be taken away (`rm`): the
@@ -58,10 +60,15 @@ TWICE = 2.5      # m: a pole another card's answer placed this near is the same 
 ON_KNOWN = 1.5   # m: a pole placed this near a support known (the cards' marks) is that support (16 of the first 213,
                  # 0.06-1.44 m, all the archive's)
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
-          "gap": "#ff9e31"}
+          "gap": "#ff9e31", "dsm": "#ff4fd8"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
           "osm": "OSM's catenary mast", "lamp": "a lamp post on a bridge (carries the wire)", "placed": "a pole you placed",
-          "gap": "a stretch with no support known begins or ends"}
+          "gap": "a stretch with no support known begins or ends",
+          "dsm": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo)",
+          "bracket": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end"}
+EXPLAINED = 2.5  # m: a spike of the surface model this near a support or a standing thing known is that one
+STANDING = (606560, 606570, 706010, 606021, 605250, 605161, 605240, 605270, 605280, 606780, 736750, 606650)
+# (the archive's lamps, low-voltage poles, lattice masts, traffic lights, signs, beacons, clocks, booths, transformers)
 READER = ("tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import "
           "writes it (#277)")
 NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
@@ -142,6 +149,47 @@ def osm_buildings(frame):
     return out
 
 
+def dsm_hints(cards, sources, standing, half=HALF, scan=None):
+    """{card ID: [(x, y, h)]}: the surface model's pole-like spikes (tools/dsm_spikes.py) in each card's square that
+    stand EXPLAINED or more from every support known (`sources`) and every standing thing of the archive (`standing`,
+    (n, 2)). Hints only: a spike is no support known, on the maintainer's 13 cards two in three stood on a pole (#277)."""
+    import dsm_spikes as D
+    from geo import ORIGIN
+    if not cards:
+        return {}
+    sp = (scan or D.scan)(box=[(c["x"] - half, c["y"] - half, c["x"] + half, c["y"] + half) for c in cards],
+                          log=lambda s: None)
+    k = np.vstack([known(sources), standing]) if len(standing) else known(sources)
+    out = {}
+    for q in sp:
+        x, y = q["e"] - ORIGIN[0], q["n"] - ORIGIN[1]
+        if len(k) and np.min(np.hypot(k[:, 0] - x, k[:, 1] - y)) < EXPLAINED:
+            continue
+        for c in cards:
+            if abs(x - c["x"]) <= half and abs(y - c["y"]) <= half:
+                out.setdefault(c["id"], []).append((round(x, 2), round(y, 2), q["h"]))
+    return out
+
+
+def bracket_hints(cards, half=HALF, scan=None):
+    """{card ID: [bar]}: the surface model's brackets (tools/dsm_bars.py: a bar over a tram track, a pole's arm or a
+    span's hangers) whose middle lies in each card's square."""
+    import dsm_bars as B
+    from geo import ORIGIN
+    if not cards:
+        return {}
+    out = {}
+    for q in (scan or B.scan)(box=[(c["x"] - half, c["y"] - half, c["x"] + half, c["y"] + half) for c in cards],
+                              log=lambda s: None):
+        if q["kind"] != "bracket":
+            continue
+        x, y = (q["a"][0] + q["b"][0]) / 2 - ORIGIN[0], (q["a"][1] + q["b"][1]) / 2 - ORIGIN[1]
+        for c in cards:
+            if abs(x - c["x"]) <= half and abs(y - c["y"]) <= half:
+                out.setdefault(c["id"], []).append(q)
+    return out
+
+
 def known(sources):
     """All the supports of `sources` ({kind: (n, 2)}) as one (n, 2) array."""
     parts = [v for v in sources.values() if len(v)]
@@ -198,7 +246,9 @@ def cards(lines, stretches, sources, frame, names=None, half=HALF, marks=MARKS):
                              f"here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this "
                              f"square ({half:.0f} m each way from the pin: the neighbouring squares have cards of their own), "
                              f"then press the answer's button again; the known supports are "
-                             f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts)."
+                             f"marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink "
+                             f"the surface model's narrow spikes no source explains, a pole about two times in three, "
+                             f"and its arms over the track (a pole's bracket or a span, the pole at one end)."
                              f" A page that keeps one point only keeps the first: such an answer is held.")})
     return out
 
@@ -261,6 +311,24 @@ def write_set(root=ROOT):
     lines, sources, F, covered = load(root)
     st = T.gaps(lines, known(sources), covered=covered)
     found = cards(lines, st, sources, F, platform_names(root))
+    if os.path.exists(os.path.join(root, "raw", "ipr-dsm", "DSM", "DSM_1m_voda.tif")):
+        with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as f:
+            standing = archive_points(json.load(f), F, STANDING)
+        hints = dsm_hints(found, sources, standing)
+        for c in found:
+            for x, y, h in hints.get(c["id"], []):
+                c["marks"].append({"x": x, "y": y, "label": f"{LABELS['dsm']}, {h:.0f} m", "color": COLORS["dsm"]})
+        print(f"{sum(len(v) for v in hints.values())} spikes of the surface model on {len(hints)} cards")
+        from geo import ORIGIN
+        arms = bracket_hints(found)
+        for c in found:
+            for q in arms.get(c["id"], []):
+                c["lines"].append({"pts": [[round(q["a"][0] - ORIGIN[0], 2), round(q["a"][1] - ORIGIN[1], 2)],
+                                           [round(q["b"][0] - ORIGIN[0], 2), round(q["b"][1] - ORIGIN[1], 2)]],
+                                   "color": COLORS["dsm"], "label": f"{LABELS['bracket']}, {q['h']:.0f} m high"})
+        print(f"{sum(len(v) for v in arms.values())} brackets of the surface model on {len(arms)} cards")
+    else:
+        print("no raw/ipr-dsm: the cards go without the surface model's spikes (python -I tools/snapshot.py fetch)")
     path = os.path.join(root, SET)
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "title": "The overhead line's supports where no source has one",
