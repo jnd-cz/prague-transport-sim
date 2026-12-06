@@ -10703,7 +10703,7 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (within 8 m on the same edge and way): kept once, on that one, and this node's `head` false.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (within 8 m on the same edge and way): kept once, on that one, and this node's `head` false. `pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, `poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its class there and whether it kept that class's rule.",
   "facts": [
    {
     "id": "10294116097@2047-",
@@ -10746,6 +10746,30 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "11694212472@1393-",
+    "node": 11694212472,
+    "edge": 1393,
+    "dir": -1,
+    "toward": [
+     -0.967,
+     0.2546
+    ],
+    "head": true,
+    "pole": [
+     2129.19,
+     2004.69
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "none",
+    "poleKept": true,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 2132.46,
+    "y": 2001.17
+   },
+   {
     "id": "1208829381@1292-",
     "node": 1208829381,
     "edge": 1292,
@@ -10784,14 +10808,18 @@
      -1516.08
     ],
     "pole": [
-     1190.78,
-     -1519.06
+     1190.6,
+     -1518.96
     ],
     "class": "crossing",
     "x": 1173.5,
     "y": -1514.36,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "none",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: only the zebra crossing is guarded here so it's in the middle of it"
    },
    {
     "id": "1209805444@2040+",
@@ -10808,6 +10836,30 @@
     "y": 1644.16,
     "answer": "false: no head here",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "12199265386@1216-",
+    "node": 12199265386,
+    "edge": 1216,
+    "dir": -1,
+    "toward": [
+     -0.042,
+     0.9991
+    ],
+    "head": true,
+    "pole": [
+     1052.51,
+     1490.43
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "poleClass": "none",
+    "poleKept": true,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "x": 1050.15,
+    "y": 1483.26
    },
    {
     "id": "12200022792@1476-",
@@ -10911,7 +10963,11 @@
     "x": -84.05,
     "y": -2498.72,
     "answer": "false: no head here",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "no head here",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: I see no signals or traffic lights here"
    },
    {
     "id": "13156958022@534+",
@@ -10928,14 +10984,90 @@
      -4001.52
     ],
     "pole": [
-     -1404.55,
-     -4000.73
+     -1404.45,
+     -4000.38
     ],
     "class": "crossing",
     "x": -1410.77,
     "y": -4002.74,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)"
+   },
+   {
+    "id": "13156958022@535+",
+    "node": 13156958022,
+    "edge": 535,
+    "dir": 1,
+    "toward": [
+     0.5943,
+     0.8042
+    ],
+    "head": true,
+    "pole": [
+     -1404.4,
+     -4000.43
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -1410.88,
+    "y": -4003.19
+   },
+   {
+    "id": "13228003804@1323-",
+    "node": 13228003804,
+    "edge": 1323,
+    "dir": -1,
+    "toward": [
+     0.3007,
+     -0.9537
+    ],
+    "head": true,
+    "pole": [
+     1146.7,
+     215.99
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "none",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 1144.21,
+    "y": 243.68
+   },
+   {
+    "id": "13296048581@692-",
+    "node": 13296048581,
+    "edge": 692,
+    "dir": -1,
+    "toward": [
+     0.0144,
+     0.9999
+    ],
+    "head": true,
+    "pole": [
+     -745.98,
+     -2271.72
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -748.81,
+    "y": -2276.81
    },
    {
     "id": "13363378851@866-",
@@ -11039,7 +11171,11 @@
     "x": 1268.3,
     "y": -1526.51,
     "answer": "false: no head here",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "no head here",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: I see no signals or traffic lights here"
    },
    {
     "id": "1616806389@236+",
@@ -11066,6 +11202,30 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "1825222361@1868+",
+    "node": 1825222361,
+    "edge": 1868,
+    "dir": 1,
+    "toward": [
+     0.9892,
+     0.1463
+    ],
+    "head": true,
+    "pole": [
+     4409.8,
+     -2371.85
+    ],
+    "class": "pole",
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": true,
+    "poleAnswer": "right: the head stands at the yellow mark",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 4401.98,
+    "y": -2368.1
+   },
+   {
     "id": "1826150984@2316-",
     "node": 1826150984,
     "edge": 2316,
@@ -11088,6 +11248,30 @@
     "y": 930.95,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "1826234913@971+",
+    "node": 1826234913,
+    "edge": 971,
+    "dir": 1,
+    "toward": [
+     0.1179,
+     -0.993
+    ],
+    "head": true,
+    "pole": [
+     608.69,
+     -1563.17
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "x": 610.26,
+    "y": -1557.02
    },
    {
     "id": "1826281329@1970-",
@@ -11138,6 +11322,54 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "1826645264@1348+",
+    "node": 1826645264,
+    "edge": 1348,
+    "dir": 1,
+    "toward": [
+     0.8254,
+     -0.5645
+    ],
+    "head": true,
+    "pole": [
+     3043.97,
+     -3836.77
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole, for the whole junction",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole, for the whole junction",
+    "x": 3065.25,
+    "y": -3840.5
+   },
+   {
+    "id": "1826860958@818+",
+    "node": 1826860958,
+    "edge": 818,
+    "dir": 1,
+    "toward": [
+     0.2,
+     0.9798
+    ],
+    "head": true,
+    "pole": [
+     -554.07,
+     -3102.33
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "x": -562.54,
+    "y": -3109.4
+   },
+   {
     "id": "2014792258@1661-",
     "node": 2014792258,
     "edge": 1661,
@@ -11160,6 +11392,54 @@
     "y": -1496.26,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "2085645252@1567+",
+    "node": 2085645252,
+    "edge": 1567,
+    "dir": 1,
+    "toward": [
+     0.6334,
+     0.7738
+    ],
+    "head": true,
+    "pole": [
+     3070.52,
+     3792.13
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 3065.38,
+    "y": 3790.76
+   },
+   {
+    "id": "21714221@422+",
+    "node": 21714221,
+    "edge": 422,
+    "dir": 1,
+    "toward": [
+     0.6606,
+     0.7507
+    ],
+    "head": true,
+    "pole": [
+     -1755.07,
+     -4701.68
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -1714.32,
+    "y": -4666.61
    },
    {
     "id": "21714225@531-",
@@ -11199,7 +11479,15 @@
     "x": -1641.07,
     "y": 1122.82,
     "answer": "correct position",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "survey",
+    "poleKept": true,
+    "poleAnswer": "right: the head stands at the yellow mark",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "pole": [
+     -1641.47,
+     1117.2
+    ]
    },
    {
     "id": "2561018307@431+",
@@ -11408,14 +11696,18 @@
      -4296.72
     ],
     "pole": [
-     3232.02,
-     -4300.78
+     3232.01,
+     -4300.55
     ],
     "class": "mapped",
     "x": 3239.09,
     "y": -4304.51,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "none",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: for the pedestrian crossing"
    },
    {
     "id": "3750570060@482-",
@@ -11440,6 +11732,30 @@
     "y": 1086.17,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "378426963@214+",
+    "node": 378426963,
+    "edge": 214,
+    "dir": 1,
+    "toward": [
+     0.9998,
+     -0.0221
+    ],
+    "head": true,
+    "pole": [
+     -3323.64,
+     1779.22
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "poleClass": "none",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole",
+    "x": -3315.99,
+    "y": 1782.8
    },
    {
     "id": "3893616890@*",
@@ -11764,6 +12080,54 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "5380246828@233-",
+    "node": 5380246828,
+    "edge": 233,
+    "dir": -1,
+    "toward": [
+     0.0192,
+     -0.9998
+    ],
+    "head": true,
+    "pole": [
+     -4506.27,
+     -1363.5
+    ],
+    "class": "pole",
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: It's not traction pole but small signal pole carrying both tram signal and the light for crossing",
+    "poleClass": "catenary",
+    "poleKept": true,
+    "poleAnswer": "right: the head stands at the yellow mark",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: It's not traction pole but small signal pole carrying both tram signal and the light for crossing",
+    "x": -4502.38,
+    "y": -1358.42
+   },
+   {
+    "id": "5395804511@589-",
+    "node": 5395804511,
+    "edge": 589,
+    "dir": -1,
+    "toward": [
+     -0.9951,
+     0.0984
+    ],
+    "head": true,
+    "pole": [
+     -1263.99,
+     -516.67
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -1257.64,
+    "y": -520.28
+   },
+   {
     "id": "5395804512@572-",
     "node": 5395804512,
     "edge": 572,
@@ -11885,6 +12249,54 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "5424946141@379-",
+    "node": 5424946141,
+    "edge": 379,
+    "dir": -1,
+    "toward": [
+     -0.7313,
+     -0.6821
+    ],
+    "head": true,
+    "pole": [
+     -1912.29,
+     -6153.7
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: location for the orange highlighted track, the blue one has no level crossing here",
+    "poleClass": "survey",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: location for the orange highlighted track, the blue one has no level crossing here",
+    "x": -1890.26,
+    "y": -6126.04
+   },
+   {
+    "id": "5472242987@1637-",
+    "node": 5472242987,
+    "edge": 1637,
+    "dir": -1,
+    "toward": [
+     -0.9897,
+     -0.143
+    ],
+    "head": true,
+    "pole": [
+     3451.5,
+     -4519.07
+    ],
+    "class": "pole",
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": true,
+    "poleAnswer": "right: the head stands at the yellow mark",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 3459.43,
+    "y": -4523.24
+   },
+   {
     "id": "5562595709@381+",
     "node": 5562595709,
     "edge": 381,
@@ -11947,14 +12359,18 @@
      392.86
     ],
     "pole": [
-     -732.43,
-     400.67
+     -733.16,
+     399.89
     ],
     "class": "mapped",
     "x": -721.31,
     "y": 389.62,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: on a traffic light pole"
    },
    {
     "id": "5654378197@98+",
@@ -12029,6 +12445,30 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "663676363@255-",
+    "node": 663676363,
+    "edge": 255,
+    "dir": -1,
+    "toward": [
+     -0.9194,
+     -0.3933
+    ],
+    "head": true,
+    "pole": [
+     -2986.98,
+     170.41
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: must be out of tracks and close to the switch before tram turns",
+    "poleClass": "none",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035); note: must be out of tracks and close to the switch before tram turns",
+    "x": -2999.61,
+    "y": 164.87
+   },
+   {
     "id": "6657441838@654+",
     "node": 6657441838,
     "edge": 654,
@@ -12051,6 +12491,30 @@
     "y": -1511.03,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "676335096@285-",
+    "node": 676335096,
+    "edge": 285,
+    "dir": -1,
+    "toward": [
+     -0.4439,
+     -0.8961
+    ],
+    "head": true,
+    "pole": [
+     -2494.02,
+     753.14
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "none",
+    "poleKept": true,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -2489.55,
+    "y": 756.95
    },
    {
     "id": "7126725314@482-",
@@ -12164,6 +12628,30 @@
     "y": 210.52,
     "answer": "no head in any direction (OSM railway=signal)",
     "source": "maintainer, #1068 (2026-12-05): street view at Bělohorská's junction with Myslbekova (the Královka loop's switch): the older views show tram and car signals, the recent one none but the switch lamps; they were taken down"
+   },
+   {
+    "id": "7474711956@2046+",
+    "node": 7474711956,
+    "edge": 2046,
+    "dir": 1,
+    "toward": [
+     0.9829,
+     0.1839
+    ],
+    "head": true,
+    "pole": [
+     7795.18,
+     804.95
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 7788.43,
+    "y": 807.15
    },
    {
     "id": "7490635720@1989-",
@@ -12284,14 +12772,18 @@
      -5009.82
     ],
     "pole": [
-     -1513.63,
-     -5009.8
+     -1513.6,
+     -5009.89
     ],
     "class": "mapped",
     "x": -1516.29,
     "y": -5008.8,
     "answer": "wrong position: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)",
+    "poleClass": "catenary",
+    "poleKept": false,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)"
    },
    {
     "id": "8461434480@584+",
@@ -12434,6 +12926,30 @@
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
    },
    {
+    "id": "8549664457@2018+",
+    "node": 8549664457,
+    "edge": 2018,
+    "dir": 1,
+    "toward": [
+     0.9985,
+     -0.055
+    ],
+    "head": true,
+    "pole": [
+     6119.49,
+     -1912.96
+    ],
+    "class": "pole",
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "none",
+    "poleKept": true,
+    "poleAnswer": "elsewhere: click where the head stands",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": 6114.52,
+    "y": -1910.06
+   },
+   {
     "id": "8549671625@2071-",
     "node": 8549671625,
     "edge": 2071,
@@ -12520,6 +13036,30 @@
     "y": 1014.64,
     "answer": "wrong position: click its stop line, then the head",
     "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+   },
+   {
+    "id": "9056140195@480+",
+    "node": 9056140195,
+    "edge": 480,
+    "dir": 1,
+    "toward": [
+     0.0573,
+     0.9984
+    ],
+    "head": true,
+    "pole": [
+     -1590.49,
+     2410.87
+    ],
+    "class": "pole",
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "poleClass": "survey",
+    "poleKept": true,
+    "poleAnswer": "right: the head stands at the yellow mark",
+    "poleSource": "the maintainer's answer, reports/review/tram-heads.json (2026-12-06, #1035)",
+    "x": -1594.22,
+    "y": 2405.16
    },
    {
     "id": "9595872926@690+",

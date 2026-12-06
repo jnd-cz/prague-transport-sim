@@ -31,19 +31,17 @@ class Net:
 
 
 class Pole(unittest.TestCase):
-    def test_the_right_side_first_in_the_window(self):
-        # (the tram at (0, 0) runs +x: its right is -y; a point 4 m past it 3 m right, one 2 m past 3 m left)
-        P, ids, t = tree([(4, -3), (2, 3)])
-        i, along, lat, side = ch.pole_of(0, 0, 1, 0, P, ids, t)
-        self.assertEqual((ids[i][1], round(along, 1), round(lat, 1), side), ("p0", 4.0, 3.0, 1))
-        # (only the left one: taken there)
-        P, ids, t = tree([(2, 3)])
-        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, ids, t)[3], -1)
-
-    def test_outside_the_window_none(self):
-        # (on the track itself, 20 m past, 10 m out, 8 m behind)
-        P, ids, t = tree([(3, 0.2), (20, -3), (4, -10), (-8, -3)])
-        self.assertIsNone(ch.pole_of(0, 0, 1, 0, P, ids, t))
+    def test_the_survey_point_nearest_the_spot_else_the_spot(self):
+        # (the tram at (0, 0) runs +x, its right is -y: the spot 5.5 m on, 3.4 m right is (5.5, -3.4))
+        self.assertEqual(ch.spot(0, 0, 1, 0), (5.5, -3.4))
+        # (a point 2 m from the spot on the right, one nearer the head's place, one on the left, one on the track)
+        P, ids, t = tree([(7, -4.5), (0.5, -3), (5.5, 3.4), (5.5, -0.2)])
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("survey", 0, [7.0, -4.5]))
+        # (none on the right within REACH m of it or within OUT_MAX m out: a pole of its own at the spot, or at the
+        # footway's crossing it guards 9 m on)
+        P, ids, t = tree([(5.5, 3.4), (6, -8), (20, -3)])
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("rule", None, [5.5, -3.4]))
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t, 9.0), ("crossing", None, [9.0, -3.4]))
 
 
 class Guards(unittest.TestCase):
@@ -68,20 +66,26 @@ class Answers(unittest.TestCase):
 
     def test_an_answer_is_a_fact_kept_or_against_its_rule(self):
         f = ch.fact(self.card, {"v": ch.RIGHT}, "2026-12-06", self.res)
-        self.assertEqual((f["pole"], f["head"], f["kept"], f["class"]), ([104.0, -3.0], True, True, "pole:survey"))
+        self.assertEqual((f["pole"], f["head"], f["poleKept"], f["poleClass"]), ([104.0, -3.0], True, True, "survey"))
+        # (placed 2.2 m from the rule's pole: kept; 16 m: against)
+        self.assertTrue(ch.fact(self.card, {"v": ch.ELSE, "px": 106.0, "py": -2.0}, "d", self.res)["poleKept"])
         f = ch.fact(self.card, {"v": ch.ELSE, "px": 90.0, "py": 6.0}, "d", self.res)
-        self.assertEqual((f["pole"], f["kept"]), ([90.0, 6.0], False))
+        self.assertEqual((f["pole"], f["poleKept"]), ([90.0, 6.0], False))
+        # (onto #1068's fact of the head: its answer and stop line kept, the pole the newer answer's)
+        old = {"id": "5@0+", "head": True, "at": [98.0, 0.0], "pole": [101.0, -3.0], "class": "mapped", "answer": "wrong"}
+        m = ch.merged(old, f)
+        self.assertEqual((m["class"], m["answer"], m["at"], m["pole"], m["poleKept"]), ("mapped", "wrong", [98.0, 0.0], [90.0, 6.0], False))
         f = ch.fact(self.card, {"v": ch.NONE_HERE}, "d", self.res)
-        self.assertEqual((f["head"], f["kept"], "pole" in f), (False, False, False))
+        self.assertEqual((f["head"], f["poleKept"], "pole" in f), (False, False, False))
+        self.assertFalse(ch.merged(old, f)["head"])
         self.assertEqual(ch.fact(self.card, {"v": ch.ELSE}, "d", self.res), "its head was not placed")
         self.assertEqual(ch.fact(self.card, {"v": ch.UNSURE}, "d", self.res), "unsure")
-        # (a head of no known pole placed in the window keeps its class's rule: a pole of its own there)
-        none = {**self.card, "class": "none", "options": [ch.ELSE, ch.NONE_HERE, ch.UNSURE]}
-        del none["pole"]
-        self.assertTrue(ch.fact(none, {"v": ch.ELSE, "px": 106.0, "py": -2.5}, "d", self.res)["kept"])
-        self.assertFalse(ch.fact(none, {"v": ch.ELSE, "px": 140.0, "py": -2.5}, "d", self.res)["kept"])
-        self.assertEqual(ch.verdicts({"tramSignals": {"facts": [f, {"id": "x", "class": "mapped", "head": True}]}}),
-                         {"5@0+": False})
+
+    def test_the_verdicts_are_the_rule_as_it_is_now_against_the_answered_pole(self):
+        heads = [{"id": "5@0+", "_rule": ("survey", [104.0, -3.0])}, {"id": "6@0+", "_rule": ("rule", [5.5, -3.4])},
+                 {"id": "7@0+", "_rule": ("rule", [0.0, 0.0])}]
+        truth = {"tramSignals": {"facts": [{"id": "5@0+", "pole": [105.0, -2.0]}, {"id": "6@0+", "pole": [15.0, -3.4]}]}}
+        self.assertEqual(ch.verdicts({"heads": heads}, truth), {"5@0+": True, "6@0+": False})
 
 
 if __name__ == "__main__":
