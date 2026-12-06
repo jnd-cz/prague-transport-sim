@@ -321,5 +321,59 @@ class Heights(unittest.TestCase):
         self.assertEqual(nw.stop_heights(G(), {}, {"target": 50, "kerb": None, "stand": False}, route), {})
 
 
+class DeckStretches(unittest.TestCase):
+    """A road OSM tags no bridge where the survey's deck carries it (#1018): Hlavní nádraží's ramp over the tram's cutting."""
+
+    @staticmethod
+    def net(ground, road=None):
+        from types import SimpleNamespace
+
+        class Survey:
+            grid = None
+
+            def survey(self, x, y):
+                return np.ones(len(x), np.int32), np.asarray(ground(np.asarray(x, float)), float)
+        road = road or {"b": 0, "t": 0, "path": nw.Path([[0, 0], [60, 0]])}
+        return SimpleNamespace(roads=[road], survey=Survey()), road
+
+    @staticmethod
+    def decks(z, x0=20, x1=40):
+        class D:
+            def at(self, x, y):
+                x = np.asarray(x, float)
+                return np.where((x >= x0) & (x <= x1), z(x), np.nan)
+        return D()
+
+    def test_the_ramp_over_the_cutting(self):
+        net, road = self.net(lambda x: np.where((x > 20) & (x < 40), 197.0, 205.0 - 0.05 * x))
+        n = nw.Network.deck_stretches(net, self.decks(lambda x: 205.0 - 0.05 * x))
+        self.assertEqual(n, 1)
+        [st] = road["dk"]
+        # (from 2 m before the first sample clear of the cutting to 2 m past the last, the road's own surface there)
+        self.assertAlmostEqual(st[0], 20, delta=0.01)
+        self.assertAlmostEqual(st[3], 40, delta=0.01)
+        self.assertAlmostEqual(st[2], 204.0, delta=0.01)
+        self.assertAlmostEqual(st[5], 203.0, delta=0.01)
+
+    def test_a_street_under_a_bridge(self):
+        net, road = self.net(lambda x: np.full(np.shape(x), 200.0))
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 207.0))), 0)
+        self.assertIsNone(road["dk"])
+
+    def test_the_road_leaves_the_ground_onto_a_deck_that_runs_on(self):
+        """Onto the deck at one end, the deck on past the road's end: the deck's own height there."""
+        net, road = self.net(lambda x: np.where(x > 50, 197.0, 205.0))
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 205.0), 40, 70)), 1)
+        self.assertAlmostEqual(road["dk"][0][5], 205.0)
+
+    def test_one_sample_is_no_stretch(self):
+        net, road = self.net(lambda x: np.where(x > 59, 197.0, 205.0))
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 205.0), 55, 70)), 0)
+
+    def test_bridges_keep_their_own(self):
+        net, road = self.net(lambda x: np.where((x > 20) & (x < 40), 197.0, 205.0), {"b": 1, "t": 0, "path": nw.Path([[0, 0], [60, 0]])})
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 205.0))), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

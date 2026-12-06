@@ -649,6 +649,30 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   442 / 824 / 499 / 267 / 348 to 390 / 762 / 481 / 264 / 261; of line 9's left, the most are whole areas on one level
   under something the cover misses (a paved area's 16 corners all at 196.5 m by Národní divadlo, the surface
   200-205 m over it) and corners of the decks there beside the theatre, not a storey under their own.
+- **A deck the survey does not draw under a car road is invented from the surface model, and a road OSM tags no bridge
+  stands on the deck that carries it** (#1018, `tools/zps_decks.py` `invent`, `tools/network.py` `deck_stretches`,
+  `src/traffic.js` `_deckFn`; `tools/bench/lanes.js`). Hlavní nádraží's ramp by the station (line 9, OSM's
+  primary_link 121249695, no bridge tag; the maintainer, #1018: a smooth ramp to the junction over the tram track):
+  along its centre line the surface model sees one slope, 205.0 m 20 m in to 202.7 m 56 m in (5.8 %), the terrain the
+  cutting's floor (197.7-198.5 m) from 34 to 48 m. The survey's deck covers it to 40 m; past that it draws the cutting
+  under the road, and the cars stood on the ground: a car's drive dropped 7.5 m into the cutting and back. A deck is
+  invented where along a car road the surface model stands more than 2.5 m over the terrain and over what the survey
+  draws at level 0 for 3 m or more, runs on without a step and meets the terrain within 0.5 m within 4 m of each end
+  (the abutment smears over the 1 m cells: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past): the road's width
+  there, less the survey's decks, at the surface model's profile shifted by what the survey's deck keeps from it where
+  they meet. Without the level-0 test it invented 4-10 a line, the surface 0.1-1.5 m over the terrain's median
+  (culverts the survey draws the street across); with it 1 / 3 / 4 / 4 / 4 (lines 9, 17, 22, 23, 37: the ramp, 84 m²;
+  Svatovítská over the railway by Hradčanská on lines 22 and 23). The cars' network then puts a road OSM tags no bridge
+  on the deck where the deck stands 2.5 m clear of the road's own surface for 2 m or more and meets it within 1 m
+  where the road comes on or leaves (within 6 m of the deck's end): with 2 m and single samples, line 9 had seven,
+  two of them a deck 1.9 m over a junction; with these, the ramp alone. The page stands its cars on the deck nearest
+  the span between those heights, on the span where no deck is (never under the street).
+- **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
+  connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
+  either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data
+  (2026-12-04a), lines 9 / 17 / 22 / 23 / 37: steps 157 / 298 / 169 / 102 / 83, steep 742 / 934 / 579 / 260 / 192,
+  tilted 2043 / 2865 / 1836 / 777 / 1259, kinks 256 / 428 / 247 / 153 / 150 (grades p99 9-13 %, rolls p99 10-18 %:
+  not judged until calibrated; `drive()` profiles one car's way through a place).
 - **The contact wire comes down under a low structure** (#71, `src/wire.js`, the lint `wireUnderStructures`). What of the
   bridge models stands within 1.0 m of a drawn track's axis from 3.6 m over its rails is over the collector; the wire
   passes 0.15 m under the lowest of it, never lower than 3.9 m (the T3's collector reaches down to 3.89 m,

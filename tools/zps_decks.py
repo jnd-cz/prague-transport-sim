@@ -29,6 +29,7 @@ import re
 
 import numpy as np
 import shapely
+import shapely.ops
 from shapely.ops import unary_union
 
 # Calibrated where the rails, the model and the survey all exist (the five lines, main 973726c, #445): of the level-1
@@ -66,6 +67,16 @@ SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
 CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
 SURFACE_TOL = 1.0  # m: a corner within it of the surface lies on it; under it by more, on a level below the deck
 SURFACE_STEP = 0.5  # m in a metre along the surface: more is a step (a bridge's edge over a lower deck), less a ramp
+# a deck the survey does not draw (invent, #1018): Hlavní nádraží's ramp, line 9 (1095, -325), the bridge over the tram's
+# cutting 15 m along the road, the survey's deck 1258 on 12 m of it, the rest drawn as the cutting's floor under it, 6 m
+# down; the surface model sees the ramp whole, 205.0 to 202.7 m, smooth
+DECK_CLASSES = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}  # (src/terrain.js DECK)
+INVENT_CLEAR = 2.5  # m of the surface over the terrain along a car road: a structure carries the road there
+INVENT_JOIN = 0.5   # m: the surface meets the terrain where the road comes onto the structure and leaves it
+INVENT_MIN = 3.0    # m of road at least: a structure, not a car or a sign the cover misses
+INVENT_STEP = 1.0   # m along the road
+INVENT_REACH = 4.0  # m past the structure the surface may take to meet the terrain: the abutment, its edge smeared over the
+# model's 1 m cells (Hlavní nádraží: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past)
 STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plane a run off it takes
 STOREY_ACROSS = 1.0  # m of spread across their line: fewer, and an area's own storey is one side of it, a line
 SURFACE_REACH = 30.0  # m: the corners on their structure a low corner walks the surface from, the nearest of them
@@ -219,6 +230,15 @@ class Surface:
         if len(ring) < 3 or poly.is_empty:
             return None
         return inward(ring, poly, SURFACE_IN)[vi]
+
+    def points(self, x, y):
+        """The surface at points (local), less SURFACE_OFFSET, NaN under the cover or where the model has none."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        E, N = self.F.to_jtsk(x, y)
+        z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
+        if self.cover is not None and len(x):
+            z[shapely.contains_xy(self.cover, x, y)] = np.nan
+        return z
 
     def at(self, areas, where):
         """The surface at each (area, ring, vertex) of where, NaN where it gives none."""
@@ -721,6 +741,130 @@ def storeys(areas, ground, checked=None, surface=None):
     return out
 
 
+def _deck_z(corners, x, y):
+    """A deck's height inside its outline as the page reads it (src/terrain.js DtmSurface ringZ: its corners by inverse
+    distance to the fourth power)."""
+    w = 1 / (((corners[:, 0] - x) ** 2 + (corners[:, 1] - y) ** 2) ** 2 + 1e-3)
+    return float((w * corners[:, 2]).sum() / w.sum())
+
+
+def invent(areas, roads, surface, ground):
+    """Decks the survey does not draw where a car road runs on a structure (in place: appended to areas, level 1,
+    class road, `inv` 1). Along each car road OSM tags no bridge or tunnel (data.roads: `c`, 5 m wide or more), every
+    INVENT_STEP m: where the surface model (Surface.points: under no building, roof or tree's crown) stands more than
+    INVENT_CLEAR over IPR's terrain and over what the survey draws there at level 0 for INVENT_MIN m or more, runs on
+    without a step (SURFACE_STEP a metre) and meets
+    the terrain within INVENT_JOIN where the road comes onto it and leaves it, a structure carries the road: a bridge
+    or a ramp's span. (A street under a bridge does not come onto it: the surface steps up to the bridge over it.) Where
+    the survey's own deck (DECK_CLASSES, level 1+) is not there, the road's width over the run takes a deck at the
+    surface model's heights along it, shifted by what the survey's deck keeps from the surface where they meet (blended
+    along it, none where it meets the ground). Returns {"areas": n, "m2": area, "roads": n}."""
+    out = {"areas": 0, "m2": 0.0, "roads": 0}
+    if surface is None:
+        return out
+    decks, corners, flat, flat_c = [], [], [], []
+    for a in areas:
+        if a["l"] < 0 or len(a["r"]) < 3 or any(q[2] is None for q in a["r"]):
+            continue
+        if a["l"] >= 1 and a["c"] not in DECK_CLASSES:
+            continue
+        poly = shapely.Polygon(np.asarray(a["r"], float)[:, :2]).buffer(0)
+        if poly.is_empty:
+            continue
+        (decks if a["l"] >= 1 else flat).append(poly)
+        (corners if a["l"] >= 1 else flat_c).append(np.asarray(a["r"], float))
+    tree = shapely.STRtree(decks) if decks else None
+    ground0 = shapely.STRtree(flat) if flat else None
+    new = []
+    for r in roads:
+        if not r.get("c") or r.get("b") or r.get("t") or r.get("f") or (r.get("w") or 0) < 5 or len(r["p"]) < 2:
+            continue
+        P = np.asarray(r["p"], float)[:, :2]
+        cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        if cum[-1] < INVENT_MIN:
+            continue
+        s = np.r_[np.arange(0, cum[-1], INVENT_STEP), cum[-1]]
+        x, y = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
+        sd = surface.points(x, y)
+        tg = np.asarray(ground(x, y), float)
+        # (what the survey draws under the road at level 0, else the terrain: a culvert or a ditch under a street the
+        # survey draws across at the street's level wants no deck; Hlavní nádraží's draws the cutting's floor)
+        z0 = tg.copy()
+        if ground0 is not None:
+            for k, d in zip(*ground0.query(shapely.points(x, y), predicate="within")):
+                z0[k] = _deck_z(flat_c[d], x[k], y[k])
+        with np.errstate(invalid="ignore"):
+            lifted = (sd - tg > INVENT_CLEAR) & (sd - z0 > INVENT_CLEAR)
+        i, made = 0, False
+        while i < len(s):
+            if not lifted[i]:
+                i += 1
+                continue
+            i0 = i
+            while i + 1 < len(s) and lifted[i + 1]:
+                i += 1
+            j, i = i, i + 1
+            if s[j] - s[i0] < INVENT_MIN:
+                continue
+            # (where the road comes onto it and leaves it: the nearest sample within INVENT_REACH where the surface meets
+            # the terrain within INVENT_JOIN)
+            with np.errstate(invalid="ignore"):
+                meets = np.abs(sd - tg) <= INVENT_JOIN
+            a = next((k for k in range(i0 - 1, -1, -1) if s[i0] - s[k] <= INVENT_REACH + INVENT_STEP and meets[k]), None)
+            b = next((k for k in range(j + 1, len(s)) if s[k] - s[j] <= INVENT_REACH + INVENT_STEP and meets[k]), None)
+            if a is None or b is None:
+                continue
+            seg = sd[a:b + 1]
+            with np.errstate(invalid="ignore"):
+                if not (np.isfinite(seg).all() and (np.abs(np.diff(seg)) <= SURFACE_STEP * np.maximum(np.diff(s[a:b + 1]), 1.0)).all()):
+                    continue
+            # (the survey's deck along it: its height less the surface's where a sample lies on it, within TOL; at the
+            # ends, on the ground, none unless a deck is there)
+            ss, zs = s[a:b + 1], seg
+            off = np.full(len(ss), np.nan)
+            if tree is not None:
+                for k, d in zip(*tree.query(shapely.points(x[a:b + 1], y[a:b + 1]), predicate="within")):
+                    o = _deck_z(corners[d], x[a + k], y[a + k]) - zs[k]
+                    if abs(o) <= TOL and (np.isnan(off[k]) or abs(o) < abs(off[k])):
+                        off[k] = o
+            for e in (0, len(ss) - 1):
+                if np.isnan(off[e]):
+                    off[e] = 0.0
+            known = np.isfinite(off)
+            off = np.interp(ss, ss[known], off[known])
+            line = shapely.LineString(np.column_stack([x[a:b + 1], y[a:b + 1]]))
+            # (over the structure and its abutments: from half a step past where the road comes onto it to half a step
+            # before where it leaves it; the approaches lie on the ground and are drawn there)
+            band = shapely.ops.substring(line, INVENT_STEP / 2, s[b] - ss[0] - INVENT_STEP / 2).buffer(
+                r["w"] / 2, cap_style="flat")
+            if tree is not None:
+                near = tree.query(band)
+                if len(near):
+                    band = band.difference(shapely.union_all([decks[k] for k in near]))
+            for g in getattr(band, "geoms", [band]):
+                if g.geom_type != "Polygon" or g.area < 4:
+                    continue
+                g = g.simplify(0.05)
+                ring = np.asarray(g.exterior.coords)[:-1]
+                # (every 3 m along the outline, each corner at the surface's profile where it lies across the road)
+                pts = []
+                for p0, p1 in zip(ring, np.roll(ring, -1, axis=0)):
+                    n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0)))
+                    pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
+                pts = np.asarray(pts)
+                at = np.asarray([line.project(shapely.Point(q)) for q in pts]) + ss[0]
+                z = np.interp(at, ss, zs + off)
+                new.append({"c": "road", "l": 1, "inv": 1,
+                            "r": [[round(float(q[0]), 2), round(float(q[1]), 2), round(float(zz), 2)] for q, zz in zip(pts, z)]})
+                out["areas"] += 1
+                out["m2"] += float(g.area)
+                made = True
+        out["roads"] += made
+    areas.extend(new)
+    out["m2"] = round(out["m2"], 1)
+    return out
+
+
 def maxheight(tags):
     """OSM's maxheight in metres, None where it is missing, `default`, `none` or not a number."""
     m = re.match(r"\s*(\d+(?:\.\d+)?)\s*(m)?\s*$", str(tags.get("maxheight", "")).replace(",", "."))
@@ -890,7 +1034,7 @@ def thickness(areas, model, flat):
 def summary(checked, flat, n_ramps, decks):
     """The build's record (provenance checks.decks)."""
     return {"vertices": {**checked["vertices"], "opening": flat["vertices"]}, "split": checked.get("split", {}),
-            "storeys": checked.get("storeys", {}),
+            "storeys": checked.get("storeys", {}), "invented": checked.get("invented", {}),
             "held": checked["held"],
             "heldAreas": checked["heldAreas"], "over": checked["over"], "ramps": n_ramps, "decks": decks,
             "openings": [o for o in flat["openings"] if o.get("sagging") or o.get("src", "default") != "default"]}

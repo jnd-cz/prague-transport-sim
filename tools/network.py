@@ -35,7 +35,9 @@ The file, data/lineN.network.json, positions in cm, a path's points `p` in mm (f
 - `roads`: each with its points `p`, its OSM tags (`w` with the tracks, `o`, `b`, `t`, `tram`, `ln`, `lf`, `lb`), its
   junctions' keys `ends` (src/traffic.js key()), and where the survey fitted it its kerbs `lo`, `hi` and median `med`
   (from the centre line, + right, every 4 m), and the tracks on it `trk`; on a bridge or in a tunnel its OSM `way`
-  (data.roads' index: the chain its height function spans, src/terrain.js way());
+  (data.roads' index: the chain its height function spans, src/terrain.js way()); where the survey's deck carries a road
+  OSM does not tag as a bridge, its stretches `dk`: [xa, ya, za, xb, yb, zb] each, where the road comes onto the deck
+  and leaves it with its own surface's heights there (deck_stretches);
 - `lanes`: each lane's `road` (its index), `dir`, `sel` (the lane of its direction) and points `p`;
 - `walks`: each walk's points `p`, `link` for a crossing or a join, `deck` (with its `way`, data.roads' index) on a
   bridge, and its `links` at each end ([walk, s]);
@@ -73,6 +75,21 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 VERSION = 4  # (2: the heights Start stands things on, #682; 3: our stops' one record each, with their heights, #694;
 # 4: the crossings over a bridge, #823)
+
+# the survey's decks that carry a road OSM does not tag as a bridge (#1018): Hlavní nádraží's ramp by the station, line 9
+# (1085, -335), OSM's primary_link 121249695 over the tram's cutting, its cars 7.5 m down on the cutting's floor under the
+# deck (tools/bench/lanes.js drive). src/terrain.js DtmSurface's DECK: the level-1+ classes cars and walkers stand on
+DECK = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}
+DECK_STEP = 2.0   # m along a road
+DECK_CLEAR = 2.5  # m over the road's own surface: the deck stands on a structure there (zps_decks.RAMP_OVER is 4 for a deck
+# over IPR somewhere; here a car's own street, one storey down: 2.5 m is less than any clearance under a deck)
+DECK_JOIN = 1.0   # m: the deck meets the road's surface where the road comes onto it; a street under a bridge stays a
+# storey under it, the deck's slab and the clearance (4.2 m and more for cars). At Hlavní nádraží 0.13 m where the ramp
+# comes onto the bridge, 0.84 m where it leaves the invented deck (zps_decks.invent); with 2 m, two roads on line 9 took
+# a deck 1.9 m over them at a junction as theirs
+DECK_MIN = 2.0    # m of road on the deck at least: a road's last sample under a bridge's edge is no stretch
+DECK_REACH = 6.0  # m past the deck's end the road's surface may take to meet it (an abutment the survey draws in the
+# cutting's slope beside it)
 
 
 # ---------------------------------------------------------------- the page's arithmetic
@@ -656,6 +673,48 @@ def jkey(p):
     return f"{js_round(p[0])},{js_round(p[1])}"
 
 
+class Decks:
+    """The survey's level-1+ areas cars and walkers stand on (DECK), read at points as the page reads a deck inside its
+    outline: its corners' heights by inverse distance to the fourth power (src/terrain.js DtmSurface ringZ; the page
+    interpolates its 5 m mesh between them, the corners' own heights at the outline), the highest area holding a point
+    (deckAt without a reference). Enough to tell a deck that carries a road from one over it; the page reads its own."""
+
+    def __init__(self, ln, areas=None):
+        import shapely
+        if areas is None:
+            with open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8") as f:
+                areas = json.load(f)["areas"]
+        self.polys, self.corners = [], []
+        for a in areas:
+            if a["l"] < 1 or a["c"] not in DECK or len(a.get("r") or ()) < 3:
+                continue
+            rings = [a["r"]] + [h for h in a.get("h", []) if len(h) >= 3]
+            if any(q[2] is None for r in rings for q in r):
+                continue
+            poly = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in rings[1:]]).buffer(0)
+            if poly.is_empty:
+                continue
+            self.polys.append(poly)
+            self.corners.append(np.asarray([q for r in rings for q in r], float))
+        self.tree = shapely.STRtree(self.polys) if self.polys else None
+
+    def at(self, x, y):
+        """The highest deck's height at each point, NaN where none holds it."""
+        import shapely
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        out = np.full(len(x), np.nan)
+        if self.tree is None or not len(x):
+            return out
+        pi, ai = self.tree.query(shapely.points(x, y), predicate="within")
+        for i, j in zip(pi.tolist(), ai.tolist()):
+            c = self.corners[j]
+            w = 1 / (((c[:, 0] - x[i]) ** 2 + (c[:, 1] - y[i]) ** 2) ** 2 + 1e-3)
+            z = float((w * c[:, 2]).sum() / w.sum())
+            if not z <= out[i]:
+                out[i] = z
+        return out
+
+
 class Network:
     """The page's traffic network (src/traffic.js Traffic's constructor) built from the line data: the roads and their
     lanes, the footways (OSM's, and the sidewalks beside the roads) linked into one network, and the doors on them."""
@@ -1104,6 +1163,61 @@ class Network:
                     self.walks.append({"path": Path([[px, py], [cx, cy]]), "deck": False, "way": None, "link": True,
                                        "links": [[(wi, s0)], [(cw, cs)]]})
                     w["links"][e].append((len(self.walks) - 1, 0))
+
+    def deck_stretches(self, decks):
+        """Each road OSM does not tag as a bridge or a tunnel takes `dk`, the stretches where the survey's deck carries it:
+        every DECK_STEP m, a deck stands more than DECK_CLEAR over the road's own surface (the ground file's survey, as
+        the page's ground.surface; else the terrain's), and where the road comes onto it and leaves it (the samples
+        nearest within DECK_REACH) the deck meets that surface within DECK_JOIN, at one end at least: the road runs on,
+        not under (a street under a bridge stays a storey down at both). A stretch the road neither comes onto nor
+        leaves (the deck all along it) has no evidence and stays on the ground. Each stretch: [xa, ya, za, xb, yb, zb],
+        the road's surface where it comes onto the deck and where it leaves it, else the deck's own at that end (the span
+        the page reads the deck near, and stands on where the deck has none, src/traffic.js). Returns the number of
+        roads carried."""
+        n = 0
+        for road in self.roads:
+            road["dk"] = None
+            if road["b"] or road["t"]:
+                continue
+            L = road["path"].length
+            s = np.r_[np.arange(0, L, DECK_STEP), L]
+            x, y = road["path"].at(s)[:2]
+            zd = decks.at(x, y)
+            if not np.isfinite(zd).any():
+                continue
+            _, zg = self.survey.survey(x, y)
+            off = ~np.isfinite(zg)
+            if off.any() and self.survey.grid:
+                zg[off] = self.survey.grid.height(x[off], y[off]) + 0.12
+            with np.errstate(invalid="ignore"):
+                on = zd - zg > DECK_CLEAR
+            out = []
+            i = 0
+            while i < len(s):
+                if not on[i]:
+                    i += 1
+                    continue
+                j = i
+                while j + 1 < len(s) and on[j + 1]:
+                    j += 1
+                # (where the road comes onto the deck and leaves it: the nearest sample within DECK_REACH whose
+                # surface meets the deck's end within DECK_JOIN; one of the two at least)
+                if s[j] - s[i] < DECK_MIN:
+                    i = j + 1
+                    continue
+                a = next((k for k in range(i - 1, -1, -1) if s[i] - s[k] <= DECK_REACH and np.isfinite(zg[k])
+                          and abs(zd[i] - zg[k]) <= DECK_JOIN), None)
+                b = next((k for k in range(j + 1, len(s)) if s[k] - s[j] <= DECK_REACH and np.isfinite(zg[k])
+                          and abs(zd[j] - zg[k]) <= DECK_JOIN), None)
+                if a is not None or b is not None:
+                    pa, za = (a, float(zg[a])) if a is not None else (i, float(zd[i]))
+                    pb, zb = (b, float(zg[b])) if b is not None else (j, float(zd[j]))
+                    out.append([float(x[pa]), float(y[pa]), za, float(x[pb]), float(y[pb]), zb])
+                i = j + 1
+            if out:
+                road["dk"] = out
+                n += 1
+        return n
 
     def find_doors(self, buildings):
         """_findDoors(): a building's door where its outline (every 3 m) comes nearest a footway point (every 2 m) within
@@ -1743,6 +1857,8 @@ def road_record(r):
             out[k] = r[k]
     if r["b"] or r["t"]:
         out["way"] = r["src"]  # (data.roads' index: the chain its height function spans, src/terrain.js way())
+    if r.get("dk"):
+        out["dk"] = [[cm(v) for v in st] for st in r["dk"]]
     for k in ("tram", "ln", "lf", "lb"):
         if r[k] is not None:
             out[k] = r[k]
@@ -1767,13 +1883,14 @@ def build(ln, log=print):
     st = Stops(data, survey, route, back)
     import ground_at
     z = heights(ground_at.Ground(ln, data, survey=survey), data, sg, st)
+    carried = net.deck_stretches(Decks(ln))
     recs = [road_record(r) for r in net.roads]
     fitted = sum(1 for r in net.roads if r["fitLo"] is not None)
     links = sum(1 for w in net.walks if w["link"])
     log(f"line {ln}: {len(recs)} roads ({fitted} fitted to the survey, {sum(1 for r in net.roads if r['fitMed'])} with a "
         f"median, {sum(1 for r in net.roads if r['trk'])} with tracks), {len(net.lanes)} lanes, {len(net.walks)} walks "
         f"({links} links), {len(net.doors)} doors, {len(sg.lights)} lanes bound to {len(sg.light_sigs)} signals with "
-        f"{len(sg.heads)} heads, {time.time() - t0:.1f} s")
+        f"{len(sg.heads)} heads, {carried} roads on a deck OSM tags no bridge, {time.time() - t0:.1f} s")
     return {"line": str(ln), "version": VERSION, "roads": recs, "lanes": [lane_record(x) for x in net.lanes],
             "walks": [walk_record(w) for w in net.walks], "doors": [door_record(d) for d in net.doors],
             "ways": [[k, cm(a), cm(b)] for k, a, b in z["ways"]],

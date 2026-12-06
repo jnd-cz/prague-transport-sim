@@ -421,6 +421,71 @@ class Storeys(unittest.TestCase):
         self.assertAlmostEqual(a["r"][6][2], 204.5)
 
 
+class Invent(unittest.TestCase):
+    """A deck the survey does not draw where a car road runs on a structure the surface model sees (#1018)."""
+
+    def surface(self, f):
+        class Dsm:
+            def sample(self, E, N):
+                return np.asarray(f(np.asarray(E, float), np.asarray(N, float)), float) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        return zd.Surface(Dsm(), Id(), ground=ground)
+
+    ROAD = {"p": [[0, 0], [100, 0]], "w": 8, "c": 1}
+
+    @staticmethod
+    def cutting(x, y):
+        """The terrain: 200 m, a cutting 8 m deep from x 40 to 60."""
+        x = np.asarray(x, float)
+        return np.where((x > 40) & (x < 60), 192.0, GROUND)
+
+    def test_the_rest_of_a_bridge_the_survey_draws_half_of(self):
+        """Hlavní nádraží's ramp: the survey's deck on the first half of the bridge, 0.4 m over the surface model; the
+        rest invented at the surface model's height, the 0.4 m blended out to the ground at its far end."""
+        deck = area([(40, -4, 200.4), (50, -4, 200.4), (50, 4, 200.4), (40, 4, 200.4)])
+        areas = [deck]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["areas"], out["roads"]), (1, 1))
+        new = np.asarray(areas[1]["r"], float)
+        self.assertEqual((areas[1]["l"], areas[1]["c"], areas[1]["inv"]), (1, "road", 1))
+        self.assertAlmostEqual(new[:, 0].min(), 50, delta=0.1)
+        self.assertAlmostEqual(new[:, 0].max(), 59.5, delta=0.6)
+        self.assertAlmostEqual(new[np.argmin(new[:, 0]), 2], 200.4, delta=0.05)
+        self.assertLess(new[np.argmax(new[:, 0]), 2], 200.1)
+        self.assertAlmostEqual(new[:, 1].max() - new[:, 1].min(), 8, delta=0.1)
+
+    def test_a_street_under_a_bridge(self):
+        """The surface steps up to the bridge over the street: the road does not come onto it, nothing is invented."""
+        bridge = lambda x, y: np.where((np.asarray(x) > 40) & (np.asarray(x) < 60), 207.0, GROUND)  # noqa: E731
+        areas = []
+        out = zd.invent(areas, [self.ROAD], self.surface(bridge), ground)
+        self.assertEqual(out["areas"], 0)
+
+    def test_a_bridge_the_survey_does_not_draw(self):
+        areas = []
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 1)
+        new = np.asarray(areas[0]["r"], float)
+        self.assertAlmostEqual(new[:, 0].min(), 40.5, delta=0.6)
+        self.assertTrue(np.allclose(new[:, 2], 200.0, atol=0.01))
+
+    def test_a_culvert_the_survey_draws_the_street_over(self):
+        """The terrain dips under the road, the survey draws the street across at its level: no deck."""
+        street = area([(30, -4, 200.0), (70, -4, 200.0), (70, 4, 200.0), (30, 4, 200.0)], level=0)
+        areas = [street]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 0)
+
+    def test_not_a_bridge_or_a_footway(self):
+        areas = []
+        roads = [dict(self.ROAD, b=1), dict(self.ROAD, f=1, c=0), dict(self.ROAD, w=3)]
+        out = zd.invent(areas, roads, self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 0)
+
+
 class Openings(unittest.TestCase):
     def divadelni(self):
         """The street under the deck 5.26 m under its top, maxheight 4.4; the deck's portal corners sag to the floor."""

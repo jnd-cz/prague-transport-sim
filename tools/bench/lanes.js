@@ -38,10 +38,10 @@ function walk(path, hf) {
 function ways(tr) {
   const out = [], ground = (x, y) => tr.ground.surface(x, y);
   for (const l of tr.laneList) {
-    out.push({ kind: 'lane', id: l.id, path: l.path, hf: l.road.hf || ground, way: l.road.way, bridge: !!l.road.b });
+    out.push({ kind: 'lane', id: l.id, path: l.path, hf: l.road.hf || ground, way: l.road.way, bridge: !!(l.road.b || l.road.dk) });
     for (const b of tr.nextLanes(l)) {
       const c = tr.connector(l, b);
-      if (c) out.push({ kind: 'connector', id: c.id, path: c.path, hf: c.hf || ground, way: null, bridge: !!(l.road.b || b.road.b) });
+      if (c) out.push({ kind: 'connector', id: c.id, path: c.path, hf: c.hf || ground, way: null, bridge: !!(l.road.b || b.road.b || l.road.dk || b.road.dk) });
     }
   }
   return out;
@@ -114,6 +114,7 @@ export async function drive({ from, length = 300, heading = null, before = 0 } =
   }
   // (back from it: the straightest lane coming into its start, while `before` lasts)
   let lane = best, back = 0;
+  const chain = []; // (the lanes stepped back through: the drive comes along them to the start lane)
   while (lane && back < before) {
     const here = lane.path.at(0);
     let prev = null, score = -Infinity;
@@ -125,6 +126,7 @@ export async function drive({ from, length = 300, heading = null, before = 0 } =
     if (!prev || score < -0.6) break;
     const c = tr.connector(prev, lane);
     back += prev.path.length + (c ? c.path.length : 0);
+    chain.unshift(lane);
     lane = prev;
   }
   const out = [];
@@ -133,8 +135,8 @@ export async function drive({ from, length = 300, heading = null, before = 0 } =
     for (const p of walk(lane.path, lane.road.hf || ((x, y) => tr.ground.surface(x, y)))) out.push({ ...p, s: s0 + p.s, kind: 'lane', id: lane.id, way: lane.road.way });
     s0 += lane.path.length;
     const here = lane.path.at(lane.path.length);
-    let next = null, score = -Infinity;
-    for (const b of tr.nextLanes(lane)) { const q = b.path.at(0), v = q.hx * here.hx + q.hy * here.hy; if (v > score) { score = v; next = b; } }
+    let next = chain.shift() || null, score = -Infinity;
+    if (!next) for (const b of tr.nextLanes(lane)) { const q = b.path.at(0), v = q.hx * here.hx + q.hy * here.hy; if (v > score) { score = v; next = b; } }
     if (!next) break;
     const c = tr.connector(lane, next);
     if (c) {

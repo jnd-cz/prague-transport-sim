@@ -210,6 +210,10 @@ export function carPose(hf, x, y, hx, hy, a = 1.6, b = 0.8) {
   return { z: (zf + zb) / 2, pitch: Math.atan2(zf - zb, 2 * a), roll: Math.atan2(zl - zr, 2 * b) };
 }
 
+// a road the survey's deck carries (Traffic._deckFn): a point this near its stretch's chord (half a wide road and its
+// curve) reads the deck within DECK_JOIN m of the span (tools/network.py's)
+const DECK_NEAR = 12, DECK_JOIN = 1;
+
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
 const LEVEL_APART = 2.5;
@@ -256,6 +260,7 @@ export class Traffic {
     // exactly as the road is drawn (ground.way: the span of the whole chain of its ways, its ends the build's,
     // tools/network.py heights, #682); in a road tunnel its floor between the portals
     this.surfaceFn = (r) => {
+      if (!r.b && !r.t && r.dk) return this._deckFn(r.dk, ground);
       if (!r.b && !r.t) return (x, y) => ground.surface(x, y);
       const src = ways[r.way], w = ground.way(src.way || src.p, !r.t, !!r.t);
       return (x, y) => w(x, y) + 0.12;
@@ -273,7 +278,7 @@ export class Traffic {
     for (const R of N.roads) {
       const road = { path: new Path(pts(R.p)), w: R.w, o: R.o || 0, tram: R.tram, b: R.b || 0, t: R.t || 0, ln: R.ln, lf: R.lf, lb: R.lb,
         ends: R.ends, way: R.way, fitLo: R.lo ? m(R.lo) : null, fitHi: R.hi ? m(R.hi) : null, fitMed: R.med ? R.med.map(m) : null,
-        trk: R.trk ? R.trk.map(m) : null };
+        trk: R.trk ? R.trk.map(m) : null, dk: R.dk ? R.dk.map(m) : null };
       road.hf = this.surfaceFn(road);
       this.roads.push(road);
       if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
@@ -350,6 +355,26 @@ export class Traffic {
     this.ahead = [];
     this.oncoming = [];
     this.spawnTimer = 3;
+  }
+
+  // what a road OSM tags no bridge stands on where the survey's deck carries it (tools/network.py deck_stretches, #1018:
+  // Hlavní nádraží's ramp over the tram's cutting, its cars 7.5 m down on the cutting's floor under the deck): on each
+  // stretch [xa, ya, za, xb, yb, zb] the deck nearest the span between the road's own surface where it comes onto the
+  // deck and where it leaves it (within DECK_JOIN, the build's), on the stretch where no deck is the span (never under
+  // the street: an abutment the survey draws in the slope beside it), off the stretches the street's surface
+  _deckFn(dk, ground) {
+    return (x, y) => {
+      for (const [xa, ya, za, xb, yb, zb] of dk) {
+        const ex = xb - xa, ey = yb - ya, l2 = ex * ex + ey * ey || 1e-9;
+        const t = Math.max(0, Math.min(1, ((x - xa) * ex + (y - ya) * ey) / l2));
+        if ((xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
+        const span = za + (zb - za) * t, z = ground.dtm?.deckAt(x, y, span, DECK_JOIN);
+        if (z !== null && z !== undefined) return z + 0.02;
+        // (between the deck's end and where the road meets it again: the span, never under the street)
+        return Math.max(span, ground.surface(x, y));
+      }
+      return ground.surface(x, y);
+    };
   }
 
   // ------------------------------------------------------------------ lane graph
@@ -449,7 +474,7 @@ export class Traffic {
       c = { id: key, from: a, to: b, at: a.to, path: new Path(pts) };
       // its surface: the two lanes' surfaces, blended along it (they meet at a bridge end)
       const ha = a.road.hf, hb = b.road.hf;
-      c.hf = ha === hb || !(a.road.b || b.road.b) ? ha : (x, y) => {
+      c.hf = ha === hb || !(a.road.b || b.road.b || a.road.dk || b.road.dk) ? ha : (x, y) => {
         const t = Math.max(0, Math.min(1, ((x - p0.x) * (p1.x - p0.x) + (y - p0.y) * (p1.y - p0.y)) / (d * d)));
         return ha(x, y) * (1 - t) + hb(x, y) * t;
       };
