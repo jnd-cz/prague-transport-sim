@@ -2457,6 +2457,34 @@ Review these when realism matters; most move into the build in M2.
   at a shallow angle the graph's edges never come within 1.2 m of (line 22 s 14347, 14.6 m). Stops keep the city's
   signs (`city.platforms.json` `points`); a terminus's point differs by the line's 2 m before its route's end. OSM
   tags no tram way with `maxspeed:forward`/`:backward` (0 of 2,625, extract 2026-11-04): one speed both ways.
+  **Which of OSM's signals stand for a tram's head** (#1068, `tools/placement.py` `guards`, `on_tram`, `raw_signals`,
+  `place_signals`). A tram head stands at a platform's end, or at the edge of a junction before the tram enters it;
+  inside the junction and at its far end there is none, in any direction: the junction's controller covers it whole,
+  with the pedestrians' signals, which don't concern trams (maintainer, #732, #1068). OSM maps the tram's own heads on
+  the tram way here and there (`railway=signal`, or a traffic signal on the tram way: 337 nodes, 336 within 1.5 m of the
+  graph's track): such a head stands for its own track alone, the way it is tagged to face, where it is mapped
+  (`tramHead`; before, a 30 m reach took the loop's head at Královka onto line 22's track). Mostly the junction's car
+  signals stand for the heads; one does only where what it guards meets a tram track at the street's level: its road
+  ahead (40 m, straight on through the junctions) or a footway or a street meeting its road within 12 m. Not where a
+  bridge or tunnel parts them (Modřanská's embankment and bridges on line 17: V Náklích, Komořanská, Československého
+  exilu pass under the tram), nor where the crossing it guards on the route's own track lies over 15 m behind it
+  (Plzeňská's carriageway signal at Makovského towards Řepy). A car signal on a carriageway beside the track guards
+  nothing the tram crosses (Bělohorská where the Královka loop crosses its lane, Pod Krejcárkem). A signalled
+  pedestrian crossing whose footway meets the track stands for a head where no other signal stands within 45 m (the
+  stop's crossing at Bertramka, OSM `highway=crossing` `crossing=traffic_signals`, no `traffic_signals` node); beside a
+  junction's signals it is that junction's. A head whose stop line lies before the last conflict of the junction the
+  head before it lets the tram into, conflicts chained within 30 m, is dropped (`inJunction`): Balabenka towards Lehovec
+  has the platform's head alone (its crossing, Čuprova 24 m on, the branch's crossing 29 m further), the other way
+  Českomoravská's alone. The maintainer's word on a head decides over these rules (`data/truth.json` `tramSignals`, by the OSM node and the
+  way the tram runs; answered in `reports/review/tram-signals.json`, `tools/signal_review.py`: 10 cards for each class
+  of the heads the change moved, the rest following the answers): a head kept or dropped, in one direction or all, and
+  one whose stop line is placed on the map has it there (`placedHead`), the head itself placed apart (`pole`: a head
+  and its stop line can stand well apart: Erbenova's, from the centre, for cars and trams alike, stand level with the
+  middle of the zebra, the stop line before it). OSM can be out of date: Bělohorská's
+  junction with Myslbekova (the Královka loop's switch) has had its tram and car signals taken down, the switch lamps
+  alone remain (maintainer, #1068), while OSM maps three heads, three car signals and three signalled crossings there. OSM's mapped heads lie 0–6 m before their junction's first conflict at
+  67 of 131, 6–15 m at 35 (2026-12-05 extract); Erbenova's, 13 m before it, stands 9 m further on, at the side
+  street's corner (maintainer, #1068, a street-view photo), so where a mapped head stands is the review's to settle.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).
