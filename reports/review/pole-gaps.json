@@ -67,6 +67,12 @@
      "y": -1434.07,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -3157.0,
+     "y": -1426.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -137,6 +143,34 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       -3202.6,
+       -1431.0
+      ],
+      [
+       -3202.3,
+       -1437.0
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
+    },
+    {
+     "pts": [
+      [
+       -3212.1,
+       -1433.9
+      ],
+      [
+       -3215.8,
+       -1438.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
     }
    ],
    "options": [
@@ -148,7 +182,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "168 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "168 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -287,7 +321,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "281 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "281 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -340,6 +374,18 @@
      "y": -1418.12,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -2916.0,
+     "y": -1405.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 8 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -2915.0,
+     "y": -1408.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -486,6 +532,20 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       -2844.2,
+       -1416.0
+      ],
+      [
+       -2845.0,
+       -1424.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
     }
    ],
    "options": [
@@ -497,7 +557,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "107 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "107 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -568,6 +628,12 @@
      "y": -5408.78,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -2541.0,
+     "y": -5417.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 30 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -668,6 +734,20 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       -2659.0,
+       -5409.0
+      ],
+      [
+       -2659.0,
+       -5416.0
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 7 m high"
     }
    ],
    "options": [
@@ -679,7 +759,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "84 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "84 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -720,6 +800,18 @@
      "y": -5424.13,
      "label": "a lamp post on a bridge (carries the wire)",
      "color": "#ffd60a"
+    },
+    {
+     "x": -2431.0,
+     "y": -5379.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 32 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -2430.0,
+     "y": -5379.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 32 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -891,7 +983,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "144 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "144 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1034,6 +1126,12 @@
      "y": -5355.49,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -2266.0,
+     "y": -5332.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -1090,6 +1188,34 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       -2261.3,
+       -5318.1
+      ],
+      [
+       -2259.0,
+       -5324.0
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
+    },
+    {
+     "pts": [
+      [
+       -2301.7,
+       -5335.9
+      ],
+      [
+       -2298.0,
+       -5344.0
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 7 m high"
     }
    ],
    "options": [
@@ -1101,7 +1227,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "37 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "37 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1148,6 +1274,66 @@
      "y": 1335.75,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 3430.0,
+     "y": 1341.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3446.0,
+     "y": 1340.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3463.0,
+     "y": 1338.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3476.0,
+     "y": 1331.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3429.0,
+     "y": 1329.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3460.0,
+     "y": 1325.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3461.0,
+     "y": 1325.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3428.0,
+     "y": 1323.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3473.0,
+     "y": 1319.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3473.0,
+     "y": 1318.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -1241,7 +1427,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "219 m of track in this 140 m square near Libeňský most has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "219 m of track in this 140 m square near Libeňský most has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1276,6 +1462,54 @@
      "y": 1310.76,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 3577.0,
+     "y": 1324.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3555.0,
+     "y": 1322.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3540.0,
+     "y": 1316.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3553.0,
+     "y": 1314.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3570.0,
+     "y": 1313.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3539.0,
+     "y": 1310.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3552.0,
+     "y": 1309.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3568.0,
+     "y": 1308.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -1373,7 +1607,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "221 m of track in this 140 m square near Libeňský most has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "221 m of track in this 140 m square near Libeňský most has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1543,7 +1777,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "27 m of track in this 140 m square near Divoká Šárka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "27 m of track in this 140 m square near Divoká Šárka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1920,7 +2154,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "92 m of track in this 140 m square near Divoká Šárka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "92 m of track in this 140 m square near Divoká Šárka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -1943,6 +2177,12 @@
      "y": 1361.37,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6416.0,
+     "y": 1330.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 8 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -2316,7 +2556,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "137 m of track in this 140 m square near Nad Džbánem has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "137 m of track in this 140 m square near Nad Džbánem has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -2476,7 +2716,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "261 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "261 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -2529,6 +2769,18 @@
      "y": -1877.36,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 5208.0,
+     "y": -1887.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 9 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 5218.0,
+     "y": -1888.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 10 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -2604,7 +2856,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "106 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "106 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -2830,7 +3082,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "279 m of track in this 140 m square near Kabešova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "279 m of track in this 140 m square near Kabešova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -2990,7 +3242,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "81 m of track in this 140 m square near Kabešova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "81 m of track in this 140 m square near Kabešova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3118,7 +3370,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "120 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "120 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3278,7 +3530,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "230 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "230 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3410,7 +3662,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "177 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "177 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3493,6 +3745,12 @@
      "y": -1426.87,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -5316.0,
+     "y": -1404.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 11 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -3570,7 +3828,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "159 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "159 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3708,7 +3966,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "279 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "279 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -3880,7 +4138,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "50 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "50 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -4316,7 +4574,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "88 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "88 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -4339,6 +4597,12 @@
      "y": -1470.26,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6146.0,
+     "y": -1471.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -4394,7 +4658,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "52 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "52 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -4649,6 +4913,20 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       2020.8,
+       -3858.1
+      ],
+      [
+       2018.6,
+       -3850.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
     }
    ],
    "options": [
@@ -4660,7 +4938,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "124 m of track in this 140 m square near Michelská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "124 m of track in this 140 m square near Michelská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -4701,6 +4979,12 @@
      "y": -3786.59,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 2161.0,
+     "y": -3805.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -4890,7 +5174,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "157 m of track in this 140 m square near Michelská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "157 m of track in this 140 m square near Michelská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -5438,7 +5722,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "102 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "102 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -5677,6 +5961,12 @@
      "y": -1929.89,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 4524.0,
+     "y": -1932.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -6007,6 +6297,20 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       4584.2,
+       -1939.0
+      ],
+      [
+       4583.4,
+       -1945.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 5 m high"
     }
    ],
    "options": [
@@ -6018,7 +6322,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "95 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "95 m of track in this 140 m square near Vozovna Strašnice has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -6148,7 +6452,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "257 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "257 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -6294,7 +6598,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "215 m of track in this 140 m square near Sídliště Na Dědině has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "215 m of track in this 140 m square near Sídliště Na Dědině has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -6353,6 +6657,12 @@
      "y": -1231.03,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -8677.0,
+     "y": -1223.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -6406,7 +6716,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "26 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "26 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -6738,7 +7048,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "75 m of track in this 140 m square near Vozovna Kobylisy has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "75 m of track in this 140 m square near Vozovna Kobylisy has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -6951,7 +7261,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "31 m of track in this 140 m square near Vozovna Kobylisy has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "31 m of track in this 140 m square near Vozovna Kobylisy has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7119,7 +7429,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "34 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "34 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7142,6 +7452,12 @@
      "y": -1403.5,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -7105.0,
+     "y": -1441.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -7307,7 +7623,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "184 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "184 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7457,7 +7773,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "31 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "31 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7747,7 +8063,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "78 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "78 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7770,6 +8086,12 @@
      "y": -4759.8,
      "label": "the archive's support (June 2024)",
      "color": "#ffffff"
+    },
+    {
+     "x": 6619.0,
+     "y": -4753.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 11 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -7887,7 +8209,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "47 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "47 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -7940,6 +8262,12 @@
      "y": -4767.29,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 6679.0,
+     "y": -4766.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -8069,7 +8397,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "90 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "90 m of track in this 140 m square near Hostivařská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -8302,6 +8630,12 @@
      "y": -3559.12,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 802.0,
+     "y": -3507.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -8342,6 +8676,34 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       805.3,
+       -3565.5
+      ],
+      [
+       799.1,
+       -3569.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 10 m high"
+    },
+    {
+     "pts": [
+      [
+       788.2,
+       -3576.4
+      ],
+      [
+       783.4,
+       -3578.8
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 10 m high"
     }
    ],
    "options": [
@@ -8353,7 +8715,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "74 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "74 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -8502,6 +8864,24 @@
      "y": -3533.35,
      "label": "the archive's support (June 2024)",
      "color": "#ffffff"
+    },
+    {
+     "x": 945.0,
+     "y": -3596.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 943.0,
+     "y": -3608.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 939.0,
+     "y": -3627.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -8526,6 +8906,20 @@
      ],
      "color": "#ff9e31",
      "label": "track with no support known"
+    },
+    {
+     "pts": [
+      [
+       922.9,
+       -3522.3
+      ],
+      [
+       921.2,
+       -3527.1
+      ]
+     ],
+     "color": "#ff4fd8",
+     "label": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end, 6 m high"
     }
    ],
    "options": [
@@ -8537,7 +8931,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "22 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "22 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -8674,6 +9068,12 @@
      "y": -3648.66,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 894.0,
+     "y": -3681.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -8705,7 +9105,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "10 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "10 m of track in this 140 m square near Kotorská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -9071,7 +9471,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "210 m of track in this 140 m square near Vypich has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "210 m of track in this 140 m square near Vypich has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -9130,6 +9530,18 @@
      "y": -1329.44,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6845.0,
+     "y": -1337.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6753.0,
+     "y": -1303.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -9359,7 +9771,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "134 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "134 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -9400,6 +9812,12 @@
      "y": -1309.3,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6683.0,
+     "y": -1292.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -9549,7 +9967,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "76 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "76 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -9614,6 +10032,12 @@
      "y": -1512.22,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -887.0,
+     "y": -1517.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 21 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -9707,7 +10131,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "196 m of track in this 140 m square near Palackého náměstí (nábřeží) has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "196 m of track in this 140 m square near Palackého náměstí (nábřeží) has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -9919,7 +10343,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "106 m of track in this 140 m square near Slivenec has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "106 m of track in this 140 m square near Slivenec has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10061,7 +10485,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "127 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "127 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10189,7 +10613,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "51 m of track in this 140 m square near Olšanská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "51 m of track in this 140 m square near Olšanská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10242,6 +10666,24 @@
      "y": -889.24,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 2392.0,
+     "y": -859.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 29 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 2433.0,
+     "y": -878.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 2466.0,
+     "y": -882.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 10 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -10459,7 +10901,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "144 m of track in this 140 m square near Olšanská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "144 m of track in this 140 m square near Olšanská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10548,6 +10990,18 @@
      "y": 1406.46,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 2774.0,
+     "y": 1412.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 2790.0,
+     "y": 1410.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -10589,7 +11043,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "6 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "6 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10655,7 +11109,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "83 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "83 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10747,7 +11201,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "106 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "106 m of track in this 140 m square near Maniny has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10927,7 +11381,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "53 m of track in this 140 m square near Slivenec has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "53 m of track in this 140 m square near Slivenec has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -10980,6 +11434,12 @@
      "y": -2762.1,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 7326.0,
+     "y": -2750.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 8 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -11143,7 +11603,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "39 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "39 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -11184,6 +11644,12 @@
      "y": -2846.94,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 7392.0,
+     "y": -2814.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -11231,7 +11697,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "49 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "49 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -11278,6 +11744,24 @@
      "y": 1235.76,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 8005.0,
+     "y": 1180.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 8056.0,
+     "y": 1179.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 8032.0,
+     "y": 1161.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 8 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -11879,7 +12363,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "154 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "154 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -11920,18 +12404,6 @@
      "y": -545.36,
      "label": "the archive's support (June 2024)",
      "color": "#ffffff"
-    },
-    {
-     "x": -1126.86,
-     "y": -544.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -1108.46,
-     "y": -567.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
     },
     {
      "x": -1083.54,
@@ -11986,6 +12458,30 @@
      "y": -542.52,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -1016.0,
+     "y": -537.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 21 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -983.0,
+     "y": -540.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 21 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -1017.0,
+     "y": -554.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 21 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -984.0,
+     "y": -557.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 21 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -12043,7 +12539,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "88 m of track in this 140 m square near Újezd has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "88 m of track in this 140 m square near Újezd has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -12120,6 +12616,24 @@
      "y": -550.58,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -948.0,
+     "y": -544.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 22 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -947.0,
+     "y": -544.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 22 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -912.0,
+     "y": -549.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 16 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -12185,7 +12699,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "83 m of track in this 140 m square near Újezd has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "83 m of track in this 140 m square near Újezd has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -12274,6 +12788,12 @@
      "y": 855.51,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 614.0,
+     "y": 856.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -12459,7 +12979,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "89 m of track in this 140 m square near Nábřeží Kapitána Jaroše has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "89 m of track in this 140 m square near Nábřeží Kapitána Jaroše has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -12560,6 +13080,12 @@
      "y": 859.67,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 814.0,
+     "y": 886.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -12681,7 +13207,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "77 m of track in this 140 m square near Nábřeží Kapitána Jaroše has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "77 m of track in this 140 m square near Nábřeží Kapitána Jaroše has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -12803,7 +13329,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "31 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "31 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -12989,7 +13515,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "134 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "134 m of track in this 140 m square near Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -13072,6 +13598,18 @@
      "y": -1357.45,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6874.0,
+     "y": -1341.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6905.0,
+     "y": -1352.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -13405,7 +13943,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "142 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "142 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -13697,7 +14235,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "160 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "160 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -13828,6 +14366,12 @@
      "y": -234.75,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 3913.0,
+     "y": -242.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -13967,7 +14511,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "12 m of track in this 140 m square near Biskupcova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "12 m of track in this 140 m square near Biskupcova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -14122,6 +14666,30 @@
      "y": -242.54,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 3959.0,
+     "y": -210.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3960.0,
+     "y": -210.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3959.0,
+     "y": -211.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 3960.0,
+     "y": -211.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -14457,7 +15025,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "63 m of track in this 140 m square near Biskupcova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "63 m of track in this 140 m square near Biskupcova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -14558,6 +15126,24 @@
      "y": 1328.8,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 7895.0,
+     "y": 1382.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 7893.0,
+     "y": 1362.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 7893.0,
+     "y": 1351.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -15263,7 +15849,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "130 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "130 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -15423,7 +16009,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "16 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "16 m of track in this 140 m square near Nademlejnská has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -15511,7 +16097,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "96 m of track in this 140 m square near Museum has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "96 m of track in this 140 m square near Museum has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -15703,7 +16289,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "48 m of track in this 140 m square near Museum has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "48 m of track in this 140 m square near Museum has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16110,6 +16696,42 @@
      "y": 1428.05,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -6362.0,
+     "y": 1528.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 11 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6302.0,
+     "y": 1525.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6379.0,
+     "y": 1519.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6433.0,
+     "y": 1518.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6427.0,
+     "y": 1515.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 5 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -6302.0,
+     "y": 1422.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -16217,7 +16839,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "29 m of track in this 140 m square near Nad Džbánem has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "29 m of track in this 140 m square near Nad Džbánem has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16307,7 +16929,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "65 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "65 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16545,7 +17167,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "177 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "177 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16580,6 +17202,18 @@
      "y": -2081.26,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": 6872.0,
+     "y": -2039.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 3 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": 6946.0,
+     "y": -2084.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -16625,7 +17259,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "24 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "24 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16719,7 +17353,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "111 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "111 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16819,7 +17453,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "95 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "95 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -16937,7 +17571,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "45 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "45 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -17020,6 +17654,12 @@
      "y": -1417.43,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -5103.0,
+     "y": -1407.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 9 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -17125,7 +17765,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "140 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "140 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -17178,6 +17818,12 @@
      "y": -1369.11,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -4673.0,
+     "y": -1354.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -17323,7 +17969,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "104 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "104 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -17550,6 +18196,24 @@
      "y": -1370.59,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -4545.0,
+     "y": -1359.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -4525.0,
+     "y": -1382.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 6 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -4522.0,
+     "y": -1391.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 7 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -17627,7 +18291,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "32 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "32 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -17722,6 +18386,18 @@
      "y": -4661.17,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -1329.0,
+     "y": -4705.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
+    },
+    {
+     "x": -1360.0,
+     "y": -4754.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 4 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -17835,7 +18511,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "140 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "140 m of track in this 140 m square near Dvorce has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -17892,30 +18568,6 @@
     {
      "x": -3655.08,
      "y": -1462.66,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3620.0,
-     "y": -1487.3,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3605.66,
-     "y": -1489.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3624.74,
-     "y": -1511.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -3610.6,
-     "y": -1514.5,
      "label": "the map service's support, newer than the archive",
      "color": "#3e9dff"
     },
@@ -18067,7 +18719,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "125 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "125 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -18357,7 +19009,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "130 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "130 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -18457,7 +19109,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "14 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "14 m of track in this 140 m square near Nádraží Zahradní Město has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -18552,6 +19204,12 @@
      "y": -1460.22,
      "label": "a stretch with no support known begins or ends",
      "color": "#ff9e31"
+    },
+    {
+     "x": -8136.0,
+     "y": -1531.0,
+     "label": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo), 8 m",
+     "color": "#ff4fd8"
     }
    ],
    "lines": [
@@ -18877,7 +19535,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "120 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "120 m of track in this 140 m square near Vozovna Motol has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -18912,54 +19570,6 @@
      "y": -1392.62,
      "label": "the archive's support (June 2024)",
      "color": "#ffffff"
-    },
-    {
-     "x": -2359.2,
-     "y": -1328.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2324.66,
-     "y": -1333.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2343.7,
-     "y": -1334.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2342.74,
-     "y": -1354.3,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2359.0,
-     "y": -1355.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2233.2,
-     "y": -1329.9,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2267.1,
-     "y": -1331.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2298.7,
-     "y": -1332.5,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
     },
     {
      "x": -2343.56,
@@ -18998,18 +19608,6 @@
      "color": "#3e9dff"
     },
     {
-     "x": -2326.2,
-     "y": -1320.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2343.4,
-     "y": -1320.7,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
      "x": -2284.72,
      "y": -1285.26,
      "label": "the map service's support, newer than the archive",
@@ -19018,24 +19616,6 @@
     {
      "x": -2294.44,
      "y": -1286.67,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2233.86,
-     "y": -1316.1,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2267.8,
-     "y": -1317.9,
-     "label": "the map service's support, newer than the archive",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2298.86,
-     "y": -1319.3,
      "label": "the map service's support, newer than the archive",
      "color": "#3e9dff"
     },
@@ -19163,7 +19743,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "120 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "120 m of track in this 140 m square near Bertramka has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   },
   {
    "kind": "pole gap",
@@ -19263,7 +19843,7 @@
     "the poles: click each on the map, then this button again to save": "many"
    },
    "place_option": "the poles: click each on the map, then this button again to save",
-   "info": "57 m of track in this 140 m square near Tusarova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts). A page that keeps one point only keeps the first: such an answer is held."
+   "info": "57 m of track in this 140 m square near Tusarova has no support of the overhead line known within 25 m: the archive is of June 2024, and neither the map service nor OSM has one here. Click each pole (or the wall bracket of a span wire) you see on the orthophoto in this square (70 m each way from the pin: the neighbouring squares have cards of their own), then press the answer's button again; the known supports are marked (white the archive's, blue the map service's, green OSM's, yellow a bridge's lamp posts); pink the surface model's narrow spikes no source explains, a pole about two times in three, and its arms over the track (a pole's bracket or a span, the pole at one end). A page that keeps one point only keeps the first: such an answer is held."
   }
  ]
 }
