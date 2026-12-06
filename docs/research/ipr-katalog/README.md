@@ -92,12 +92,14 @@ scale at the city's size: 21.4 m a point, no turn against our frame (12 termini)
 network is dense: the centre's two tracks are drawn ~50 m apart and lines up to ~100 m off. The tool fits it page by
 page, then by a field of local shifts, and reads each track's colour on its own side.
 
-**Calibrated** (`--calibrate`, 2026-12-06):
-- **Coverage:** the scheme names a class on 285 of the graph's 346 km.
+**Calibrated** (`--calibrate`, 2026-12-07; the numbers and what they give the styles are in
+[../track-surface-sources.md](../track-surface-sources.md), #1100):
+- **Coverage:** the scheme names a class on 320 of the graph's 346 km; the rest is depots and yards. (285 km until a thin black line was read as open track on 49E1, #1100.)
 - **The user's 17 track-surface answers:** the scheme agrees at 15.
-- **OSM:** setts on 81 % of OSM's setts, asphalt on 73 % of OSM's asphalt.
-- **The user's style marks:** grass on 5.3 of 5.3 km. Its setts never meet those marks: they predate the setts style (#574), when every paved track was marked embedded.
-- **Where it adds most:** BKV panels on 25 km, against 1.9 km of our panels style; setts on 68 km, against our 1.4. Our styles have no section on 189 km of the graph.
+- **OSM:** setts on 80 % of OSM's setts, asphalt on 73 % of OSM's asphalt.
+- **The lidar:** the rails stand a median 0.18 m over the lidar's ground on the scheme's open track, 0.00-0.02 m on its paved classes and its grass.
+- **The user's style marks:** grass on 4.8 of 4.8 km. Its setts never meet those marks: they predate the setts style (#574), when every paved track was marked embedded.
+- **Where it adds most:** panels on 30 km, where the game draws 192; setts on 66 km, where it draws 1. Our styles have no section on 190 km of the graph.
 - **Two pages:** each page's drawing holds the whole spread, clipped to its page; the tool keeps each page's own part, or the tracks near the gutter come in twice.
 
 The maintainer judged the source (#1095): the scheme exaggerates the junctions' size and the tracks' spacing, but
