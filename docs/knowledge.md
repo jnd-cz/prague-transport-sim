@@ -1867,6 +1867,21 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     roofs at least 3 m high outside every model, bridge and street area: 11–48 a line, 809–5,349 m² (line 17's
     largest near Holešovice, 679 m² at (1090, 1779)): buildings newer than the models (#986), or vehicles and
     structures off the streets.
+  - **Poles and lamps are mostly lost in it** (#277, `tools/dsm_spikes.py`, 2026-12-06). A spike 2 m over the
+    75th percentile of the heights 2.5–4.5 m round it, at most 6 cells wide, lies within 2 m of 17 % of DPP's tram
+    poles the TI map service places, 10 % of the trolleybus's, 16 % of the 213 poles the maintainer clicked on the
+    pole cards, 41 % of Správa železnic's masts, 33 % of the service's lamps and 17 % of the archive's, 5 % of CETIN's
+    poles, and 1–2 % of points on and beside the tracks with nothing known there. Its rule for a pole-like spike
+    (narrow, alone: no row of trees, crown or crowded square round it) keeps 2,442 along the city's tracks, 55 % on a
+    support, a lamp or a sign some source has; on the maintainer's 13 cards, where every pole was clicked, 13 of the
+    20 that no source explains stand on a clicked pole, and 12 of the 213 poles have one. A spike is a hint to look
+    at, never a pole: the pole cards show those no source explains (90 on 43 of the 87 open cards).
+  - **What is long, thin and high shows well** (`tools/dsm_bars.py`): the railway's portals (north of Hlavní nádraží
+    30–38 m long, 8.2 m high: 16 of 16 sampled are portals), the traffic lights' arms over a road (6 m), sign
+    gantries, and the tram's brackets: a pole's arm over the track or a span's hangers, 5.3–7.2 m high. Of the 189
+    bars over a tram track 60 start at a support a source has, and 71 of the other 129 have one on their line across
+    the street (15 when moved 12 m along it). A bar must stand 2 m over what is 2–3 m beside it: roofs' edges and
+    crowns' branches otherwise make most bars.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
