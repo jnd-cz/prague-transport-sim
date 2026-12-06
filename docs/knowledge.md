@@ -151,6 +151,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **Where the tram heads stand against the survey** (#1035, `tools/city_heads.py`, main's data 2026-12-06): of the 664
+  heads in use in `city.placement.json`, 414 have the archive survey's signal point in the window (5 m before their
+  place to 15 m past, 1-8 m out), 363 of them on the tram's right; 75 only a traction pole there, 175 neither. The
+  survey's point stands a median 6 m past the head's place on the track and 3.4 m out: the placement's `at` is where
+  the tram stops, its head on the pole at the junction's edge (as at Erbenova, 9 m on, #1068; the maintainer: the stop
+  line and the head can differ, the head in the middle of the zebra). 30 survey points carry the heads of two ways.
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
