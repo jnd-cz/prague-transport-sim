@@ -140,8 +140,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (283 busways and cycleways, paths, steps it does not read), 365 only city_placement (101 bridges and tunnels, which
   cross nothing at the street's level; 131 footways ending at the track, 133 roads passing within 1.2 m of it). The
   footway graph's largest piece holds 97.8 % of its 6,482 km: the sidewalks OSM tags on the streets join what its own
-  footways leave apart; the survey's sidewalks walk 714 km of streets OSM tags none on, and place the walkers on
-  749 km of its sidewalks (both sides), without joining more of the graph (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %).
+  footways leave apart (#683's per-line network, from the survey, had 143-397 pieces and a largest of 4-9 %). The
+  survey's sidewalks walk 714 km of streets OSM tags none on and place the walkers on 749 km of its sidewalks (both
+  sides), without joining more of the graph.
 - **The survey's sidewalks along OSM's streets** (#16, `tools/street_graph.py` `survey_sidewalks`, 2026-12-06): probed
   out from the street's line each side every 3 m on the sides OSM speaks of (`sidewalk=*`, or its own footway
   beside), the survey's sidewalk or cycle area within 12 m is found on 85 % of the sides OSM has a sidewalk on and on
