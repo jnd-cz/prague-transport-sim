@@ -2622,6 +2622,10 @@ Review these when realism matters; most move into the build in M2.
   residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
   905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
   a lamp on a span wire between two facing hooks (#734).
+- **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
+  lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
+  of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
+  the lamps' positions come from the archive (#734).
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`
