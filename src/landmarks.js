@@ -13,7 +13,10 @@ import * as THREE from 'three';
 // the line's typical ground, the median of the ground along its route (17: +12 at Barrandov, 9: +61, Řepy's panel
 // blocks at 355 m; 37: none)
 export const LANDMARK_TALL = 40, LANDMARK_HIGH = 30, LANDMARK_RISE = 60;
-export const LANDMARK_STRETCH = 5; // the landmarks' haze ends this many times farther than the fog
+// the landmarks' haze ends this many times farther than the fog: 7.6 km in dry weather. At 5 (4.75 km) St Vitus, 3.8 km
+// down Seifertova from Lipanská, stood 90 % in the haze; the maintainer's photo from there shows it clearly, about half
+// (#715, 2026-12-06: "I would make the haze less strong"); at 8 it stands 49 % in it
+export const LANDMARK_STRETCH = 8;
 export const LANDMARK_UNIFORMS = { uLandmarkFar: { value: 950 * LANDMARK_STRETCH } };
 // The city's hills past the far plane (src/cityLandmarks.js silhouette; the maintainer, #715, 2026-12-06: drawn "so it
 // looks more natural, not like floating in the air"): the fog's colour at the far plane, as the world's ground there,
