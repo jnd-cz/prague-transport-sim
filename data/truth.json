@@ -10705,38 +10705,6 @@
   "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`.",
   "facts": [
    {
-    "id": "13598145683@556+",
-    "node": 13598145683,
-    "edge": 556,
-    "dir": 1,
-    "toward": [
-     0.9913,
-     -0.1314
-    ],
-    "head": false,
-    "class": "guards",
-    "x": -1363.02,
-    "y": -3981.13,
-    "answer": "removed rightly: no head here",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-05, #1068)"
-   },
-   {
-    "id": "2561018307@431+",
-    "node": 2561018307,
-    "edge": 431,
-    "dir": 1,
-    "toward": [
-     0.6844,
-     0.7291
-    ],
-    "head": false,
-    "class": "guards",
-    "x": -1467.69,
-    "y": -4955.67,
-    "answer": "removed rightly: no head here",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-05, #1068)"
-   },
-   {
     "id": "3893616890@*",
     "node": 3893616890,
     "head": false,
