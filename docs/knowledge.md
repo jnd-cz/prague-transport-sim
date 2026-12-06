@@ -2595,6 +2595,11 @@ Review these when realism matters; most move into the build in M2.
   railway's; DPP's `NB`/`ÚD` 6 of 12 an insulator or a feeder seen, 6 unsure (the trolleybus's too new for Street
   View: accepted as given); the lattice masts the airport's lighting masts (11 of 12) or power pylons (12 of 12); the
   lighting poles lamps. The surveyed supports go 12,583 → 11,246: the 1,285 hooks out, 93 city poles by DPP's.
+- **Where the hooks on buildings are** (#277, `tools/ti_scan.py` with its `streets` phase, 2026-12-06): the map
+  service drawn in 5,112 windows (117.5 km²): every street within 3 km of Staroměstské náměstí (421 km of OSM's
+  residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
+  905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
+  a lamp on a span wire between two facing hooks (#734).
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`
