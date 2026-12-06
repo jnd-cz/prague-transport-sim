@@ -307,6 +307,7 @@ export class Game {
   // the same). No signal moves the stop point (#694): one hung before its stop's sign is listed (signalsBeforeSign).
   // `dry`: decide only, for the comparison with the build's placement.
   _platformRule(d, dry = false) {
+    if (d.placed) return d; // (a stop line the maintainer placed stands there, #1068)
     for (const st of this.stops) {
       const target = st.target;
       const a = (st.p0 ?? target - 30) - 1, b = target + 2;
@@ -444,11 +445,14 @@ export class Game {
   // still move or hang it). No conflict within 30 m (a cycle path or footway we do not have): an
   // on-demand crossing (d.demand), resting on GO for the tram.
   _placeSignals(list) {
-    const C = this._routeConflicts(), GAP = 20;
+    const C = this._routeConflicts(), GAP = 20, JUNCTION_GAP = 30;
     const edge = (lo, hi) => Math.min(...C.slice(lo, hi + 1).map((c) => c.start)); // the cluster's near edge
     const clusterOf = (k) => { let lo = k, hi = k; while (lo > 0 && C[lo].s - C[lo - 1].s < GAP) lo--; while (hi < C.length - 1 && C[hi + 1].s - C[hi].s < GAP) hi++; return [lo, hi]; };
+    // (the last conflict of the junction a head lets the tram into: on while the next lies within JUNCTION_GAP m,
+    // Balabenka's 24 and 29 m, #1068; tools/placement.py junction_end)
+    const junctionEnd = (hi) => { while (hi < C.length - 1 && C[hi + 1].s - C[hi].s < JUNCTION_GAP) hi++; return C[hi].s; };
     const out = list.map((d) => ({ ...d }));
-    const moved = [];
+    const moved = [], ends = new Map(), plats = new Set(); // (the junction's end each signal guards; those along a platform)
     for (const d of out) {
       const s0 = d.s;
       d.s0 = s0; // (its input position: a stable id for the annotations, docs/architecture.md §10.4)
@@ -459,12 +463,15 @@ export class Game {
       // the crossing that follows the platform, matched to nothing and ran on demand mid-platform)
       const plat = this.stops?.find((st) => d.s > (st.p0 ?? st.target - 30) - 1 && d.s < st.target + 2);
       const from = plat ? Math.max(d.s, plat.target) : d.s;
+      if (plat) plats.add(d);
       let k = C.findIndex((c) => c.s > from - 3), best = k < 0 ? Infinity : C[k].s - from;
       if (best > 40) {
         k = -1; best = Infinity;
         C.forEach((c, i) => { const e = Math.abs(c.s - d.cross); if (e < best) { best = e; k = i; } });
         if (best > 30) k = -1;
       }
+      // (OSM's head on the tram's track, or the one the maintainer placed: it stands where it is mapped, #1068)
+      if (d.own) { d.edge = d.s + 4; if (k >= 0) ends.set(d, junctionEnd(clusterOf(k)[1])); continue; }
       if (k < 0) { d.demand = true; moved.push(`${Math.round(s0)} on demand`); continue; }
       const [lo, hi] = clusterOf(k);
       // matched to a pedestrian crossing (no street in its cluster) right after a street junction (its
@@ -475,6 +482,7 @@ export class Game {
         const [blo, bhi] = clusterOf(C.indexOf(behind[behind.length - 1]));
         const first = edge(blo, bhi);
         if (!list.some((o) => o !== d && o.s > first - 30 && o.s < first)) {
+          ends.set(d, junctionEnd(bhi));
           d.s = first - 4; d.edge = first; d.cross = C.slice(blo).find((c) => c.car).s;
           moved.push(`${Math.round(s0)}→${Math.round(d.s)} (it stood after its junction)`);
           continue;
@@ -486,6 +494,7 @@ export class Game {
         continue;
       }
       d.edge = edge(lo, hi);
+      ends.set(d, junctionEnd(hi));
       // (never past the crossing it was made for: there the conflicts missed its own junction and the
       // next one took it; line 23 s 283 went to 307, 18 m past its junction at 288, onto the stop point
       // of the next signal, which stayed red: a red pass on a GO). Not for a signal along a platform:
@@ -501,13 +510,27 @@ export class Game {
       if (want > d.s + 25) { moved.push(`${Math.round(s0)} kept (its junction edge ${Math.round(want - d.s)} m on)`); d.farEdge = d.edge; d.edge = d.s + 4; continue; }
       if (Math.abs(want - d.s) > 1) { d.s = want; moved.push(`${Math.round(s0)}→${Math.round(d.s)}`); }
     }
+    // a junction is entered once: a signal whose stop line lies before the last conflict of the junction the signal
+    // before it lets the tram into stands inside it, where there is none, in any direction: the junction's controller
+    // covers it as a whole (maintainer, #732, #1068). A platform's signal stays, for the platform rule
+    let prev = null;
+    for (const d of out.filter((x) => !x.drop).sort((a, b) => a.s - b.s)) {
+      if (!ends.has(d)) continue;
+      if (prev && !plats.has(d) && !d.keep && prev.s < d.s && d.s < ends.get(prev)) {
+        d.drop = true;
+        moved.push(`${Math.round(d.s0)} dropped (inside the junction entered at ${Math.round(prev.s)})`);
+        continue;
+      }
+      prev = d;
+    }
     // two signals at one stop line are one: a tram cannot obey two heads there (one GO, one red); the
-    // one whose crossing comes first stays
+    // one whose crossing comes first stays, but a stop line the maintainer placed
     const live = out.filter((d) => !d.drop).sort((a, b) => a.s - b.s);
     for (let i = 1; i < live.length; i++) {
       const a = live[i - 1], b = live[i];
       if (b.s - a.s >= 8 || a.drop) continue;
-      const later = (b.cross ?? b.s) >= (a.cross ?? a.s) ? b : a;
+      let later = (b.cross ?? b.s) >= (a.cross ?? a.s) ? b : a;
+      if (later.placed) later = later === b ? a : b;
       later.drop = true;
       moved.push(`${Math.round(later.s0)} dropped (at the stop line of ${Math.round((later === b ? a : b).s0)})`);
     }
