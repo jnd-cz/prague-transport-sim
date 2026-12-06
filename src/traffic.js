@@ -791,6 +791,7 @@ export class Traffic {
     // and what held them in the last step. None moves before all have planned, so which car the loop takes first decides
     // nothing (#566; before, a car planned after another saw it already moved, and its leader and its hold of this step).
     const plans = new Map();
+    for (const c of live) c.kcFor0 = c.keepClear ? c.kcFor : null; // (whom each was held off the tracks for, as the last step left it: _crossedBy)
     for (const c of cars) {
       if (c.active) {
         const seq = this._seq(c);
@@ -1339,8 +1340,16 @@ export class Traffic {
       }
       if (!hit) continue;
       if (hit.d <= o.half) { // (on it now: holds c unless it is leaving along c's way)
-        if (!(vo > 2 && p.hx * hit.k.hx + p.hy * hit.k.hy > 0.5)) return o;
-        continue;
+        if (vo > 2 && p.hx * hit.k.hx + p.hy * hit.k.hy > 0.5) continue;
+        // (unless o is held off its tracks for c the same way, each on the other's stretch past them: then one goes, by the
+        // order the circles take, the one from the right, else the lower id, read alike from both. Each held the other
+        // for good and no circle let one go, as one held off the tracks is never let go: line 17 at (3006, 4461), seeds 3
+        // and 4 on #683's branch, a connector whose junction lanes loop back by the lane the other entered, #1075)
+        if (o.kcFor0 === c) {
+          const pc = c.path.at(c.s), cR = fromRight(p, pc), oR = fromRight(pc, p);
+          if (cR !== oR ? cR : c.id < o.id) continue;
+        }
+        return o;
       }
       if (vo < 0.5) continue; // (standing short of it: not coming)
       // (one waiting for it keeps waiting until it is by: else, slowing for it, it would get there later, find it by first

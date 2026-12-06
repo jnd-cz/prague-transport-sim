@@ -374,6 +374,29 @@ class Graph(unittest.TestCase):
         n = self.net([([[0, 0], [100, 0]], 3, 1, {}), ([[0, 50], [20, 50]], 3, 1, {})])
         self.assertEqual([round(w["path"].length) for w in n.walks], [100])
 
+    def test_a_short_dead_end_dropped(self):
+        # (#683, line 17: a 3 m stub joined in its middle to a footway; the walkers on it turned back twice and left)
+        n = self.net([([[0, 0], [100, 0]], 3, 1, {}), ([[50, 0.5], [50, 3]], 3, 1, {}), ([[30, 0.5], [30, 20]], 3, 1, {})])
+        self.assertEqual(sorted(round(w["path"].length) for w in n.walks if not w["link"]), [20, 20, 30, 50])  # (the stub gone; the cut where it met stays)
+
+    def test_a_link_left_with_a_dead_end_dropped(self):
+        # (#1075, line 17 at (418, 621): with the stubs gone, a link to their node stayed with its other end on nothing)
+        # a 2 m walk whose start a 5 m link joins to a footway's middle, its end on nothing: the walk goes, then the link
+        w = lambda p: {"path": nw.Path(p), "deck": False, "way": None, "link": False}  # noqa: E731
+        walks = nw.Network._cut(None, [w([[0, 0], [100, 0]]), w([[50, 5], [50, 7]])], [[50.0], []], [],
+                                [((1, 0.0), (0, 50.0), [[50, 5], [50, 0]])])
+        self.assertEqual([x for x in walks if x["link"]], [])
+        self.assertEqual(sorted(round(x["path"].length) for x in walks), [50, 50])
+
+    def test_a_small_ring_cut(self):
+        # (#1075, line 23 at (808, -116): a short walk, each of its ends linked to one node of a footway; walkers went round
+        # it on the spot) a 2 m walk, 2 m beside a footway's middle, each end linked to it: the ring, 6.5 m round, is cut,
+        # and what hangs on nothing after goes
+        w = lambda p: {"path": nw.Path(p), "deck": False, "way": None, "link": False}  # noqa: E731
+        walks = nw.Network._cut(None, [w([[0, 0], [100, 0]]), w([[49, 2], [51, 2]])], [[50.0], []], [],
+                                [((1, 0.0), (0, 50.0), [[49, 2], [50, 0]]), ((1, 2.0), (0, 50.0), [[51, 2], [50, 0]])])
+        self.assertEqual(sorted(round(x["path"].length) for x in walks), [50, 50])
+
 
 class Signals(unittest.TestCase):
     def test_resample_heights(self):
