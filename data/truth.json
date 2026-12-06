@@ -10703,7 +10703,7 @@
   ]
  },
  "tramSignals": {
-  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (within 8 m on the same edge and way): kept once, on that one, and this node's `head` false.",
+  "note": "The maintainer's word on OSM's signals as tram heads (tools/signal_review.py, #1068): by the OSM node, the graph's edge and way the head stands on (`edge`, `dir`) and the way the tram runs there (`toward`, a unit vector in the city frame); `head` whether a head stands there for that tram (no `toward`: in every direction); `at` where its stop line is and `pole` where the head itself stands, placed on the map. tools/placement.py head_facts keeps or drops the node's head for a tram running within 60 degrees of `toward`, whatever its rules say, and stands it at `at`. `same`: a head placed on one card that another card's answer already places (its stop line within 8 m of it, the tram running the same way): kept once, on that one, and this node's `head` false.",
   "facts": [
    {
     "id": "10294116097@2047-",
@@ -11266,7 +11266,7 @@
      0.7069,
      0.7073
     ],
-    "head": true,
+    "head": false,
     "at": [
      -2345.04,
      900.09
@@ -11279,7 +11279,8 @@
     "x": -2342.78,
     "y": 902.52,
     "answer": "missing: click its stop line, then the head",
-    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068)"
+    "source": "the maintainer's answer, reports/review/tram-signals.json (2026-12-06, #1068); its stop line lies 1.4 m and its head 0.4 m from 5562616133@301+'s, answered on that head's card: one head, kept there (#1068, the import's duplicate check)",
+    "same": "5562616133@301+"
    },
    {
     "id": "3234296621@429-",
