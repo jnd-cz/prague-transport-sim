@@ -154,6 +154,17 @@ class Graphs(unittest.TestCase):
         self.assertEqual(sorted(R.nodes[i]["id"] for i in j), [2, 3])
         # (the 12 m piece of the side street between the carriageways is inside it: no approach by it)
         self.assertFalse(any(R.edges[a["edge"]]["length"] < 13 for a in res["approaches"]))
+        # (a crossing mapped on that piece: a car may stop there, so two junctions; the maintainer's word joins them)
+        mid = {9: (100, 6)}
+        ways2 = [way(1, [1, 2, 5], one), way(2, [6, 3, 4], one),
+                 (3, [P[7], P[2], mid[9], P[3], P[8]], [7, 2, 9, 3, 8], {"highway": "secondary"})]
+        tagged = {9: {"highway": "crossing", "crossing": "uncontrolled"}}
+        res = sg.build(ways2, set(), tagged, graph_of([((500, 500), (600, 500))]), log=lambda *a: None)
+        self.assertEqual([v for v in res["junctions"] if len(v) > 1], [])
+        res = sg.build(ways2, set(), tagged, graph_of([((500, 500), (600, 500))]), log=lambda *a: None,
+                       junction_facts={(2, 3): True})
+        (j,) = [v for v in res["junctions"] if len(v) > 1]
+        self.assertEqual(sorted(res["roads"].nodes[i]["id"] for i in j), [2, 3])
 
 
 class Sidewalks(unittest.TestCase):

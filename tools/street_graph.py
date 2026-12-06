@@ -25,7 +25,9 @@ for the city, not per line, part of the baseline every line is driven on).
   footway graph's node. One record a crossing: trams, cars and walkers read the same identity (the maintainer, #16).
 - **junctions** (roads file): the road graph's nodes where three edges or more meet, joined into one junction where
   an edge of at most JOIN m links two of them, JOIN_ONE m where it is one-way or a link (a dual carriageway's crossing
-  is four of OSM's nodes; a bridge's edge or a motorway's joins none: an interchange's ramps meet it at merges);
+  is four of OSM's nodes; a bridge's edge or a motorway's joins none: an interchange's ramps meet it at merges; nor
+  does an edge with a stop line or crossing mapped inside it, where a car may stop; the maintainer's word on a pair of
+  nodes, data/truth.json streetJunctions from tools/junction_review.py's cards, wins over the rule);
   and per junction
   its **approaches**: each edge a car may enter it by, with the **stop place** on it (mm from the edge's `a`):
   OSM's stop line where one is mapped on it within STOP_REACH m (traffic signals, stop, give way, by their direction),
@@ -400,22 +402,39 @@ def track_crossings(ways, tracks, tram_nodes):
     return out
 
 
-def junctions(G, join=JOIN, join_one=JOIN_ONE):
-    """The road graph's junctions: [[node indexes]], the nodes of three edges or more joined by an edge of at most
-    `join` m, or `join_one` m where it is one-way or a link; each node's junction (or -1)."""
+def pair(G, e):
+    """An edge's two ends as OSM's node IDs, sorted (a junction fact's key), or None where one has none."""
+    a, b = G.nodes[e["a"]]["id"], G.nodes[e["b"]]["id"]
+    return (min(a, b), max(a, b)) if a and b else None
+
+
+def joins(G, e, held=False, join=JOIN, join_one=JOIN_ONE):
+    """Whether the rule joins edge `e`'s two ends, each a node of three edges or more, into one junction: at most `join`
+    m long, `join_one` m one-way or a link; not a bridge's or a motorway's (an interchange's ramps meet the motorway at
+    merges, not at one junction); not `held`, an edge a stop line or crossing is mapped on (a car may stop there)."""
+    c = CLASSES[e["cls"]]
+    return (e["length"] <= (join_one if e["oneway"] or c.endswith("_link") else join) and not e["level"]
+            and not c.startswith("motorway") and not held)
+
+
+def junctions(G, join=JOIN, join_one=JOIN_ONE, held=(), facts=None):
+    """The road graph's junctions: [[node indexes]], the nodes of three edges or more joined by an edge `joins`
+    joins (`held`: the edges a stop line or crossing is mapped on), or as the maintainer's word `facts` {pair: join}
+    says; each node's junction (or -1)."""
     J = [i for i, n in enumerate(G.nodes) if n["n"] >= 3]
     up = {i: i for i in J}
+    facts = facts or {}
 
     def find(i):
         while up[i] != i:
             up[i] = up[up[i]]
             i = up[i]
         return i
-    for e in G.edges:
-        c = CLASSES[e["cls"]]
-        short = e["length"] <= (join_one if e["oneway"] or c.endswith("_link") else join)
-        # (an interchange's ramps meet the motorway at merges, not at one junction: they and bridges join nothing)
-        if e["a"] in up and e["b"] in up and short and e["a"] != e["b"] and not e["level"]                 and not c.startswith("motorway"):
+    for ei, e in enumerate(G.edges):
+        if e["a"] not in up or e["b"] not in up or e["a"] == e["b"]:
+            continue
+        word = facts.get(pair(G, e))
+        if word if word is not None else joins(G, e, ei in held, join, join_one):
             ra, rb = find(e["a"]), find(e["b"])
             if ra != rb:
                 up[ra] = rb
@@ -634,6 +653,14 @@ def edge_sides(e, found):
     return out if any(any(v) for v in out) else None
 
 
+def junction_facts(root=ROOT):
+    """The maintainer's word on which of OSM's road nodes are one junction (data/truth.json streetJunctions, written by
+    tools/junction_review.py --import): {(node, node): join}."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        truth = json.load(f)
+    return {tuple(f["nodes"]): bool(f["join"]) for f in truth.get("streetJunctions", {}).get("facts", [])}
+
+
 def read_osm(cells, xy, src=None):
     """OSM's highway ways touching the tiles `cells`, the tram ways' nodes, and the tagged nodes of the highways (stop
     lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
@@ -657,7 +684,7 @@ def read_osm(cells, xy, src=None):
     return keep, tram_nodes, tagged
 
 
-def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None):
+def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_facts=None):
     """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`; `survey`
     the survey's walking areas (read_survey), which give the streets their sidewalks (`on` 1 or 3, the edges' `side`)."""
     t0 = time.time()
@@ -783,13 +810,15 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None):
             else:
                 dd = direction(t, e, R.ways[e["wi"]], nid)
                 places[ei].append((m, STOP_TAGS[hw], nid, dd))
-    groups, of = junctions(R)
+    # (a stop line or crossing mapped inside an edge, not at its ends: a car may stop there, so its ends are two junctions)
+    held = {ei for ei, v in places.items() for m, *_ in v if 0.5 < m < R.edges[ei]["length"] - 0.5}
+    groups, of = junctions(R, held=held, facts=junction_facts)
     app = approaches(R, groups, of, places)
     log(f"graphs: roads {len(R.nodes)} nodes, {len(R.edges)} edges, {len(groups)} junctions, {len(app)} approaches; "
         f"footways {len(Fg.nodes)} nodes, {len(Fg.edges)} edges; crossings {len(crossings)} "
         f"({time.time() - t0:.0f} s)")
     return {"roads": R, "foot": Fg, "crossings": crossings, "junctions": groups, "of": of, "approaches": app,
-            "places": places}
+            "places": places, "held": held}
 
 
 def point_at(e, m):
@@ -1017,7 +1046,7 @@ def main():
     print(f"OSM read: {len(osm_ways)} highway ways in the city's {len(cells)} tiles ({time.time() - t0:.0f} s)")
     survey = read_survey()
     print(f"survey: {len(survey)} sidewalk and cycle areas ({time.time() - t0:.0f} s)")
-    res = build(osm_ways, tram_nodes, tagged, g, survey=survey)
+    res = build(osm_ways, tram_nodes, tagged, g, survey=survey, junction_facts=junction_facts())
     if a.stats:
         routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
 
