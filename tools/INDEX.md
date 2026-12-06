@@ -89,6 +89,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
+- `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
@@ -146,6 +147,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#715 ste… · DEVELOPING.md › The city's steps
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
+- `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are, grad… · DEVELOPING.md › Heavy jobs
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · DEVELOPING.md › Package submissions
