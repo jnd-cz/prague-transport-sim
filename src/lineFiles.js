@@ -2,6 +2,7 @@
 // The line's files as the page loads them (src/main.js's until #421): data/lineN.json and the files beside it, the
 // optional ones where the line has them. `built` names every file loaded, for the credits, the provenance log and the
 // build's check (src/buildId.js checkBuild; tools/build_id.py FILES, which test_build_id holds to this list and main.js's).
+import { cityTracks } from './cityTracks.js';
 import { checkBuiltRoute } from './route.js';
 import { widenTramStreets } from './streets.js';
 import { readFeatures } from './features.js';
@@ -38,8 +39,21 @@ export async function loadLine(load, lineId, params) {
   if (data.route) {
     const g = await load.get('data/city.graph.json');
     if (!g.ok) throw new Error(`line ${lineId}: no data/city.graph.json (tools/track_graph.py), which its route runs over`);
-    data.trackGraph = new TrackGraph(await g.json());
+    const graphJson = await g.json();
+    data.trackGraph = new TrackGraph(graphJson);
     checkGraph(data, data.trackGraph);
+    // ?tracks=city: the tracks drawn from the city's edges and their heights, beds and styles, in place of the line
+    // file's own records (src/cityTracks.js, #715 stage D): the heights the city's ground tiles were built with
+    if (params.get('tracks') === 'city') {
+      const [h, bd, st] = await Promise.all(['heights', 'beds', 'styles'].map(async (n) => {
+        const r = await load.get(`data/city.${n}.json`);
+        if (!r.ok) throw new Error(`line ${lineId}: no data/city.${n}.json (tools/rebuild.py), which ?tracks=city draws the track from`);
+        return r.json();
+      }));
+      const own = data.tracks.length;
+      data.tracks = cityTracks(graphJson, h, bd, st, data.tracks);
+      console.log(`line ${lineId}: the city's tracks: ${data.tracks.length} edges in the line's tiles (the line file's own: ${own})`);
+    }
     // the routes the trams drive: the timetable's shapes' routes (data/city.routes.json, src/routeFile.js), along the
     // drawn route's s; where the route file does not give the drawn route, its own pieces (logged)
     const rs = await load.get('data/city.routes.json');
