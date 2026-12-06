@@ -674,9 +674,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   Svatovítská over the railway by Hradčanská on lines 22 and 23). The cars' network then puts a road OSM tags no bridge
   on the deck where the deck stands 0.3 m clear of the road's own surface for 2 m or more and meets it within 1 m
   where the road comes on or leaves (within 6 m of the deck's end), of overlapping decks the one nearest the road's
-  level: with 2 m and single samples, line 9 had seven, two of them a deck 1.9 m over a junction; with 2.5 m clear,
-  the ramp alone, its sister's deck 0.6-1.3 m over a parking area sagging under the lidar left on the ground; with
-  0.3 m, five (the two ramps and three roads at Anděl's Na Knížecí, 50.0727 N 14.400 E, to look at). The page stands
+  level. An end without that join is the road's own end, where a road meeting it runs on over a structure (a bridge,
+  or a stretch of its own carried past that end). With 2 m and single samples, line 9 had seven, two of them a deck
+  1.9 m over a junction; with 2.5 m clear, the ramp alone, its sister's deck 0.6-1.3 m over a parking area sagging
+  under the lidar left on the ground; with 0.3 m and one join, five, Kartouzská by Anděl among them (the viaduct's
+  deck comes down to the street along it, 4.4 m over its end, where the street goes on on the ground: the cars
+  climbed 22 %); with the neighbour's test three, the two ramps and the road on from the viaduct's bridge to the
+  Mrázovka tunnel's portal at Anděl (its first 4 m over the road under it). The page stands
   its cars on the deck nearest the span between those heights, eased onto it over 8 m from each end, a deck near the
   span 10 m past the ends (the road ends where its junction's connector runs on over the deck), and on the span where
   no deck is (never under the street).

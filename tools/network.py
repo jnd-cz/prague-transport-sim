@@ -722,6 +722,18 @@ class Decks:
         return out
 
 
+def _reaches(road, e):
+    """Whether road runs on over a structure at its end node e (deck_stretches): a bridge, or a stretch of its own the
+    deck carries on past that end."""
+    ends = road.get("ends") or ()
+    if e is None or e not in ends:
+        return False
+    if road["b"]:
+        return True
+    st = road["dk"] or ()
+    return bool(st) and bool((ends[0] == e and st[0][6]) or (ends[1] == e and st[-1][7]))
+
+
 class Network:
     """The page's traffic network (src/traffic.js Traffic's constructor) built from the line data: the roads and their
     lanes, the footways (OSM's, and the sidewalks beside the roads) linked into one network, and the doors on them."""
@@ -1233,13 +1245,44 @@ class Network:
                           and abs(zd[i] - zg[k]) <= DECK_JOIN), None)
                 b = next((k for k in range(j + 1, len(s)) if s[k] - s[j] <= DECK_REACH and np.isfinite(zg[k])
                           and abs(zd[j] - zg[k]) <= DECK_JOIN), None)
-                if a is not None or b is not None:
+                # (an end the road does not come onto the deck at is the road's own end, the deck running on past it:
+                # mid-road, the deck's edge stands over the road)
+                if (a is not None or i == 0) and (b is not None or j == len(s) - 1) and (a is not None or b is not None):
                     pa, za = (a, float(zg[a])) if a is not None else (i, float(zd[i]))
                     pb, zb = (b, float(zg[b])) if b is not None else (j, float(zd[j]))
-                    out.append([float(x[pa]), float(y[pa]), za, float(x[pb]), float(y[pb]), zb])
+                    out.append([float(x[pa]), float(y[pa]), za, float(x[pb]), float(y[pb]), zb, a is None, b is None])
                 i = j + 1
             if out:
                 road["dk"] = out
+        # (past a road's end without a join the deck carries the road on only where a road meeting it there runs on over
+        # a structure: a bridge, or a stretch of its own at that node. Kartouzská by Anděl, line 9 (-1761, -1420): the
+        # viaduct's deck comes down to the street along it, 4.4 m over it at its end, where it goes on at the street's
+        # level; the cars climbed 22 % onto it)
+        at = {}
+        for road in self.roads:
+            for e in road.get("ends") or ():
+                at.setdefault(e, []).append(road)
+        changed = True
+        while changed:
+            changed = False
+            for road in self.roads:
+                if not road["dk"]:
+                    continue
+                keep = []
+                for q in road["dk"]:
+                    ok = True
+                    for k, open_ in ((0, q[6]), (1, q[7])):
+                        if open_:
+                            e = (road.get("ends") or (None, None))[k]
+                            ok &= any(o is not road and _reaches(o, e) for o in at.get(e, ()))
+                    if ok:
+                        keep.append(q)
+                if len(keep) != len(road["dk"]):
+                    road["dk"] = keep or None
+                    changed = True
+        for road in self.roads:
+            if road["dk"]:
+                road["dk"] = [q[:6] for q in road["dk"]]
                 n += 1
         return n
 

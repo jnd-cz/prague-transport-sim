@@ -338,7 +338,7 @@ class DeckStretches(unittest.TestCase):
     """A road OSM tags no bridge where the survey's deck carries it (#1018): Hlavní nádraží's ramp over the tram's cutting."""
 
     @staticmethod
-    def net(ground, road=None):
+    def net(ground, road=None, more=()):
         from types import SimpleNamespace
 
         class Survey:
@@ -346,8 +346,8 @@ class DeckStretches(unittest.TestCase):
 
             def survey(self, x, y):
                 return np.ones(len(x), np.int32), np.asarray(ground(np.asarray(x, float)), float)
-        road = road or {"b": 0, "t": 0, "path": nw.Path([[0, 0], [60, 0]])}
-        return SimpleNamespace(roads=[road], survey=Survey()), road
+        road = road or {"b": 0, "t": 0, "path": nw.Path([[0, 0], [60, 0]]), "ends": ["A", "B"]}
+        return SimpleNamespace(roads=[road, *more], survey=Survey()), road
 
     @staticmethod
     def decks(z, x0=20, x1=40):
@@ -375,10 +375,20 @@ class DeckStretches(unittest.TestCase):
         self.assertIsNone(road["dk"])
 
     def test_the_road_leaves_the_ground_onto_a_deck_that_runs_on(self):
-        """Onto the deck at one end, the deck on past the road's end: the deck's own height there."""
-        net, road = self.net(lambda x: np.where(x > 50, 197.0, 205.0))
+        """Onto the deck at one end, the deck on past the road's end, where a bridge goes on: the deck's own height."""
+        bridge = {"b": 1, "t": 0, "path": nw.Path([[60, 0], [90, 0]]), "ends": ["B", "C"]}
+        net, road = self.net(lambda x: np.where(x > 50, 197.0, 205.0), more=[bridge])
         self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: np.full(np.shape(x), 205.0), 40, 70)), 1)
+        self.assertEqual(len(road["dk"][0]), 6)
         self.assertAlmostEqual(road["dk"][0][5], 205.0)
+
+    def test_a_deck_over_the_roads_end_where_it_goes_on_at_the_street(self):
+        """Kartouzská by Anděl: the viaduct's deck comes down to the street along it, 4.4 m over it at its end, where
+        the street goes on on the ground: the road does not climb onto it."""
+        street = {"b": 0, "t": 0, "path": nw.Path([[-30, 0], [0, 0]]), "ends": ["Z", "A"]}
+        net, road = self.net(lambda x: np.full(np.shape(x), 200.0), more=[street])
+        self.assertEqual(nw.Network.deck_stretches(net, self.decks(lambda x: 204.4 - 0.2 * x, 0, 30)), 0)
+        self.assertIsNone(road["dk"])
 
     def test_one_sample_is_no_stretch(self):
         net, road = self.net(lambda x: np.where(x > 59, 197.0, 205.0))
