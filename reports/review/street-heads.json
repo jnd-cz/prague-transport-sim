@@ -1,0 +1,2279 @@
+{
+ "schema": 1,
+ "issue": 1035,
+ "line": "17",
+ "graph": "dd3fa0d9",
+ "roads": "c3f83dd3",
+ "title": "Car and walkers' heads: where each stands, on the survey's signal point or a pole of its own",
+ "rule": "Where does this head stand?",
+ "classes": [
+  {
+   "class": "car/node",
+   "rule": "where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot",
+   "members": 676,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 666
+  },
+  {
+   "class": "car/spot",
+   "rule": "with no survey signal point there, a car head stands on a pole of its own at that spot",
+   "members": 1022,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 1012
+  },
+  {
+   "class": "car/survey",
+   "rule": "a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it",
+   "members": 781,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 771
+  },
+  {
+   "class": "walk/end",
+   "rule": "with none there, it stands at the end of the crossing, where the footway reaches the kerb",
+   "members": 2402,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 2392
+  },
+  {
+   "class": "walk/mirrored",
+   "rule": "where the footway graph has one end, the other mirrors it across the crossing",
+   "members": 2,
+   "answered": 0,
+   "against": 0,
+   "cards": 2,
+   "byRule": 0
+  },
+  {
+   "class": "walk/survey",
+   "rule": "a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end",
+   "members": 1804,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 1794
+  }
+ ],
+ "findings": [
+  {
+   "kind": "street head pole",
+   "id": "car@8590651+>21516897",
+   "class": "car/node",
+   "title": "car head into j21516897 (car/node)",
+   "x": -6385.12,
+   "y": -1319.56,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6385.12,
+     "y": -1319.56,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": -6377.14,
+     "y": -1316.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -6377.14,
+    -1316.2
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@116999346+>6269777241",
+   "class": "car/node",
+   "title": "car head into j25665985 (car/node)",
+   "x": 4545.48,
+   "y": 1449.38,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4545.48,
+     "y": 1449.38,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": 4541.01,
+     "y": 1443.41,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    4541.01,
+    1443.41
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@118322545+>12877807686",
+   "class": "car/node",
+   "title": "car head into j12877807686 (car/node)",
+   "x": -536.24,
+   "y": -1977.14,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -536.24,
+     "y": -1977.14,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": -540.95,
+     "y": -1971.89,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -540.95,
+    -1971.89
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@621786645+>5873895670",
+   "class": "car/node",
+   "title": "car head into j4680528818 (car/node)",
+   "x": 3942.13,
+   "y": 1863.28,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3942.13,
+     "y": 1863.28,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": 3947.1,
+     "y": 1866.5,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    3947.1,
+    1866.5
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@807556436+>33126416",
+   "class": "car/node",
+   "title": "car head into j33126416 (car/node)",
+   "x": 6350.04,
+   "y": -4578.62,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 6350.04,
+     "y": -4578.62,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": 6344.84,
+     "y": -4575.79,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    6344.84,
+    -4575.79
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@905468497+>4693347241",
+   "class": "car/node",
+   "title": "car head into j4693347240 (car/node)",
+   "x": 509.7,
+   "y": 518.53,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 509.7,
+     "y": 518.53,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": 513.34,
+     "y": 523.19,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    513.34,
+    523.19
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@915118981+>5648280320",
+   "class": "car/node",
+   "title": "car head into j4579257438 (car/node)",
+   "x": -1545.29,
+   "y": -2428.84,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1545.29,
+     "y": -2428.84,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": -1549.29,
+     "y": -2433.21,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1549.29,
+    -2433.21
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1038337205->7369318230",
+   "class": "car/node",
+   "title": "car head into j7369318230 (car/node)",
+   "x": -1389.11,
+   "y": -3977.15,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1389.11,
+     "y": -3977.15,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": -1393.07,
+     "y": -3971.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1393.07,
+    -3971.31
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1442902014+>5009455444",
+   "class": "car/node",
+   "title": "car head into j5009455444 (car/node)",
+   "x": -1003.82,
+   "y": 1553.26,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1003.82,
+     "y": 1553.26,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": -1010.6,
+     "y": 1555.22,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1010.6,
+    1555.22
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1481568548+>12069751544",
+   "class": "car/node",
+   "title": "car head into j12069751544 (car/node)",
+   "x": 7448.63,
+   "y": 805.68,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7448.63,
+     "y": 805.68,
+     "color": "#ff9e31",
+     "label": "the car's stop line (node)"
+    },
+    {
+     "x": 7453.51,
+     "y": 810.78,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    7453.51,
+    810.78
+   ],
+   "info": "Where does this head stand? The rule (where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot) decides 676 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@4704709->21312340",
+   "class": "car/spot",
+   "title": "car head into j21312340 (car/spot)",
+   "x": -8450.04,
+   "y": -2819.16,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -8450.04,
+     "y": -2819.16,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -8454.93,
+     "y": -2814.08,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -8454.93,
+    -2814.08
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@4705409+>330442443",
+   "class": "car/spot",
+   "title": "car head into j29941100 (car/spot)",
+   "x": 1196.98,
+   "y": -7854.89,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1196.98,
+     "y": -7854.89,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 1202.71,
+     "y": -7859.0,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1202.71,
+    -7859.0
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@217476447+>25936111",
+   "class": "car/spot",
+   "title": "car head into j25936111 (car/spot)",
+   "x": 504.01,
+   "y": -1586.43,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 504.01,
+     "y": -1586.43,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 509.23,
+     "y": -1592.95,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    509.23,
+    -1592.95
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@279846360+>245578451",
+   "class": "car/spot",
+   "title": "car head into j245578451 (car/spot)",
+   "x": 2184.91,
+   "y": -4948.58,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2184.91,
+     "y": -4948.58,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 2189.56,
+     "y": -4943.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    2189.56,
+    -4943.27
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@490744346+>308912945",
+   "class": "car/spot",
+   "title": "car head into j308912945 (car/spot)",
+   "x": -8102.89,
+   "y": -353.94,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -8102.89,
+     "y": -353.94,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -8099.02,
+     "y": -359.85,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -8099.02,
+    -359.85
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@597518514+>12703128893",
+   "class": "car/spot",
+   "title": "car head into j12703128893 (car/spot)",
+   "x": -6553.43,
+   "y": -2883.45,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6553.43,
+     "y": -2883.45,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -6548.97,
+     "y": -2892.12,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -6548.97,
+    -2892.12
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@712647240+>55458861",
+   "class": "car/spot",
+   "title": "car head into j25972898 (car/spot)",
+   "x": 3504.85,
+   "y": -1494.57,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3504.85,
+     "y": -1494.57,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": 3508.98,
+     "y": -1500.28,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    3508.98,
+    -1500.28
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@784834875->9571012662",
+   "class": "car/spot",
+   "title": "car head into j9571012662 (car/spot)",
+   "x": 4762.86,
+   "y": -3181.16,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4762.86,
+     "y": -3181.16,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 4764.85,
+     "y": -3174.39,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    4764.85,
+    -3174.39
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1188458106+>28976779",
+   "class": "car/spot",
+   "title": "car head into j28976779 (car/spot)",
+   "x": 1936.89,
+   "y": -7691.18,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1936.89,
+     "y": -7691.18,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 1935.13,
+     "y": -7698.01,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1935.13,
+    -7698.01
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1377255493+>8574354931",
+   "class": "car/spot",
+   "title": "car head into j8574354931 (car/spot)",
+   "x": 1058.3,
+   "y": -1615.29,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1058.3,
+     "y": -1615.29,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": 1052.84,
+     "y": -1619.77,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1052.84,
+    -1619.77
+   ],
+   "info": "Where does this head stand? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 1022 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@4816668+>121005894",
+   "class": "car/survey",
+   "title": "car head into j21299216 (car/survey)",
+   "x": 5251.41,
+   "y": 3816.83,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5251.41,
+     "y": 3816.83,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 5250.82,
+     "y": 3809.52,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    5250.82,
+    3809.52
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@48145180->250821",
+   "class": "car/survey",
+   "title": "car head into j250821 (car/survey)",
+   "x": -3461.67,
+   "y": 1766.84,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3461.67,
+     "y": 1766.84,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -3450.29,
+     "y": 1770.81,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -3450.29,
+    1770.81
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@109248222+>2742509030",
+   "class": "car/survey",
+   "title": "car head into j2742509030 (car/survey)",
+   "x": -350.12,
+   "y": -1250.33,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -350.12,
+     "y": -1250.33,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -345.85,
+     "y": -1259.98,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -345.85,
+    -1259.98
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@218781051+>25936035",
+   "class": "car/survey",
+   "title": "car head into j25936035 (car/survey)",
+   "x": 658.22,
+   "y": -1032.75,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 658.22,
+     "y": -1032.75,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 669.0,
+     "y": -1035.44,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    669.0,
+    -1035.44
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@325516796+>10703830",
+   "class": "car/survey",
+   "title": "car head into j10703830 (car/survey)",
+   "x": 373.77,
+   "y": -1365.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 373.77,
+     "y": -1365.64,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 365.51,
+     "y": -1369.08,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    365.51,
+    -1369.08
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@559451495+>4599286302",
+   "class": "car/survey",
+   "title": "car head into j4599286302 (car/survey)",
+   "x": -1676.73,
+   "y": -1537.47,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1676.73,
+     "y": -1537.47,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": -1673.27,
+     "y": -1532.78,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1673.27,
+    -1532.78
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@589942806+>5633377337",
+   "class": "car/survey",
+   "title": "car head into j5633377337 (car/survey)",
+   "x": 1039.08,
+   "y": -4385.66,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1039.08,
+     "y": -4385.66,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 1040.69,
+     "y": -4392.05,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1040.69,
+    -4392.05
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@593104451+>25972832",
+   "class": "car/survey",
+   "title": "car head into j25972832 (car/survey)",
+   "x": 2960.85,
+   "y": -2475.8,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2960.85,
+     "y": -2475.8,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 2955.54,
+     "y": -2479.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    2955.54,
+    -2479.31
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@898335738+>178304558",
+   "class": "car/survey",
+   "title": "car head into j178304558 (car/survey)",
+   "x": 4687.64,
+   "y": -1823.92,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4687.64,
+     "y": -1823.92,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": 4687.47,
+     "y": -1819.61,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    4687.47,
+    -1819.61
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1180768035+>25684866",
+   "class": "car/survey",
+   "title": "car head into j25684866 (car/survey)",
+   "x": 1345.81,
+   "y": 1557.96,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1345.81,
+     "y": 1557.96,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 1338.6,
+     "y": 1556.33,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1338.6,
+    1556.33
+   ],
+   "info": "Where does this head stand? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 781 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t3497817751>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing t3497817751 (walk/end)",
+   "x": -735.23,
+   "y": -3588.49,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -735.23,
+     "y": -3588.49,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -725.7,
+     "y": -3593.62,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -735.23,
+     "y": -3588.49,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -735.23,
+    -3588.49
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t8532701219>0",
+   "class": "walk/end",
+   "title": "walkers' head of crossing t8532701219 (walk/end)",
+   "x": 6194.94,
+   "y": 1845.55,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 6194.94,
+     "y": 1845.55,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 6201.92,
+     "y": 1843.67,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 6194.94,
+     "y": 1845.55,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    6194.94,
+    1845.55
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t12492172766>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing t12492172766 (walk/end)",
+   "x": 786.82,
+   "y": -4189.42,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 786.82,
+     "y": -4189.42,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 793.03,
+     "y": -4187.03,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 786.82,
+     "y": -4189.42,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    786.82,
+    -4189.42
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r6236701333>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r6236701333 (walk/end)",
+   "x": 4594.49,
+   "y": 1269.77,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4594.49,
+     "y": 1269.77,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 4583.39,
+     "y": 1258.28,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 4594.49,
+     "y": 1269.77,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    4594.49,
+    1269.77
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1420414524>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r1420414524 (walk/end)",
+   "x": 3462.88,
+   "y": -1007.33,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3462.88,
+     "y": -1007.33,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 3463.97,
+     "y": -1017.94,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 3462.88,
+     "y": -1007.33,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    3462.88,
+    -1007.33
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r208480517>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r208480517 (walk/end)",
+   "x": 1873.31,
+   "y": -4668.58,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1873.31,
+     "y": -4668.58,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 1873.93,
+     "y": -4647.53,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 1873.31,
+     "y": -4668.58,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1873.31,
+    -4668.58
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1042071143>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r1042071143 (walk/end)",
+   "x": -5617.57,
+   "y": -6268.4,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -5617.57,
+     "y": -6268.4,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -5633.39,
+     "y": -6255.51,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -5617.57,
+     "y": -6268.4,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -5617.57,
+    -6268.4
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1616804732>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r1616804732 (walk/end)",
+   "x": -6399.07,
+   "y": -1306.2,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6399.07,
+     "y": -1306.2,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -6392.97,
+     "y": -1311.5,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -6399.07,
+     "y": -1306.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -6399.07,
+    -1306.2
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r7126143160>1",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r7126143160 (walk/end)",
+   "x": 7665.16,
+   "y": -4806.01,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7665.16,
+     "y": -4806.01,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 7655.31,
+     "y": -4801.35,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 7665.16,
+     "y": -4806.01,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    7665.16,
+    -4806.01
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r249525975>0",
+   "class": "walk/end",
+   "title": "walkers' head of crossing r249525975 (walk/end)",
+   "x": -4751.93,
+   "y": 1694.74,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -4751.93,
+     "y": 1694.74,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -4754.04,
+     "y": 1710.14,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -4751.93,
+     "y": 1694.74,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -4751.93,
+    1694.74
+   ],
+   "info": "Where does this head stand? The rule (with none there, it stands at the end of the crossing, where the footway reaches the kerb) decides 2402 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1317166757>1",
+   "class": "walk/mirrored",
+   "title": "walkers' head of crossing r1317166757 (walk/mirrored)",
+   "x": 1585.59,
+   "y": 20.93,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1585.59,
+     "y": 20.93,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 1583.69,
+     "y": 36.82,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 1585.59,
+     "y": 20.93,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    1585.59,
+    20.93
+   ],
+   "info": "Where does this head stand? The rule (where the footway graph has one end, the other mirrors it across the crossing) decides 2 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r8062959382>1",
+   "class": "walk/mirrored",
+   "title": "walkers' head of crossing r8062959382 (walk/mirrored)",
+   "x": -1399.76,
+   "y": -3957.15,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1399.76,
+     "y": -3957.15,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -1381.8,
+     "y": -3954.53,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -1399.76,
+     "y": -3957.15,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1399.76,
+    -3957.15
+   ],
+   "info": "Where does this head stand? The rule (where the footway graph has one end, the other mirrors it across the crossing) decides 2 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t2524125689>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing t2524125689 (walk/survey)",
+   "x": -1762.28,
+   "y": 1079.46,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1762.28,
+     "y": 1079.46,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -1762.16,
+     "y": 1073.05,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -1762.18,
+     "y": 1079.3,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1762.18,
+    1079.3
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t4599701492>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing t4599701492 (walk/survey)",
+   "x": -1350.68,
+   "y": -802.18,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1350.68,
+     "y": -802.18,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -1355.09,
+     "y": -801.44,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -1349.93,
+     "y": -802.18,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1349.93,
+    -802.18
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1139449956>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r1139449956 (walk/survey)",
+   "x": -2994.26,
+   "y": -2911.52,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -2994.26,
+     "y": -2911.52,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -3008.48,
+     "y": -2917.26,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -2995.84,
+     "y": -2910.24,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -2995.84,
+    -2910.24
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r8536619935>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r8536619935 (walk/survey)",
+   "x": 3709.12,
+   "y": -2362.92,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3709.12,
+     "y": -2362.92,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 3708.51,
+     "y": -2370.13,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 3709.26,
+     "y": -2362.33,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    3709.26,
+    -2362.33
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r21312471>1",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r21312471 (walk/survey)",
+   "x": -1982.73,
+   "y": -1509.67,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1982.73,
+     "y": -1509.67,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -1982.08,
+     "y": -1497.97,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -1982.55,
+     "y": -1510.84,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -1982.55,
+    -1510.84
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1229196607>1",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r1229196607 (walk/survey)",
+   "x": 2234.68,
+   "y": 542.26,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2234.68,
+     "y": 542.26,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 2236.28,
+     "y": 533.67,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 2234.57,
+     "y": 542.22,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    2234.57,
+    542.22
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1826281367>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r1826281367 (walk/survey)",
+   "x": 2469.65,
+   "y": -1416.43,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2469.65,
+     "y": -1416.43,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 2469.16,
+     "y": -1426.68,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 2469.2,
+     "y": -1417.32,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    2469.2,
+    -1417.32
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r8595405203>1",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r8595405203 (walk/survey)",
+   "x": -3524.31,
+   "y": -5541.95,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3524.31,
+     "y": -5541.95,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": -3525.49,
+     "y": -5536.74,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": -3524.98,
+     "y": -5540.82,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    -3524.98,
+    -5540.82
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r6432387324>1",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r6432387324 (walk/survey)",
+   "x": 9091.94,
+   "y": 1153.2,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 9091.94,
+     "y": 1153.2,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 9089.22,
+     "y": 1139.94,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 9092.06,
+     "y": 1152.6,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    9092.06,
+    1152.6
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r4977200177>0",
+   "class": "walk/survey",
+   "title": "walkers' head of crossing r4977200177 (walk/survey)",
+   "x": 2454.21,
+   "y": 592.0,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2454.21,
+     "y": 592.0,
+     "color": "#ff9e31",
+     "label": "the crossing's end it stands at"
+    },
+    {
+     "x": 2470.58,
+     "y": 594.91,
+     "color": "#3e9dff",
+     "label": "the other end, which it faces"
+    },
+    {
+     "x": 2454.94,
+     "y": 592.14,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "pole": [
+    2454.94,
+    592.14
+   ],
+   "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
+   "head_kind": "walk"
+  }
+ ]
+}

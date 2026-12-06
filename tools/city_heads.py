@@ -1,19 +1,29 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The city's signal heads where they stand (#1035), step 1: the tram heads, each tied to the crossings it guards and
-to the pole it stands on.
+"""The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
+pole it stands on; the car heads on the road graph and the walkers' heads on the footway graph (tools/street_heads.py);
+every head's controller for the junction's controller to read (#33).
 
-    python -P -E tools/city_heads.py            # data/city.heads.json
-    python -P -E tools/city_heads.py --stats    # the counts per line and for the city; writes nothing
-    python -P -E tools/city_heads.py --review   # reports/review/tram-heads.json: the review set by rule and sample
-    python -P -E tools/city_heads.py --import   # its answers into data/truth.json tramSignals (`pole`, `head`)
+    python -P -E tools/city_heads.py                   # data/city.heads.json
+    python -P -E tools/city_heads.py --stats           # the counts per line and for the city; writes nothing
+    python -P -E tools/city_heads.py --review          # reports/review/tram-heads.json: the tram heads' set by rule and sample
+    python -P -E tools/city_heads.py --import          # its answers into data/truth.json tramSignals (`pole`, `head`)
+    python -P -E tools/city_heads.py --street-review   # reports/review/street-heads.json: the car and walkers' heads' set
+    python -P -E tools/city_heads.py --street-import   # its answers into data/truth.json streetHeads
+
+**Every head** (`heads`, of `kind` tram, car or walk) has its `id`, its controller `ctl` (one id for every head of a
+junction, street_heads), its signal `group` (the heads that show the same aspect: its own id for a tram or car head
+until the lanes and the turns part them, one per crossing for the walkers'), its stop line `stop` (a tram's and a car's
+[edge, mm, dir] on their graph, a walkers' the end of its crossing [x, y]), the movements it lets go (`exits` [[edge,
+dir]] for a tram or car head, `moves` the crossing and what it crosses for the walkers'), and its `pole`, `poleSrc`.
+The crossings are keyed by street_heads.crossing_key, never by their index in data/city.roads.json.
 
 **A tram head** is a signal of data/city.placement.json in use (not `drop`), at its place `at` [edge, m] and `dir` on
 the track graph, keyed as tools/signal_review.py keys it (`{OSM node}@{edge}{+|-}`), so the maintainer's word on it
 (data/truth.json `tramSignals`) is one record whichever review gave it. Each record holds:
 - `guards`: the crossings it guards, the track's crossings of data/city.roads.json (#16: one record a crossing, for
   trams, cars and walkers) from `at` on along every route of the timetable through it, to GUARD_PAST m past the
-  junction's middle (the placement's `cross`): [crossing index, m ahead of `at`]; where no route passes, along its
-  own edge;
+  junction's middle (the placement's `cross`): [crossing key, m ahead of `at`], the nearest first; where no route
+  passes, along its own edge; `exits` the edges the routes leave the junction by (exits_of);
 - `pole` [x, y] where its head stands, and `poleSrc` what put it there, in this order of trust (the issue's):
   `fact` the maintainer's placed pole (tramSignals `pole`), `survey` the archive survey's signal point (a traffic
   light's pole, data/city.features.json kinds SURVEY) on the tram's right OUT_MAX m out at most, nearest the spot the
@@ -42,6 +52,7 @@ import shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
 import sources  # noqa: E402
+import street_heads as sh  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "city.heads.json")
@@ -139,12 +150,39 @@ def guarded(rec, net, routes_on, crossings_on):
     return out
 
 
+def exits_of(rec, net, routes_on):
+    """The ways out of the junction a tram head lets the tram into, by the timetable's routes through it: [[edge, dir]]
+    of each route GUARD_PAST m past the junction's middle (the placement's `cross`), sorted; none where no route
+    passes or the head has no `cross` (#33's note, 3: the movements a head lets go)."""
+    e0, m0 = rec["at"]
+    d0 = rec["dir"]
+    ce, cm = rec.get("cross") or (None, None)
+    if ce is None:
+        return []
+    out = set()
+    for pieces in routes_on.get((e0, d0), ())[:12]:
+        s, target, started = 0.0, None, False
+        for e, d, f, t in pieces:
+            if not started:
+                if e != e0 or d != d0:
+                    continue
+                started, f = True, m0
+            lo, hi = min(f, t), max(f, t)
+            if target is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:
+                target = s + abs(cm - f) + GUARD_PAST
+            if target is not None and s + (hi - lo) >= target:
+                out.add((e, d))
+                break
+            s += hi - lo
+    return sorted([e, d] for e, d in out)
+
+
 def build(root=ROOT, log=print):
     import city_placement as cp
     t0 = time.time()
     load = lambda f: json.load(open(os.path.join(root, "data", f), encoding="utf-8"))  # noqa: E731
-    g, place, feat, roads, routes = (load(f) for f in ("city.graph.json", "city.placement.json", "city.features.json",
-                                                       "city.roads.json", "city.routes.json"))
+    g, place, feat, roads, routes, foot = (load(f) for f in ("city.graph.json", "city.placement.json", "city.features.json",
+                                                             "city.roads.json", "city.routes.json", "city.footways.json"))
     for name, d in (("city.placement.json", place), ("city.roads.json", roads), ("city.features.json", feat)):
         if d.get("graph") != g["build"]:
             raise SystemExit(f"city_heads: {name} is of graph {d.get('graph')}, the graph is {g['build']}")
@@ -178,6 +216,7 @@ def build(root=ROOT, log=print):
         hx, hy = net.heading(e, m)
         hx, hy = hx * d, hy * d
         h = {"id": k, "osm": rec["id"], "kind": "tram", "at": rec["at"], "dir": d, "rule": rec.get("rule"),
+             "exits": exits_of(rec, net, routes_on),
              "guards": sorted([ci, round(a, 1)] for ci, a in guarded(rec, net, routes_on, crossings_on).items())}
         cross = next((a for ci, a in h["guards"] if roads["crossings"][ci]["kind"] == "tram" and a <= CROSS_REACH), None)
         cls, i, rule_pole = pole_of(x, y, hx, hy, S, S_tree, cross)
@@ -191,9 +230,69 @@ def build(root=ROOT, log=print):
         side, off = offsets(x, y, hx, hy, *pole)
         h.update(pole=pole, poleSrc=src, side=side, off=off)
         heads.append(h)
+    seen = Counter()
+    for h in heads:    # (two records of one OSM node, edge and way, apart along it: the later one's id gets #2)
+        seen[h["id"]] += 1
+        if seen[h["id"]] > 1:
+            h["id"] = f"{h['id']}#{seen[h['id']]}"
     log(f"{len(heads)} tram heads, {gone} left out by the maintainer's word ({time.time() - t0:.0f} s)")
-    return {"heads": heads, "graph": g["build"], "roads": roads.get("build"), "placement": place.get("build"),
-            "routes": routes["routes"], "crossings": roads["crossings"], "net": net}
+    # (the controllers, #33: every head's `ctl`; the crossings by their key; the car and walkers' heads, #1035 step 2)
+    R, F = sh.Graph(roads), sh.Graph(foot)
+    junctions = roads["junctions"]
+    of = [-1] * len(R.ids)
+    for j, v in enumerate(junctions):
+        for i in v:
+            of[i] = j
+    ctl = sh.junction_ctl(R, junctions)
+    approach_signals = sh.signalled_junctions(roads["approaches"])
+    by_key = {sh.crossing_key(c): c for c in roads["crossings"]}
+    for h in heads:
+        nearest = {}
+        for ci, a in h["guards"]:    # (one crossing on several track edges: once, the nearest)
+            ck = sh.crossing_key(roads["crossings"][ci])
+            nearest[ck] = min(nearest.get(ck, a), a)
+        h["guards"] = sorted(([ck, a] for ck, a in nearest.items()), key=lambda q: q[1])
+        h["ctl"] = sh.tram_ctl(h, by_key, of, ctl, R, approach_signals)
+        h["group"] = h["id"]
+        h["stop"] = [h["at"][0], round(h["at"][1] * 1000), h["dir"]]
+    j_of_ctl = {v: j for j, v in ctl.items()}
+    signalled = sh.signalled_junctions(roads["approaches"], {j_of_ctl[h["ctl"]] for h in heads if h["ctl"] in j_of_ctl})
+    tram_ctl = {}
+    for h in heads:
+        for ck, a in h["guards"]:
+            if by_key.get(ck, {}).get("kind") == "tram":
+                tram_ctl.setdefault(ck, h["ctl"])
+    cars = sh.car_heads(R, junctions, of, roads["approaches"], signalled, ctl, S, S_tree)
+    walkers, no_ends = sh.walker_heads(R, F, roads["crossings"], of, signalled, ctl, tram_ctl, S, S_tree,
+                                       buttons(), net)
+    sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
+    kept = []
+    for h in cars + walkers:    # (the maintainer's word first: a pole placed, or no head there)
+        h["_rule"] = (h["cls"], h["pole"])
+        if "poleId" in h:    # (the survey's own id, as the tram heads': its index is this build's)
+            h["poleKind"], h["poleId"] = S_ids[h["poleId"]][0], str(S_ids[h["poleId"]][1])
+        f = sfacts.get(h["id"])
+        if f and f.get("head") is False:
+            continue
+        if f and f.get("pole"):
+            h.update(pole=list(f["pole"]), poleSrc="fact")
+        kept.append(h)
+    cars, walkers = [h for h in kept if h["kind"] == "car"], [h for h in kept if h["kind"] == "walk"]
+    log(f"{len(signalled)} signalled junctions; {len(cars)} car heads, {len(walkers)} walkers' heads, {len(no_ends)} "
+        f"signalled crossings with no end found ({time.time() - t0:.0f} s)")
+    return {"heads": heads, "cars": cars, "walkers": walkers, "noEnds": no_ends, "graph": g["build"],
+            "roads": roads.get("build"), "footways": foot.get("build"), "placement": place.get("build"),
+            "routes": routes["routes"], "crossings": roads["crossings"], "net": net, "R": R, "of": of,
+            "junctions": junctions, "signalled": signalled, "by_key": by_key, "g": g}
+
+
+def buttons():
+    """OSM's crossings tagged `button_operated=yes` (their node IDs); none without the extract."""
+    try:
+        import osm_local
+        return {n["id"] for n in osm_local.nodes(lambda t: t.get("button_operated") == "yes")}
+    except (OSError, ImportError):
+        return set()
 
 
 def line_of(res):
@@ -214,12 +313,50 @@ def stats(res):
     for ln in ("all",) + LINES:
         hs = [h for h in res["heads"] if ln == "all" or ln in lines[h["id"]]]
         src = Counter(h["poleSrc"] for h in hs)
-        kinds = Counter(res["crossings"][ci]["kind"] for h in hs for ci, _ in h["guards"][:1])
+        kinds = Counter(res["by_key"][ck]["kind"] for h in hs for ck, _ in h["guards"][:1])
         rows.append({"line": ln, "heads": len(hs), "pole: fact": src.get("fact", 0), "survey's signal": src.get("survey", 0),
                      "its own, at the crossing": src.get("crossing", 0), "its own, at the spot": src.get("rule", 0),
                      "guard a crossing": sum(1 for h in hs if h["guards"]),
                      "first: road / footway": f"{kinds.get('level', 0)} / {kinds.get('tram', 0)}",
                      "guard none": sum(1 for h in hs if not h["guards"])})
+    return rows
+
+
+def street_stats(res):
+    """Per line (its tiles, as tools/street_graph.py counts) and for the city: the car stop lines of signalled junctions
+    and the signalled crossings, those with a head by rule and those without."""
+    import city_tiles
+    import geo
+    lines = city_tiles.edges(res["g"])
+    cells = {"all": set(city_tiles.tiles(lines))}
+    for ln in LINES:
+        es = {int(e) for r in res["routes"] if str(r.get("route")) == ln for e, *_ in r.get("edges", ())}
+        cells[ln] = set(city_tiles.tiles([lines[e] for e in es]))
+
+    def tile(x, y):
+        e, n = geo.tile_index([x], [y])
+        return int(e[0]), int(n[0])
+    R = res["R"]
+    car_t = [(h, tile(*R.point(h["stop"][0], h["stop"][1] / 1000.0)[:2])) for h in res["cars"]]
+    walk_t = [(h, tile(*h["stop"])) for h in res["walkers"]]
+    crossings = {sh.crossing_key(c): c for c in res["crossings"]}
+    none_t = [tile(crossings[k]["xy"][0] / 1000.0, crossings[k]["xy"][1] / 1000.0) for k in res["noEnds"]]
+    rows = []
+    for ln in ("all",) + LINES:
+        cs = [h for h, t in car_t if t in cells[ln]]
+        ws = [h for h, t in walk_t if t in cells[ln]]
+        src = Counter(h["stopSrc"] for h in cs)
+        pole = Counter(h["poleSrc"] for h in cs)
+        crossings_in = {h["group"] for h in ws}
+        wc = Counter(h["cls"] for h in ws)
+        rows.append({"line": ln, "signalled junctions": len({h["ctl"] for h in cs}), "car stop lines": len(cs),
+                     "by rule: OSM's signal / before the zebra": f"{src.get('osm', 0)} / {src.get('zebra', 0)}",
+                     "none mapped (at the node)": src.get("node", 0),
+                     "car poles: survey / spot / fact": f"{pole.get('survey', 0)} / {pole.get('rule', 0)} / {pole.get('fact', 0)}",
+                     "signalled crossings": len(crossings_in) + sum(1 for t in none_t if t in cells[ln]),
+                     "with heads by rule": len(crossings_in), "no end found": sum(1 for t in none_t if t in cells[ln]),
+                     "walkers' heads: survey / end / mirrored": f"{wc.get('survey', 0)} / {wc.get('end', 0)} / {wc.get('mirrored', 0)}",
+                     "with a button": len({h["group"] for h in ws if h.get("button")})})
     return rows
 
 
@@ -368,12 +505,127 @@ def do_import(res, root=ROOT, reviews=None):
     return n
 
 
+STREET_SET, STREET_KIND, STREET_SECTION = "street-heads.json", "street head pole", "streetHeads"
+STREET_CLASSES = {
+    "car/survey": f"a car head stands on the survey's signal point nearest the spot {sh.CAR_AHEAD} m past its stop line "
+                  f"and {sh.CAR_KERB} m beyond the carriageway's edge on the right, within {sh.CAR_REACH:.0f} m of it",
+    "car/spot": "with no survey signal point there, a car head stands on a pole of its own at that spot",
+    "car/node": "where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot",
+    "walk/survey": f"a walkers' head stands on the survey's signal point within {sh.WALK_REACH} m of its crossing's end",
+    "walk/end": "with none there, it stands at the end of the crossing, where the footway reaches the kerb",
+    "walk/mirrored": "where the footway graph has one end, the other mirrors it across the crossing",
+}
+STREET_NOTE = ("The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the "
+               "head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` "
+               "where, placed on the map or the mark the answer confirmed; tools/city_heads.py places it there.")
+STREET_READER = ("tools/city_heads.py: a car or walkers' head's pole, or no head there; city_heads.py --street-import "
+                 "writes it (#1035)")
+
+
+def street_verdicts(res, truth):
+    facts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
+    out = {}
+    for h in res["cars"] + res["walkers"]:
+        f = facts.get(h["id"])
+        if f:
+            out[h["id"]] = bool(f.get("pole")) and math.dist(h["_rule"][1], f["pole"]) <= TOL
+    return out
+
+
+def street_card(res, h, cls, n):
+    if h["kind"] == "car":
+        x, y = res["R"].point(h["stop"][0], h["stop"][1] / 1000.0)[:2]
+        marks = [{"x": round(x, 2), "y": round(y, 2), "color": "#ff9e31", "label": f"the car's stop line ({h['stopSrc']})"}]
+        what = f"car head into {h['ctl']}"
+    else:
+        x, y = h["stop"]
+        marks = [{"x": x, "y": y, "color": "#ff9e31", "label": "the crossing's end it stands at"},
+                 {"x": h["faces"][0], "y": h["faces"][1], "color": "#3e9dff", "label": "the other end, which it faces"}]
+        what = f"walkers' head of crossing {h['moves']['crossing']}"
+    pole = h["_rule"][1]
+    marks.append({"x": pole[0], "y": pole[1], "color": "#ffd60a", "label": "where the rule stands it"})
+    return {"kind": STREET_KIND, "id": h["id"], "class": cls, "title": f"{what} ({cls})", "x": round(x, 2),
+            "y": round(y, 2), "mag": 1, "status": "review", "pick": True, "marks": marks,
+            "options": [RIGHT, ELSE, NONE_HERE, UNSURE], "place_options": {ELSE: 1}, "pole": pole,
+            "info": f"Where does this head stand? The rule ({STREET_CLASSES[cls]}) decides {n} heads like it.",
+            "head_kind": h["kind"]}
+
+
+def write_street_set(res, root=ROOT):
+    import review_rule
+    truth = json.load(open(os.path.join(root, "data", "truth.json"), encoding="utf-8"))
+    by = defaultdict(list)
+    for h in res["cars"] + res["walkers"]:
+        by[f"{h['kind']}/{h['_rule'][0]}"].append(h)
+    ctl_of = {h["id"]: h["ctl"][0] for h in res["cars"] + res["walkers"]}
+    split = [("controller", ctl_of.get)]    # (an answer against a class's rule parts it: junction, crossing, place)
+    classes, cards, _ = review_rule.plan({c: [h["id"] for h in v] for c, v in sorted(by.items())}, dict(STREET_CLASSES),
+                                         street_verdicts(res, truth), {c: split for c in STREET_CLASSES})
+    found = [street_card(res, h, c, len(v)) for c, v in sorted(by.items()) for h in v if h["id"] in cards]
+    path = os.path.join(root, "reports", "review", STREET_SET)
+    if not found:
+        if os.path.exists(path):
+            os.remove(path)
+        print(f"{STREET_SET}: no card")
+        return None
+    out = {"schema": 1, "issue": ISSUE, "line": LINE, "graph": res["graph"], "roads": res["roads"],
+           "title": "Car and walkers' heads: where each stands, on the survey's signal point or a pole of its own",
+           "rule": "Where does this head stand?", "classes": classes, "findings": found}
+    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+    print(f"{path}: {len(found)} cards; " + ", ".join(f"{c['class']} {c.get('members')} ({c.get('cards', 0)})"
+                                                     for c in classes))
+    return out
+
+
+def street_fact(c, r, when):
+    v = r["v"]
+    if v not in (RIGHT, ELSE, NONE_HERE) or v not in c["options"]:
+        return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
+    if v == ELSE and "px" not in r:
+        return "its head was not placed"
+    pole = c["pole"] if v == RIGHT else [round(r["px"], 2), round(r["py"], 2)] if v == ELSE else None
+    source = f"the maintainer's answer, reports/review/{STREET_SET} ({when}, #{ISSUE})" + (
+        f"; note: {r['note']}" if r.get("note") else "")
+    return {"id": c["id"], "kind": c["head_kind"], "head": v != NONE_HERE, **({"pole": pole} if pole else {}),
+            "class": c["class"], "kept": v == RIGHT or (v == ELSE and math.dist(pole, c["pole"]) <= TOL),
+            "x": c["x"], "y": c["y"], "answer": v, "source": source}
+
+
+def street_import(root=ROOT, reviews=None):
+    from city_stops_review import newest_answers, write_section
+    folder = reviews or os.path.join(root, "reports", "reviews")
+    truth_p = os.path.join(root, "data", "truth.json")
+    truth = json.load(open(truth_p, encoding="utf-8"))
+    path = os.path.join(root, "reports", "review", STREET_SET)
+    if not os.path.exists(path):
+        print(f"no {STREET_SET}")
+        return 0
+    found = {c["id"]: c for c in json.load(open(path, encoding="utf-8"))["findings"]}
+    facts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
+    n = 0
+    for i, r in sorted(newest_answers(folder, STREET_KIND, found).items()):
+        when = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "undated"
+        got = street_fact(found[i], r, when)
+        if isinstance(got, str):
+            print(f"  held: {i}: {got}")
+            continue
+        facts[i] = got
+        n += 1
+    if STREET_SECTION not in truth.get("readers", {}):
+        write_section(truth_p, "readers", {**truth["readers"], STREET_SECTION: STREET_READER})
+    write_section(truth_p, STREET_SECTION, {"note": STREET_NOTE, "facts": sorted(facts.values(), key=lambda f: f["id"])})
+    print(f"data/truth.json: {n} answers imported, {len(facts)} facts in {STREET_SECTION}")
+    return n
+
+
 def write(res, out=OUT):
     heads = res["heads"]
     prov = sources.stamp("city_heads.py", {"heads": sources.entry(
         "signals", [len(heads), len(heads)], "heads")})
     doc = {"format": FORMAT, "graph": res["graph"], "roads": res["roads"], "placement": res["placement"],
-           "heads": [{k: v for k, v in h.items() if not k.startswith("_")} for h in heads], "provenance": prov, "attribution": sources.attribution(prov)}
+           "heads": [{k: v for k, v in h.items() if not k.startswith("_")} for h in heads + res["cars"] + res["walkers"]],
+           "noEnds": res["noEnds"], "footways": res["footways"], "provenance": prov, "attribution": sources.attribution(prov)}
     with replacing(out, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, separators=(",", ":"))
     return doc
@@ -385,11 +637,20 @@ def main():
     ap.add_argument("--review", action="store_true", help="the review set, reports/review/" + SET)
     ap.add_argument("--import", dest="imp", action="store_true", help="its answers into data/truth.json")
     ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
+    ap.add_argument("--street-review", action="store_true", help="the car and walkers' heads' set, reports/review/" + STREET_SET)
+    ap.add_argument("--street-import", action="store_true", help="its answers into data/truth.json " + STREET_SECTION)
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.street_import:
+        street_import(reviews=a.reviews)
+        return 0
     res = build()
     if a.stats:
         print(table(stats(res)))
+        print(table(street_stats(res)))
+        return 0
+    if a.street_review:
+        write_street_set(res)
         return 0
     if a.review:
         write_set(res)

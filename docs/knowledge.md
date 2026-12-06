@@ -161,6 +161,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
   23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
   held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
+- **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
+  built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
+  tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for
+  302, nothing for 676 (the head at the junction's node). The survey's nearest signal point on the right stands a
+  median 4.6 m past OSM's car stop line and 2.1 m beyond the carriageway's edge (lanes x 3.25 m; 918 of 1,489 with one
+  within 15 m): at that spot within 4 m for 871 heads. Of 2,114 signalled crossings (#16's `control` signals), 2,102
+  have both ends on the footway graph (2 mirrored), 12 none; 1,804 of their 4,208 walkers' heads have the survey's signal
+  point within 2.5 m of their end; OSM tags 1,123 of them `button_operated`. One OSM crossing node can be several of
+  #16's crossing records: on 2-4 track edges where the edges meet (177 nodes), over a road and a track at once (100):
+  a crossing's key is its kind and node. A tram's level crossing is mostly a node of its own a few metres off the road
+  junction's: found along the road within 40 m, the tram heads' controller is the road junction's for 477 of 658.
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
