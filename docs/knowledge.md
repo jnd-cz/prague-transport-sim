@@ -2729,6 +2729,29 @@ Review these when realism matters; most move into the build in M2.
   lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
   of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
   the lamps' positions come from the archive (#734).
+- **The archive's lamps over the whole city** (#1089; `tools/city_points.py --prague`, `raw/dtmpoints/prague.json`,
+  fetched 2026-12-06: 1,127,491 points of the kept kinds, the server's own count). 222,878 lamps (on poles 220,932,
+  decorative 757, on buildings 1,189), 160,907 once the second layer's twins within 1 m of a first-layer lamp are
+  dropped. OSM's ways inside Prague cut in 10 m pieces (measured against every lamp, 25 m reach):
+
+  | OSM's ways | km | an archive lamp within 25 m | no archive point of any kind within 30 m | `lit=yes`, no archive lamp |
+  |---|---|---|---|---|
+  | primary to motorway | 768 | 637 (83 %) | 53 | 39 of 567 |
+  | tertiary | 536 | 423 (79 %) | 62 | 16 of 260 |
+  | residential, living, unclassified | 2,254 | 1,937 (86 %) | 80 | 95 of 979 |
+  | pedestrian | 114 | 79 | 15 | 12 of 55 |
+  | service | 1,630 | 799 | 418 | 32 of 157 |
+  | footway, steps, cycleway | 4,614 | 3,760 (81 %) | 341 | 144 of 1,566 |
+  | path, track | 1,995 | 247 | 1,461 | 1 of 7 |
+  | in parks, gardens, cemeteries (OSM's closed ways) | 151 | 95 | 30 | 4 of 41 |
+
+  Where no archive point lies within 30 m the archive never surveyed: 211 km of streets (residential and larger,
+  pedestrian) in 1,308 places, 180 of them over 300 m. The largest are at the city's edge (Radonice, Nedvězí,
+  Netluky, Kolovraty, Žabovřesky, Baně, Kateřinky, Lochkov, Lipence, Řeporyje: new houses and field roads alike); two
+  in the inner city, Holešovice by the river (50.0996, 14.4463, 2.3 km) and Troja (50.1134, 14.4237, 1.3 km). OSM's
+  20,651 street lamps: 16,584 have an archive lamp within 5 m (most likely taken from the same survey), 3,399 none within
+  15 m, 418 of those where the archive never surveyed. The second layer's dates (`dat_zmena`) are its loads (2018,
+  2022), not a lamp's age.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

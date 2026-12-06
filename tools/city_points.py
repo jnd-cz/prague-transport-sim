@@ -7,6 +7,10 @@ for the city's tiles within REACH m of a track (tools/city_tiles.py), as the cit
     python -P -E tools/city_points.py            # what is there: the answer's counts, or how many tiles a fetch asks
     python -P -E tools/city_points.py --fetch    # asks the map server: raw/dtmpoints/city.json (a snapshot input)
     python -P -E tools/city_points.py --railway --fetch   # the same round the railway: raw/dtmpoints/rail.json
+    python -P -E tools/city_points.py --prague --fetch    # the whole city: raw/dtmpoints/prague.json (#1089)
+
+`--prague`: every point of the kept codes in all of the archive, which is Prague's: the streets away from the tracks,
+the parks and the footpaths too (1.13 million points, 2026-12-06), paged by `objectid` (`fetch_all`).
 
 `--railway`: the railway's tracks (OSM's railway=rail, sidings too) and yards (landuse=railway) inside Prague instead of
 the trams' (tools/ti_scan.py `railway`, `prague`). The map service of the current TI holds Správa železnic's poles only
@@ -40,6 +44,7 @@ import track_graph  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "raw", "dtmpoints", "city.json")
 RAIL_OUT = os.path.join(ROOT, "raw", "dtmpoints", "rail.json")
+PRAGUE_OUT = os.path.join(ROOT, "raw", "dtmpoints", "prague.json")
 LAYERS = city_signs.LAYERS  # (tools/dtm_points.py's layer, and the archive's second)
 ALSO = {606031: "wall_bracket"}  # nástěnná konzola - nadzemní vedení: where the overhead wire's rosettes are (maintainer, #277)
 FIELDS = ("objectid", "ctmtp_kod", "uhel", "rok", "dat_zmena")  # (of these, what a layer has)
@@ -87,14 +92,56 @@ def fetch(boxes, ask=city_signs.ask, pause=1.0, log=None, layers=LAYERS):
     return [feats[k] for k in sorted(feats)]
 
 
+def fetch_all(ask=city_signs.ask, pause=1.0, log=None, layers=LAYERS):
+    """Every point of the kept codes and ALSO in the whole of each of `layers` (the archive is Prague's: the city's
+    streets, parks and footpaths alike, #1089), as fetch gives them. Paged by `objectid` (the next page starts past the
+    last one's highest), so that no offset grows with the layer's million points."""
+    feats = []
+    codes = "ctmtp_kod IN (" + ",".join(map(str, sorted(set(DTMP) | set(ALSO)))) + ")"
+    for layer in layers:
+        out = ",".join(fields(layer, ask))
+        last, n = -1, 0
+        while True:
+            res = ask({"where": f"{codes} AND objectid > {last}", "outFields": out, "returnGeometry": "true", "outSR": 4326,
+                       "orderByFields": "objectid", "resultRecordCount": PAGE, "f": "json"}, city_signs.URL.format(layer))
+            if "error" in res:
+                raise SystemExit(f"the map server: {res['error']}")
+            page = res.get("features", [])
+            feats += [{"layer": layer, **f} for f in page]
+            n += 1
+            if not page:
+                break
+            top = max(f["attributes"]["objectid"] for f in page)
+            if top <= last:
+                raise SystemExit(f"the map server: {layer} answered no point past objectid {last}")
+            last = top
+            if log and n % 25 == 0:
+                log(f"{layer}: page {n}, {sum(f['layer'] == layer for f in feats)} points, objectid {last}")
+            if pause:
+                time.sleep(pause)
+    return sorted(feats, key=lambda f: (layers.index(f["layer"]), f["attributes"]["objectid"]))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--fetch", action="store_true", help="ask the map server and write raw/dtmpoints/city.json")
     ap.add_argument("--railway", action="store_true", help="round the railway instead: raw/dtmpoints/rail.json")
+    ap.add_argument("--prague", action="store_true", help="the whole city instead: raw/dtmpoints/prague.json")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     global OUT
-    if args.railway:
+    if args.prague:
+        OUT = PRAGUE_OUT
+        if args.fetch:
+            feats = fetch_all(log=print)
+            os.makedirs(os.path.dirname(OUT), exist_ok=True)
+            with replacing(OUT, "w", encoding="utf-8") as fh:
+                json.dump({"fetched": time.strftime("%Y-%m-%d"), "source": city_signs.SOURCE, "layers": list(LAYERS),
+                           "graph": "the whole city", "reach": None, "features": feats}, fh, ensure_ascii=False)
+            print(f"{len(feats)} points -> {os.path.relpath(OUT, ROOT)}")
+            return 0
+        g, boxes = {"build": "the whole city"}, None
+    elif args.railway:
         import ti_scan
         F = geo.Frame()
         city = ti_scan.prague(F)
@@ -107,7 +154,8 @@ def main():
         with open(track_graph.OUT, encoding="utf-8") as f:
             g = json.load(f)
         boxes = city_signs.envelopes(city_tiles.edges(g), geo.Frame(), REACH)
-    asks = f"{len(boxes)} tiles within {REACH:.0f} m of a track, {len(LAYERS)} layers"
+    asks = f"{len(boxes)} tiles within {REACH:.0f} m of a track, {len(LAYERS)} layers" if boxes is not None else \
+        f"the whole of {len(LAYERS)} layers, by pages of {PAGE}"
     if args.fetch:
         print(f"{asks}: over {len(boxes) * len(LAYERS) * 1.5 / 60:.0f} min")
         feats = fetch(boxes, log=print)

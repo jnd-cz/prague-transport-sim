@@ -82,5 +82,40 @@ class Fetch(unittest.TestCase):
         self.assertEqual([(o["id"], o["source"]) for o in recs], [("dtmp:7", "dtmpoints"), ("dtmp:ads:7", "dtmpoints")])
 
 
+class FetchAll(unittest.TestCase):
+    """--prague: the whole of each layer, paged past the last page's highest objectid (#1089)."""
+
+    def test_pages_by_objectid_until_an_empty_one(self):
+        asked = []
+        pts = {FIRST: [point(i) for i in (2, 5, 8, 11)], SECOND: [point(4, uhel=10.0)]}
+
+        def answer(params, layer):
+            asked.append((layer, params["where"].rsplit(" AND ", 1)[1]))
+            self.assertNotIn("geometry", params)
+            self.assertEqual(params["orderByFields"], "objectid")
+            last = int(params["where"].rsplit("> ", 1)[1])
+            return {"features": [p for p in pts[layer] if p["attributes"]["objectid"] > last][:3]}
+
+        out = C.fetch_all(ask=server(answer), pause=0)
+        self.assertEqual([(f["layer"], f["attributes"]["objectid"]) for f in out],
+                         [(FIRST, 2), (FIRST, 5), (FIRST, 8), (FIRST, 11), (SECOND, 4)])
+        self.assertEqual(asked, [(FIRST, "objectid > -1"), (FIRST, "objectid > 8"), (FIRST, "objectid > 11"),
+                                 (SECOND, "objectid > -1"), (SECOND, "objectid > 4")])
+
+    def test_it_asks_for_the_kept_codes_and_stops_where_the_server_does_not_move_on(self):
+        seen = []
+
+        def answer(params, layer):
+            seen.append(params["where"])
+            return {"features": [point(3)]}   # (the same page again: a server ignoring the where clause)
+
+        with self.assertRaises(SystemExit):
+            C.fetch_all(ask=server(answer), pause=0, layers=(FIRST,))
+        codes = sorted(set(F.DTMP) | set(C.ALSO))
+        self.assertTrue(seen[0].startswith("ctmtp_kod IN (" + ",".join(str(k) for k in codes) + ") AND "))
+        with self.assertRaises(SystemExit):
+            C.fetch_all(ask=server(lambda p, layer: {"error": {"code": 400}}), pause=0)
+
+
 if __name__ == "__main__":
     unittest.main()
