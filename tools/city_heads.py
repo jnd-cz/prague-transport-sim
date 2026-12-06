@@ -1,0 +1,406 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's signal heads where they stand (#1035), step 1: the tram heads, each tied to the crossings it guards and
+to the pole it stands on.
+
+    python -P -E tools/city_heads.py            # data/city.heads.json
+    python -P -E tools/city_heads.py --stats    # the counts per line and for the city; writes nothing
+    python -P -E tools/city_heads.py --review   # reports/review/tram-heads.json: the review set by rule and sample
+    python -P -E tools/city_heads.py --import   # its answers into data/truth.json tramSignals (`pole`, `head`)
+
+**A tram head** is a signal of data/city.placement.json in use (not `drop`), at its place `at` [edge, m] and `dir` on
+the track graph, keyed as tools/signal_review.py keys it (`{OSM node}@{edge}{+|-}`), so the maintainer's word on it
+(data/truth.json `tramSignals`) is one record whichever review gave it. Each record holds:
+- `guards`: the crossings it guards, the track's crossings of data/city.roads.json (#16: one record a crossing, for
+  trams, cars and walkers) from `at` on along every route of the timetable through it, to GUARD_PAST m past the
+  junction's middle (the placement's `cross`): [crossing index, m ahead of `at`]; where no route passes, along its
+  own edge;
+- `pole` [x, y] where its head stands, and `poleSrc` what put it there, in this order of trust (the issue's):
+  `fact` the maintainer's placed pole (tramSignals `pole`), `survey` the archive survey's signal point (a traffic
+  light's pole, data/city.features.json kinds SURVEY) on the tram's right OUT_MAX m out at most, nearest the spot the
+  head is expected at and within REACH m of it, `rule` that spot (a pole of its own, which no source has); `side` 1
+  right of the way the tram runs, -1 left; `off` [m along from `at`, m out from the track].
+A head the maintainer's word says is not there (`head` false) is left out.
+
+**The spot** is HEAD_AHEAD m past `at`, HEAD_OUT m to the right: the median of the maintainer's 81 placed heads (#1068's set and
+this one's, 2026-12-06), whose rule in their words is "signal head on a traffic light pole, hung close to tracks"
+(#1035). Scored on the 70 of them on heads in use, the rule puts the pole within 3 m of the answer for 44 (within 1 m
+28, median 1.7 m), the first try (the survey's point nearest `at` 5 m before to 15 m past, 1-8 m out, either side, else
+a traction pole) for 28 (median 5.4 m); the traction poles were right once in 8 answers. The spot was measured on the
+same answers: the review set (`--review`, by rule and sample, tools/review_rule.py) checks it on others.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+from collections import Counter, defaultdict
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+from atomic import replacing  # noqa: E402
+import sources  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "data", "city.heads.json")
+FORMAT = 1
+SURVEY = ("signal", "light_signal", "signal_on_building")    # the archive survey's points of a signal (tools/features.py)
+HEAD_AHEAD, HEAD_OUT = 5.5, 3.4  # m past `at` and to the right of the track where a head is expected (the answers' median)
+REACH = 4.0           # m from that spot the survey's signal point is looked for
+OUT_MAX = 6.0         # m out on the right at most ("hung close to tracks"); not on the track (OUT_MIN)
+OUT_MIN = 0.5
+TOL = 3.0             # m: an answered head this near the rule's pole keeps its class's rule
+CROSS_REACH = 15.0    # m on from `at`: a footway's crossing over the track the head guards, its head at the crossing
+GUARD_PAST = 25.0       # m past the junction's middle (`cross`) a head guards the crossings to
+GUARD_NONE = 40.0       # m on along its own edge a head with no `cross` guards
+LINES = ("9", "17", "22", "23", "37")
+ISSUE, LINE, SET, KIND = 1035, "17", "tram-heads.json", "tram head pole"
+
+
+def key(rec):
+    """A head's identity: its OSM node, edge and way (tools/signal_review.py key)."""
+    return f"{rec['id'].split('/')[-1]}@{rec['at'][0]}{'+' if rec['dir'] > 0 else '-'}"
+
+
+def points(feat, kinds):
+    """The feature file's points of `kinds`: (array of [x, y], [(kind, id)])."""
+    xy, ids = [], []
+    for g in feat["groups"]:
+        if g["kind"] not in kinds:
+            continue
+        v = g["xy"]
+        for k, i in enumerate(g["id"]):
+            xy.append((v[2 * k], v[2 * k + 1]))
+            ids.append((g["kind"], i))
+    return np.asarray(xy, float).reshape(-1, 2), ids
+
+
+def spot(x, y, hx, hy, ahead=HEAD_AHEAD):
+    """Where the head at track place (x, y), the tram running (hx, hy), is expected: `ahead` m on, HEAD_OUT m right."""
+    return x + hx * ahead + hy * HEAD_OUT, y + hy * ahead - hx * HEAD_OUT
+
+
+def pole_of(x, y, hx, hy, P, tree, crossing=None):
+    """The rule's pole of the head at track place (x, y), the tram running (hx, hy): (its class, the survey's point index
+    or None, [x, y]). `crossing`: m on to the footway's crossing the head guards, within CROSS_REACH m, or None."""
+    ex, ey = spot(x, y, hx, hy)
+    best = None
+    if tree is not None:
+        for i in tree.query(shapely.Point(ex, ey), predicate="dwithin", distance=REACH).tolist():
+            dx, dy = P[i][0] - x, P[i][1] - y
+            lat = dx * hy - dy * hx    # (+ to the right of the way the tram runs)
+            if OUT_MIN < lat <= OUT_MAX:
+                d = math.hypot(P[i][0] - ex, P[i][1] - ey)
+                if best is None or d < best[0]:
+                    best = (d, i)
+    if best:
+        return "survey", best[1], [round(float(P[best[1]][0]), 2), round(float(P[best[1]][1]), 2)]
+    if crossing is not None:    # (with the crossing's own head, in the middle of the zebra: the maintainer, #1068)
+        ex, ey = spot(x, y, hx, hy, crossing)
+        return "crossing", None, [round(ex, 2), round(ey, 2)]
+    return "rule", None, [round(ex, 2), round(ey, 2)]
+
+
+def offsets(x, y, hx, hy, px, py):
+    dx, dy = px - x, py - y
+    lat = dx * hy - dy * hx
+    return (1 if lat > 0 else -1), [round(dx * hx + dy * hy, 2), round(abs(lat), 2)]
+
+
+def guarded(rec, net, routes_on, crossings_on):
+    """The crossings head `rec` guards: {crossing index: m ahead of `at`}."""
+    e0, m0 = rec["at"]
+    d0 = rec["dir"]
+    ce, cm = rec.get("cross") or (None, None)
+    out = {}
+    walks = routes_on.get((e0, d0)) or [[(e0, d0, 0.0 if d0 > 0 else net.length[e0], net.length[e0] if d0 > 0 else 0.0)]]
+    for pieces in walks[:12]:
+        s, limit, started = 0.0, None, False
+        for e, d, f, t in pieces:
+            if not started:
+                if e != e0 or d != d0:
+                    continue
+                started, f = True, m0
+            lo, hi = min(f, t), max(f, t)
+            if limit is None and e == ce and lo - 0.5 <= cm <= hi + 0.5:    # (the junction's middle on this piece)
+                limit = s + abs(cm - f) + GUARD_PAST
+            for m, ci in crossings_on.get(e, ()):
+                if lo <= m <= hi:
+                    ahead = s + abs(m - f)
+                    if limit is None or ahead <= limit:
+                        out[ci] = min(out.get(ci, ahead), ahead)
+            s += hi - lo
+            if limit is None and s > GUARD_NONE + 100 or limit is not None and s > limit:
+                break
+        if limit is None:    # (no `cross` met: the crossings within GUARD_NONE m)
+            out = {ci: a for ci, a in out.items() if a <= GUARD_NONE}
+    return out
+
+
+def build(root=ROOT, log=print):
+    import city_placement as cp
+    t0 = time.time()
+    load = lambda f: json.load(open(os.path.join(root, "data", f), encoding="utf-8"))  # noqa: E731
+    g, place, feat, roads, routes = (load(f) for f in ("city.graph.json", "city.placement.json", "city.features.json",
+                                                       "city.roads.json", "city.routes.json"))
+    for name, d in (("city.placement.json", place), ("city.roads.json", roads), ("city.features.json", feat)):
+        if d.get("graph") != g["build"]:
+            raise SystemExit(f"city_heads: {name} is of graph {d.get('graph')}, the graph is {g['build']}")
+    truth = load("truth.json")
+    net = cp.Net(g)
+    facts = {f["id"]: f for f in truth.get("tramSignals", {}).get("facts", [])}
+    S, S_ids = points(feat, SURVEY)
+    S_tree = shapely.STRtree(shapely.points(S)) if len(S) else None
+    crossings_on = defaultdict(list)
+    for ci, c in enumerate(roads["crossings"]):
+        if c.get("track"):
+            crossings_on[c["track"][0]].append((c["track"][1] / 1000.0, ci))
+    routes_on = defaultdict(list)
+    for r in routes["routes"]:
+        P = [(int(e), int(d), float(f), float(t)) for e, d, f, t in r.get("edges", ())]
+        for e, d, _, _ in P:
+            if len(routes_on[(e, d)]) < 12 and P not in routes_on[(e, d)]:
+                routes_on[(e, d)].append(P)
+    heads, gone = [], 0
+    for rec in place["signals"]:
+        if rec.get("drop"):
+            continue
+        k = key(rec)
+        f = facts.get(k)
+        if f and f.get("head") is False:    # (the maintainer's word: no head there)
+            gone += 1
+            continue
+        e, m = rec["at"]
+        d = rec["dir"]
+        x, y = net.at(e, m)
+        hx, hy = net.heading(e, m)
+        hx, hy = hx * d, hy * d
+        h = {"id": k, "osm": rec["id"], "kind": "tram", "at": rec["at"], "dir": d, "rule": rec.get("rule"),
+             "guards": sorted([ci, round(a, 1)] for ci, a in guarded(rec, net, routes_on, crossings_on).items())}
+        cross = next((a for ci, a in h["guards"] if roads["crossings"][ci]["kind"] == "tram" and a <= CROSS_REACH), None)
+        cls, i, rule_pole = pole_of(x, y, hx, hy, S, S_tree, cross)
+        h["_rule"] = (cls, rule_pole)    # (the rule's, whatever the facts: the review)
+        if f and f.get("pole"):
+            pole, src = list(f["pole"]), "fact"
+        else:
+            pole, src = rule_pole, cls
+            if i is not None:
+                h.update(poleId=str(S_ids[i][1]), poleKind=S_ids[i][0])
+        side, off = offsets(x, y, hx, hy, *pole)
+        h.update(pole=pole, poleSrc=src, side=side, off=off)
+        heads.append(h)
+    log(f"{len(heads)} tram heads, {gone} left out by the maintainer's word ({time.time() - t0:.0f} s)")
+    return {"heads": heads, "graph": g["build"], "roads": roads.get("build"), "placement": place.get("build"),
+            "routes": routes["routes"], "crossings": roads["crossings"], "net": net}
+
+
+def line_of(res):
+    """{head id: set of the five lines whose routes pass its place}."""
+    on = defaultdict(set)
+    for r in res["routes"]:
+        ln = str(r.get("route"))
+        if ln in LINES:
+            for e, d, *_ in r.get("edges", ()):
+                on[(int(e), int(d))].add(ln)
+    return {h["id"]: on.get((h["at"][0], h["dir"]), set()) for h in res["heads"]}
+
+
+def stats(res):
+    """Per line and for the city: heads, their poles by source, those guarding a crossing and by its kind."""
+    lines = line_of(res)
+    rows = []
+    for ln in ("all",) + LINES:
+        hs = [h for h in res["heads"] if ln == "all" or ln in lines[h["id"]]]
+        src = Counter(h["poleSrc"] for h in hs)
+        kinds = Counter(res["crossings"][ci]["kind"] for h in hs for ci, _ in h["guards"][:1])
+        rows.append({"line": ln, "heads": len(hs), "pole: fact": src.get("fact", 0), "survey's signal": src.get("survey", 0),
+                     "its own, at the crossing": src.get("crossing", 0), "its own, at the spot": src.get("rule", 0),
+                     "guard a crossing": sum(1 for h in hs if h["guards"]),
+                     "first: road / footway": f"{kinds.get('level', 0)} / {kinds.get('tram', 0)}",
+                     "guard none": sum(1 for h in hs if not h["guards"])})
+    return rows
+
+
+def table(rows):
+    keys = list(rows[0])
+    out = ["| " + " | ".join(keys) + " |", "|" + "---|" * len(keys)]
+    out += ["| " + " | ".join(f"{r[k]:,}" if isinstance(r[k], int) else str(r[k]) for k in keys) + " |" for r in rows]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the review set (by rule and sample, #729)
+RIGHT = "right: the head stands at the yellow mark"
+ELSE = "elsewhere: click where the head stands"
+NONE_HERE = "no head here"
+UNSURE = "unsure"
+CLASSES = {    # class: its rule
+    "survey": f"the head stands on the survey's signal point (a traffic light's pole) on the tram's right, nearest the "
+              f"spot {HEAD_AHEAD} m past its place and {HEAD_OUT} m out, within {REACH:.0f} m of it",
+    "crossing": f"with no survey signal point there and a footway's crossing over the track it guards within "
+                f"{CROSS_REACH:.0f} m on, the head stands on a pole of its own at that crossing, {HEAD_OUT} m out",
+    "rule": "with neither, the head stands on a pole of its own at that spot",
+}
+NOTE_POLE = ("`pole`: where the head itself stands, placed on the map or the mark the answer confirmed; `poleClass`, "
+             "`poleKept`, `poleAnswer`, `poleSource`: the answer on tools/city_heads.py's set that gave it (#1035), its "
+             "class there and whether it kept that class's rule.")
+
+
+def verdicts(res, truth):
+    """{head id: whether the maintainer's pole lies within TOL m of the rule's} of the heads in use with a pole answered
+    (this set's or #1068's placed head): the rule as it is now, not as it was when they answered."""
+    facts = {f["id"]: f for f in truth.get("tramSignals", {}).get("facts", []) if f.get("pole")}
+    return {h["id"]: math.dist(h["_rule"][1], facts[h["id"]]["pole"]) <= TOL for h in res["heads"] if h["id"] in facts}
+
+
+def card(res, h, cls, n):
+    net = res["net"]
+    e, m = h["at"]
+    d = h["dir"]
+    x, y = net.at(e, m)
+    hx, hy = net.heading(e, m)
+    hx, hy = hx * d, hy * d
+    marks = [{"x": round(x, 2), "y": round(y, 2), "label": "the head's place on the track (the tram stops before it)",
+              "color": "#ff9e31"}]
+    rule, pole = h["_rule"]
+    marks.append({"x": pole[0], "y": pole[1], "color": "#ffd60a",
+                  "label": "the survey's signal point the rule stands it on" if rule == "survey" else
+                  "where the rule stands it, on a pole of its own" + (" at the crossing" if rule == "crossing" else "")})
+    for ci, ahead in h["guards"][:4]:
+        c = res["crossings"][ci]
+        marks.append({"x": c["xy"][0] / 1000, "y": c["xy"][1] / 1000, "color": "#3e9dff",
+                      "label": f"a crossing it guards ({c['kind']}, {c['control']}, {ahead:.0f} m on)"})
+    clamp = lambda v: max(0.0, min(net.length[e], v))  # noqa: E731
+    way = net.cut(e, clamp(m - 30 * d), clamp(m + 30 * d))    # (30 m either side of it, the way the tram runs)
+    lines = [{"pts": [[round(p[0], 2), round(p[1], 2)] for p in way], "color": "#ff9e31", "label": "the way the tram runs"}]
+    options = [RIGHT, ELSE, NONE_HERE, UNSURE]
+    return {"kind": KIND, "id": h["id"], "class": cls, "title": f"{h['id']} ({h['rule']})", "x": round(x, 2),
+            "y": round(y, 2), "mag": 1, "status": "review", "pick": True, "marks": marks, "lines": lines,
+            "options": options, "place_options": {ELSE: 1},
+            "info": f"Where does this tram head stand? The rule ({CLASSES[cls]}) decides {n} heads like it.",
+            "node": int(h["osm"].split("/")[-1]), "edge": e, "dir": d, "toward": [round(hx, 4), round(hy, 4)],
+            "pole": pole}
+
+
+def write_set(res, root=ROOT):
+    import review_rule
+    truth = json.load(open(os.path.join(root, "data", "truth.json"), encoding="utf-8"))
+    by = defaultdict(list)
+    for h in res["heads"]:
+        by[h["_rule"][0]].append(h)
+    done = verdicts(res, truth)
+    side = {h["id"]: h.get("side") for h in res["heads"]}
+    rule = {h["id"]: h["rule"] for h in res["heads"]}
+    split = [("side", side.get), ("rule", rule.get)]    # (an answer against a class's rule parts it by these)
+    classes, cards, _ = review_rule.plan({c: [h["id"] for h in v] for c, v in by.items()}, dict(CLASSES), done,
+                                         {c: split for c in CLASSES})
+    found = [card(res, h, c, len(v)) for c, v in by.items() for h in v if h["id"] in cards]
+    path = os.path.join(root, "reports", "review", SET)
+    if not found:
+        if os.path.exists(path):
+            os.remove(path)
+        print(f"{SET}: no card")
+        return None
+    out = {"schema": 1, "issue": ISSUE, "line": LINE, "graph": res["graph"],
+           "title": "Tram heads: where each stands, on the survey's signal point or a pole of its own",
+           "rule": "Where does this tram head stand?", "classes": classes, "findings": found}
+    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=1)
+    print(f"{path}: {len(found)} cards; " + ", ".join(f"{c['class']} {c.get('members')} ({c.get('cards', 0)} cards)" for c in classes))
+    return out
+
+
+def fact(c, r, when, res):
+    """The fact of card `c`'s answer `r`, or why it is held."""
+    v = r["v"]
+    if v not in (RIGHT, ELSE, NONE_HERE) or v not in c["options"]:
+        return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
+    if v == ELSE and "px" not in r:
+        return "its head was not placed"
+    pole = c.get("pole") if v == RIGHT else [round(r["px"], 2), round(r["py"], 2)] if v == ELSE else None
+    kept = v == RIGHT or (v == ELSE and math.dist(pole, c["pole"]) <= TOL)    # (as the rule was on the card)
+    source = f"the maintainer's answer, reports/review/{SET} ({when}, #{ISSUE})" + (f"; note: {r['note']}" if r.get("note") else "")
+    return {"id": c["id"], "node": c["node"], "edge": c["edge"], "dir": c["dir"], "toward": c["toward"],
+            "head": v != NONE_HERE, **({"pole": pole} if pole else {}), "class": "pole", "answer": v, "source": source,
+            "poleClass": c["class"], "poleKept": kept, "poleAnswer": v, "poleSource": source, "x": c["x"], "y": c["y"]}
+
+
+def merged(old, got):
+    """A pole answer onto the fact the head already has (#1068's answer on it kept: its class, answer, source, stop
+    line `at`); the pole and, where the answer says there is none, `head` are the newer answer's."""
+    if not old:
+        return got
+    out = dict(old)
+    out.update({k: got[k] for k in ("poleClass", "poleKept", "poleAnswer", "poleSource")})
+    if "pole" in got:
+        out["pole"] = got["pole"]
+    if not got["head"]:
+        out["head"] = False
+    return out
+
+
+def do_import(res, root=ROOT, reviews=None):
+    from city_stops_review import newest_answers, write_section
+    folder = reviews or os.path.join(root, "reports", "reviews")
+    truth_p = os.path.join(root, "data", "truth.json")
+    truth = json.load(open(truth_p, encoding="utf-8"))
+    path = os.path.join(root, "reports", "review", SET)
+    if not os.path.exists(path):
+        print(f"no {SET}")
+        return 0
+    found = {c["id"]: c for c in json.load(open(path, encoding="utf-8"))["findings"]}
+    section = truth.get("tramSignals", {"note": "", "facts": []})
+    facts = {f["id"]: f for f in section.get("facts", [])}
+    n = 0
+    for i, r in sorted(newest_answers(folder, KIND, found).items()):
+        when = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "undated"
+        got = fact(found[i], r, when, res)
+        if isinstance(got, str):
+            print(f"  held: {i}: {got}")
+            continue
+        facts[i] = merged(facts.get(i), got)
+        n += 1
+    note = section.get("note", "")
+    write_section(truth_p, "tramSignals", {"note": note if NOTE_POLE in note else (note + " " + NOTE_POLE).strip(),
+                                           "facts": sorted(facts.values(), key=lambda f: f["id"])})
+    print(f"data/truth.json: {n} answers imported, {len(facts)} facts in tramSignals")
+    return n
+
+
+def write(res, out=OUT):
+    heads = res["heads"]
+    prov = sources.stamp("city_heads.py", {"heads": sources.entry(
+        "signals", [len(heads), len(heads)], "heads")})
+    doc = {"format": FORMAT, "graph": res["graph"], "roads": res["roads"], "placement": res["placement"],
+           "heads": [{k: v for k, v in h.items() if not k.startswith("_")} for h in heads], "provenance": prov, "attribution": sources.attribution(prov)}
+    with replacing(out, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False, separators=(",", ":"))
+    return doc
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--stats", action="store_true", help="the counts per line and for the city; writes nothing")
+    ap.add_argument("--review", action="store_true", help="the review set, reports/review/" + SET)
+    ap.add_argument("--import", dest="imp", action="store_true", help="its answers into data/truth.json")
+    ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    res = build()
+    if a.stats:
+        print(table(stats(res)))
+        return 0
+    if a.review:
+        write_set(res)
+        return 0
+    if a.imp:
+        do_import(res, reviews=a.reviews)
+        return 0
+    write(res)
+    print(f"wrote {OUT} ({os.path.getsize(OUT) / 1e6:.1f} MB)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

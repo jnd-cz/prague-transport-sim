@@ -151,6 +151,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **Where the tram heads stand** (#1035, `tools/city_heads.py`, main's data and the maintainer's answers, 2026-12-06):
+  the maintainer's 81 placed heads (#1068's set and #1035's) stand a median 5.5 m past the placement's `at` (where the
+  tram stops) and 3.4 m out, on the tram's right but 2. In their words: "signal head on a traffic light pole, hung close
+  to tracks. Or placed at pedestrian crossing together with traffic light head for the crossing", the tram's stop line
+  "close to road stop sign or before switch" (#1035's comment of 2026-12-06 has the numbers per class: 46 of 54 stop
+  lines fit). A traction pole carried a head once in 8 answers. Scored on the 70 answered heads in use, the archive
+  survey's signal point on the right nearest that spot (within 4 m) puts the head within 3 m 44 times (median 1.7 m),
+  the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
+  23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
+  held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
