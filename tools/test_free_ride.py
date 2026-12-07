@@ -104,7 +104,7 @@ def main():
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("request", lambda q: asked.append(q.url))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&trams=0", timeout=120000)  # (the ride alone: tools/test_city_trams.py has the trams)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(DRIVE)
             browser.close()

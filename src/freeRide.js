@@ -93,14 +93,14 @@ export class FreeRide {
     this.zs = new Map(tracks.filter((t) => t.zs).map((t) => [t.e, t.zs]));
     this.ended = false; // the track ends within the route made
     this.line = null;   // the timetable's route followed: { rec, s0, s1 (where it begins and ends on the ride's route), last (its last piece's index), stops }
-    this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'held' | 'end' }
+    this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'end' }
     this.thrown = 0;
     if (line) { this._follow(line, length, names); return; }
     // (the tram's rear stands on the start's edge: the route begins a tram's length and a little behind its front)
     const back = length + 10;
     const from = start.dir > 0 ? Math.max(0, start.off - back) : Math.min(graph.length[start.edge], start.off + back);
     this._make(walk(graph, start.edge, start.dir, from, AHEAD));
-    this.place = new TrackPlace(this.route, Math.abs(start.off - from), length);
+    this.place = new TrackPlace(this.route, Math.abs(start.off - from), length, true);
   }
 
   // the ride on a timetable's route: the track behind its first piece for the tram's body (walked back from it as the
@@ -117,7 +117,7 @@ export class FreeRide {
     const stops = rec.stops.map(([id, s]) => ({ id, s: s0 + s, name: names?.get(id) ?? id }));
     this.line = { rec, s0, s1: s0 + rec.length, last, stops };
     this._make(pieces);
-    this.place = new TrackPlace(this.route, Math.max(length, stops[0].s), length);
+    this.place = new TrackPlace(this.route, Math.max(length, stops[0].s), length, true);
     this.place.requestAhead(REQUEST); // (before the first step: a route's first switch may lie a few metres on)
   }
 
@@ -148,7 +148,7 @@ export class FreeRide {
     this.made = (this.made || 0) + 1; // (what reads along the route reads it again: src/rideLists.js)
     const last = this.route.pieces[this.route.pieces.length - 1];
     this.ended = !this.graph.next(last.exit).length && Math.abs(last.to - (last.dir > 0 ? this.graph.length[last.edge] : 0)) < 1e-6;
-    if (this.place) { this.place.route = this.route; this.place.blocked = null; }
+    if (this.place) { this.place.route = this.route; this.place.blocked = null; this.place.unlock(); }
   }
 
   // the route made again from the tram's piece on, as the switches lie now (on a timetable's route: its pieces on as
@@ -165,14 +165,15 @@ export class FreeRide {
     this._make([...kept, ...walk(this.graph, p.edge, p.dir, p.from, AHEAD + Math.abs(this.place.off - p.from))]);
   }
 
-  // after each step of the tram: on a timetable's route its requests ahead, and its end passed; a switch trailed on the
-  // way may have turned one the route faces further on (a loop), and the route runs out
+  // after each step of the tram: its requests ahead (the route's legs, or free the legs its way was made by: held for
+  // it until it passes, #35), a timetable's route's end passed; a switch trailed on the way may have turned one the
+  // route faces further on (a loop), and the route runs out
   tend() {
-    if (this.following) {
-      // (past its end the track as the switches lie now: a loop's trailed on the way may have turned one)
-      if (this.place.s > this.line.s1) { this._leave('end'); this.remake(); }
-      else if (this.place.requestAhead(REQUEST) !== null) this._leave('held'); // (a tram over it: none on this page yet)
-    }
+    // (past a timetable's route's end the track as the switches lie now: a loop's trailed on the way may have turned one)
+    if (this.following && this.place.s > this.line.s1) { this._leave('end'); this.remake(); }
+    // (a switch another tram holds: on a timetable's route the tram waits for it, as at a signal; free, its way is
+    // made again as the switch lies)
+    if (this.place.requestAhead(REQUEST) !== null && !this.following) this.remake();
     if (this.place.blocked !== null) this.remake();
     else if (!this.ended && this.route.length - this.place.s < MORE) this.remake();
   }
@@ -247,12 +248,13 @@ export class FreeRide {
   }
 
   // throw the next switch faced: to the leg `to` (an index into its legs, left to right), or on to its next leg.
-  // False where there is none or a tram stands over it. Against a timetable's route the ride leaves it.
+  // False where there is none, a tram stands over it or another's request holds it. Against a timetable's route the
+  // ride leaves it.
   throwNext(to = null, reach = 400) {
     const n = this.nextSwitch(reach);
     if (!n) return false;
     const leg = n.legs[to === null ? (n.set + 1) % n.legs.length : Math.max(0, Math.min(n.legs.length - 1, to))];
-    if (!n.sw.request(leg)) return false;
+    if (!n.sw.request(leg, this.place)) return false;
     if (this.following && n.piece <= this.line.last && leg !== this.route.pieces[n.piece].leg) this._leave('thrown');
     this.thrown++;
     this.remake();

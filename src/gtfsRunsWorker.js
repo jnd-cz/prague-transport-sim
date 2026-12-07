@@ -5,7 +5,8 @@
 // (a date the feed does not cover falls back to its first day), facts: data/truth.json vehicleRuns }.
 // Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s, last stop's name, arrival s,
 // headsign, shape id], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
-// [name index, departure s, ...], ms } or { id, error }.
+// [name index, departure s, ...]; with `ids` too: stopIds (the stops' GTFS IDs) and callStops[i], trip i's stops as
+// indices into them (src/cityRuns.js matches them to a route's stops), ms } or { id, error }.
 import { readFeed, vehicleRuns } from './gtfsRuns.js';
 
 self.onmessage = async ({ data }) => {
@@ -21,6 +22,12 @@ self.onmessage = async ({ data }) => {
       const ix = (id) => { const n = name(id); if (!index.has(n)) { index.set(n, names.length); names.push(n); } return index.get(n); };
       out.names = names;
       out.calls = active.map((t) => Int32Array.from(t.calls, (v, i) => (i % 2 ? v : ix(v))));
+      if (data.ids) {
+        const at = new Map(), ids = [];
+        const iy = (id) => { if (!at.has(id)) { at.set(id, ids.length); ids.push(id); } return at.get(id); };
+        out.stopIds = ids;
+        out.callStops = active.map((t) => Int32Array.from({ length: t.calls.length / 2 }, (_, i) => iy(t.calls[2 * i])));
+      }
     }
     out.ms = Math.round(performance.now() - t0);
     self.postMessage(out);

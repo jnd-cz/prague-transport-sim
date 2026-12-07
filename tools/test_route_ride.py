@@ -79,6 +79,7 @@ EVERY = """async () => {
   const placement = await (await fetch('/data/city.placement.json')).json();
   const out = { routes: 0, km: 0, passed: 0, faults: [], unplaced: 0, stops: 0 };
   window.ride.ride.place._release(true); // (the page's tram holds no switch for these rides)
+  window.ride.ride.place.unlock();
   for (const rec of routes) {
     if (rec.status !== 'covered') continue;
     let R;
@@ -102,6 +103,7 @@ EVERY = """async () => {
       if (!R.following && R.s < L.s1) break;
     }
     R.place._release(true);
+    R.place.unlock();
     const P = R.route.pieces, off = L.last - (rec.edges.length - 1);
     const same = rec.edges.every((e, i) => P[off + i].edge === e[0] && P[off + i].dir === e[1]);
     out.km += (R.s - from) / 1000;
@@ -130,7 +132,7 @@ def main():
             page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&route={LINE}&dir={DIRECTION}", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&route={LINE}&dir={DIRECTION}&trams=0", timeout=120000)  # (the ride alone)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(DRIVE, DRIVEN)
             every = page.evaluate(EVERY)
