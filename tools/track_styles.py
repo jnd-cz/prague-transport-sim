@@ -45,8 +45,24 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   reaches only near our route and OSM maps almost no grass over these tracks (0-380 m of 14-21 km per line), so
   they get no grass where neither has it.
 
+- **The baseline** (#1112, the maintainer, 2026-12-07: the gathered data as the baseline where no fact says): IPR's
+  network scheme (data/city.scheme.json, tools/ipr_track_scheme.py; `Scheme`) where none of the above has a section.
+  Its open track and its grass as sections the holes and junctions cut like the others'; its asphalt and concrete
+  as `embedded`, its setts as `setts`, its panels and pavers as `panels` (`source: "scheme"`). Runs under SCHEME_MIN m
+  join their neighbours. Its borders lie a median 45 m off along the track (against the lidar's change, 95 places),
+  so a piece of its open track or grass under SCHEME_BORDER m beside a section whose source saw the border (the
+  maintainer's marks and answers, the lidar) is not track of its own: it takes the scheme's paved class beyond it. A
+  junction's or a road crossing's piece is one surface: setts where the scheme says setts on most of it, else
+  embedded as before. On a bridge and in a tunnel its open track and grass are not laid (its open track is a bare
+  slab on Trojský most, sleepers on the Hlubočepy viaduct; the orthophoto, 2026-12-07). A hole cut into grass or ballast (a platform's, a footway's) takes the scheme's paved class
+  where it names one. Track the scheme does not name (depots, yards) has no section, as before. The other drawn
+  tracks take its grass, setts and asphalt (`schemed`: the lidar's ballast, laid after the heights, still wins there).
+
+- **The exact pieces** (#1114; truth.json `trackPieces`, the answers to tools/style_pieces.py's cards): the style
+  between two points, laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
+
 `styles` is a list of {s0, s1, style, source, mark | stretch | card | hole}, by s0: `source` 'user', 'review', 'list',
-'survey' or 'hole'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
+'survey', 'lidar', 'scheme', 'junction', 'hole' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
 `grassTrack.stretches`, `card` the review card's id. How high the rails stand over each style is a fact in truth.json (`railAboveDeck`), which the
 page reads with the sections. Where ground-level areas overlap at a point, the higher rank counts. The page picked the
 one whose surface lay nearest the lidar ground, then the rank (src/terrain.js DtmSurface._hitTri): on all five lines
@@ -84,7 +100,16 @@ BED = 2.7              # m: a bed's width (src/world.js), the extent a diamond c
 PAVED_IN = ("embedded", "setts")   # the styles a junction's pieces join across (#574: setts as embedded)
 SURFACE_STYLE = {"setts": "setts", "embedded": "embedded", "panels": "panels", "grass": "grass"}  # answer -> style
 STYLE_MATCH = 0.9      # of an answer's stretch the styles laid without the answers give its style, for it to match (#670)
-DATA_SECTIONS = ("survey", "lidar", "list")  # the sections a source lays (not a rule's, nor the maintainer's marks or answers)
+DATA_SECTIONS = ("survey", "lidar", "list", "scheme")  # the sections a source lays (not a rule's, nor the maintainer's marks or answers)
+# IPR's network scheme as the baseline (#1112; its classes' styles are tools/ipr_track_scheme.py STYLE, in the file)
+NO_STYLE = {"pavers": "panels"}   # a scheme class with no style of ours yet (concrete pavers, 5.6 km) is laid as
+SCHEME_NEAR = 1.5      # m: a point this near an edge of the graph is on it (a line's path runs 0.1-0.3 m beside)
+SCHEME_STEP = 2.0      # m between the scheme's readings along a track (its own runs are 5 m samples)
+SCHEME_MIN = 15.0      # m: a shorter run of one class joins its longer neighbour
+SCHEME_BORDER = 60.0   # m: a shorter piece of its open track or grass beside a section that saw the border is its border lying off
+BORDER_SOURCES = ("user", "review", "surface", "lidar")   # the sections whose ends were looked at or measured
+SCHEME_PAVED = ("embedded", "setts", "panels")
+SCHEME_DECK = 10.0     # m past a bridge's or a tunnel's ends: none of the scheme's open track or grass (tools/open_track.py skip_of)
 CROSS_REACH = 6        # m past OSM's carriageway half-width that the survey's road at the axis may still extend it
 BRIDGE_HEAD = 6        # m inside a bridge's ends (OSM's) where a way across still meets the track at grade (on_bridge)
 CARRIAGEWAY = ("road", "parking")   # survey classes of a carriageway
@@ -146,6 +171,105 @@ class Survey:
         Pohořelec, 522 m of the maintainer's grass with no green or tram area within 4 m of the axis)."""
         c = self.classes_at(x, y)
         return bool(c & set(CARRIAGEWAY)) and not c & {"tram", "green", "rail"}
+
+
+class Scheme:
+    """IPR's network scheme on the city's graph (data/city.scheme.json, tools/ipr_track_scheme.py): the style it gives a
+    track at a point, read along any track drawn on the graph's geometry (a line's route, another drawn track, an edge)."""
+
+    def __init__(self, doc, graph):
+        import track_graph
+        if doc.get("graph") != graph.get("build"):
+            raise SystemExit(f"data/city.scheme.json is of graph {doc.get('graph')}, the graph is {graph.get('build')}: "
+                             "tools/ipr_track_scheme.py first")
+        style = {**doc["classes"], **NO_STYLE}
+        self.lines, self.runs = [], []
+        for e, rs in doc["runs"].items():
+            pts = track_graph.edge_points(graph, int(e))
+            if len(pts) < 2:
+                continue
+            self.lines.append(LineString(pts))
+            # (a class on 49E1 rails is the same surface)
+            self.runs.append([(a, b, style.get(c[:-5] if c.endswith("_49e1") else c)) for a, b, c in rs])
+        self.tree = shapely.STRtree(self.lines)
+
+    @classmethod
+    def load(cls, root=ROOT):
+        """The built file's, or None where there is none (a checkout before its first city build, a test's)."""
+        p = Path(root) / "data" / "city.scheme.json"
+        if not there(p, root):
+            return None
+        return cls(json.loads(p.read_text(encoding="utf-8")), json.loads((Path(root) / "data" / "city.graph.json").read_text(encoding="utf-8")))
+
+    def along(self, rt, step=SCHEME_STEP, least=SCHEME_MIN):
+        """[(s0, s1, style or None)] from end to end of a Route: the style at the nearest edge within SCHEME_NEAR m
+        every `step` m, runs under `least` m joined to their longer neighbour."""
+        n = max(1, int(math.ceil(rt.length / step)))
+        ss = [min(rt.length, (k + 0.5) * step) for k in range(n)]
+        pts = shapely.points([rt.at(v)[:2] for v in ss])
+        got = [None] * n
+        qi, ti = self.tree.query_nearest(pts, max_distance=SCHEME_NEAR, all_matches=False)
+        for q, t in zip(qi, ti):
+            at = self.lines[int(t)].project(pts[int(q)])
+            got[int(q)] = next((st for a, b, st in self.runs[int(t)] if a <= at <= b), None)
+        runs = []
+        for k, st in enumerate(got):
+            a, b = k * step, min(rt.length, (k + 1) * step)
+            if runs and runs[-1][2] == st:
+                runs[-1][1] = b
+            else:
+                runs.append([a, b, st])
+        return [tuple(r) for r in smooth(runs, least)]
+
+
+def smooth(runs, least):
+    """Runs [[s0, s1, class]] with every one shorter than `least` joined to its longer neighbour, the shortest first."""
+    runs = [list(r) for r in runs]
+    while len(runs) > 1:
+        k = min(range(len(runs)), key=lambda i: runs[i][1] - runs[i][0])
+        if runs[k][1] - runs[k][0] >= least:
+            break
+        side = [j for j in (k - 1, k + 1) if 0 <= j < len(runs)]
+        j = max(side, key=lambda i: runs[i][1] - runs[i][0])
+        runs[j][0], runs[j][1] = min(runs[j][0], runs[k][0]), max(runs[j][1], runs[k][1])
+        del runs[k]
+        out = []
+        for r in runs:   # (two runs of one class now side by side are one)
+            if out and out[-1][2] == r[2]:
+                out[-1][1] = r[1]
+            else:
+                out.append(r)
+        runs = out
+    return runs
+
+
+def baseline(runs, have, barred=()):
+    """The scheme's sections where none of `have` lies (#1112): `runs` its styles along the track (Scheme.along),
+    `barred` the stretches the maintainer answered paved (no open track or grass of the scheme's there). A piece of its
+    open track or grass needs MIN_GRASS m; one under SCHEME_BORDER m that touches a section whose source saw the
+    border (BORDER_SOURCES) is the scheme's border lying off, and takes the scheme's paved class on its far side."""
+    looked = [x for x in have if x.get("source") in BORDER_SOURCES]
+    paved_at = lambda s: next((st for a, b, st in runs if a <= s <= b and st in SCHEME_PAVED), None)  # noqa: E731
+    out = []
+    for s0, s1, st in runs:
+        if st is None:
+            continue
+        for a, b in minus(s0, s1, have):
+            if b - a < 1:
+                continue
+            if st in SCHEME_PAVED:
+                out.append({"s0": a, "s1": b, "style": st, "source": "scheme"})
+                continue
+            for p, q in minus(a, b, barred):
+                before = any(abs(x["s1"] - p) < 0.5 for x in looked)
+                after = any(abs(x["s0"] - q) < 0.5 for x in looked)
+                if q - p < SCHEME_BORDER and (before or after):
+                    far = None if before and after else paved_at(q + SCHEME_STEP) if before else paved_at(p - SCHEME_STEP)
+                    if far and q - p >= 1:
+                        out.append({"s0": p, "s1": q, "style": far, "source": "scheme", "border": st})
+                elif q - p >= MIN_GRASS:
+                    out.append({"s0": p, "s1": q, "style": st, "source": "scheme"})
+    return out
 
 
 def passes(stops, a, b, via=()):
@@ -328,13 +452,16 @@ def junctions(data, survey):
     return sorted(out, key=lambda j: j["s0"])
 
 
-def track_sections(data, survey):
+def track_sections(data, survey, scheme=None, schemed=None):
     """Every drawn track's own style sections beyond our route (#546, maintainer: the tracks that branch off and run
     elsewhere had no consistent styles): {track index: [[s0, s1, style], ...]}, s along the
     track's `p`. Grass where the survey's green lies under the track (MIN_GRASS m or more, gaps under JOIN m joined),
     embedded over a carriageway crossing it, a diamond (another track or our route crossing it at DIAMOND_MIN° or more)
     and a switch (BRANCH m from where another track's end meets it, or it ends on another), panels elsewhere (no
-    section). The page draws a track within NEAR_ROUTE m of our route in the route's style instead."""
+    section). The page draws a track within NEAR_ROUTE m of our route in the route's style instead.
+    With `scheme` (#1112): a junction piece is setts where the scheme says setts on most of it; where no section is,
+    the scheme's grass, setts and asphalt (its open track is left to the lidar's rule after the heights, ballast_runs;
+    `schemed` takes {track index: [[s0, s1], ...]} of the scheme's paved sections, which that rule's ballast overrides)."""
     near = LineString([q[:2] for q in data["path"]]).buffer(NEAR_ROUTE)
     lines = []
     for tr in data.get("tracks") or []:
@@ -398,7 +525,19 @@ def track_sections(data, survey):
                 emb.append([a, b])
         grass = [[a, b, "grass"] for g in secs for a, b in minus(g[0], g[1], [{"s0": e[0], "s1": e[1]} for e in emb])
                  if b - a >= MIN_PIECE]
-        own = sorted(grass + [[a, b, "embedded"] for a, b in emb if b - a >= 1])
+        runs = scheme.along(rt) if scheme is not None else []
+        setts = lambda a, b, runs=runs: sum(max(0.0, min(b, y) - max(a, x)) for x, y, st in runs if st == "setts") > (b - a) / 2  # noqa: E731
+        own = sorted(grass + [[a, b, "setts" if setts(a, b) else "embedded"] for a, b in emb if b - a >= 1])
+        soft = []
+        for x, y, st in runs:
+            if st not in ("grass", "setts", "embedded"):
+                continue
+            for a, b in minus(x, y, [{"s0": o[0], "s1": o[1]} for o in own]):
+                if b - a >= (MIN_PIECE if st == "grass" else 1):
+                    soft.append([a, b, st])
+        own = sorted(own + soft)
+        if schemed is not None and any(st != "grass" for *_, st in soft):
+            schemed[i] = [[round(a, 1), round(b, 1)] for a, b, st in soft if st != "grass"]
         if own:
             out[i] = [[round(a, 1), round(b, 1), st] for a, b, st in own]
     return out
@@ -409,7 +548,8 @@ def ballast_runs(data, terrain, step=2.0):
     track's top of rail `zs`, every `step` m along its `p`). Where its rails stand BALLAST_BAND over IPR's ground at the
     axis (`terrain(xs, ys)`), as the running median over BALLAST_WIN m, for BALLAST_RUN m or more, the track is ballast,
     except where its own sections say otherwise (embedded at its crossings, switches and diamonds; grass on the survey's
-    green; track_sections). Elsewhere it stays panels, the default. Until #548 every other track was panels or grass,
+    green; track_sections). Elsewhere it stays panels, the default. The scheme's paved sections (the track's `schemed`,
+    #1112) yield to it: the lidar read the place, the scheme's borders lie tens of metres off. Until #548 every other track was panels or grass,
     its bed at the rails' height: another line's open ballast stood 0.17 m over the ballast IPR reads, and the ground
     beside it lay in a trough (54 of batch D's 236 sunken places beside a bed). Returns the metres laid."""
     near = LineString([q[:2] for q in data["path"]]).buffer(NEAR_ROUTE)
@@ -444,10 +584,16 @@ def ballast_runs(data, terrain, step=2.0):
             if s[j] - s[k] >= BALLAST_RUN:
                 runs.append((s[k], s[j]))
             k = j + 1
-        bal = [[a, b, "ballast"] for r0, r1 in runs for a, b in minus(r0, r1, [{"s0": x[0], "s1": x[1]} for x in own])
+        soft = {(x[0], x[1]) for x in tr.get("schemed") or []}
+        hard = [x for x in own if (x[0], x[1]) not in soft]
+        bal = [[a, b, "ballast"] for r0, r1 in runs for a, b in minus(r0, r1, [{"s0": x[0], "s1": x[1]} for x in hard])
                if b - a >= MIN_PIECE]
         laid += sum(b - a for a, b, _ in bal)
-        secs = sorted(own + [[round(a, 1), round(b, 1), st] for a, b, st in bal])
+        under = [[round(a, 1), round(b, 1), x[2]] for x in own if (x[0], x[1]) in soft
+                 for a, b in minus(x[0], x[1], [{"s0": v[0], "s1": v[1]} for v in bal]) if b - a >= 1]
+        if soft:
+            tr["schemed"] = [[a, b] for a, b, _ in under]
+        secs = sorted(hard + under + [[round(a, 1), round(b, 1), st] for a, b, st in bal])
         if secs:
             tr["styles"] = secs
         else:
@@ -476,7 +622,9 @@ def embed(secs, js):
     MIN_PIECE apart join over the panels between."""
     # (an answered asphalt stretch yields to a junction inside it: the junction is one surface from fork to fork,
     # maintainer, #574, and the card's ends are OSM's surface changes, metres off)
-    yields = lambda x: x.get("source") == "surface" and x["style"] == "embedded"  # noqa: E731
+    # (so does the scheme's paving, #1112: a junction is one surface, setts where the scheme says setts on most of it)
+    base = lambda x: x.get("source") == "scheme" and x["style"] in SCHEME_PAVED  # noqa: E731
+    yields = lambda x: base(x) or (x.get("source") == "surface" and x["style"] == "embedded")  # noqa: E731
     wins = [x for x in secs if not yields(x) and (x["style"] in ("ballast", "embedded", "setts")
             or (x["source"] in ("user", "surface") and x["style"] != "grass"))]
     free = []
@@ -487,7 +635,7 @@ def embed(secs, js):
     for a, b, k in free:
         if merged and a - merged[-1][1] < MIN_PIECE and not any(
                 x["s1"] > merged[-1][1] and x["s0"] < a and x.get("source") != "hole" and x["style"] not in PAVED_IN
-                for x in secs):
+                and not base(x) for x in secs):
             merged[-1][1] = max(merged[-1][1], b)
             merged[-1][2].add(k)
         else:
@@ -495,6 +643,9 @@ def embed(secs, js):
     # (a piece joined across a section that wins keeps out of it: a setts stretch through a junction, #574)
     add = [{"s0": p, "s1": q, "style": "embedded", "source": "junction", "junction": sorted(k)} for a, b, k in merged
            for p, q in minus(a, b, wins) if q - p >= 1]
+    for j in add:
+        if sum(max(0.0, min(j["s1"], x["s1"]) - max(j["s0"], x["s0"])) for x in secs if base(x) and x["style"] == "setts") > (j["s1"] - j["s0"]) / 2:
+            j.update(style="setts", by="scheme")
     # (the grass around them keeps what is left, MIN_PIECE or longer; the holes they cover go)
     out = []
     for x in secs:
@@ -559,7 +710,7 @@ def reviewed(data, truth):
     return out
 
 
-def answer_states(data, truth, survey, opens=()):
+def answer_states(data, truth, survey, opens=(), scheme=None):
     """The maintainer's grass and surface answers this line lays (grassReview `grass`, trackSurfaceReview's styles) against
     the styles laid without them: matches where a source's sections (DATA_SECTIONS: the survey, the lidar, the grassed-
     track list) give the answer's style over STYLE_MATCH of its stretch (a junction answer: of its place), else holds,
@@ -569,7 +720,7 @@ def answer_states(data, truth, survey, opens=()):
     # sections of truth.json it reads, and a copy reads every one, #816)
     bare = ChainMap({"grassReview": {**truth.get("grassReview", {}), "answers": []},
                      "trackSurfaceReview": {**truth.get("trackSurfaceReview", {}), "answers": []}}, truth)
-    without = sections(data, bare, survey, opens)
+    without = sections(data, bare, survey, opens, scheme=scheme)
 
     def entry(i, style, s0, s1):
         if s1 - s0 < 1:  # (a place, not a stretch)
@@ -586,13 +737,44 @@ def answer_states(data, truth, survey, opens=()):
             "trackSurfaceReview": [entry(i, st, s0, s1) for s0, s1, what, st, i in surface_places(data, truth)]}
 
 
-def sections(data, truth, survey, opens=(), track="ours"):
+def sections(data, truth, survey, opens=(), track="ours", scheme=None):
     """The style sections along the route, by s0, with their holes (src/heights.js trackStyles until #479), the
     paved track embedded at junctions and road crossings (#546), and the junctions the maintainer's surface answers lay in
     setts (#574). `opens`: the lidar's runs of open ballast (tools/open_track.py `found`, #591). `track`: ours, or
     back for the other direction's track beside the route (#584), by route s: the maintainer's marks for that track."""
-    return setts_junctions(embed(cut(spans(data, truth, survey, opens, track), holes(data, survey)),
+    secs = setts_junctions(embed(cut(spans(data, truth, survey, opens, track, scheme), holes(data, survey)),
                                  junctions(data, survey)), data, truth)
+    if scheme is None:
+        return exact(secs, data, truth)
+    # (what the holes left open, a platform's or a footway's in grass or ballast: the scheme's paved class there, #1112)
+    runs = scheme.along(Route(data["path"], data.get("pathExt")))
+    fill = [{"s0": a, "s1": b, "style": st, "source": "scheme"} for s0, s1, st in runs if st in SCHEME_PAVED
+            for a, b in minus(s0, s1, secs) if b - a >= 1]
+    return exact(sorted(secs + fill, key=lambda x: x["s0"]), data, truth)
+
+
+def exact(secs, data, truth):
+    """The maintainer's exact pieces over the sections (truth.json `trackPieces`, tools/style_pieces.py, #1114;
+    docs/decisions/2026-12-01-world-and-service.md, decision 1): the style between an answer's two points on the
+    tracks they name, laid as marked: no hole is cut into it, no junction rule changes it, and every other section
+    gives way to it. A later answer's piece wins where two overlap."""
+    answers = truth.get("trackPieces", {}).get("answers", [])
+    if not answers:
+        return secs
+    path = LineString([p[:2] for p in data["path"]])
+    mine = []
+    for a in answers:
+        if a.get("style") not in SURFACE_STYLE and a.get("style") != "ballast":
+            continue
+        for s0, s1 in answer_places(data, a, path):
+            if s1 - s0 < 0.5:
+                continue
+            mine = [{**x, "s0": p, "s1": q} for x in mine for p, q in minus(x["s0"], x["s1"], [{"s0": s0, "s1": s1}]) if q - p >= 0.5]
+            mine.append({"s0": s0, "s1": s1, "style": a["style"], "source": "piece", "card": a["id"]})
+    if not mine:
+        return secs
+    rest = [{**x, "s0": p, "s1": q} for x in secs for p, q in minus(x["s0"], x["s1"], mine) if q - p >= 0.5]
+    return sorted(rest + mine, key=lambda x: x["s0"])
 
 
 def surface_places(data, truth):
@@ -623,7 +805,8 @@ def setts_junctions(secs, data, truth):
     first switch to past the last frog, its pieces less than MIN_PIECE apart joined."""
     places = surface_places(data, truth)
     setts = [(s0, s1, i) for s0, s1, what, st, i in places if what == "junction" and st == "setts"]
-    stretches = [x for x in secs if x["style"] == "setts"]
+    # (not the scheme's or a junction's own by it: the scheme said what the junction is, embed)
+    stretches = [x for x in secs if x["style"] == "setts" and x.get("source") not in ("scheme", "junction")]
     out = []
     for x in secs:
         if x.get("source") == "junction" and x["style"] == "embedded":
@@ -686,9 +869,10 @@ def mark_places(data, t, track="ours"):
     return [tuple(sorted(round(float(path.project(Point(p))), 1) for p in pts))]
 
 
-def spans(data, truth, survey, opens=(), track="ours"):
+def spans(data, truth, survey, opens=(), track="ours", scheme=None):
     """The style sections from end to end, before the holes. A mark with a `track` (ours, back) is that track's only
-    (#584)."""
+    (#584). `scheme`: IPR's network scheme (Scheme), the baseline where nothing else has a section (#1112); the other
+    direction's track takes the route's reading of it."""
     user = []
     for mark, t in enumerate(truth.get("trackStyles", [])):
         # (a mark holds wherever its place is, on whichever line passes it; one for a track names it by the asking line's
@@ -765,7 +949,15 @@ def spans(data, truth, survey, opens=(), track="ours"):
             continue
         lid += [{"s0": a, "s1": b, "style": "ballast", "source": "lidar", "median": r["median"]}
                 for a, b in minus(r["s0"], r["s1"], have + ans) if b - a >= MIN_GRASS]
-    return sorted(have + lid + [a for a in ans if a["style"] != "paved"], key=lambda x: x["s0"])
+    out = have + lid + [a for a in ans if a["style"] != "paved"]
+    if scheme is not None:
+        # (no open track or grass of the scheme's on a bridge or in a tunnel: its open track is a bare slab on Trojský
+        # most and sleepers on the Hlubočepy viaduct, and nothing else has looked at a deck; SCHEME_DECK m past its ends)
+        decks = [{"s0": a - SCHEME_DECK, "s1": b + SCHEME_DECK}
+                 for a, b in (data.get("bridges") or []) + [list(t) for t in data.get("tunnels") or []]]
+        out += baseline(scheme.along(Route(data["path"], data.get("pathExt"))), out,
+                        [a for a in ans if a["style"] == "paved"] + decks)
+    return sorted(out, key=lambda x: x["s0"])
 
 
 def open_answers(data, truth):
@@ -791,17 +983,34 @@ def offsets(truth):
     return out
 
 
-def lift(secs, off, s):
-    """The rails' height over the bed at route position s: the section's style offset, blended in over RAMP m inside
-    each end of its section (#480: blended outside, the ballast bed fell 8-12 cm under the footway crossing before line
-    17's open ballast at s 3236, a hole of #503); a section shorter than 2 RAMP blends over half its length."""
-    v = 0.0
-    for x in secs:
+def lifted(secs, off):
+    """The stretches whose rails stand off their bed: [[s0, s1, offset]], sections of one offset that touch as one
+    (#1112: the lidar's ballast and the scheme's beside it are one bed; each blended inside its own ends, the bed came
+    up to the rails and down again over 30 m where they met, as it did between two touching sections before: line 9
+    at s 26526, line 22 at s 3714 and 17472)."""
+    out = []
+    for x in sorted(secs, key=lambda x: x["s0"]):
         d = off.get(x["style"], 0)
-        if not d or s < x["s0"] or s > x["s1"]:
+        if not d:
             continue
-        r = min(RAMP, (x["s1"] - x["s0"]) / 2)
-        k = min(1.0, (s - x["s0"]) / r, (x["s1"] - s) / r) if r > 0 else 1.0
+        if out and out[-1][2] == d and x["s0"] - out[-1][1] <= 0.5:
+            out[-1][1] = max(out[-1][1], x["s1"])
+        else:
+            out.append([x["s0"], x["s1"], d])
+    return out
+
+
+def lift(secs, off, s, spans=None):
+    """The rails' height over the bed at route position s: the section's style offset, blended in over RAMP m inside
+    each end of its stretch (`lifted`: touching sections of one offset are one; #480: blended outside, the ballast bed
+    fell 8-12 cm under the footway crossing before line 17's open ballast at s 3236, a hole of #503); a stretch shorter
+    than 2 RAMP blends over half its length. `spans`: `lifted(secs, off)` where the caller has it."""
+    v = 0.0
+    for a, b, d in (lifted(secs, off) if spans is None else spans):
+        if s < a or s > b:
+            continue
+        r = min(RAMP, (b - a) / 2)
+        k = min(1.0, (s - a) / r, (b - s) / r) if r > 0 else 1.0
         v = max(v, d * k * k * (3 - 2 * k))
     return v
 
@@ -809,7 +1018,8 @@ def lift(secs, off, s):
 def lift_series(data, secs, off):
     """`lift` every LIFT_STEP m of the route (the page's profile step), in mm."""
     n = int(Route(data["path"], data.get("pathExt")).length / LIFT_STEP) + 2
-    return {"step": LIFT_STEP, "unit": 0.001, "v": [round(lift(secs, off, k * LIFT_STEP) * 1000) for k in range(n)]}
+    spans = lifted(secs, off)
+    return {"step": LIFT_STEP, "unit": 0.001, "v": [round(lift(secs, off, k * LIFT_STEP, spans) * 1000) for k in range(n)]}
 
 
 def differ(data, runs=False):
@@ -843,19 +1053,25 @@ def main():
     survey = Survey(dtm) if dtm else None
     import open_track
     opens = open_track.found(data)
-    data["styles"] = sections(data, truth, survey, opens)
+    scheme = Scheme.load(ROOT)
+    data["styles"] = sections(data, truth, survey, opens, scheme=scheme)
     # (the other direction's track beside the route, by route s, where it differs from ours: #584)
-    back = sections(data, truth, survey, opens, "back") if len(data.get("pathBack") or []) > 1 else data["styles"]
+    back = sections(data, truth, survey, opens, "back", scheme) if len(data.get("pathBack") or []) > 1 else data["styles"]
     if back != data["styles"]:
         data["stylesBack"] = back
     else:
         data.pop("stylesBack", None)
-    own = track_sections(data, survey)
+    soft = {}
+    own = track_sections(data, survey, scheme, soft)
     for i, tr in enumerate(data.get("tracks") or []):
         if i in own:
             tr["styles"] = own[i]
         else:
             tr.pop("styles", None)
+        if i in soft:
+            tr["schemed"] = soft[i]
+        else:
+            tr.pop("schemed", None)
     # (every drawn track's bed width by its style, #547: tools/track_beds.py)
     bs = track_beds.beds(data, dtm)
     for i, tr in enumerate(data.get("tracks") or []):
@@ -864,7 +1080,7 @@ def main():
         else:
             tr.pop("bed", None)
     data["provenance"] = sources.stamp("track_styles.py", {}, data.get("provenance"),
-                                       facts=answer_states(data, truth, survey, opens))
+                                       facts=answer_states(data, truth, survey, opens, scheme))
     data["lift"] = lift_series(data, data["styles"], offsets(truth))
     if "stylesBack" in data:
         data["liftBack"] = lift_series(data, data["stylesBack"], offsets(truth))

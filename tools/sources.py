@@ -79,6 +79,9 @@ SOURCES = {
     "walls": Source("IPR Praha retaining walls", "geoportal", f"Retaining walls: {IPR}", "fetched 2026-11-06", "fetched"),
     "trees": Source("IPR Praha tree register and tree rows", "geoportal", f"Trees: {IPR}", "fetched 2026-11-06", "fetched"),
     "ortho": Source("IPR Praha orthophoto, leaf-off", "ortho", f"Orthophoto: {IPR}", "flight 2026", "capture"),
+    # what each track is laid in, read off a published drawing: the class per stretch is kept, not the drawing (#1112)
+    "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
+                         "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state"),
     "gtfs": Source("PID GTFS timetable", "gtfs", "Timetable: PID GTFS, data.pid.cz (CC BY 4.0)", "@gtfs", "state"),
@@ -103,6 +106,8 @@ LAYERS = {
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
+    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112)
+    "trackSurface": ("ipr-scheme",),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules

@@ -15,7 +15,9 @@ data/city.structures.json), its curvature (cant --graph, data/city.curvature.jso
 (build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
 platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
 data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms), the survey's lines round
-it (zps_source --city: data/city.zps.json: the walls and the stairs' edges the ground reads, #715 stage C) and the
+it (zps_source --city: data/city.zps.json: the walls and the stairs' edges the ground reads, #715 stage C), what
+every track is laid in by IPR's network scheme (ipr_track_scheme: data/city.scheme.json, #1112: the styles' baseline, the
+edges' and the lines'; it reads the graph and the stops' names) and the
 track styles of every edge with the rails' height over the bed (edge_styles: data/city.styles.json; it reads the
 survey and the lidar as it is, before ipr_pits), the bed of every edge (edge_beds: data/city.beds.json, #715 stage C; it reads the
 styles and the survey) and the placed objects round every track (features --city:
@@ -290,6 +292,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
         (["zps_source.py", "--city"], "city_zps.log", "the city's survey lines"),  # (walls, stairs edges; the stairs' areas)
+        # (the styles' baseline where no fact or source says, the edges' and the lines': the graph, the stops' names; #1112)
+        (["ipr_track_scheme.py"], "ipr_track_scheme.log", "the track surfaces by IPR's network scheme"),
         (["edge_styles.py"], "edge_styles.log", "the track styles of every edge"),  # (the survey's areas; the lidar before ipr_pits)
         (["edge_beds.py"], "edge_beds.log", "the beds of every edge"),  # (the styles, the survey's areas; #715 stage C)
         (["edge_cant.py"], "edge_cant.log", "the cant of every edge"),  # (the speeds, platforms, roads, the routes' ends)
