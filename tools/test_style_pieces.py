@@ -76,6 +76,7 @@ class Cards(unittest.TestCase):
         T = tracks([(0, 0, 200, 0), (200, 3, 0, 3)], [])
         return P.pieces(T, [[[0.0, 200.0, "setts", "scheme"]], [[0.0, 150.0, "setts", "scheme"], [150.0, 200.0, "setts", "junction"]]])[0]
 
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_a_card_offers_the_style_as_drawn_and_every_style_with_its_ends_placed(self):
         c = P.card(self.piece(), self.F, "near Anděl")
         self.assertEqual(c["options"][0], "setts, as drawn, between the marks")
@@ -89,6 +90,7 @@ class Cards(unittest.TestCase):
         a, b = (self.F.xy(*q) for q in c["between"])
         self.assertAlmostEqual(abs(float(b[0]) - float(a[0])), 200.0, delta=0.5)
 
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_an_answer_is_an_exact_piece_between_the_cards_ends_or_the_two_placed(self):
         c = P.card(self.piece(), self.F, "near Anděl")
         e = P.exact(c, {"v": "setts, as drawn, between the marks", "t": 1796601600000}, self.F)

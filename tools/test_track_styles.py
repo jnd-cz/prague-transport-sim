@@ -310,6 +310,7 @@ class Baseline(unittest.TestCase):
 class Exact(unittest.TestCase):
     """#1114: the maintainer's exact pieces (truth.json trackPieces), laid as marked."""
 
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_an_exact_piece_is_laid_as_marked_over_a_hole_and_every_other_section(self):
         F = geo.Frame()
         ll = lambda x, y: [float(v) for v in F.ll(x, y)]  # noqa: E731
