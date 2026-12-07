@@ -53,6 +53,8 @@ export function fileFindings(json, label) {
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
         ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}),
+        // (z: the place's own height, a rail's top from the build: the pin stands on it, not on the ground read later)
+        ...(typeof o.z === 'number' ? { z: o.z, ownZ: true } : {}),
         // (chart: the heights the card carries along a line, src/cardChart.js, #1107)
         ...(o.chart && Array.isArray(o.chart.x) && Array.isArray(o.chart.series) ? { chart: o.chart } : {}) });
       return;
