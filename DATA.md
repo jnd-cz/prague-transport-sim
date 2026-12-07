@@ -67,6 +67,12 @@ queries.
    - Set but not usable (can't be created or written): a note, then the same as not set.
    - On another drive than the checkout: hard links can't cross drives, so files are copied out of the
      cache (still no download).
+   - A cached file that has all the links its disk allows (NTFS: 1,024) is copied alone. One geoportal
+     cell's bytes sit at 421 paths of snapshot 2026-12-07b, so three checkouts fill its links; until #1101
+     that failure made the rest of the fetch copy, ~15 GB per `--fetch-raw` worktree.
+   - `python -I tools/snapshot.py relink [CHECKOUT ...] [--dry-run]` swaps copies of cached files in
+     checkouts (default: every worktree) for links, after a byte-for-byte compare; it leaves a checkout
+     running a heavy job, and a file in use, as they are.
    - `python -I tools/snapshot.py cache-prune [--dry-run]` removes cached files that no checkout links
      any more (after deleting a checkout or moving to a new snapshot).
 
