@@ -64,7 +64,8 @@ export class FreeRide {
   constructor(graph, tracks, step, start, length, drive = null) {
     this.graph = graph;
     this.step = step;
-    this.curves = drive?.curve || null;
+    this.arcs = drive?.curve?.arcs || null;      // an edge's curves [from, to, radius]
+    this.speeds = drive?.speed?.v || null;        // an edge's curve speeds [from, to, km/h]
     this.legs = drive ? new Map(drive.switches.trunk.map((k, i) => [k, drive.switches.legs[i]])) : null;
     this.zs = new Map(tracks.filter((t) => t.zs).map((t) => [t.e, t.zs]));
     this.ended = false; // the track ends within the route made
@@ -132,10 +133,20 @@ export class FreeRide {
   }
   // the curve's radius at s as the limits read it: the build's for the edge there, else from the route's points over 16 m
   radiusOf(s) {
-    if (!this.curves) return this.radiusAt(s, 16);
-    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)], r = this.curves.r[p.edge];
-    const v = r?.[Math.max(0, Math.min(r.length - 1, Math.round((p.from + (q - p.s0) * p.k) / this.curves.step)))];
-    return v || 1e6;
+    if (!this.arcs) return this.radiusAt(s, 16);
+    const [edge, off] = this._on(s), a = (this.arcs[edge] || []).find((x) => off >= x[0] && off <= x[1]);
+    return a ? a[2] : 1e6;
+  }
+  // the speed the curve at s allows by the build (km/h), null where it is the general one or the data has none
+  curveSpeedOf(s) {
+    if (!this.speeds) return null;
+    const [edge, off] = this._on(s), v = (this.speeds[edge] || []).find((x) => off >= x[0] && off <= x[1]);
+    return v ? v[2] : null;
+  }
+  // [edge, metres along it from its first node] at route position s
+  _on(s) {
+    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)];
+    return [p.edge, p.from + (q - p.s0) * p.k];
   }
   // the point `lateral` m to the left of the track at s, and the track's heading there
   offset(s, lateral) {

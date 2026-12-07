@@ -16,11 +16,16 @@ Used by tools/tile_objects.py; no command of its own.
 - a crown that reaches into the trams' band (TRAM_BAND m from a track) starts WIRE_CLEAR m over the rail there, on a
   bare trunk, taller (LIFT_TALL) and wider (LIFT_WIDE).
 
-**A tree's size** is its height in IPR's surface model where that reads one: the highest of the model within CANOPY m
-of the trunk over the ground there, where between H_MIN and H_MAX m (on a sample of 6,000 register trees the model has
-such a height for about 60 %: median 5 m, 95th percentile 18 m; the others read under 3 m, a young tree or a crown the
-model does not hold). Else by its place, 0.75 to 1.35 of the unit tree (as the page chose it, by a hash of its place).
-A crown's top stands 9.04 m over the ground at size 1 (src/trees.js: 5.4 k + 1.4 CROWN k).
+**A tree's size** is by its place, PLACE[0] to PLACE[1] of the unit tree (a hash of its place: the same at every
+build), or the height IPR's surface model reads for it where that is more: the highest of the model within CANOPY m
+of the trunk over the ground there, where between H_MIN and H_MAX m. A crown's top stands 9.04 m over the ground at
+size 1 (src/trees.js: 5.4 k + 1.4 CROWN k), so the rule's trees are 10 to 15 m tall with crowns 3.1 to 4.9 m in radius.
+
+The model alone made the trees too small (maintainer, 2026-12-07, against a street view of Vinohradská by the stop
+Vinice: limes about 14 m tall, their crowns touching). It is photogrammetry from aerial images and holds a crown as a
+spike: at the 21 trees by that stop it reads 6.5 m at the median within 3 m of the trunk, and its height falls under
+half within 0.5 m of the trunk's place; on 6,000 register trees it reads under 3 m for 40 %. So it can raise a tree,
+not lower one. The page's rule before was 0.75 to 1.35 (6.8 to 12.2 m).
 
 **A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample; bottom and
 top of the crown over z, m); a bush or a container [x, y, kind, z, size] (kind 2, 3).
@@ -43,9 +48,10 @@ ROW_SNAP = 5.0     # m: how far a row sample on a carriageway may move off it
 CELL = 1.5         # m: one plant per cell
 ROOF_CELL = 4.0    # m: the roofs' grid
 TOP_AT_1 = 5.4 + 1.4 * CROWN   # m: a crown's top over the ground at size 1
-CANOPY = 1.5       # m round the trunk the surface model is read
+CANOPY = 3.0       # m round the trunk the surface model is read (at half of it too)
+PLACE = (1.1, 1.7)  # the sizes a tree takes by its place
 H_MIN, H_MAX = 3.0, 35.0       # m: a height the model gives a tree
-K_MIN, K_MAX = 0.4, 3.0        # the sizes a height may give (3.6 to 27 m to the crown's top)
+K_MAX = 3.0        # the largest size a height may give (27 m to the crown's top)
 ROADS = ("road", "parking")
 
 
@@ -221,8 +227,10 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
         if d < TRACK_MIN:
             log["on a track"] += 1
             continue
-        measured = math.isfinite(h) and H_MIN <= h <= H_MAX
-        k = max(K_MIN, min(K_MAX, h / TOP_AT_1)) if measured else 0.75 + by_place(x, y) * 0.6
+        k = PLACE[0] + by_place(x, y) * (PLACE[1] - PLACE[0])
+        measured = math.isfinite(h) and H_MIN <= h <= H_MAX and min(K_MAX, h / TOP_AT_1) > k
+        if measured:
+            k = min(K_MAX, h / TOP_AT_1)
         R, half = CROWN * 1.1 * k, CROWN * 1.4 * k
         b = 5.4 * k - half
         w = fit(x, y, z + b, R)
@@ -239,6 +247,6 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
             continue
         if w < 1:
             log["narrowed at a facade"] += 1
-        log["trees by the model's height" if measured else "trees by their place"] += 1
+        log["trees raised to the model's height" if measured else "trees by their place"] += 1
         out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(b, 2), round(b + 2 * half, 2), round(R * w, 2)])
     return out, log

@@ -42,21 +42,23 @@ class RoofsAndTracks(unittest.TestCase):
 
 
 class Plant(unittest.TestCase):
-    def test_a_tree_in_the_open_is_the_unit_tree_by_its_place_or_as_tall_as_the_model_reads_it(self):
-        recs, log = tt.plant([[10, 10, 0], [50, 50, 1]], FLAT, NO_ROOFS, FAR,
-                             canopy=lambda xs, ys, zs: np.array([np.nan, 18.08]))
-        (a, b) = recs
+    def test_a_tree_in_the_open_is_sized_by_its_place_or_as_tall_as_the_model_reads_it_where_that_is_more(self):
+        recs, log = tt.plant([[10, 10, 0], [50, 50, 1], [90, 90, 0]], FLAT, NO_ROOFS, FAR,
+                             canopy=lambda xs, ys, zs: np.array([np.nan, 18.08, 6.5]))
+        (a, b, c) = recs
         self.assertEqual(a[:4], [10, 10, 0, 200.0])
-        self.assertTrue(0.75 * tt.TOP_AT_1 <= a[5] <= 1.35 * tt.TOP_AT_1)      # (by its place)
-        self.assertAlmostEqual(b[5], 18.08, places=2)                          # (its top where the model has it: size 2)
+        self.assertTrue(tt.PLACE[0] * tt.TOP_AT_1 <= a[5] <= tt.PLACE[1] * tt.TOP_AT_1)   # (by its place: 10 to 15 m)
+        self.assertAlmostEqual(b[5], 18.08, places=2)                          # (its top where the model has more: size 2)
         self.assertAlmostEqual(b[6], tt.CROWN * 1.1 * 2, places=2)
-        self.assertEqual((log["trees by their place"], log["trees by the model's height"]), (1, 1))
+        self.assertGreaterEqual(c[5], tt.PLACE[0] * tt.TOP_AT_1 - 0.01)        # (the model's 6.5 m does not lower it)
+        self.assertEqual((log["trees by their place"], log["trees raised to the model's height"]), (2, 1))
         # (the same at every build)
         self.assertEqual(tt.plant([[10, 10, 0]], FLAT, NO_ROOFS, FAR)[0][0], a)
 
     def test_a_height_the_model_cannot_mean_is_not_taken(self):
         recs, log = tt.plant([[10, 10, 0], [50, 50, 0]], FLAT, NO_ROOFS, FAR, canopy=lambda xs, ys, zs: np.array([0.4, 80.0]))
         self.assertEqual(log["trees by their place"], 2)
+        self.assertTrue(all(r[5] <= tt.PLACE[1] * tt.TOP_AT_1 + 0.01 for r in recs))
 
     def test_under_a_roof_on_a_track_and_twice_in_a_cell(self):
         roofs = tt.Roofs([roof(0, 0, 10, 10, 212.0)])
@@ -81,8 +83,9 @@ class Plant(unittest.TestCase):
         recs, log = tt.plant([[50, 3.5, 0], [50, 30, 0]], FLAT, NO_ROOFS, track, canopy=lambda xs, ys, zs: np.full(len(xs), tt.TOP_AT_1))
         near, far = recs
         self.assertAlmostEqual(near[4], 201.0 + tt.WIRE_CLEAR - 200.0, places=2)    # (its bottom: 6.5 m over the rail)
-        self.assertAlmostEqual(near[6], tt.CROWN * 1.1 * tt.LIFT_WIDE, places=2)
-        self.assertAlmostEqual(far[4], 5.4 - tt.CROWN * 1.4, places=2)
+        wide = tt.CROWN * 1.1 * tt.LIFT_WIDE
+        self.assertTrue(tt.PLACE[0] * wide - 0.01 <= near[6] <= tt.PLACE[1] * wide + 0.01)   # (wider by LIFT_WIDE, at its size)
+        self.assertLess(far[4], 4.0)                                                 # (away from the track: from its own low bottom)
         self.assertEqual(log["lifted over the wire"], 1)
 
     def test_a_rows_sample_by_a_register_tree_goes_and_one_on_a_carriageway_moves_off_it(self):

@@ -31,6 +31,38 @@ class Curves(unittest.TestCase):
         self.assertEqual(wide.radius(30), 0)
 
 
+class Pieces(unittest.TestCase):
+    FACTS = {'accel': 1.0, 'small': 15, 'general': 50}
+
+    def test_a_curve_is_its_body_with_the_stretch_its_radius_runs_in_and_out_over(self):
+        # 2000 m running in to 100 m over 5 m, 100 m for 20 m, out again over 3 m
+        r = [0, 0, 1800, 900, 450, 220, 130] + [100] * 20 + [200, 600, 1500, 0]
+        self.assertEqual(ed.arcs(r, 40.0), [[1.5, 29.5, 100]])
+        self.assertEqual(ed.arcs([0, 0, 0], 2.0), [])
+        self.assertEqual(ed.arcs([30] * 12, 11.0), [[0.0, 11.0, 30]])            # (the whole edge, to its ends)
+
+    def test_two_bodies_of_one_stretch_are_two_curves_cut_midway_between_them(self):
+        r = [0] + [100] * 10 + [70, 50] + [40] * 10 + [0]       # a compound curve: 100 m, then 40 m
+        self.assertEqual(ed.arcs(r, 24.0), [[0.5, 11.5, 100], [11.5, 22.5, 40]])
+
+    def test_a_stretch_with_no_body_is_one_curve_or_none(self):
+        self.assertEqual(ed.arcs([0, 300, 310, 305, 290, 0], 5.0), [[0.5, 4.5, 300]])   # (4 m of one radius)
+        self.assertEqual(ed.arcs([0, 1500, 1400, 0], 3.0), [])                          # (2 m, wide: a kink of the drawing)
+        self.assertEqual(ed.arcs([0, 22, 21, 0], 3.0), [[0.5, 2.5, 21]])                # (2 m, tight: kept)
+
+    def test_a_curves_speed_by_its_radius_and_the_stretches_under_the_general_speed(self):
+        f = self.FACTS
+        self.assertEqual([ed.curve_speed(x, f) for x in (0, 20, 30, 100, 400)], [50, 15, 19, 36, 50])
+        v = ed.speeds([[1.5, 29.5, 100], [29.5, 40.0, 104], [50.0, 60.0, 20], [70.0, 90.0, 400]], f)
+        self.assertEqual(v, [[1.5, 40.0, 36], [50.0, 60.0, 15]])     # (two curves touching at one speed: one stretch)
+
+    def test_the_facts_come_from_the_truth_files_operation_facts(self):
+        truth = {'operation': {'facts': [{'id': 'curve-lateral-acceleration', 'value': 1.0}, {'id': 'small-radius-speed', 'value': 15}, {'id': 'max-speed', 'value': 50}]}}
+        self.assertEqual(ed.speed_facts(truth), self.FACTS)
+        with self.assertRaises(SystemExit):
+            ed.speed_facts({'operation': {'facts': []}})
+
+
 class Switches(unittest.TestCase):
     def test_a_switchs_legs_from_left_to_right_as_the_tram_facing_it_sees_them(self):
         # edge 0 runs east to the node at (100, 0); edge 1 goes on straight, edge 2 turns left (north), edge 3 right

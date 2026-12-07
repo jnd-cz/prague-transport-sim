@@ -10,10 +10,17 @@ graph, a switch's sides from its legs' points.
 
 - `dir`, an edge each: 1 where the timetable's routes take it from its first node on, -1 the other way, by their trips
   (data/city.routes.json); 0 where none takes it, or as many trips each way within BOTH (a single track worked both ways).
-- `curve`: `r`, an edge each, its radius every `step` m (1 m, as a line's curvature) from its first node, in whole metres, 0 for straighter than
-  STRAIGHT m: the turn between the edge's directions SPAN / 2 m before and after the point, each a chord of CHORD m
-  (src/route.js: the build's curvature of a line, over 16 m). Within SPAN / 2 m of an end the span is what the edge has;
-  what follows over the node is the route's to read.
+- `curve`: `arcs`, an edge each, its curves as pieces [from, to, radius] (m along the edge from its first node; whole
+  metres of radius; maintainer, 2026-12-07: a curve is its edge, radius, start and end, not samples at intervals): a
+  curve's body, BODY m or more whose radius, read a metre at a time, stays within ARC of its tightest, with the
+  stretch its radius runs in and out over (`arcs`). A metre's radius is the turn
+  between the edge's directions SPAN / 2 m before and after it, each a chord of CHORD m (src/route.js: the build's
+  curvature of a line, over 16 m); straighter than STRAIGHT m is no curve. Within SPAN / 2 m of an end the span is what
+  the edge has; what follows over the node is the route's to read.
+- `speed`: `v`, an edge each, the stretches [from, to, km/h] of its curves that allow less than the general speed, each
+  curve whole at its radius' speed, by the game's rule (src/route.js _designSpeed, with the facts of data/truth.json it names in `facts`: a radius under
+  SMALL_RADIUS m at `small-radius-speed`, else what `curve-lateral-acceleration` allows, no lower than that). No cant's
+  credit, no posted speed; a switch's and a crossing's speeds are the route's (src/speedRules.js).
 - `switches`: `trunk` (an edge's end faced from: edge * 2 + end, 0 its first node, src/trackGraph.js endKey) and
   `legs`, the ends it leads into from left to right as a tram facing it sees them (by where each leg's line is LOOK m
   on, src/graphRoute.js ALT_LOOK).
@@ -29,10 +36,16 @@ import track_graph  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'data' / 'city.drive.json'
 BOTH = 0.25       # of the trips: the lesser way's share from which an edge runs both ways
-STEP = 1.0        # m between an edge's radii (a line's build: its curvature a metre, src/route.js _radius)
+STEP = 1.0        # m between the radii read (a line's build: its curvature a metre, src/route.js _radius)
+ARC = 1.5         # a curve's piece holds the radii up to this many times its tightest
+BODY = 8          # m: a run of one radius this long is a curve's body
+SHORT = 3         # m: a stretch of curve with no body, under this
+WOBBLE = 500      # m: and wider than this, is none
+SMALL_RADIUS = 25  # m: a curve under it has its own speed (src/speedSigns.js SMALL_RADIUS)
+FACTS = {'accel': 'curve-lateral-acceleration', 'small': 'small-radius-speed', 'general': 'max-speed'}
 SPAN = 16.0       # m the turn is read over
 CHORD = 6.0       # m of each direction's chord
-STRAIGHT = 3000   # m: a radius from here on is no curve
+STRAIGHT = 2000   # m: a radius from here on is no curve
 LOOK = 14.0       # m along a switch's leg for the side it leads to
 
 
@@ -83,6 +96,82 @@ class Line:
         return 0 if r >= STRAIGHT else max(1, round(r))
 
 
+def ends(m0, m1, length):
+    """The stretch of the metres m0..m1 read: half a step either side, within the edge."""
+    return [round(max(0.0, m0 * STEP - STEP / 2), 1), round(min(length, m1 * STEP + STEP / 2), 1)]
+
+
+def arcs(r, length):
+    """[[from, to, radius]] of an edge's radii a metre each (0: straight): its curves, each with one radius.
+    A stretch of curve is cut into runs whose radii stay within ARC of their tightest; a run of BODY m or more is a
+    curve's body, and the shorter runs beside it, the radius running in and out (a transition, the reading's noise),
+    are that curve's with the body's radius: the nearest body's. A stretch with no body is one curve of its longest
+    run's radius; one under SHORT m and wider than WOBBLE m is none (a kink of the drawing)."""
+    out, i = [], 0
+    while i < len(r):
+        if not r[i]:
+            i += 1
+            continue
+        end = i
+        while end + 1 < len(r) and r[end + 1]:
+            end += 1
+        runs, k = [], i
+        while k <= end:
+            j, lo, hi = k, r[k], r[k]
+            while j + 1 <= end and max(hi, r[j + 1]) <= ARC * min(lo, r[j + 1]):
+                j += 1
+                lo, hi = min(lo, r[j]), max(hi, r[j])
+            runs.append((k, j, sorted(r[k:j + 1])[(j - k) // 2]))   # (its radius: the run's median, not its ends')
+            k = j + 1
+        bodies = [x for x in runs if x[1] - x[0] + 1 >= BODY]
+        if not bodies:
+            radius = max(runs, key=lambda x: (x[1] - x[0], -x[2]))[2]
+            if end - i + 1 >= SHORT or radius <= WOBBLE:
+                out.append([*ends(i, end, length), radius])
+        else:
+            # (each metre to the body nearest to it; a body's own metres are its own)
+            first = i
+            for n, body in enumerate(bodies):
+                last = end if n == len(bodies) - 1 else (body[1] + bodies[n + 1][0]) // 2
+                out.append([*ends(first, last, length), body[2]])
+                first = last + 1
+        i = end + 1
+    return out
+
+
+def curve_speed(radius, facts):
+    """km/h a curve of this radius allows (src/route.js _designSpeed without cant or a posted speed)."""
+    if not radius:
+        return facts['general']
+    if radius < SMALL_RADIUS:
+        return min(facts['general'], facts['small'])
+    return min(facts['general'], max(facts['small'], math.floor(math.sqrt(facts['accel'] * radius) * 3.6)))
+
+
+def speeds(curves, facts):
+    """[[from, to, km/h]]: the curves that allow less than the general speed, each whole at its radius' speed (its
+    run in and out with it, as a sign stands for the curve); two that touch at one speed are one stretch."""
+    out = []
+    for a, b, radius in curves:
+        v = curve_speed(radius, facts)
+        if v >= facts['general']:
+            continue
+        if out and out[-1][2] == v and abs(out[-1][1] - a) < 1e-6:
+            out[-1][1] = b
+        else:
+            out.append([a, b, v])
+    return out
+
+
+def speed_facts(truth):
+    by = {f['id']: f.get('value') for f in truth['operation']['facts']}
+    out = {k: by.get(i) for k, i in FACTS.items()}
+    missing = [FACTS[k] for k, v in out.items() if not isinstance(v, (int, float))]
+    if missing:
+        raise SystemExit(f"data/truth.json operation: no value for the facts {missing}")
+    return out
+
+
 def directions(n, routes, both=BOTH):
     """An edge each: 1, -1 or 0 by the routes' trips over it."""
     w = [[0, 0] for _ in range(n)]
@@ -131,12 +220,16 @@ def build(root=ROOT):
     n = len(graph['edges']['a'])
     lines = [Line(track_graph.edge_points(graph, e)) for e in range(n)]
     r = [[L.radius(i * STEP) for i in range(int(L.length // STEP) + 1)] for L in lines]
+    facts = speed_facts(json.loads((root / 'data' / 'truth.json').read_text(encoding='utf-8')))
     trunks, legs = switches(graph, lines)
     import sources
     d = directions(n, routes['routes'])
     prov = sources.stamp('edge_drive.py', {'dir': sources.single('tracks', 'dtm-di', sum(1 for v in d if v), 'edges with a way'),
                                            'curve': sources.single('tracks', 'dtm-di', n, 'edges')})
-    return {'format': 1, 'graph': graph['build'], 'dir': d, 'curve': {'step': STEP, 'span': SPAN, 'r': r},
+    curves = [arcs(x, L.length) for x, L in zip(r, lines)]
+    return {'format': 1, 'graph': graph['build'], 'dir': d,
+            'curve': {'span': SPAN, 'within': ARC, 'arcs': curves},
+            'speed': {'facts': {**facts, 'ids': FACTS, 'smallRadius': SMALL_RADIUS}, 'v': [speeds(c, facts) for c in curves]},
             'switches': {'trunk': trunks, 'legs': legs}, 'provenance': prov, 'attribution': sources.attribution(prov)}
 
 
@@ -145,11 +238,11 @@ def main():
     out = build()
     with replacing(OUT, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
-    d, R = out['dir'], [v for e in out['curve']['r'] for v in e]
-    curved = [v for v in R if v]
+    d, A, V = out['dir'], [a for e in out['curve']['arcs'] for a in e], [v for e in out['speed']['v'] for v in e]
     print(f"the edges' driving facts: {sum(1 for v in d if v > 0)} edges run from their first node on, {sum(1 for v in d if v < 0)} the other way, "
-          f"{sum(1 for v in d if not v)} without a way; {len(R)} radii, {len(curved)} in a curve (under 25 m: {sum(1 for v in curved if v < 25)}, "
-          f"the tightest {min(curved) if curved else 0} m); {len(out['switches']['trunk'])} switches "
+          f"{sum(1 for v in d if not v)} without a way; {len(A)} curves over {sum(a[1] - a[0] for a in A) / 1000:.1f} km "
+          f"(under {SMALL_RADIUS} m: {sum(1 for a in A if a[2] < SMALL_RADIUS)}, the tightest {min((a[2] for a in A), default=0)} m), "
+          f"{len(V)} stretches of a curve's speed over {sum(v[1] - v[0] for v in V) / 1000:.1f} km; {len(out['switches']['trunk'])} switches "
           f"({sum(1 for g in out['switches']['legs'] if len(g) > 2)} with three legs or more); wrote {OUT.name} ({OUT.stat().st_size / 1e6:.2f} MB)")
 
 

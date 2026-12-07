@@ -18,8 +18,8 @@ data/city.graph.json and OSM's building footprints round them (tools/city_osm.py
   roof that is flat, its height and its footprint's box (the page: the line's OSM footprints);
 - a wall point's **ground height**;
 - which **trees** stand and each one's crown (tools/tile_trees.py: the rows' samples, a tree under a roof or on a
-  track, a crown narrowed at a facade or lifted over the wire; its size from IPR's surface model where that reads a
-  height).
+  track, a crown narrowed at a facade or lifted over the wire; its size by its place, raised to IPR's surface model's
+  height where that reads more).
 A bridge model (Mosty 3D, `k` 1) is written as it is: the page clips it against the trams' space and the survey's decks
 along the route (route-dependent, the next step's). The landmarks are one city-wide list (stage D step 4), not here.
 
@@ -350,7 +350,7 @@ def tree_planter(ground, root=ROOT, log=print):
         import geo
         from ipr_dsm import IprDsm
         dsm, (ox, oy) = IprDsm(), geo.ORIGIN
-        ring = [(0.0, 0.0)] + [(tile_trees.CANOPY * math.cos(a * math.pi / 4), tile_trees.CANOPY * math.sin(a * math.pi / 4)) for a in range(8)]
+        ring = [(0.0, 0.0)] + [(d * math.cos(a * math.pi / 4), d * math.sin(a * math.pi / 4)) for d in (tile_trees.CANOPY / 2, tile_trees.CANOPY) for a in range(8)]
 
         def canopy(xs, ys, zs):
             top = np.full(len(xs), -np.inf)

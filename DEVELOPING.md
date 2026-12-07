@@ -947,9 +947,10 @@ every edge's points cut to the tiles, each with its top of rail, its lean and it
 pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
 leaves them out). Their heights are the build's, and so is which trees stand and each one's crown
-(`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`, and a tree's
-size from IPR's surface model where it reads a height of 3 to 35 m over the ground: 30,511 of 53,356 trees on batch
-L's data, the others by their place; 59,239 of the register's 76,601 plants stand). Not drawn yet: the bridge models
+(`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
+to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
+batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245
+of the register's 76,601 plants stand). Not drawn yet: the bridge models
 (cut along a route today), the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
@@ -963,8 +964,10 @@ the tram, four at most, before the page opens, the rest behind it. Its route is 
 (`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
 the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
 the next switch faced, C the view. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
-says otherwise; the way, the curves' radii and each switch's legs from left to right are the build's where the data
-has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city step). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
+says otherwise; the way, the curves and each switch's legs from left to right are the build's where the data
+has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city step: a curve is a piece of its edge
+with its start, its end and one radius, the run in and out with it, and its speed holds over the whole of it: 4,238
+curves over 143 km, 2,318 stretches of a curve's speed over 74 km, 0.14 MB). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
 line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
 a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
 controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E

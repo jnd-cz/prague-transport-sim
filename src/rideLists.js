@@ -33,6 +33,8 @@ export class RideLists {
     const F = this.facts, a = Math.max(0, Math.floor(R.s - BEHIND)), n = Math.max(1, Math.ceil(R.route.length) - a + 1);
     const curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
+      // (the build's stretch of a curve's speed where the data has them, tools/edge_drive.py; else the rule on the radius)
+      if (R.speeds) { curve[i] = R.curveSpeedOf(a + i) ?? F.general; continue; }
       const r = R.radiusOf(a + i);
       curve[i] = Math.min(F.general, r < SMALL_RADIUS ? F.smallRadius : Math.max(F.smallRadius, Math.floor(Math.sqrt(F.curveAccel * r) * 3.6)));
     }
