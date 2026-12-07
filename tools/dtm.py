@@ -85,7 +85,9 @@ def city_place(root=ROOT):
     have = {m.group(1) for p in glob.glob(os.path.join(root, "raw", "dtm", "**", "*"), recursive=True)
             for m in [NAME.search(os.path.basename(p))] if m}
     need = [d["code"] for d in districts(tuple(int(k) for k in DTM), CORRIDOR, network=True)]
+    # (the roads: the decks invented under them and aligned along them, tools/zps_decks.py, as a line's, #1018)
     return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
+            "roads": city_osm.city_roads(root)[1],
             "platforms": plats, "districts": [c for c in need if c in have],
             "missing": [c for c in need if c not in have]}
 
@@ -541,6 +543,17 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     deck_checked["split"] = zps_decks.split(areas, _model, deck_checked["checked"])
     deck_checked["storeys"] = zps_decks.storeys(areas, _city_ground, deck_checked["checked"], _surface)
     deck_checked["invented"] = zps_decks.invent(areas, line.get("roads") or [], _surface, _city_ground)
+    # (one structure, one surface: each car road and tram track over the decks gives the corners of its structure one
+    # profile, the rails' or the surface's at the survey's level; the holes in its decks filled, #1018)
+    # (the track graph's edges: the first point in mm, the rest as steps, tools/track_graph.py edge_points; none where
+    # the build has no graph, a test's root)
+    _tracks, _gp = [], os.path.join(root, "data", "city.graph.json")
+    if os.path.exists(_gp):
+        with open(_gp, encoding="utf-8") as fh:
+            _tracks = [(np.cumsum(np.asarray(f, float).reshape(-1, 2), axis=0) / 1000).tolist()
+                       for f in json.load(fh)["edges"]["xy"]]
+    deck_checked["aligned"] = zps_decks.align(areas, line.get("roads") or [], _tracks, _surface, _rails, _city_ground)
+    print("decks aligned:", deck_checked["aligned"])
     deck_opens = zps_decks.openings(_under_ways, areas, F)
     deck_flat = zps_decks.flatten(areas, deck_opens, _city_ground, deck_checked["checked"])
     deck_report = zps_decks.summary(deck_checked, deck_flat, zps_decks.ramps(areas, _city_ground),

@@ -755,6 +755,27 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   its cars on the deck nearest the span between those heights, eased onto it over 8 m from each end, a deck near the
   span 10 m past the ends (the road ends where its junction's connector runs on over the deck), and on the span where
   no deck is (never under the street).
+- **One structure, one surface: a way over a structure's decks gives all their corners one profile** (#1018,
+  `tools/zps_decks.py` `align`, after `invent`; `tools/deck_drive.py` drives every car road and tram track of the city
+  over the decks every metre as the page reads them). Each survey area of a structure (carriageway, tram bed, sidewalk,
+  edge strip, the bridge's outline) carried its own corners: the pieces of one bridge stood 0.3-1.3 m apart and single
+  corners stuck out up to a metre (the Magistrála at Těšnov, the corners 0.3-1.3 m under IPR's surface model unevenly; on
+  the Barrandov tram viaduct the tram bed and the strip beside it 0.5-0.9 m apart either way while the surface model has
+  them flush). The page's flushDtm lays only our line's OSM bridges within 8-15 m of the route. A track's profile is its
+  rails (DI's surveyed axes; a track reads only decks within 1 m of them: Těšnov's tram runs at 185.6 m under the
+  Magistrála's flyover at 191.9 m); a car road's is the surface model's lower quarter (its 1 m cells see the traffic),
+  smoothed, at the survey's level (a straight line through what the way's own decks keep from the surface: a rolling
+  median kept the crumple). Car roads are profiled along chains of ways of one name going on straight (OSM splits the
+  Magistrála at Těšnov into ways of 40-120 m, which met 0.63 m apart fitted apart; a link leaving it straight on is not
+  it). A corner takes the profile of the nearest way that drives its deck, within 10 m along of where it drives it
+  (the deck read, and any within 0.3 m of it, as a bridge's outline under its carriageway): by Hlavní nádraží the
+  Magistrála's outline slopes down along its edge to the link leaving it, and took the link's corners 2.2 m up, or
+  sank the Magistrála 5 m. A way stays on the deck it is on while that deck stays within 0.5 m. The band of a way where
+  no deck of its storey is, over a drop of 2.5 m or more, becomes a deck (`inv` 2). The city's own survey
+  (`dtm.py --city`) had no roads, so neither `invent` nor this ran on it before; it now takes the city's OSM roads
+  (`city_osm.city_roads`). On batch L's city data (`deck_drive.py`, cars 16.4 km and trams 8.5 km over decks): events
+  1841 → 588 at 62 → 43 places; cars: tilts 576 → 195, steep 69 → 37, steps 17 → 3, a deck narrower than the road 535
+  → 45; trams: tilts 259 → 101, steps 71 → 6, kinks 71 → 14, steep 209 → 176 (the rails' own grade over 8 %).
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data
