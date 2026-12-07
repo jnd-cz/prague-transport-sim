@@ -957,7 +957,11 @@ of the register's 76,601 plants stand). Not drawn yet: the bridge models
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
 a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the lights, poles,
-signs and shelters are in the files and not drawn yet.
+signs and shelters are in the files and not drawn yet. The overhead line is drawn over a tile's tracks from the same
+two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of track, and the supports the build stood
+(`catenary_pole`, `wall_rosette`: `tools/catenary.py`) with each span's wire, its delta and a bracket arm where a span
+has one anchor, as a line's world draws them; not lowered under a structure yet, and the wire as a layer of the
+network is #1060.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round

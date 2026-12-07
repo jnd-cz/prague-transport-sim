@@ -34,6 +34,7 @@ DRIVE = """async () => {
   // (what stands on the tiles, where the build has it, tools/tile_objects.py: with the tiles the ground draws)
   const O = window.tileObjects;
   const objects = () => ({ held: [...O.held.keys()].sort(), drawn: [...G.drawn.keys()].filter((k) => O.at.has(k)).sort(), fetched: { ...O.fetched },
+    overhead: O.hasTracks && O.hasFeatures, wire: O.group.children.filter((m) => m.isLineSegments).reduce((n, m) => n + m.geometry.attributes.position.count / 2, 0),
     meshes: O.group.children.length, parts: [...new Set(O.group.children.map((m) => m.userData.part))].sort() });
   if (O) await wait(() => O.settled);
   const objects0 = O ? objects() : null;
@@ -148,7 +149,12 @@ def main():
             o = r.get(name)
             if o:
                 check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
-                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "catenary"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+        o0 = r.get("objects0")
+        if o0 and o0["overhead"]:
+            # (the overhead line over the tiles' tracks: the contact wire, the spans of the supports the build stood, their poles)
+            check(o0["wire"] > 100 and o0["fetched"]["spans"] > 10 and o0["fetched"]["poles"] > 10 and "catenary" in o0["parts"],
+                  f"the overhead line at the start: {o0['wire']} pieces of wire, {o0['fetched']['spans']} spans, {o0['fetched']['poles']} poles")
         if r.get("objects1"):
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:

@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The overhead line on a tile (#31; the wire as a layer of the network is #1060): the contact wire over each piece of
+// track, and the supports the build stood (the feature layer's catenary_pole and wall_rosette, tools/catenary.py): each
+// span's two anchors with the span wire between them and a delta down to the contact wire, a bracket arm where a span
+// has one anchor, as a line's world draws them (src/catenary.js), from the tile's own files alone:
+// - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
+// - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
+//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`.
+// Not here: the wire lowered under a structure (src/wire.js: it stands at its normal height everywhere), the zig-zag.
+// A span whose track point lies in another tile is drawn there; one with an anchor in another tile shows its one
+// anchor's pole here and no arm.
+import * as THREE from 'three';
+import { CONTACT_WIRE } from './models.js';
+
+const SPAN_OVER = 6.74;   // m over the rails a span hangs from (src/catenary.js)
+const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
+const ARM_MAX = 9;        // m: a single anchor farther than this from its track carries no arm
+const POLE_H = 7.4;       // m: the pole's mesh
+
+let shared = null;
+function materials() {
+  return (shared ||= {
+    wire: new THREE.LineBasicMaterial({ color: 0x222222 }),
+    pole: new THREE.MeshLambertMaterial({ color: 0x4b5a4f }), poleGeo: new THREE.CylinderGeometry(0.12, 0.17, POLE_H, 6),
+    rose: new THREE.MeshLambertMaterial({ color: 0x3a3a3a }), roseGeo: new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8).rotateX(Math.PI / 2),
+  });
+}
+
+// the tile's pieces as lines: [{ edge, m: [metres along the edge], p: [[x, y, z]] }]
+export function pieces(header, A) {
+  const [ox, oy, oz] = header.o, out = [];
+  let v = 0;
+  for (const [edge, n, , m0] of header.pieces) {
+    const p = [], m = [];
+    for (let i = 0; i < n; i++, v += 5) {
+      p.push([ox + A[v], oy + A[v + 1], oz + A[v + 2]]);
+      m.push(i ? m[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) : m0);
+    }
+    out.push({ edge, m, p });
+  }
+  return out;
+}
+
+// the track's point at `m` m along an edge, in one of the tile's pieces: { x, y, z, hx, hy }, or null
+export function trackAt(byEdge, edge, m) {
+  for (const pc of byEdge.get(edge) || []) {
+    const n = pc.m.length;
+    if (m < pc.m[0] - 0.5 || m > pc.m[n - 1] + 0.5) continue;
+    let i = 0;
+    while (i < n - 2 && pc.m[i + 1] < m) i++;
+    const a = pc.p[i], b = pc.p[i + 1], u = Math.max(0, Math.min(1, (m - pc.m[i]) / ((pc.m[i + 1] - pc.m[i]) || 1)));
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, z: a[2] + (b[2] - a[2]) * u, hx: (b[0] - a[0]) / l, hy: (b[1] - a[1]) / l };
+  }
+  return null;
+}
+
+// The spans of the tile's supports: Map "edge:span" -> { edge, span, L, R } with an anchor { x, y, gz, wall, lat }
+export function spans(supports) {
+  const out = new Map();
+  for (const o of supports) {
+    for (const [edge, span, side, lat] of [[o.edge, o.span, o.side, o.lat], ...(o.also || [])]) {
+      if (edge === undefined || span === undefined) continue;
+      const key = `${edge}:${span}`;
+      if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
+      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat };
+    }
+  }
+  return out;
+}
+
+// The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole and wall_rosette records
+export function buildOverhead(tracks, supports) {
+  const M = materials(), wire = [], poles = new Map(), roses = [];
+  const V = (x, z, y) => new THREE.Vector3(x, z, -y);
+  for (const pc of tracks) {
+    // (a piece every second point, about 4 m)
+    for (let i = 0; i < pc.p.length - 1;) {
+      const j = Math.min(pc.p.length - 1, i + 2), a = pc.p[i], b = pc.p[j];
+      wire.push(V(a[0], a[2] + CONTACT_WIRE, a[1]), V(b[0], b[2] + CONTACT_WIRE, b[1]));
+      i = j;
+    }
+  }
+  const byEdge = new Map();
+  for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
+  let drawn = 0, arms = 0, elsewhere = 0;
+  for (const sp of spans(supports).values()) {
+    const t = trackAt(byEdge, sp.edge, sp.span);
+    if (!t) { elsewhere++; continue; }
+    const top = t.z + SPAN_OVER, zw = t.z + CONTACT_WIRE;
+    for (const a of [sp.L, sp.R]) {
+      if (!a) continue;
+      if (a.wall) roses.push([a.x, top, a.y]);
+      // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
+      else { const k = `${a.x},${a.y}`, zg = a.gz ?? t.z; poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, top + 0.4) }); }
+    }
+    let a = sp.L, b = sp.R;
+    if (!a || !b) {
+      // a bracket arm from the one anchor to 0.8 m past the track, on the anchor's level
+      const one = a || b, side = a ? 1 : -1;
+      if (one.lat > ARM_MAX) continue;
+      const far = -side * 0.8;
+      a = one;
+      b = { x: t.x - t.hy * far, y: t.y + t.hx * far, end: true };
+      arms++;
+    }
+    const za = top, zb = b.end ? top - 0.25 : top;
+    wire.push(V(a.x, za, a.y), V(b.x, zb, b.y));
+    // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
+    const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
+    const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
+    wire.push(V(t.x, zs, t.y), apex);
+    for (const k of [-1, 1]) wire.push(apex, V(t.x + k * DELTA_HALF * t.hx, zw, t.y + k * DELTA_HALF * t.hy));
+    drawn++;
+  }
+  const out = [];
+  if (wire.length) {
+    const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wire), M.wire);
+    lines.userData.own = true;
+    out.push(lines);
+  }
+  const m = new THREE.Matrix4();
+  if (poles.size) {
+    const mesh = new THREE.InstancedMesh(M.poleGeo, M.pole, poles.size);
+    [...poles.values()].forEach((p, i) => { const h = Math.max(3, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
+    out.push(mesh);
+  }
+  if (roses.length) {
+    const mesh = new THREE.InstancedMesh(M.roseGeo, M.rose, roses.length);
+    roses.forEach(([x, h, y], i) => { m.makeTranslation(x, h, -y); mesh.setMatrixAt(i, m); });
+    out.push(mesh);
+  }
+  for (const o of out) { o.userData.part = 'catenary'; o.frustumCulled = false; }
+  return { meshes: out, spans: drawn, arms, poles: poles.size, rosettes: roses.length, elsewhere };
+}

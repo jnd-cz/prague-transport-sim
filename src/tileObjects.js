@@ -20,6 +20,7 @@ import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
+import { buildOverhead, pieces } from './tileOverhead.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -98,7 +99,7 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, spans: 0, poles: 0, ms: 0 };
     const M = lod2Materials();
     this.mats = M;
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
@@ -144,6 +145,16 @@ export class TileObjects {
     const t0 = performance.now();
     out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
+    // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
+    if (rails) {
+      const feats = ft ? new Features(ft.header) : null;
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
+      const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
+      const oh = buildOverhead(pieces(rails.header, A), supports);
+      out.push(...oh.meshes);
+      this.fetched.spans += oh.spans;
+      this.fetched.poles += oh.poles;
+    }
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
