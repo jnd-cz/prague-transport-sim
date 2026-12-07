@@ -16,6 +16,7 @@ import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
+import { TileObjects } from './tileObjects.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
@@ -94,6 +95,9 @@ export async function startCity(load, params) {
   scene.add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
+  // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
+  const objects = file.index.layers.buildings && !params.has('bare') ? new TileObjects(world, file.index, tiles) : null;
+  window.tileObjects = objects;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)
   const names = ['graph', 'heights', 'beds', 'styles', 'crosslevel', 'cant'];
@@ -132,7 +136,7 @@ export async function startCity(load, params) {
     window.world = world;
     const at = (params.get('at') || '').split(',').map(Number);
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step,
-      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, draw: () => { if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
@@ -163,6 +167,7 @@ export async function startCity(load, params) {
     then = now;
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
+    objects?.tick(now);
     if (landmarks) landmarks.draw?.(renderer, camera, scene);
     const ortho = review.views?.ortho;
     renderer.render(scene, ortho || camera);

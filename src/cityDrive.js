@@ -66,6 +66,10 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   await tiles.settle([[x0, y0]], FIRST, null, scene.fog.far);
   tiles.trim = true;
   pose();
+  // (the camera at the tram before the first frame: from the frame's origin it trailed in over a second, and the
+  // tiles' window loaded what lies round the origin first)
+  view.orbit.drag = 0.5;
+  poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge };
   console.log(`free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
   load.finish();

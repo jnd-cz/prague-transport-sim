@@ -940,6 +940,13 @@ heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes 
 `reports/review/city-track-radius.json`, the edges whose built heights curve under 400 m. `tools/test_review_city.py`
 holds it.
 
+**What stands on a tile** (#31): on the city's tiles (the review and the ride) the buildings and trees are the
+tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), fetched when the ground's
+window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
+leaves them out). Their heights are the build's. Not drawn yet: the bridge models (cut along a route today), the
+retaining walls; the trees stand as the register has them, without a line's rules (a crown at a facade, a tree on a
+track).
+
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
 the tram, four at most, before the page opens, the rest behind it. Its route is made from how the switches lie
