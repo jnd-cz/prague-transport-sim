@@ -1328,10 +1328,15 @@ GRAPH = ROOT / 'data' / 'city.graph.json'
 GRAPH_HEIGHTS = ROOT / 'data' / 'city.heights.json'
 
 
-def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
+def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS, surface=None):
     """The heights along every edge of the city's track graph, every OUT_STEP m from its first node (a), as a line's
-    path takes them (Lookup.along): `z` per edge in millimetres (null where no chain gives one), `src` per edge as
-    ranges [[s0, s1, source], ...]; `graph` the graph's build. None where the graph is not built."""
+    drawn tracks take them: read along the chains (Lookup.along), the samples no chain gives filled from the surface
+    (fill_gaps) and the edges' ends brought together where they meet (join_ends), so that who draws an edge needs
+    nothing but this file (#715: the page drew a sample without a height at 0 m, and edges met 1.4 cm apart at their
+    nodes; 1,917 samples of 186 edges and 3 whole edges had none). `z` per edge in millimetres (null only where the
+    surface has no height either), `src` per edge as ranges [[s0, s1, source], ...]; `graph` the graph's build.
+    `surface(xy)` -> m or None (default: the lidar plus the style's lift, as a line's). None where the graph is not
+    built."""
     import sources
     import track_graph
     from atomic import replacing
@@ -1340,8 +1345,20 @@ def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
         return None
     g = json.loads(graph.read_text(encoding='utf-8'))
     zs_all, src_all, metres = [], [], Counter()
+    edges, filled = [], 0.0
     for i in range(len(g['edges']['a'])):
-        zs, srcs, _ = lookup.along(track_graph.edge_points(g, i))
+        pts = [tuple(p[:2]) for p in track_graph.edge_points(g, i)]
+        zs, srcs, _ = lookup.along(pts)
+        if any(z is None for z in zs) and len(pts) > 1:
+            if surface is None:
+                surface = Surface(LiftMap())
+            filled += fill_gaps(pts, zs, srcs, surface)
+        edges.append({'p': pts, 'zs': zs if len(pts) > 1 and len(zs) > 1 and any(z is not None for z in zs) else None, 'all': zs, 'srcs': srcs})
+    joined = 0
+    for _ in range(2):  # (as a line's tracks: a reference may move near its own end)
+        joined = join_ends(edges)
+    for t in edges:
+        zs, srcs = t['all'], t['srcs']
         zs_all.append([None if z is None else int(round(z * 1000)) for z in zs])
         rs = ranges(srcs)
         src_all.append(rs)
@@ -1356,7 +1373,7 @@ def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
     nulls = sum(z is None for zs in zs_all for z in zs)
     total = sum(metres.values()) or 1
     print(f"the graph's heights ({g['build']}): {len(zs_all)} edges, {sum(len(z) for z in zs_all)} samples, "
-          f"{nulls} without a height; " + ', '.join(f'{k} {metres[k] / total:.1%}' for k in LEVELS if metres[k])
+          f"{filled:.0f} m filled from the surface, {joined} ends joined, {nulls} without a height; " + ', '.join(f'{k} {metres[k] / total:.1%}' for k in LEVELS if metres[k])
           + f'; wrote {dst.name}', flush=True)
     return out
 

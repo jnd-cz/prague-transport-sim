@@ -1064,7 +1064,7 @@ class GraphHeights(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
             src.write_text(json.dumps(g), encoding="utf-8")
-            out = quiet(lh.write_graph_heights, lookup, src, dst)
+            out = quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: None)  # (no surface there either)
             back = json.loads(dst.read_text(encoding="utf-8"))
         self.assertEqual(back["graph"], "0badc0de")
         self.assertEqual(back["step"], lh.OUT_STEP)
@@ -1075,6 +1075,41 @@ class GraphHeights(unittest.TestCase):
         self.assertTrue(all(z is None for z in z2))
         self.assertEqual(back["src"][2], [[0.0, 60.0, "surface"]])
         self.assertEqual(out["z"], back["z"])
+
+    def test_a_sample_no_chain_gives_takes_the_surface_and_edges_meet_at_their_node(self):
+        """#715: the page drew an edge's sample without a height at 0 m (line 22, 4634,-1893: two of four edges had none
+        at the node) and edges met 1.4 cm apart; the file now carries every height, as a line's drawn tracks do."""
+        import json
+        import tempfile
+        c = chain([(0.0, 0.0), (100.0, 0.0)], lambda s: 200 + 0.01 * s)
+        quiet(lh.assemble, [c])
+        lookup = lh.Lookup([c])
+        # (an edge along the chain and 20 m past its end; two edges leaving its start, one of them 3 cm higher there)
+        g = {"build": "0badc0de", "nodes": {"xy": [0, 0, 120000, 0, 0, 30000, 0, -30000], "kind": ["end"] * 4},
+             "edges": {"a": [0, 0, 0], "b": [1, 2, 3], "xy": [[0, 0, 120000, 0], [0, 0, 0, 30000], [0, 0, 0, -30000]]}}
+        real = lookup.along
+
+        def along(pts):
+            zs, srcs, L = real(pts)
+            if pts[-1][1] > 1:  # (the edge north: 3 cm over the others at the node, as a short edge sampled off its chain)
+                zs = [200.03] * len(zs)
+            elif pts[-1][1] < -1:
+                zs = [200.0] * len(zs)
+            return zs, srcs, L
+        with mock.patch.object(lookup, "along", along), tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
+            src.write_text(json.dumps(g), encoding="utf-8")
+            quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: 150.0 + 0.01 * xy[0])
+            back = json.loads(dst.read_text(encoding="utf-8"))
+        z0, z1, z2 = back["z"]
+        self.assertTrue(all(z is not None for z in z0), z0[-12:])
+        # (past the chain's end the surface's slope, shifted to meet the chain's last height: 201.0 m at x = 100)
+        self.assertLessEqual(abs(z0[-1] - 201200), 25, z0[-12:])
+        self.assertIn("surface", [r[2] for r in back["src"][0]])
+        # (the three ends at the node within a millimetre of each other; 10 m and more along, each its own again)
+        self.assertLessEqual(max(z0[0], z1[0], z2[0]) - min(z0[0], z1[0], z2[0]), 1, (z0[0], z1[0], z2[0]))
+        self.assertEqual(z1[-1], 200030)
+        self.assertEqual(z2[-1], 200000)
 
     def test_no_graph_no_file(self):
         import tempfile
