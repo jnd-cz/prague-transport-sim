@@ -997,6 +997,16 @@ per line, one flight or not and how steep; `--table` alone); `--import` takes th
 heights there and IPR's lidar part by over 1 m (#653; `python -P -E tools/sidewalk_walls_review.py`, which prints the
 metres per line and kind; `--table` alone, `--list N` each kind's longest stretches); `--import` takes the answers into
 `data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
+`?line=22&review=reports/review/track-pieces-22.json` asks what each piece of track is laid in and where it begins
+and ends (#1114; `python -P -E tools/style_pieces.py --cards`; without `--cards` it counts the city's pieces by
+class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,539 in the
+city on 2026-12-07, 2,361 of 10 m and more. A line's set lists its pieces in route order, a piece on two lines on the
+first (783 cards on the five lines); `?line=city&review=reports/review/city-track-pieces.json` is the city's set by
+rule and sample, a class a style with what laid it (20 classes, 183 cards). A card draws its piece's tracks in the
+style's colour. Its answers: the style as drawn between the marks, another style, or a style with its two ends placed
+on the map (the answer's button, then the start, then the end). `--import` takes them into `data/truth.json`
+`trackPieces` as exact pieces, which `tools/track_styles.py` lays as marked over every other section (`exact`). The
+sets are cut from the built styles: write them again after a rebuild that moves the styles.
 `?line=37&review=reports/review/loop-tracks-37.json` asks on which track of a terminus loop of several each line's trams
 rest between arriving and leaving again, a card a line at a terminus in the line's world, its tracks marked (#940;
 `python -P -E tools/loop_tracks_review.py`, from `data/city.routes.json`); `--import` takes the answers into

@@ -58,8 +58,11 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   where it names one. Track the scheme does not name (depots, yards) has no section, as before. The other drawn
   tracks take its grass, setts and asphalt (`schemed`: the lidar's ballast, laid after the heights, still wins there).
 
+- **The exact pieces** (#1114; truth.json `trackPieces`, the answers to tools/style_pieces.py's cards): the style
+  between two points, laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
+
 `styles` is a list of {s0, s1, style, source, mark | stretch | card | hole}, by s0: `source` 'user', 'review', 'list',
-'survey', 'lidar', 'scheme', 'junction' or 'hole'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
+'survey', 'lidar', 'scheme', 'junction', 'hole' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
 `grassTrack.stretches`, `card` the review card's id. How high the rails stand over each style is a fact in truth.json (`railAboveDeck`), which the
 page reads with the sections. Where ground-level areas overlap at a point, the higher rank counts. The page picked the
 one whose surface lay nearest the lidar ground, then the rank (src/terrain.js DtmSurface._hitTri): on all five lines
@@ -742,12 +745,36 @@ def sections(data, truth, survey, opens=(), track="ours", scheme=None):
     secs = setts_junctions(embed(cut(spans(data, truth, survey, opens, track, scheme), holes(data, survey)),
                                  junctions(data, survey)), data, truth)
     if scheme is None:
-        return secs
+        return exact(secs, data, truth)
     # (what the holes left open, a platform's or a footway's in grass or ballast: the scheme's paved class there, #1112)
     runs = scheme.along(Route(data["path"], data.get("pathExt")))
     fill = [{"s0": a, "s1": b, "style": st, "source": "scheme"} for s0, s1, st in runs if st in SCHEME_PAVED
             for a, b in minus(s0, s1, secs) if b - a >= 1]
-    return sorted(secs + fill, key=lambda x: x["s0"])
+    return exact(sorted(secs + fill, key=lambda x: x["s0"]), data, truth)
+
+
+def exact(secs, data, truth):
+    """The maintainer's exact pieces over the sections (truth.json `trackPieces`, tools/style_pieces.py, #1114;
+    docs/decisions/2026-12-01-world-and-service.md, decision 1): the style between an answer's two points on the
+    tracks they name, laid as marked: no hole is cut into it, no junction rule changes it, and every other section
+    gives way to it. A later answer's piece wins where two overlap."""
+    answers = truth.get("trackPieces", {}).get("answers", [])
+    if not answers:
+        return secs
+    path = LineString([p[:2] for p in data["path"]])
+    mine = []
+    for a in answers:
+        if a.get("style") not in SURFACE_STYLE and a.get("style") != "ballast":
+            continue
+        for s0, s1 in answer_places(data, a, path):
+            if s1 - s0 < 0.5:
+                continue
+            mine = [{**x, "s0": p, "s1": q} for x in mine for p, q in minus(x["s0"], x["s1"], [{"s0": s0, "s1": s1}]) if q - p >= 0.5]
+            mine.append({"s0": s0, "s1": s1, "style": a["style"], "source": "piece", "card": a["id"]})
+    if not mine:
+        return secs
+    rest = [{**x, "s0": p, "s1": q} for x in secs for p, q in minus(x["s0"], x["s1"], mine) if q - p >= 0.5]
+    return sorted(rest + mine, key=lambda x: x["s0"])
 
 
 def surface_places(data, truth):
