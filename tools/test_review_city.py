@@ -84,16 +84,19 @@ def main():
               const panel = document.getElementById('review').getBoundingClientRect(), listBox = R.$('rvList').getBoundingClientRect();
               const rails = window.world.getObjectByName('cityRails');
               // (no rail at 0 m: a sample the heights' file has none for lies between its neighbours)
-              const ry = rails.geometry.attributes.position.array;
-              let low = Infinity;
-              for (let i = 1; i < ry.length; i += 3) low = Math.min(low, ry[i]);
+              let low = Infinity, railTris = 0;
+              for (const m of rails.children) {
+                const ry = m.geometry.attributes.position.array;
+                railTris += ry.length / 9;
+                for (let i = 1; i < ry.length; i += 3) low = Math.min(low, ry[i]);
+              }
               // (each pin on its place's height: the ground's once its tile is in, the card's own where it carries one)
               await wait(() => !R.pinsSoon);
               const pin = new Float32Array(16), pins = [];
               for (let i = 0; i < R.list.length; i++) { R.markers.getMatrixAt(i, { fromArray: (a, o) => pin.set(a.subarray ? a.subarray(o, o + 16) : a.slice(o, o + 16)) }); pins.push(pin[13]); }
               return { pins, opened: R.opened, head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
                        ground: R.ground.at(R.T.x, R.T.y), at: [R.T.x, R.T.y], card: f?.id, list: R.list.length, chart: !!svg, series, heldShown, dots,
-                       rails: rails ? rails.geometry.index.count / 3 : 0, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
+                       rails: railTris, railEdges: rails.userData.edges, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
                        edges: R.data.tracks.length, low, placed, names: R.data.roads.length, panel: [panel.height, innerHeight, listBox.bottom], route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
             }""")
             # (every layer that needs no outside service, switched on and off: none of them needs a route or a line's survey)

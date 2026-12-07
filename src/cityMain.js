@@ -17,10 +17,11 @@ import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
+import { buildCityRails } from './cityRails.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
-const GAUGE = 1.435, FOG = [180, 950], FAR = 1.6;
+const FOG = [180, 950], FAR = 1.6;
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
 // height read there (the camera stands on something while a tile comes)
@@ -34,38 +35,6 @@ function cityGround(tiles) {
   };
   return { at, surface: (x, y) => at(x, y) + 0.12, lookup: lk, tiles, dtm: null, profile: null, terrain: { height: at },
     later: (x, y, fn) => lk.g.later(x, y, fn), trackAt: at };
-}
-
-// the edges as two rails each: thin dark boxes along the track's heights (review mode needs to see where the track
-// lies and how high; the line's world draws the real rails and beds, src/world.js)
-function rails(tracks) {
-  const pos = [], idx = [];
-  const W = 0.07, H = 0.05;
-  for (const t of tracks) {
-    if (!t.zs || t.p.length < 2) continue;
-    const acc = [0];
-    for (let i = 1; i < t.p.length; i++) acc.push(acc[i - 1] + Math.hypot(t.p[i][0] - t.p[i - 1][0], t.p[i][1] - t.p[i - 1][1]));
-    const zAt = (s) => { const f = Math.min(t.zs.length - 1.001, Math.max(0, s / 2)), i = Math.floor(f); return t.zs[i] + (t.zs[i + 1] - t.zs[i]) * (f - i); };
-    for (const side of [-1, 1]) {
-      let prev = null;
-      for (let i = 0; i < t.p.length; i++) {
-        const a = t.p[Math.max(0, i - 1)], b = t.p[Math.min(t.p.length - 1, i + 1)];
-        const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d;
-        const x = t.p[i][0] + nx * side * GAUGE / 2, y = t.p[i][1] + ny * side * GAUGE / 2, z = zAt(acc[i]);
-        const base = pos.length / 3;
-        pos.push(x - nx * W / 2, z + H, -(y - ny * W / 2), x + nx * W / 2, z + H, -(y + ny * W / 2));
-        if (prev !== null) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
-        prev = base;
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#3a3a3c', side: THREE.DoubleSide }));
-  m.name = 'cityRails';
-  return m;
 }
 
 export async function startCity(load, params) {
@@ -125,7 +94,7 @@ export async function startCity(load, params) {
     });
   }
   if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
-  world.add(rails(tracks));
+  world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
   let landmarks = null;
   try {
