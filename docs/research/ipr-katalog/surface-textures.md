@@ -253,3 +253,27 @@ maps at 2k, each size checked against the library's API (`_downloaded.json`, SOU
 - **Poly Haven:** cobblestone_floor_08, stone_tiles_03, granite_tile_04, gravel_stones, withered_grass, gravel_floor_04.
 
 The game takes 1K cuts of the chosen maps into `assets/` with their ASSETS.md entries when the texture step applies them.
+
+## What they cost the player's browser (2026-12-07, #1100)
+
+Measured on the 14 stored sets (colour, normal, roughness: 42 maps), each cut to a square and saved as JPEG at
+quality 82; the memory is plain arithmetic for uncompressed 8-bit RGBA with its mipmaps (4/3 of the top level).
+
+| | download, 42 maps | on the graphics card, a map | 42 maps | packed, 14 layers |
+|---|---|---|---|---|
+| 1024 px | 11.2 MB (colour 3.9, normal 4.4, roughness 2.9) | 5.6 MB | 235 MB | 78 MB |
+| 512 px | 2.4 MB (0.9, 0.9, 0.6) | 1.4 MB | 59 MB | 20 MB |
+
+- **Three maps a set at 1024 px is too much** for the weak machines of #705: 235 MB beside the world's own buffers.
+- **Packed, one layer a set:** point 1 above takes only the colour map's luminance, so a set fits one RGBA layer
+  (luminance, the normal's x and y, roughness): a third of the memory. As two JPEGs a set (luminance and roughness
+  in one, the normal in the other) and packed at load.
+- **One array for the ground, not a material a surface.** The ground is drawn with a colour per vertex in a few
+  material groups (`src/groundDraw.js`). A material per texture would cut every tile's draws by surface, against
+  #908's count. A `DataArrayTexture` (WebGL2; in three.js 0.160) with the layer's index per vertex keeps the draws
+  as they are: every layer the same size, one sampler, the lookup in the `onBeforeCompile` patch of point 2.
+- **A start that fits:** the packed array at 512 px (20 MB on the card, 2.4 MB to fetch; a 2 m repeat is 4 mm a
+  texel), 1024 px as the higher step of #705's quality setting (78 MB).
+- **Compressed textures (KTX2 / Basis) would quarter the memory again** (8 bits a texel: a 1024 px layer 1.4 MB). They
+  need an encoder on the build machine and the transcoder's wasm in the page (the page's CSP has no
+  `'wasm-unsafe-eval'`): a dependency, so an issue decides it (AGENTS.md), and only if the packed array does not fit.

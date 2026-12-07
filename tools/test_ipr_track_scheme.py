@@ -33,11 +33,12 @@ class Strokes(unittest.TestCase):
             {"c": "#0000ff", "w": 0.346, "p": [[[0, 2], [1, 2]]]},    # asphalt with 49E1 (p. 18's thin width)
             {"c": "#000000", "w": 0.807, "p": [[[0, 3], [1, 3]]]},    # open track
             {"c": "#989898", "w": 0, "p": [[[0, 4], [1, 4]]]},        # a label's outline: not the legend's
-            {"c": "#000000", "w": 0.312, "p": [[[0, 5], [1, 5]]]},    # a year's figure: no class
+            {"c": "#000000", "w": 0.312, "p": [[[0, 5], [1, 5]]]},    # open track on 49E1 (a thin black, #1100)
+            {"c": "#000000", "w": 0.5, "p": [[[0, 6], [1, 6]]]},      # another width: no class
         ]}
         P, L = S.strokes(doc, dense=0.5)
-        self.assertEqual(sorted(set(L)), ["asphalt", "asphalt_49e1", "open", "rail"])
-        self.assertEqual(len(P), 8)
+        self.assertEqual(sorted(set(L)), ["asphalt", "asphalt_49e1", "open", "open_49e1", "rail"])
+        self.assertEqual(len(P), 10)
         self.assertTrue(np.all(P[L == "asphalt"][:, 1] == 1))
 
 
@@ -91,6 +92,26 @@ class Classify(unittest.TestCase):
     def test_runs_join_the_samples(self):
         r = S.runs_of(np.array([0, 0, 0, 1]), np.array([2.5, 7.5, 12.5, 2.5]), np.array(["grass", "grass", "setts", "open"]))
         self.assertEqual(r, {0: [[0.0, 10.0, "grass"], [10.0, 15.0, "setts"]], 1: [[0.0, 5.0, "open"]]})
+
+
+class OverLidar(unittest.TestCase):
+    def test_the_rails_over_the_ground_by_class_where_a_survey_gave_the_height(self):
+        # one edge 100 m east, rails at 200.00 m; the ground 0.18 m under them east of x = 50, level with them west;
+        # the last 20 m take their height from the lidar itself, and say nothing
+        graph = {"edges": {"a": [0], "xy": [[0, 0, 100000, 0]]}}
+        heights = {"step": 2.0, "z": [[200000] * 51], "src": [[[0.0, 80.0, "di"], [80.0, 100.0, "lidar"]]]}
+        runs = {0: [[0.0, 50.0, "asphalt"], [50.0, 100.0, "open_49e1"]]}
+        d = S.over_lidar(graph, runs, heights, lambda x, y: np.where(x > 50, 199.82, 200.0))
+        self.assertEqual(sorted(d), ["asphalt", "open"])
+        self.assertEqual((len(d["asphalt"]), len(d["open"])), (10, 6))
+        self.assertAlmostEqual(max(map(abs, d["asphalt"])), 0.0, places=6)
+        self.assertAlmostEqual(min(d["open"]), 0.18, places=6)
+
+    def test_a_deck_the_lidar_lacks_is_left_out(self):
+        graph = {"edges": {"a": [0], "xy": [[0, 0, 100000, 0]]}}
+        heights = {"step": 2.0, "z": [[200000] * 51], "src": [[[0.0, 100.0, "dtmp"]]]}
+        d = S.over_lidar(graph, {0: [[0.0, 100.0, "setts"]]}, heights, lambda x, y: np.where(x > 50, 188.0, 200.0))
+        self.assertEqual(len(d["setts"]), 10)
 
 
 if __name__ == "__main__":
