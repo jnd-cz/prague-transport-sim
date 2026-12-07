@@ -946,9 +946,11 @@ from the tile's tracks (`TILE.tracks.bin`, `python -P -E tools/tile_tracks.py`, 
 every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
 pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
-leaves them out). Their heights are the build's. Not drawn yet: the bridge models (cut along a route today), the
-retaining walls; the trees stand as the register has them, without a line's rules (a crown at a facade, a tree on a
-track).
+leaves them out). Their heights are the build's, and so is which trees stand and each one's crown
+(`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`, and a tree's
+size from IPR's surface model where it reads a height of 3 to 35 m over the ground: 30,511 of 53,356 trees on batch
+L's data, the others by their place; 59,239 of the register's 76,601 plants stand). Not drawn yet: the bridge models
+(cut along a route today), the retaining walls.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round

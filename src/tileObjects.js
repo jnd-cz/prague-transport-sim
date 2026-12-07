@@ -5,9 +5,11 @@
 // dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
 // are in its vertices, a tree's ground in its record, so nothing here asks the ground.
 //
+// The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
+// and each one's size from the surface model where it reads one).
+//
 // Not here yet: the bridge models (`k` 1: cut against the trams' space along a route, src/buildings.js buildLod2), the
-// retaining walls, and the trees' rules a line's world applies at load (src/trees.js: a crown narrowed at a facade, one
-// lifted over the wire, a tree under a roof or on a track dropped): those belong in the tiles' build.
+// retaining walls, the trees' fallen leaves and their weather.
 import * as THREE from 'three';
 import { rng } from './random.js';
 import { weatherize } from './weather.js';
@@ -200,13 +202,19 @@ export class TileObjects {
     const seed = (x, y) => rng(Math.round(x * 10) * 73856093 ^ Math.round(y * 10) * 19349663);
     if (trees.length) {
       const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, trees.length), trunk = new THREE.InstancedMesh(this.trunkGeo, this.bark, trees.length);
-      trees.forEach(([x, y, , z], i) => {
-        const r = seed(x, y), k = 0.75 + r() * 0.6, half = CROWN * 1.4 * k, b = 5.4 * k - half, R = CROWN * 1.1 * k;
+      trees.forEach((rec, i) => {
+        const [x, y, , z] = rec, r = seed(x, y);
+        // (the crown the build gave it, tools/tile_trees.py: its bottom and top over the ground, its radius; a record
+        // without one, data before the trees' rules were the build's: the unit tree by its place)
+        let b = rec[4], t = rec[5], R = rec[6];
+        if (rec.length < 7) { const k = 0.75 + r() * 0.6; b = 5.4 * k - CROWN * 1.4 * k; t = 5.4 * k + CROWN * 1.4 * k; R = CROWN * 1.1 * k; }
+        const half = (t - b) / 2;
         s.set(R / CROWN, half / CROWN, R / CROWN); p.set(x, z + b + half, -y); m.compose(p, q, s);
         crown.setMatrixAt(i, m);
         crown.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));
-        const h = b + 2 * half * 0.17;
-        s.set(1, h / 3, 1); p.set(x, z + h / 2, -y); m.compose(p, q, s);
+        // (the trunk reaches 0.17 of the crown's height into it; a tall tree's is thicker, src/trees.js)
+        const h = b + (t - b) * 0.17, th = Math.max(1, t / 15);
+        s.set(th, h / 3, th); p.set(x, z + h / 2, -y); m.compose(p, q, s);
         trunk.setMatrixAt(i, m);
       });
       crown.userData.trees = true;
@@ -214,8 +222,8 @@ export class TileObjects {
     }
     if (bushes.length) {
       const bush = new THREE.InstancedMesh(this.bushGeo, this.leaf, bushes.length);
-      bushes.forEach(([x, y, , z], i) => {
-        const r = seed(x, y), k = 0.8 + r() * 0.6;
+      bushes.forEach((rec, i) => {
+        const [x, y, , z] = rec, r = seed(x, y), k = rec[4] ?? 0.8 + r() * 0.6;
         s.set(k, k * 0.8, k); p.set(x, z + 0.55 * k, -y); m.compose(p, q, s);
         bush.setMatrixAt(i, m);
         bush.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));

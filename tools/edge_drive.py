@@ -10,7 +10,7 @@ graph, a switch's sides from its legs' points.
 
 - `dir`, an edge each: 1 where the timetable's routes take it from its first node on, -1 the other way, by their trips
   (data/city.routes.json); 0 where none takes it, or as many trips each way within BOTH (a single track worked both ways).
-- `curve`: `r`, an edge each, its radius every `step` m from its first node, in whole metres, 0 for straighter than
+- `curve`: `r`, an edge each, its radius every `step` m (1 m, as a line's curvature) from its first node, in whole metres, 0 for straighter than
   STRAIGHT m: the turn between the edge's directions SPAN / 2 m before and after the point, each a chord of CHORD m
   (src/route.js: the build's curvature of a line, over 16 m). Within SPAN / 2 m of an end the span is what the edge has;
   what follows over the node is the route's to read.
@@ -29,7 +29,7 @@ import track_graph  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'data' / 'city.drive.json'
 BOTH = 0.25       # of the trips: the lesser way's share from which an edge runs both ways
-STEP = 5.0        # m between an edge's radii
+STEP = 1.0        # m between an edge's radii (a line's build: its curvature a metre, src/route.js _radius)
 SPAN = 16.0       # m the turn is read over
 CHORD = 6.0       # m of each direction's chord
 STRAIGHT = 3000   # m: a radius from here on is no curve

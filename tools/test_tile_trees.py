@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The trees' rules in the build (tools/tile_trees.py, #31): python -P -E tools/test_tile_trees.py. No data needed."""
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_trees as tt  # noqa: E402
+
+
+def roof(x0, y0, x1, y1, z):
+    """A flat roof's two triangles, as a placed building's points."""
+    return np.array([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y0, z], [x1, y1, z], [x0, y1, z]], float)
+
+
+FLAT = lambda xs, ys: np.full(len(xs), 200.0)   # noqa: E731
+NO_ROOFS = tt.Roofs([])
+FAR = tt.Tracks([shapely.LineString([(1000, 1000), (1100, 1000)])])
+
+
+class RoofsAndTracks(unittest.TestCase):
+    def test_the_highest_roof_over_a_point_and_none_beside_it(self):
+        r = tt.Roofs([roof(0, 0, 10, 10, 212.0), roof(2, 2, 6, 6, 220.0),
+                      np.array([[20, 0, 200], [20, 0, 210], [20, 5, 210]], float)])   # (a wall: no roof)
+        self.assertAlmostEqual(r.over(4, 4), 220.0)
+        self.assertAlmostEqual(r.over(8, 8), 212.0)
+        self.assertIsNone(r.over(12, 4))
+        self.assertIsNone(r.over(20, 2))
+        self.assertTrue(r.under(8, 8, 201.0))
+        self.assertFalse(r.under(8, 8, 213.0))
+
+    def test_a_tracks_distance_and_its_rail_beside_a_point(self):
+        t = tt.Tracks([shapely.LineString([(0, 0), (100, 0)])], [[230.0 + i for i in range(51)]], 2.0)
+        self.assertAlmostEqual(t.dist(50, 3), 3.0)
+        self.assertEqual(t.dist(50, 80), math.inf)
+        self.assertAlmostEqual(t.rail(50, 3), 255.0)
+        self.assertIsNone(t.rail(50, 20))
+
+
+class Plant(unittest.TestCase):
+    def test_a_tree_in_the_open_is_the_unit_tree_by_its_place_or_as_tall_as_the_model_reads_it(self):
+        recs, log = tt.plant([[10, 10, 0], [50, 50, 1]], FLAT, NO_ROOFS, FAR,
+                             canopy=lambda xs, ys, zs: np.array([np.nan, 18.08]))
+        (a, b) = recs
+        self.assertEqual(a[:4], [10, 10, 0, 200.0])
+        self.assertTrue(0.75 * tt.TOP_AT_1 <= a[5] <= 1.35 * tt.TOP_AT_1)      # (by its place)
+        self.assertAlmostEqual(b[5], 18.08, places=2)                          # (its top where the model has it: size 2)
+        self.assertAlmostEqual(b[6], tt.CROWN * 1.1 * 2, places=2)
+        self.assertEqual((log["trees by their place"], log["trees by the model's height"]), (1, 1))
+        # (the same at every build)
+        self.assertEqual(tt.plant([[10, 10, 0]], FLAT, NO_ROOFS, FAR)[0][0], a)
+
+    def test_a_height_the_model_cannot_mean_is_not_taken(self):
+        recs, log = tt.plant([[10, 10, 0], [50, 50, 0]], FLAT, NO_ROOFS, FAR, canopy=lambda xs, ys, zs: np.array([0.4, 80.0]))
+        self.assertEqual(log["trees by their place"], 2)
+
+    def test_under_a_roof_on_a_track_and_twice_in_a_cell(self):
+        roofs = tt.Roofs([roof(0, 0, 10, 10, 212.0)])
+        track = tt.Tracks([shapely.LineString([(0, 50), (100, 50)])])
+        recs, log = tt.plant([[5, 5, 0], [30, 51, 0], [33, 51.5, 2], [60, 20, 0], [60.2, 20.1, 0], [80, 20, 2]], FLAT, roofs, track)
+        self.assertEqual([r[:3] for r in recs], [[60, 20, 0], [80, 20, 2]])
+        self.assertEqual(len(recs[1]), 5)                                      # (a bush: its size alone)
+        self.assertEqual((log["under a roof"], log["on a track"], log["a bush on a track"], log["a second plant in its cell"]), (1, 1, 1, 1))
+
+    def test_a_crown_is_narrowed_at_a_facade_and_goes_where_none_fits(self):
+        # a roof 30 m up from x = 12 on: a tree 3 m before it keeps a narrower crown, one 0.5 m before it has no room
+        roofs = tt.Roofs([roof(12, -50, 60, 50, 230.0)])
+        size2 = lambda xs, ys, zs: np.full(len(xs), 2 * tt.TOP_AT_1)   # noqa: E731
+        recs, log = tt.plant([[9, 0, 0], [11.5, 20, 0]], FLAT, roofs, FAR, canopy=size2)
+        self.assertEqual(len(recs), 1)
+        self.assertLess(recs[0][6], tt.CROWN * 1.1 * 2)
+        self.assertLessEqual(recs[0][6], 3.0 + 1e-6)
+        self.assertEqual((log["narrowed at a facade"], log["no room at a facade"]), (1, 1))
+
+    def test_a_crown_over_the_trams_band_starts_over_the_wire(self):
+        track = tt.Tracks([shapely.LineString([(0, 0), (100, 0)])], [[201.0] * 51], 2.0)
+        recs, log = tt.plant([[50, 3.5, 0], [50, 30, 0]], FLAT, NO_ROOFS, track, canopy=lambda xs, ys, zs: np.full(len(xs), tt.TOP_AT_1))
+        near, far = recs
+        self.assertAlmostEqual(near[4], 201.0 + tt.WIRE_CLEAR - 200.0, places=2)    # (its bottom: 6.5 m over the rail)
+        self.assertAlmostEqual(near[6], tt.CROWN * 1.1 * tt.LIFT_WIDE, places=2)
+        self.assertAlmostEqual(far[4], 5.4 - tt.CROWN * 1.4, places=2)
+        self.assertEqual(log["lifted over the wire"], 1)
+
+    def test_a_rows_sample_by_a_register_tree_goes_and_one_on_a_carriageway_moves_off_it(self):
+        road = lambda x, y: "road" if 0 <= y <= 6 else "sidewalk"   # noqa: E731
+        recs, log = tt.plant([[10, 20, 0], [12, 21, 4], [40, 5, 4], [70, 20, 4]], FLAT, NO_ROOFS, FAR, surface=road)
+        self.assertEqual([r[2] for r in recs], [0, 4, 4])
+        moved = recs[1]
+        self.assertFalse(0 <= moved[1] <= 6)                                       # (off the carriageway)
+        self.assertLessEqual(math.hypot(moved[0] - 40, moved[1] - 5), tt.ROW_SNAP + 1e-6)
+        self.assertEqual((log["row sample of a register tree"], log["row sample moved off a carriageway"]), (1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
