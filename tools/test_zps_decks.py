@@ -654,6 +654,81 @@ class Align(unittest.TestCase):
             self.assertTrue(10 <= r[:, 0].min() <= 12 and 48 <= r[:, 0].max() <= 50, c)
             self.assertTrue(np.isclose(r[:, 1].min(), y0, atol=0.1) and np.isclose(r[:, 1].max(), y1, atol=0.1), c)
 
+    @staticmethod
+    def span(y, z, kind="road", x0=0.0, x1=60.0):
+        """One of the archive's street lines along the bridge (tools/dtmp_lines.py `lines`)."""
+        return {"kind": kind, "coords": [(x0, y, z), ((x0 + x1) / 2, y, z), (x1, y, z)]}
+
+    def across(self, lines):
+        """Libeňský most's east part with two tracks 3 m apart and the archive's lines: the areas by class."""
+        tracks = [{"p": [[0, y], [60, y]], "z": [205.0] * 31, "step": 2.0} for y in (0, 3)]
+        cut = lambda x, y: np.where((np.asarray(x) > 10) & (np.asarray(x) < 50), 197.0, 205.0)  # noqa: E731
+        areas = []
+        out = zd.align(areas, [], tracks, self.surface(cut), self.NO, cut, lines=lines)
+        by = {}
+        for a in areas:
+            self.assertEqual(a["inv"], 2)
+            by.setdefault(a["c"], []).append(np.asarray(a["r"], float))
+        return out, by
+
+    def test_a_made_decks_carriageway_and_sidewalks_come_from_the_archives_lines(self):
+        """The kerbs 4.2 and 4 m beside the two tracks' bands, the bridge's edges 3.2 and 3.4 m further, the edge's
+        outer face 0.4 m past it; a line of the street under the bridge and one the survey did not see are no part of
+        it. The carriageway between the bands and the kerbs, the sidewalks from the kerbs to the outer face, each
+        corner at its line's height."""
+        lines = [self.span(-5.8, 204.95), self.span(8.6, 204.95), self.span(-9.0, 205.10), self.span(-9.4, 205.20),
+                 self.span(12.0, 205.10), self.span(-1.1, 199.0), self.span(6.0, 205.0, "road-unseen"),
+                 self.span(14.0, 200.0)]
+        out, by = self.across(lines)
+        self.assertEqual((out["filled"], out["across"]), (2, 4))
+        self.assertEqual({c: len(v) for c, v in by.items()}, {"tram": 2, "road": 2, "sidewalk": 2})
+        for c, spans in (("road", [(-5.8, -1.6), (4.6, 8.6)]), ("sidewalk", [(-9.4, -5.8), (8.6, 12.0)])):
+            got = sorted((round(float(r[:, 1].min()), 1), round(float(r[:, 1].max()), 1)) for r in by[c])
+            self.assertEqual(got, spans, c)
+            for r in by[c]:
+                self.assertTrue(10 <= r[:, 0].min() <= 13 and 47 <= r[:, 0].max() <= 50, c)
+        for r in by["road"]:
+            inner = np.abs(r[:, 1] - np.clip(r[:, 1], -1.6, 4.6)) < 0.05
+            self.assertTrue(np.allclose(r[inner, 2], 205.0, atol=0.02))    # the band's edge: the rails
+            self.assertTrue(np.allclose(r[~inner, 2], 204.95, atol=0.02))  # the kerb line's own height
+        left = min(by["sidewalk"], key=lambda r: r[:, 1].min())
+        self.assertTrue(np.allclose(left[left[:, 1] < -9.3, 2], 205.20, atol=0.02))
+        self.assertTrue(np.allclose(left[left[:, 1] > -5.9, 2], 204.95, atol=0.02))
+
+    def test_a_sidewalk_goes_on_where_the_archives_edge_line_leaves_the_decks_level(self):
+        """Libeňský most's east part: the edge line drawn 5-7 m down for 10-15 m at a time; the sidewalk keeps the
+        width and rise of the sections either side."""
+        lines = [self.span(-5.8, 204.95), self.span(8.6, 204.95), self.span(12.0, 205.10),
+                 self.span(-9.0, 205.10, x1=24.0), self.span(-9.0, 199.0, x0=24.0, x1=36.0), self.span(-9.0, 205.10, x0=36.0)]
+        out, by = self.across(lines)
+        self.assertEqual(len(by["sidewalk"]), 2)
+        left = min(by["sidewalk"], key=lambda r: r[:, 1].min())
+        mid = left[(left[:, 0] > 26) & (left[:, 0] < 34) & (left[:, 1] < -8.9)]
+        self.assertGreater(len(mid), 1)
+        self.assertTrue(np.allclose(mid[:, 2], 205.10, atol=0.02))
+
+    def test_a_structure_ends_at_its_edge_line(self):
+        """A bridge's edge line as the kerb, its other face 0.4 m past it, and a road line of another structure at the
+        deck's level 3 m further: nothing is made past the edge (its 0.4 m of parapet is no deck). Lines of another
+        level alone make nothing."""
+        lines = [self.span(-5.8, 204.95, "bridge"), self.span(-6.2, 204.95, "bridge"), self.span(-9.0, 205.0),
+                 self.span(8.6, 204.95, "railing"), self.span(11.0, 205.0)]
+        out, by = self.across(lines)
+        self.assertNotIn("sidewalk", by)
+        self.assertEqual(sorted((round(float(r[:, 1].min()), 1), round(float(r[:, 1].max()), 1)) for r in by["road"]),
+                         [(-5.8, -1.6), (4.6, 8.6)])
+        out, by = self.across([self.span(-5.8, 199.0), self.span(8.6, 207.0)])
+        self.assertEqual((sorted(by), out.get("across", 0)), (["tram"], 0))
+
+    def test_a_line_crossing_the_structure_is_no_kerb(self):
+        """By Nový Hloubětín: a line at the deck's level that one section alone meets, 4 m out, the sections beside it
+        nothing: no spike out to it. The same line along the bridge is its kerb."""
+        for x0 in np.arange(27.0, 31.0, 0.5):  # (wherever the sections fall, at most one meets it)
+            out, by = self.across([{"kind": "road", "coords": [(x0, 6.0, 205.0), (x0 + 2.5, 10.0, 205.0)]}])
+            self.assertEqual((sorted(by), out.get("across", 0)), (["tram"], 0), x0)
+        out, by = self.across([self.span(8.6, 205.0)])
+        self.assertEqual((sorted(by), out["across"]), (["road", "tram"], 1))
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

@@ -380,6 +380,9 @@ ways OSM tags a bridge (the city's roads and footways, the tram ways) and round 
 boxes go into the snapshot (`raw/dtmp-lines/places.json`) with the ID inventory, the query batches and their hashes
 (`provenance.json`). `python -P -E tools/dtmp_lines.py` reports the snapshot offline; `dtmp_lines.lines()` reads it,
 checked against the hashes. The current survey comes first: a line is evidence only where the survey draws no deck.
+`tools/deck_fit.py` reads them where the checkout's snapshot has them: a deck the fit makes takes its carriageway and
+sidewalks from them (`zps_decks._across`); in a checkout without them it is its way's band, and the step's counts say
+so (`checks.deckFit.lines` 0).
 
 ## The store (admin)
 
