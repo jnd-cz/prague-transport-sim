@@ -65,7 +65,9 @@ export function fileFindings(json, label) {
 
 // A track-height findings file references the shared queue instead of repeating all profiles.
 export async function loadFindings(url) {
-  const response = await fetch(url);
+  let response = await fetch(url);
+  // (a set named without its folder is the review folder's: ?review=city-track-radius.json)
+  if (response.status === 404 && !url.includes('/')) { url = `reports/review/${url}`; response = await fetch(url); }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const json = await response.json();
   if (json.span_file) {

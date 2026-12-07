@@ -181,7 +181,7 @@ export class Review {
       this.findings.push(...kerbFindings(data.dtm), ...grouped(pts));
     }
     this.ready = (url ? loadFindings(url).then((items) => this.findings.push(...items))
-      .catch((e) => this._note(`could not read ${url}: ${e.message}`)) : Promise.resolve()).then(() => {
+      .catch((e) => { this.unread = `could not read ${url}: ${e.message}`; this._note(this.unread); }) : Promise.resolve()).then(() => {
       for (const f of this.findings) {
         f.z ??= ground.at(f.x, f.y);
         const n = route ? route.nearest(f.x, f.y) : null;
@@ -461,7 +461,12 @@ body.review #gl { touch-action: none }
     this.$ = $;
   }
 
-  _note(msg) { this.$('rvCard').innerHTML = `<span class="dim">${msg}</span>`; }
+  _note(msg) {
+    const s = document.createElement('span');
+    s.className = 'dim';
+    s.textContent = msg;
+    this.$('rvCard').replaceChildren(s);
+  }
 
   _filters() {
     const sel = this.$('rvFilter'), by = {};
@@ -727,7 +732,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       this._card(f);
     } else if (this.atPlace) this.cur = -1;
     else if (this.list.length) this.select(Math.min(Math.max(this.cur, 0), this.list.length - 1));
-    else { this.cur = -1; this.$('rvCard').innerHTML = '<div class="dim">nothing left in this list</div>'; }
+    else { this.cur = -1; this._note(this.unread || 'nothing left in this list'); }
   }
 
   // ------------------------------------------------------------------ layers

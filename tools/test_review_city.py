@@ -87,7 +87,7 @@ def main():
               const ry = rails.geometry.attributes.position.array;
               let low = Infinity;
               for (let i = 1; i < ry.length; i += 3) low = Math.min(low, ry[i]);
-              return { head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
+              return { opened: R.opened, head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
                        ground: R.ground.at(R.T.x, R.T.y), at: [R.T.x, R.T.y], card: f?.id, list: R.list.length, chart: !!svg, series, heldShown, dots,
                        rails: rails ? rails.geometry.index.count / 3 : 0, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
                        edges: R.data.tracks.length, low, placed, names: R.data.roads.length, panel: [panel.height, innerHeight, listBox.bottom], route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
@@ -123,6 +123,14 @@ def main():
             page.click('#rvCard button[data-v="1"]')
             page.wait_for_function("() => window.review.cur === 1", timeout=20000)
             r["second"] = page.evaluate("() => ({ chart: !!document.getElementById('heightProfile'), count: window.review.$('rvCount').textContent })")
+            # (a set named without its folder is read from the review folder; one that is not there says so on the card)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&review=city-track-radius.json", timeout=120000)
+            page.wait_for_function("() => window.review", timeout=120000)
+            r["short"] = page.evaluate("async () => { await window.review.ready; return window.review.list.length; }")
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&review=no-such-set.json", timeout=120000)
+            page.wait_for_function("() => window.review", timeout=120000)
+            page.wait_for_timeout(1500)
+            r["missing"] = page.evaluate("async () => { await window.review.ready; return document.getElementById('rvCard').textContent; }")
             browser.close()
         saved = os.path.join(tmp, "city.json")
         store = json.load(open(saved, encoding="utf-8")) if os.path.exists(saved) else None
@@ -135,6 +143,7 @@ def main():
         check(r["route"] is None, "a route in the city's review")
         check(not line_files, f"a line's file read: {line_files[:3]}")
         check(r["held"] and r["tiles"] >= 1, f"the card's tile not drawn: {r['tiles']} tiles drawn of {r['index']}")
+        check(1 <= r["opened"]["tiles"] <= 4 and 150 < r["opened"]["z"] < 400, f"the page opened on {r['opened']}: the first view's tiles (four at most) and its ground")
         check(r["index"] > 800, f"the city's tiles in the index: {r['index']}")
         check(abs(r["z"] - r["ground"]) < 0.01 and 150 < r["z"] < 400, f"the camera's target at {r['z']}, the ground {r['ground']}")
         check(abs(r["at"][0] - AT[0]) < 0.1 and abs(r["at"][1] - AT[1]) < 0.1, f"the first card's place: {r['at']}")
@@ -159,6 +168,8 @@ def main():
         check(po["closed"], "the panorama's frame left open by its button")
         check(not po["mapy"], f"Mapy.com asked without a key: {po['mapy'][:2]}")
         check(po["links"] == ["Mapy.com aerial", "Street View", "Mapillary", "Panoramax"], f"the card's links: {po['links']}")
+        check(r["short"] >= 1, f"a set named without its folder: {r['short']} cards")
+        check("could not read no-such-set.json" in r["missing"], f"a set that is not there: {r['missing']!r}")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps({k: v for k, v in r.items() if k not in ("buttons",)}))
     finally:
