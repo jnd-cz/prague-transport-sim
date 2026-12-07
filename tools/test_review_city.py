@@ -79,6 +79,9 @@ def main():
               document.querySelector('#rvHeight [data-height-series="held"]').click();
               const heldShown = getComputedStyle(svg.querySelector('[data-series="held"]')).display;
               const dots = svg.querySelectorAll('[data-series="lidar"] circle').length;
+              // (the card names its place: the street and the quarter where the names are built, the edge and the metres along it)
+              const placed = document.getElementById('rvPlace')?.textContent || '';
+              const panel = document.getElementById('review').getBoundingClientRect(), listBox = R.$('rvList').getBoundingClientRect();
               const rails = window.world.getObjectByName('cityRails');
               // (no rail at 0 m: a sample the heights' file has none for lies between its neighbours)
               const ry = rails.geometry.attributes.position.array;
@@ -87,7 +90,7 @@ def main():
               return { head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
                        ground: R.ground.at(R.T.x, R.T.y), at: [R.T.x, R.T.y], card: f?.id, list: R.list.length, chart: !!svg, series, heldShown, dots,
                        rails: rails ? rails.geometry.index.count / 3 : 0, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
-                       edges: R.data.tracks.length, low, route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
+                       edges: R.data.tracks.length, low, placed, names: R.data.roads.length, panel: [panel.height, innerHeight, listBox.bottom], route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
             }""")
             # (every layer that needs no outside service, switched on and off: none of them needs a route or a line's survey)
             r["layers"] = page.evaluate("""async () => {
@@ -102,6 +105,21 @@ def main():
               }
               return names;
             }""")
+            # (the street panorama beside the map, pano.html in a frame: without a key in this browser it asks for one and
+            # loads nothing of Mapy.com's; the next card moves it; its button closes it)
+            page.click('#rvCard button[data-pano]')
+            page.wait_for_selector('#rvPano iframe', timeout=10000)
+            frame = next(f for f in page.frames if 'pano.html' in f.url)
+            frame.wait_for_function("() => window.pano", timeout=10000)
+            r["pano"] = {"src": frame.url.split("/")[-1], "first": frame.evaluate("() => window.pano.state()"),
+                         "links": page.evaluate("() => [...document.querySelectorAll('#rvCard a.btn')].map((a) => a.textContent)")}
+            page.evaluate("() => window.review.select(1)")
+            frame.wait_for_function("(lon) => Math.abs(window.pano.state().at.lon - lon) > 1e-5", arg=r["pano"]["first"]["at"]["lon"], timeout=10000)
+            r["pano"]["second"] = frame.evaluate("() => window.pano.state()")
+            page.evaluate("() => window.review.select(0)")
+            page.click('#rvCard button[data-pano]')
+            r["pano"]["closed"] = page.evaluate("() => !document.getElementById('rvPano')")
+            r["pano"]["mapy"] = [u for u in asked if "mapy.c" in u]
             page.click('#rvCard button[data-v="1"]')
             page.wait_for_function("() => window.review.cur === 1", timeout=20000)
             r["second"] = page.evaluate("() => ({ chart: !!document.getElementById('heightProfile'), count: window.review.$('rvCount').textContent })")
@@ -122,6 +140,9 @@ def main():
         check(abs(r["at"][0] - AT[0]) < 0.1 and abs(r["at"][1] - AT[1]) < 0.1, f"the first card's place: {r['at']}")
         check(r["edges"] > 2000 and r["rails"] > 10000 and r["ribbon"] > 5000, f"the city's edges: {r['edges']}, rails {r['rails']}, ribbon {r['ribbon']} triangles")
         check(r["low"] > 150, f"the lowest rail at {r['low']} m")
+        check("edge 1971" in r["placed"] and "m along it" in r["placed"], f"the card's place: {r['placed']!r}")
+        check(not r["names"] or "Hostiva" in r["placed"] or "Stra" in r["placed"] or "·" in r["placed"].split("edge")[0], f"no street or quarter in {r['placed']!r} with {r['names']} names")
+        check(abs(r["panel"][0] - r["panel"][1]) < 1 and r["panel"][2] > r["panel"][1] - 2, f"the panel and its list do not reach the window's foot: {r['panel']}")
         check(r["chart"] and r["series"] == ["built", "held", "lidar"], f"the card's chart: {r['chart']}, {r['series']}")
         check(r["heldShown"] == "none", f"a series switched off: display {r['heldShown']}")
         check(r["dots"] == 3, f"the lidar's dots within the lines' scale: {r['dots']} (4 heights, one 13 m under)")
@@ -131,6 +152,13 @@ def main():
         item = next(iter((store or {}).get("items", {}).values()), None)
         check(item and item["v"] == "keep as built" and item["id"] == "edge-radius-test", f"the answer saved: {item}")
         check(len(r["layers"]) >= 6, f"the layers tried: {r['layers']}")
+        po = r["pano"]
+        check(po["src"].startswith("pano.html?lat=50.0767") and "lon=14.4895" in po["src"], f"the panorama's frame: {po['src']}")
+        check(po["first"]["asking"] and not po["first"]["key"], f"the panorama without a key: {po['first']}")
+        check(po["second"]["at"]["lon"] > po["first"]["at"]["lon"], f"the panorama moved with the card: {po['first']['at']} -> {po['second']['at']}")
+        check(po["closed"], "the panorama's frame left open by its button")
+        check(not po["mapy"], f"Mapy.com asked without a key: {po['mapy'][:2]}")
+        check(po["links"] == ["Mapy.com aerial", "Street View", "Mapillary", "Panoramax"], f"the card's links: {po['links']}")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps({k: v for k, v in r.items() if k not in ("buttons",)}))
     finally:

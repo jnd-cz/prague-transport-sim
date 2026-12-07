@@ -128,7 +128,14 @@ export async function startCity(load, params) {
     const lm = await fetchLandmarks(load);
     if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
-  const data = { line: CITY, frame: { origin: file.layout.origin }, roads: [], allRoads: [], tracks, stops: [], trackGraph: new TrackGraph(graph), city: true };
+  // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
+  let called = { streets: [], places: [] };
+  try {
+    const r = await load.get('data/city.names.json');
+    if (r.ok) called = await r.json();
+  } catch (e) { console.warn('the city\'s names not read', e); }
+  const data = { line: CITY, frame: { origin: file.layout.origin }, roads: called.streets, allRoads: [], places: called.places, tracks, stops: [],
+    trackGraph: new TrackGraph(graph), city: true };
   window.world = world;
   load.finish();
   const review = new Review({ scene, camera, canvas, data, route: null, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });

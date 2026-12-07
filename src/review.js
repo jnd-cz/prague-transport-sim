@@ -242,7 +242,59 @@ export class Review {
   where(x, y) {
     const n = this.route ? this.route.nearest(x, y) : null, stops = this.data.stops;
     const st = n && stops.length ? stops.reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs(a.s - n.s) ? b : a)) : null;
-    return { street: this.streetAt(x, y), stop: st?.name, ds: st ? Math.round(n.s - st.s) : null, s: n ? Math.round(n.s) : null, d: n ? Math.round(n.d) : null };
+    return { street: this.streetAt(x, y), quarter: this.quarterAt(x, y),
+      stop: st?.name, ds: st ? Math.round(n.s - st.s) : null, s: n ? Math.round(n.s) : null, d: n ? Math.round(n.d) : null };
+  }
+
+  // the city's quarter a place lies in: OSM's nearest place node of a suburb, a quarter or a neighbourhood within 1.5 km
+  // (data/city.names.json, tools/city_names.py: a name to find the place by, not a boundary)
+  quarterAt(x, y) {
+    let best = null, bd = 1500;
+    for (const p of this.data.places || []) {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd) { bd = d; best = p.n; }
+    }
+    return best;
+  }
+
+  // the track edge nearest a place within 30 m, on the city's tiles: { e, s: metres along it from its first node, d }
+  edgeAt(x, y) {
+    let best = null;
+    for (const t of this.data.tracks || []) {
+      if (t.e === undefined) continue;
+      let acc = 0;
+      for (let i = 1; i < t.p.length; i++) {
+        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i], dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy;
+        const u = L ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L)) : 0, d = Math.hypot(x - x0 - u * dx, y - y0 - u * dy);
+        if (d < 30 && (!best || d < best.d)) best = { e: t.e, s: Math.round(acc + u * Math.sqrt(L)), d: Math.round(d) };
+        acc += Math.sqrt(L);
+      }
+    }
+    return best;
+  }
+
+  // Mapy.com's street panorama at a finding, in a frame beside the map (pano.html, src/pano.js, #1107): a page of its
+  // own, so that Mapy.com's script runs under that page's policy, not the game's. `open`: the card's button, which
+  // shows it or closes it; else an open one moves to the card chosen.
+  _pano(f, open = false) {
+    if (!f) return;
+    if (open && this.pano) { this.pano.remove(); this.pano = null; return; }
+    const L = this.links(f.x, f.y), yaw = Math.round(((this.yaw * 180) / Math.PI + 360) % 360);
+    if (this.pano) {
+      this.pano.querySelector('iframe').contentWindow?.postMessage({ type: 'pano', lat: L.lat, lon: L.lon, yaw }, location.origin);
+      return;
+    }
+    const box = (this.pano = document.createElement('div'));
+    box.id = 'rvPano';
+    const frame = document.createElement('iframe');
+    frame.title = 'Street panorama';
+    frame.src = `pano.html?lat=${L.lat.toFixed(6)}&lon=${L.lon.toFixed(6)}&yaw=${yaw}`;
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.title = 'close the panorama';
+    close.addEventListener('click', () => { box.remove(); this.pano = null; });
+    box.append(frame, close);
+    document.body.appendChild(box);
   }
 
   // ------------------------------------------------------------------ links
@@ -281,6 +333,14 @@ body.review #gl { touch-action: none }
 #review .rvCard .dim, #review .dim { opacity: .7 }
 /* (the card first: a taller one, e.g. a track-height chart, scrolls on its own, the list keeps four rows, #178) */
 #review .rvList { overflow: auto; flex: 1 1 0; min-height: 16em }
+/* (the panel as tall as the window: the list takes what the card leaves, not four rows on a tall screen, #1107) */
+#review:not(.min) { height: 100% }
+/* (the street panorama beside the map, #1107: the map's left half, under the credit; a phone's over the sheet) */
+#rvPano { position: fixed; left: 8px; bottom: 8px; width: min(48vw, calc(100vw - 404px)); height: 52vh; z-index: 59; background: #14171c;
+  border: 1px solid #444; border-radius: 8px; overflow: hidden }
+#rvPano iframe { width: 100%; height: 100%; border: 0; display: block }
+#rvPano > button { position: absolute; top: 2px; right: 4px; min-height: 0; width: 26px; height: 26px; font: 16px/1 system-ui, sans-serif; color: #eee;
+  background: rgba(30,34,42,.9); border: 1px solid #555; border-radius: 6px; cursor: pointer }
 #review .rvItem { padding: 8px 10px; border-top: 1px solid #2a2a2a; cursor: pointer }
 #review .rvItem.sel { background: #3a4250 }
 #review .rvItem .sw, #review .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px }
@@ -299,12 +359,13 @@ body.review #gl { touch-action: none }
 #review label.chk input { width: 18px; height: 18px; margin: 0 }
 #review.min .rvList, #review.min .rvRow.more, #review.min .legend { display: none }
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  #review { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 52vh; border-radius: 12px 12px 0 0; font-size: 14px;
+  #review, #review:not(.min) { top: auto; bottom: 0; left: 0; right: 0; width: auto; height: auto; max-height: 52vh; border-radius: 12px 12px 0 0; font-size: 14px;
     overflow-y: auto; display: block }
   #review .rvList { overflow: visible; min-height: 0 }
   #review .rvCard { overflow: visible }
   #review button, #review select, #review a.btn { min-height: 42px; padding: 8px 12px }
   #review .rvItem { padding: 11px 12px }
+  #rvPano { left: 4px; right: 4px; top: 4px; bottom: auto; width: auto; height: 44vh }
 }`;
     document.head.appendChild(css);
     document.body.classList.add('review');
@@ -370,6 +431,7 @@ body.review #gl { touch-action: none }
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.go) this.select(Math.max(0, Math.min(this.list.length - 1, this.cur + +b.dataset.go)));
+      if (b.dataset.pano) this._pano(this.list[this.cur], true);
       if (this.placing?.n === 'many') {   // (its own button saves the points placed; another answer drops them)
         if (this.placing.b === b) { this._placedMany(); return; }
         this.placing = null;
@@ -429,7 +491,7 @@ body.review #gl { touch-action: none }
       const r = this._answer(f);
       const lines = f.kind === 'trackheight' ? ` · lines ${[...new Set(f.spans.map((s) => s.line))].sort((a, b) => a - b).join(', ')}` : '';
       return `<div class="rvItem${r?.v ? ' done' : ''}" data-i="${i}"><span class="sw" style="background:${SRC_COLORS[f.src]}"></span><b>${esc(f.kind)}</b>${f.title ? ` · ${esc(f.title)}` : ''}${lines} · ${f.mag.toFixed(0)}${r?.v ? ` · <span class="vd">✓ ${esc(r.v)}</span>` : ''}<br>
-<span class="dim">${w.street || w.stop || ''}${w.s !== null ? ` · s ${w.s} m` : ''}</span></div>`;
+<span class="dim">${esc([w.street || w.stop, w.quarter].filter(Boolean).join(', '))}${w.s !== null ? ` · s ${w.s} m` : ''}</span></div>`;
     }).join('') + (this.list.length > 400 ? `<div class="rvItem dim">… ${this.list.length - 400} more (narrow the filter)</div>` : '');
     this.cur = -1;
     this._markers();
@@ -477,6 +539,7 @@ body.review #gl { touch-action: none }
     if (manyOf(f) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
     else if (this.layers.flat) { this.orthoAt = null; this._ortho(); }
     this._card(f);
+    if (this.pano) this._pano(f);
     this.$('rvCard').scrollTop = 0;
     this._highlight(f);
     this._render();
@@ -484,7 +547,11 @@ body.review #gl { touch-action: none }
 
   _card(f) {
     const w = this.where(f.x, f.y), L = this.links(f.x, f.y);
-    const place = [w.street, w.stop && `${w.stop} ${w.ds >= 0 ? '+' : '−'}${Math.abs(w.ds)} m`].filter(Boolean).join(' · ');
+    const place = [w.street, w.quarter, w.stop && `${w.stop} ${w.ds >= 0 ? '+' : '−'}${Math.abs(w.ds)} m`].filter(Boolean).join(' · ');
+    // (where along the track: our route's s, or on the city's tiles the nearest edge and the metres along it)
+    const edge = this.route ? null : this.edgeAt(f.x, f.y); // (for the card alone: the list asks where() of every finding)
+    const along = edge ? `edge ${edge.e}, ${edge.s} m along it${edge.d ? `, ${edge.d} m beside` : ''}`
+      : w.s !== null ? `s ${w.s} m, ${w.d} m from the track` : '';
     this.$('rvCard').innerHTML = `
 <div><span class="kind">${esc(f.kind)}</span> <span class="dim">(${f.src}, ${this.cur + 1} / ${this.list.length})</span></div>
 <div>${esc(f.info)}</div>
@@ -492,8 +559,8 @@ ${f.cls ? `<div class="dim" id="rvRule">${ruleText(f.cls)}</div>` : ''}
 ${f.marks ? `<div class="dim">${f.marks.map((m) => `<span style="color:${esc(m.color || '#fff')}">●</span> ${esc(m.label || '')}`).join(' · ')}</div>` : ''}
 ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>
-<div class="dim">${place || '—'}<br>s ${w.s ?? '?'} m, ${w.d ?? '?'} m from the track · x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
-<div class="rvRow" style="padding:6px 0 0">${['Mapillary', 'Panoramax', 'Mapy.com', 'Street View'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k}</a>`).join('')}</div>
+<div class="dim" id="rvPlace">${esc(place) || '—'}<br>${along ? `${along} · ` : ''}x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
+<div class="rvRow" style="padding:6px 0 0"><button data-pano="1" title="Mapy.com's street panorama beside the map">Panorama</button>${['Mapy.com', 'Street View', 'Mapillary', 'Panoramax'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k === 'Mapy.com' ? 'Mapy.com aerial' : k}</a>`).join('')}</div>
 <div class="rvRow" style="padding:6px 0 0"><button data-go="-1">◀ prev</button><button data-go="1">next ▶</button><button data-copy="1">Copy link</button></div>
 <div id="rvSrc">${this._srcHtml(f)}</div>
 ${this._verdictHtml(f)}`;
