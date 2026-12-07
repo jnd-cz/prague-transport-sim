@@ -151,6 +151,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   worse, 78 % and 32 %: the carriageway runs on into car parks and cross streets. Many sides OSM tags `sidewalk=no`
   have OSM's own footway on them (an older way of tagging a sidewalk mapped apart): 9 % of the left sides' samples and
   15 % of the right's within 12 m, so such a footway, not the tag, says a sidewalk is mapped (COVER).
+- **Where the tram heads stand** (#1035, `tools/city_heads.py`, main's data and the maintainer's answers, 2026-12-06):
+  the maintainer's 81 placed heads (#1068's set and #1035's) stand a median 5.5 m past the placement's `at` (where the
+  tram stops) and 3.4 m out, on the tram's right but 2. In their words: "signal head on a traffic light pole, hung close
+  to tracks. Or placed at pedestrian crossing together with traffic light head for the crossing", the tram's stop line
+  "close to road stop sign or before switch" (#1035's comment of 2026-12-06 has the numbers per class: 46 of 54 stop
+  lines fit). A traction pole carried a head once in 8 answers. Scored on the 70 answered heads in use, the archive
+  survey's signal point on the right nearest that spot (within 4 m) puts the head within 3 m 44 times (median 1.7 m),
+  the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
+  23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
+  held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
@@ -678,6 +688,79 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   underside 1.2 m apart, and Libeň's railway areas lie about 1 m under the top: a piece keeps its offset from the top,
   the nearest face flipped between the two.
   The rails, not our track profile, check the decks: `line_heights.py` runs after `dtm.py` and reads its sidecar.
+- **Where neither Mosty 3D nor the rails are, IPR's surface model checks the decks, and an outline's runs on another
+  storey take the deck's own plane** (#1018 step 3, `tools/zps_decks.py` `Surface`, `storeys`;
+  `tools/bench/deck_planes.py`). The surface model (#1052, 0.13 m high) is read 1 m inside the area at each corner,
+  under no OSM building, survey roof or register tree (a 4 m crown); it gives a deck within 0.11-0.23 m, so a corner
+  within 1 m of it is on it. One further off, under or over, takes it and its deck's offset only where the surface runs
+  on from the area's nearest corner on a structure (30 m at most) without a step over 0.5 m in a metre: under a higher
+  bridge it climbs that bridge's edge (lifts of 19-27 m without the walk, a sidewalk under the Chotkova ramp at Klárov,
+  line 22). The walk starts at a corner the surface sees at its height (within 1 m), and one that comes down walks
+  from its area's own level (within 2 m of the area's median): by a bridge's edge on line 17 (-840, -1190) the surface
+  reads the quay 1 m inside corners Mosty 3D holds on the deck, and a walk from them brought a notch down 8.9 m.
+  Raised rails yield where the surface stands over 1 m above them (Hlavní nádraží's ramp beside the tram's cutting,
+  line 9: its edge pinned to the rails at 201.83 m under the ramp's 203.4-204.4 m, a tent across it).
+  The surface cannot see a deck under another one: there the outline tells. Neighbouring corners more than 2 m apart
+  and steeper than 25 % (the split's GRADE) are a step; runs between steps on one plane are a storey; the longest
+  storey along the outline is the area's, and the other runs take its plane. Hlavní nádraží's ramp (road 1258; the
+  maintainer, #1018: a smooth ramp to the junction over the tram track, a one-lane connector under the Magistrála's
+  bridges) kept two corners on the Magistrála deck's edge at 208.2-208.5 m, 3 m over its own within 2-3 m; they now
+  meet the connector's 204.8-205.2 m. A run stays where the move cannot be: down to the storey below (a longest storey
+  on the ground with a higher one beside it); more than 2 m under IPR's ground (on line 9 four such lowerings went
+  2.3-5.5 m under it, the surface agreeing with the old heights within 0.4-0.6 m; Národní divadlo's bridgehead: a
+  sidewalk's two corners on the street at 193.3 m, six by the quay at 188-189 m); over the surface by more than 1 m
+  (Výtoň, line 17: rail areas on the 197.5 m deck would have gone up to the truss's 207-210 m, the surface 197-205 m;
+  a deck on line 17 9 m up over corners the surface sees on the ground); or where the surface sees the run's heights
+  and not the longest storey's. Beside or under another deck the surface sees that one over the run and the area's own
+  storey where it is open, and the run moves: the ramp's two corners, Libeň's rail areas whose edge took the next
+  viaduct's 210 m. On the five lines (lines 9, 17, 22, 23, 37): the areas whose outline steps between storeys went
+  from 26 / 17 / 5 / 5 / 14 to 5 / 12 / 2 / 1 / 8, each one left held for one of those reasons; the surface moved
+  108 / 93 / 49 / 21 / 75 corners (the lifts a median 2.4-4.4 m) and kept 224-719 for a step on the way; the runs
+  moved 182 corners in 49 areas. Deck corners more than 2 m under the surface in a deck with corners on it went from
+  442 / 824 / 499 / 267 / 348 to 390 / 762 / 481 / 264 / 261; of line 9's left, the most are whole areas on one level
+  under something the cover misses (a paved area's 16 corners all at 196.5 m by Národní divadlo, the surface
+  200-205 m over it) and corners of the decks there beside the theatre, not a storey under their own.
+- **A deck the survey does not draw under a car road is invented from the surface model, and a road OSM tags no bridge
+  stands on the deck that carries it** (#1018, `tools/zps_decks.py` `invent`, `tools/network.py` `deck_stretches`,
+  `src/traffic.js` `_deckFn`; `tools/bench/lanes.js`). Hlavní nádraží's ramp by the station (line 9, OSM's
+  primary_link 121249695, no bridge tag; the maintainer, #1018: a smooth ramp to the junction over the tram track):
+  along its centre line the surface model sees one slope, 205.0 m 20 m in to 202.7 m 56 m in (5.8 %), the terrain the
+  cutting's floor (197.7-198.5 m) from 34 to 48 m. The survey's deck covers it to 40 m; past that it draws the cutting
+  under the road, and the cars stood on the ground: a car's drive dropped 7.5 m into the cutting and back. A deck is
+  invented where along a car road the surface model stands more than 2.5 m over the terrain and over what the survey
+  draws at level 0 for 3 m or more, runs on without a step and meets the terrain within 0.5 m within 4 m of each end
+  (the abutment smears over the 1 m cells: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past): the road's width
+  there at the surface model's profile, averaged over 3 m either side (its 1 m cells see joints and cars: 4.5 % for
+  2 m, then 10 %), shifted by an offset blended straight from the abutment, 4 m before the road leaves the ground, to
+  where it comes back: the survey deck's offset there, else the street's (the survey's level 0 where it lies on the
+  terrain, else the terrain: the ramp's end has the connector's road drawn 2.9 m under it, going down into the
+  cutting). The survey's road deck along it gives up the road's band and its corners over the road within 1 m of the
+  profile take it, unless it draws the whole road's deck (Národní by the theatre). At the ramp the survey's deck runs
+  0.45 m over the surface model, its street before the bridge 0.35 m, the street after it 0.1 m, while the surface
+  model along the lane falls a steady 7-9 %: with the survey's deck as drawn and the offset dropped in its last 5 m a
+  car fell 17-22 %, now 10-11 % (the check's 12 %; the sister ramp, on a deck the survey draws whole, 10.4 %). Lines
+  9 / 17 / 22 / 23 / 37: survey decks cut 1 / 3 / 0 / 0 / 0, corners moved 5 / 6 / 0 / 0 / 7. Without the level-0
+  test it invented 4-10 a line, the surface 0.1-1.5 m over the terrain's median (culverts the survey draws the street
+  across); with it 1 / 2 / 4 / 4 / 4 (lines 9, 17, 22, 23, 37: the ramp, 173 m² with the band its survey deck gave up;
+  Svatovítská over the railway by Hradčanská on lines 22 and 23). The cars' network then puts a road OSM tags no bridge
+  on the deck where the deck stands 0.3 m clear of the road's own surface for 2 m or more and meets it within 1 m
+  where the road comes on or leaves (within 6 m of the deck's end), of overlapping decks the one nearest the road's
+  level. An end without that join is the road's own end, where a road meeting it runs on over a structure (a bridge,
+  or a stretch of its own carried past that end). With 2 m and single samples, line 9 had seven, two of them a deck
+  1.9 m over a junction; with 2.5 m clear, the ramp alone, its sister's deck 0.6-1.3 m over a parking area sagging
+  under the lidar left on the ground; with 0.3 m and one join, five, Kartouzská by Anděl among them (the viaduct's
+  deck comes down to the street along it, 4.4 m over its end, where the street goes on on the ground: the cars
+  climbed 22 %); with the neighbour's test three, the two ramps and the road on from the viaduct's bridge to the
+  Mrázovka tunnel's portal at Anděl (its first 4 m over the road under it). The page stands
+  its cars on the deck nearest the span between those heights, eased onto it over 8 m from each end, a deck near the
+  span 10 m past the ends (the road ends where its junction's connector runs on over the deck), and on the span where
+  no deck is (never under the street).
+- **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
+  connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
+  either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data
+  (2026-12-04a), lines 9 / 17 / 22 / 23 / 37: steps 157 / 298 / 169 / 102 / 83, steep 742 / 934 / 579 / 260 / 192,
+  tilted 2043 / 2865 / 1836 / 777 / 1259, kinks 256 / 428 / 247 / 153 / 150 (grades p99 9-13 %, rolls p99 10-18 %:
+  not judged until calibrated; `drive()` profiles one car's way through a place).
 - **The contact wire comes down under a low structure** (#71, `src/wire.js`, the lint `wireUnderStructures`). What of the
   bridge models stands within 1.0 m of a drawn track's axis from 3.6 m over its rails is over the collector; the wire
   passes 0.15 m under the lowest of it, never lower than 3.9 m (the T3's collector reaches down to 3.89 m,
@@ -903,6 +986,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     Carriageway areas: 22 / 25 / 8 / 7 / 19 of 590 / 699 / 583 / 209 / 468. Sidewalks: 59 / 65 / 57 / 23 / 53 of
     1236 / 1154 / 1064 / 448 / 736. Vertices off by more than 0.3 m: 3-4.5 % on the carriageway, 7-9 % on the sidewalks.
     The streets file's `.json` lists them under `survey`.
+- **A street leaving a deck that carries it is held at the deck's edge; a multi-lane road has no sudden bumps; a deck
+  is filled from its outline** (#1018 step 4, `tools/street_profile.py` `deck_joints`, `MULTI_FLOOR`; `src/terrain.js`
+  `ringZ`; `tools/bench/lanes.js` `drive()`). Hlavní nádraží's ramp, line 9: past the bridge over the tram's cutting
+  the survey's road area runs along the cutting's wall, its outline on the wall's foot (197.8 m) and top (203 m), and
+  its surface sagged 2.7 m under the lidar (199.8 m where IPR has 202.5 m). Step 2's region rule keeps the survey
+  there, a region touching a deck with IPR over it (#996), and the street's fit, loosened round where it stayed off
+  its target, followed: in a car's drive a hump of 1 m and a fall of 14 %. The maintainer, #1018: for multi-lane
+  highways we can expect no sudden bumps. So a street's piece that leaves a deck is pinned at the deck's edge where
+  IPR sees open ground within 4 m of it (its terrain and the surface model within 0.3 m; 0.61 m apart at the
+  abutment's edge, 0.05 m 2 m on) and the deck lies within 1 m of that terrain (a deck over a street stands a storey
+  up); and a road of two lanes or more one way is loosened no further than ČSN 73 6110's least sag radius at 40 km/h,
+  350 m (at its class's 500 m, the junction's real dip of 0.35 m past the ramp was held flat). Fitted to the lidar's
+  open ground and the decks alone at 490 m, the ramp's profile is the one the drawn street takes now, within 0.06-0.08
+  m. A deck's inside took its heights from its corners alone, by inverse distance to the fourth power: the
+  Magistrála's ramp by Hlavní nádraží (road 66, 149 m, corners 11.5 m apart) climbed in steps, its grade 0-12 % every
+  13 m; from its outline every 2 m, linear along each edge, it climbs at 4-6 %. Its foot, the two-lane link up from
+  the junction (line 9 (1068, -305)), had its lanes laid 5 m off it: the network's kerb fit took the road in the
+  tram's cutting 3 m below as its carriageway, joined by a parking strip, and cars rolled 150 % on the cutting's rim.
+  A carriageway more than 1 m off the survey's height at the road's centre is no longer its own (`network.py`
+  `FIT_LEVEL`; line 9: 1743 -> 1745 roads fitted); its lanes are on the ramp, 3.3 and 3.7 m either side.
 - **A kerb is one 3D line in the ZPS survey**, with one height, shared by the road's and the sidewalk's
   outlines (`Hranice dopravní stavby nebo plochy`; a second line one kerb higher lies within 0.6 m at 4 %
   of them). Measured with IPR 1.5 m to either side (#21): along sidewalks it is the kerb's **foot**
@@ -2617,6 +2720,44 @@ Review these when realism matters; most move into the build in M2.
   railway's; DPP's `NB`/`ÚD` 6 of 12 an insulator or a feeder seen, 6 unsure (the trolleybus's too new for Street
   View: accepted as given); the lattice masts the airport's lighting masts (11 of 12) or power pylons (12 of 12); the
   lighting poles lamps. The surveyed supports go 12,583 → 11,246: the 1,285 hooks out, 93 city poles by DPP's.
+- **Where the hooks on buildings are** (#277, `tools/ti_scan.py` with its `streets` phase, 2026-12-06): the map
+  service drawn in 5,112 windows (117.5 km²): every street within 3 km of Staroměstské náměstí (421 km of OSM's
+  residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
+  905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
+  a lamp on a span wire between two facing hooks (#734).
+- **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
+  lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
+  of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
+  the lamps' positions come from the archive (#734). What an answer says (#1089, 2026-12-06: 372 archive lamps
+  sampled by the nearest OSM way's class and three distance bands from the centre): a lighting pole at 183. That is
+  72-75 % on primary to residential streets and footways, 47-56 % in parks and on paths and pedestrian streets, 25 %
+  on service roads and of the decorative lamps, 0 of 24 lamps on buildings. The material is `kovový` at 178 and
+  `nezjištěno` at 5. No pole type, height, arm or luminaire. Kept by Technologie hlavního města Prahy (178) with its
+  register number (`evidencnicisloobjektu`), entered 2024-2025. So it confirms that a lamp still stands but cannot
+  choose its model.
+- **The archive's lamps over the whole city** (#1089; `tools/city_points.py --prague`, `raw/dtmpoints/prague.json`,
+  fetched 2026-12-06: 1,127,491 points of the kept kinds, the server's own count). 222,878 lamps (on poles 220,932,
+  decorative 757, on buildings 1,189), 160,907 once the second layer's twins within 1 m of a first-layer lamp are
+  dropped. OSM's ways inside Prague cut in 10 m pieces (measured against every lamp, 25 m reach):
+
+  | OSM's ways | km | an archive lamp within 25 m | no archive point of any kind within 30 m | `lit=yes`, no archive lamp |
+  |---|---|---|---|---|
+  | primary to motorway | 768 | 637 (83 %) | 53 | 39 of 567 |
+  | tertiary | 536 | 423 (79 %) | 62 | 16 of 260 |
+  | residential, living, unclassified | 2,254 | 1,937 (86 %) | 80 | 95 of 979 |
+  | pedestrian | 114 | 79 | 15 | 12 of 55 |
+  | service | 1,630 | 799 | 418 | 32 of 157 |
+  | footway, steps, cycleway | 4,614 | 3,760 (81 %) | 341 | 144 of 1,566 |
+  | path, track | 1,995 | 247 | 1,461 | 1 of 7 |
+  | in parks, gardens, cemeteries (OSM's closed ways) | 151 | 95 | 30 | 4 of 41 |
+
+  Where no archive point lies within 30 m the archive never surveyed: 211 km of streets (residential and larger,
+  pedestrian) in 1,308 places, 180 of them over 300 m. The largest are at the city's edge (Radonice, Nedvězí,
+  Netluky, Kolovraty, Žabovřesky, Baně, Kateřinky, Lochkov, Lipence, Řeporyje: new houses and field roads alike); two
+  in the inner city, Holešovice by the river (50.0996, 14.4463, 2.3 km) and Troja (50.1134, 14.4237, 1.3 km). OSM's
+  20,651 street lamps: 16,584 have an archive lamp within 5 m (most likely taken from the same survey), 3,399 none within
+  15 m, 418 of those where the archive never surveyed. The second layer's dates (`dat_zmena`) are its loads (2018,
+  2022), not a lamp's age.
 - **The archive's second point layer holds the poles along the tracks** (#973, #277; `tools/city_points.py`, fetched
   for the network 2026-12-02: 396,081 points within 60 m of a track). A line's fetch reads `DTMP_CUR_TMISZNAK_B`
   alone: 3,656 poles (606010) round the city's tracks, 1,363 of them over 25 m from any. `DTMP_CUR_TMISZNAK_ADS_B`

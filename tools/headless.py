@@ -10,6 +10,7 @@
     python -P -E tools/headless.py --lines 17 --checks heights   # top of rail against the staged heights, junctions (#197)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks limits   # the speed limits and what sets them (#211)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks giveway  # cars giving way against the trams' bodies (#602)
+    python -P -E tools/headless.py --lines 9,17,22,23,37 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
@@ -128,8 +129,11 @@ CALLS = {
     # (the cars' ways against the tracks and the trams' bodies, as the give-way places the cars: static, #602)
     "giveway": "await window.startRun({ seed: 1, startStop: 0, autopilot: true });"
                "const { run } = await import('/tools/bench/giveway.js'); return run();",
+    # (the cars' lanes driven on the drawn street, steps, grades, tilts and kinks: static, #1018)
+    "lanes": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+             "const { run } = await import('/tools/bench/lanes.js'); return await run();",
 }
-SEEDLESS = {"lint", "surfaces", "canted", "crossing", "spacing", "heights", "limits", "giveway"}
+SEEDLESS = {"lint", "surfaces", "canted", "crossing", "spacing", "heights", "limits", "giveway", "lanes"}
 DRIVE = ("u3", "redruns", "stops", "traffic")  # the checks one drive serves: two or more of a line and seed run as one "drive"
 
 
@@ -256,6 +260,13 @@ def judge(check, r):
                 f"in the body's reach {(c.get('skippedReach') or {}).get('count')}, "
                 f"on the rails {(c.get('skippedRails') or {}).get('count')}; entries {c.get('entries')}, "
                 f"given way {c.get('covered')}; deepest {c.get('deepest')}")
+    elif check == "lanes":  # (measured, not judged yet: #1018 calibrates its thresholds on the five lines first)
+        c = r.get("checks") or {}
+        more = (f"ways {r.get('ways')}, samples {r.get('samples')}: "
+                + ", ".join(f"{k} {(c.get(k) or {}).get('count')} ({(c.get(k) or {}).get('bridge')} on bridges)"
+                            for k in ("steps", "steep", "tilted", "kinks"))
+                + f"; grade p50/90/99/max {(r.get('grade') or {}).get('p50_90_99_max')}, "
+                  f"roll {(r.get('roll') or {}).get('p50_90_99_max')}")
     elif check == "traffic":
         st = r.get("stats") or {}
         if not st.get("finished"):
@@ -947,7 +958,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--lines", default="17")
-    ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights")
+    ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights, lanes")
     ap.add_argument("--seeds", help=f"default 1-3; {SPREAD_SEEDS} with --baseline or --compare (the seed spread)")
     # (a free port by default: a run beside another, or queued behind one, found the fixed 8745 taken and ended, #728)
     ap.add_argument("--port", type=int, default=0, help="own server port; 0, the default, chooses a free port atomically")

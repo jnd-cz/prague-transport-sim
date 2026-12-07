@@ -1,0 +1,5271 @@
+{
+ "schema": 1,
+ "issue": 1035,
+ "line": "17",
+ "graph": "dd3fa0d9",
+ "title": "Tram heads: where each stands, on the survey's signal point, a traction pole or a pole of its own",
+ "rule": "Where does this tram head stand?",
+ "classes": [
+  {
+   "class": "survey",
+   "rule": "the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)",
+   "members": 414,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 404
+  },
+  {
+   "class": "none",
+   "rule": "with neither there, the head stands on a pole of its own in that window, which no source has",
+   "members": 175,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 165
+  },
+  {
+   "class": "catenary",
+   "rule": "with no survey signal point there, the head hangs on the traction pole nearest it in that window",
+   "members": 75,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 65
+  }
+ ],
+ "findings": [
+  {
+   "kind": "tram head pole",
+   "id": "2085645252@1567+",
+   "class": "survey",
+   "title": "2085645252@1567+ (platformHead)",
+   "x": 3065.38,
+   "y": 3790.76,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3065.38,
+     "y": 3790.76,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 3063.15,
+     "y": 3798.66,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3082.396,
+     "y": 3812.498,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 28 m on)"
+    },
+    {
+     "x": 3068.59,
+     "y": 3794.341,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 5 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3046.76,
+       3767.24
+      ],
+      [
+       3051.83,
+       3773.7
+      ],
+      [
+       3057.54,
+       3780.96
+      ],
+      [
+       3060.1,
+       3784.2
+      ],
+      [
+       3062.4,
+       3787.08
+      ],
+      [
+       3064.72,
+       3789.95
+      ],
+      [
+       3067.06,
+       3792.81
+      ],
+      [
+       3071.72,
+       3798.46
+      ],
+      [
+       3072.95,
+       3799.95
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 2085645252,
+   "edge": 1567,
+   "dir": 1,
+   "toward": [
+    0.6334,
+    0.7738
+   ],
+   "pole": [
+    3063.15,
+    3798.66
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "2490226171@467-",
+   "class": "survey",
+   "title": "2490226171@467- (tramHead)",
+   "x": -1641.07,
+   "y": 1122.82,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1641.07,
+     "y": 1122.82,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1641.47,
+     "y": 1117.2,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1643.39,
+     "y": 1088.155,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 37 m on)"
+    },
+    {
+     "x": -1632.745,
+     "y": 1103.539,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 21 m on)"
+    },
+    {
+     "x": -1637.851,
+     "y": 1097.731,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 26 m on)"
+    },
+    {
+     "x": -1627.66,
+     "y": 1094.17,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 32 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1652.77,
+       1150.44
+      ],
+      [
+       -1652.62,
+       1150.1
+      ],
+      [
+       -1648.85,
+       1141.2
+      ],
+      [
+       -1640.65,
+       1121.82
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 2490226171,
+   "edge": 467,
+   "dir": -1,
+   "toward": [
+    0.3897,
+    -0.9209
+   ],
+   "pole": [
+    -1641.47,
+    1117.2
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "5395804511@589-",
+   "class": "survey",
+   "title": "5395804511@589- (junctionEdge)",
+   "x": -1257.64,
+   "y": -520.28,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1257.64,
+     "y": -520.28,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1263.76,
+     "y": -514.64,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1273.958,
+     "y": -520.768,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 16 m on)"
+    },
+    {
+     "x": -1283.408,
+     "y": -527.167,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 28 m on)"
+    },
+    {
+     "x": -1263.833,
+     "y": -519.75,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    },
+    {
+     "x": -1263.833,
+     "y": -519.75,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1227.77,
+       -523.16
+      ],
+      [
+       -1230.46,
+       -522.9
+      ],
+      [
+       -1249.55,
+       -521.06
+      ],
+      [
+       -1257.2,
+       -520.32
+      ],
+      [
+       -1259.11,
+       -520.13
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 5395804511,
+   "edge": 589,
+   "dir": -1,
+   "toward": [
+    -0.9951,
+    0.0984
+   ],
+   "pole": [
+    -1263.76,
+    -514.64
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1825222361@1868+",
+   "class": "survey",
+   "title": "1825222361@1868+ (junctionEdge)",
+   "x": 4401.98,
+   "y": -2368.1,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4401.98,
+     "y": -2368.1,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 4409.8,
+     "y": -2371.85,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 4428.378,
+     "y": -2364.145,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 27 m on)"
+    },
+    {
+     "x": 4408.585,
+     "y": -2367.186,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 7 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4398.4,
+       -2368.65
+      ],
+      [
+       4399.33,
+       -2368.5
+      ],
+      [
+       4400.27,
+       -2368.36
+      ],
+      [
+       4404.01,
+       -2367.8
+      ],
+      [
+       4413.28,
+       -2366.46
+      ],
+      [
+       4416.62,
+       -2365.97
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 1825222361,
+   "edge": 1868,
+   "dir": 1,
+   "toward": [
+    0.9892,
+    0.1463
+   ],
+   "pole": [
+    4409.8,
+    -2371.85
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "13296048581@692-",
+   "class": "survey",
+   "title": "13296048581@692- (tramHead)",
+   "x": -748.81,
+   "y": -2276.81,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -748.81,
+     "y": -2276.81,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -742.54,
+     "y": -2272.13,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -748.346,
+     "y": -2265.136,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 12 m on)"
+    },
+    {
+     "x": -748.386,
+     "y": -2256.867,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 20 m on)"
+    },
+    {
+     "x": -748.462,
+     "y": -2269.7,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 7 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -749.24,
+       -2306.8
+      ],
+      [
+       -749.17,
+       -2302.12
+      ],
+      [
+       -748.74,
+       -2272.26
+      ],
+      [
+       -748.47,
+       -2252.63
+      ],
+      [
+       -748.38,
+       -2246.81
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 13296048581,
+   "edge": 692,
+   "dir": -1,
+   "toward": [
+    0.0144,
+    0.9999
+   ],
+   "pole": [
+    -742.54,
+    -2272.13
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "5424946141@379-",
+   "class": "survey",
+   "title": "5424946141@379- (keptPastCross)",
+   "x": -1890.26,
+   "y": -6126.04,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1890.26,
+     "y": -6126.04,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1893.89,
+     "y": -6137.5,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1910.396,
+     "y": -6164.04,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 45 m on)"
+    },
+    {
+     "x": -1910.488,
+     "y": -6161.928,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 43 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1868.39,
+       -6105.5
+      ],
+      [
+       -1874.4,
+       -6111.16
+      ],
+      [
+       -1881.68,
+       -6118.01
+      ],
+      [
+       -1887.32,
+       -6123.3
+      ],
+      [
+       -1894.24,
+       -6129.76
+      ],
+      [
+       -1895.64,
+       -6131.08
+      ],
+      [
+       -1896.67,
+       -6132.09
+      ],
+      [
+       -1897.69,
+       -6133.11
+      ],
+      [
+       -1898.36,
+       -6133.8
+      ],
+      [
+       -1899.02,
+       -6134.5
+      ],
+      [
+       -1899.66,
+       -6135.21
+      ],
+      [
+       -1900.31,
+       -6135.96
+      ],
+      [
+       -1900.94,
+       -6136.71
+      ],
+      [
+       -1901.55,
+       -6137.48
+      ],
+      [
+       -1902.15,
+       -6138.27
+      ],
+      [
+       -1902.73,
+       -6139.06
+      ],
+      [
+       -1903.29,
+       -6139.87
+      ],
+      [
+       -1903.82,
+       -6140.69
+      ],
+      [
+       -1904.35,
+       -6141.53
+      ],
+      [
+       -1904.85,
+       -6142.38
+      ],
+      [
+       -1905.33,
+       -6143.24
+      ],
+      [
+       -1905.79,
+       -6144.11
+      ],
+      [
+       -1906.24,
+       -6144.99
+      ],
+      [
+       -1906.66,
+       -6145.89
+      ],
+      [
+       -1907.06,
+       -6146.79
+      ],
+      [
+       -1907.44,
+       -6147.7
+      ],
+      [
+       -1907.8,
+       -6148.61
+      ],
+      [
+       -1908.13,
+       -6149.53
+      ],
+      [
+       -1908.17,
+       -6149.64
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 5424946141,
+   "edge": 379,
+   "dir": -1,
+   "toward": [
+    -0.7313,
+    -0.6821
+   ],
+   "pole": [
+    -1893.89,
+    -6137.5
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "5472242987@1637-",
+   "class": "survey",
+   "title": "5472242987@1637- (junctionEdge)",
+   "x": 3459.43,
+   "y": -4523.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3459.43,
+     "y": -4523.24,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 3451.5,
+     "y": -4519.07,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3447.416,
+     "y": -4522.319,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 12 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3483.2,
+       -4506.16
+      ],
+      [
+       3482.75,
+       -4506.67
+      ],
+      [
+       3480.03,
+       -4509.76
+      ],
+      [
+       3478.9,
+       -4511.01
+      ],
+      [
+       3477.76,
+       -4512.26
+      ],
+      [
+       3477.18,
+       -4512.87
+      ],
+      [
+       3476.59,
+       -4513.48
+      ],
+      [
+       3476.0,
+       -4514.08
+      ],
+      [
+       3475.41,
+       -4514.67
+      ],
+      [
+       3475.04,
+       -4515.02
+      ],
+      [
+       3474.31,
+       -4515.7
+      ],
+      [
+       3473.57,
+       -4516.37
+      ],
+      [
+       3473.2,
+       -4516.69
+      ],
+      [
+       3472.82,
+       -4517.02
+      ],
+      [
+       3472.43,
+       -4517.34
+      ],
+      [
+       3472.04,
+       -4517.65
+      ],
+      [
+       3471.64,
+       -4517.95
+      ],
+      [
+       3471.24,
+       -4518.25
+      ],
+      [
+       3470.85,
+       -4518.54
+      ],
+      [
+       3470.44,
+       -4518.83
+      ],
+      [
+       3470.03,
+       -4519.11
+      ],
+      [
+       3469.61,
+       -4519.38
+      ],
+      [
+       3469.19,
+       -4519.64
+      ],
+      [
+       3468.75,
+       -4519.91
+      ],
+      [
+       3468.39,
+       -4520.12
+      ],
+      [
+       3468.02,
+       -4520.33
+      ],
+      [
+       3467.64,
+       -4520.53
+      ],
+      [
+       3467.26,
+       -4520.73
+      ],
+      [
+       3466.87,
+       -4520.92
+      ],
+      [
+       3466.49,
+       -4521.1
+      ],
+      [
+       3466.1,
+       -4521.28
+      ],
+      [
+       3465.7,
+       -4521.45
+      ],
+      [
+       3465.31,
+       -4521.62
+      ],
+      [
+       3464.91,
+       -4521.78
+      ],
+      [
+       3464.51,
+       -4521.93
+      ],
+      [
+       3464.11,
+       -4522.08
+      ],
+      [
+       3463.71,
+       -4522.21
+      ],
+      [
+       3463.3,
+       -4522.35
+      ],
+      [
+       3462.89,
+       -4522.47
+      ],
+      [
+       3462.47,
+       -4522.59
+      ],
+      [
+       3462.05,
+       -4522.7
+      ],
+      [
+       3461.63,
+       -4522.81
+      ],
+      [
+       3461.2,
+       -4522.91
+      ],
+      [
+       3460.78,
+       -4523.0
+      ],
+      [
+       3460.35,
+       -4523.09
+      ],
+      [
+       3459.92,
+       -4523.16
+      ],
+      [
+       3459.49,
+       -4523.23
+      ],
+      [
+       3459.06,
+       -4523.3
+      ],
+      [
+       3458.62,
+       -4523.35
+      ],
+      [
+       3458.19,
+       -4523.4
+      ],
+      [
+       3457.75,
+       -4523.44
+      ],
+      [
+       3457.32,
+       -4523.48
+      ],
+      [
+       3456.88,
+       -4523.5
+      ],
+      [
+       3456.44,
+       -4523.52
+      ],
+      [
+       3456.01,
+       -4523.53
+      ],
+      [
+       3455.59,
+       -4523.53
+      ],
+      [
+       3455.16,
+       -4523.53
+      ],
+      [
+       3454.74,
+       -4523.52
+      ],
+      [
+       3454.32,
+       -4523.51
+      ],
+      [
+       3453.9,
+       -4523.48
+      ],
+      [
+       3453.48,
+       -4523.45
+      ],
+      [
+       3453.06,
+       -4523.41
+      ],
+      [
+       3452.64,
+       -4523.37
+      ],
+      [
+       3452.22,
+       -4523.32
+      ],
+      [
+       3451.81,
+       -4523.26
+      ],
+      [
+       3451.39,
+       -4523.2
+      ],
+      [
+       3450.97,
+       -4523.12
+      ],
+      [
+       3450.56,
+       -4523.05
+      ],
+      [
+       3450.15,
+       -4522.96
+      ],
+      [
+       3449.73,
+       -4522.87
+      ],
+      [
+       3449.32,
+       -4522.77
+      ],
+      [
+       3448.92,
+       -4522.66
+      ],
+      [
+       3448.51,
+       -4522.55
+      ],
+      [
+       3448.09,
+       -4522.43
+      ],
+      [
+       3447.68,
+       -4522.3
+      ],
+      [
+       3447.26,
+       -4522.16
+      ],
+      [
+       3446.86,
+       -4522.02
+      ],
+      [
+       3446.45,
+       -4521.87
+      ],
+      [
+       3446.05,
+       -4521.72
+      ],
+      [
+       3445.65,
+       -4521.55
+      ],
+      [
+       3445.25,
+       -4521.38
+      ],
+      [
+       3444.85,
+       -4521.2
+      ],
+      [
+       3444.46,
+       -4521.02
+      ],
+      [
+       3444.07,
+       -4520.83
+      ],
+      [
+       3443.68,
+       -4520.64
+      ],
+      [
+       3443.29,
+       -4520.43
+      ],
+      [
+       3442.91,
+       -4520.22
+      ],
+      [
+       3442.54,
+       -4520.01
+      ],
+      [
+       3442.12,
+       -4519.76
+      ],
+      [
+       3441.71,
+       -4519.51
+      ],
+      [
+       3441.3,
+       -4519.25
+      ],
+      [
+       3440.9,
+       -4518.98
+      ],
+      [
+       3440.5,
+       -4518.7
+      ],
+      [
+       3440.11,
+       -4518.42
+      ],
+      [
+       3439.72,
+       -4518.14
+      ],
+      [
+       3439.33,
+       -4517.84
+      ],
+      [
+       3438.96,
+       -4517.55
+      ],
+      [
+       3438.58,
+       -4517.24
+      ],
+      [
+       3438.21,
+       -4516.94
+      ],
+      [
+       3437.84,
+       -4516.62
+      ],
+      [
+       3437.47,
+       -4516.3
+      ],
+      [
+       3437.11,
+       -4515.98
+      ],
+      [
+       3436.41,
+       -4515.32
+      ],
+      [
+       3435.72,
+       -4514.64
+      ],
+      [
+       3435.12,
+       -4514.04
+      ],
+      [
+       3434.54,
+       -4513.43
+      ],
+      [
+       3433.96,
+       -4512.81
+      ],
+      [
+       3433.39,
+       -4512.18
+      ],
+      [
+       3433.13,
+       -4511.9
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 5472242987,
+   "edge": 1637,
+   "dir": -1,
+   "toward": [
+    -0.9897,
+    -0.143
+   ],
+   "pole": [
+    3451.5,
+    -4519.07
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "21714221@422+",
+   "class": "survey",
+   "title": "21714221@422+ (junctionEdge)",
+   "x": -1714.32,
+   "y": -4666.61,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1714.32,
+     "y": -4666.61,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1716.43,
+     "y": -4659.84,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1736.32,
+       -4686.94
+      ],
+      [
+       -1736.04,
+       -4686.73
+      ],
+      [
+       -1734.81,
+       -4685.79
+      ],
+      [
+       -1733.59,
+       -4684.83
+      ],
+      [
+       -1732.37,
+       -4683.86
+      ],
+      [
+       -1731.17,
+       -4682.87
+      ],
+      [
+       -1729.99,
+       -4681.89
+      ],
+      [
+       -1728.82,
+       -4680.9
+      ],
+      [
+       -1727.66,
+       -4679.89
+      ],
+      [
+       -1726.52,
+       -4678.87
+      ],
+      [
+       -1725.38,
+       -4677.84
+      ],
+      [
+       -1724.25,
+       -4676.8
+      ],
+      [
+       -1723.14,
+       -4675.75
+      ],
+      [
+       -1722.03,
+       -4674.69
+      ],
+      [
+       -1720.94,
+       -4673.61
+      ],
+      [
+       -1719.86,
+       -4672.53
+      ],
+      [
+       -1718.8,
+       -4671.45
+      ],
+      [
+       -1717.76,
+       -4670.35
+      ],
+      [
+       -1716.72,
+       -4669.25
+      ],
+      [
+       -1715.7,
+       -4668.14
+      ],
+      [
+       -1714.68,
+       -4667.02
+      ],
+      [
+       -1713.36,
+       -4665.51
+      ],
+      [
+       -1712.37,
+       -4664.36
+      ],
+      [
+       -1711.4,
+       -4663.2
+      ],
+      [
+       -1710.44,
+       -4662.04
+      ],
+      [
+       -1709.49,
+       -4660.86
+      ],
+      [
+       -1708.55,
+       -4659.67
+      ],
+      [
+       -1707.62,
+       -4658.47
+      ],
+      [
+       -1706.71,
+       -4657.27
+      ],
+      [
+       -1705.81,
+       -4656.05
+      ],
+      [
+       -1704.92,
+       -4654.83
+      ],
+      [
+       -1704.04,
+       -4653.59
+      ],
+      [
+       -1703.17,
+       -4652.35
+      ],
+      [
+       -1702.33,
+       -4651.1
+      ],
+      [
+       -1701.49,
+       -4649.84
+      ],
+      [
+       -1700.48,
+       -4648.3
+      ],
+      [
+       -1699.49,
+       -4646.74
+      ],
+      [
+       -1698.52,
+       -4645.18
+      ],
+      [
+       -1697.56,
+       -4643.6
+      ],
+      [
+       -1696.79,
+       -4642.32
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 21714221,
+   "edge": 422,
+   "dir": 1,
+   "toward": [
+    0.6606,
+    0.7507
+   ],
+   "pole": [
+    -1716.43,
+    -4659.84
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "9056140195@480+",
+   "class": "survey",
+   "title": "9056140195@480+ (junctionEdge)",
+   "x": -1594.22,
+   "y": 2405.16,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1594.22,
+     "y": 2405.16,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1590.49,
+     "y": 2410.87,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1592.645,
+     "y": 2431.885,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 27 m on)"
+    },
+    {
+     "x": -1593.318,
+     "y": 2419.942,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 15 m on)"
+    },
+    {
+     "x": -1593.778,
+     "y": 2411.529,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1595.95,
+       2375.21
+      ],
+      [
+       -1595.01,
+       2391.51
+      ],
+      [
+       -1594.45,
+       2401.16
+      ],
+      [
+       -1593.89,
+       2410.91
+      ],
+      [
+       -1593.34,
+       2420.54
+      ],
+      [
+       -1592.76,
+       2430.49
+      ],
+      [
+       -1592.49,
+       2435.11
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 9056140195,
+   "edge": 480,
+   "dir": 1,
+   "toward": [
+    0.0573,
+    0.9984
+   ],
+   "pole": [
+    -1590.49,
+    2410.87
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1826860958@818+",
+   "class": "survey",
+   "title": "1826860958@818+ (junctionEdge)",
+   "x": -562.54,
+   "y": -3109.4,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -562.54,
+     "y": -3109.4,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -568.68,
+     "y": -3100.69,
+     "label": "the pole the rule ties it to (survey)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -554.406,
+     "y": -3096.249,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 16 m on)"
+    },
+    {
+     "x": -559.502,
+     "y": -3101.61,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 8 m on)"
+    },
+    {
+     "x": -545.581,
+     "y": -3092.726,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 26 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -563.06,
+       -3112.66
+      ],
+      [
+       -562.93,
+       -3111.68
+      ],
+      [
+       -562.78,
+       -3110.7
+      ],
+      [
+       -562.61,
+       -3109.72
+      ],
+      [
+       -562.41,
+       -3108.75
+      ],
+      [
+       -562.18,
+       -3107.78
+      ],
+      [
+       -561.95,
+       -3106.93
+      ],
+      [
+       -561.69,
+       -3106.09
+      ],
+      [
+       -561.45,
+       -3105.39
+      ],
+      [
+       -561.19,
+       -3104.68
+      ],
+      [
+       -560.9,
+       -3103.99
+      ],
+      [
+       -560.58,
+       -3103.31
+      ],
+      [
+       -560.24,
+       -3102.64
+      ],
+      [
+       -559.91,
+       -3102.06
+      ],
+      [
+       -559.56,
+       -3101.49
+      ],
+      [
+       -559.19,
+       -3100.94
+      ],
+      [
+       -558.75,
+       -3100.33
+      ],
+      [
+       -558.29,
+       -3099.75
+      ],
+      [
+       -557.88,
+       -3099.27
+      ],
+      [
+       -557.47,
+       -3098.81
+      ],
+      [
+       -556.94,
+       -3098.26
+      ],
+      [
+       -556.39,
+       -3097.74
+      ],
+      [
+       -555.83,
+       -3097.24
+      ],
+      [
+       -555.25,
+       -3096.76
+      ],
+      [
+       -554.64,
+       -3096.3
+      ],
+      [
+       -554.02,
+       -3095.86
+      ],
+      [
+       -553.38,
+       -3095.45
+      ],
+      [
+       -552.72,
+       -3095.06
+      ],
+      [
+       -552.28,
+       -3094.82
+      ],
+      [
+       -551.83,
+       -3094.59
+      ],
+      [
+       -551.14,
+       -3094.27
+      ],
+      [
+       -550.43,
+       -3093.97
+      ],
+      [
+       -549.5,
+       -3093.63
+      ],
+      [
+       -548.55,
+       -3093.34
+      ],
+      [
+       -547.58,
+       -3093.09
+      ],
+      [
+       -546.6,
+       -3092.89
+      ],
+      [
+       -545.6,
+       -3092.74
+      ],
+      [
+       -544.6,
+       -3092.62
+      ],
+      [
+       -543.6,
+       -3092.55
+      ],
+      [
+       -542.59,
+       -3092.52
+      ],
+      [
+       -541.59,
+       -3092.52
+      ],
+      [
+       -541.13,
+       -3092.54
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (the head stands on the survey's signal point nearest it on the tram's side, 5 m before its place to 15 m past, 1-8 m out (the right side first)) decides 414 heads like it.",
+   "node": 1826860958,
+   "edge": 818,
+   "dir": 1,
+   "toward": [
+    0.2,
+    0.9798
+   ],
+   "pole": [
+    -568.68,
+    -3100.69
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "11694212472@1393-",
+   "class": "none",
+   "title": "11694212472@1393- (platformHead)",
+   "x": 2132.46,
+   "y": 2001.17,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2132.46,
+     "y": 2001.17,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 2112.683,
+     "y": 2006.591,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 20 m on)"
+    },
+    {
+     "x": 2129.021,
+     "y": 2002.114,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 4 m on)"
+    },
+    {
+     "x": 2099.284,
+     "y": 2009.968,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 34 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2161.47,
+       1993.53
+      ],
+      [
+       2155.87,
+       1995.01
+      ],
+      [
+       2146.58,
+       1997.45
+      ],
+      [
+       2137.24,
+       1999.91
+      ],
+      [
+       2127.91,
+       2002.37
+      ],
+      [
+       2103.45,
+       2008.8
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 11694212472,
+   "edge": 1393,
+   "dir": -1,
+   "toward": [
+    -0.967,
+    0.2546
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "378426963@214+",
+   "class": "none",
+   "title": "378426963@214+ (junctionEdge)",
+   "x": -3315.99,
+   "y": 1782.8,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3315.99,
+     "y": 1782.8,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -3307.622,
+     "y": 1782.359,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 8 m on)"
+    },
+    {
+     "x": -3298.585,
+     "y": 1782.21,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 17 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3345.98,
+       1783.44
+      ],
+      [
+       -3341.33,
+       1783.36
+      ],
+      [
+       -3335.47,
+       1783.24
+      ],
+      [
+       -3316.11,
+       1782.8
+      ],
+      [
+       -3297.03,
+       1782.38
+      ],
+      [
+       -3285.99,
+       1782.14
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 378426963,
+   "edge": 214,
+   "dir": 1,
+   "toward": [
+    0.9998,
+    -0.0221
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "12199265386@1216-",
+   "class": "none",
+   "title": "12199265386@1216- (junctionEdge)",
+   "x": 1050.15,
+   "y": 1483.26,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1050.15,
+     "y": 1483.26,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1048.455,
+     "y": 1502.837,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 20 m on)"
+    },
+    {
+     "x": 1050.089,
+     "y": 1489.668,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1050.89,
+       1453.27
+      ],
+      [
+       1050.8,
+       1457.37
+      ],
+      [
+       1050.44,
+       1474.61
+      ],
+      [
+       1050.34,
+       1478.11
+      ],
+      [
+       1050.24,
+       1481.11
+      ],
+      [
+       1050.14,
+       1483.61
+      ],
+      [
+       1050.04,
+       1485.61
+      ],
+      [
+       1049.9,
+       1487.82
+      ],
+      [
+       1049.79,
+       1489.47
+      ],
+      [
+       1049.66,
+       1491.12
+      ],
+      [
+       1049.52,
+       1492.77
+      ],
+      [
+       1049.36,
+       1494.42
+      ],
+      [
+       1049.19,
+       1496.07
+      ],
+      [
+       1049.0,
+       1497.72
+      ],
+      [
+       1048.8,
+       1499.37
+      ],
+      [
+       1048.59,
+       1501.01
+      ],
+      [
+       1048.36,
+       1502.66
+      ],
+      [
+       1048.11,
+       1504.31
+      ],
+      [
+       1047.85,
+       1505.97
+      ],
+      [
+       1047.58,
+       1507.62
+      ],
+      [
+       1047.29,
+       1509.28
+      ],
+      [
+       1046.99,
+       1510.93
+      ],
+      [
+       1046.67,
+       1512.58
+      ],
+      [
+       1046.59,
+       1513.02
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 12199265386,
+   "edge": 1216,
+   "dir": -1,
+   "toward": [
+    -0.042,
+    0.9991
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "13228003804@1323-",
+   "class": "none",
+   "title": "13228003804@1323- (junctionEdge)",
+   "x": 1144.21,
+   "y": 243.68,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1144.21,
+     "y": 243.68,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1149.193,
+     "y": 214.935,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 30 m on)"
+    },
+    {
+     "x": 1153.852,
+     "y": 218.729,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, zebra, 27 m on)"
+    },
+    {
+     "x": 1149.666,
+     "y": 217.172,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, zebra, 27 m on)"
+    },
+    {
+     "x": 1146.138,
+     "y": 237.437,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 8 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1135.25,
+       272.31
+      ],
+      [
+       1135.4,
+       271.72
+      ],
+      [
+       1135.67,
+       270.63
+      ],
+      [
+       1135.97,
+       269.55
+      ],
+      [
+       1136.27,
+       268.47
+      ],
+      [
+       1136.75,
+       266.85
+      ],
+      [
+       1137.24,
+       265.24
+      ],
+      [
+       1137.96,
+       262.98
+      ],
+      [
+       1142.1,
+       250.26
+      ],
+      [
+       1143.61,
+       245.57
+      ],
+      [
+       1145.96,
+       238.1
+      ],
+      [
+       1146.24,
+       237.24
+      ],
+      [
+       1146.51,
+       236.38
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 13228003804,
+   "edge": 1323,
+   "dir": -1,
+   "toward": [
+    0.3007,
+    -0.9537
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "13228003804@1323-",
+   "class": "none",
+   "title": "13228003804@1323- (junctionEdge)",
+   "x": 1144.21,
+   "y": 243.68,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1144.21,
+     "y": 243.68,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1173.428,
+     "y": 207.811,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 50 m on)"
+    },
+    {
+     "x": 1149.193,
+     "y": 214.935,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 30 m on)"
+    },
+    {
+     "x": 1153.852,
+     "y": 218.729,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, zebra, 27 m on)"
+    },
+    {
+     "x": 1149.666,
+     "y": 217.172,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, zebra, 27 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1135.25,
+       272.31
+      ],
+      [
+       1135.4,
+       271.72
+      ],
+      [
+       1135.67,
+       270.63
+      ],
+      [
+       1135.97,
+       269.55
+      ],
+      [
+       1136.27,
+       268.47
+      ],
+      [
+       1136.75,
+       266.85
+      ],
+      [
+       1137.24,
+       265.24
+      ],
+      [
+       1137.96,
+       262.98
+      ],
+      [
+       1142.1,
+       250.26
+      ],
+      [
+       1143.61,
+       245.57
+      ],
+      [
+       1145.96,
+       238.1
+      ],
+      [
+       1146.24,
+       237.24
+      ],
+      [
+       1146.51,
+       236.38
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 13228003804,
+   "edge": 1323,
+   "dir": -1,
+   "toward": [
+    0.3007,
+    -0.9537
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "8549664457@2018+",
+   "class": "none",
+   "title": "8549664457@2018+ (tramHead)",
+   "x": 6114.52,
+   "y": -1910.06,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 6114.52,
+     "y": -1910.06,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 6119.558,
+     "y": -1910.459,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 5 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       6084.56,
+       -1908.4
+      ],
+      [
+       6108.63,
+       -1909.74
+      ],
+      [
+       6117.97,
+       -1910.25
+      ],
+      [
+       6124.5,
+       -1910.62
+      ],
+      [
+       6128.79,
+       -1910.88
+      ],
+      [
+       6132.36,
+       -1911.12
+      ],
+      [
+       6135.94,
+       -1911.38
+      ],
+      [
+       6139.51,
+       -1911.66
+      ],
+      [
+       6143.07,
+       -1911.96
+      ],
+      [
+       6144.45,
+       -1912.09
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 8549664457,
+   "edge": 2018,
+   "dir": 1,
+   "toward": [
+    0.9985,
+    -0.055
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1208829381@1294+",
+   "class": "none",
+   "title": "1208829381@1294+ (junctionEdge)",
+   "x": 1173.5,
+   "y": -1514.36,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1173.5,
+     "y": -1514.36,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1180.012,
+     "y": -1514.885,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 6 m on)"
+    },
+    {
+     "x": 1191.085,
+     "y": -1516.586,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 18 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1143.75,
+       -1510.46
+      ],
+      [
+       1144.22,
+       -1510.54
+      ],
+      [
+       1146.41,
+       -1510.86
+      ],
+      [
+       1149.15,
+       -1511.24
+      ],
+      [
+       1152.5,
+       -1511.68
+      ],
+      [
+       1159.04,
+       -1512.52
+      ],
+      [
+       1168.65,
+       -1513.74
+      ],
+      [
+       1178.44,
+       -1514.99
+      ],
+      [
+       1188.17,
+       -1516.24
+      ],
+      [
+       1197.75,
+       -1517.47
+      ],
+      [
+       1203.25,
+       -1518.18
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 1208829381,
+   "edge": 1294,
+   "dir": 1,
+   "toward": [
+    0.9919,
+    -0.1269
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "3686657749@1348+",
+   "class": "none",
+   "title": "3686657749@1348+ (platformHang)",
+   "x": 3239.09,
+   "y": -4304.51,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3239.09,
+     "y": -4304.51,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3218.73,
+       -4282.48
+      ],
+      [
+       3219.95,
+       -4283.79
+      ],
+      [
+       3226.54,
+       -4290.93
+      ],
+      [
+       3233.16,
+       -4298.09
+      ],
+      [
+       3239.86,
+       -4305.34
+      ],
+      [
+       3259.44,
+       -4326.55
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 3686657749,
+   "edge": 1348,
+   "dir": 1,
+   "toward": [
+    0.6784,
+    -0.7347
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "663676363@255-",
+   "class": "none",
+   "title": "663676363@255- (junctionEdge)",
+   "x": -2999.61,
+   "y": 164.87,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -2999.61,
+     "y": 164.87,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -3010.09,
+     "y": 158.138,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 13 m on)"
+    },
+    {
+     "x": -3016.824,
+     "y": 148.301,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 25 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -2984.61,
+       168.71
+      ],
+      [
+       -2985.35,
+       168.64
+      ],
+      [
+       -2985.95,
+       168.57
+      ],
+      [
+       -2986.55,
+       168.49
+      ],
+      [
+       -2987.15,
+       168.41
+      ],
+      [
+       -2987.75,
+       168.32
+      ],
+      [
+       -2988.35,
+       168.22
+      ],
+      [
+       -2988.95,
+       168.11
+      ],
+      [
+       -2989.55,
+       167.99
+      ],
+      [
+       -2990.14,
+       167.87
+      ],
+      [
+       -2990.74,
+       167.74
+      ],
+      [
+       -2991.33,
+       167.6
+      ],
+      [
+       -2991.92,
+       167.46
+      ],
+      [
+       -2992.51,
+       167.31
+      ],
+      [
+       -2993.1,
+       167.15
+      ],
+      [
+       -2993.68,
+       166.99
+      ],
+      [
+       -2994.27,
+       166.81
+      ],
+      [
+       -2994.85,
+       166.63
+      ],
+      [
+       -2995.43,
+       166.45
+      ],
+      [
+       -2996.0,
+       166.26
+      ],
+      [
+       -2996.58,
+       166.05
+      ],
+      [
+       -2997.13,
+       165.86
+      ],
+      [
+       -2997.69,
+       165.65
+      ],
+      [
+       -2998.24,
+       165.44
+      ],
+      [
+       -2998.78,
+       165.22
+      ],
+      [
+       -2999.33,
+       164.99
+      ],
+      [
+       -2999.87,
+       164.76
+      ],
+      [
+       -3000.41,
+       164.52
+      ],
+      [
+       -3000.94,
+       164.28
+      ],
+      [
+       -3001.61,
+       163.96
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 663676363,
+   "edge": 255,
+   "dir": -1,
+   "toward": [
+    -0.9194,
+    -0.3933
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "676335096@285-",
+   "class": "none",
+   "title": "676335096@285- (junctionEdge)",
+   "x": -2489.55,
+   "y": 756.95,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -2489.55,
+     "y": 756.95,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -2493.946,
+     "y": 745.146,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 13 m on)"
+    },
+    {
+     "x": -2492.914,
+     "y": 718.046,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 40 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -2470.66,
+       780.04
+      ],
+      [
+       -2471.11,
+       779.6
+      ],
+      [
+       -2474.6,
+       776.11
+      ],
+      [
+       -2476.68,
+       774.0
+      ],
+      [
+       -2478.05,
+       772.58
+      ],
+      [
+       -2479.14,
+       771.44
+      ],
+      [
+       -2479.86,
+       770.68
+      ],
+      [
+       -2480.56,
+       769.9
+      ],
+      [
+       -2481.58,
+       768.75
+      ],
+      [
+       -2482.53,
+       767.64
+      ],
+      [
+       -2483.16,
+       766.89
+      ],
+      [
+       -2483.76,
+       766.13
+      ],
+      [
+       -2484.36,
+       765.36
+      ],
+      [
+       -2485.0,
+       764.5
+      ],
+      [
+       -2485.35,
+       764.01
+      ],
+      [
+       -2485.69,
+       763.51
+      ],
+      [
+       -2486.03,
+       763.02
+      ],
+      [
+       -2486.36,
+       762.52
+      ],
+      [
+       -2486.68,
+       762.02
+      ],
+      [
+       -2487.01,
+       761.52
+      ],
+      [
+       -2487.32,
+       761.01
+      ],
+      [
+       -2487.63,
+       760.5
+      ],
+      [
+       -2487.93,
+       759.98
+      ],
+      [
+       -2488.24,
+       759.45
+      ],
+      [
+       -2488.53,
+       758.92
+      ],
+      [
+       -2488.82,
+       758.38
+      ],
+      [
+       -2489.1,
+       757.85
+      ],
+      [
+       -2489.37,
+       757.31
+      ],
+      [
+       -2489.65,
+       756.76
+      ],
+      [
+       -2489.91,
+       756.21
+      ],
+      [
+       -2490.17,
+       755.66
+      ],
+      [
+       -2490.41,
+       755.11
+      ],
+      [
+       -2490.66,
+       754.55
+      ],
+      [
+       -2490.89,
+       753.99
+      ],
+      [
+       -2491.12,
+       753.43
+      ],
+      [
+       -2491.34,
+       752.87
+      ],
+      [
+       -2491.57,
+       752.29
+      ],
+      [
+       -2491.78,
+       751.72
+      ],
+      [
+       -2491.98,
+       751.14
+      ],
+      [
+       -2492.18,
+       750.57
+      ],
+      [
+       -2492.36,
+       749.99
+      ],
+      [
+       -2492.55,
+       749.4
+      ],
+      [
+       -2492.72,
+       748.82
+      ],
+      [
+       -2492.89,
+       748.23
+      ],
+      [
+       -2493.06,
+       747.64
+      ],
+      [
+       -2493.21,
+       747.05
+      ],
+      [
+       -2493.36,
+       746.46
+      ],
+      [
+       -2493.5,
+       745.86
+      ],
+      [
+       -2493.63,
+       745.27
+      ],
+      [
+       -2493.76,
+       744.67
+      ],
+      [
+       -2493.88,
+       744.09
+      ],
+      [
+       -2493.99,
+       743.51
+      ],
+      [
+       -2494.09,
+       742.92
+      ],
+      [
+       -2494.19,
+       742.34
+      ],
+      [
+       -2494.28,
+       741.75
+      ],
+      [
+       -2494.36,
+       741.16
+      ],
+      [
+       -2494.44,
+       740.57
+      ],
+      [
+       -2494.51,
+       739.98
+      ],
+      [
+       -2494.58,
+       739.39
+      ],
+      [
+       -2494.63,
+       738.8
+      ],
+      [
+       -2494.68,
+       738.21
+      ],
+      [
+       -2494.73,
+       737.62
+      ],
+      [
+       -2494.76,
+       737.03
+      ],
+      [
+       -2494.8,
+       736.43
+      ],
+      [
+       -2494.82,
+       735.84
+      ],
+      [
+       -2494.84,
+       735.25
+      ],
+      [
+       -2494.84,
+       734.66
+      ],
+      [
+       -2494.85,
+       734.08
+      ],
+      [
+       -2494.84,
+       733.5
+      ],
+      [
+       -2494.83,
+       732.91
+      ],
+      [
+       -2494.82,
+       732.33
+      ],
+      [
+       -2494.79,
+       731.75
+      ],
+      [
+       -2494.76,
+       731.16
+      ],
+      [
+       -2494.73,
+       730.58
+      ],
+      [
+       -2494.68,
+       730.0
+      ],
+      [
+       -2494.63,
+       729.42
+      ],
+      [
+       -2494.57,
+       728.84
+      ],
+      [
+       -2494.51,
+       728.26
+      ],
+      [
+       -2494.45,
+       727.77
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with neither there, the head stands on a pole of its own in that window, which no source has) decides 175 heads like it.",
+   "node": 676335096,
+   "edge": 285,
+   "dir": -1,
+   "toward": [
+    -0.4439,
+    -0.8961
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "12874980942@870-",
+   "class": "catenary",
+   "title": "12874980942@870- (junctionEdge)",
+   "x": -84.05,
+   "y": -2498.72,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -84.05,
+     "y": -2498.72,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -92.33,
+     "y": -2492.89,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -108.533,
+     "y": -2488.286,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 27 m on)"
+    },
+    {
+     "x": -90.844,
+     "y": -2497.287,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 7 m on)"
+    },
+    {
+     "x": -112.173,
+     "y": -2485.225,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 32 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -54.28,
+       -2502.46
+      ],
+      [
+       -61.56,
+       -2501.6
+      ],
+      [
+       -70.45,
+       -2500.55
+      ],
+      [
+       -75.8,
+       -2499.92
+      ],
+      [
+       -78.13,
+       -2499.63
+      ],
+      [
+       -79.98,
+       -2499.38
+      ],
+      [
+       -81.37,
+       -2499.17
+      ],
+      [
+       -82.75,
+       -2498.95
+      ],
+      [
+       -84.14,
+       -2498.71
+      ],
+      [
+       -85.52,
+       -2498.44
+      ],
+      [
+       -86.9,
+       -2498.15
+      ],
+      [
+       -87.8,
+       -2497.95
+      ],
+      [
+       -88.72,
+       -2497.72
+      ],
+      [
+       -89.84,
+       -2497.43
+      ],
+      [
+       -90.85,
+       -2497.15
+      ],
+      [
+       -91.85,
+       -2496.85
+      ],
+      [
+       -92.84,
+       -2496.53
+      ],
+      [
+       -93.83,
+       -2496.19
+      ],
+      [
+       -94.8,
+       -2495.83
+      ],
+      [
+       -95.78,
+       -2495.45
+      ],
+      [
+       -96.74,
+       -2495.06
+      ],
+      [
+       -97.7,
+       -2494.64
+      ],
+      [
+       -98.65,
+       -2494.21
+      ],
+      [
+       -99.59,
+       -2493.76
+      ],
+      [
+       -100.52,
+       -2493.29
+      ],
+      [
+       -101.45,
+       -2492.8
+      ],
+      [
+       -102.36,
+       -2492.3
+      ],
+      [
+       -103.26,
+       -2491.78
+      ],
+      [
+       -104.16,
+       -2491.23
+      ],
+      [
+       -105.04,
+       -2490.68
+      ],
+      [
+       -105.91,
+       -2490.11
+      ],
+      [
+       -106.77,
+       -2489.51
+      ],
+      [
+       -107.62,
+       -2488.91
+      ],
+      [
+       -108.45,
+       -2488.29
+      ],
+      [
+       -109.0,
+       -2487.87
+      ],
+      [
+       -109.74,
+       -2487.28
+      ],
+      [
+       -110.46,
+       -2486.69
+      ],
+      [
+       -110.94,
+       -2486.29
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 12874980942,
+   "edge": 870,
+   "dir": -1,
+   "toward": [
+    -0.9849,
+    0.1732
+   ],
+   "pole": [
+    -92.33,
+    -2492.89
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "5654374419@743-",
+   "class": "catenary",
+   "title": "5654374419@743- (tramHead)",
+   "x": -721.31,
+   "y": 389.62,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -721.31,
+     "y": 389.62,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -724.77,
+     "y": 398.66,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -736.319,
+     "y": 396.367,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 16 m on)"
+    },
+    {
+     "x": -736.71,
+     "y": 401.551,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 20 m on)"
+    },
+    {
+     "x": -733.873,
+     "y": 395.356,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 14 m on)"
+    },
+    {
+     "x": -733.091,
+     "y": 397.045,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 14 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -694.03,
+       377.14
+      ],
+      [
+       -701.17,
+       380.45
+      ],
+      [
+       -706.91,
+       383.1
+      ],
+      [
+       -711.43,
+       385.17
+      ],
+      [
+       -716.47,
+       387.44
+      ],
+      [
+       -721.88,
+       389.87
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 5654374419,
+   "edge": 743,
+   "dir": -1,
+   "toward": [
+    -0.9121,
+    0.4099
+   ],
+   "pole": [
+    -724.77,
+    398.66
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "8457661519@431+",
+   "class": "catenary",
+   "title": "8457661519@431+ (tramHead)",
+   "x": -1516.29,
+   "y": -5008.8,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1516.29,
+     "y": -5008.8,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1516.39,
+     "y": -5005.2,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1529.89,
+       -5035.51
+      ],
+      [
+       -1527.79,
+       -5030.87
+      ],
+      [
+       -1526.21,
+       -5027.43
+      ],
+      [
+       -1525.02,
+       -5024.88
+      ],
+      [
+       -1524.22,
+       -5023.19
+      ],
+      [
+       -1523.4,
+       -5021.5
+      ],
+      [
+       -1522.57,
+       -5019.81
+      ],
+      [
+       -1521.72,
+       -5018.15
+      ],
+      [
+       -1521.29,
+       -5017.32
+      ],
+      [
+       -1520.85,
+       -5016.49
+      ],
+      [
+       -1520.09,
+       -5015.11
+      ],
+      [
+       -1519.47,
+       -5014.01
+      ],
+      [
+       -1518.84,
+       -5012.9
+      ],
+      [
+       -1518.18,
+       -5011.8
+      ],
+      [
+       -1517.52,
+       -5010.72
+      ],
+      [
+       -1516.84,
+       -5009.65
+      ],
+      [
+       -1516.15,
+       -5008.58
+      ],
+      [
+       -1515.44,
+       -5007.52
+      ],
+      [
+       -1514.77,
+       -5006.55
+      ],
+      [
+       -1514.15,
+       -5005.67
+      ],
+      [
+       -1513.52,
+       -5004.8
+      ],
+      [
+       -1512.88,
+       -5003.93
+      ],
+      [
+       -1512.23,
+       -5003.07
+      ],
+      [
+       -1511.57,
+       -5002.22
+      ],
+      [
+       -1510.56,
+       -5000.96
+      ],
+      [
+       -1509.56,
+       -4999.74
+      ],
+      [
+       -1508.57,
+       -4998.57
+      ],
+      [
+       -1507.5,
+       -4997.36
+      ],
+      [
+       -1506.41,
+       -4996.15
+      ],
+      [
+       -1504.77,
+       -4994.36
+      ],
+      [
+       -1503.1,
+       -4992.58
+      ],
+      [
+       -1500.87,
+       -4990.23
+      ],
+      [
+       -1497.69,
+       -4986.89
+      ],
+      [
+       -1496.85,
+       -4986.02
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 8457661519,
+   "edge": 431,
+   "dir": 1,
+   "toward": [
+    0.5447,
+    0.8386
+   ],
+   "pole": [
+    -1516.39,
+    -5005.2
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "13156958022@534+",
+   "class": "catenary",
+   "title": "13156958022@534+ (junctionEdge)",
+   "x": -1410.77,
+   "y": -4002.74,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1410.77,
+     "y": -4002.74,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1416.43,
+     "y": -3999.55,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1407.773,
+     "y": -3998.389,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 5 m on)"
+    },
+    {
+     "x": -1402.545,
+     "y": -3987.355,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 18 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1432.19,
+       -4023.66
+      ],
+      [
+       -1426.89,
+       -4018.96
+      ],
+      [
+       -1422.13,
+       -4014.76
+      ],
+      [
+       -1420.88,
+       -4013.64
+      ],
+      [
+       -1419.63,
+       -4012.5
+      ],
+      [
+       -1418.44,
+       -4011.38
+      ],
+      [
+       -1417.6,
+       -4010.57
+      ],
+      [
+       -1416.76,
+       -4009.74
+      ],
+      [
+       -1415.93,
+       -4008.89
+      ],
+      [
+       -1415.13,
+       -4008.04
+      ],
+      [
+       -1414.59,
+       -4007.45
+      ],
+      [
+       -1414.16,
+       -4006.96
+      ],
+      [
+       -1413.71,
+       -4006.45
+      ],
+      [
+       -1413.28,
+       -4005.95
+      ],
+      [
+       -1412.86,
+       -4005.44
+      ],
+      [
+       -1412.44,
+       -4004.92
+      ],
+      [
+       -1412.03,
+       -4004.4
+      ],
+      [
+       -1411.62,
+       -4003.88
+      ],
+      [
+       -1411.22,
+       -4003.35
+      ],
+      [
+       -1410.82,
+       -4002.81
+      ],
+      [
+       -1410.43,
+       -4002.27
+      ],
+      [
+       -1410.05,
+       -4001.72
+      ],
+      [
+       -1409.67,
+       -4001.17
+      ],
+      [
+       -1409.3,
+       -4000.62
+      ],
+      [
+       -1408.93,
+       -4000.06
+      ],
+      [
+       -1408.58,
+       -3999.5
+      ],
+      [
+       -1408.23,
+       -3998.94
+      ],
+      [
+       -1407.88,
+       -3998.37
+      ],
+      [
+       -1407.54,
+       -3997.79
+      ],
+      [
+       -1407.2,
+       -3997.21
+      ],
+      [
+       -1406.88,
+       -3996.63
+      ],
+      [
+       -1406.56,
+       -3996.05
+      ],
+      [
+       -1406.25,
+       -3995.46
+      ],
+      [
+       -1405.94,
+       -3994.87
+      ],
+      [
+       -1405.64,
+       -3994.27
+      ],
+      [
+       -1405.35,
+       -3993.67
+      ],
+      [
+       -1405.07,
+       -3993.07
+      ],
+      [
+       -1404.79,
+       -3992.46
+      ],
+      [
+       -1404.52,
+       -3991.86
+      ],
+      [
+       -1404.25,
+       -3991.24
+      ],
+      [
+       -1404.0,
+       -3990.63
+      ],
+      [
+       -1403.75,
+       -3990.01
+      ],
+      [
+       -1403.36,
+       -3989.01
+      ],
+      [
+       -1403.22,
+       -3988.63
+      ],
+      [
+       -1403.09,
+       -3988.25
+      ],
+      [
+       -1402.95,
+       -3987.87
+      ],
+      [
+       -1402.82,
+       -3987.49
+      ],
+      [
+       -1402.69,
+       -3987.11
+      ],
+      [
+       -1402.48,
+       -3986.46
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 13156958022,
+   "edge": 534,
+   "dir": 1,
+   "toward": [
+    0.5855,
+    0.8107
+   ],
+   "pole": [
+    -1416.43,
+    -3999.55
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "13156958022@535+",
+   "class": "catenary",
+   "title": "13156958022@535+ (junctionEdge)",
+   "x": -1410.88,
+   "y": -4003.19,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1410.88,
+     "y": -4003.19,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -1416.43,
+     "y": -3999.55,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1390.289,
+     "y": -3983.508,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 29 m on)"
+    },
+    {
+     "x": -1374.176,
+     "y": -3980.261,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 46 m on)"
+    },
+    {
+     "x": -1407.773,
+     "y": -3998.389,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    },
+    {
+     "x": -1398.639,
+     "y": -3988.501,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 19 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1432.37,
+       -4024.04
+      ],
+      [
+       -1430.65,
+       -4022.51
+      ],
+      [
+       -1426.18,
+       -4018.55
+      ],
+      [
+       -1422.12,
+       -4014.97
+      ],
+      [
+       -1420.92,
+       -4013.89
+      ],
+      [
+       -1419.73,
+       -4012.81
+      ],
+      [
+       -1418.55,
+       -4011.7
+      ],
+      [
+       -1417.96,
+       -4011.14
+      ],
+      [
+       -1417.38,
+       -4010.58
+      ],
+      [
+       -1416.81,
+       -4010.01
+      ],
+      [
+       -1416.24,
+       -4009.44
+      ],
+      [
+       -1415.68,
+       -4008.86
+      ],
+      [
+       -1415.13,
+       -4008.28
+      ],
+      [
+       -1414.58,
+       -4007.68
+      ],
+      [
+       -1414.18,
+       -4007.24
+      ],
+      [
+       -1413.78,
+       -4006.79
+      ],
+      [
+       -1413.39,
+       -4006.33
+      ],
+      [
+       -1413.0,
+       -4005.87
+      ],
+      [
+       -1412.61,
+       -4005.41
+      ],
+      [
+       -1412.24,
+       -4004.94
+      ],
+      [
+       -1411.86,
+       -4004.47
+      ],
+      [
+       -1411.49,
+       -4004.0
+      ],
+      [
+       -1410.97,
+       -4003.31
+      ],
+      [
+       -1410.45,
+       -4002.61
+      ],
+      [
+       -1409.95,
+       -4001.91
+      ],
+      [
+       -1409.45,
+       -4001.2
+      ],
+      [
+       -1407.97,
+       -3999.06
+      ],
+      [
+       -1406.93,
+       -3997.57
+      ],
+      [
+       -1406.19,
+       -3996.54
+      ],
+      [
+       -1405.62,
+       -3995.77
+      ],
+      [
+       -1405.04,
+       -3995.02
+      ],
+      [
+       -1404.44,
+       -3994.27
+      ],
+      [
+       -1403.8,
+       -3993.49
+      ],
+      [
+       -1403.47,
+       -3993.1
+      ],
+      [
+       -1403.14,
+       -3992.72
+      ],
+      [
+       -1402.57,
+       -3992.1
+      ],
+      [
+       -1401.99,
+       -3991.48
+      ],
+      [
+       -1401.38,
+       -3990.89
+      ],
+      [
+       -1400.77,
+       -3990.3
+      ],
+      [
+       -1400.13,
+       -3989.74
+      ],
+      [
+       -1399.49,
+       -3989.18
+      ],
+      [
+       -1398.83,
+       -3988.65
+      ],
+      [
+       -1398.16,
+       -3988.13
+      ],
+      [
+       -1397.74,
+       -3987.82
+      ],
+      [
+       -1397.32,
+       -3987.51
+      ],
+      [
+       -1396.9,
+       -3987.21
+      ],
+      [
+       -1396.47,
+       -3986.92
+      ],
+      [
+       -1396.04,
+       -3986.63
+      ],
+      [
+       -1395.61,
+       -3986.36
+      ],
+      [
+       -1395.16,
+       -3986.08
+      ],
+      [
+       -1394.72,
+       -3985.8
+      ],
+      [
+       -1394.27,
+       -3985.54
+      ],
+      [
+       -1393.82,
+       -3985.29
+      ],
+      [
+       -1393.36,
+       -3985.03
+      ],
+      [
+       -1392.91,
+       -3984.79
+      ],
+      [
+       -1392.45,
+       -3984.55
+      ],
+      [
+       -1391.98,
+       -3984.31
+      ],
+      [
+       -1391.52,
+       -3984.09
+      ],
+      [
+       -1391.05,
+       -3983.86
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 13156958022,
+   "edge": 535,
+   "dir": 1,
+   "toward": [
+    0.5943,
+    0.8042
+   ],
+   "pole": [
+    -1416.43,
+    -3999.55
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1826234913@971+",
+   "class": "catenary",
+   "title": "1826234913@971+ (junctionEdge)",
+   "x": 610.26,
+   "y": -1557.02,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 610.26,
+     "y": -1557.02,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 603.83,
+     "y": -1567.85,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 612.618,
+     "y": -1576.436,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 20 m on)"
+    },
+    {
+     "x": 614.238,
+     "y": -1588.884,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 32 m on)"
+    },
+    {
+     "x": 610.972,
+     "y": -1563.389,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       606.71,
+       -1527.23
+      ],
+      [
+       606.89,
+       -1528.72
+      ],
+      [
+       608.03,
+       -1538.26
+      ],
+      [
+       610.33,
+       -1557.63
+      ],
+      [
+       612.63,
+       -1577.08
+      ],
+      [
+       613.78,
+       -1586.72
+      ],
+      [
+       613.79,
+       -1586.81
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 1826234913,
+   "edge": 971,
+   "dir": 1,
+   "toward": [
+    0.1179,
+    -0.993
+   ],
+   "pole": [
+    603.83,
+    -1567.85
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "7474711956@2046+",
+   "class": "catenary",
+   "title": "7474711956@2046+ (junctionEdge)",
+   "x": 7788.43,
+   "y": 807.15,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7788.43,
+     "y": 807.15,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 7796.57,
+     "y": 810.84,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 7813.947,
+     "y": 812.528,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 26 m on)"
+    },
+    {
+     "x": 7794.672,
+     "y": 808.484,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       7758.76,
+       802.74
+      ],
+      [
+       7759.74,
+       802.85
+      ],
+      [
+       7762.24,
+       803.14
+      ],
+      [
+       7764.72,
+       803.44
+      ],
+      [
+       7767.2,
+       803.76
+      ],
+      [
+       7769.68,
+       804.1
+      ],
+      [
+       7772.14,
+       804.45
+      ],
+      [
+       7774.61,
+       804.81
+      ],
+      [
+       7777.08,
+       805.19
+      ],
+      [
+       7779.55,
+       805.59
+      ],
+      [
+       7782.01,
+       806.0
+      ],
+      [
+       7784.47,
+       806.43
+      ],
+      [
+       7786.93,
+       806.87
+      ],
+      [
+       7789.78,
+       807.4
+      ],
+      [
+       7792.8,
+       807.99
+      ],
+      [
+       7795.82,
+       808.6
+      ],
+      [
+       7799.9,
+       809.44
+      ],
+      [
+       7805.7,
+       810.67
+      ],
+      [
+       7817.8,
+       813.25
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 7474711956,
+   "edge": 2046,
+   "dir": 1,
+   "toward": [
+    0.9829,
+    0.1839
+   ],
+   "pole": [
+    7796.57,
+    810.84
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1572509412@1294+",
+   "class": "catenary",
+   "title": "1572509412@1294+ (junctionEdge)",
+   "x": 1268.3,
+   "y": -1526.51,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1268.3,
+     "y": -1526.51,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 1269.38,
+     "y": -1533.93,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 1284.296,
+     "y": -1528.669,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, unknown, 16 m on)"
+    },
+    {
+     "x": 1295.592,
+     "y": -1530.164,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 28 m on)"
+    },
+    {
+     "x": 1274.672,
+     "y": -1527.403,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, unknown, 6 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1238.55,
+       -1522.7
+      ],
+      [
+       1275.64,
+       -1527.44
+      ],
+      [
+       1295.45,
+       -1529.98
+      ],
+      [
+       1298.06,
+       -1530.32
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 1572509412,
+   "edge": 1294,
+   "dir": 1,
+   "toward": [
+    0.9919,
+    -0.127
+   ],
+   "pole": [
+    1269.38,
+    -1533.93
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "1826645264@1348+",
+   "class": "catenary",
+   "title": "1826645264@1348+ (junctionEdge)",
+   "x": 3065.25,
+   "y": -3840.5,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3065.25,
+     "y": -3840.5,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 3071.11,
+     "y": -3849.26,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    },
+    {
+     "x": 3077.691,
+     "y": -3852.483,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (level, signals, 17 m on)"
+    },
+    {
+     "x": 3080.131,
+     "y": -3855.669,
+     "color": "#3e9dff",
+     "label": "a crossing it guards (tram, signals, 21 m on)"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3037.14,
+       -3831.09
+      ],
+      [
+       3037.86,
+       -3831.16
+      ],
+      [
+       3039.19,
+       -3831.3
+      ],
+      [
+       3039.85,
+       -3831.38
+      ],
+      [
+       3040.84,
+       -3831.52
+      ],
+      [
+       3041.83,
+       -3831.67
+      ],
+      [
+       3043.14,
+       -3831.89
+      ],
+      [
+       3044.45,
+       -3832.14
+      ],
+      [
+       3048.38,
+       -3832.91
+      ],
+      [
+       3049.03,
+       -3833.05
+      ],
+      [
+       3049.68,
+       -3833.2
+      ],
+      [
+       3050.24,
+       -3833.34
+      ],
+      [
+       3050.79,
+       -3833.5
+      ],
+      [
+       3051.34,
+       -3833.67
+      ],
+      [
+       3051.89,
+       -3833.85
+      ],
+      [
+       3052.44,
+       -3834.04
+      ],
+      [
+       3052.99,
+       -3834.23
+      ],
+      [
+       3053.53,
+       -3834.43
+      ],
+      [
+       3054.07,
+       -3834.64
+      ],
+      [
+       3054.6,
+       -3834.85
+      ],
+      [
+       3055.67,
+       -3835.29
+      ],
+      [
+       3056.24,
+       -3835.53
+      ],
+      [
+       3056.82,
+       -3835.79
+      ],
+      [
+       3057.38,
+       -3836.04
+      ],
+      [
+       3057.95,
+       -3836.31
+      ],
+      [
+       3058.51,
+       -3836.58
+      ],
+      [
+       3059.07,
+       -3836.86
+      ],
+      [
+       3059.62,
+       -3837.14
+      ],
+      [
+       3060.18,
+       -3837.43
+      ],
+      [
+       3060.72,
+       -3837.72
+      ],
+      [
+       3061.26,
+       -3838.02
+      ],
+      [
+       3061.81,
+       -3838.33
+      ],
+      [
+       3062.35,
+       -3838.65
+      ],
+      [
+       3062.88,
+       -3838.97
+      ],
+      [
+       3063.41,
+       -3839.29
+      ],
+      [
+       3063.94,
+       -3839.63
+      ],
+      [
+       3064.46,
+       -3839.97
+      ],
+      [
+       3064.97,
+       -3840.31
+      ],
+      [
+       3065.49,
+       -3840.66
+      ],
+      [
+       3066.0,
+       -3841.02
+      ],
+      [
+       3066.5,
+       -3841.38
+      ],
+      [
+       3067.0,
+       -3841.75
+      ],
+      [
+       3067.5,
+       -3842.13
+      ],
+      [
+       3067.99,
+       -3842.51
+      ],
+      [
+       3068.48,
+       -3842.9
+      ],
+      [
+       3068.96,
+       -3843.29
+      ],
+      [
+       3069.44,
+       -3843.69
+      ],
+      [
+       3069.91,
+       -3844.09
+      ],
+      [
+       3070.38,
+       -3844.51
+      ],
+      [
+       3070.84,
+       -3844.92
+      ],
+      [
+       3071.3,
+       -3845.34
+      ],
+      [
+       3071.75,
+       -3845.77
+      ],
+      [
+       3072.2,
+       -3846.2
+      ],
+      [
+       3072.64,
+       -3846.64
+      ],
+      [
+       3073.07,
+       -3847.09
+      ],
+      [
+       3073.5,
+       -3847.53
+      ],
+      [
+       3073.93,
+       -3847.98
+      ],
+      [
+       3074.35,
+       -3848.44
+      ],
+      [
+       3074.76,
+       -3848.9
+      ],
+      [
+       3075.17,
+       -3849.37
+      ],
+      [
+       3075.57,
+       -3849.84
+      ],
+      [
+       3075.96,
+       -3850.31
+      ],
+      [
+       3076.35,
+       -3850.79
+      ],
+      [
+       3076.74,
+       -3851.28
+      ],
+      [
+       3077.12,
+       -3851.77
+      ],
+      [
+       3077.49,
+       -3852.26
+      ],
+      [
+       3077.86,
+       -3852.76
+      ],
+      [
+       3078.22,
+       -3853.26
+      ],
+      [
+       3078.58,
+       -3853.77
+      ],
+      [
+       3078.93,
+       -3854.28
+      ],
+      [
+       3079.27,
+       -3854.8
+      ],
+      [
+       3079.6,
+       -3855.31
+      ],
+      [
+       3079.94,
+       -3855.84
+      ],
+      [
+       3080.26,
+       -3856.36
+      ],
+      [
+       3080.58,
+       -3856.9
+      ],
+      [
+       3080.89,
+       -3857.43
+      ],
+      [
+       3081.2,
+       -3857.97
+      ],
+      [
+       3081.5,
+       -3858.51
+      ],
+      [
+       3081.79,
+       -3859.06
+      ],
+      [
+       3082.08,
+       -3859.61
+      ],
+      [
+       3082.36,
+       -3860.16
+      ],
+      [
+       3082.64,
+       -3860.71
+      ],
+      [
+       3082.91,
+       -3861.27
+      ],
+      [
+       3083.17,
+       -3861.83
+      ],
+      [
+       3083.42,
+       -3862.4
+      ],
+      [
+       3083.68,
+       -3862.97
+      ],
+      [
+       3083.89,
+       -3863.48
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 1826645264,
+   "edge": 1348,
+   "dir": 1,
+   "toward": [
+    0.8254,
+    -0.5645
+   ],
+   "pole": [
+    3071.11,
+    -3849.26
+   ]
+  },
+  {
+   "kind": "tram head pole",
+   "id": "5380246828@233-",
+   "class": "catenary",
+   "title": "5380246828@233- (junctionEdge)",
+   "x": -4502.38,
+   "y": -1358.42,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -4502.38,
+     "y": -1358.42,
+     "label": "the head's place on the track (the tram stops before it)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": -4506.27,
+     "y": -1363.5,
+     "label": "the pole the rule ties it to (catenary)",
+     "color": "#ffd60a"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -4488.79,
+       -1334.45
+      ],
+      [
+       -4488.91,
+       -1334.5
+      ],
+      [
+       -4489.29,
+       -1334.63
+      ],
+      [
+       -4489.66,
+       -1334.77
+      ],
+      [
+       -4490.03,
+       -1334.91
+      ],
+      [
+       -4490.4,
+       -1335.06
+      ],
+      [
+       -4490.77,
+       -1335.22
+      ],
+      [
+       -4491.13,
+       -1335.39
+      ],
+      [
+       -4491.49,
+       -1335.57
+      ],
+      [
+       -4491.84,
+       -1335.74
+      ],
+      [
+       -4492.19,
+       -1335.93
+      ],
+      [
+       -4492.54,
+       -1336.13
+      ],
+      [
+       -4492.88,
+       -1336.33
+      ],
+      [
+       -4493.22,
+       -1336.54
+      ],
+      [
+       -4493.54,
+       -1336.74
+      ],
+      [
+       -4493.86,
+       -1336.96
+      ],
+      [
+       -4494.17,
+       -1337.17
+      ],
+      [
+       -4494.47,
+       -1337.39
+      ],
+      [
+       -4494.78,
+       -1337.63
+      ],
+      [
+       -4495.08,
+       -1337.86
+      ],
+      [
+       -4495.37,
+       -1338.1
+      ],
+      [
+       -4495.66,
+       -1338.35
+      ],
+      [
+       -4495.94,
+       -1338.6
+      ],
+      [
+       -4496.22,
+       -1338.86
+      ],
+      [
+       -4496.5,
+       -1339.12
+      ],
+      [
+       -4496.77,
+       -1339.39
+      ],
+      [
+       -4497.03,
+       -1339.67
+      ],
+      [
+       -4497.3,
+       -1339.95
+      ],
+      [
+       -4497.55,
+       -1340.23
+      ],
+      [
+       -4497.79,
+       -1340.52
+      ],
+      [
+       -4498.04,
+       -1340.81
+      ],
+      [
+       -4498.27,
+       -1341.11
+      ],
+      [
+       -4498.51,
+       -1341.41
+      ],
+      [
+       -4498.73,
+       -1341.72
+      ],
+      [
+       -4498.95,
+       -1342.04
+      ],
+      [
+       -4499.16,
+       -1342.35
+      ],
+      [
+       -4499.38,
+       -1342.67
+      ],
+      [
+       -4499.58,
+       -1343.0
+      ],
+      [
+       -4499.77,
+       -1343.33
+      ],
+      [
+       -4499.97,
+       -1343.67
+      ],
+      [
+       -4500.15,
+       -1344.01
+      ],
+      [
+       -4500.33,
+       -1344.35
+      ],
+      [
+       -4500.5,
+       -1344.7
+      ],
+      [
+       -4500.66,
+       -1345.05
+      ],
+      [
+       -4500.82,
+       -1345.4
+      ],
+      [
+       -4500.97,
+       -1345.76
+      ],
+      [
+       -4501.11,
+       -1346.12
+      ],
+      [
+       -4501.25,
+       -1346.48
+      ],
+      [
+       -4501.38,
+       -1346.85
+      ],
+      [
+       -4501.5,
+       -1347.21
+      ],
+      [
+       -4501.61,
+       -1347.58
+      ],
+      [
+       -4501.72,
+       -1347.95
+      ],
+      [
+       -4501.82,
+       -1348.33
+      ],
+      [
+       -4501.91,
+       -1348.7
+      ],
+      [
+       -4501.99,
+       -1349.08
+      ],
+      [
+       -4502.07,
+       -1349.46
+      ],
+      [
+       -4502.14,
+       -1349.84
+      ],
+      [
+       -4502.2,
+       -1350.22
+      ],
+      [
+       -4502.26,
+       -1350.6
+      ],
+      [
+       -4502.31,
+       -1350.99
+      ],
+      [
+       -4502.35,
+       -1351.37
+      ],
+      [
+       -4502.38,
+       -1351.76
+      ],
+      [
+       -4502.41,
+       -1352.14
+      ],
+      [
+       -4502.44,
+       -1352.92
+      ],
+      [
+       -4502.46,
+       -1353.68
+      ],
+      [
+       -4502.45,
+       -1354.65
+      ],
+      [
+       -4502.41,
+       -1356.58
+      ],
+      [
+       -4502.38,
+       -1358.51
+      ],
+      [
+       -4502.37,
+       -1359.47
+      ],
+      [
+       -4502.37,
+       -1360.44
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the way the tram runs"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1
+   },
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
+   "node": 5380246828,
+   "edge": 233,
+   "dir": -1,
+   "toward": [
+    0.0192,
+    -0.9998
+   ],
+   "pole": [
+    -4506.27,
+    -1363.5
+   ]
+  }
+ ]
+}

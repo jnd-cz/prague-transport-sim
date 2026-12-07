@@ -222,6 +222,10 @@ export function carPose(hf, x, y, hx, hy, a = 1.6, b = 0.8) {
   return { z: (zf + zb) / 2, pitch: Math.atan2(zf - zb, 2 * a), roll: Math.atan2(zl - zr, 2 * b) };
 }
 
+// a road the survey's deck carries (Traffic._deckFn): a point this near its stretch's chord (half a wide road and its
+// curve) reads the deck within DECK_JOIN m of the span (tools/network.py's)
+const DECK_NEAR = 12, DECK_JOIN = 1, DECK_PAST = 10, DECK_EASE = 8;
+
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
 const LEVEL_APART = 2.5;
@@ -268,6 +272,7 @@ export class Traffic {
     // exactly as the road is drawn (ground.way: the span of the whole chain of its ways, its ends the build's,
     // tools/network.py heights, #682); in a road tunnel its floor between the portals
     this.surfaceFn = (r) => {
+      if (!r.b && !r.t && r.dk) return this._deckFn(r.dk, ground);
       if (!r.b && !r.t) return (x, y) => ground.surface(x, y);
       const src = ways[r.way], w = ground.way(src.way || src.p, !r.t, !!r.t);
       return (x, y) => w(x, y) + 0.12;
@@ -285,7 +290,7 @@ export class Traffic {
     for (const R of N.roads) {
       const road = { path: new Path(pts(R.p)), w: R.w, o: R.o || 0, tram: R.tram, b: R.b || 0, t: R.t || 0, ln: R.ln, lf: R.lf, lb: R.lb,
         ends: R.ends, way: R.way, fitLo: R.lo ? m(R.lo) : null, fitHi: R.hi ? m(R.hi) : null, fitMed: R.med ? R.med.map(m) : null,
-        trk: R.trk ? R.trk.map(m) : null };
+        trk: R.trk ? R.trk.map(m) : null, dk: R.dk ? R.dk.map(m) : null };
       road.hf = this.surfaceFn(road);
       this.roads.push(road);
       if (road.path.length >= 15) addIndex('r', this.roads.length - 1, road.path); // spawn only on real streets
@@ -370,6 +375,36 @@ export class Traffic {
     this.ahead = [];
     this.oncoming = [];
     this.spawnTimer = 3;
+  }
+
+  // what a road OSM tags no bridge stands on where the survey's deck carries it (tools/network.py deck_stretches, #1018:
+  // Hlavní nádraží's ramp over the tram's cutting, its cars 7.5 m down on the cutting's floor under the deck): on each
+  // stretch [xa, ya, za, xb, yb, zb] the deck nearest the span between the road's own surface where it comes onto the
+  // deck and where it leaves it (within DECK_JOIN, the build's), on the stretch where no deck is the span (never under
+  // the street: an abutment the survey draws in the slope beside it), off the stretches the street's surface
+  _deckFn(dk, ground) {
+    return (x, y) => {
+      for (const [xa, ya, za, xb, yb, zb] of dk) {
+        const ex = xb - xa, ey = yb - ya, l2 = ex * ex + ey * ey || 1e-9, len = Math.sqrt(l2);
+        const t = ((x - xa) * ex + (y - ya) * ey) / l2, e = DECK_PAST / len;
+        if (t < -e || t > 1 + e || (xa + ex * t - x) ** 2 + (ya + ey * t - y) ** 2 > DECK_NEAR * DECK_NEAR) continue;
+        const span = za + (zb - za) * t, z = ground.dtm?.deckAt(x, y, span, DECK_JOIN);
+        if (z !== null && z !== undefined) {
+          // (eased onto the deck over DECK_EASE m from each end, where the span starts at the street's own height: a
+          // deck's edge 0.2-0.3 m over the street drawn before it pitched the cars 13 % eased over 3 m, Hlavní nádraží's
+          // sister ramp)
+          const k = Math.min(1, Math.max(0, Math.min(t, 1 - t) * len / DECK_EASE));
+          return span + (z + 0.02 - span) * k;
+        }
+        // (past a stretch's ends a deck near the span continued, else the street: the road's own end lies where its
+        // junction's connector runs on over the deck, and fell to the street there, a dip of 0.5 m; held at the end's
+        // height, a car stood on it 12 m on)
+        if (t < 0 || t > 1) continue;
+        // (between the deck's end and where the road meets it again: the span, never under the street)
+        return Math.max(span, ground.surface(x, y));
+      }
+      return ground.surface(x, y);
+    };
   }
 
   // ------------------------------------------------------------------ lane graph
@@ -469,7 +504,7 @@ export class Traffic {
       c = { id: key, from: a, to: b, at: a.to, path: new Path(pts) };
       // its surface: the two lanes' surfaces, blended along it (they meet at a bridge end)
       const ha = a.road.hf, hb = b.road.hf;
-      c.hf = ha === hb || !(a.road.b || b.road.b) ? ha : (x, y) => {
+      c.hf = ha === hb || !(a.road.b || b.road.b || a.road.dk || b.road.dk) ? ha : (x, y) => {
         const t = Math.max(0, Math.min(1, ((x - p0.x) * (p1.x - p0.x) + (y - p0.y) * (p1.y - p0.y)) / (d * d)));
         return ha(x, y) * (1 - t) + hb(x, y) * t;
       };
@@ -566,21 +601,39 @@ export class Traffic {
   // each AI tram, #168): a tram stands for a car whose waits come back to it. A car cannot back off in this model, so
   // once the circle has stood TRAM_CIRCLE s the same, every agent of it standing (no tram dwelling or leaving), the car
   // the tram waits for leaves (fades out, as at the edge of the traffic area), ours's first; never a car driven through
-  // the tram. Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
+  // the tram. So too a tram whose waits run through cars into a circle of cars it is not of: the circle's car they reach
+  // leaves (#733). Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
   _tramCircles(dt) {
     const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
     const standing = (a) => (a.kind === 'road' ? (a.vNow ?? 0) < STAND_V : (a.v ?? 0) < STAND_V && !(a.dwell > 0) && !a.leaving);
     const name = (a) => (a === ours ? 'our tram' : `${a.kind === 'road' ? 'car' : 'tram'}${a.id}`);
-    const now = new Map();
+    const now = new Map(), carRing = new Map();
     for (const ring of circles([...trams, ...cars])) {
       const t = ring.includes(ours) ? ours : ring.find((a) => trams.includes(a));
-      if (!t || !ring.every(standing)) continue;
+      if (!t) { for (const a of ring) carRing.set(a, ring); continue; }
+      if (!ring.every(standing)) continue;
       const car = t.waitFor?.kind === 'road' && ring.includes(t.waitFor) ? t.waitFor : ring.find((a) => a.kind === 'road');
       if (!car) continue;
       const key = ring.map(name).join('>');
       const before = this._tramRings?.get(key);
       now.set(key, { ring, car, t: before ? before.t + dt : 0 });
+    }
+    // (and a tram held by a circle of cars it is not of: its waits reach the circle through cars. Such a circle stood for good
+    // where no car of it could clear the tracks, each halting 8 m short of the car it waited for; then the circle's car the
+    // waits reach leaves, which lets the rest of it and the tram go on. #733: line 37 seed 4 at Spojovací on #1080's branch,
+    // a car on our rails waited for one that waited for one held off the tracks for one held so by the car on our rails;
+    // our tram stood at its first stop for good)
+    for (const t of trams) {
+      if (!standing(t)) continue;
+      const chain = [t];
+      let a = t.waitFor;
+      while (a?.kind === 'road' && !carRing.has(a) && chain.length < 12) { chain.push(a); a = a.waitFor; }
+      const ring = a && carRing.get(a);
+      if (!ring || !chain.every(standing) || !ring.every(standing)) continue;
+      const key = chain.map(name).join('>') + ' | ' + ring.map(name).join('>');
+      const before = this._tramRings?.get(key);
+      now.set(key, { ring: [...chain, ...ring], car: a, t: before ? before.t + dt : 0 });
     }
     this._tramRings = now;
     for (const [key, e] of now) {
@@ -791,6 +844,7 @@ export class Traffic {
     // and what held them in the last step. None moves before all have planned, so which car the loop takes first decides
     // nothing (#566; before, a car planned after another saw it already moved, and its leader and its hold of this step).
     const plans = new Map();
+    for (const c of live) c.kcFor0 = c.keepClear ? c.kcFor : null; // (whom each was held off the tracks for, as the last step left it: _crossedBy)
     for (const c of cars) {
       if (c.active) {
         const seq = this._seq(c);
@@ -1339,8 +1393,16 @@ export class Traffic {
       }
       if (!hit) continue;
       if (hit.d <= o.half) { // (on it now: holds c unless it is leaving along c's way)
-        if (!(vo > 2 && p.hx * hit.k.hx + p.hy * hit.k.hy > 0.5)) return o;
-        continue;
+        if (vo > 2 && p.hx * hit.k.hx + p.hy * hit.k.hy > 0.5) continue;
+        // (unless o is held off its tracks for c the same way, each on the other's stretch past them: then one goes, by the
+        // order the circles take, the one from the right, else the lower id, read alike from both. Each held the other
+        // for good and no circle let one go, as one held off the tracks is never let go: line 17 at (3006, 4461), seeds 3
+        // and 4 on #683's branch, a connector whose junction lanes loop back by the lane the other entered, #1075)
+        if (o.kcFor0 === c) {
+          const pc = c.path.at(c.s), cR = fromRight(p, pc), oR = fromRight(pc, p);
+          if (cR !== oR ? cR : c.id < o.id) continue;
+        }
+        return o;
       }
       if (vo < 0.5) continue; // (standing short of it: not coming)
       // (one waiting for it keeps waiting until it is by: else, slowing for it, it would get there later, find it by first

@@ -72,7 +72,7 @@ class TrafficScenes(unittest.TestCase):
 
     def test_the_order_the_cars_stand_in_decides_nothing(self):
         # (each step plans every car from the state at its start, and goes through them by id, #566)
-        for name in ('junction', 'queueBeyond', 'sideRoad', 'queuePastTrack', 'crossPastTrack'):
+        for name in ('junction', 'queueBeyond', 'sideRoad', 'queuePastTrack', 'crossPastTrack', 'crossedEachOther', 'crossedCircle'):
             with self.subTest(name):
                 r = self.page.evaluate(ORDER, name)
                 self.assertGreaterEqual(r['cars'], 3)
@@ -129,6 +129,25 @@ class TrafficScenes(unittest.TestCase):
         self.assertGreater(r['atCross'], 2.6)
         self.assertGreater(r['clear'], 2.6)
         self.assertIsNotNone(r['through'])
+
+    def test_two_cars_each_on_the_others_way_past_the_track_one_goes(self):
+        # (#1075, line 17 at (3006, 4461), seeds 3 and 4 on #683's branch: each held the other off the track for good)
+        r = self.play('crossedEachOther')
+        self.clean(r)
+        self.assertIsNotNone(r['a'])
+        self.assertIsNotNone(r['b'])
+        self.assertLess(max(r['a'], r['b']), 20)
+
+    def test_a_circle_of_cars_holding_our_tram_is_broken(self):
+        # (#733, line 37 seed 4 at Spojovací on #1080's branch: a car on our rails behind a queue whose head was held off the
+        # track by a car held so by the first; none could clear the tracks, and our tram stood for good. After TRAM_CIRCLE
+        # (30 s) the circle's car our tram waits for leaves)
+        r = self.play('crossedCircle')
+        self.clean(r)
+        self.assertEqual(r['broken'], 1)
+        self.assertIsNotNone(r['a'])
+        self.assertIsNotNone(r['e'])
+        self.assertLess(max(r['a'], r['e']), 50)
 
     def test_a_car_on_the_opposite_track_waits_there_for_our_tram(self):
         # (#602: past the group's first band it went on over ours, stopping only for a tram's body there; our tram hit it,

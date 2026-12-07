@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The tram heads where they stand (tools/city_heads.py, #1035): python -P -E tools/test_city_heads.py.
+
+Made-up points in metres round a head on a straight track along x: the pole in the window, the right side first;
+the crossings a head guards along a route to past its junction's middle; an answer made a fact, kept or against."""
+import os
+import sys
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_heads as ch  # noqa: E402
+
+
+def tree(pts):
+    P = np.asarray(pts, float).reshape(-1, 2)
+    return P, [("signal", f"p{i}") for i in range(len(P))], shapely.STRtree(shapely.points(P))
+
+
+class Net:
+    """Straight edges along x, each 200 m."""
+    length = [200.0, 200.0, 200.0]
+
+    def at(self, e, m):
+        return (200.0 * e + m, 0.0)
+
+    def heading(self, e, m):
+        return (1.0, 0.0)
+
+
+class Pole(unittest.TestCase):
+    def test_the_survey_point_nearest_the_spot_else_the_spot(self):
+        # (the tram at (0, 0) runs +x, its right is -y: the spot 5.5 m on, 3.4 m right is (5.5, -3.4))
+        self.assertEqual(ch.spot(0, 0, 1, 0), (5.5, -3.4))
+        # (a point 2 m from the spot on the right, one nearer the head's place, one on the left, one on the track)
+        P, ids, t = tree([(7, -4.5), (0.5, -3), (5.5, 3.4), (5.5, -0.2)])
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("survey", 0, [7.0, -4.5]))
+        # (none on the right within REACH m of it or within OUT_MAX m out: a pole of its own at the spot, or at the
+        # footway's crossing it guards 9 m on)
+        P, ids, t = tree([(5.5, 3.4), (6, -8), (20, -3)])
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t), ("rule", None, [5.5, -3.4]))
+        self.assertEqual(ch.pole_of(0, 0, 1, 0, P, t, 9.0), ("crossing", None, [9.0, -3.4]))
+
+
+class Guards(unittest.TestCase):
+    def test_the_crossings_ahead_to_past_the_junctions_middle(self):
+        # (the head at edge 0 m 150 running +; the route on over edges 0 and 1; the junction's middle at edge 1 m 10:
+        # it guards the crossings from 150 on to 25 m past that, on both edges; not one behind it nor one far on)
+        rec = {"at": [0, 150.0], "dir": 1, "cross": [1, 10.0]}
+        routes_on = {(0, 1): [[(0, 1, 0.0, 200.0), (1, 1, 0.0, 200.0), (2, 1, 0.0, 200.0)]]}
+        crossings_on = {0: [(140.0, 0), (160.0, 1), (195.0, 2)], 1: [(20.0, 3), (34.0, 4), (80.0, 5)]}
+        got = ch.guarded(rec, Net(), routes_on, crossings_on)
+        self.assertEqual(sorted((k, round(v)) for k, v in got.items()), [(1, 10), (2, 45), (3, 70), (4, 84)])
+        # (no route through it: along its own edge, GUARD_NONE m: the one 10 m on, not the one 45 m on)
+        got = ch.guarded({"at": [0, 150.0], "dir": 1}, Net(), {}, crossings_on)
+        self.assertEqual(sorted(got), [1])
+
+
+class Answers(unittest.TestCase):
+    def setUp(self):
+        self.res = {"net": Net(), "heads": [{"id": "5@0+", "at": [0, 100.0], "dir": 1}]}
+        self.card = {"id": "5@0+", "node": 5, "edge": 0, "dir": 1, "toward": [1.0, 0.0], "x": 100.0, "y": 0.0,
+                     "class": "survey", "pole": [104.0, -3.0], "options": [ch.RIGHT, ch.ELSE, ch.NONE_HERE, ch.UNSURE]}
+
+    def test_an_answer_is_a_fact_kept_or_against_its_rule(self):
+        f = ch.fact(self.card, {"v": ch.RIGHT}, "2026-12-06", self.res)
+        self.assertEqual((f["pole"], f["head"], f["poleKept"], f["poleClass"]), ([104.0, -3.0], True, True, "survey"))
+        # (placed 2.2 m from the rule's pole: kept; 16 m: against)
+        self.assertTrue(ch.fact(self.card, {"v": ch.ELSE, "px": 106.0, "py": -2.0}, "d", self.res)["poleKept"])
+        f = ch.fact(self.card, {"v": ch.ELSE, "px": 90.0, "py": 6.0}, "d", self.res)
+        self.assertEqual((f["pole"], f["poleKept"]), ([90.0, 6.0], False))
+        # (onto #1068's fact of the head: its answer and stop line kept, the pole the newer answer's)
+        old = {"id": "5@0+", "head": True, "at": [98.0, 0.0], "pole": [101.0, -3.0], "class": "mapped", "answer": "wrong"}
+        m = ch.merged(old, f)
+        self.assertEqual((m["class"], m["answer"], m["at"], m["pole"], m["poleKept"]), ("mapped", "wrong", [98.0, 0.0], [90.0, 6.0], False))
+        f = ch.fact(self.card, {"v": ch.NONE_HERE}, "d", self.res)
+        self.assertEqual((f["head"], f["poleKept"], "pole" in f), (False, False, False))
+        self.assertFalse(ch.merged(old, f)["head"])
+        self.assertEqual(ch.fact(self.card, {"v": ch.ELSE}, "d", self.res), "its head was not placed")
+        self.assertEqual(ch.fact(self.card, {"v": ch.UNSURE}, "d", self.res), "unsure")
+
+    def test_the_verdicts_are_the_rule_as_it_is_now_against_the_answered_pole(self):
+        heads = [{"id": "5@0+", "_rule": ("survey", [104.0, -3.0])}, {"id": "6@0+", "_rule": ("rule", [5.5, -3.4])},
+                 {"id": "7@0+", "_rule": ("rule", [0.0, 0.0])}]
+        truth = {"tramSignals": {"facts": [{"id": "5@0+", "pole": [105.0, -2.0]}, {"id": "6@0+", "pole": [15.0, -3.4]}]}}
+        self.assertEqual(ch.verdicts({"heads": heads}, truth), {"5@0+": True, "6@0+": False})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

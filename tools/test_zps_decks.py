@@ -56,7 +56,7 @@ class Check(unittest.TestCase):
         model = zd.Model(bridge(0, 0, 40, 20, DECK))
         a = square(0, 0, 10, [DECK - 0.7, DECK - 0.7, DECK - 0.7, GROUND])  # (one corner took the ground's line)
         out = zd.check([a], model, NO_RAILS)
-        self.assertEqual(out["vertices"], {"model": 1, "rails": 0, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 1, "rails": 0, "surface": 0, "inside": 0})
         self.assertAlmostEqual(a["r"][3][2], DECK - 0.7)
 
     def test_the_neighbours_offset_where_the_area_has_none_on_it(self):
@@ -118,8 +118,94 @@ class Check(unittest.TestCase):
         rails = zd.Rails((x, np.full(31, 5.0), np.full(31, 193.25)), lambda x, y: np.full(np.shape(x), 187.95))
         a = square(0, 0, 10, [193.2, 193.2, 187.9, 193.2])
         out = zd.check([a], zd.Model(), rails)
-        self.assertEqual(out["vertices"], {"model": 0, "rails": 1, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 1, "surface": 0, "inside": 0})
         self.assertAlmostEqual(a["r"][2][2], 193.2)
+
+    def test_the_surface_where_neither_is(self):
+        """Hlavní nádraží's ramp by the station: no model, no rails; the surface model gives the deck's top, a corner on
+        the storey below takes it less the deck's own offset; one under a tree's crown, and an area under a roof with
+        every corner under the surface, keep their heights."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.full(np.shape(E), DECK + zd.SURFACE_OFFSET)
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        import shapely
+        crown = shapely.Point(31.0, 1.0).buffer(zd.CROWN)
+        surface = zd.Surface(Dsm(), Id(), cover=crown, ground=ground)
+        ramp = square(0, 0, 10, [DECK - 0.2, DECK - 0.2, DECK - 0.2, GROUND])
+        treed = square(30, 0, 10, [GROUND, DECK - 0.2, DECK - 0.2, DECK - 0.2])  # (its first corner under the crown)
+        roofed = square(60, 0, 10, GROUND + 3.0)  # (a paved yard under a roof: no corner on the surface)
+        out = zd.check([ramp, treed, roofed], zd.Model(), NO_RAILS, surface)
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "surface": 1, "inside": 0})
+        self.assertAlmostEqual(ramp["r"][3][2], DECK - 0.2)
+        self.assertEqual(treed["r"][0][2], GROUND)
+        self.assertEqual([q[2] for q in roofed["r"]], [GROUND + 3.0] * 4)
+
+    def test_a_peak_over_the_surface(self):
+        """Hlavní nádraží's ramp: a corner 3 m over the surface the deck's others lie on comes down to it."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.full(np.shape(E), DECK + zd.SURFACE_OFFSET)
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        a = square(0, 0, 10, [DECK, DECK, DECK + 3.0, DECK])
+        out = zd.check([a], zd.Model(), NO_RAILS, zd.Surface(Dsm(), Id(), ground=ground))
+        self.assertEqual(out["vertices"]["surface"], 1)
+        self.assertAlmostEqual(a["r"][2][2], DECK)
+
+    def test_a_corner_comes_down_only_to_its_decks_level(self):
+        """Line 17's bridge: where the surface sees the storey below and a corner of the deck lies there, agreeing with
+        it, the deck's corners over it stay (walked from a corner on the deck's own level, the surface steps)."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.where(np.asarray(N) > 5, GROUND, DECK) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        a = area([(0, 0, DECK), (10, 0, DECK), (10, 10, DECK), (8, 10, GROUND), (0, 10, DECK)])
+        out = zd.check([a], zd.Model(), NO_RAILS, zd.Surface(Dsm(), Id(), ground=ground))
+        self.assertEqual(out["vertices"]["surface"], 0)
+        self.assertEqual([q[2] for q in a["r"]], [DECK, DECK, DECK, GROUND, DECK])
+
+    def test_the_walk_starts_where_the_surface_sees_its_corner(self):
+        """Line 17's bridge: the surface reads the quay 1 m inside a corner Mosty 3D holds on the deck; a walk from it
+        would run on the quay and bring the deck's corner off the model down to it. It starts from a corner the surface
+        sees, and steps."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.where(np.asarray(N) < 3, DECK, GROUND) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        model = zd.Model(bridge(0, 0, 12, 10, DECK + 1))
+        a = area([(0, 0, DECK), (20, 0, DECK), (20, 10, DECK), (12, 10, DECK)])
+        out = zd.check([a], model, NO_RAILS, zd.Surface(Dsm(), Id(), ground=ground))
+        self.assertEqual(out["vertices"]["surface"], 0)
+        self.assertEqual(a["r"][2][2], DECK)
+
+    def test_a_lower_deck_under_the_surface(self):
+        """A lower deck 4 m over the ground, partly under a higher bridge the surface sees: its corners under the
+        bridge lie on no ground, and stay (the Chotkova ramp over a sidewalk at Klárov)."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.where(np.asarray(E) < 5, GROUND + 4.0, DECK) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        surface = zd.Surface(Dsm(), Id(), ground=ground)
+        lower = area([(-10, 0, GROUND + 4), (0, 0, GROUND + 4), (10, 0, GROUND + 4), (10, 10, GROUND + 4),
+                      (0, 10, GROUND + 4), (-10, 10, GROUND + 4)])
+        out = zd.check([lower], zd.Model(), NO_RAILS, surface)
+        self.assertEqual(out["vertices"]["surface"], 0)
+        self.assertEqual([q[2] for q in lower["r"]], [GROUND + 4] * 6)
 
     def test_past_the_models_side_the_rails_of_the_same_deck(self):
         """Krejcárek: the deck's corners on the model also agree with the rails; a tram area past the model's side sags."""
@@ -151,7 +237,7 @@ class Check(unittest.TestCase):
         walls = [square(0, 0, 10, GROUND, cls=c) for c in ("wall", "stairs", "roof", "underpass", "tunnel")]
         walls.append(square(0, 0, 10, GROUND, level=0))
         out = zd.check(walls, model, NO_RAILS)
-        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "inside": 0})
+        self.assertEqual(out["vertices"], {"model": 0, "rails": 0, "surface": 0, "inside": 0})
 
 
 class Split(unittest.TestCase):
@@ -215,6 +301,221 @@ class Split(unittest.TestCase):
         areas = [a]
         self.assertEqual(zd.split(areas, model), {"areas": 0, "pieces": 0})
         self.assertEqual(len(areas), 1)
+
+
+def ramp(zs_end=None, low=None):
+    """A ramp 30 x 10 m falling 5 % along x from 205 m, its corners every 10 m; zs_end: the heights of its two corners at
+    x = 0 (another deck's edge over it); low: the two corners at x = 30 put there (the storey under it)."""
+    pts = [(0, 0), (10, 0), (20, 0), (30, 0), (30, 10), (20, 10), (10, 10), (0, 10)]
+    r = [[x, y, round(205.0 - 0.05 * x, 2)] for x, y in pts]
+    if zs_end is not None:
+        r[0][2] = r[7][2] = zs_end
+    if low is not None:
+        for q in r:
+            if q[0] >= 30:
+                q[2] = low
+    return {"c": "road", "l": 1, "r": r}
+
+
+def held(out):
+    """storeys's counts, and the reason its one held area was held."""
+    c = {k: v for k, v in out.items() if k != "heldAreas"}
+    if out["heldAreas"]:
+        c["why"] = out["heldAreas"][0]["why"]
+    return c
+
+
+class Storeys(unittest.TestCase):
+    def test_two_corners_on_the_deck_over_it_take_the_ramps_plane(self):
+        """Hlavní nádraží's road 1258: the ramp's two corners on the Magistrála deck's edge, 3 m up within 3 m."""
+        a = ramp(zs_end=208.5)
+        checked = {(0, 0, 0): 208.5, (0, 0, 7): 208.5, (0, 0, 3): 203.5}
+        out = zd.storeys([a], ground, checked)
+        self.assertEqual(held(out), {"areas": 1, "vertices": 2, "held": 0, "found": 1})
+        self.assertAlmostEqual(a["r"][0][2], 205.0)
+        self.assertAlmostEqual(a["r"][7][2], 205.0)
+        self.assertEqual(set(checked), {(0, 0, 3)})
+
+    def test_the_storey_below_takes_the_decks_plane(self):
+        """The issue's case: the outline's corners on the floor under the deck go up to its plane."""
+        a = ramp(low=GROUND)
+        out = zd.storeys([a], ground)
+        self.assertEqual(out["vertices"], 2)
+        self.assertAlmostEqual(a["r"][3][2], 203.5)
+        self.assertAlmostEqual(a["r"][4][2], 203.5)
+
+    def test_never_down_to_the_storey_below(self):
+        """The longest storey on the ground and a shorter one over it: the area stays, held."""
+        a = ramp(zs_end=208.5)
+        for q in a["r"]:
+            q[2] = GROUND if q[2] < 206 else DECK
+        before = [q[2] for q in a["r"]]
+        out = zd.storeys([a], ground)
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "on the ground"})
+        self.assertEqual([q[2] for q in a["r"]], before)
+
+    def test_never_under_the_ground(self):
+        """Národní divadlo's bridgehead: two corners on the street, the longest storey by the quay 5 m under it; lowered
+        to that storey's plane they would be under the ground: they stay."""
+        a = ramp(zs_end=208.5)
+
+        def street(x, y):
+            return np.where(np.asarray(x) < 5, 208.0, 190.0)
+        out = zd.storeys([a], street)
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "under the ground"})
+        self.assertEqual(a["r"][0][2], 208.5)
+
+    def surface(self, f):
+        """A Surface whose model reads f(x, y) (plus the model's offset) at each corner's point inside its area."""
+        class Dsm:
+            def sample(self, E, N):
+                return np.asarray(f(np.asarray(E, float), np.asarray(N, float)), float) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        return zd.Surface(Dsm(), Id(), ground=ground)
+
+    def test_under_another_deck_the_surface_sees_that_one(self):
+        """Hlavní nádraží: the surface 208.5 m over the two corners, the ramp's own elsewhere: they take the ramp's plane."""
+        a = ramp(zs_end=208.5)
+        sf = self.surface(lambda x, y: np.where(x < 5, 208.5, 205.0 - 0.05 * x))
+        self.assertEqual(zd.storeys([a], ground, surface=sf)["vertices"], 2)
+        self.assertAlmostEqual(a["r"][0][2], 205.0)
+
+    def test_nothing_goes_up_over_the_surface(self):
+        """Výtoň: the surface sees the floor where a run would go up to the area's longest storey: it stays."""
+        a = ramp(low=GROUND)
+        sf = self.surface(lambda x, y: np.where(x > 25, GROUND, 205.0 - 0.05 * x))
+        out = zd.storeys([a], ground, surface=sf)
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "over the surface"})
+        self.assertEqual(a["r"][3][2], GROUND)
+
+    def test_the_surface_sees_the_runs_storey(self):
+        """The surface on the run's heights and off the longest storey's by metres: the run's is the deck; it stays."""
+        a = ramp(zs_end=208.5)
+        sf = self.surface(lambda x, y: np.full(np.shape(x), 208.5))
+        out = zd.storeys([a], ground, surface=sf)
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 1, "found": 1, "why": "the surface's storey"})
+        self.assertEqual(a["r"][0][2], 208.5)
+
+    def test_a_ramp_without_steps_stays(self):
+        """10 m up over 100 m in corners 20 m apart: a slope, no step; 3 m over 20 m (15 %) is none either."""
+        a = area([(x, 0, GROUND + 0.1 * x) for x in range(0, 101, 20)] + [(x, 10, GROUND + 0.1 * x) for x in range(100, -1, -20)])
+        b = area([(0, 0, DECK), (20, 0, DECK + 3), (20, 10, DECK + 3), (0, 10, DECK)])
+        out = zd.storeys([a, b], ground)
+        self.assertEqual(held(out), {"areas": 0, "vertices": 0, "held": 0, "found": 0})
+
+    def test_not_decks_and_level_0(self):
+        a, b = ramp(zs_end=208.5), ramp(zs_end=208.5)
+        a["c"], b["l"] = "wall", 0
+        self.assertEqual(zd.storeys([a, b], ground)["vertices"], 0)
+
+    def test_the_plane_along_one_side(self):
+        """The own storey one straight side: the run off it takes the line along it, no tilt across."""
+        r = ([[x, 0, 205.0 - 0.05 * x] for x in (0, 10, 20, 30)] + [[30, 1, 203.5], [20, 1, 208.0], [10, 1, 208.0]]
+             + [[0, 1, 205.0]])
+        a = area(r)
+        self.assertEqual(zd.storeys([a], ground)["vertices"], 2)
+        self.assertAlmostEqual(a["r"][5][2], 204.0)
+        self.assertAlmostEqual(a["r"][6][2], 204.5)
+
+
+class Invent(unittest.TestCase):
+    """A deck the survey does not draw where a car road runs on a structure the surface model sees (#1018)."""
+
+    def surface(self, f):
+        class Dsm:
+            def sample(self, E, N):
+                return np.asarray(f(np.asarray(E, float), np.asarray(N, float)), float) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        return zd.Surface(Dsm(), Id(), ground=ground)
+
+    ROAD = {"p": [[0, 0], [100, 0]], "w": 8, "c": 1}
+
+    @staticmethod
+    def cutting(x, y):
+        """The terrain: 200 m, a cutting 8 m deep from x 40 to 60."""
+        x = np.asarray(x, float)
+        return np.where((x > 40) & (x < 60), 192.0, GROUND)
+
+    def test_the_rest_of_a_bridge_the_survey_draws_half_of(self):
+        """Hlavní nádraží's ramp: the survey's deck from the street over the first half of the bridge, 0.4 m over the
+        surface model; the rest invented at the surface model's height, and both on one offset from it, blended from
+        the survey deck's 0.4 m at its abutment (x 36, 4 m before the road comes on) to the street's height where it
+        leaves (x 60). The survey's deck gives the road's band over the run to the deck along it, cut at x 40.5."""
+        deck = area([(38, -4, 200.4), (50, -4, 200.4), (50, 4, 200.4), (38, 4, 200.4)])
+        areas = [deck]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["areas"], out["roads"], out["moved"], out["cut"]), (1, 1, 4, 1))
+        r = np.asarray(deck["r"], float)
+        self.assertEqual((r[:, 0].min(), r[:, 0].max()), (38, 40.5))
+        self.assertTrue(np.allclose(r[:, 2], 200 + 0.4 * (60 - r[:, 0]) / 24, atol=0.015))
+        new = np.asarray(areas[1]["r"], float)
+        self.assertEqual((areas[1]["l"], areas[1]["c"], areas[1]["inv"]), (1, "road", 1))
+        self.assertAlmostEqual(new[:, 0].min(), 40.5, delta=0.1)
+        self.assertAlmostEqual(new[:, 0].max(), 59.5, delta=0.6)
+        self.assertAlmostEqual(new[np.argmin(new[:, 0]), 2], 200.325, delta=0.01)
+        mid = np.abs(new[:, 0] - 50) < 1.5
+        self.assertTrue(np.allclose(new[mid, 2], 200.167, atol=0.04))
+        self.assertLess(new[np.argmax(new[:, 0]), 2], 200.05)  # (the street there: the terrain, the surface's)
+        self.assertAlmostEqual(new[:, 1].max() - new[:, 1].min(), 8, delta=0.1)
+
+    def test_a_bridge_the_survey_draws_whole_is_left_to_it(self):
+        deck = area([(38, -4, 200.4), (62, -4, 200.4), (62, 4, 200.4), (38, 4, 200.4)])
+        areas = [deck]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["areas"], out["moved"], out["cut"], len(areas)), (0, 0, 0, 1))
+        self.assertEqual([q[2] for q in deck["r"]], [200.4] * 4)
+
+    def test_a_deck_over_the_road_keeps_its_outline(self):
+        """A survey road deck 5 m over the road's profile (a bridge over the ramp) is not cut, the band goes round it."""
+        over = area([(45, -4, 205.0), (48, -4, 205.0), (48, 4, 205.0), (45, 4, 205.0)])
+        areas = [over]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual((out["cut"], len(over["r"])), (0, 4))
+        self.assertEqual(out["areas"], 2)
+
+    def test_the_end_meets_the_street_not_a_road_drawn_down_into_the_cutting(self):
+        """Hlavní nádraží's ramp: where it leaves the deck, the survey draws the connector's road at level 0 going down
+        into the cutting under it; the deck ends at the terrain's height, which the street keeps, not 0.5 m under it."""
+        conn = area([(55, -4, 192.0), (75, -4, 199.0), (75, 4, 199.0), (55, 4, 192.0)], level=0)
+        areas = [conn]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 1)
+        new = np.asarray(areas[1]["r"], float)
+        self.assertGreater(new[np.argmax(new[:, 0]), 2], 199.9)
+
+    def test_a_street_under_a_bridge(self):
+        """The surface steps up to the bridge over the street: the road does not come onto it, nothing is invented."""
+        bridge = lambda x, y: np.where((np.asarray(x) > 40) & (np.asarray(x) < 60), 207.0, GROUND)  # noqa: E731
+        areas = []
+        out = zd.invent(areas, [self.ROAD], self.surface(bridge), ground)
+        self.assertEqual(out["areas"], 0)
+
+    def test_a_bridge_the_survey_does_not_draw(self):
+        areas = []
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 1)
+        new = np.asarray(areas[0]["r"], float)
+        self.assertAlmostEqual(new[:, 0].min(), 40.5, delta=0.6)
+        self.assertTrue(np.allclose(new[:, 2], 200.0, atol=0.01))
+
+    def test_a_culvert_the_survey_draws_the_street_over(self):
+        """The terrain dips under the road, the survey draws the street across at its level: no deck."""
+        street = area([(30, -4, 200.0), (70, -4, 200.0), (70, 4, 200.0), (30, 4, 200.0)], level=0)
+        areas = [street]
+        out = zd.invent(areas, [self.ROAD], self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 0)
+
+    def test_not_a_bridge_or_a_footway(self):
+        areas = []
+        roads = [dict(self.ROAD, b=1), dict(self.ROAD, f=1, c=0), dict(self.ROAD, w=3)]
+        out = zd.invent(areas, roads, self.surface(lambda x, y: np.full(np.shape(x), 200.0)), self.cutting)
+        self.assertEqual(out["areas"], 0)
 
 
 class Openings(unittest.TestCase):

@@ -251,6 +251,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
 | `city_placement` (once) | `city.placement.json` | what stands on the track per edge and direction (#1025): the signals with their rules' outputs, the stops with their signs and stop points, OSM's crossings and the roads over the track, by `placement.py`'s rules along every timetable route and, for the edges no route takes, the track through them; after `city_platforms`, `dtm --city` and `tram_feed` (2.5 min). `--check` sets the five lines' own direction beside their line files, every difference with its case, and counts the second direction (`reports/city_placement.check.json`) |
 | `street_graph` (once) | `city.roads.json`, `city.footways.json` | the city's road and footway graphs beside the track graph (#16): OSM's ways in the city's tiles split where two share a node, nodes by OSM's node IDs; one record per crossing of a road or a footway with the track, and of a footway with a road, with its places on each graph; the junctions (OSM's nodes joined by short edges) and each approach's stop place; the survey's sidewalks along the streets (its district packages in `raw/dtm`). 80 s; `--stats` gives the numbers per line |
+| `city_heads` (once) | `city.heads.json` | the tram heads where they stand (#1035): each head of `city.placement.json` in use tied to the crossings of `city.roads.json` it guards and to its pole, the maintainer's placed pole, else the survey's signal point on its side, else a traction pole, else none (`--review`, `--import`: the set by rule and sample that calibrates the window). 1 s; `--stats` gives the counts per line |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
@@ -886,6 +887,15 @@ tools that do not write them yet. The kerb review lists are listed there too, un
 line's survey data, not in a file. A set by rule and sample (Review findings files, below) shows how many more of its
 findings its rules decide. The project overview gives each issue labelled `needs-user` the number of cards that wait
 for it (#729).
+
+**A branch's set on the test host** (#1076): `python -P -E tools/deploy.py --review-set [FILE ...]`, run in the
+branch's worktree, uploads the named sets (by default those the branch changed since `origin/main`) and adds or
+replaces only their entries in the host's index, each marked with its branch; the config comes from `../tg-deploy`,
+the server's `.deploy-manifest.json` is left alone, and `--dry-run` says what the index would list. A deploy of main
+keeps the host index's sets it does not send while their files are on the host and their issue is open, and a
+branch's version of a set main has until main sends its own again. Before this every upload replaced the whole index
+and every deploy of main dropped the branches' sets (#447; twice on 2026-12-05). The host runs main's review page: a
+set that needs a newer page works there after the merge.
 
 ### The project overview
 

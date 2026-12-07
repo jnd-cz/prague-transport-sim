@@ -7,12 +7,15 @@ beside it), and a deck's outline took their heights: on the Krejcárek viaduct (
 within 12 m of the route lie over 2 m under the rails, a tram area runs from 208.19 to 228.41 m; at Divadelní five of
 the nine pieces over the underpass sag to its floor at the portals. A vertex counts as a deck height where it is
 within TOL of its structure: the Mosty 3D model's top where the model is (tools/mosty3d.py), else the surveyed rails
-(DI, DTMP: tools/dtmp_tracks.py) where they stand on a structure (RAISED over IPR) within REACH. Under it by more, the
+(DI, DTMP: tools/dtmp_tracks.py) where they stand on a structure (RAISED over IPR) within REACH, else IPR's surface model
+(tools/ipr_dsm.py, Surface) where no building and no tree's crown stands over the deck (#1018). Under it by more, the
 vertex takes the structure's height plus the offset the deck's own vertices keep from it (the surveyed bed under the
 ballast is 0.73 m under the rails on the Krejcárek viaduct). Only on a deck that has vertices on that structure, or
 an area that lies inside a model with every vertex under it (Výtoň's railway on Železniční most); any other level-1
 area under a structure is another one (a lower deck) and stays, counted. The model reaches EDGE past its faces: the
-survey's outlines and its edges part by up to a metre.
+survey's outlines and its edges part by up to a metre. Then an area's outline that still steps between storeys (a run of
+corners on another deck's edge over it, or on the storey below where no structure saw the deck) takes its own storey's
+plane there (storeys).
 
 Openings. Over an OSM way that passes under a deck (`tunnel=*`, `covered=yes`, layer -1 or above: not the metro), the
 deck's top stays on its plane across the opening: its length from the way, its width from the survey's level-0
@@ -26,6 +29,7 @@ import re
 
 import numpy as np
 import shapely
+import shapely.ops
 from shapely.ops import unary_union
 
 # Calibrated where the rails, the model and the survey all exist (the five lines, main 973726c, #445): of the level-1
@@ -57,6 +61,26 @@ SIDEWALK = 10.0  # m from a street's way under a deck: its sidewalk, not a passa
 SLAB, MARGIN, MIN_SLAB = 1.0, 0.1, 0.3  # m: the default deck, the clearance's margin, the thinnest the page draws
 STREET = {"road", "sidewalk", "tram", "parking", "cycle", "island", "median", "paved", "platform"}
 RAMP_OVER, RAMP_LOW = 4.0, 1.0  # a deck area this far over IPR somewhere and within RAMP_LOW of it elsewhere: a ramp
+# IPR's surface model (#1052) as the structure where neither a model nor the rails are (#1018 step 3)
+SURFACE_OFFSET = 0.13  # m: the surface model over the terrain and the survey on open street, every line (#1052)
+SURFACE_IN = 1.0  # m inside an area from its corner where the surface is read
+CROWN = 4.0  # m round a tree of the register: its crown (tools/bench/survey_planes.py CROWN)
+SURFACE_TOL = 1.0  # m: a corner within it of the surface lies on it; under it by more, on a level below the deck
+SURFACE_STEP = 0.5  # m in a metre along the surface: more is a step (a bridge's edge over a lower deck), less a ramp
+# a deck the survey does not draw (invent, #1018): Hlavní nádraží's ramp, line 9 (1095, -325), the bridge over the tram's
+# cutting 15 m along the road, the survey's deck 1258 on 12 m of it, the rest drawn as the cutting's floor under it, 6 m
+# down; the surface model sees the ramp whole, 205.0 to 202.7 m, smooth
+DECK_CLASSES = {"deck", "road", "tram", "paved", "sidewalk", "cycle", "island", "parking"}  # (src/terrain.js DECK)
+INVENT_CLEAR = 2.5  # m of the surface over the terrain along a car road: a structure carries the road there
+INVENT_JOIN = 0.5   # m: the surface meets the terrain where the road comes onto the structure and leaves it
+INVENT_MIN = 3.0    # m of road at least: a structure, not a car or a sign the cover misses
+INVENT_STEP = 1.0   # m along the road
+INVENT_SMOOTH = 3.0  # m either side along the road the deck's profile averages the surface over (below)
+INVENT_REACH = 4.0  # m past the structure the surface may take to meet the terrain: the abutment, its edge smeared over the
+# model's 1 m cells (Hlavní nádraží: 0.61 m over it 2 m past the cutting, 0.05 m 4 m past)
+STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plane a run off it takes
+STOREY_ACROSS = 1.0  # m of spread across their line: fewer, and an area's own storey is one side of it, a line
+SURFACE_REACH = 30.0  # m: the corners on their structure a low corner walks the surface from, the nearest of them
 
 
 class Model:
@@ -149,6 +173,98 @@ class Model:
         return self._foot[fid]
 
 
+def inward(ring, poly, dist):
+    """Each corner of a ring ((n, 2)) moved dist m into the polygon along its bisector."""
+    P = np.asarray(ring, float)
+    e1 = P - np.roll(P, 1, 0)
+    e2 = np.roll(P, -1, 0) - P
+    for e in (e1, e2):
+        e /= np.maximum(np.hypot(*e.T), 1e-9)[:, None]
+    nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
+    flat = np.hypot(*nb.T) < 1e-6
+    nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
+    nb /= np.maximum(np.hypot(*nb.T), 1e-9)[:, None]
+    q = P + 0.5 * nb
+    nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
+    return P + dist * nb
+
+
+class Surface:
+    """IPR's surface model (tools/ipr_dsm.py, #1052) as a deck's structure where no model and no rails are: its height
+    SURFACE_IN m inside the area from each corner along the corner's bisector (a deck's edge smears over the next 1 m
+    cell), less SURFACE_OFFSET; none where that point lies under `cover` (the buildings, the trees' crowns: a roof or a
+    canopy over the deck is no witness of it) or the model has none. dsm: an IprDsm; frame: geo.Frame; ground: IPR's
+    terrain at local points (a corner it lifts lies on it: the storey below, check)."""
+
+    def __init__(self, dsm, frame, cover=None, ground=None):
+        self.dsm, self.F, self.ground = dsm, frame, ground
+        self.cover = None if cover is None or cover.is_empty else cover
+        if self.cover is not None:
+            shapely.prepare(self.cover)
+
+    def joined(self, areas, w0, w1):
+        """Whether the surface runs from corner w0 to corner w1 ((area, ring, vertex), each read SURFACE_IN m inside its
+        area) without a step: every metre of the way it rises or falls no more than SURFACE_STEP (points under the
+        cover left out, at least half of them read)."""
+        p0, p1 = (self._inside(areas, w) for w in (w0, w1))
+        if p0 is None or p1 is None:
+            return False
+        n = max(2, int(np.ceil(np.hypot(*(p1 - p0)))) + 1)
+        t = np.linspace(0.0, 1.0, n)
+        q = p0[None] + t[:, None] * (p1 - p0)[None]
+        E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
+        z = np.asarray(self.dsm.sample(E, N), float)
+        if self.cover is not None:
+            z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+        ok = np.isfinite(z)
+        if ok.sum() < max(2, n / 2):
+            return False
+        s = t[ok] * np.hypot(*(p1 - p0))
+        return bool((np.abs(np.diff(z[ok])) <= SURFACE_STEP * np.maximum(np.diff(s), 1.0)).all())
+
+    def _inside(self, areas, w):
+        ai, ri, vi = w
+        a = areas[ai]
+        poly = shapely.Polygon(np.asarray(a["r"], float)[:, :2],
+                               [np.asarray(h, float)[:, :2] for h in a.get("h", []) if len(h) >= 3]).buffer(0)
+        ring = np.asarray([q[:2] for q in _ring(a, ri)], float)
+        if len(ring) < 3 or poly.is_empty:
+            return None
+        return inward(ring, poly, SURFACE_IN)[vi]
+
+    def points(self, x, y):
+        """The surface at points (local), less SURFACE_OFFSET, NaN under the cover or where the model has none."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        E, N = self.F.to_jtsk(x, y)
+        z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
+        if self.cover is not None and len(x):
+            z[shapely.contains_xy(self.cover, x, y)] = np.nan
+        return z
+
+    def at(self, areas, where):
+        """The surface at each (area, ring, vertex) of where, NaN where it gives none."""
+        out = np.full(len(where), np.nan)
+        by = {}
+        for n, (ai, ri, vi) in enumerate(where):
+            by.setdefault((ai, ri), []).append((n, vi))
+        polys = {}
+        for (ai, ri), lst in by.items():
+            if ai not in polys:
+                a = areas[ai]
+                polys[ai] = shapely.Polygon(np.asarray(a["r"], float)[:, :2],
+                                            [np.asarray(h, float)[:, :2] for h in a.get("h", []) if len(h) >= 3]).buffer(0)
+            ring = np.asarray([q[:2] for q in _ring(areas[ai], ri)], float)
+            if len(ring) < 3 or polys[ai].is_empty:
+                continue
+            q = inward(ring, polys[ai], SURFACE_IN)[[vi for _, vi in lst]]
+            E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
+            z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
+            if self.cover is not None:
+                z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+            out[[n for n, _ in lst]] = z
+        return out
+
+
 class Rails:
     """Surveyed rail stations (zps_ground.rail_points) that stand on a structure: RAISED over IPR."""
 
@@ -212,7 +328,7 @@ def _ring(a, ri):
     return a["r"] if ri == 0 else a["h"][ri - 1]
 
 
-def check(areas, model, rails):
+def check(areas, model, rails, surface=None):
     """Level-1+ vertices more than TOL under their structure take its height and their deck's offset from it (in place).
     model: Model; rails: Rails. Returns counts by reason, the areas left under a structure no vertex of their deck is on,
     and the vertices a structure checks with its height there (flatten keeps them within TOL of it):
@@ -227,19 +343,33 @@ def check(areas, model, rails):
     on line 22 at 50.0850 N 14.3835 E. Each vertex takes the model's face nearest to its deck's median top (a portal or a
     truss over part of the deck is not the deck), the median where none is within TRUSS."""
     where, xyz = _vertices(areas)
-    out = {"vertices": {"model": 0, "rails": 0, "inside": 0}, "held": 0, "heldAreas": [], "over": 0, "checked": set()}
+    out = {"vertices": {"model": 0, "rails": 0, "surface": 0, "inside": 0}, "held": 0, "heldAreas": [], "over": 0,
+           "checked": set()}
     if not len(where):
         return out
     x, y, z = xyz.T
     mz, mid = model.top(x, y)
     rz = rails.at(x, y)
     on_model = np.isfinite(mz)
-    on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER)
-    ref = np.where(on_model, mz, np.where(on_rails, rz, np.nan))
-    key = [("model", int(f)) if m else ("rails", 0) if r else None for m, f, r in zip(on_model, mid, on_rails)]
+    # (the surface model where neither is: the decks Mosty 3D has no model of and no surveyed track runs on, #1018)
+    sz = surface.at(areas, where) if surface is not None else np.full(len(z), np.nan)
+    # (and over the rails: where the surface stands more than SURFACE_TOL over raised rails within REACH, the corner is on
+    # something higher than the track's deck. Hlavní nádraží's ramp by the station, line 9 (1098, -326), runs beside
+    # the tram's cutting, the rails 201.83 m, the ramp 203.4-204.4 m: its edge was pinned to the rails, a tent across it)
+    with np.errstate(invalid="ignore"):
+        over_rails = np.isfinite(sz) & (sz - rz > SURFACE_TOL)
+    on_rails = ~on_model & np.isfinite(rz) & (z <= rz + OVER) & ~over_rails
+    # (no OVER here: the surface is seen from above, a corner over it by more than SURFACE_TOL stands where it sees
+    # nothing, unless a cover is there, and it comes down as a low one goes up)
+    on_surface = ~on_model & ~on_rails & np.isfinite(sz)
+    ref = np.where(on_model, mz, np.where(on_rails, rz, np.where(on_surface, sz, np.nan)))
+    key = [("model", int(f)) if m else ("rails", 0) if r else ("surface", 0) if sf else None
+           for m, f, r, sf in zip(on_model, mid, on_rails, on_surface)]
     off = z - ref
-    agree = np.abs(off) <= TOL
-    low = off < -TOL
+    # (the surface model reads a deck within 0.1-0.2 m, #1052; a model's top stands up to 1.7 m over it, parapets)
+    tol = np.array([SURFACE_TOL if k is not None and k[0] == "surface" else TOL for k in key])
+    agree = np.abs(off) <= tol
+    low = off < -tol
     out["over"] = int((off > TOL).sum())
     out["checked"] = {where[n]: float(ref[n]) for n in np.flatnonzero(np.isfinite(ref))}
     group = deck_groups(areas)
@@ -256,8 +386,52 @@ def check(areas, model, rails):
             by_area.setdefault((ai, kk), []).append(oo)
             by_class.setdefault((gr, c, kk), []).append(oo)
             by_group.setdefault((gr, kk), []).append(oo)
+    # (the surface is everywhere: a lower deck's corner under a higher bridge, or under a roof the cover misses, is
+    # more than SURFACE_TOL under it too, and its deck has corners on it where it peeks out. A corner the surface lifts
+    # lies where the surface runs on from its area's own corners on their structure (a model's, the rails', the
+    # surface's; its deck group's where the area has none within SURFACE_REACH) without a step: walked from the nearest
+    # of them, the surface rises or falls no more than SURFACE_STEP in a metre (Surface.joined). Under a higher bridge
+    # it climbs the bridge's edge: lifts of 19-27 m without this, a sidewalk under the Chotkova ramp at Klárov, line 22
+    # (-1014, 224). A ramp is no plane: Hlavní nádraží's road 1258 by the station, line 9 (1089, -330), is one slope
+    # from 209 to 203 m over the tram's cutting (the maintainer's photograph, #1018), its corners on the cutting's floor
+    # (197.7 m) and part-way down (201.9 m) the survey's lines under it)
+    out["surfaceKept"] = 0
+    if surface is not None:
+        sf = np.array([k is not None and k[0] == "surface" for k in key])
+        # (a corner over the surface too: Hlavní nádraží's road 1258, its corner at 207.14 m among the ramp's 204-205 m,
+        # the surface 204.26 m, a peak in the deck)
+        high = (off > tol) & sf
+        cand = np.flatnonzero((low | high) & sf)
+        if len(cand):
+            grp = np.array([group.get(w[0], w[0]) for w in where])
+            own = np.array([w[0] for w in where])
+            base = np.flatnonzero(agree & np.isfinite(ref))
+            # (the walk starts where the surface sees the corner it starts from, within SURFACE_TOL of its height: by a
+            # bridge's edge the surface reads the quay 1 m inside corners Mosty 3D holds on the deck, and the walk from
+            # them ran on the quay: line 17 (-840, -1190), two corners of a notch lowered from 195.5 m to 186.6 m. And a
+            # corner comes down only to its area's own level, walked from a corner within TOL of the area's median)
+            with np.errstate(invalid="ignore"):
+                base = base[np.abs(z[base] - sz[base]) <= SURFACE_TOL]
+            med = {ai: float(np.nanmedian(z[own == ai])) for ai in set(own[cand].tolist())}
+            keep = np.zeros(len(cand), bool)
+            for i, n in enumerate(cand):
+                d = np.hypot(x[base] - x[n], y[base] - y[n])
+                level = ~high[n] | (np.abs(z[base] - med[own[n]]) <= TOL)
+                m = base[(d <= SURFACE_REACH) & (own[base] == own[n]) & level]
+                if not len(m):
+                    m = base[(d <= SURFACE_REACH) & (grp[base] == grp[n]) & level]
+                if not len(m):
+                    continue
+                j = m[np.argmin(np.hypot(x[m] - x[n], y[m] - y[n]))]
+                keep[i] = surface.joined(areas, where[n], where[j])
+            drop = cand[~keep]
+            low[drop] = False
+            high[drop] = False
+            out["surfaceKept"] = int(len(drop))
+    else:
+        high = np.zeros(len(z), bool)
     held = {}
-    for n in np.flatnonzero(low):
+    for n in np.flatnonzero(low | high):
         ai, ri, vi = where[n]
         k, gr, rn = key[n], group.get(ai, ai), ref[n]
         if (gr, k) not in ok and k[0] == "model":
@@ -270,7 +444,8 @@ def check(areas, model, rails):
                         k, rn = k2, zf
                         break
         if (gr, k) not in ok:
-            held.setdefault(ai, []).append(k)
+            if low[n]:
+                held.setdefault(ai, []).append(k)
             continue
         o = by_area.get((ai, k)) or by_class.get((gr, areas[ai]["c"], k)) or by_group[(gr, k)]
         _ring(areas[ai], ri)[vi][2] = round(float(rn + np.median(o)), 2)
@@ -426,6 +601,367 @@ def split(areas, model, checked=None):
                         checked[(idx, ri, vi)] = q[2]
         out["areas"] += 1
         out["pieces"] += len(pieces)
+    return out
+
+
+def _deck_plane(p):
+    """z over (x, y) through points p (n x 3, least squares): along their line where they lie on one (spread across it
+    under STOREY_ACROSS: one side of an area, a plane's tilt across it unknown), their median for one or two."""
+    p = np.asarray(p, float)
+    c = p[:, :2].mean(axis=0)
+    if len(p) < 2:
+        m = float(p[0, 2])
+        return lambda x, y: np.full(np.shape(x), m)
+    u, s, vt = np.linalg.svd(p[:, :2] - c, full_matrices=False)
+    across = s[1] / np.sqrt(len(p)) if len(s) > 1 else 0.0
+    if len(p) >= 3 and across >= STOREY_ACROSS:
+        A = np.column_stack([np.ones(len(p)), p[:, 0] - c[0], p[:, 1] - c[1]])
+        k = np.linalg.lstsq(A, p[:, 2], rcond=None)[0]
+        return lambda x, y: k[0] + k[1] * (np.asarray(x) - c[0]) + k[2] * (np.asarray(y) - c[1])
+    d = vt[0]
+    t = (p[:, :2] - c) @ d
+    if np.ptp(t) < 1.0:
+        m = float(np.median(p[:, 2]))
+        return lambda x, y: np.full(np.shape(x), m)
+    k = np.polyfit(t, p[:, 2], 1)
+    return lambda x, y: k[1] + k[0] * ((np.asarray(x) - c[0]) * d[0] + (np.asarray(y) - c[1]) * d[1])
+
+
+def storeys(areas, ground, checked=None, surface=None):
+    """A deck area whose outline steps between storeys takes the plane of its own storey there (in place).
+
+    Two neighbouring corners of a ring more than TOL apart and steeper than GRADE between them are a step (a deck's edge
+    over the storey below, or another deck's edge over this one); the steps cut the rings into runs. Runs within TOL
+    of one plane are one storey, the longest along the outline first; the longest storey is the area's, and the other
+    runs' corners take its plane, fitted to its corners within STOREY_REACH of them. Hlavní nádraží, line 9 (1080, -337):
+    the ramp by the station (road 1258, maintainer #1018: a smooth ramp to the junction, a one-lane connector under the
+    Magistrála's bridges) has 15 corners on the ramp at 203.8-205.2 m and two at 208.2-208.5 m, the Magistrála deck's
+    edge it passes under, 3 m up within 2-3 m.
+
+    A run stays (held) where the move cannot be: down to the storey below (the longest storey on the ground, every
+    corner within TOL of it, and another higher); more than TOL under IPR's ground (where a deck meets the street, its
+    longest storey a level below: Národní divadlo's bridgehead, line 9 (-620, -598), a sidewalk's two corners on the
+    street at 193.3 m, six by the quay at 188-189 m); and where the surface (Surface, read at the corners, the median
+    over a run) says otherwise: over it by more than SURFACE_TOL, nothing standing there seen from above (Výtoň, line 17
+    (-770, -2163): rail areas on the 197.5 m deck would have gone up to the truss's 207-210 m, the surface 197-205 m);
+    or within SURFACE_TOL of the run's own heights where it is off the longest storey's by more, the run's storey the
+    deck it sees. Beside or under another deck the surface sees that one over the run and the area's own storey where it
+    is open, and neither refusal holds (Hlavní nádraží's ramp: 207.6-209.4 m over the two corners, the ramp's own
+    within 1 m; Libeň's rail areas, line 37, their edge on the next viaduct's 210 m).
+    checked: check's record, the moved corners leave it (no structure holds them).
+    Returns {"areas": n, "vertices": n, "held": runs, "found": the areas on two storeys or more, "heldAreas":
+    [{"area", "c", "why", "x", "y"} per area with a run held, why the first held run's reason: "on the ground", "under
+    the ground", "over the surface", "the surface's storey"]}."""
+    out = {"areas": 0, "vertices": 0, "held": 0, "found": 0, "heldAreas": []}
+    for ai, a in enumerate(areas):
+        if a["l"] < 1 or a["c"] in NOT_DECK or len(a["r"]) < 3:
+            continue
+        rings = [a["r"]] + list(a.get("h", []))
+        if any(q[2] is None for ring in rings for q in ring):
+            continue
+        runs, pts, wts, ids = [], [], [], []
+        for ri, ring in enumerate(rings):
+            if len(ring) < 3:
+                continue
+            p = np.asarray(ring, float)
+            n = len(p)
+            d = np.hypot(*(np.roll(p[:, :2], -1, 0) - p[:, :2]).T)  # (segment i: from corner i to i+1)
+            dz = np.abs(np.roll(p[:, 2], -1) - p[:, 2])
+            st = np.flatnonzero((dz > TOL) & (dz > GRADE * d))
+            base = len(pts)
+            pts.extend(p.tolist())
+            wts.extend(((d + np.roll(d, 1)) / 2).tolist())
+            ids.extend((ri, vi) for vi in range(n))
+            if len(st) < 2:
+                runs.append([base + i for i in range(n)])
+                continue
+            for s0, s1 in zip(st, np.roll(st, -1)):
+                runs.append([base + (k % n) for k in range(s0 + 1, s1 + 1 + (n if s1 <= s0 else 0))])
+        if len(runs) < 2:
+            continue
+        P, W = np.asarray(pts, float), np.asarray(wts, float)
+        g = np.asarray(ground(P[:, 0], P[:, 1]), float)
+        # (the storeys: runs joined to the longest left while within TOL of its plane)
+        left = sorted(range(len(runs)), key=lambda i: -W[runs[i]].sum())
+        levels = []
+        while left:
+            mine = [left.pop(0)]
+            plane = _deck_plane(P[runs[mine[0]]])
+            for i in list(left):
+                r = runs[i]
+                if np.all(np.abs(P[r, 2] - plane(P[r, 0], P[r, 1])) <= TOL):
+                    mine.append(i)
+                    left.remove(i)
+                    plane = _deck_plane(P[[k for j in mine for k in runs[j]]])
+            levels.append(mine)
+        if len(levels) < 2:
+            continue
+        out["found"] += 1
+        levels.sort(key=lambda m: -sum(W[runs[i]].sum() for i in m))
+        own = [k for i in levels[0] for k in runs[i]]
+        with np.errstate(invalid="ignore"):
+            on_ground = bool(np.all(np.abs(P[own, 2] - g[own]) <= TOL))
+        rest = [k for m in levels[1:] for i in m for k in runs[i]]
+        at = {"area": ai, "c": a["c"], "x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1)}
+        if on_ground and np.any(P[rest, 2] > np.max(P[own, 2]) + TOL):
+            out["held"] += sum(len(m) for m in levels[1:])
+            out["heldAreas"].append({**at, "why": "on the ground"})
+            continue
+        sz = surface.at(areas, [(ai, ri, vi) for ri, vi in ids]) if surface is not None else np.full(len(P), np.nan)
+        seen = np.isfinite(sz)
+        own_off = float(np.median(np.abs(P[own, 2] - sz[own])[seen[own]])) if seen[own].any() else np.nan
+        O = P[own]
+        moved = 0
+        for m in levels[1:]:
+            for i in m:
+                r = np.asarray(runs[i])
+                near = np.min(np.hypot(O[:, None, 0] - P[None, r, 0], O[:, None, 1] - P[None, r, 1]), axis=1) <= STOREY_REACH
+                plane = _deck_plane(O[near] if near.sum() >= 2 else O)
+                zr = plane(P[r, 0], P[r, 1])
+                with np.errstate(invalid="ignore"):
+                    hold = "under the ground" if np.any(zr < g[r] - TOL) else None
+                v = seen[r]
+                if not hold and v.any():
+                    if float(np.median(zr[v] - sz[r][v])) > SURFACE_TOL:
+                        hold = "over the surface"
+                    elif float(np.median(np.abs(P[r, 2][v] - sz[r][v]))) <= SURFACE_TOL and own_off > SURFACE_TOL:
+                        hold = "the surface's storey"
+                if hold:
+                    out["held"] += 1
+                    if not out["heldAreas"] or out["heldAreas"][-1]["area"] != ai:
+                        out["heldAreas"].append({**at, "why": hold})
+                    continue
+                for k, zz in zip(r, zr):
+                    ri, vi = ids[k]
+                    rings[ri][vi][2] = round(float(zz), 2)
+                    if checked is not None:
+                        checked.pop((ai, ri, vi), None)
+                    moved += 1
+        out["areas"] += bool(moved)
+        out["vertices"] += moved
+    return out
+
+
+def _deck_z(corners, x, y):
+    """A deck's height inside its outline as the page reads it (src/terrain.js DtmSurface ringZ: its corners by inverse
+    distance to the fourth power)."""
+    w = 1 / (((corners[:, 0] - x) ** 2 + (corners[:, 1] - y) ** 2) ** 2 + 1e-3)
+    return float((w * corners[:, 2]).sum() / w.sum())
+
+
+def _cut_outline(cs, was, line, s, z):
+    """A ring of a deck cut along a road's band: the corners it had keep their heights (was: (x, y) to cm), the new ones
+    on the band's edge, and every 3 m along an edge between two of them, the road's profile z at s along line."""
+    cs = np.asarray(cs)[:-1, :2]
+    key = lambda q: (round(float(q[0]), 2), round(float(q[1]), 2))  # noqa: E731
+    pts = []
+    for p0, p1 in zip(cs, np.roll(cs, -1, axis=0)):
+        n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0))) if key(p0) not in was and key(p1) not in was else 1
+        pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
+    out = []
+    for q in pts:
+        k = key(q)
+        zq = was.get(k)
+        out.append([k[0], k[1], zq if zq is not None else round(float(np.interp(line.project(shapely.Point(q)) + s[0], s, z)), 2)])
+    return out
+
+
+def invent(areas, roads, surface, ground):
+    """Decks the survey does not draw where a car road runs on a structure (in place: appended to areas, level 1,
+    class road, `inv` 1). Along each car road OSM tags no bridge or tunnel (data.roads: `c`, 5 m wide or more), every
+    INVENT_STEP m: where the surface model (Surface.points: under no building, roof or tree's crown) stands more than
+    INVENT_CLEAR over IPR's terrain and over what the survey draws there at level 0 for INVENT_MIN m or more, runs on
+    without a step (SURFACE_STEP a metre) and meets
+    the terrain within INVENT_JOIN where the road comes onto it and leaves it, a structure carries the road: a bridge
+    or a ramp's span. (A street under a bridge does not come onto it: the surface steps up to the bridge over it.) Where
+    the survey's own deck (DECK_CLASSES, level 1+) is not there, the road's width over the run takes a deck at the
+    surface model's heights along it, shifted by an offset blended straight from where the road comes onto it to where
+    it leaves (the survey deck's offset from the surface there, else the street's); the survey deck's corners over the
+    road within SURFACE_TOL of that profile take it too. Returns {"areas": n, "m2": area, "roads": n, "moved": the
+    survey decks' corners}."""
+    out = {"areas": 0, "m2": 0.0, "roads": 0, "moved": 0, "cut": 0}
+    if surface is None:
+        return out
+    decks, corners, deck_src, flat, flat_c = [], [], [], [], []
+    for a in areas:
+        if a["l"] < 0 or len(a["r"]) < 3 or any(q[2] is None for q in a["r"]):
+            continue
+        if a["l"] >= 1 and a["c"] not in DECK_CLASSES:
+            continue
+        poly = shapely.Polygon(np.asarray(a["r"], float)[:, :2]).buffer(0)
+        if poly.is_empty:
+            continue
+        (decks if a["l"] >= 1 else flat).append(poly)
+        if a["l"] >= 1:
+            deck_src.append(a)
+        (corners if a["l"] >= 1 else flat_c).append(np.asarray(a["r"], float))
+    tree = shapely.STRtree(decks) if decks else None
+    cut = set()
+    ground0 = shapely.STRtree(flat) if flat else None
+    new = []
+    for r in roads:
+        if not r.get("c") or r.get("b") or r.get("t") or r.get("f") or (r.get("w") or 0) < 5 or len(r["p"]) < 2:
+            continue
+        P = np.asarray(r["p"], float)[:, :2]
+        cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        if cum[-1] < INVENT_MIN:
+            continue
+        s = np.r_[np.arange(0, cum[-1], INVENT_STEP), cum[-1]]
+        x, y = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
+        sd = surface.points(x, y)
+        tg = np.asarray(ground(x, y), float)
+        # (what the survey draws under the road at level 0, else the terrain: a culvert or a ditch under a street the
+        # survey draws across at the street's level wants no deck; Hlavní nádraží's draws the cutting's floor)
+        z0 = tg.copy()
+        if ground0 is not None:
+            for k, d in zip(*ground0.query(shapely.points(x, y), predicate="within")):
+                z0[k] = _deck_z(flat_c[d], x[k], y[k])
+        with np.errstate(invalid="ignore"):
+            lifted = (sd - tg > INVENT_CLEAR) & (sd - z0 > INVENT_CLEAR)
+        # (the deck's profile: the surface averaged over INVENT_SMOOTH either side, its 1 m cells seeing joints, kerbs and
+        # cars: along the ramp's centre line it fell 4.5 % for 2 m, then 10 %, and the cars drove 12.5 %)
+        fin = np.isfinite(sd)
+        w = np.ones(min(2 * int(round(INVENT_SMOOTH / INVENT_STEP)) + 1, len(s) - 1 + len(s) % 2))  # (odd, no longer than s)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            sm = np.convolve(np.where(fin, sd, 0), w, "same") / np.convolve(fin.astype(float), w, "same")
+        i, made = 0, False
+        while i < len(s):
+            if not lifted[i]:
+                i += 1
+                continue
+            i0 = i
+            while i + 1 < len(s) and lifted[i + 1]:
+                i += 1
+            j, i = i, i + 1
+            if s[j] - s[i0] < INVENT_MIN:
+                continue
+            # (where the road comes onto it and leaves it: the nearest sample within INVENT_REACH where the surface meets
+            # the terrain within INVENT_JOIN)
+            with np.errstate(invalid="ignore"):
+                meets = np.abs(sd - tg) <= INVENT_JOIN
+            a = next((k for k in range(i0 - 1, -1, -1) if s[i0] - s[k] <= INVENT_REACH + INVENT_STEP and meets[k]), None)
+            b = next((k for k in range(j + 1, len(s)) if s[k] - s[j] <= INVENT_REACH + INVENT_STEP and meets[k]), None)
+            if a is None or b is None:
+                continue
+            seg = sd[a:b + 1]
+            with np.errstate(invalid="ignore"):
+                if not (np.isfinite(seg).all() and (np.abs(np.diff(seg)) <= SURFACE_STEP * np.maximum(np.diff(s[a:b + 1]), 1.0)).all()):
+                    continue
+            # (the survey's deck along it: its height less the surface's where a sample lies on it, within TOL; at the
+            # ends, on the ground, none unless a deck is there)
+            ss, zs = s[a:b + 1], sm[a:b + 1]
+            off = np.full(len(ss), np.nan)
+            if tree is not None:
+                for k, d in zip(*tree.query(shapely.points(x[a:b + 1], y[a:b + 1]), predicate="within")):
+                    o = _deck_z(corners[d], x[a + k], y[a + k]) - zs[k]
+                    if abs(o) <= TOL and (np.isnan(off[k]) or abs(o) < abs(off[k])):
+                        off[k] = o
+            # (where the road comes onto it from the street and leaves it for the street, what the street keeps from the
+            # surface: the survey's level 0 where it lies on the terrain within INVENT_JOIN, else the terrain, which meets
+            # the surface there within INVENT_JOIN: the deck meets the street at both ends. Blended to the surface itself
+            # over the 12 m to its far end, the ramp's invented deck fell at 15 %; held at the survey deck's offset all
+            # along, it ended 0.6 m over the street, which fell 18 % back to it; taking the level 0 drawn there (the
+            # connector's, sagging 2.9 m under the ramp's end into the cutting) it fell 22 %)
+            for e in (0, len(ss) - 1):
+                if np.isnan(off[e]):
+                    k = a + e
+                    st = z0[k] if np.isfinite(z0[k]) and abs(z0[k] - tg[k]) <= INVENT_JOIN else tg[k]
+                    d = st - zs[e]
+                    off[e] = float(np.clip(d, -INVENT_JOIN, INVENT_JOIN)) if np.isfinite(d) else 0.0
+            # (the survey's deck along the road and the one invented beside it are one deck, the surface's profile
+            # shifted by an offset blended straight from its abutment, INVENT_REACH before where the road comes onto
+            # it, to where it leaves: the survey's deck at Hlavní nádraží's ramp runs 0.45 m over the surface model to
+            # 2 m before the street, which keeps 0.1 m; the cars fell 17 % there, on the surface's 7-9 %; blended from
+            # where the road comes on, 12.2 %, the survey's street before it 0.35 m over the surface)
+            e0 = int(np.searchsorted(s, s[a] - INVENT_REACH))
+            e1 = int(np.searchsorted(s, s[b] + INVENT_REACH, side="right")) - 1
+            knots, ends = [s[e0], ss[-1]], [off[0], off[-1]]
+            off = np.interp(ss, knots, ends)
+            line = shapely.LineString(np.column_stack([x[a:b + 1], y[a:b + 1]]))
+            # (over the structure and its abutments: from half a step past where the road comes onto it to half a step
+            # before where it leaves it; the approaches lie on the ground and are drawn there)
+            band = shapely.ops.substring(line, INVENT_STEP / 2, s[b] - ss[0] - INVENT_STEP / 2).buffer(
+                r["w"] / 2, cap_style="flat")
+            if tree is not None:
+                # (where the survey draws the whole road's deck, nothing: at Národní by the theatre its deck went)
+                near = tree.query(band)
+                if len(near):
+                    left = band.difference(shapely.union_all([decks[k] for k in near]))
+                    if not any(g.geom_type == "Polygon" and g.area >= 4 for g in getattr(left, "geoms", [left])):
+                        continue
+                # (the survey deck's corners over the road from INVENT_REACH before where it comes on to INVENT_REACH
+                # after it leaves, within SURFACE_TOL of the profile: this deck, not one over or under it; the profile
+                # past where it leaves at its offset. Moved within the run alone, the ramp's deck kept 0.5 m over the
+                # surface on its abutment and fell 0.15 m in 4 m to the run's 0.35 m)
+                se, ze = s[e0:e1 + 1], sm[e0:e1 + 1]
+                ze = ze + np.interp(se, knots, ends)
+                fin = np.isfinite(ze)
+                line_e = shapely.LineString(np.column_stack([x[e0:e1 + 1], y[e0:e1 + 1]]))
+                reach = line_e.buffer(r["w"] / 2, cap_style="flat")
+                for d in tree.query(reach):
+                    for ring in [deck_src[d]["r"]] + list(deck_src[d].get("h") or []):
+                        for q in ring:
+                            if q[2] is None or not reach.covers(shapely.Point(q[0], q[1])):
+                                continue
+                            zz = float(np.interp(line_e.project(shapely.Point(q[0], q[1])) + se[0], se[fin], ze[fin]))
+                            if abs(q[2] - zz) <= SURFACE_TOL and round(zz, 2) != q[2]:
+                                q[2] = round(zz, 2)
+                                out["moved"] += 1
+                # (a survey road deck on the profile gives up the road's band to the deck along it, its outline cut
+                # along the band's edges at the profile's heights: the page reads a deck inside from its outline, and
+                # the ramp's survey deck reaches 6 m past the road to the connector under the Magistrála, which held
+                # the lane 0.15-0.2 m off the profile between its corners, 12-13 % on the surface's 8 %)
+                keep = []
+                for d in tree.query(band):
+                    src, part = deck_src[d], decks[d].intersection(band)
+                    if src["c"] != "road" or d in cut or part.area < 1:
+                        keep.append(d)
+                        continue
+                    c = part.representative_point()
+                    zz = float(np.interp(line_e.project(c) + se[0], se[fin], ze[fin]))
+                    if abs(_deck_z(np.asarray(src["r"], float), c.x, c.y) - zz) > SURFACE_TOL:
+                        keep.append(d)
+                        continue
+                    rest = decks[d].difference(band)
+                    pieces = sorted((p for p in getattr(rest, "geoms", [rest]) if p.geom_type == "Polygon" and p.area >= 1),
+                                    key=lambda p: -p.area)
+                    if not pieces:
+                        keep.append(d)
+                        continue
+                    was = {(round(q[0], 2), round(q[1], 2)): q[2] for ring in [src["r"]] + list(src.get("h") or []) for q in ring}
+                    for pi, p in enumerate(pieces):
+                        tgt = src if pi == 0 else {k: v for k, v in src.items() if k not in ("r", "h")}
+                        tgt["r"] = _cut_outline(p.exterior.coords, was, line_e, se[fin], ze[fin])
+                        tgt.pop("h", None)
+                        if p.interiors:
+                            tgt["h"] = [_cut_outline(h.coords, was, line_e, se[fin], ze[fin]) for h in p.interiors]
+                        if pi:
+                            new.append(tgt)
+                    cut.add(d)
+                    out["cut"] += 1
+                if keep:
+                    band = band.difference(shapely.union_all([decks[k] for k in keep]))
+            for g in getattr(band, "geoms", [band]):
+                if g.geom_type != "Polygon" or g.area < 4:
+                    continue
+                g = g.simplify(0.05)
+                ring = np.asarray(g.exterior.coords)[:-1]
+                # (every 3 m along the outline, each corner at the surface's profile where it lies across the road)
+                pts = []
+                for p0, p1 in zip(ring, np.roll(ring, -1, axis=0)):
+                    n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0)))
+                    pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
+                pts = np.asarray(pts)
+                at = np.asarray([line.project(shapely.Point(q)) for q in pts]) + ss[0]
+                z = np.interp(at, ss, zs + off)
+                new.append({"c": "road", "l": 1, "inv": 1,
+                            "r": [[round(float(q[0]), 2), round(float(q[1]), 2), round(float(zz), 2)] for q, zz in zip(pts, z)]})
+                out["areas"] += 1
+                out["m2"] += float(g.area)
+                made = True
+        out["roads"] += made
+    areas.extend(new)
+    out["m2"] = round(out["m2"], 1)
     return out
 
 
@@ -598,6 +1134,7 @@ def thickness(areas, model, flat):
 def summary(checked, flat, n_ramps, decks):
     """The build's record (provenance checks.decks)."""
     return {"vertices": {**checked["vertices"], "opening": flat["vertices"]}, "split": checked.get("split", {}),
+            "storeys": checked.get("storeys", {}), "invented": checked.get("invented", {}),
             "held": checked["held"],
             "heldAreas": checked["heldAreas"], "over": checked["over"], "ramps": n_ramps, "decks": decks,
             "openings": [o for o in flat["openings"] if o.get("sagging") or o.get("src", "default") != "default"]}
