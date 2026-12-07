@@ -6,7 +6,7 @@ import { buildWorld, uploadWorld, WORLD_PARTS } from './world.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
-import { fetchGround, GroundTiles, windowPoints } from './groundFile.js';
+import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
@@ -74,7 +74,9 @@ let lineId = params.get('line');
 try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage unavailable */ }
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
-for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', 'ground.bin']) load.prefetch(`data/line${lineId}.${f}`);
+const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
+for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
@@ -104,8 +106,9 @@ const saloon = await (await load.get(SALOON)).json();
 const truth = await loadHeightFacts();
 // the prebuilt ground (tools/ground_mesh.py, #509): its tiles' lookups decoded in workers while the page goes on (#30).
 // Every line has it: the layers the page built without it went, #510. ?keepgeo and ?bot keep every tile (the checks).
-const groundFile = await fetchGround(load, lineId);
-built[`line${lineId}.ground.json`] = groundFile.layout;
+// (?ground=tiles: each tile from the city's tile files as the window asks for it, #715 stage D step 2)
+const groundFile = tiled ? await fetchGroundTiles(load, lineId) : await fetchGround(load, lineId);
+built[`line${lineId}.ground.json`] = groundFile.lineLayout || groundFile.layout;
 checkBuild(lineId, lineBuild, built); // (a file of another build stops the load, naming the rebuild, #702)
 // (the city's far ground: a file of another graph build than the line's route is not used, #702; the worker then makes
 // the far ground from each tile as before)

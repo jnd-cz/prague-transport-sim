@@ -36,6 +36,35 @@ export async function fetchGround(load, lineId) {
   return { layout, buffer: await br.arrayBuffer() };
 }
 
+// The same ground from the city's tile files (data/tiles/NAME.ground.bin, tools/tile_file.py, #715 stage D step 2;
+// `?ground=tiles`): no file is fetched whole, each tile's when it is asked for. The tiles are the line's own
+// (data/lineN.ground.json lists them: the world is still placed on every one at load, until its layers carry their
+// heights from the build), their files the city's: a city tile holds every line's tracks and the survey whole. The
+// classes' draw and area names are the index's (data/tiles.json), over every tile.
+export async function fetchGroundTiles(load, lineId) {
+  const [jr, ir] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get('data/tiles.json')]);
+  if (!jr.ok || !ir.ok) throw new Error(`line ${lineId}: no tiles to stream (data/line${lineId}.ground.json ${jr.status}, data/tiles.json ${ir.status})`);
+  const line = await jr.json(), index = await ir.json(), g = index.layers.ground;
+  const at = new Map(index.tiles.map((t) => [t.name, t]));
+  const tiles = line.tiles.map((t) => {
+    const c = at.get(t.name);
+    if (!c?.ground) throw new Error(`line ${lineId}: the city has no ground tile ${t.name} (data/tiles.json): python -P -E tools/rebuild.py`);
+    return { name: t.name, e: t.e, n: t.n, bytes: c.ground.bytes, digest: c.ground.digest };
+  });
+  const layout = { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles };
+  return { layout, lineLayout: line, buffer: null, graph: index.graph };
+}
+
+const TILE_MAGIC = 0x4c544754; // 'TGTL' (tools/tile_file.py)
+
+// A tile's file read: { bytes: the payload, layout: its header's }
+export function readTile(buffer, name) {
+  const dv = new DataView(buffer);
+  if (dv.getUint32(0, true) !== TILE_MAGIC || dv.getUint32(4, true) !== 1) throw new Error(`ground tile ${name}: not a tile's file of version 1`);
+  const hlen = dv.getUint32(8, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, hlen)));
+  return { bytes: buffer.slice(12 + hlen), layout: head.layout, graph: head.graph };
+}
+
 // the window's points: where the camera is (x, y), then the route ahead of s every WINDOW_STEP to WINDOW_AHEAD
 export function windowPoints(at, route, s) {
   const pts = [at];
@@ -80,7 +109,10 @@ function drawNames(layout) {
 export class GroundTiles {
   constructor(file, styles, keep = false, far = null) {
     const L = (this.layout = file.layout);
-    this.bytes = new Uint8Array(file.buffer);
+    this.bytes = file.buffer ? new Uint8Array(file.buffer) : null; // (null: each tile from its own file, fetchGroundTiles)
+    this.graph = file.graph || null;
+    this.files = new Map(); // key -> the promise of a tile's file { bytes, layout } (the city's tile files)
+    this.fetched = { tiles: 0, bytes: 0 }; // (what streamed: tools/bench/ground_tiles.py)
     this.keep = keep;
     this.far = far; // (the city's far file, src/farGround.js readFar, or null)
     this.styles = styles;
@@ -106,21 +138,42 @@ export class GroundTiles {
   keyAt(x, y) { return `${Math.floor((x + this.E0) / this.T)},${Math.floor((y + this.N0) / this.T)}`; }
   box(t) { return [t.e * this.T - this.E0, t.n * this.T - this.N0]; }
   boxOf(key) { const [e, n] = key.split(',').map(Number); return [e * this.T - this.E0, n * this.T - this.N0]; }
-  blob(t) { return this.bytes.slice(t.offset, t.offset + t.bytes).buffer; }
+  // a tile's blob and layout, a copy to hand to a worker: sliced from the line's file, or its own file fetched (once:
+  // kept while the window holds the tile or a neighbour, update; the digest in the address, so a browser's copy of a
+  // tile a batch did not change still serves)
+  blob(t) {
+    if (this.bytes) return Promise.resolve({ bytes: this.bytes.slice(t.offset, t.offset + t.bytes).buffer, layout: t.layout });
+    const key = `${t.e},${t.n}`;
+    if (!this.files.has(key)) {
+      const p = fetch(`data/tiles/${t.name}.ground.bin?d=${t.digest}`).then(async (r) => {
+        if (!r.ok) throw new Error(`data/tiles/${t.name}.ground.bin: HTTP ${r.status}`);
+        const f = readTile(await r.arrayBuffer(), t.name);
+        if (this.graph && f.graph !== this.graph) throw new Error(`ground tile ${t.name}: graph build ${f.graph}, the index's ${this.graph}`);
+        this.fetched.tiles++;
+        this.fetched.bytes += t.bytes;
+        return f;
+      });
+      p.catch(() => this.files.delete(key)); // (asked for again at the next try)
+      this.files.set(key, p);
+    }
+    return this.files.get(key).then((f) => ({ bytes: f.bytes.slice(0), layout: f.layout }));
+  }
   // the detail's reach: WINDOW_NEAR, or the fog's end when nearer (past it nothing is seen)
   reach(fog) { return Math.min(WINDOW_NEAR, fog); }
   // a tile's lookup (the first time with its far ground) and (`meshes`) its meshes, with its neighbours' blobs for the
   // normals on its border
-  _job(key, meshes) {
-    const t = this.tiles.get(key), lookup = !this.lookups.has(key), bytes = this.blob(t), ring = [], transfer = [bytes];
+  async _job(key, meshes) {
+    const t = this.tiles.get(key), lookup = !this.lookups.has(key), around = [];
     if (meshes) {
       for (let de = -1; de <= 1; de++) for (let dn = -1; dn <= 1; dn++) {
         const r = (de || dn) && this.tiles.get(`${t.e + de},${t.n + dn}`);
-        if (r) { const b = this.blob(r); ring.push({ bytes: b, layout: r.layout }); transfer.push(b); }
+        if (r) around.push(r);
       }
     }
+    const [own, ...ring] = await Promise.all([t, ...around].map((r) => this.blob(r)));
     const coarse = lookup && !this.keep && !this.far && !this.coarse.has(key) ? COARSE_STEP : 0;
-    return this.pool.run({ bytes, layout: t.layout, box: this.box(t), ring, lookup, meshes, coarse }, transfer).then((r) => {
+    return this.pool.run({ bytes: own.bytes, layout: own.layout, box: this.box(t), ring, lookup, meshes, coarse },
+      [own.bytes, ...ring.map((r) => r.bytes)]).then((r) => {
       for (const k of ['decode', 'lookup', 'meshes']) this.times[k] += r.times[k];
       this.times.jobs++;
       if (r.lookup) {
@@ -252,6 +305,8 @@ export class GroundTiles {
         if (c && c.isObject3D) c.visible = true;
       }
       for (const k of this.lookups.keys()) if (!hold.has(k) && !this.busy.has(k)) this.lookups.delete(k);
+      // (a tile's file is kept a tile farther: the window's tiles read their neighbours' for the normals on their border)
+      if (this.files.size) { const keep = this.near(points, r + WINDOW_KEEP + this.T); for (const k of this.files.keys()) if (!keep.has(k) && !this.busy.has(k)) this.files.delete(k); }
     }
     return Promise.all(jobs);
   }
@@ -295,7 +350,7 @@ export class GroundTiles {
     [ctris, cbytes] = size(coarse);
     let lk = 0;
     for (const l of this.lookups.values()) for (const k of ['start', 'tris', 'tv', 'ta', 'tk', 'vx', 'vy', 'vz']) lk += l[k].byteLength;
-    return { tiles: this.tiles.size, drawn: this.drawn.size, lookups: this.lookups.size, triangles: tris, meshMB: bytes / 1e6, lookupMB: lk / 1e6,
+    return { fetched: this.fetched.tiles, fetchedMB: this.fetched.bytes / 1e6, files: this.files.size, tiles: this.tiles.size, drawn: this.drawn.size, lookups: this.lookups.size, triangles: tris, meshMB: bytes / 1e6, lookupMB: lk / 1e6,
       coarse: coarse.length, coarseShown: coarse.filter((c) => c.visible).length, coarseTriangles: ctris, coarseMB: cbytes / 1e6 };
   }
 }
