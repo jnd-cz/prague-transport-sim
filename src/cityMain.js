@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Review mode on the city's tiles, without a line's world (#1107): `?line=city&review=FILE&at=x,y`. The ground streams
 // round the review camera from the city's tile files (src/groundFile.js fetchGroundTiles with no line: every tile of
-// data/tiles.json), the city's track edges within reach of the place are drawn as rails (src/cityTracks.js), with the
+// data/tiles.json), the city's track edges are drawn as rails (src/cityTracks.js), with the
 // far ground and the landmarks. No route, no tram, no menu: a place off every line opens, and its answers go to the
 // store `city` (src/review.js). Called from src/main.js before anything of a line is read.
 import * as THREE from 'three';
@@ -16,7 +16,6 @@ import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
-const TRACKS_REACH = 1500; // m round the place: the city's edges drawn (their tiles)
 const GAUGE = 1.435, FOG = [180, 950], FAR = 1.6;
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
@@ -96,17 +95,16 @@ export async function startCity(load, params) {
   await tiles.settle([[at[0], at[1]]], tiles.reach(scene.fog.far), null, scene.fog.far);
   tiles.trim = true;
   await load.begin('world');
-  // the city's edges in the tiles within reach of the place
+  // every edge of the city (2,393: one mesh of two rails each)
   const names = ['graph', 'heights', 'beds', 'styles', 'crosslevel', 'cant'];
   const [graph, heights, beds, styles, crossLevel, cant] = await Promise.all(names.map(async (n) => {
     const r = await load.get(`data/city.${n}.json`);
     if (!r.ok) throw new Error(`no data/city.${n}.json (tools/rebuild.py), which the city's review draws the track from`);
     return r.json();
   }));
-  const box = [at[0] - TRACKS_REACH, at[1] - TRACKS_REACH, at[0] + TRACKS_REACH, at[1] + TRACKS_REACH];
-  const tracks = cityTracks(graph, heights, beds, styles, null, crossLevel, cant, box);
+  const tracks = cityTracks(graph, heights, beds, styles, null, crossLevel, cant, [-Infinity, -Infinity, Infinity, Infinity]);
   world.add(rails(tracks));
-  console.log(`city review: ${tracks.length} edges within ${TRACKS_REACH} m of (${at[0]}, ${at[1]}); ${tiles.tiles.size} tiles in the index`);
+  console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
   let landmarks = null;
   try {
     const lm = await fetchLandmarks(load);

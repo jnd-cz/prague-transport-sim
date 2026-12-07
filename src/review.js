@@ -14,6 +14,7 @@
 // Verdicts (#136): a button per answer and a note on the card, saved per line (src/verdicts.js) on the
 // server; tools/deploy.py --pull-reviews (or reports/reviews/ locally) hands them to the agent.
 import * as THREE from 'three';
+import { cardChart } from './cardChart.js';
 import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
@@ -459,6 +460,11 @@ body.review #gl { touch-action: none }
     this.cur = i;
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
+    // (on the city's tiles a place's ground comes with its tile, as the window reaches it: its height then, #1107)
+    if (this.data.city) this.ground.later(f.x, f.y, () => {
+      f.z = this.ground.at(f.x, f.y);
+      if (this.list[this.cur] === f) { this.T.z = f.z; this._render(); }
+    });
     if (this.dist > 120) this.dist = 60;
     this.box.querySelectorAll('.rvItem').forEach((r) => r.classList.toggle('sel', +r.dataset.i === i));
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
@@ -489,7 +495,8 @@ ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.plac
 <div class="rvRow" style="padding:6px 0 0"><button data-go="-1">◀ prev</button><button data-go="1">next ▶</button><button data-copy="1">Copy link</button></div>
 <div id="rvSrc">${this._srcHtml(f)}</div>
 ${this._verdictHtml(f)}`;
-    this.heightChart = f.kind === 'trackheight' && this.route ? heightProfile(f, this.route, this.ground.profile) : null;
+    // (a track-height decision's profile along our route, or the chart the card itself carries, src/cardChart.js)
+    this.heightChart = f.kind === 'trackheight' && this.route ? heightProfile(f, this.route, this.ground.profile) : cardChart(f);
     if (this.heightChart) {
       this.$('rvHeight').innerHTML = this.heightChart.html;
       const svg = this.$('heightProfile');
@@ -499,22 +506,24 @@ ${this._verdictHtml(f)}`;
         svg.querySelectorAll(`[data-series="${button.dataset.heightSeries}"]`).forEach((item) => { item.style.display = visible ? '' : 'none'; });
       }));
       const preview = this.$('rvPreview');
-      this.$('rvCard').querySelectorAll('button[data-v]').forEach((button) => {
-        const show = () => {
-          const answer = options(f)[+button.dataset.v];
-          const reason = this.$('rvNote')?.value.trim() ? 'A note keeps this answer held for review.' :
-            f.answer_explanations?.[answer] || (['other level (deck / under)', 'unsure'].includes(answer) ? 'This answer stays held for review.' : null);
-          const hasPreview = !reason && !!f.answer_previews?.[answer];
-          svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = hasPreview && item.dataset.preview === answer ? '' : 'none'; });
-          preview.textContent = reason ? `Held: ${reason}` : hasPreview ? 'Orange: imported profile at sampled points (DI keeps priority). Uncovered spans keep their existing rule.' : 'Preview unavailable: regenerate the findings file.';
-        };
-        button.addEventListener('mouseenter', show); button.addEventListener('focus', show);
-        const clear = () => {
-          if (button.matches(':focus, :hover')) return;
-          preview.textContent = ''; svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = 'none'; });
-        };
-        button.addEventListener('mouseleave', clear); button.addEventListener('blur', clear);
-      });
+      if (preview) {
+        this.$('rvCard').querySelectorAll('button[data-v]').forEach((button) => {
+          const show = () => {
+            const answer = options(f)[+button.dataset.v];
+            const reason = this.$('rvNote')?.value.trim() ? 'A note keeps this answer held for review.' :
+              f.answer_explanations?.[answer] || (['other level (deck / under)', 'unsure'].includes(answer) ? 'This answer stays held for review.' : null);
+            const hasPreview = !reason && !!f.answer_previews?.[answer];
+            svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = hasPreview && item.dataset.preview === answer ? '' : 'none'; });
+            preview.textContent = reason ? `Held: ${reason}` : hasPreview ? 'Orange: imported profile at sampled points (DI keeps priority). Uncovered spans keep their existing rule.' : 'Preview unavailable: regenerate the findings file.';
+          };
+          button.addEventListener('mouseenter', show); button.addEventListener('focus', show);
+          const clear = () => {
+            if (button.matches(':focus, :hover')) return;
+            preview.textContent = ''; svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = 'none'; });
+          };
+          button.addEventListener('mouseleave', clear); button.addEventListener('blur', clear);
+        });
+      }
       const pick = (e) => {
         const r = svg.getBoundingClientRect(), chart = this.heightChart;
         const px = (e.clientX - r.left) / r.width * chart.width;
