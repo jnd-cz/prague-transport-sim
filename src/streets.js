@@ -141,7 +141,8 @@ export function buildStreetDetail(data, ground, near = null) {
   const feats = data.features;
   const flat = (geo) => geo.rotateX(-Math.PI / 2);
   const iron = (c) => weatherize(new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { wet: 0.6 });
-  const kinds = (DETAIL ||= {
+  if (!DETAIL) {
+  const kinds = {
     // (size: the width of a flat one, the height of the hydrant, for the distance it is drawn to, src/nearbatch.js)
     manhole: { geo: flat(new THREE.CircleGeometry(0.32, 14)), mat: iron(0x3a3a3c), turn: false, size: 0.64 },
     // (the castings' own sizes, #14 from #18: an underground hydrant's surface box is oval, 0.374 x 0.27 m across its top
@@ -151,7 +152,10 @@ export function buildStreetDetail(data, ground, near = null) {
     valve_cap: { geo: flat(new THREE.CircleGeometry(0.135, 12)), mat: iron(0x3d3d3d), turn: false, size: 0.27 },
     gutter_inlet: { geo: flat(new THREE.PlaneGeometry(0.62, 0.36)), mat: iron(0x242424), turn: true, size: 0.5 },
     hydrant: { geo: new THREE.CylinderGeometry(0.11, 0.14, 0.85, 8).translate(0, 0.42, 0), mat: new THREE.MeshLambertMaterial({ color: 0x9c1d16 }), turn: false, size: 0.85, upright: true },
-  });
+  };
+  DETAIL = kinds;
+  }
+  const kinds = DETAIL;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const [k, def] of Object.entries(kinds)) {
     const list = feats.of(k);
