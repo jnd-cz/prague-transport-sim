@@ -930,6 +930,19 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   tilt 13 -> 9, tram steps 2 -> 0, car grades over 12 % 22 -> 19, car tilt 85 -> 82 (Libeňský most's tracks at
   (3438, 1331) and (3604, 1312) gone, 23 events; two car grades more at (1157, -87)). The joins leave its counts as
   they are.
+- **A railway bridge the survey draws at the street's height is lifted to the surface model** (#1018,
+  `zps_decks.lift`, in `tools/dtm.py` after `storeys`). A level-1 `deck` or `rail` area that lies on the ground
+  (under 2.5 m over IPR's terrain over 60 % of its inside), with the survey's own street under half of it and the
+  surface model 2.5 m or more over it over 60 %, takes the median of the surface there. Bělehradská (797, -2273; the
+  maintainer's photograph from the cab, #1119): one outline as `deck` and `rail`, 408 m², corners at 201.45-203.37 m,
+  the surface model at 206-208 m; under it the street is surveyed and level (road 201.28 and 201.33 m at its edges
+  7.5 m apart, the two tracks' rails 2-4 cm apart, the lidar within 10 cm). The page drew the bridge as a crumpled
+  deck at the tram's height: 21 m of track off its deck, 4 tram tilts. Lifted (202.5 -> 206.8 m), with a `rail` area
+  by Výtoň (-294, -2296; 192.9 -> 196.4 m, the viaduct's deck). Of every level-1 class the rule took 30 more areas,
+  26 of them `paved` under a roof or overhang the cover does not mask, up to 37 m up: the two structure classes
+  alone. Applied to the built city file before the fit (not a rebuild: the rails there were solved with the bridge
+  down), the drive: 223 -> 198 events at 29 places, track off its deck 57 -> 36 m, tram tilt 9 -> 5; three car events
+  new at the place (a step, a kink, a grade).
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck

@@ -119,6 +119,13 @@ WHOLE_SIDE = 30.0   # m across from a way: the corners of a deck it drives are l
 WHOLE_FEATURE = 30.0  # m of outline at most that corners a storey off the way span together: a bay, a stairs' head
 WHOLE_BESIDE = 15.0  # m across from a way: a deck no way drives, touching one it drives, is laid with it (RAIL_SIDE)
 SIDE_CLASSES = {"sidewalk", "cycle", "island"}
+# (lift: a structure over a street drawn at the street's height)
+STREET_CLASSES = {"road", "tram", "sidewalk", "parking", "cycle", "island"}  # the survey's ground areas of a street
+LIFT_CLASSES = {"deck", "rail"}  # a bridge's outline, a railway: the survey's classes of a structure itself
+LIFT_SHARE = 0.6    # of an area's inside: on the ground, and the surface model a storey over it
+LIFT_STREET = 0.5   # of an area: the survey's own street lies under it
+LIFT_STEP = 2.0     # m between the points an area's inside is read at
+LIFT_MIN = 20.0     # m2: a smaller area is a sliver, not a structure
 # (a made deck's structure across, from the archive's street lines: _across)
 LINE_KINDS = {"road", "bridge", "railing", "barrier", "wall", "path"}  # tools/dtmp_lines.py's kinds seen from above
 EDGE_KINDS = {"bridge", "railing", "barrier", "wall"}  # a structure's edge: nothing of it lies past one
@@ -794,6 +801,69 @@ def storeys(areas, ground, checked=None, surface=None):
                     moved += 1
         out["areas"] += bool(moved)
         out["vertices"] += moved
+    return out
+
+
+def lift(areas, surface, ground):
+    """A structure over a street that the survey draws at the street's height goes up to its own (in place; #1018).
+    A level-1 area that lies on the ground (under INVENT_CLEAR over IPR's terrain over LIFT_SHARE of its inside:
+    nothing passes under it), with the survey's own street under it (ground areas of STREET_CLASSES under
+    LIFT_STREET of it) and the surface model a storey over it (INVENT_CLEAR or more over LIFT_SHARE of its inside),
+    is the structure the surface model sees: its corners take the median of the surface there. Bělehradská's railway
+    bridge (797, -2273): one outline as `deck` and `rail`, 408 m2, its corners at 201.45-203.37 m, the street's
+    201.3 m and the embankment's slopes, the surface model at 206-208 m; the page drew a crumpled deck at the tram's
+    own height across both tracks (21 m of track off its deck, 4 tram tilts), and the street's surveyed road,
+    level within 5 cm across 7.5 m, lay under it unread (the maintainer's photograph from the cab, #1119).
+    Not: a deck with no surveyed street under it (it is the street: Těšnov's tram under the Magistrála), one with
+    room under it (a bridge under another), one the surface model does not stand over. Returns {"areas", "m2", "at"}."""
+    out = {"areas": 0, "m2": 0.0, "at": []}
+    if surface is None:
+        return out
+    street = [shapely.Polygon([q[:2] for q in a["r"]]) for a in areas
+              if a.get("l", 0) == 0 and a["c"] in STREET_CLASSES and len(a["r"]) >= 3]
+    street = [p if p.is_valid else p.buffer(0) for p in street]
+    if not street:
+        return out
+    stree = shapely.STRtree(street)
+    for a in areas:
+        # (the survey's own structure classes alone: the bridge is a `deck` and a `rail` of one outline. Of every
+        # level-1 class the rule took 30 more areas in the city, 26 of them `paved` under a roof or an overhang the
+        # cover does not mask, up to 37 m up)
+        if a.get("l", 0) < 1 or a["c"] not in LIFT_CLASSES or a.get("inv") or len(a["r"]) < 3:
+            continue
+        poly = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h") or [] if len(h) >= 3])
+        poly = poly if poly.is_valid else poly.buffer(0)
+        if poly.area < LIFT_MIN:
+            continue
+        x0, y0, x1, y1 = poly.bounds
+        gx, gy = np.meshgrid(np.arange(x0 + LIFT_STEP / 2, x1, LIFT_STEP), np.arange(y0 + LIFT_STEP / 2, y1, LIFT_STEP))
+        k = shapely.contains_xy(poly, gx.ravel(), gy.ravel())
+        x, y = gx.ravel()[k], gy.ravel()[k]
+        if len(x) < 6:
+            continue
+        d = PageDecks._dense([a["r"]] + list(a.get("h") or []))
+        d2 = (d[None, :, 0] - x[:, None]) ** 2 + (d[None, :, 1] - y[:, None]) ** 2
+        w = 1 / (d2 * d2 + 1e-3)
+        z = (w * d[None, :, 2]).sum(axis=1) / w.sum(axis=1)  # (as the page reads a deck: PageDecks.z_at)
+        g, s = np.asarray(ground(x, y), float), surface.points(x, y)
+        ok = np.isfinite(g) & np.isfinite(s)
+        if ok.sum() < 6:
+            continue
+        over = (s - z >= INVENT_CLEAR) & ok
+        if (z - g < INVENT_CLEAR)[ok].mean() < LIFT_SHARE or over.sum() < LIFT_SHARE * ok.sum():
+            continue
+        under = [street[i] for i in stree.query(poly, predicate="intersects")]
+        if not under or poly.intersection(shapely.union_all(under)).area < LIFT_STREET * poly.area:
+            continue
+        top = round(float(np.median(s[over])), 2)
+        for ring in [a["r"]] + list(a.get("h") or []):
+            for q in ring:
+                q[2] = top
+        c = poly.representative_point()
+        out["areas"] += 1
+        out["m2"] += float(poly.area)
+        out["at"].append([round(c.x, 1), round(c.y, 1), a["c"], round(float(np.median(z)), 2), top])
+    out["m2"] = round(out["m2"], 1)
     return out
 
 
@@ -2246,7 +2316,8 @@ def thickness(areas, model, flat):
 def summary(checked, flat, n_ramps, decks):
     """The build's record (provenance checks.decks)."""
     return {"vertices": {**checked["vertices"], "opening": flat["vertices"]}, "split": checked.get("split", {}),
-            "storeys": checked.get("storeys", {}), "invented": checked.get("invented", {}),
+            "storeys": checked.get("storeys", {}), "lifted": checked.get("lifted", {}),
+            "invented": checked.get("invented", {}),
             "held": checked["held"],
             "heldAreas": checked["heldAreas"], "over": checked["over"], "ramps": n_ramps, "decks": decks,
             "openings": [o for o in flat["openings"] if o.get("sagging") or o.get("src", "default") != "default"]}

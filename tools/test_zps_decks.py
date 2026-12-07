@@ -879,6 +879,43 @@ class Align(unittest.TestCase):
         self.assertEqual((out["runs"], out["moved"], out["filled"]), (0, 0, 0))
 
 
+class Lift(unittest.TestCase):
+    """A structure over a street that the survey draws at the street's height goes up to its own (#1018)."""
+
+    @staticmethod
+    def surface(f):
+        return Align.surface(f)
+
+    @staticmethod
+    def place(deck_z=(201.5, 203.4), street=True):
+        """Bělehradská: a street 16 m wide at 201.3 m and a railway bridge's outline across it."""
+        out = [area([(0, -8, 201.3), (60, -8, 201.3), (60, 8, 201.3), (0, 8, 201.3)], level=0)] if street else []
+        a, b = deck_z
+        return out + [area([(20, -12, a), (40, -12, b), (40, 12, b), (20, 12, a)], cls="rail")]
+
+    def test_a_bridge_drawn_at_the_streets_height_goes_up_to_the_surface_models(self):
+        top = lambda x, y: np.where((np.asarray(x) > 19) & (np.asarray(x) < 41), 207.0, 201.3)  # noqa: E731
+        street = lambda x, y: np.full(np.shape(x), 201.3)  # noqa: E731
+        areas = self.place()
+        out = zd.lift(areas, self.surface(top), street)
+        self.assertEqual((out["areas"], out["m2"]), (1, 480.0))
+        self.assertEqual({q[2] for q in areas[1]["r"]}, {207.0})
+        self.assertEqual({q[2] for q in areas[0]["r"]}, {201.3})  # (the street under it is the street's)
+
+    def test_what_is_no_such_bridge_stays(self):
+        top = lambda x, y: np.where((np.asarray(x) > 19) & (np.asarray(x) < 41), 207.0, 201.3)  # noqa: E731
+        street = lambda x, y: np.full(np.shape(x), 201.3)  # noqa: E731
+        flat = lambda x, y: np.full(np.shape(x), 201.3)  # noqa: E731
+        for name, areas, surf, ground_ in (
+                ("no street surveyed under it: the area is the street", self.place(street=False), top, street),
+                ("nothing a storey over it", self.place(), flat, street),
+                ("room under it: a bridge under another", self.place((204.5, 204.5)), top, street),
+                ("no surface model", self.place(), None, street)):
+            was = [q[2] for q in areas[-1]["r"]]
+            out = zd.lift(areas, self.surface(surf) if surf else None, ground_)
+            self.assertEqual((out["areas"], [q[2] for q in areas[-1]["r"]]), (0, was), name)
+
+
 class Openings(unittest.TestCase):
     def divadelni(self):
         """The street under the deck 5.26 m under its top, maxheight 4.4; the deck's portal corners sag to the floor."""
