@@ -113,6 +113,8 @@ RAIL_FLUSH = 0.5    # m: a road's own profile this near the rails is flush with 
 RAIL_EASE = 15.0    # m past where the track leaves a road's run the road comes back to its own profile
 TRAM_JOIN = 1.0     # m: a track's deck lies within this of its rails (a deck further off is over or under the track:
 # Těšnov's tram runs at the street's level, 185.6 m, under the Magistrála's flyover at 191.9 m)
+SHORT_RUN = 30.0    # m of a car run at most that takes the survey's line where its deck is drawn even
+SHORT_EVEN = 0.1    # m: the survey's corners beside a short run lie this near one line along it
 JOIN_NEAR = 3.0     # m from a run's end to another run's line: the two roads meet there (a lane's end on a carriageway)
 JOIN_EASE = 15.0    # m back along a run its end's move to the road it meets fades over (RAIL_EASE)
 WHOLE_SIDE = 30.0   # m across from a way: the corners of a deck it drives are level with it this far (a carriageway's deck)
@@ -1866,6 +1868,33 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     # carriageway's, a band of corners across the deck that much up; where the link leaves the Magistrála by Hlavní
     # nádraží, a step of 0.2 m)
     cars_r = [r for r in runs_all if r["kind"] == "car"]
+    # (a short car run whose deck the survey draws even takes the survey's line: over SHORT_RUN m the surface model
+    # gives a profile little to go on (a car, a kerb in its cells), and the survey's corners beside the way, where they
+    # lie within SHORT_EVEN of one line along it, are the deck. The deck over Divadelní by the National Theatre, 9 m of
+    # road: the survey's corners at 193.2-193.3 m, flush with the street; the run's own profile fell 1.37 m along
+    # those 9 m, and the corners laid to it stood 0.6 m out of the street (the maintainer, #1119: "it should lie flush
+    # with the street, not stick out"), 4 tram tilts)
+    for r in cars_r:
+        if r["core"][1] - r["core"][0] > SHORT_RUN:
+            continue
+        us, zs = [], []
+        for jj in r["drives"]:
+            for q in areas[pd.ids[jj]]["r"]:
+                pt = shapely.Point(q[0], q[1])
+                u = r["line"].project(pt)
+                if 0 < u < r["line"].length and r["line"].distance(pt) <= r["hw"] + ALIGN_SIDE:
+                    us.append(u)
+                    zs.append(q[2])
+        if len(us) < 6:
+            continue
+        us, zs = np.asarray(us), np.asarray(zs)
+        k = np.abs(zs - np.median(zs)) <= ALIGN_JOIN / 4
+        if k.sum() < 6 or np.ptp(us[k]) < 0.5 * (r["core"][1] - r["core"][0]):
+            continue
+        fit = np.polyfit(us[k], zs[k], 1)
+        if np.abs(np.polyval(fit, us[k]) - zs[k]).max() <= SHORT_EVEN:
+            r["zp"][:] = np.polyval(fit, r["ss"] - r["ss"][0])
+            out["surveyed"] = out.get("surveyed", 0) + 1
     if len(cars_r) > 1:
         jtree = shapely.STRtree([r["line"] for r in cars_r])
         size = lambda r: r["core"][1] - r["core"][0]  # noqa: E731

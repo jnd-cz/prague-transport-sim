@@ -840,6 +840,18 @@ class Align(unittest.TestCase):
         self.assertTrue(np.allclose(r[r[:, 1] > 39.5, 2], 210.3, atol=0.02))
         self.assertTrue(np.allclose(np.asarray(main["r"], float)[:, 2], 210.0, atol=0.02))
 
+    def test_a_short_road_on_a_deck_the_survey_draws_even_takes_the_surveys_line(self):
+        """The deck over Divadelní: 12 m of road, the survey's corners level at 193.25 m, the surface model sloping
+        1.4 m along it (a car in its cells). The deck stays where the survey has it; a long road takes its profile."""
+        slope = lambda x, y: 193.25 + 0.12 * (np.asarray(x) - 6)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 188.0)  # noqa: E731
+        for length, even in ((12, True), (60, False)):
+            xs = list(range(0, length + 1, 3))
+            deck = area([(x, -4, 193.25) for x in xs] + [(x, 4, 193.25) for x in reversed(xs)])
+            out = zd.align([deck], [{"p": [[0, 0], [length, 0]], "w": 8, "c": 1, "b": 1}], [], self.surface(slope), self.NO, low)
+            z = np.asarray(deck["r"], float)[:, 2]
+            self.assertEqual((out.get("surveyed", 0), bool(np.allclose(z, 193.25, atol=0.03))), (int(even), even), length)
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

@@ -943,6 +943,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   alone. Applied to the built city file before the fit (not a rebuild: the rails there were solved with the bridge
   down), the drive: 223 -> 198 events at 29 places, track off its deck 57 -> 36 m, tram tilt 9 -> 5; three car events
   new at the place (a step, a kink, a grade).
+- **A short road on a deck the survey draws even takes the survey's line** (#1018, `SHORT_RUN`, `SHORT_EVEN`). A car
+  run of 30 m or less whose driven decks' surveyed corners beside it lie within 0.1 m of one line along it takes that
+  line: over so short a way the surface model gives a profile little to go on. The deck over Divadelní by the
+  National Theatre (-623, -580; maintainer, #1119: "it should lie flush with the street, not stick out"): the
+  survey's corners at 193.2-193.3 m, flush; the 9 m run's own profile fell 1.37 m along it, and the corners laid to
+  it stood 0.6 m out of the street. 19 runs in the city; the drive 198 -> 187 events, 29 -> 28 places (that place's
+  11 events gone, 4 of them tram tilts; nothing else moved): tram tilt 5 -> 1, track off its deck 36 -> 33 m.
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck
