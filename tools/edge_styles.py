@@ -75,6 +75,7 @@ class City:
                                           if len(p["p"]) > 1 else shapely.Point(p["p"][0]) for p in self.platforms])
         self.truth = load("truth.json")
         self.survey = TS.Survey(load("city.dtm.json")) if survey else None
+        self.scheme = TS.Scheme.load(root)   # (IPR's network scheme, the baseline: tools/ipr_track_scheme.py, #1112)
 
 
 def chain(T, e):
@@ -150,7 +151,7 @@ def edge_sections(city, e, opens=True):
     if opens:
         import open_track
         found = open_track.found(data)
-    secs = TS.sections(data, city.truth, city.survey, found)
+    secs = TS.sections(data, city.truth, city.survey, found, scheme=city.scheme)
     out = []
     for x in secs:
         a, b = max(x["s0"], s0), min(x["s1"], s1)
@@ -279,12 +280,14 @@ def main():
         if (k + 1) % 200 == 0:
             print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
     lifts = lifts_of(city, styles)
-    by = {}
+    by, src = {}, {}
     for secs in styles:
-        for a, b, style, _ in secs:
+        for a, b, style, source in secs:
             by[style] = by.get(style, 0) + b - a
+            src[(style, source)] = src.get((style, source), 0) + b - a
     print(f"the tracks' styles ({city.build}): " + ", ".join(f"{k} {v / 1000:.1f} km" for k, v in sorted(by.items()))
           + f"; {time.time() - t0:.0f} s")
+    print("  by what laid them: " + ", ".join(f"{st} ({so}) {v / 1000:.1f}" for (st, so), v in sorted(src.items())))
     steps = lift_steps(city, lifts)
     print(f"the lift: {sum(1 for v in lifts if v)} edges lifted; it steps by over 10 mm at {len(steps)} of {len(city.g['passes']) // 4} passes"
           + "".join(f"\n   {d * 1000:.0f} mm: edge {a} ({style_at(styles[a], city.T.length[a] - 0.2 if ea else 0.2) or 'panels'}) "
@@ -300,7 +303,7 @@ def main():
             # (the line's sections as the facts give them now, not its built file's: the two are laid by the same facts)
             import open_track
             with open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8") as f:
-                mine = TS.sections(L, city.truth, TS.Survey(json.load(f)), open_track.found(L))
+                mine = TS.sections(L, city.truth, TS.Survey(json.load(f)), open_track.found(L), scheme=city.scheme)
             same, differ, runs = check(styles, L, mine)
             lifted.append((ln, *check_lift(city, lifts, L, mine, TS.offsets(city.truth))))
             total = same + sum(differ.values())

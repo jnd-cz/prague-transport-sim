@@ -179,7 +179,16 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   const tiltCache = new WeakMap();
   const tiltOf = (t) => {
     if (tiltCache.has(t)) return tiltCache.get(t);
-    const tilt = t.smooth.map(([x, y], i) => {
+    // (a city edge, src/cityTracks.js: its own cross level and cant along its p, as its tile's bed was built,
+    // tools/bed_surface.py Beds._tilt without a route)
+    const k = t.lean && lenOf(t.p) / (lenOf(t.smooth) || 1);
+    let acc = 0;
+    const tilt = t.lean ? t.smooth.map(([x, y], i) => {
+      if (i) acc += Math.hypot(x - t.smooth[i - 1][0], y - t.smooth[i - 1][1]);
+      let c = 0;
+      for (const L of t.lean) c += ownLift(L, acc * k);
+      return -0.72 * Math.max(-0.1, Math.min(0.1, c)) / 1.5;
+    }) : t.smooth.map(([x, y], i) => {
       const n = route.nearest(x, y);
       if (!n || n.d > 5) return 0;
       const roll = route.rollAt(n.s);
@@ -201,6 +210,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
     return n < 2 ? L.v[0] * L.unit : (L.v[i] * (1 - u) + L.v[i + 1] * u) * L.unit;
   };
   const liftAt = (x, y, t, s) => {
+    if (t.lean) return ownLift(t.lift, s); // (a city edge: its own, as its tile's bed)
     const n = route.nearest(x, y);
     return n && n.d < 6 ? ground.profile.lift(n.s, lateralOf(route, n, x, y)) : ownLift(t.lift, s);
   };

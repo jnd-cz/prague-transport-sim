@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.js, #649, which a
+line's world applies at every load): which of the register's trees stand, where, and each one's crown.
+
+Used by tools/tile_objects.py; no command of its own.
+
+**The rules** (src/trees.js, in its order):
+- one plant per CELL m cell;
+- a sample along a tree row (kind 4) within ROW_DUP m of a register tree is that tree again; one on a carriageway or a
+  parking lot (the survey's class in the tiles' ground) moves to the nearest other ground within ROW_SNAP m, else it
+  goes;
+- a plant under a roof (a building's or a bridge model's, 1 m over its ground) goes;
+- a bush or a container within TRACK_MIN m of a track goes; so does a tree;
+- a tree's crown is narrowed, by 15 % a step, until neither its rim nor its half rim is under a roof higher than its
+  bottom; one that does not fit at CROWN_MIN m goes;
+- a crown that reaches into the trams' band (TRAM_BAND m from a track) starts WIRE_CLEAR m over the rail there, on a
+  bare trunk, taller (LIFT_TALL) and wider (LIFT_WIDE).
+
+**A tree's size** is by its place, PLACE[0] to PLACE[1] of the unit tree (a hash of its place: the same at every
+build), or the height IPR's surface model reads for it where that is more: the highest of the model within CANOPY m
+of the trunk over the ground there, where between H_MIN and H_MAX m. A crown's top stands 9.04 m over the ground at
+size 1 (src/trees.js: 5.4 k + 1.4 CROWN k), so the rule's trees are 10 to 15 m tall with crowns 3.1 to 4.9 m in radius.
+
+The model alone made the trees too small (maintainer, 2026-12-07, against a street view of Vinohradská by the stop
+Vinice: limes about 14 m tall, their crowns touching). It is photogrammetry from aerial images and holds a crown as a
+spike: at the 21 trees by that stop it reads 6.5 m at the median within 3 m of the trunk, and its height falls under
+half within 0.5 m of the trunk's place; on 6,000 register trees it reads under 3 m for 40 %. So it can raise a tree,
+not lower one. The page's rule before was 0.75 to 1.35 (6.8 to 12.2 m).
+
+**A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample; bottom and
+top of the crown over z, m); a bush or a container [x, y, kind, z, size] (kind 2, 3).
+"""
+import hashlib
+import math
+from collections import Counter
+
+import numpy as np
+
+CROWN = 2.6        # m: a crown's radius at size 1 (x 1.1 wide, x 1.4 tall)
+TRACK_MIN = 2.2    # m from a track's centre: the T3's half width and about 1 m
+TRAM_BAND = 1.6    # m from a track's centre a crown under the wire stays out of
+WIRE_CLEAR = 6.5   # m over the rail: a crown in the trams' band keeps its underside above this
+LIFT_TALL = 1.6
+LIFT_WIDE = 1.2
+CROWN_MIN = 0.8    # m: the narrowest crown radius next to a facade
+ROW_DUP = 4.0      # m: a row sample this near a register tree is that tree
+ROW_SNAP = 5.0     # m: how far a row sample on a carriageway may move off it
+CELL = 1.5         # m: one plant per cell
+ROOF_CELL = 4.0    # m: the roofs' grid
+TOP_AT_1 = 5.4 + 1.4 * CROWN   # m: a crown's top over the ground at size 1
+CANOPY = 3.0       # m round the trunk the surface model is read (at half of it too)
+PLACE = (1.1, 1.7)  # the sizes a tree takes by its place
+H_MIN, H_MAX = 3.0, 35.0       # m: a height the model gives a tree
+K_MAX = 3.0        # the largest size a height may give (27 m to the crown's top)
+ROADS = ("road", "parking")
+
+
+def by_place(x, y):
+    """0..1, the same for a place at every build."""
+    h = hashlib.blake2b(f"{round(x * 10)},{round(y * 10)}".encode(), digest_size=4).digest()
+    return int.from_bytes(h, "big") / 2 ** 32
+
+
+class Roofs:
+    """The roofs over a point (src/buildings.js roofIndex): the triangles of the placed buildings that are not walls,
+    in a ROOF_CELL grid; `over(x, y)` the highest over the point, or None."""
+    def __init__(self, buildings):
+        tris = []
+        for P in buildings:
+            A, B, C = P[0::3], P[1::3], P[2::3]
+            area = (B[:, 0] - A[:, 0]) * (C[:, 1] - A[:, 1]) - (B[:, 1] - A[:, 1]) * (C[:, 0] - A[:, 0])
+            m = np.abs(area) >= 0.5     # (walls, upright, and slivers left out)
+            if m.any():
+                tris.append(np.concatenate([A[m], B[m], C[m]], axis=1))
+        self.t = np.concatenate(tris) if tris else np.zeros((0, 9))
+        self.grid = {}
+        if len(self.t):
+            xs, ys = self.t[:, 0::3], self.t[:, 1::3]
+            x0, x1 = np.floor(xs.min(1) / ROOF_CELL).astype(int), np.floor(xs.max(1) / ROOF_CELL).astype(int)
+            y0, y1 = np.floor(ys.min(1) / ROOF_CELL).astype(int), np.floor(ys.max(1) / ROOF_CELL).astype(int)
+            for i, (a, b, c, d) in enumerate(zip(x0.tolist(), x1.tolist(), y0.tolist(), y1.tolist())):
+                for ix in range(a, b + 1):
+                    for iy in range(c, d + 1):
+                        self.grid.setdefault((ix, iy), []).append(i)
+            self.grid = {k: np.asarray(v) for k, v in self.grid.items()}
+
+    def over(self, x, y):
+        idx = self.grid.get((math.floor(x / ROOF_CELL), math.floor(y / ROOF_CELL)))
+        if idx is None:
+            return None
+        t = self.t[idx]
+        d = (t[:, 4] - t[:, 7]) * (t[:, 0] - t[:, 6]) + (t[:, 6] - t[:, 3]) * (t[:, 1] - t[:, 7])
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w1 = ((t[:, 4] - t[:, 7]) * (x - t[:, 6]) + (t[:, 6] - t[:, 3]) * (y - t[:, 7])) / d
+            w2 = ((t[:, 7] - t[:, 1]) * (x - t[:, 6]) + (t[:, 0] - t[:, 6]) * (y - t[:, 7])) / d
+        ok = (d != 0) & (w1 >= 0) & (w2 >= 0) & (w1 + w2 <= 1)
+        if not ok.any():
+            return None
+        z = w1 * t[:, 2] + w2 * t[:, 5] + (1 - w1 - w2) * t[:, 8]
+        return float(z[ok].max())
+
+    def under(self, x, y, z):
+        h = self.over(x, y)
+        return h is not None and h > z
+
+
+class Tracks:
+    """The city's tracks for the trees: `dist(x, y)` to the nearest (inf past REACH), `rail(x, y)` its top of rail
+    there within 10 m, or None. `lines`: shapely lines, an edge each; `z`: an edge's heights (m) every `step` m, or None."""
+    REACH = 30.0
+
+    def __init__(self, lines, z=None, step=2.0):
+        import shapely
+        self.sh, self.lines, self.z, self.step = shapely, lines, z, step
+        self.tree = shapely.STRtree(lines)
+
+    def _near(self, x, y, reach):
+        p = self.sh.Point(x, y)
+        best = None
+        for j in self.tree.query(p.buffer(reach)).tolist():
+            d = self.lines[j].distance(p)
+            if d <= reach and (best is None or d < best[0]):
+                best = (d, j, p)
+        return best
+
+    def dist(self, x, y):
+        n = self._near(x, y, self.REACH)
+        return n[0] if n else math.inf
+
+    def rail(self, x, y):
+        n = self._near(x, y, 10.0)
+        if not n or self.z is None:
+            return None
+        zz = self.z[n[1]]
+        if not zz:
+            return None
+        f = min(len(zz) - 1, self.lines[n[1]].project(n[2]) / self.step)
+        i = min(int(f), len(zz) - 1)
+        a, b = zz[i], zz[min(i + 1, len(zz) - 1)]
+        return None if a is None or b is None else a + (b - a) * (f - i)
+
+
+def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
+    """The records of the trees that stand, and a count by what became of each.
+    `trees`: [[x, y, kind]]; `ground(xs, ys)`: heights (NaN off the tiles); `roofs`: Roofs; `tracks`: Tracks;
+    `surface(x, y)`: the survey's class of the ground there ('' none); `canopy(xs, ys, zs)`: the surface model's height
+    over the ground round each point (NaN none)."""
+    log = Counter()
+    on_road = (lambda x, y: surface(x, y) in ROADS) if surface else (lambda x, y: False)
+    reg = {}
+    for x, y, *k in trees:
+        if (k[0] if k else 0) <= 1:
+            reg.setdefault((math.floor(x / ROW_DUP), math.floor(y / ROW_DUP)), []).append((x, y))
+
+    def near_reg(x, y):
+        i0, j0 = math.floor(x / ROW_DUP), math.floor(y / ROW_DUP)
+        return any(math.hypot(a - x, b - y) < ROW_DUP for i in (i0 - 1, i0, i0 + 1) for j in (j0 - 1, j0, j0 + 1)
+                   for a, b in reg.get((i, j), ()))
+
+    def off_road(x, y):
+        rad = 0.5
+        while rad <= ROW_SNAP:
+            for a in range(16):
+                cx, cy = math.cos(a * math.pi / 8), math.sin(a * math.pi / 8)
+                if on_road(x + cx * rad, y + cy * rad):
+                    continue
+                f = rad if on_road(x + cx * (rad + 1), y + cy * (rad + 1)) else rad + 1
+                return x + cx * f, y + cy * f
+            rad += 0.5
+        return None
+
+    # where each stands, after the rows' rules
+    seen, kept = set(), []
+    for x, y, *k in trees:
+        kind = k[0] if k else 0
+        if kind == 4:
+            if near_reg(x, y):
+                log["row sample of a register tree"] += 1
+                continue
+            if on_road(x, y):
+                o = off_road(x, y)
+                if not o:
+                    log["row sample on a carriageway"] += 1
+                    continue
+                x, y = o
+                log["row sample moved off a carriageway"] += 1
+                if near_reg(x, y):
+                    log["row sample of a register tree"] += 1
+                    continue
+        cell = (round(x / CELL), round(y / CELL))
+        if cell in seen:
+            log["a second plant in its cell"] += 1
+            continue
+        seen.add(cell)
+        kept.append((x, y, kind))
+    if not kept:
+        return [], log
+    X, Y = np.array([t[0] for t in kept]), np.array([t[1] for t in kept])
+    Z = ground(X, Y)
+    H = canopy(X, Y, Z) if canopy else np.full(len(kept), np.nan)
+
+    def fit(x, y, bottom, R):
+        w = 1.0
+        while R * w >= CROWN_MIN:
+            if not any(roofs.under(x + math.cos(a * math.pi / 4) * R * w * f, y + math.sin(a * math.pi / 4) * R * w * f, bottom)
+                       for f in (1, 0.5) for a in range(8)):
+                return w
+            w *= 0.85
+        return 0.0
+
+    out = []
+    for (x, y, kind), z, h in zip(kept, Z.tolist(), H.tolist()):
+        if not math.isfinite(z):
+            log["off the tiles' ground"] += 1
+            continue
+        if roofs.under(x, y, z + 1):
+            log["under a roof"] += 1
+            continue
+        d = tracks.dist(x, y)
+        if kind in (2, 3):
+            if d < TRACK_MIN:
+                log["a bush on a track"] += 1
+                continue
+            out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(0.8 + by_place(x, y) * 0.6, 2)])
+            log["bushes and containers"] += 1
+            continue
+        if d < TRACK_MIN:
+            log["on a track"] += 1
+            continue
+        k = PLACE[0] + by_place(x, y) * (PLACE[1] - PLACE[0])
+        measured = math.isfinite(h) and H_MIN <= h <= H_MAX and min(K_MAX, h / TOP_AT_1) > k
+        if measured:
+            k = min(K_MAX, h / TOP_AT_1)
+        R, half = CROWN * 1.1 * k, CROWN * 1.4 * k
+        b = 5.4 * k - half
+        w = fit(x, y, z + b, R)
+        if w and d - R * w < TRAM_BAND:
+            rail = tracks.rail(x, y)
+            rail = z if rail is None else rail
+            if rail + WIRE_CLEAR - z > b:
+                b, half, R = rail + WIRE_CLEAR - z, half * LIFT_TALL, R * LIFT_WIDE
+                w = fit(x, y, z + b, R)
+                if w:
+                    log["lifted over the wire"] += 1
+        if not w:
+            log["no room at a facade"] += 1
+            continue
+        if w < 1:
+            log["narrowed at a facade"] += 1
+        log["trees raised to the model's height" if measured else "trees by their place"] += 1
+        out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(b, 2), round(b + 2 * half, 2), round(R * w, 2)])
+    return out, log

@@ -206,6 +206,128 @@ class OtherTracks(unittest.TestCase):
         self.assertNotIn("styles", flat)
 
 
+def scheme(*edges):
+    """A toy scheme: each edge ((x0, y0, x1, y1), [[from, to, class], ...]) of a straight track."""
+    graph = {"build": "g", "edges": {"xy": [[round(x0 * 1000), round(y0 * 1000), round((x1 - x0) * 1000), round((y1 - y0) * 1000)]
+                                            for (x0, y0, x1, y1), _ in edges]}}
+    classes = {"panels_bkv": "panels", "pavers": "pavers", "setts": "setts", "asphalt": "embedded", "grass": "grass", "open": "ballast"}
+    return T.Scheme({"graph": "g", "classes": classes, "runs": {str(i): rs for i, (_, rs) in enumerate(edges)}}, graph)
+
+
+class Baseline(unittest.TestCase):
+    """#1112: IPR's network scheme where no fact or source has a section."""
+
+    data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 100.0}]}
+
+    def test_the_scheme_fills_what_nothing_else_says_and_unnamed_track_keeps_the_default(self):
+        sc = scheme(((0, 0, 600, 0), [[0, 100, "asphalt"], [100, 200, "setts"], [200, 300, "panels_bkv"], [300, 400, "pavers"],
+                                      [400, 500, "none"], [500, 600, "open_49e1"]]))
+        truth = {"trackStyles": [{"line": "x", "from": "A", "to": "B", "style": "grass"}]}
+        secs = T.sections(self.data, truth, None, scheme=sc)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs],
+                         [(0, 100, "grass", "user"), (100, 200, "setts", "scheme"), (200, 400, "panels", "scheme"),
+                          (500, 600, "ballast", "scheme")])   # (pavers have no style yet: panels; 400-500 has no section)
+        self.assertEqual(T.sections(self.data, truth, None), [x for x in secs if x["source"] == "user"])   # (no scheme: as before)
+
+    def test_its_short_open_piece_beside_the_lidars_ballast_is_its_border_lying_off(self):
+        lidar = [{"s0": 100.0, "s1": 300.0, "median": 0.15, "sure": True}]
+        sc = scheme(((0, 0, 600, 0), [[0, 100, "asphalt"], [100, 340, "open"], [340, 600, "setts"]]))
+        secs = T.sections(self.data, {}, None, lidar, scheme=sc)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs],
+                         [(0, 100, "embedded", "scheme"), (100, 300, "ballast", "lidar"), (300, 340, "setts", "scheme"),
+                          (340, 600, "setts", "scheme")])   # (the 40 m take the setts beyond them)
+        self.assertEqual(next(x for x in secs if x["s0"] == 300)["border"], "ballast")
+        # (100 m of it past the lidar's run is open track the lidar could not see)
+        sc = scheme(((0, 0, 600, 0), [[0, 100, "asphalt"], [100, 400, "open"], [400, 600, "setts"]]))
+        secs = T.sections(self.data, {}, None, lidar, scheme=sc)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs][1:3],
+                         [(100, 300, "ballast", "lidar"), (300, 400, "ballast", "scheme")])
+
+    def test_a_short_piece_of_its_grass_is_not_laid_and_a_paved_answer_bars_its_open_track(self):
+        runs = [(0.0, 300.0, "ballast"), (300.0, 312.0, "grass"), (312.0, 600.0, "embedded")]
+        got = T.baseline(runs, [], barred=[{"s0": 100.0, "s1": 250.0}])
+        self.assertEqual([(x["s0"], x["s1"], x["style"]) for x in got], [(0.0, 100.0, "ballast"), (250.0, 300.0, "ballast"),
+                                                                        (312.0, 600.0, "embedded")])
+
+    def test_a_platforms_hole_in_grass_takes_the_schemes_paved_class(self):
+        data = {**self.data, "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}, {"name": "P", "s": 300.0, "p0": 270.0, "p1": 300.0}],
+                "platforms": [{"p": [[270, 2], [300, 2], [300, 4], [270, 4]]}]}
+        truth = {"trackStyles": [{"line": "x", "from": "A", "to": "B", "style": "grass"}]}
+        bare = [(*spans_of([x])[0], x["source"]) for x in T.sections(data, truth, None)]
+        self.assertEqual(bare, [(0, 267, "grass", "user"), (303, 600, "grass", "user")])
+        sc = scheme(((0, 0, 600, 0), [[0, 280, "grass"], [280, 600, "asphalt"]]))
+        got = [(*spans_of([x])[0], x["source"]) for x in T.sections(data, truth, None, scheme=sc)]
+        self.assertEqual(got, [(0, 267, "grass", "user"), (280, 303, "embedded", "scheme"), (303, 600, "grass", "user")])
+
+    def test_its_open_track_is_not_laid_on_a_bridge(self):
+        sc = scheme(((0, 0, 600, 0), [[0, 600, "open"]]))
+        secs = T.sections({**self.data, "bridges": [[200.0, 300.0]]}, {}, None, scheme=sc)
+        self.assertEqual(spans_of(secs), [(0, 190, "ballast"), (310, 600, "ballast")])
+
+    def test_short_runs_join_their_longer_neighbour(self):
+        self.assertEqual(T.smooth([[0, 50, "a"], [50, 58, "b"], [58, 120, "a"], [120, 130, None], [130, 200, "c"]], 15),
+                         [[0, 130, "a"], [130, 200, "c"]])
+
+    def test_a_junction_is_one_surface_setts_where_the_scheme_says_setts_on_most_of_it(self):
+        data = {**self.data, "switches": [{"s": 100.0, "frog": 12.0}], "roads": [{"p": [[400, -20], [400, 20]], "w": 8, "c": 1}]}
+        sc = scheme(((0, 0, 600, 0), [[0, 90, "asphalt"], [90, 300, "setts"], [300, 600, "panels_bkv"]]))
+        secs = T.sections(data, {}, None, scheme=sc)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs],
+                         [(0, 90, "embedded", "scheme"), (90, 97, "setts", "scheme"), (97, 115, "setts", "junction"),
+                          (115, 300, "setts", "scheme"), (300, 396, "panels", "scheme"), (396, 404, "embedded", "junction"),
+                          (404, 600, "panels", "scheme")])
+        # (a junction the scheme lays in asphalt beside its setts stays embedded: the setts do not spread)
+        sc = scheme(((0, 0, 600, 0), [[0, 120, "asphalt"], [120, 600, "setts"]]))
+        secs = T.sections(data, {}, None, scheme=sc)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs][:3],
+                         [(0, 97, "embedded", "scheme"), (97, 115, "embedded", "junction"), (115, 120, "embedded", "scheme")])
+
+    def test_each_of_two_tracks_side_by_side_reads_its_own_edge(self):
+        import route
+        sc = scheme(((0, 0, 600, 0), [[0, 600, "asphalt"]]), ((600, 3, 0, 3), [[0, 600, "grass"]]))
+        self.assertEqual(sc.along(route.Route([[0.0, 0.2], [600.0, 0.2]])), [(0.0, 600.0, "embedded")])
+        self.assertEqual(sc.along(route.Route([[0.0, 3.1], [600.0, 3.1]])), [(0.0, 600.0, "grass")])
+        self.assertEqual(sc.along(route.Route([[0.0, 9.0], [600.0, 9.0]])), [(0.0, 600.0, None)])   # (no edge within reach)
+
+    def test_another_drawn_track_takes_its_setts_and_the_lidars_ballast_still_wins_there(self):
+        side = {"p": [[300.0, 20.0], [300.0, 220.0]], "zs": [100.0] * 101}
+        data = {"path": [[0.0, 0.0], [600.0, 0.0]], "tracks": [side], "roads": [{"p": [[280, 60], [320, 60]], "w": 8, "c": 1}]}
+        sc = scheme(((300, 20, 300, 220), [[0, 200, "setts"]]))
+        soft = {}
+        own = T.track_sections(data, None, sc, soft)
+        self.assertEqual([(round(a), round(b), st) for a, b, st in own[0]], [(0, 36, "setts"), (36, 44, "setts"), (44, 200, "setts")])
+        self.assertEqual(soft, {0: [[0.0, 36.0], [44.0, 200.0]]})   # (the crossing's piece is the rule's, in setts by the scheme)
+        side.update(styles=own[0], schemed=soft[0])
+        T.ballast_runs(data, lambda xs, ys: [100.0 - (0.18 if 100 <= y - 20 <= 180 else 0.0) for y in ys])
+        got = [(round(a), round(b), st) for a, b, st in side["styles"]]
+        self.assertEqual([g[2] for g in got], ["setts", "setts", "setts", "ballast", "setts"])
+        self.assertTrue(abs(got[3][0] - 100) <= 12 and abs(got[3][1] - 180) <= 12, got)
+        # (the crossing's own piece stands against the lidar)
+        T.ballast_runs(data, lambda xs, ys: [100.0 - 0.18] * len(xs))
+        self.assertEqual([(round(a), round(b), st) for a, b, st in side["styles"] if st != "ballast"], [(36, 44, "setts")])
+
+
+class Exact(unittest.TestCase):
+    """#1114: the maintainer's exact pieces (truth.json trackPieces), laid as marked."""
+
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
+    def test_an_exact_piece_is_laid_as_marked_over_a_hole_and_every_other_section(self):
+        F = geo.Frame()
+        ll = lambda x, y: [float(v) for v in F.ll(x, y)]  # noqa: E731
+        data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}],
+                "roads": [{"p": [[200, -20], [200, 20]], "w": 8, "c": 1}]}
+        truth = {"trackStyles": [{"line": "x", "from": "A", "to": "B", "style": "grass"}]}
+        self.assertEqual(spans_of(T.sections(data, truth, None)), [(0, 188, "grass"), (188, 212, "embedded"), (212, 600, "grass")])
+        truth["trackPieces"] = {"answers": [{"id": "piece-a", "style": "setts", "between": [ll(150, 0), ll(260, 0)]},
+                                            {"id": "piece-b", "style": "ballast", "between": [ll(240, 0), ll(300, 0)]},
+                                            {"id": "piece-c", "style": "unknown", "between": [ll(400, 0), ll(500, 0)]}]}
+        secs = T.sections(data, truth, None)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs],
+                         [(0, 150, "grass", "user"), (150, 240, "setts", "piece"), (240, 300, "ballast", "piece"),
+                          (300, 600, "grass", "user")])   # (the crossing's hole is the piece's; the later piece wins its overlap)
+        self.assertEqual([x.get("card") for x in secs if x["source"] == "piece"], ["piece-a", "piece-b"])
+
+
 def styled(style, **extra):
     """A 600 m straight route, one mark of `style` over all of it, and what crosses it."""
     data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}], **extra}
@@ -326,6 +448,17 @@ class Lift(unittest.TestCase):
         at = lambda s: round(T.lift(secs, off, s), 4)  # noqa: E731
         self.assertEqual([at(s) for s in (99, 100, 107.5, 115, 150, 185, 200, 201)], [0, 0, 0.085, 0.17, 0.17, 0.17, 0, 0])
         self.assertEqual([at(s) for s in (300, 305, 310)], [0, 0.04, 0])   # (a short one: over half its length)
+
+    def test_two_touching_sections_of_one_offset_are_one_bed(self):
+        # (#1112: the lidar's ballast with the scheme's beside it; grass beside them is another offset and blends)
+        off = {"ballast": 0.17, "grass": 0.04}
+        secs = [{"s0": 100.0, "s1": 200.0, "style": "ballast", "source": "lidar"},
+                {"s0": 200.0, "s1": 300.0, "style": "ballast", "source": "scheme"},
+                {"s0": 300.0, "s1": 400.0, "style": "grass", "source": "list"}]
+        self.assertEqual(T.lifted(secs, off), [[100.0, 300.0, 0.17], [300.0, 400.0, 0.04]])
+        self.assertAlmostEqual(T.lift(secs, off, 200.0), 0.17)
+        self.assertAlmostEqual(T.lift(secs, off, 100.0), 0.0)
+        self.assertAlmostEqual(T.lift(secs, off, 300.0), 0.0)
 
     def test_a_changed_fact_moves_the_lift_and_a_conflict_stops_the_build(self):
         truth = json.loads(json.dumps(self.TRUTH))

@@ -117,7 +117,9 @@ and download it only with `--fetch` (#223).
 **Tiles** (#715 stage D): the city's tiles as the page fetches them, a file per tile and layer in `data/tiles/`
 (`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
 `data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
-ground's (`city_ground.py --city --build --changed --publish`). The manifest lists them as `tiles/NAME`
+ground's (`city_ground.py --city --build --changed --publish`), then the buildings', trees' and retaining walls' on
+that ground (`tile_objects.py`: `TILE.buildings.bin`, `.trees.bin`, `.walls.bin`, each object in the tile of its
+middle, its heights from the build). The manifest lists them as `tiles/NAME`
 (`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file. Two files there are the city's
 whole, loaded at Start: `far.bin`, every tile's far ground (`city_ground.py`), and `landmarks.bin`, the landmarks and
 the terrain's silhouette past the far plane (`city_landmarks.py --build`, a city step of `rebuild.py`; it reads the
@@ -361,6 +363,34 @@ East North + Baltic 1977 height", and its cells' edges lie on whole metres (the 
 -1034000.5)). Its lineage names the 2026 spring flight (`DSM2026`, `Jaro_DSM`), copied on 2026-11-25.
 `python -P -E tools/ipr_dsm.py` checks the file's layout and prints a few heights.
 
+### The track surfaces by IPR's network scheme
+
+`python -P -E tools/ipr_track_scheme.py` reads what every track is laid in off the network scheme in IPR's track
+standards (*Standardy tramvajových tratí*, pp. 18-19, the network at 2025-12-31; https://iprpraha.cz/page/4141) onto
+the track graph and writes `data/city.scheme.json`: per edge, runs of the scheme's eleven classes with whether the rails
+are 49E1 (#1112; the maintainer, 2026-12-07: the baseline of the track styles where no fact says). The drawing's
+strokes were dumped once with pdf.js into `raw/reference/ipr-katalog/derived/` (`raw/reference/SOURCES.md`); the PDF
+and the strokes stay in the private store, with no licence stated by IPR, and the built data carries only the class
+per stretch of track. A new edition of the standards is a new dump by hand and a look at the fit the tool prints
+(`--calibrate`: against the styles, the maintainer's answers, OSM and the lidar;
+[what was measured](docs/research/track-surface-sources.md)).
+
+### IPR's planning layers
+
+`python -I tools/ipr_layers.py --fetch` asks IPR's portal for six hosted layers of its planning data, each whole
+(#1113; the maintainer, 2026-12-07): the storeys and roof kind of every building (`URK_CUR_URK_SS_PODLAZNOST_P`), a
+building's period (`URK_CUR_URK_STARIZASTAVBY_P`), the localities with their structure type
+(`URK_CUR_URK_LOKALITYSTAV_P`), the built-up area by year (`URK_CUR_URK_VYVOJZASTAVBY_P`), the noise walls with their
+heights (`HM_CUR_HM_HLUKOCHR_BARIERY_L`) and the fences and other barriers by kind (`URK_CUR_URK_SS_PREKPROST_L`). A
+layer is asked for by object id, as many records an answer as it gives (2,000), one request at a time; a fetch cut
+short goes on from the pages kept in `reports/ipr-layers/`, and a layer is written only when as many records came
+as the service counts. Each is `raw/ipr-layers/<name>.json.gz` (the layer's description and every record as served,
+the geometry in WGS 84), with its address, the licence its portal item states ("CC BY", no version), its last edit,
+the counts and the hash in `raw/ipr-layers/provenance.json`. The bare command lists what is held. No build reads
+them yet: they wait for the buildings' types (#55, #986), a place's character (#1097) and the placed objects (#14).
+What each holds and what was measured on it: `docs/research/prague-building-attributes.md` and
+`docs/research/prague-geodata-2026-12.md` (#1100).
+
 ### Archived DTMP track heights
 
 `python -P -E tools/dtmp_tracks.py --fetch --acquire-only` acquires the archived tram-axis layer
@@ -369,6 +399,17 @@ East North + Baltic 1977 height", and its cells' edges lie on whole metres (the 
 it offline with DI in the same 16 district export polygons and on both paths of all five lines.
 The city-wide archive is only about 15 MB; the assessment clips it to the DI area. Results and the
 matching/structure checks are documented in [the fallback assessment](docs/decisions/2026-10-30-track-height-fallback.md).
+
+### Archived DTMP street lines at the bridges
+
+`python -P -E tools/dtmp_lines.py --fetch` (on the maintainer's word; `--places` prints what it would ask) takes the
+archive's street lines from the same layer (MapServer layer 10) where a deck may be built from them: road and path
+edges, railings, barriers, retaining walls and bridge lines (`dtmp_lines.CODES`), each with its heights and its record's
+dates. The layer holds 1.56 million lines of these codes over the city, so they are asked only in boxes 30 m round the
+ways OSM tags a bridge (the city's roads and footways, the tram ways) and round the decks the build made itself; the
+boxes go into the snapshot (`raw/dtmp-lines/places.json`) with the ID inventory, the query batches and their hashes
+(`provenance.json`). `python -P -E tools/dtmp_lines.py` reports the snapshot offline; `dtmp_lines.lines()` reads it,
+checked against the hashes. The current survey comes first: a line is evidence only where the survey draws no deck.
 
 ## The store (admin)
 

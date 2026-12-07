@@ -35,14 +35,16 @@ def order(keys):
     return sorted(keys, key=lambda k: hashlib.sha1(str(k).encode("utf-8")).hexdigest())
 
 
-def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None):
+def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None, rounds=None):
     """(the classes for the set's file, {key: class} of the members that get a card, {key: class} of those the rule
     decides).
 
     members: {class: [key]}; rules: {class: the rule's text, or None: every member asked}; verdicts: {key: True (the
     answer keeps the rule), False (against it), None (unsure)} of the members answered; splits: {class: [(name,
     key -> part)]}, coarse to fine, tried in turn where an answer goes against the rule; leaf: a dict that gets every
-    member's class (the part it ended in), for `restrict`."""
+    member's class (the part it ended in), for `restrict`; rounds: {class: n}: where every member of a part of that
+    class is to be asked (answers against its rule, no key left to part it), at most n get a card this round, in the
+    sample's order, and the rest wait for those answers (`later` in its entry, neither carded nor the rule's)."""
     verdicts, splits = verdicts or {}, splits or {}
     classes, cards, by_rule = [], {}, {}
 
@@ -63,16 +65,22 @@ def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None):
                     for p in sorted(parts):
                         one(f"{name}/{p}", parts[p], f"{rule} ({way}: {p})", ways[i + 1:], name)
                     return
+        cap = next((v for c, v in (rounds or {}).items() if name == c or name.startswith(c + "/")), None)
+        later = []
         if rule is None or against:
             ask = open_
+            if cap is not None and rule is not None:
+                ask, later = order(open_)[:cap], order(open_)[cap:]
         else:
             ask = order(open_)[:max(0, n - kept)]
-        chosen = set(ask)
+        chosen, wait = set(ask), set(later)
         if leaf is not None:
             leaf.update(dict.fromkeys(keys, name))
         for k in open_:
-            (cards if k in chosen else by_rule)[k] = name
-        classes.append({**entry, "cards": len(ask), "byRule": len(open_) - len(ask)})
+            if k not in wait:
+                (cards if k in chosen else by_rule)[k] = name
+        classes.append({**entry, "cards": len(ask), "byRule": len(open_) - len(ask) - len(later),
+                        **({"later": len(later)} if later else {})})
 
     for name, keys in members.items():
         one(name, list(keys), rules.get(name), list(splits.get(name, ())))
@@ -121,8 +129,8 @@ def check(doc):
                 out.append(f"{c['class']}: its parts {missing} are not classes")
             elif m is not None and sum(names[p].get("members", 0) for p in c["into"]) != m:
                 out.append(f"{c['class']}: its parts' members do not add up to its {m}")
-        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"]:
-            out.append(f"{c['class']}: {m} members, not answered + cards + byRule")
+        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"] + c.get("later", 0):
+            out.append(f"{c['class']}: {m} members, not answered + cards + byRule + later")
     leaves = {c["class"] for c in cs if not c.get("into")}
     for f in doc.get("findings") or []:
         k = f.get("class") if isinstance(f, dict) else None

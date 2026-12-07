@@ -804,7 +804,7 @@ def publish(tiles, out=None, root=ROOT):
     for r in rows:
         entries[r["name"]] = entries.get(r["name"], {}) | r
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
-    index["provenance"] = sources.stamp("city_ground.py", {
+    index["provenance"] = sources.stamp("city_ground.py", prev=index.get("provenance"), lists={
         "ground": sources.single("terrain", "ipr-dtm", sum(r["ground"]["triangles"] for r in rows),
                                  "triangles: the city mesh (IPR), the survey, the beds, the building plots, welded; built in blocks of tiles")})
     index["attribution"] = sources.attribution(index["provenance"])

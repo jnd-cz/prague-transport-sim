@@ -97,6 +97,15 @@ SOURCES = [
                "a6120ef1652e4df2b1202c1a8ad4e0c7 of opendatapraha; URLs, date and hashes in raw/ipr-dsm/provenance.json",
      "licence": "CC BY (the item states no version), datový podklad © IPR Praha",
      "refresh": "python -P -E tools/ipr_dsm.py --fetch (1.8 GB); fetch unzips it"},
+    {"name": "ipr-layers", "globs": ["raw/ipr-layers/*.json.gz", "raw/ipr-layers/provenance.json"],
+     "source": "IPR Praha, hosted layers of its planning data (mp.iprpraha.cz/arcgis/rest/services/Hosted/<name>/FeatureServer/0), "
+               "each whole: storeys and roof kind per building (URK_SS_PODLAZNOST_P), a building's period (URK_STARIZASTAVBY_P), "
+               "the localities (URK_LOKALITYSTAV_P), the built-up area by year (URK_VYVOJZASTAVBY_P), noise walls with heights "
+               "(HM_HLUKOCHR_BARIERY_L), fences and barriers (URK_SS_PREKPROST_L); addresses, dates, counts and hashes in "
+               "raw/ipr-layers/provenance.json; no build reads them yet (#1113)",
+     "licence": "CC BY as each layer's portal item states it (no version); IPR's open-data page: CC BY with "
+                "„datový podklad © IPR Praha“",
+     "refresh": "python -I tools/ipr_layers.py --fetch NAME (a layer again), or --fetch (those not held); the maintainer approves a run"},
     {"name": "dtmpoints", "globs": ["raw/dtmpoints/*.json"],
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
@@ -114,6 +123,12 @@ SOURCES = [
      "source": "Archived DTMP tram track axes, CTMTP_KOD=55010, https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; query batches, dates and hashes in provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
      "refresh": "python -P -E tools/dtmp_tracks.py --fetch --acquire-only; inspect offline with tools/dtmp_tracks.py before snapshot publication"},
+    {"name": "dtmp-lines", "globs": ["raw/dtmp-lines/*.json"],
+     "source": "Archived DTMP street lines at the city's bridges (road and path edges, railings, barriers, bridge lines: the "
+               "codes of tools/dtmp_lines.py CODES), https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; "
+               "the boxes asked in places.json, query batches, date and hashes in provenance.json",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
+     "refresh": "python -P -E tools/dtmp_lines.py --fetch (on the maintainer's word; --places prints what it would ask)"},
     {"name": "ortho", "globs": ["raw/ortho/*"],
      "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer, tools/ortho_lanes.py tiles)",
      "licence": "CC BY 4.0, IPR Praha", "refresh": "rerun tools/ortho_lanes.py"},

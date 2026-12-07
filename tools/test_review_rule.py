@@ -67,6 +67,15 @@ class Plan(unittest.TestCase):
         cs = R.plan({"c": keys}, {"c": "r"}, {"s0": False}, {"c": [("all one", lambda k: 1)]})[0]
         self.assertEqual([(c["class"], c["cards"], c["byRule"]) for c in cs], [("c", 19, 0)])
 
+    def test_a_round_asks_some_of_a_part_whose_rule_failed_and_the_rest_wait(self):
+        keys = [f"s{i}" for i in range(30)]
+        cs, cards, by_rule = R.plan({"c": keys}, {"c": "r"}, {"s0": False}, rounds={"c": 5})
+        self.assertEqual([(c["cards"], c["byRule"], c["later"]) for c in cs], [(5, 0, 24)])
+        self.assertEqual((len(cards), by_rule), (5, {}))
+        self.assertEqual(R.check({"classes": cs, "findings": [{"class": v} for v in cards.values()]}), [])
+        # (a class with no rule is not a round's: every member asked)
+        self.assertEqual(R.plan({"c": keys}, {"c": None}, rounds={"c": 5})[0][0]["cards"], 30)
+
     def test_no_rule_asks_every_member(self):
         cs, cards, _ = R.plan({"far": ["a", "b", "c"]}, {"far": None}, {"a": True})
         self.assertEqual((cs[0]["cards"], cs[0]["byRule"]), (2, 0))

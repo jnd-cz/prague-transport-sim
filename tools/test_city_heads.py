@@ -105,5 +105,38 @@ class Answers(unittest.TestCase):
         self.assertIsNone(ch.fact_of(facts, "9@2-", 9, 200.5, 0.0, 1.0, 0.0, False))
 
 
+    def test_a_car_cards_stop_line_answer_places_the_line_then_the_head(self):
+        c = {"id": "car@7+>9", "head_kind": "car", "class": "car/edge", "x": 0.0, "y": -16.0, "pole": [4.6, -14.0],
+             "options": [ch.RIGHT, ch.ELSE, ch.STOP_ELSE, ch.NONE_HERE, ch.UNSURE]}
+        # (the second click the head on its arm: its pole the card's, within sh.ARM m; beyond, the build finds one)
+        f = ch.street_fact(c, {"v": ch.STOP_ELSE, "px": 0.2, "py": -9.0, "px2": 4.0, "py2": -7.5}, "d")
+        self.assertEqual((f["stop"], f["arm"], f["pole"], f["stopKept"], f["kept"]),
+                         ([0.2, -9.0], [4.0, -7.5], [4.6, -14.0], False, False))
+        f = ch.street_fact(c, {"v": ch.STOP_ELSE, "px": 0.0, "py": -16.5, "px2": -6.0, "py2": -2.0}, "d")
+        self.assertEqual((f["arm"], "pole" in f, f["stopKept"], f["kept"]), ([-6.0, -2.0], False, True, False))
+        self.assertEqual(ch.street_fact(c, {"v": ch.STOP_ELSE, "px": 0.2, "py": -9.0}, "d"),
+                         "its stop line and its head were not both placed")
+        f = ch.street_fact(c, {"v": ch.RIGHT}, "d")
+        self.assertEqual(("stop" in f, f["kept"]), (False, True))
+
+
+class WalkAnswers(unittest.TestCase):
+    def test_a_segment_card_answers_both_its_heads(self):
+        c = {"id": "walk@r2", "heads": ["walk@r2>0", "walk@r2>1"], "poles": [[0.0, -3.0], [0.0, 3.0]],
+             "class": "walk/end", "x": 0.0, "y": 0.0,
+             "marks": [{"x": 0.0, "y": -2.0, "label": "end A"}, {"x": 0.0, "y": 2.0, "label": "end B"}]}
+        a, b = ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.5, "py": -3.5, "px2": 0.0, "py2": 3.0}, "d")
+        self.assertEqual((a["id"], a["pole"], a["kept"], b["id"], b["pole"], b["kept"]),
+                         ("walk@r2>0", [0.5, -3.5], True, "walk@r2>1", [0.0, 3.0], True))
+        # (clicked B's head first: each click is its nearer end's)
+        a, b = ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.0, "py": 3.0, "px2": 0.5, "py2": -3.5}, "d")
+        self.assertEqual((a["pole"], b["pole"]), ([0.5, -3.5], [0.0, 3.0]))
+        self.assertEqual([f["head"] for f in ch.street_fact(c, {"v": ch.WALK_NONE}, "d")], [False, False])
+        self.assertEqual(ch.street_fact(c, {"v": ch.WALK_SEG, "note": "to the island"}, "d"),
+                         "the segment drawn wrong: to the island")
+        self.assertEqual(ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.5, "py": -3.5}, "d"),
+                         "its two heads were not both placed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

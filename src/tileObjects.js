@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What stands on a tile, drawn with the tile (#31, #715 stage D step 5): the buildings and the trees of the city's tile
+// files (data/tiles/TILE.buildings.bin, TILE.trees.bin, tools/tile_objects.py) and its tracks' rails (TILE.tracks.bin,
+// tools/tile_tracks.py: each point with its top of rail and lean) and its street detail and furniture (TILE.features.bin,
+// tools/tile_features.py: the feature layer's records with the ground under each), fetched when the ground's window draws
+// the tile and dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
+// are in its vertices, a tree's ground in its record, so nothing here asks the ground.
+//
+// The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
+// and each one's size from the surface model where it reads one).
+//
+// Not here yet: the bridge models (`k` 1: cut against the trams' space along a route, src/buildings.js buildLod2), the
+// retaining walls, the trees' fallen leaves and their weather.
+import * as THREE from 'three';
+import { rng } from './random.js';
+import { weatherize } from './weather.js';
+import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
+import { RAIL_HEAD, BED_BELOW } from './heights.js';
+import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
+import { Features, VERSION as FEATURES_VERSION } from './features.js';
+import { buildStreetDetail } from './streets.js';
+import { buildFurniture } from './furniture.js';
+
+const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
+const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
+const ROOF_FLAT = new THREE.Color('#77736d');
+
+// a tile file's header and its payload's offset
+export function readTile(buf) {
+  const v = new DataView(buf);
+  if (v.getUint32(0, true) !== MAGIC) throw new Error('not a tile\'s file');
+  if (v.getUint32(4, true) !== 1) throw new Error(`a tile's file of version ${v.getUint32(4, true)}, the page reads 1`);
+  const n = v.getUint32(8, true);
+  return { header: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, n))), at: 12 + n };
+}
+
+// A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
+// walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
+// texture metres { w, h }.
+export function buildingArrays(header, xyz, classes, sizes) {
+  const q = header.q, walls = {}, roof = { pos: [], nor: [], col: [] };
+  let v = 0, drawn = 0, bridges = 0;
+  for (let bi = 0; bi < header.b.length; bi++) {
+    const count = header.b[bi], cls = classes[header.c[bi]], v0 = v;
+    v += count;
+    if (header.k?.[bi] === 1 || !sizes[cls]) { bridges++; continue; }
+    let zmin = Infinity, cx = 0, cy = 0;
+    for (let i = v0; i < v0 + count; i++) { zmin = Math.min(zmin, xyz[i * 3 + 2]); cx += xyz[i * 3]; cy += xyz[i * 3 + 1]; }
+    zmin *= q;
+    // (the storeys count from the ground, not from the sunk foundation's foot: tools/tile_objects.py SINK)
+    const foot = zmin + (header.lift?.[bi] ? 0 : 2.5);
+    // (its colours by its place, the same at every load and whichever tiles are held)
+    const r = rng(Math.round((header.o[0] + cx / count * q) * 10) * 73856093 ^ Math.round((header.o[1] + cy / count * q) * 10) * 19349663);
+    const pal = CLASS_COLORS[cls];
+    const facade = pal ? new THREE.Color(pal[Math.floor(r() * pal.length)]) : FACADE_COLORS[Math.floor(r() * FACADE_COLORS.length)];
+    const tile = ROOF_COLORS[Math.floor(r() * 3)];
+    const W = (walls[cls] ??= { pos: [], nor: [], col: [], uv: [] }), S = sizes[cls];
+    for (let t = v0; t < v0 + count; t += 3) {
+      const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
+      const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
+      const ex = xyz[t * 3 + 6] * q, ey = xyz[t * 3 + 7] * q, ez = xyz[t * 3 + 8] * q;
+      let nx = (by - ay) * (ez - az) - (bz - az) * (ey - ay), ny = (bz - az) * (ex - ax) - (bx - ax) * (ez - az), nz = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax);
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-6) continue;
+      nx /= l; ny /= l; nz /= l;
+      if (Math.abs(nz) > 0.3) {
+        const c = Math.abs(nz) > 0.97 ? ROOF_FLAT : tile;
+        roof.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
+        for (let k = 0; k < 3; k++) { roof.nor.push(nx, nz, -ny); roof.col.push(c.r, c.g, c.b); }
+      } else {
+        const hl = Math.hypot(nx, ny) || 1, tx = -ny / hl, ty = nx / hl;
+        W.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
+        for (let k = 0; k < 3; k++) { W.nor.push(nx, nz, -ny); W.col.push(facade.r, facade.g, facade.b); }
+        W.uv.push((ax * tx + ay * ty) / S.w, (az - foot - 0.4) / S.h, (bx * tx + by * ty) / S.w, (bz - foot - 0.4) / S.h, (ex * tx + ey * ty) / S.w, (ez - foot - 0.4) / S.h);
+      }
+    }
+    drawn++;
+  }
+  return { walls, roof, drawn, bridges };
+}
+
+export class TileObjects {
+  // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
+  constructor(group, index, tiles) {
+    this.group = new THREE.Group();
+    this.group.matrixAutoUpdate = false;
+    group.add(this.group);
+    this.tiles = tiles;
+    this.graph = index.graph;
+    this.classes = index.layers.buildings?.classes || [];
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features).map((t) => [`${t.e},${t.n}`, t]));
+    // (the placed objects, tools/tile_features.py: read where the page reads their version)
+    this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
+    this.half = index.layers.tracks?.half ?? 0.72;
+    this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
+    // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
+    this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
+    this.held = new Map();  // key -> the tile's meshes
+    this.busy = new Set();
+    this.failed = new Map(); // key -> when to ask again (ms)
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, ms: 0 };
+    const M = lod2Materials();
+    this.mats = M;
+    this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
+    this.leaf = weatherize(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { snow: 0.15 });
+    this.bark = new THREE.MeshLambertMaterial({ color: 0x5b4632 });
+    this.crownGeo = new THREE.IcosahedronGeometry(CROWN, 0);
+    this.trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 3, 5);
+    this.bushGeo = new THREE.IcosahedronGeometry(1, 0);
+  }
+
+  // each frame: the tiles the ground draws get their objects, the ones it dropped lose them
+  tick(now = performance.now()) {
+    const drawn = this.tiles.drawn;
+    for (const key of drawn.keys()) {
+      if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
+      this.busy.add(key);
+      this._load(key).then((ms) => { if (this.tiles.drawn.has(key)) this.held.set(key, ms); else this._drop(ms); })
+        .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
+        .finally(() => this.busy.delete(key));
+    }
+    for (const [key, ms] of this.held) if (!drawn.has(key)) { this._drop(ms); this.held.delete(key); }
+  }
+
+  // nothing asked for is still on its way (the page's tests wait for it)
+  get settled() { return !this.busy.size && [...this.tiles.drawn.keys()].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
+
+  _drop(ms) { for (const m of ms) { this.group.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
+
+  async _file(t, layer) {
+    const r = await fetch(`data/tiles/${t.name}.${layer}.bin?d=${t[layer].digest}`);
+    if (!r.ok) throw new Error(`${t.name}.${layer}.bin: HTTP ${r.status}`);
+    const buf = await r.arrayBuffer(), f = readTile(buf);
+    if (this.graph && f.header.graph !== this.graph) throw new Error(`${t.name}.${layer}.bin is of graph ${f.header.graph}, the index of ${this.graph}`);
+    this.fetched.bytes += buf.byteLength;
+    return { ...f, buf };
+  }
+
+  async _load(key) {
+    const t = this.at.get(key), out = [];
+    const [b, tr, rails, ft] = await Promise.all(['buildings', 'trees', 'tracks', 'features'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    // (the furniture's models come with the first tile that has any)
+    const placed = ft ? await this._features(ft.header) : [];
+    const t0 = performance.now();
+    out.push(...placed);
+    if (rails) out.push(...this._tracks(rails));
+    if (b) out.push(...this._buildings(b));
+    if (tr) out.push(...this._trees(tr.header.trees));
+    for (const m of out) this.group.add(m);
+    this.fetched.tiles++;
+    this.fetched.ms += performance.now() - t0;
+    return out;
+  }
+
+  // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
+  // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
+  // in the file and not drawn
+  async _features(header) {
+    const data = { features: new Features(header) }, ground = { surface: () => NaN };
+    const out = [];
+    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground)]) {
+      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
+    }
+    this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
+    return out;
+  }
+
+  // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
+  // their sides where the piece's rails stand over their bed (src/world.js "track bed + rails")
+  _tracks({ header, at, buf }) {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, H = this.half;
+    const cg = new ChunkedGeometry(this.railMat), tmp = new THREE.Group();
+    let v = 0;
+    for (const [, n, sides] of header.pieces) {
+      const line = [], z = [], tilt = [], lift = [];
+      for (let i = 0; i < n; i++, v += 5) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
+      for (const side of [1, -1]) {
+        const zr = z.map((q, i) => q + side * tilt[i]);
+        addRibbon(cg, line, 0.1, zr, RAIL_HEAD, null, side * H);
+        if (sides) {
+          for (const face of [-0.05, 0.05]) {
+            addSide(cg, line, side * H + face, zr.map((q) => q + RAIL_HEAD), z.map((q, i) => q - lift[i] - BED_BELOW + tilt[i] * (side + face / H)));
+          }
+        }
+      }
+    }
+    cg.build(tmp, 'rail');
+    const out = [...tmp.children];
+    for (const m of out) Object.assign(m.userData, { part: 'rail', own: true });
+    this.fetched.pieces += header.pieces.length;
+    return out;
+  }
+
+  _buildings({ header, at, buf }) {
+    const xyz = new Int16Array(buf, at, (buf.byteLength - at) >> 1), [ox, oy, oz] = header.o;
+    const A = buildingArrays(header, xyz, this.classes, this.sizes), out = [];
+    const mk = (a, mat) => {
+      if (!a.pos.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(a.nor, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(a.col, 3));
+      if (a.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(ox, oz, -oy);
+      m.updateMatrix();
+      m.matrixAutoUpdate = false;
+      Object.assign(m.userData, { building: true, part: 'buildings', own: true });
+      out.push(m);
+    };
+    for (const [cls, a] of Object.entries(A.walls)) mk(a, this.mats.classes[cls].mat);
+    mk(A.roof, this.mats.roof);
+    this.fetched.buildings += A.drawn;
+    return out;
+  }
+
+  // the register's kinds (tools/geoportal.py): 0 a deciduous tree, 1 a conifer, 2 a bush or hedge, 3 plants in a
+  // container, 4 a sample along a tree row; z null: off the tile's ground
+  _trees(list) {
+    const trees = list.filter((p) => p[3] !== null && (p[2] === 0 || p[2] === 1 || p[2] === 4));
+    const bushes = list.filter((p) => p[3] !== null && (p[2] === 2 || p[2] === 3));
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), out = [];
+    const seed = (x, y) => rng(Math.round(x * 10) * 73856093 ^ Math.round(y * 10) * 19349663);
+    if (trees.length) {
+      const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, trees.length), trunk = new THREE.InstancedMesh(this.trunkGeo, this.bark, trees.length);
+      trees.forEach((rec, i) => {
+        const [x, y, , z] = rec, r = seed(x, y);
+        // (the crown the build gave it, tools/tile_trees.py: its bottom and top over the ground, its radius; a record
+        // without one, data before the trees' rules were the build's: the unit tree by its place)
+        let b = rec[4], t = rec[5], R = rec[6];
+        if (rec.length < 7) { const k = 0.75 + r() * 0.6; b = 5.4 * k - CROWN * 1.4 * k; t = 5.4 * k + CROWN * 1.4 * k; R = CROWN * 1.1 * k; }
+        const half = (t - b) / 2;
+        s.set(R / CROWN, half / CROWN, R / CROWN); p.set(x, z + b + half, -y); m.compose(p, q, s);
+        crown.setMatrixAt(i, m);
+        crown.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));
+        // (the trunk reaches 0.17 of the crown's height into it; a tall tree's is thicker, src/trees.js)
+        const h = b + (t - b) * 0.17, th = Math.max(1, t / 15);
+        s.set(th, h / 3, th); p.set(x, z + h / 2, -y); m.compose(p, q, s);
+        trunk.setMatrixAt(i, m);
+      });
+      crown.userData.trees = true;
+      out.push(crown, trunk);
+    }
+    if (bushes.length) {
+      const bush = new THREE.InstancedMesh(this.bushGeo, this.leaf, bushes.length);
+      bushes.forEach((rec, i) => {
+        const [x, y, , z] = rec, r = seed(x, y), k = rec[4] ?? 0.8 + r() * 0.6;
+        s.set(k, k * 0.8, k); p.set(x, z + 0.55 * k, -y); m.compose(p, q, s);
+        bush.setMatrixAt(i, m);
+        bush.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));
+      });
+      out.push(bush);
+    }
+    for (const o of out) { o.userData.part = 'trees'; o.frustumCulled = false; o.computeBoundingSphere?.(); o.frustumCulled = true; }
+    this.fetched.trees += trees.length + bushes.length;
+    return out;
+  }
+}

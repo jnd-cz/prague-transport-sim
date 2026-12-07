@@ -85,7 +85,9 @@ def city_place(root=ROOT):
     have = {m.group(1) for p in glob.glob(os.path.join(root, "raw", "dtm", "**", "*"), recursive=True)
             for m in [NAME.search(os.path.basename(p))] if m}
     need = [d["code"] for d in districts(tuple(int(k) for k in DTM), CORRIDOR, network=True)]
+    # (the roads: the decks invented under them and aligned along them, tools/zps_decks.py, as a line's, #1018)
     return {"line": CITY, "graph": g["build"], "path": pts, "green": city_osm.city_green(root),
+            "roads": city_osm.city_roads(root)[1],
             "platforms": plats, "districts": [c for c in need if c in have],
             "missing": [c for c in need if c not in have]}
 
@@ -541,6 +543,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     deck_checked["split"] = zps_decks.split(areas, _model, deck_checked["checked"])
     deck_checked["storeys"] = zps_decks.storeys(areas, _city_ground, deck_checked["checked"], _surface)
     deck_checked["invented"] = zps_decks.invent(areas, line.get("roads") or [], _surface, _city_ground)
+    # (the decks are laid to their ways after the rails are solved: tools/deck_fit.py, #1018)
     deck_opens = zps_decks.openings(_under_ways, areas, F)
     deck_flat = zps_decks.flatten(areas, deck_opens, _city_ground, deck_checked["checked"])
     deck_report = zps_decks.summary(deck_checked, deck_flat, zps_decks.ramps(areas, _city_ground),
