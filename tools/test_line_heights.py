@@ -139,6 +139,35 @@ class Assembly(unittest.TestCase):
             self.assertAlmostEqual(c.z_at(t)[0], 100 + .005 * t, delta=.02)
         self.assertEqual(c.z_at(145)[1], 'curve')
 
+    def test_a_bridged_hold_follows_the_surface_models_deck_between_the_known_heights(self):
+        """#715, the long viaduct's river span: level track both sides, the deck a crest 0.6 m over the straight line
+        between them and read 0.2 m over the rails; the archive's point at each abutment 0.5 m under the track."""
+        crest = lambda s: 100.0 + .6 * math.sin(math.pi * (s - 100) / 200) ** 2 if 100 < s < 300 else 100.0
+        c = chain([(0, 0), (400, 0)], lambda s: None if 100 < s < 300 else 100.0, terrain=lambda s: 92.0 if 105 < s < 295 else 100.0)
+        for x in c.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        ends = [x for x in c.bins if x['s'] in (97.5, 302.5)]
+        self.assertEqual(len(ends), 2)
+        for x in ends:
+            x['z'] = 99.5
+        lh.surface_fill([c], NoLift(), lambda xy: crest(xy[0]) + .2)
+        self.assertTrue(all(x['z'] is None and x['bridge'] for x in ends))   # (the abutments' points are the hold's)
+        quiet(lh.assemble, [c])
+        self.assertEqual(len(c.runs), 1)
+        for t in (90, 150, 200, 250, 310):   # (the held bins pull at HOLD_WEIGHT: the crest comes within a decimetre)
+            self.assertAlmostEqual(c.z_at(t)[0], crest(t), delta=.12)
+        self.assertGreater(c.z_at(200)[0], 100.45)
+        # (without the model there: from each side's grade to the straight line, no corner and no crest)
+        d = chain([(0, 0), (400, 0)], lambda s: None if 100 < s < 300 else 100.0, terrain=lambda s: 92.0 if 105 < s < 295 else 100.0)
+        for x in d.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        lh.surface_fill([d], NoLift(), lambda xy: None)
+        quiet(lh.assemble, [d])
+        for t in (150, 200, 250):
+            self.assertAlmostEqual(d.z_at(t)[0], 100.0, delta=.02)
+
     def test_between_two_points_the_height_follows_the_curve_through_them(self):
         """#715: read along the chords between the 5 m points, a 500 m curve was a corner of 10 per mille at every point."""
         R = 500.0
