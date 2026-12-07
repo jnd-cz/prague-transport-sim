@@ -373,6 +373,22 @@ per stretch of track. A new edition of the standards is a new dump by hand and a
 (`--calibrate`: against the styles, the maintainer's answers, OSM and the lidar;
 [what was measured](docs/research/track-surface-sources.md)).
 
+### IPR's planning layers
+
+`python -I tools/ipr_layers.py --fetch` asks IPR's portal for six hosted layers of its planning data, each whole
+(#1113; the maintainer, 2026-12-07): the storeys and roof kind of every building (`URK_CUR_URK_SS_PODLAZNOST_P`), a
+building's period (`URK_CUR_URK_STARIZASTAVBY_P`), the localities with their structure type
+(`URK_CUR_URK_LOKALITYSTAV_P`), the built-up area by year (`URK_CUR_URK_VYVOJZASTAVBY_P`), the noise walls with their
+heights (`HM_CUR_HM_HLUKOCHR_BARIERY_L`) and the fences and other barriers by kind (`URK_CUR_URK_SS_PREKPROST_L`). A
+layer is asked for by object id, as many records an answer as it gives (2,000), one request at a time; a fetch cut
+short goes on from the pages kept in `reports/ipr-layers/`, and a layer is written only when as many records came
+as the service counts. Each is `raw/ipr-layers/<name>.json.gz` (the layer's description and every record as served,
+the geometry in WGS 84), with its address, the licence its portal item states ("CC BY", no version), its last edit,
+the counts and the hash in `raw/ipr-layers/provenance.json`. The bare command lists what is held. No build reads
+them yet: they wait for the buildings' types (#55, #986), a place's character (#1097) and the placed objects (#14).
+What each holds and what was measured on it: `docs/research/prague-building-attributes.md` and
+`docs/research/prague-geodata-2026-12.md` (#1100).
+
 ### Archived DTMP track heights
 
 `python -P -E tools/dtmp_tracks.py --fetch --acquire-only` acquires the archived tram-axis layer
