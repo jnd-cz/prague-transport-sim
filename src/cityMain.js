@@ -15,7 +15,8 @@ import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 
-export const CITY = 'city'; // (the line's name in the address and the answers' store)
+export const CITY = 'city';
+const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most) // (the line's name in the address and the answers' store)
 const GAUGE = 1.435, FOG = [180, 950], FAR = 1.6;
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
@@ -66,7 +67,6 @@ function rails(tracks) {
 
 export async function startCity(load, params) {
   const $ = (id) => document.getElementById(id);
-  const at = parseAt(params.get('at')) || [0, 0, 0, 0.75, 90];
   load.plan([['terrain', 300], ['world', 300]]);
   const file = await fetchGroundTiles(load, null);
   let far = null;
@@ -92,8 +92,6 @@ export async function startCity(load, params) {
   scene.add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
-  await tiles.settle([[at[0], at[1]]], tiles.reach(scene.fog.far), null, scene.fog.far);
-  tiles.trim = true;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)
   const names = ['graph', 'heights', 'beds', 'styles', 'crosslevel', 'cant'];
@@ -137,9 +135,18 @@ export async function startCity(load, params) {
   const data = { line: CITY, frame: { origin: file.layout.origin }, roads: called.streets, allRoads: [], places: called.places, tracks, stops: [],
     trackGraph: new TrackGraph(graph), city: true };
   window.world = world;
-  load.finish();
   const review = new Review({ scene, camera, canvas, data, route: null, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
+  // (the loading bar stays until the first view's place is known, the address's or the first card's, and the tiles
+  // round it are in, four at most: the camera opens on its ground; the window's other tiles arrive behind it,
+  // maintainer, 2026-12-07)
+  await review.ready;
+  await tiles.settle([[review.T.x, review.T.y]], FIRST, null, scene.fog.far);
+  tiles.trim = true;
+  if (review.cur < 0) review.T.z = ground.at(review.T.x, review.T.y);
+  review.opened = { tiles: tiles.drawn.size, z: review.T.z }; // (what the page opened on, for its test)
+  console.log(`city review: opened on ${tiles.drawn.size} tiles, the view's ground at ${review.T.z.toFixed(1)} m`);
+  load.finish();
   let then = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);
