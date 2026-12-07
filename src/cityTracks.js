@@ -22,16 +22,19 @@ function points(xy) {
 // rails' lean per edge (+ = the left rail lower as the edge is drawn). Returns the track records, each with its edge's
 // index (`e`), its own `lift` and lean as a city tile's bed takes them (tools/city_tile.py track): src/world.js lays
 // such a track by them, not by the drawn route's profile.
-export function cityTracks(graph, heights, beds, styles, lineTracks, crossLevel, cant) {
+// `box` [x0, y0, x1, y1] in place of `lineTracks`: the edges with a point in it (review mode on the city's tiles,
+// src/cityMain.js).
+export function cityTracks(graph, heights, beds, styles, lineTracks, crossLevel, cant, box = null) {
   for (const [name, f] of [['heights', heights], ['beds', beds], ['styles', styles], ['crosslevel', crossLevel], ['cant', cant]]) {
     if (f.graph !== graph.build) throw new Error(`data/city.${name}.json: graph build ${f.graph}, the graph's ${graph.build}: python -P -E tools/rebuild.py`);
   }
   const tiles = new Set();
-  for (const t of lineTracks) for (const [x, y] of t.p) tiles.add(tileOf(x, y));
+  for (const t of lineTracks || []) for (const [x, y] of t.p) tiles.add(tileOf(x, y));
+  const within = box ? ([x, y]) => x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3] : ([x, y]) => tiles.has(tileOf(x, y));
   const E = graph.edges, out = [];
   for (let e = 0; e < E.xy.length; e++) {
     const p = points(E.xy[e]);
-    if (!p.some(([x, y]) => tiles.has(tileOf(x, y)))) continue;
+    if (!p.some(within)) continue;
     const z = heights.z[e], t = { p, src: E.src[e], e };
     if (z?.length) t.zs = z.map((v) => v / 1000);
     if (styles.styles[e]?.length) t.styles = styles.styles[e];

@@ -169,7 +169,7 @@ export class Review {
     this._names();
     this._ui();
     this.file = url || null; // (the findings file it was opened with: the list starts on it)
-    this.verdicts = new Verdicts(`line${data.line}`, { line: data.line, file: url || null }, () => this._sync());
+    this.verdicts = new Verdicts(data.city ? 'city' : `line${data.line}`, { line: data.line, file: url || null }, () => this._sync());
     this._input();
     this._track();
     // findings: the data's own, then the file's
@@ -183,7 +183,7 @@ export class Review {
       .catch((e) => this._note(`could not read ${url}: ${e.message}`)) : Promise.resolve()).then(() => {
       for (const f of this.findings) {
         f.z ??= ground.at(f.x, f.y);
-        const n = route.nearest(f.x, f.y);
+        const n = route ? route.nearest(f.x, f.y) : null;
         f.s = n ? Math.round(n.s) : null;
       }
       this._filters();
@@ -199,7 +199,7 @@ export class Review {
         this._note(`${this.list.length} findings: tap a pin or choose one in the list`);
       }
       else if (this.list.length) this.select(0);
-      else { const p = route.at(0); this.T = { x: p.x, y: p.y, z: ground.at(p.x, p.y) }; }
+      else if (route) { const p = route.at(0); this.T = { x: p.x, y: p.y, z: ground.at(p.x, p.y) }; }
       // (the address's views over the place: its marks, its height layer, its section, its parts hidden)
       const v = this.view;
       this.views.marks();
@@ -239,8 +239,8 @@ export class Review {
   }
 
   where(x, y) {
-    const n = this.route.nearest(x, y), stops = this.data.stops;
-    const st = n ? stops.reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs(a.s - n.s) ? b : a)) : null;
+    const n = this.route ? this.route.nearest(x, y) : null, stops = this.data.stops;
+    const st = n && stops.length ? stops.reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs(a.s - n.s) ? b : a)) : null;
     return { street: this.streetAt(x, y), stop: st?.name, ds: st ? Math.round(n.s - st.s) : null, s: n ? Math.round(n.s) : null, d: n ? Math.round(n.d) : null };
   }
 
@@ -310,7 +310,7 @@ body.review #gl { touch-action: none }
     const box = (this.box = document.createElement('div'));
     box.id = 'review';
     box.innerHTML = `
-<div class="rvHead"><b>Review · line ${this.data.line}</b><span class="dim" id="rvCount"></span><button id="rvLay">Layers</button><button id="rvMin" title="fold the panel">▾</button></div>
+<div class="rvHead"><b>Review · ${this.data.city ? 'city' : `line ${this.data.line}`}</b><span class="dim" id="rvCount"></span><button id="rvLay">Layers</button><button id="rvMin" title="fold the panel">▾</button></div>
 <div class="rvRow more" id="rvLayers"></div>
 <div class="legend" id="rvLegend">${Object.entries(CLASS_COLORS).map(([c, col]) => `<span><span class="sw" style="background:${col}"></span>${c}</span>`).join('')}</div>
 <div class="legend" id="rvTrackLegend">tracks: ${Object.entries(TRACK_COLORS).map(([c, col]) => `<span><span class="sw" style="background:${col}"></span>${c}</span>`).join('')}</div>
@@ -489,7 +489,7 @@ ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.plac
 <div class="rvRow" style="padding:6px 0 0"><button data-go="-1">◀ prev</button><button data-go="1">next ▶</button><button data-copy="1">Copy link</button></div>
 <div id="rvSrc">${this._srcHtml(f)}</div>
 ${this._verdictHtml(f)}`;
-    this.heightChart = f.kind === 'trackheight' ? heightProfile(f, this.route, this.ground.profile) : null;
+    this.heightChart = f.kind === 'trackheight' && this.route ? heightProfile(f, this.route, this.ground.profile) : null;
     if (this.heightChart) {
       this.$('rvHeight').innerHTML = this.heightChart.html;
       const svg = this.$('heightProfile');
@@ -549,6 +549,7 @@ ${this._verdictHtml(f)}`;
   _loadSource() {
     if (this.src !== undefined) return;
     this.src = null;
+    if (this.data.city) return; // (the survey's source lines are a line's file)
     fetch(`data/line${this.data.line}.zps.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((j) => {
       // per line: kind, level, height class, flat x,y,z; bounding boxes for the near layer
       this.src = j.lines.map((l) => { const p = l.slice(3); return { k: j.kinds[l[0]], l: l[1], h: l[2], p, box: bboxFlat(p) }; });
@@ -654,6 +655,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // ------------------------------------------------------------------ layers
   // our track: a 1.2 m ribbon over everything (WebGL draws lines 1 px wide whatever their width)
   _track() {
+    if (!this.route) return; // (the city's tiles: no route of ours, src/cityMain.js)
     const pos = [], idx = [], r = this.route, prof = this.ground.profile;
     for (let s = 0, i = 0; s <= r.length; s += 3, i++) {
       const p = r.at(s), z = prof.height(s) + 0.4;
@@ -850,7 +852,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     }
     if (f.kind === 'trackheight') for (const span of f.spans) {
       const pts = span.profile.map((p) => {
-        const n = this.route.nearest(...p.xy);
+        const n = this.route ? this.route.nearest(...p.xy) : null;
         return [p.xy[0], p.xy[1], n && n.d < 8 ? this.ground.profile.height(n.s) : this.ground.at(...p.xy)];
       });
       if (pts.length < 2) continue;
