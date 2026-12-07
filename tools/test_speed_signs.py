@@ -84,7 +84,6 @@ SPEED_RULES = r"""
 async (built) => {
   const { speedFacts, trackworkStretches, withoutOwnPieces, placeStretches, stopPassPoints, FROG, derailRisk, DERAIL } = await import('/src/speedRules.js');
   const { signFacts } = await import('/src/speedSigns.js');
-  const { Route } = await import('/src/route.js');
   const truth = await (await fetch('/data/truth.json')).json();
   const facts = speedFacts(truth);
   let missing = null;
@@ -93,27 +92,7 @@ async (built) => {
   const own = (posted, trackwork) => withoutOwnPieces(posted, 5, [{ s: 100 }], trackwork, facts);
   const fill = (...parts) => parts.flatMap(([v, n]) => Array(n).fill(v));
   const stops = [{ name: 'A', s: 0 }, { name: 'Hercovka', s: 100 }, { name: 'Nad Trojou', s: 200 }];
-  // a straight, an arc of radius 30 m with no transition from x = 200, a quarter turn, and a straight
-  const arc = [];
-  for (let x = 0; x <= 200; x += 1) arc.push([x, 0]);
-  const R = 30, turn = Math.PI / 2, curveLen = R * turn;
-  for (let t = 1 / R; t < turn; t += 1 / R) arc.push([200 + R * Math.sin(t), R - R * Math.cos(t)]);
-  for (let y = 0; y <= 200; y += 1) arc.push([200 + R, R + y]);
-  const route = new Route(arc);
-  route.useBuilt(built.k, built.unit); // (the radius as tools/cant.py builds it for this arc: test_arc_curvature)
-  const end = 200 + curveLen;
-  const window = (past) => {
-    const lim = route.speedLimits([], past);
-    let lowest = 99, last = 0, top = 0;
-    for (let m = 150; m < 330; m++) lowest = Math.min(lowest, lim.at(m));
-    // (the curve's own speed to within 1 km/h: in whole km/h since #451, the 16 m estimate eases it off over the curve's last metres)
-    for (let m = 150; m < 330; m++) { if (lim.at(m) <= lowest + 1) last = m; if (lim.at(m) < 50) top = m; }
-    return { lowest, last, top };
-  };
-  const ladder = route.speedLimits([{ from: 100, to: 110, v: 15 }], 2);
   return {
-    limits: { end, none: window(0), two: window(2), fifteen: window(15), fact: window(facts.past) },
-    extra: { at105: ladder.at(105), at110: ladder.at(110.5), at111: ladder.at(111), bin: ladder.values[21], bin2: ladder.values[23], restriction: ladder.restriction(105), free: ladder.restriction(120) },
     places: {
       read: facts.places,
       untagged: placeStretches(facts.places, stops, Array(60).fill(0), 5),
@@ -129,12 +108,6 @@ async (built) => {
     ownDropped: own(fill([50, 19], [15, 4], [50, 5]), work),
     farKept: own(fill([50, 40], [15, 2], [50, 5]), { trailing: [], crossings: [] }),
     withoutWork: own(fill([50, 19], [15, 4], [50, 5]), null),
-    // a curve's limit by its radius as the game sets the route up (#451) (the speed a curve's cant is laid out for: tools/test_cant.py)
-    curve: (() => {
-      const ds = (r, osm = 0, cant = 0) => Route.prototype._designSpeed.call({ _speedInfo: () => ({ osm, dedicated: false }), curveFloor: facts.smallRadius,
-        curveAccel: facts.curveAccel, speedTop: 65 }, 0, r, cant);
-      return { r54: ds(54), r30: ds(30), r25: ds(25), r24: ds(24), posted20: ds(54, 20), canted: ds(54, 0, 0.05), open: ds(1000), posted60: ds(1000, 60) };
-    })(),
     // derailment: R 54 m at 39 and 40 km/h, the same with 100 mm of cant, a 15 km/h switch at 100-110 m under the front or the rear
     derail: (() => {
       const lim = { restriction: (x) => (x >= 100 && x <= 110 ? 15 : 99) };
@@ -312,24 +285,9 @@ def check_rules(r):
     want("without speeds in the data the fact holds", p["noData"], [{"from": 100, "to": 200, "v": 25}])
     want("only the untagged part", p["partly"], [{"from": 100, "to": 150, "v": 25}])
     want("not uphill", p["uphill"], [])
-    # the curve's end, `restriction-past` on, against the 16 m estimate's own smear of it (R 30, no transition: the worst case)
-    lim = r["limits"]
-    if lim["two"]["last"] >= lim["fifteen"]["last"]:
-        f.append(f"a narrower margin must lift the lowest speed sooner: {lim}")
-    if lim["two"]["last"] != lim["none"]["last"] + 2:
-        f.append(f"the margin moves the limit's end by itself: {lim}")
-    if not lim["end"] - 10 <= lim["fact"]["last"] <= lim["end"] + r["facts"]["past"]:
-        f.append(f"the lowest speed must end by `restriction-past` past the curve: {lim}")
-    x = r["extra"]
-    want("a restriction is exact to the metre", [x["at105"], x["at110"], x["at111"]], [15, 15, 50])
-    want("the 5 m table holds each bin's lowest", [x["bin"], x["bin2"]], [15, 50])
-    want("restriction() reads the restrictions alone", [x["restriction"], x["free"]], [15, 99])
     want("OSM's 15 at a switch is the switch's own", r["ownDropped"], [50] * 19 + [0] * 4 + [50] * 5)
     want("a 15 elsewhere stays", r["farKept"], [50] * 40 + [15] * 2 + [50] * 5)
     want("without the line's trackwork OSM's 15 stays", r["withoutWork"], [50] * 19 + [15] * 4 + [50] * 5)
-    c = r["curve"]
-    want("an unsigned curve at 1.0 m/s² in whole km/h, 15 under R 25 m, under the posted speed and the cant's credit (#451)",
-         [c["r54"], c["r30"], c["r25"], c["r24"], c["posted20"], c["canted"], c["open"], c["posted60"]], [26, 19, 18, 15, 20, 30, 50, 60])
     d = r["derail"]
     want("derailment: over 2.25 m/s² in a curve, less the cant, or 1.5 times a switch's 15 under any part of the tram",
          [d["at39"], d["at40"], d["canted"], d["switch22"], d["switch23"], d["rear"], d["past"]], [None, "curve", None, None, "trackwork", "trackwork", None])

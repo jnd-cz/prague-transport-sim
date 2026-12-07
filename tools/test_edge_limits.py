@@ -7,7 +7,8 @@
 
 **The lines** (skipped without data/city.limits.json): each line's own direction, on its route over the graph as the
 page takes it (src/routeFile.js lineRoutes), the city's limits read along it against the page's rule on the line
-file (src/route.js speedLimits with the stretches of src/speedRules.js, as src/game.js made them), a metre each:
+file (src/route.js speedLimits with the stretches of src/speedRules.js, as src/game.js made them until #1056: kept
+here as `OLD`), a metre each:
 - `base` (the curves and the posted speeds) and `fine` (the trackwork) apart, each within 0.1 km/h;
 - `base` again against the page's rule fed the city's radius and cant read along the route (tools/edge_lists.py): what
   differs there is the rule's move from the route's metres to the edges'; what differs only against the line file is
@@ -51,6 +52,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(EL.design_speed(0, 100, 0.06, f, 1.0), 42)          # (+ 0.06 * 9.81 / 1.5)
         self.assertEqual(EL.design_speed(0, 100, 0, f, 0.8), 32)             # (the autopilot's milder curves)
         self.assertEqual(EL.design_speed(30, 100, 0, f, 1.0), 30)
+        # (the cases src/route.js _designSpeed was held to, #451: R 54, 30, 25, 24 m, posted 20, 50 mm cant, open, posted 60)
+        self.assertEqual([EL.design_speed(0, 54, 0, f, 1.0), EL.design_speed(0, 30, 0, f, 1.0), EL.design_speed(0, 25, 0, f, 1.0),
+                          EL.design_speed(0, 24, 0, f, 1.0), EL.design_speed(20, 54, 0, f, 1.0), EL.design_speed(0, 54, 0.05, f, 1.0),
+                          EL.design_speed(0, 1000, 0, f, 1.0), EL.design_speed(60, 1000, 0, f, 1.0)], [26, 19, 18, 15, 20, 30, 50, 60])
+
+    def test_restriction_past_carries_a_metres_speed_on_after_it(self):
+        G = graph([[(0, 0), (40, 0)]])
+        curv = [[0] * 10 + [int(1e9 / 100)] * 5 + [0] * 26]
+        f = dict(FACTS, past=2)
+        fwd, back = EL.base_limits(G, curv, 1e9, [{"step": 2, "unit": 1e-5, "c": []}], [[[0, 40, 0]]], f, 1.0)[0]
+        self.assertIn([4.95, 16.05, 36], fwd)
+        self.assertIn([7.95, 19.05, 36], back)
 
     def test_a_metres_speed_holds_from_curve_ahead_before_it_the_way_a_tram_runs(self):
         G = graph([[(0, 0), (40, 0)]])
@@ -111,6 +124,28 @@ def graph(lines, passes=()):
 
 
 RUN = """async ([line, cityCurv, cityCant]) => {
+// The page's rule as it was until #1056 (src/route.js speedLimits and _designSpeed on main 467a9777), the reference
+// the build is held to: the curve and posted speed a metre, CURVE_AHEAD before and `past` after, and the stretches.
+const OLD = {
+  designSpeed(r, s, rad, cant, accel) {
+    const { osm } = r._speedInfo(s), floor = r.curveFloor ?? 10;
+    const v = rad < 25 ? floor : Math.max(floor, Math.floor(Math.sqrt(((accel ?? 0.8) + cant * 9.81 / 1.5) * rad) * 3.6));
+    return Math.min(osm ? Math.min(osm, r.speedTop ?? osm) : 50, v);
+  },
+  limits(r, extra = [], past = 0, accel = r.curveAccel) {
+    const metres = Math.ceil(r.length) + 1, curve = new Float32Array(metres), base = new Float32Array(metres);
+    for (let m = 0; m < metres; m++) curve[m] = OLD.designSpeed(r, m, r._radius(m), r.cantAt(m), accel);
+    for (let m = 0; m < metres; m++) {
+      let v = 99;
+      for (let j = Math.max(0, m - past); j <= Math.min(metres - 1, m + 5); j++) v = Math.min(v, curve[j]);
+      base[m] = v;
+    }
+    const fine = new Float32Array(metres).fill(99);
+    for (const e of extra) for (let m = Math.max(0, Math.floor(e.from)); m <= Math.min(metres - 1, Math.floor(e.to)); m++) fine[m] = Math.min(fine[m], e.v);
+    const metre = (s) => Math.max(0, Math.min(metres - 1, Math.floor(s)));
+    return { restriction: (s) => fine[metre(s)], at: (s) => { const m = metre(s); return Math.min(base[m], fine[m]); } };
+  },
+};
   const { TrackGraph } = await import('/src/trackGraph.js');
   const { GraphRoute } = await import('/src/graphRoute.js');
   const { RouteFile, lineRoutes } = await import('/src/routeFile.js');
@@ -136,15 +171,19 @@ RUN = """async ([line, cityCurv, cityCant]) => {
   const info = data.speed ? { ...data.speed, osm: SR.withoutOwnPieces(data.speed.osm, data.speed.step, switches, trackwork, facts) } : null;
   route.speedInfo = info;
   const extra = [...SR.trackworkStretches(switches, trackwork, facts), ...SR.placeStretches(facts.places, data.stops, data.speed?.osm, data.speed?.step ?? 5)];
-  const full = route.speedLimits(extra, facts.past), base = route.speedLimits([], facts.past);
+  const full = OLD.limits(route, extra, facts.past), base = OLD.limits(route, [], facts.past), gentleOld = OLD.limits(route, [], facts.past, 0.8);
   const city = mk(cityCurv, 1e-9, cityCant);
   city.speedInfo = info;
-  const cbase = city.speedLimits([], facts.past);
+  const cbase = OLD.limits(city, [], facts.past);
+  const { limitsAlong } = await import('/src/edgeLimits.js');
+  const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json();
+  const js = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6 }), jsGentle = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6, gentle: true });
   const n = Math.ceil(route.length) + 1, get = (f) => Array.from({ length: n }, (_, m) => f(m));
   return { length: route.length, pieces: pieces.map((p) => [p[0], p[1], p[2], p[3], p[4], p[5]]),
     at: get((m) => full.at(m)), base: get((m) => base.at(m)), fine: get((m) => full.restriction(m)), cityBase: get((m) => cbase.at(m)),
     radius: get((m) => route._radius(m)), cityRadius: get((m) => city._radius(m)), cant: get((m) => route.cantAt(m)), cityCant: get((m) => city.cantAt(m)),
     posted: data.speed?.osm || [], step: data.speed?.step ?? 5,
+    gentle: get((m) => gentleOld.at(m)), js: get((m) => js.at(m)), jsFine: get((m) => js.restriction(m)), jsGentle: get((m) => jsGentle.at(m)),
     ends: extra.flatMap((e) => [e.from, e.to]) };
 }"""
 
@@ -227,11 +266,17 @@ class Lines(unittest.TestCase):
                     curv, cant = city_inputs(first["pieces"], first["length"])
                     g = page.evaluate(RUN, [line, curv, cant])
                     base, fine = EL.along(lim, g["pieces"], g["length"])
-                    top = round(65)
+                    top = 65   # (the T3's top speed, src/tram.js vMax)
                     base = [min(v, top) for v in base]
                     n = len(g["at"])
                     full = [min(a, b) for a, b in zip(base, fine)][:n]
-                    row = {"line": line, "m": n}
+                    row = {"line": line, "m": n, "gentle": sum(1 for a, b in zip(g["gentle"], g["jsGentle"]) if abs(a - b) <= 0.1)}
+                    # (the page's reader is the tool's, to the metre)
+                    gb, _ = EL.along(lim, g["pieces"], g["length"], key="gentle")
+                    for k, want in (("js", full), ("jsFine", fine[:n]), ("jsGentle", [min(v, top) for v in gb][:n])):
+                        bad = [m for m in range(n) if abs(g[k][m] - want[m]) > 1e-6]
+                        if bad:
+                            other.append(f"line {line}: src/edgeLimits.js {k} differs from tools/edge_limits.py along at {len(bad)} m, from s {bad[:8]}")
                     for k, want, got in (("at", g["at"], full), ("base", g["base"], base[:n]), ("city", g["cityBase"], base[:n]),
                                          ("fine", [min(v, 99) for v in g["fine"]], fine[:n])):
                         c = causes(want, got, g, "fine" if k == "fine" else "city" if k == "city" else "base")
@@ -244,14 +289,14 @@ class Lines(unittest.TestCase):
         finally:
             server.shutdown()
             faulthandler.cancel_dump_traceback_later()
-        print("\n| line | m | limit within 0.1 km/h | base: the page / on the city's radius and cant | fine | base's other metres: input, posted, metre, other | fine's: end, other |")
-        print("|---|---|---|---|---|---|---|")
+        print("\n| line | m | limit within 0.1 km/h | base: the page / on the city's radius and cant | fine | base's other metres: input, posted, metre, other | fine's: end, other | gentle (the autopilot's) |")
+        print("|---|---|---|---|---|---|---|---|")
         for r in rows:
             def same(c, r=r):
                 return r["m"] - sum(len(v) for v in c.values())
             print(f"| {r['line']} | {r['m']} | {same(r['at'])} | {same(r['base'])} / {same(r['city'])} | {same(r['fine'])} | "
                   f"{len(r['base'].get('input', []))}, {len(r['base'].get('posted', []))}, {len(r['base'].get('metre', []))}, {len(r['base'].get('other', []))} | "
-                  f"{len(r['fine'].get('end', []))}, {len(r['fine'].get('other', []))} |")
+                  f"{len(r['fine'].get('end', []))}, {len(r['fine'].get('other', []))} | {r['gentle']} |")
         self.assertEqual(errors, [])
         self.assertEqual(other, [], "\n".join(other))
 
