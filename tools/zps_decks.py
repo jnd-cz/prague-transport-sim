@@ -1445,8 +1445,8 @@ def _across(runs_all, filled, pd, lines, ground, out):
             rest = part.difference(taken)
             # (opened: what is left of a kerb drawn by two sources, a sliver along the band, is no deck)
             rest = rest.buffer(-LINE_THIN, join_style="mitre").buffer(LINE_THIN, join_style="mitre")
-            for gp in polygons(rest):
-                gp = gp.simplify(0.05)
+            # (simplified, a piece may touch itself: made whole again, and no ring that crosses itself is written)
+            for gp in [g for q in polygons(rest) for g in polygons(q.simplify(0.05).buffer(0))]:
                 if gp.area < 2:
                     continue
                 q = gp.representative_point()
@@ -1456,6 +1456,8 @@ def _across(runs_all, filled, pd, lines, ground, out):
                 # (beside a track with no car road: a strip a lane wide is a carriageway, a narrower one the track's bed)
                 c1 = "tram" if cls == "road" and not road and 2 * gp.area / gp.length < LINE_LANE else cls
                 f = {"c": c1, "l": 1, "inv": 2, "poly": gp, "r": ring_of(gp.exterior.coords)}
+                if not shapely.Polygon([v[:2] for v in f["r"]]).is_valid:
+                    continue
                 if len(gp.interiors):
                     f["h"] = [ring_of(i.coords) for i in gp.interiors]
                 filled.append(f)

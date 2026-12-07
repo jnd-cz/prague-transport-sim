@@ -822,7 +822,28 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   8 km). The label `81800` is "zeleň - chodníky": paths in green, not a street's sidewalk, whose kerb is a road line.
   Of the 70 decks of 20 m² and more the fit makes (9,160 m²), 67 (8,654 m²) have archive lines within 0.6 m of their
   height within 20 m: Libeňský most's main span 920 m of road lines, the tram bridge by Nový Hloubětín its railings
-  and bridge lines both sides. No build step reads them yet: a made deck is still its way's band.
+  and bridge lines both sides. Published in snapshot `2026-12-07d`; the fit reads them (next).
+- **A made deck's carriageway and sidewalks come from the archive's lines** (#1018, `zps_decks._across`,
+  `tools/deck_fit.py`; before, a made deck was its way's band: 3.2 m under a track, OSM's width under a road). Along a
+  made band a section is cut every 3 m, 15 m either side: the archive's seen lines within 0.6 m of the way's profile
+  and the bands of the runs beside it. The carriageway goes out to the first line 1 m past the last way's axis (the
+  kerb), the sidewalk on over the lines within 0.3 m of the kerb's height to the last, or to the first bridge,
+  railing, barrier or wall line; corners take each line's own height and the bands' profiles. What the places showed:
+  Libeňský most's edges are all `road` lines (kerbs 5.8 and 8.6 m from the first track's axis, the edge 9.0-9.4 and
+  11.9-12.3 m), with a line 1.1 m beside each axis (the slab's edge, inside the band: no kerb) and lines of the
+  street 4-7 m under it (off the level: not its); its edge line is drawn 5-7 m down for 10-15 m at a time (the
+  sidewalk is carried over 30 m at most from the sections either side) and the stairs' treads, 0.16 m each, lie
+  within 0.6 m of the deck (so the 0.3 m to the kerb); each of its two tracks made the sidewalk as far as it reached
+  and the two stood 0.1-0.4 m apart along 22 m (a side is its outermost made run's alone); by Nový Hloubětín one
+  section alone met a line 10 m out, a spike of 40 m² (the middle of three sections' offsets). On #1105's rails and
+  batch L's city file: 32 pieces, 2,972 m² (carriageway 1,582, sidewalk 1,295, track bed 95), 2,235 of them
+  Libeňský most's east part, where the seams read as the page reads them are 273 m of carriageway to band at 1.8 cm
+  at worst and 269 m of carriageway to sidewalk at 2.1 cm; the city's drive 398 -> 397 events at its 36 places (one
+  car's edge more by Nový Hloubětín, two samples of track off its deck fewer). Not yet:
+  a made road's own band keeps its way's profile where the lines say otherwise (Nový Hloubětín: the road's band
+  0.5-0.7 m off the tram's and off the kerb lines, 64 m of seam before and after, and 41 m of the new sidewalk's
+  seam 0.58 m over it); a sidewalk slopes from the kerb line to the edge with no kerb step; the page draws a made
+  sidewalk as any deck of its class.
 - **Four rules of the fit found on the places left** (#1018, `zps_decks.align`; the city's drive after them: 590 →
   398 events at 44 → 36 places, track with its deck over 10 cm off its rails 267 → 88 m, no kind worse):
   - *A track lays every deck within 1 m of its rails, not only the one it reads.* On Trojský most the survey draws
