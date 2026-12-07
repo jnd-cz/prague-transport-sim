@@ -2,8 +2,11 @@
 """What every track is laid in by IPR's network scheme (the track standards' pp. 18-19, "the state of the tram network
 at 31 December 2025", #1095), read onto our track graph: a candidate for the track styles (#574), not a fact.
 
-    python -P -E tools/ipr_track_scheme.py               # reports/ipr-track-scheme.json: the runs per edge, the fit
+    python -P -E tools/ipr_track_scheme.py               # data/city.scheme.json: the runs per edge, the fit
     python -P -E tools/ipr_track_scheme.py --calibrate   # also against our styles, the user's answers and OSM
+
+A step of the rebuild since #1112 (the maintainer, 2026-12-07: the scheme is the styles' baseline where no fact or
+source says what the track is laid in): tools/track_styles.py reads the file (`Scheme`), the edges' and the lines'.
 
 The scheme is a CAD drawing of the whole network over two pages, each track a black hairline (its rail) with the
 surface's colour drawn beside it, on that track's side (the legend, p. 18: LEGEND); a thin colour is the same surface
@@ -46,7 +49,8 @@ from atomic import replacing  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DERIVED = os.path.join(ROOT, "raw", "reference", "ipr-katalog", "derived")
-OUT = os.path.join(ROOT, "reports", "ipr-track-scheme.json")
+OUT = os.path.join(ROOT, "data", "city.scheme.json")
+FORMAT = 1
 # the legend (p. 18), by colour; a stroke of the thick width is the surface, of the thin width the surface with 49E1
 LEGEND = {"#ff0000": "panels_bkv", "#ff007f": "precast", "#bababa": "setts", "#00ffff": "pavers", "#0000ff": "asphalt",
           "#ffff00": "infill_panels", "#00ff00": "grass", "#dd6e00": "concrete", "#ff7f00": "drain_concrete",
@@ -394,11 +398,14 @@ def main():
         for x0, x1, c in rs:
             tot[c] += (x1 - x0) / 1000
     print("the graph by the scheme's class, km:", {k: round(v, 1) for k, v in tot.most_common()})
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    import sources
+    doc = {"format": FORMAT, "graph": graph.get("build"), "fit": fit, "classes": STYLE,
+           "runs": {str(e): rs for e, rs in sorted(runs.items())}}
+    doc["provenance"] = sources.stamp("ipr_track_scheme.py", {"runs": sources.single(
+        "trackSurface", "ipr-scheme", sum(1 for rs in runs.values() if any(c != "none" for *_, c in rs)), "edges")})
+    doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as f:
-        json.dump({"source": "raw/reference/ipr-katalog/detaily-standardy-tramvajovych-trati.pdf pp. 18-19 (the state at "
-                   "2025-12-31), private reference: a candidate, not a fact", "graph": graph.get("build"), "fit": fit,
-                   "classes": STYLE, "runs": runs}, f, ensure_ascii=False)
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print(f"-> {os.path.relpath(OUT, ROOT)}")
     if a.calibrate:
         calibrate(graph, runs)
