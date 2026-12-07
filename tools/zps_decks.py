@@ -92,6 +92,7 @@ DRIVE_NEAR = 10.0   # m along a run from where it drives a deck: the deck's corn
 # along the split, 2.2 m over it, sinking the Magistrála 5 m)
 ALIGN_GAP = 10.0    # m: a hole in a way's decks at most this long, the ground more than INVENT_CLEAR under, is filled
 ALIGN_DENSE = 3.0   # m between the corners of an outline's edge along a way (the profile between them)
+END_BESIDE = 4      # samples of street before and after a run its level comes from (tools/line_heights.py DECK_BESIDE)
 LOW_WIN = 4         # samples either side the surface's lower quarter is taken over: a car's deck under its traffic
 KERB = 0.15         # m a sidewalk stands over a carriageway on a deck (src/groundDraw.js KERB)
 STICK = 0.5         # m: a way stays on the deck it is on while that deck is within this of where it was (overlapping decks:
@@ -102,6 +103,9 @@ DRIVE_ON = 0.3      # m: a deck this near the one a way reads is driven too (the
 CHAIN_TURN = 0.9    # cos of the turn two car roads joined end to end make at most (about 25 degrees)
 TRACK_HW = 1.6      # m either side of a track's axis its deck carries: the tram's body
 RAIL_NEAR = 1.0     # m from a track's axis: the surveyed rails of that track (DI's axes, zps_ground.rail_points)
+RAIL_SIDE = 15.0    # m across from a track: a car road this near on its structure lies at its rails (a bridge's width)
+RAIL_FLUSH = 0.5    # m: a road's own profile this near the rails is flush with them (further: a raised bed beside it)
+RAIL_EASE = 15.0    # m past where the track leaves a road's run the road comes back to its own profile
 TRAM_JOIN = 1.0     # m: a track's deck lies within this of its rails (a deck further off is over or under the track:
 # Těšnov's tram runs at the street's level, 185.6 m, under the Magistrála's flyover at 191.9 m)
 SIDE_CLASSES = {"sidewalk", "cycle", "island"}
@@ -1013,7 +1017,7 @@ class PageDecks:
             self.level.append(a["l"])
             self.cls.append(a["c"])
             self.ids.append(k)
-        self.tree = shapely.STRtree(self.polys) if self.polys else None
+        self.tree = shapely.STRtree(self.polys)  # (empty with no decks: every query finds none)
 
     @staticmethod
     def _dense(rings):
@@ -1189,6 +1193,44 @@ def _car_chains(cars):
     return out
 
 
+def _extrude(s, sd, g, z, a, b):
+    """A car run's profile over its structure, samples a..b of its way, extruded from its known ends (the maintainer,
+    2026-12-07; as tools/line_heights.py bridges a track's hold on a structure): the surface model's deck there (sd:
+    its lower quarter over LOW_WIN samples either side, the deck under its traffic, where it lies within SURFACE_TOL of
+    the deck the way reads, z: further off it sees another storey over the deck, or a cover), straight across where it
+    does not see the deck, averaged over INVENT_SMOOTH m; shifted by what the street keeps from the surface beside
+    each end (the ground g against the surface over the END_BESIDE samples before the run and after it, where they
+    lie within INVENT_JOIN of each other: the open street), blended straight from end to end; an end with no street
+    beside it (the way's own end, a cover) takes the other end's, none where neither has one. Where the surface sees the
+    deck nowhere, the straight line through the deck the way reads (_trend). With the survey's own level all along
+    (a straight line through what its decks keep from the surface), Palackého most's west half lay 0.5 m under its rails
+    and the surface model, which agree within 8 cm: the survey's three corners at that end lie flat at 197.5 m."""
+    lo_all = _rolling(sd, LOW_WIN, lambda w: np.percentile(w, 25))
+    ss, lo, zz = s[a:b + 1], lo_all[a:b + 1].copy(), z[a:b + 1]
+    with np.errstate(invalid="ignore"):
+        sees = np.isfinite(lo) & (np.isnan(zz) | (np.abs(zz - lo) <= SURFACE_TOL))
+    if sees.sum() < 2:
+        k = np.isfinite(zz)
+        if k.sum() < 2:
+            return np.full(len(ss), np.nan)
+        line = _trend(ss, zz)
+        # (no straight ramp, as a road at a track's rails over a crest: the deck it reads, averaged)
+        if np.nanmax(np.abs(zz - line)) > RAIL_FLUSH:
+            return _rolling(np.interp(ss, ss[k], zz[k]), 2 * int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
+        return line
+    lo = _rolling(np.interp(ss, ss[sees], lo[sees]), int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
+    ends = []
+    for i0, i1 in ((max(0, a - END_BESIDE), a), (b + 1, min(len(s), b + 1 + END_BESIDE))):
+        with np.errstate(invalid="ignore"):
+            d = (g - lo_all)[i0:i1]
+            d = d[np.isfinite(d) & (np.abs(d) <= INVENT_JOIN)]
+        ends.append(float(np.median(d)) if len(d) else None)
+    d0, d1 = (ends[0] if ends[0] is not None else ends[1]), (ends[1] if ends[1] is not None else ends[0])
+    if d0 is None:
+        d0 = d1 = 0.0
+    return lo + np.interp(ss, ss[[0, -1]], [d0, d1])
+
+
 def _sample(P, step):
     P = np.asarray(P, float)[:, :2]
     cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
@@ -1203,55 +1245,101 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
     ground, onto its bridge where the surface model sees it, staying on its deck while it is within STICK; a track at
     its rails, within TRAM_JOIN); each run of ALIGN_MIN m or more on them, holes of up to ALIGN_GAP m over a drop of
     INVENT_CLEAR or more included, takes one profile:
-    - a track its rails: the surveyed track axis within RAIL_NEAR m (rails: zps_ground.rail_points), the median a
+    - a track its rails: its solved heights where the track comes with them ({"p", "z", "step"}: the top of rail the
+      trams drive), else the surveyed track axis within RAIL_NEAR m (rails: zps_ground.rail_points), the median a
       sample, interpolated along the track where the survey has none, smoothed over INVENT_SMOOTH m;
-    - a car road the surface model's lower quarter over LOW_WIN samples either side (the deck under its traffic, the
-      surface's 1 m cells see cars, kerbs and railings), averaged over INVENT_SMOOTH m, shifted by a straight line through
-      what the way's own decks keep from it (_trend: the survey's level, Hlavní nádraží's ramp 0.45 m over the surface
-      blending to 0.1 m, Těšnov's Magistrála 0.3-1.3 m under it, unevenly: a rolling median kept its crumple).
+    - a car road the surface model's deck shape at the level of the street at its two ends, straight across where the
+      model does not see the deck (_extrude).
+    A car run beside a track's run on one structure (RAIL_SIDE across, RAIL_FLUSH of its rails) takes the rails' height.
     The runs' profiles first, then every deck corner within a run's half width and ALIGN_SIDE m past it, within
     ALIGN_STOREY m of its profile, takes the profile of the nearest such run across: of the runs driving the corner's
     deck (DRIVE_SHARE as much as the one driving it most, within DRIVE_NEAR m along of where they drive it), of any run
-    for a deck none drives (a sidewalk, an edge strip), a track 0.5 m nearer than it is; a sidewalk's past the
-    carriageway KERB m over it on a car road. An outline's edge between two corners of one run gets a corner every
+    for a deck none drives (a sidewalk, an edge strip), a track 0.5 m nearer than it is; a sidewalk's, cycle path's or
+    island's KERB m over it where the structure carries a carriageway (a car run's, or a track's with a car run flush
+    beside it; a deck that carries only track is flat, as the page lays it). An outline's edge between two corners of one run gets a corner every
     ALIGN_DENSE m on its profile. Then each run's band where no deck of its storey is (a hole, a deck narrower than
     the way) becomes a deck at the profile (`inv` 2, class road or tram). trace (a dict): the runs and each corner's
     move. Returns counts."""
-    out = {"ways": 0, "runs": 0, "moved": 0, "added": 0, "filled": 0, "m2": 0.0}
+    out = {"ways": 0, "runs": 0, "railed": 0, "moved": 0, "added": 0, "filled": 0, "m2": 0.0}
     rx, ry, rz = (np.asarray(v, float) for v in rails) if rails is not None else (np.zeros(0),) * 3
     rtree = shapely.STRtree(shapely.points(rx, ry)) if len(rx) else None
-    ways = [(P, hw, "car", fl) for P, hw, fl in _car_chains(cars)]
-    ways += [(p, TRACK_HW, "tram", None) for p in tracks if len(p) > 1]
+    # (a track: its points, or {"p": points, "z": heights every "step" m along it}: the solved top of rail. The tracks
+    # first: a road with no deck of its own beside a track on a structure takes the track's)
+    ways = []
+    for p in tracks:
+        pts, sol = (p["p"], (np.asarray(p["z"], float), float(p["step"]))) if isinstance(p, dict) else (p, None)
+        if len(pts) > 1:
+            ways.append((pts, TRACK_HW, "tram", sol))
+    ways += [(P, hw, "car", fl) for P, hw, fl in _car_chains(cars)]
+    beside = None
     pd = PageDecks(areas)
-    if pd.tree is None:
-        return out
     filled, runs_all = [], []
     for P, hw, kind, bridge in ways:
         s, x, y = _sample(P, ALIGN_STEP)
-        if s[-1] < ALIGN_MIN or not len(pd.tree.query(shapely.LineString(np.column_stack([x, y])))):
+        if s[-1] < ALIGN_MIN:
             continue
+        if kind == "car":
+            if beside is None:
+                beside = [r for r in runs_all if r["kind"] == "tram"]
+                btree = shapely.STRtree([r["line"] for r in beside]) if beside else None
+            wl = shapely.LineString(np.column_stack([x, y]))
+            if not len(pd.tree.query(wl)) and not (btree is not None and len(btree.query(wl, predicate="dwithin", distance=RAIL_SIDE))):
+                continue
         g = np.asarray(ground(x, y), float)
         sd = surface.points(x, y) if surface is not None else np.full(len(s), np.nan)
         zr = None
         if kind == "tram":
-            # (the track's level: its surveyed rails, interpolated along it where the survey has none)
-            if rtree is None:
-                continue
+            # (the track's level: its solved heights (data/city.heights.json: the heights the trams drive, a stretch the
+            # survey has no rails on bridged, tools/line_heights.py), else its surveyed rails, interpolated along it
+            # where the survey has none: fitted to those, the decks stood up to 20 % steep on rails climbing 0.4 %)
             zr = np.full(len(s), np.nan)
-            pi, ri = rtree.query(shapely.points(x, y), predicate="dwithin", distance=RAIL_NEAR)
-            for i in np.unique(pi):
-                zr[i] = float(np.median(rz[ri[pi == i]]))
+            if bridge is not None:
+                zh, hs = bridge
+                zr = np.interp(s, np.minimum(np.arange(len(zh)) * hs, s[-1]), zh)
+            elif rtree is not None:
+                pi, ri = rtree.query(shapely.points(x, y), predicate="dwithin", distance=RAIL_NEAR)
+                for i in np.unique(pi):
+                    zr[i] = float(np.median(rz[ri[pi == i]]))
             if np.isfinite(zr).sum() < 2:
                 continue
             k = np.isfinite(zr)
             zr = np.interp(s, s[k], zr[k])
             z, dk, mid = pd.at_level(x, y, zr)
+            # (a track on a structure with no deck at its rails, INVENT_CLEAR over the ground for INVENT_MIN m or more,
+            # drives its rails there: its band becomes its deck (the fill below). 868 m of the city's track: Libeňský
+            # most's east part, 290 m, which the surface model has no deck of either; three tram bridges of 25-75 m)
+            with np.errstate(invalid="ignore"):
+                bare = np.isfinite(g) & (zr - g > INVENT_CLEAR) & ~np.isfinite(z)
+            i = 0
+            while i < len(s):
+                if not bare[i]:
+                    i += 1
+                    continue
+                j = i
+                while j + 1 < len(s) and bare[j + 1]:
+                    j += 1
+                if s[j] - s[i] >= INVENT_MIN:
+                    z[i:j + 1] = zr[i:j + 1]
+                i = j + 1
         else:
             # (raised where the chain's way there is OSM's bridge: each sample takes its segment's way's flag)
             Pc = np.asarray(P, float)[:, :2]
             cum = np.r_[0, np.cumsum(np.hypot(*np.diff(Pc, axis=0).T))]
             seg = np.clip(np.searchsorted(cum, s, side="right"), 1, len(cum) - 1)
-            z, dk, mid = pd.follow(x, y, g, np.asarray(bridge, bool)[seg], sd)
+            up = np.asarray(bridge, bool)[seg]
+            z, dk, mid = pd.follow(x, y, g, up, sd)
+            # (OSM's bridge with no deck of its storey, beside a track's run on a structure: at the track's rails)
+            if btree is not None:
+                for i in np.flatnonzero(up & ~np.isfinite(z) & np.isfinite(g)):
+                    pt = shapely.Point(x[i], y[i])
+                    for ti in btree.query(pt, predicate="dwithin", distance=RAIL_SIDE):
+                        tr = beside[ti]
+                        u = tr["line"].project(pt)
+                        if 0 < u < tr["line"].length:
+                            zt = tr["prof"](x[i], y[i])
+                            if zt - g[i] > INVENT_CLEAR and not any(abs(v - zt) <= ALIGN_STOREY for _, v in mid[i]):
+                                z[i] = zt
+                                break
         on = np.isfinite(z)
         if on.sum() * ALIGN_STEP < ALIGN_MIN:
             continue
@@ -1272,11 +1360,10 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
                 continue
             ss = s[a:b + 1]
             if zr is not None:
-                zp = _rolling(zr[a:b + 1], int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
+                # (the solved heights are a curve already; the surveyed points are averaged)
+                zp = zr[a:b + 1] if bridge is not None else _rolling(zr[a:b + 1], int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
             else:
-                lo = _rolling(sd[a:b + 1], LOW_WIN, lambda w: np.percentile(w, 25))
-                lo = _rolling(lo, int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
-                zp = lo + _trend(ss, z[a:b + 1] - lo)
+                zp = _extrude(s, sd, g, z, a, b)
             ok = np.isfinite(zp)
             if ok.sum() < 2:
                 continue
@@ -1284,7 +1371,14 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
             # (a sample on an outline is not within it: the run's line one sample past each end, its decks' ends in)
             a1, b1 = max(a - 1, 0), min(b + 1, len(s) - 1)
             line = shapely.LineString(np.column_stack([x[a1:b1 + 1], y[a1:b1 + 1]]))
-            ss, zp = s[a1:b1 + 1], np.interp(s[a1:b1 + 1], ss, zp)
+            # (past the run's ends the profile goes on: a track's at its rails, a road's at its grade over the last 3 m)
+            if zr is not None:
+                ss, zp = s[a1:b1 + 1], zr[a1:b1 + 1].copy()
+            else:
+                k3 = min(3, len(ss) - 1)
+                g0, g1 = (zp[k3] - zp[0]) / (ss[k3] - ss[0]), (zp[-1] - zp[-1 - k3]) / (ss[-1] - ss[-1 - k3])
+                zp = np.r_[[zp[0] - g0 * (s[a] - s[a1])] * (a - a1), zp, [zp[-1] + g1 * (s[b1] - s[b])] * (b1 - b)]
+                ss = s[a1:b1 + 1]
             reach = line.buffer(hw + ALIGN_SIDE, cap_style="flat")
             band = line.buffer(hw, cap_style="flat")
 
@@ -1313,6 +1407,39 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
     # way's profile took the corners between them, tilts of 30-50 % across the next one)
     if not runs_all:
         return out
+    # (a bridge that carries a track is fitted from its rails (the maintainer, 2026-12-07: "combined tram and
+    # road/sidewalk bridges can be fitted from the rails"): a car run beside a track's run, within RAIL_SIDE m across
+    # and RAIL_FLUSH m of its rails (flush with them, not a carriageway beside a raised bed), takes the rails' height
+    # there, eased to its own over RAIL_EASE m past where the track leaves it. With each way on its own profile the
+    # road's corners stood 0.2-0.6 m off the rails on Štefánikův and Palackého most, 1,810 m of track off its deck)
+    trams = [r for r in runs_all if r["kind"] == "tram"]
+    if trams:
+        ttree = shapely.STRtree([r["line"] for r in trams])
+        for r in runs_all:
+            if r["kind"] != "car":
+                continue
+            ss, zp = r["ss"], r["zp"]
+            d = np.full(len(ss), np.nan)
+            for i, v in enumerate(ss):
+                pt = r["line"].interpolate(v - ss[0])
+                best = None
+                for ti in ttree.query(pt, predicate="dwithin", distance=RAIL_SIDE):
+                    tr = trams[ti]
+                    u = tr["line"].project(pt)
+                    if u <= 0 or u >= tr["line"].length:
+                        continue
+                    zt, dist = tr["prof"](pt.x, pt.y), tr["line"].distance(pt)
+                    if abs(zt - zp[i]) <= RAIL_FLUSH and (best is None or dist < best[0]):
+                        best = (dist, zt, tr)
+                if best is not None:
+                    d[i] = best[1] - zp[i]
+                    best[2]["roaded"] = True
+            k = np.isfinite(d)
+            if not k.any():
+                continue
+            far = np.abs(ss[:, None] - ss[k][None, :]).min(axis=1)
+            zp += np.interp(ss, ss[k], d[k]) * np.clip(1 - far / RAIL_EASE, 0, 1)
+            out["railed"] += 1
     rtree2 = shapely.STRtree([r["reach"] for r in runs_all])
     # (a deck is the runs' that drive it at least DRIVE_SHARE as much as the one driving it most: by Hlavní nádraží the
     # Magistrála's run touched its link's deck at the split, and took the link's corners on their shared edge)
@@ -1321,7 +1448,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
         for jj, c in r["drives"].items():
             driven.setdefault(jj, {})[ri] = c
     driven = {jj: {ri for ri, c in d.items() if c >= DRIVE_SHARE * max(d.values())} for jj, d in driven.items()}
-    for j in sorted(set(rtree2.query([pd.polys[j] for j in range(len(pd.polys))], predicate="intersects")[0].tolist())):
+    hit = rtree2.query(pd.polys, predicate="intersects")[0].tolist() if pd.polys else []
+    for j in sorted(set(hit)):
         area = areas[pd.ids[j]]
         mine = driven.get(j)
         side_cls = area["c"] in SIDE_CLASSES
@@ -1354,7 +1482,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
                 b = who[i]
                 if b is not None:
                     r = runs_all[b[1]]
-                    kerb = KERB if r["kind"] == "car" and side_cls and not r["band"].covers(shapely.Point(q[0], q[1])) else 0.0
+                    kerb = KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0
                     nz = round(b[2] + kerb, 2)
                     if nz != q[2]:
                         out["moved"] += 1
@@ -1369,7 +1497,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
                     n = int(np.hypot(*(p1 - p0)) // ALIGN_DENSE)
                     for u in np.arange(1, n + 1) / (n + 1):
                         pt = p0 + (p1 - p0) * u
-                        kerb = KERB if r["kind"] == "car" and side_cls and not r["band"].covers(shapely.Point(*pt)) else 0.0
+                        kerb = KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0
                         nr.append([round(float(pt[0]), 2), round(float(pt[1]), 2), round(r["prof"](*pt) + kerb, 2)])
                         out["added"] += 1
             new_rings.append(nr)

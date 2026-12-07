@@ -51,13 +51,22 @@ class Drive(unittest.TestCase):
         self.assertEqual((ev, m), ([], 0.0))
 
     def test_a_tram_reads_the_deck_at_its_rails(self):
-        """The track at 200 m under a flyover at 206 m: not on it; its own bed at 200.1 m: on it."""
+        """The track at 200 m under a flyover at 206 m: not on it; its own bed at 200.05 m: on it."""
         decks = zd.PageDecks([area([(20, -10, 206), (40, -10, 206), (40, 10, 206), (20, 10, 206)]),
-                              area([(0, -2, 200.1), (60, -2, 200.1), (60, 2, 200.1), (0, 2, 200.1)], cls="tram")])
-        ev, m = dd.drive(decks, ROAD, dd.TRACK_HW, flat(200.0), dd.TRAM_GRADE, "tram", 7,
+                              area([(0, -2, 200.05), (60, -2, 200.05), (60, 2, 200.05), (0, 2, 200.05)], cls="tram")])
+        ev, m = dd.drive(decks, ROAD, dd.TRACK_HW, flat(200.0), dd.GRADE, "tram", 7,
                          level=lambda s: np.full(len(s), 200.0))
         self.assertEqual(ev, [])
         self.assertGreater(m, 55)
+
+    def test_a_trams_deck_off_its_rails(self):
+        """The bed 0.3 m over the rails: `off`; a track's grade is its rails', so a steep deck at its rails is clean."""
+        decks = zd.PageDecks([area([(0, -2, 200.3), (60, -2, 200.3), (60, 2, 200.3), (0, 2, 200.3)], cls="tram")])
+        ev, _ = dd.drive(decks, ROAD, dd.TRACK_HW, flat(200.0), dd.GRADE, "tram", 7, level=lambda s: np.full(len(s), 200.0))
+        self.assertEqual(self.kinds(ev), {"off"})
+        steep = zd.PageDecks([area([(0, -2, 200.0), (60, -2, 212.0), (60, 2, 212.0), (0, 2, 200.0)], cls="tram")])
+        ev, _ = dd.drive(steep, ROAD, dd.TRACK_HW, flat(190.0), dd.GRADE, "tram", 7, level=lambda s: 200.0 + 0.2 * s)
+        self.assertEqual(ev, [])
 
 
 class Places(unittest.TestCase):

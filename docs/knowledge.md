@@ -773,14 +773,29 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   sank the Magistrála 5 m. A way stays on the deck it is on while that deck stays within 0.5 m. The band of a way where
   no deck of its storey is, over a drop of 2.5 m or more, becomes a deck (`inv` 2). The city's own survey
   (`dtm.py --city`) had no roads, so neither `invent` nor this ran on it before; it now takes the city's OSM roads
-  (`city_osm.city_roads`). On batch L's city data (`deck_drive.py`, cars 16.4 km and trams 8.5 km over decks): events
-  1841 → 588 at 62 → 43 places; cars: tilts 576 → 195, steep 69 → 37, steps 17 → 3, a deck narrower than the road 535
-  → 45; trams: tilts 259 → 101, steps 71 → 6, kinks 71 → 14, grades over 8 % 209 → 176. Those grades are the decks',
-  not the rails': at each of them the solved rails (`city.heights.json`, batch L's and #1105's alike) climb 6.4 % or
-  less (Libeň (3960, 416): the deck 20.7 % on rails at 0.4 %). `align` fits a track's deck to DI's raw rail points,
-  interpolated across a stretch the survey has none on, not to the heights the trams drive; with #1105's heights (a
-  long hold on a structure bridged along the surface model) 9.6 km of track read a deck within 1 m of its rails,
-  8.6 km with batch L's.
+  (`city_osm.city_roads`).
+- **A bridge's whole surface is fitted from its rails, a road bridge extruded from its ends** (#1018, the maintainer,
+  2026-12-07: one owner lays track, road and sidewalk together; `zps_decks.align`, `_extrude`). A track's deck takes
+  the solved top of rail (`city.heights.json`, #1105: a stretch the survey has no rails on bridged), not DI's raw
+  points: fitted to those, decks stood up to 20 % steep on rails climbing 0.4 %. A car road beside a track on one
+  structure (15 m across, its own profile within 0.5 m of the rails: flush, not beside a raised bed) takes the rails'
+  height, so the road's and the sidewalk's corners do; a sidewalk stands a kerb (0.15 m) up where the structure
+  carries a carriageway, flat on a deck with track alone. A road with no track is extruded from its two ends, as
+  `line_heights.py` bridges a hold: the surface model's deck shape where the model sees this deck (within 1 m of it),
+  straight across where it does not, at the level the street keeps from the model beside each end. With the survey's
+  own level all along, Palackého most's west half lay 0.5 m under its rails and the surface model, which agree
+  within 8 cm (the survey's three corners at that end lie flat). Track on a structure with no deck at its rails
+  (over 2.5 m above the ground for 3 m or more: 868 m of the city's track in 41 stretches, Libeňský most's east part
+  290 m, three tram bridges of 25-75 m) gets its band as a deck at the rails, and OSM's bridge road beside it one at
+  the same height. Of the 191 stretches the survey has no rail heights on (3.8 km, 161 under 10 m) none passes under a
+  survey deck; the surface model stands 6-13 m over the rails only in the depots' halls. `deck_drive.py` measures a
+  track's deck against its rails (`off`, over 0.10 m), not its grade: on a real 6.2 % at Libeň the deck wobbles 8 cm
+  round the rails. Batch L's city data against #1105's rails (cars 16.3 km, trams 9.6 km over decks), then with this
+  rule (trams 10.5 km): events 7,052 → 593 at 81 → 44 places; track with its deck off the rails 5,475 → 264 m, tram
+  tilts 265 → 15, steps 81 → 4; cars: tilts 576 → 215, steep 69 → 38, steps 17 → 6, a deck narrower than the road 535
+  → 42. Libeňský most's west part across (every 55 m): road, track and outline 1-8 cm off the rails (20-37 cm before),
+  the sidewalk 12 cm up. Edge 1422 on its east part runs up to 3.9 m under its sister track 3 m beside it (a hold
+  hung from one archive point): the rails' rule, to fix there.
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data

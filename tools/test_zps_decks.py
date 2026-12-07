@@ -537,21 +537,23 @@ class Align(unittest.TestCase):
 
     def test_a_bridge_crumpled_by_its_corners_is_one_slope(self):
         """Těšnov's Magistrála: the survey's corners 0.3-1.3 m under the surface model, unevenly; the carriageway and
-        its sidewalk take the surface's slope at the survey's level, the sidewalk a kerb over it."""
+        its sidewalk take the surface's slope at the level of the street past the bridge's end (0.1 m under the
+        surface there), the sidewalk a kerb over it."""
         slope = lambda x, y: 210.0 + 0.05 * np.asarray(x)  # noqa: E731
         noise = [0.0, -0.6, 0.3, -0.9, 0.1, -0.4]
         road = area([(x, -4, 209.6 + 0.05 * x + n) for x, n in zip(range(0, 60, 10), noise)]
                     + [(x, 4, 209.6 + 0.05 * x - n) for x, n in zip(range(50, -10, -10), noise)])
         walk = area([(0, 4, 209.8), (50, 4, 212.4), (50, 7, 212.2), (0, 7, 209.7)], cls="sidewalk")
         areas = [road, walk]
-        out = zd.align(areas, [self.ROAD], [], self.surface(slope), self.NO, ground)
+        street = lambda x, y: np.where(np.asarray(x) > 50, 209.9 + 0.05 * np.asarray(x), 200.0)  # noqa: E731
+        out = zd.align(areas, [self.ROAD], [], self.surface(slope), self.NO, street)
         self.assertGreater(out["moved"], 10)
         r = np.asarray(road["r"], float)
         off = r[:, 2] - (210.0 + 0.05 * r[:, 0])
         k = (r[:, 0] > 5) & (r[:, 0] < 45)
         fit = np.polyval(np.polyfit(r[k, 0], off[k], 1), r[k, 0])
         self.assertLess(np.abs(off[k] - fit).max(), 0.02)  # (the offset straight along it: no crumple)
-        self.assertLess(abs(np.median(off) + 0.35), 0.25)  # (the survey's level, not the surface's)
+        self.assertLess(abs(np.median(off[k]) + 0.1), 0.03)  # (the street's level at the end, not the survey's corners')
         w = np.asarray(walk["r"], float)
         far = (np.abs(w[:, 1]) > 4.5) & (w[:, 0] > 5) & (w[:, 0] < 45)
         e = r[r[:, 1] > 3.9]
@@ -569,6 +571,42 @@ class Align(unittest.TestCase):
         b = np.asarray(bed["r"], float)
         self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.02 * b[:, 0], atol=0.08))
         self.assertEqual([q[2] for q in fly["r"]], [206.0] * 4)
+
+    def test_a_bridge_with_a_track_is_fitted_from_its_rails(self):
+        """A road bridge with the track beside the carriageway: the surface model reads 0.3 m over the solved rails; the
+        road and its sidewalk take the rails' height (the sidewalk a kerb up), not the surface's."""
+        track = {"p": [[0, 5], [60, 5]], "z": (200.0 + 0.01 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        bed = area([(0, 3, 200.2), (60, 3, 200.9), (60, 7, 200.9), (0, 7, 200.2)], cls="tram")
+        road = area([(0, -4, 200.4), (60, -4, 200.8), (60, 3, 200.8), (0, 3, 200.4)])
+        walk = area([(0, -7, 200.5), (60, -7, 201.1), (60, -4, 201.1), (0, -4, 200.5)], cls="sidewalk")
+        areas = [bed, road, walk]
+        surf = self.surface(lambda x, y: 200.3 + 0.01 * np.asarray(x))
+        out = zd.align(areas, [dict(self.ROAD, w=7)], [track], surf, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual(out["railed"], 1)
+        for a, up in ((bed, 0.0), (road, 0.0)):
+            r = np.asarray(a["r"], float)
+            r = r[(r[:, 0] > 2) & (r[:, 0] < 58)]
+            self.assertTrue(np.allclose(r[:, 2], 200.0 + 0.01 * r[:, 0] + up, atol=0.03), a["c"])
+        w = np.asarray(walk["r"], float)
+        out_edge = w[(w[:, 1] < -6) & (w[:, 0] > 2) & (w[:, 0] < 58)]
+        self.assertTrue(np.allclose(out_edge[:, 2], 200.0 + 0.01 * out_edge[:, 0] + zd.KERB, atol=0.03))
+
+    def test_a_track_on_a_structure_with_no_deck_gets_one_and_the_bridge_road_beside_it(self):
+        """Libeňský most's east part: the rails 8 m over the ground from x 10 to 50, no deck in the survey or the surface
+        model; the track's band becomes a deck at its rails, and OSM's bridge road 6 m beside it one at the same height."""
+        track = {"p": [[0, 0], [60, 0]], "z": [205.0] * 31, "step": 2.0}
+        cut = lambda x, y: np.where((np.asarray(x) > 10) & (np.asarray(x) < 50), 197.0, 205.0)  # noqa: E731
+        road = {"p": [[0, 6], [60, 6]], "w": 6, "c": 1, "b": 1}
+        areas = []
+        out = zd.align(areas, [road], [track], self.surface(cut), self.NO, cut)
+        self.assertEqual(out["filled"], 2)
+        got = {a["c"]: np.asarray(a["r"], float) for a in areas}
+        self.assertEqual(sorted(got), ["road", "tram"])
+        for c, (y0, y1) in (("tram", (-1.6, 1.6)), ("road", (3, 9))):
+            r = got[c]
+            self.assertTrue(np.allclose(r[:, 2], 205.0, atol=0.02), c)
+            self.assertTrue(10 <= r[:, 0].min() <= 12 and 48 <= r[:, 0].max() <= 50, c)
+            self.assertTrue(np.isclose(r[:, 1].min(), y0, atol=0.1) and np.isclose(r[:, 1].max(), y1, atol=0.1), c)
 
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""

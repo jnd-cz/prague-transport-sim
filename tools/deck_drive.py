@@ -15,12 +15,13 @@ tram track reads the deck within 1 m of its rails (data/city.heights.json, PageD
 
 **What is counted**, per way's run over decks (STEP m samples; the lanes check's limits, tools/bench/lanes.js):
 - `step`: the height between two samples off the grade either side by more than STEP_Z;
-- `steep`: a grade over GRADE across 2 m (TRAM_GRADE for a track);
+- `steep`: a car road's grade over GRADE across 2 m (a track's grade is its rails', not its deck's);
+- `off`: a track's deck more than OFF from its rails (the rails stand out of it or lie buried);
 - `tilt`: the deck across the way (half its width less 0.5 m each side) over ROLL;
 - `gap`: a sample with no deck between two on a deck within GAP_SPAN m, the ground more than GAP_DROP under them (the
   car or the tram falls through), and a side of the way with no deck where its middle has one, the ground as far down
   (the deck narrower than the way over a structure);
-- `kink`: the grade changing by more than KINK in a metre.
+- `kink`: a car road's grade changing by more than KINK in a metre.
 Events within CLUSTER m are one place; a place lists its ways (OSM's way of the road graph, the track graph's edge),
 whether a tram track crosses its decks, and the decks (areas) under it.
 
@@ -40,7 +41,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 STEP = 1.0        # m between a way's samples
 STEP_Z = 0.15     # m off the grade either side between two samples: a step (tools/bench/lanes.js STEP_Z)
 GRADE = 0.12      # a car's grade (lanes.js GRADE)
-TRAM_GRADE = 0.08  # a tram's: Prague's steepest tram streets climb 8-9 %
+OFF = 0.10        # m between a track's deck and its rails (on a real 6.2 % at Libeň the deck wobbles 8 cm round them)
 ROLL = 0.08       # the deck across a way (lanes.js ROLL)
 KINK = 0.08       # grade change in a metre (lanes.js)
 GAP_SPAN = 10.0   # m: a gap between two samples on a deck at most this long is a hole in it, not its end
@@ -79,8 +80,9 @@ def drive(decks, xy, hw, ground, grade_max, kind, way, raised=None, level=None, 
     lc = decks.candidates(x + nx * side, y + ny * side)
     rc = decks.candidates(x - nx * side, y - ny * side)
     g = np.asarray(ground(x, y), float)
-    if level is not None:
-        z, dk, _ = decks.at_level(x, y, level(s))
+    lev = level(s) if level is not None else None
+    if lev is not None:
+        z, dk, _ = decks.at_level(x, y, lev)
     else:
         sf = np.asarray(surface(x, y), float) if surface is not None else None
         z, dk, _ = decks.follow(x, y, g, raised(s) if raised is not None else np.zeros(len(s), bool), sf)
@@ -103,13 +105,15 @@ def drive(decks, xy, hw, ground, grade_max, kind, way, raised=None, level=None, 
         if not (on[i - 1] and on[i] and on[i + 1]):
             continue
         gr = (z[i + 1] - z[i - 1]) / (s[i + 1] - s[i - 1])
-        if abs(gr) > grade_max:
+        if lev is None and abs(gr) > grade_max:
             add(i, "steep", gr)
+        if lev is not None and abs(z[i] - lev[i]) > OFF:
+            add(i, "off", z[i] - lev[i])
         if i >= 2 and i + 2 < len(s) and on[i - 2] and on[i + 2]:
             d0, d1, d2 = z[i] - z[i - 1], z[i + 1] - z[i], z[i + 2] - z[i + 1]
             if abs(d1 - (d0 + d2) / 2) > STEP_Z:
                 add(i, "step", d1)
-            if abs((d2 - d0) / 2) > KINK:
+            if lev is None and abs((d2 - d0) / 2) > KINK:
                 add(i, "kink", (d2 - d0) / 2)
         # (across: each side's deck nearest the middle's height; none on a side over the ground's drop: the deck
         # narrower than the way)
@@ -163,7 +167,7 @@ def places(events, lines=None):
                     "tram": sorted({e["way"] for e in evs if e["kind"] == "tram"}),
                     "areas": sorted({e["area"] for e in evs if e["area"] is not None}),
                     "worst": {w: max((abs(e["v"]) for e in evs if e["what"] == w), default=None)
-                              for w in ("steep", "step", "tilt", "kink", "gap", "edge")
+                              for w in ("steep", "step", "tilt", "kink", "gap", "edge", "off")
                               if any(e["what"] == w for e in evs)},
                     "lines": [ln for ln, box in (lines or {}).items()
                               if box[0] <= c[0] <= box[2] and box[1] <= c[1] <= box[3]]})
@@ -239,7 +243,7 @@ def main(argv=None):
         if not near(P):
             continue
         zh = np.asarray(heights[i], float) / MM
-        ev, m = drive(decks, P, TRACK_HW, ground, TRAM_GRADE, "tram", i,
+        ev, m = drive(decks, P, TRACK_HW, ground, GRADE, "tram", i,
                       level=lambda s, zh=zh: np.interp(s, np.arange(len(zh)) * hstep, zh))
         events += ev
         driven["tram"] += m
