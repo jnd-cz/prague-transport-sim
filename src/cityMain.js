@@ -103,6 +103,24 @@ export async function startCity(load, params) {
     return r.json();
   }));
   const tracks = cityTracks(graph, heights, beds, styles, null, crossLevel, cant, [-Infinity, -Infinity, Infinity, Infinity]);
+  // (a sample the heights' file has none for, data before #1105: the line between its neighbours that have one, not
+  // 0 m; an edge with none at all is not drawn)
+  let bridged = 0;
+  for (const t of tracks) {
+    const z = heights.z[t.e];
+    if (!t.zs || !z.some((v) => v === null)) continue;
+    const known = z.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0);
+    if (!known.length) { delete t.zs; continue; }
+    t.zs = z.map((v, i) => {
+      if (v !== null) return v / 1000;
+      bridged++;
+      const b = known.find((k) => k > i), a = [...known].reverse().find((k) => k < i);
+      if (a === undefined) return z[b] / 1000;
+      if (b === undefined) return z[a] / 1000;
+      return (z[a] + (z[b] - z[a]) * (i - a) / (b - a)) / 1000;
+    });
+  }
+  if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
   world.add(rails(tracks));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
   let landmarks = null;

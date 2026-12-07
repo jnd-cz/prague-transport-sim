@@ -80,10 +80,14 @@ def main():
               const heldShown = getComputedStyle(svg.querySelector('[data-series="held"]')).display;
               const dots = svg.querySelectorAll('[data-series="lidar"] circle').length;
               const rails = window.world.getObjectByName('cityRails');
+              // (no rail at 0 m: a sample the heights' file has none for lies between its neighbours)
+              const ry = rails.geometry.attributes.position.array;
+              let low = Infinity;
+              for (let i = 1; i < ry.length; i += 3) low = Math.min(low, ry[i]);
               return { head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
                        ground: R.ground.at(R.T.x, R.T.y), at: [R.T.x, R.T.y], card: f?.id, list: R.list.length, chart: !!svg, series, heldShown, dots,
                        rails: rails ? rails.geometry.index.count / 3 : 0, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
-                       edges: R.data.tracks.length, route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
+                       edges: R.data.tracks.length, low, route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
             }""")
             # (every layer that needs no outside service, switched on and off: none of them needs a route or a line's survey)
             r["layers"] = page.evaluate("""async () => {
@@ -117,6 +121,7 @@ def main():
         check(abs(r["z"] - r["ground"]) < 0.01 and 150 < r["z"] < 400, f"the camera's target at {r['z']}, the ground {r['ground']}")
         check(abs(r["at"][0] - AT[0]) < 0.1 and abs(r["at"][1] - AT[1]) < 0.1, f"the first card's place: {r['at']}")
         check(r["edges"] > 2000 and r["rails"] > 10000 and r["ribbon"] > 5000, f"the city's edges: {r['edges']}, rails {r['rails']}, ribbon {r['ribbon']} triangles")
+        check(r["low"] > 150, f"the lowest rail at {r['low']} m")
         check(r["chart"] and r["series"] == ["built", "held", "lidar"], f"the card's chart: {r['chart']}, {r['series']}")
         check(r["heldShown"] == "none", f"a series switched off: display {r['heldShown']}")
         check(r["dots"] == 3, f"the lidar's dots within the lines' scale: {r['dots']} (4 heights, one 13 m under)")
