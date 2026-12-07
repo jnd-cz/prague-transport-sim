@@ -25,7 +25,7 @@ def city(roads=(), nodes=(), platforms=(), points=(), bridges=None, truth=None):
         T=T, build="g1", roads=list(roads), road_tree=shapely.STRtree([shapely.LineString(r["p"]) for r in roads]),
         nodes=list(nodes), node_tree=shapely.STRtree(shapely.points([n["at"] for n in nodes])) if nodes else None,
         platforms=list(platforms), points=list(points), plat_tree=shapely.STRtree(plats),
-        bridges=bridges or [[] for _ in EDGES], tunnels=[[] for _ in EDGES], truth=truth or {"trackStyles": []}, survey=None)
+        bridges=bridges or [[] for _ in EDGES], tunnels=[[] for _ in EDGES], truth=truth or {"trackStyles": []}, survey=None, scheme=None)
 
 
 class AsLine(unittest.TestCase):

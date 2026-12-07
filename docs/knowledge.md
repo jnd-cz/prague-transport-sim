@@ -1208,6 +1208,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Open track from the lidar** (#591): the rail top stands 0.14-0.18 m over IPR's bare earth on open track
   (ballast or grass) and -0.02 to +0.02 m on paved track (DI heights only; where our heights come from the lidar the
   measure is circular). It does not tell ballast from grass.
+- **What a track is laid in where nobody has looked: IPR's network scheme** (#1112, `tools/ipr_track_scheme.py`,
+  `data/city.scheme.json`; the measurements: [research note](research/track-surface-sources.md)). The scheme in IPR's
+  track standards names one of eleven surfaces for 320 of the graph's 346 km (the rest depots and yards). It is the
+  styles' baseline under every source that looked at the place:
+  - Against the lidar its open track stands a median 0.18 m over the ground and its paved classes 0.00-0.02 m; it
+    agrees with 15 of the maintainer's 17 surface answers; on the orthophoto the list and the lidar were right against
+    it at 10 of 10 places and it was right against the default at 4 of 4.
+  - **Its borders lie a median 45 m off along the track** (a quarter within 15 m, three quarters within 125 m), and
+    whole stretches are shifted: on Evropská its stops' asphalt lies about 90 m from the platforms' holes. So a
+    short piece of its open track or grass beside a section whose source saw the border is not laid
+    (`SCHEME_BORDER`), and the exact borders are the maintainer's, piece by piece (#1114).
+  - **"Open" is not always ballast:** sleepers in ballast at Kotorská, Ládví, Říčanova, Dědina and on the Hlubočepy
+    viaduct, a bare concrete slab on Trojský most (the orthophoto, 2026-12-07). Its open track is not laid on a
+    bridge or in a tunnel.
+  - The scheme draws grass through some stops and asphalt between them; a platform's hole in grass takes the
+    scheme's paved class only where the scheme has one there.
+  - Concrete pavers (5.6 km) have no style yet and are laid as panels; the rails' profile it also draws (49E1 on
+    79 km) is kept in the file and read by nothing.
 - **The ground partition on the five lines** (`tools/ground_partition.py`, #507, 2026-11-16): the survey covers 6-14 %
   of a line's box and holds almost every bed: the bed class (outside the survey) is 0.013-0.023 km² a line, 20-46
   pieces. A bed sample is on a structure where its ground lies over 2.5 m from IPR's: of the samples along the route,

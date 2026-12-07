@@ -97,6 +97,15 @@ SOURCES = [
                "a6120ef1652e4df2b1202c1a8ad4e0c7 of opendatapraha; URLs, date and hashes in raw/ipr-dsm/provenance.json",
      "licence": "CC BY (the item states no version), datový podklad © IPR Praha",
      "refresh": "python -P -E tools/ipr_dsm.py --fetch (1.8 GB); fetch unzips it"},
+    {"name": "ipr-layers", "globs": ["raw/ipr-layers/*.json.gz", "raw/ipr-layers/provenance.json"],
+     "source": "IPR Praha, hosted layers of its planning data (mp.iprpraha.cz/arcgis/rest/services/Hosted/<name>/FeatureServer/0), "
+               "each whole: storeys and roof kind per building (URK_SS_PODLAZNOST_P), a building's period (URK_STARIZASTAVBY_P), "
+               "the localities (URK_LOKALITYSTAV_P), the built-up area by year (URK_VYVOJZASTAVBY_P), noise walls with heights "
+               "(HM_HLUKOCHR_BARIERY_L), fences and barriers (URK_SS_PREKPROST_L); addresses, dates, counts and hashes in "
+               "raw/ipr-layers/provenance.json; no build reads them yet (#1113)",
+     "licence": "CC BY as each layer's portal item states it (no version); IPR's open-data page: CC BY with "
+                "„datový podklad © IPR Praha“",
+     "refresh": "python -I tools/ipr_layers.py --fetch NAME (a layer again), or --fetch (those not held); the maintainer approves a run"},
     {"name": "dtmpoints", "globs": ["raw/dtmpoints/*.json"],
      "source": "Archivní DTM Prahy – povrchové znaky (DTMP_CUR_TMISZNAK_B FeatureServer, state 2024-06-30), tools/dtm_points.py",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
