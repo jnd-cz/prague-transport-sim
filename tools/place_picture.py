@@ -36,6 +36,10 @@ SERVICE = "https://gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_
 W = 1300           # px: the picture's side
 PALETTE = [(230, 40, 40), (40, 120, 255), (0, 170, 80), (230, 150, 0), (170, 60, 230), (0, 190, 200), (230, 50, 160),
            (120, 120, 30)]
+# the track styles as bands (--styles): a band of the bed's width over the photo, the scheme's and the default's apart
+STYLE_COLOURS = {"embedded": (40, 90, 255), "setts": (225, 0, 225), "panels": (255, 40, 40), "grass": (0, 215, 60),
+                 "ballast": (255, 140, 0), None: (255, 235, 0)}
+BED = 2.7          # m: a bed's width (tools/track_styles.py BED)
 LINE_COLOURS = [(215, 30, 120), (20, 110, 230), (0, 150, 70), (220, 120, 0), (120, 60, 200)]
 PLATFORM, SIGN, PLACED = (255, 225, 0), (225, 30, 30), (0, 160, 60)   # OSM's platforms; the survey's signs; the placed ones
 
@@ -111,6 +115,9 @@ def main():
     ap.add_argument("--lines", help="colour the edges these lines' routes run, and keep their uses on the labels")
     ap.add_argument("--osm", action="store_true", help="OSM's tram ways too, numbered, their shared nodes ringed")
     ap.add_argument("--no-edges", action="store_true")
+    ap.add_argument("--styles", nargs="?", const=os.path.join(ROOT, "data", "city.styles.json"),
+                    help="every edge's track style as a band of the bed's width (data/city.styles.json, or the file given: "
+                         "a build's before a rule change), each section's end ticked; yellow where no section is")
     ap.add_argument("--no-platforms", action="store_true")
     ap.add_argument("--points", action="store_true", help="each stop's point, where its front stops (data/city.stops.json)")
     ap.add_argument("--name", help="the title, without --stop")
@@ -168,6 +175,50 @@ def main():
                 d.line(pts, fill=PLATFORM + (170,), width=9)
             d.line(pts, fill=(0, 0, 0, 255), width=2)
             n_platforms += 1
+    if a.styles:
+        from shapely.ops import substring
+        g = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
+        with open(a.styles, encoding="utf-8") as fh:
+            st = json.load(fh)
+        if st.get("graph") != g.get("build"):
+            sys.exit(f"{a.styles} is of graph {st.get('graph')}, the graph is {g.get('build')}")
+        wpx = max(3, round(BED * W / (2 * a.half)))
+        seen = {}
+        for i in range(len(g["edges"]["a"])):
+            ln = LineString(track_graph.edge_points(g, i))
+            if not ln.intersects(win):
+                continue
+            secs, at = [], 0.0
+            for s0, s1, style, source in sorted(st["styles"][i]):
+                if s0 - at > 0.5:
+                    secs.append((at, s0, None, "no section"))
+                secs.append((s0, s1, style, source))
+                at = max(at, s1)
+            if ln.length - at > 0.5:
+                secs.append((at, ln.length, None, "no section"))
+            for s0, s1, style, source in secs:
+                part = substring(ln, s0, s1)
+                if part.geom_type != "LineString" or not part.intersects(win):
+                    continue
+                col = STYLE_COLOURS.get(style, (255, 255, 255))
+                # (the bed's two edges, and a faint fill: the rails and what they lie in stay seen)
+                d.line([P(*c) for c in part.coords], fill=col + (45,), width=wpx)
+                for side in (BED / 2, -BED / 2):
+                    edge = part.offset_curve(side)
+                    for piece in getattr(edge, "geoms", [edge]):
+                        if piece.geom_type == "LineString" and len(piece.coords) > 1:
+                            d.line([P(*c) for c in piece.coords], fill=col + (255,), width=3)
+                for end in (part.coords[0], part.coords[-1]):   # (a section's end: a white dot)
+                    q = P(*end)
+                    d.ellipse([q[0] - 4, q[1] - 4, q[0] + 4, q[1] + 4], fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))
+                key = (style or "default (panels)", source)
+                seen[key] = seen.get(key, 0) + part.intersection(win).length
+        y = 70
+        for (style, source), m in sorted(seen.items(), key=lambda kv: -kv[1]):
+            col = STYLE_COLOURS.get(None if style.startswith("default") else style, (255, 255, 255))
+            d.rectangle([12, y, 40, y + 16], fill=col + (255,), outline=(255, 255, 255))
+            d.text((48, y - 2), f"{style}, {source}: {m:.0f} m", fill=(0, 0, 0), font=font, stroke_width=3, stroke_fill=(255, 255, 255))
+            y += 24
     if not a.no_edges:
         g = json.load(open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8"))
         oneway = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))["dir"]
