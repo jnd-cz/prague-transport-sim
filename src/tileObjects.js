@@ -20,6 +20,7 @@ import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
+import { buildShelters } from './platforms.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -156,9 +157,10 @@ export class TileObjects {
   // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
   // in the file and not drawn
   async _features(header) {
-    const data = { features: new Features(header) }, ground = { surface: () => NaN };
+    const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
-    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground)]) {
+    // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
+    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground), buildShelters(data, ground)]) {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);

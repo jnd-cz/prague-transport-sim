@@ -49,6 +49,17 @@ class OneLevelLOD extends THREE.LOD {
     for (const c of [...this.children]) if (c !== want) this.remove(c);
     if (want.parent !== this) { this.add(want); want.updateMatrixWorld(true); }
   }
+
+  // its own geometries and name plates (a city tile's shelters go with their tile: src/tileObjects.js _drop); the
+  // materials of src/shelters.js are shared
+  dispose() {
+    for (const { object } of this.levels) {
+      object.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.name === 'stop-name') { o.material.map?.dispose(); o.material.dispose(); }
+      });
+    }
+  }
 }
 
 function iprShelter(variant, name = '', opts = {}) {
@@ -71,7 +82,9 @@ export function shelterOf(rec) {
 }
 
 // The surveyed shelters, into `group`; log.shelters: what was placed, rejected or ambiguous (the dev overlay colours the
-// footprints by it). Returns the placed ones' [x, y]: a rule's shelter near one gives way.
+// footprints by it). Returns the placed ones' [x, y]: a rule's shelter near one gives way. Each stands where its record
+// is, by its heading, on the ground the build found under it (`gz`, a city tile's: tools/tile_features.py), else the
+// survey's paving (`z`), else `ground.at`; its stop's name the record's (`name`, a city tile's), else its platform's.
 export function buildSurveyedShelters({ data, ground, group, log }) {
   const names = new Map((data.platforms || []).map((p) => [p.id, p.name]));
   log.shelters = { placed: [], rejected: [], ambiguous: [], rule: [] };
@@ -79,9 +92,11 @@ export function buildSurveyedShelters({ data, ground, group, log }) {
   for (const rec of data.features?.of('shelter') || []) {
     const k = shelterOf(rec);
     if (k.reject) { log.shelters.rejected.push({ id: rec.id, why: k.reject }); continue; }
-    const sh = iprShelter(k.variant, names.get(rec.stop) || '', { compactBench: !!k.compactBench });
-    sh.position.set(rec.x, rec.z ?? ground.at(rec.x, rec.y), -rec.y);
+    const name = rec.name ?? names.get(rec.stop) ?? '';
+    const sh = iprShelter(k.variant, name, { compactBench: !!k.compactBench });
+    sh.position.set(rec.x, rec.gz ?? rec.z ?? ground.at(rec.x, rec.y), -rec.y);
     sh.rotation.y = yaw(rec.heading ?? 0);
+    Object.assign(sh.userData, { feature: rec.id, stop: name });
     group.add(settle(sh));
     log.shelters.placed.push({ id: rec.id, variant: k.variant, stop: rec.stop ?? null });
     if (k.ambiguous) log.shelters.ambiguous.push({ id: rec.id, why: k.ambiguous });
@@ -89,6 +104,14 @@ export function buildSurveyedShelters({ data, ground, group, log }) {
   }
   return out;
 }
+// A city tile's shelters (src/tileObjects.js): its feature records' (data.features), with no route, as a group; the
+// line's world draws the same records with buildSurveyedShelters. ground.at: for a record with neither height.
+export function buildShelters(data, ground, log = {}) {
+  const group = new THREE.Group();
+  buildSurveyedShelters({ data, ground, group, log });
+  return group;
+}
+
 // whether a surveyed shelter stands near a rule's spot at s, lat (+ left) of route rt: within SHELTER_NEAR along it, on the
 // same side and within 4 m across (Palackého náměstí's opposite platform's two stand 10 m from ours, across the tracks)
 function nearOne(surveyed, rt, s, lat) {

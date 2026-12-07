@@ -956,8 +956,10 @@ of the register's 76,601 plants stand). Not drawn yet: the bridge models
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
-a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the lights, poles,
-signs and shelters are in the files and not drawn yet.
+a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the stops' shelters
+by the line's IPR models (`src/platforms.js buildShelters`, #1058: on `gz`, by the record's heading, named for its stop:
+the file's `name` beside `stop`, 201 of the 298 shelters, from `data/city.stops.json`). The lights, poles and signs
+are in the files and not drawn yet.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
