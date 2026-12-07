@@ -775,7 +775,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (`dtm.py --city`) had no roads, so neither `invent` nor this ran on it before; it now takes the city's OSM roads
   (`city_osm.city_roads`). On batch L's city data (`deck_drive.py`, cars 16.4 km and trams 8.5 km over decks): events
   1841 → 588 at 62 → 43 places; cars: tilts 576 → 195, steep 69 → 37, steps 17 → 3, a deck narrower than the road 535
-  → 45; trams: tilts 259 → 101, steps 71 → 6, kinks 71 → 14, steep 209 → 176 (the rails' own grade over 8 %).
+  → 45; trams: tilts 259 → 101, steps 71 → 6, kinks 71 → 14, grades over 8 % 209 → 176. Those grades are the decks',
+  not the rails': at each of them the solved rails (`city.heights.json`, batch L's and #1105's alike) climb 6.4 % or
+  less (Libeň (3960, 416): the deck 20.7 % on rails at 0.4 %). `align` fits a track's deck to DI's raw rail points,
+  interpolated across a stretch the survey has none on, not to the heights the trams drive; with #1105's heights (a
+  long hold on a structure bridged along the surface model) 9.6 km of track read a deck within 1 m of its rails,
+  8.6 km with batch L's.
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data

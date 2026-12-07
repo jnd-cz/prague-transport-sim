@@ -5,6 +5,7 @@
     python -P -E tools/deck_drive.py                         # data/city.dtm.json, the road and track graphs
     python -P -E tools/deck_drive.py --at 1123,197 --radius 150   # one place: every event, its ways
     python -P -E tools/deck_drive.py --out reports/decks/deck-drive.json
+    python -P -E tools/deck_drive.py --dtm OTHER/city.dtm.json --heights OTHER/city.heights.json   # another build's
 
 **The deck as the page reads it**: zps_decks.PageDecks (src/terrain.js DtmSurface), the build's own reading; a way
 follows the deck nearest the height it came at (PageDecks.follow: src/traffic.js reads the deck nearest its span),
@@ -186,6 +187,8 @@ def line_boxes():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dtm", default=os.path.join(ROOT, "data", "city.dtm.json"))
+    ap.add_argument("--heights", default=os.path.join(ROOT, "data", "city.heights.json"),
+                    help="the tracks' heights (another build's, to drive its rails)")
     ap.add_argument("--at", help="x,y: only the ways within --radius of it")
     ap.add_argument("--radius", type=float, default=150.0)
     ap.add_argument("--out")
@@ -208,7 +211,7 @@ def main(argv=None):
         R = json.load(f)["edges"]
     with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
         G = json.load(f)["edges"]
-    with open(os.path.join(ROOT, "data", "city.heights.json"), encoding="utf-8") as f:
+    with open(a.heights, encoding="utf-8") as f:
         H = json.load(f)
     heights, hstep = H["z"], float(H["step"])
     at = [float(v) for v in a.at.split(",")] if a.at else None
