@@ -75,14 +75,16 @@ export class PlacementAlong {
   }
 
   // The signals the route passes, by their s0, as the line file's `signals`: { id, s0, s (the stop line), cross, edge,
-  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule } at the route's s (tools/city_placement_check.py
-  // walk_signals: the record the route reads, its stop line passed the record's way).
+  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule, goDir?, distant? (its distant signal's s, #1057),
+  // backCross? (the opposite track's place [edge, m]: read along the back route) } at the route's s
+  // (tools/city_placement_check.py walk_signals: the record the route reads, its stop line passed the record's way).
   signals(list) {
     const out = [];
     for (const { s0, at, r } of this.signalRecords(list)) {
       const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule };
       if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
-      for (const k of ['demand', 'drop', 'hang', 'head']) if (r[k] !== undefined) d[k] = r[k];
+      for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross']) if (r[k] !== undefined) d[k] = r[k];
+      if (r.goDir !== undefined) d.distant = r.distant ? this.sEither(r.distant) : null;
       out.push(d);
     }
     return out.sort((a, b) => a.s0 - b.s0);

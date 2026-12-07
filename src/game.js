@@ -278,11 +278,18 @@ export class Game {
     }
     if (this.signalsBeforeSign.length) console.log(`signals hung before their stop's sign (not used to move it, #694): ${this.signalsBeforeSign.map((b) => b.info).join('; ')}`);
     // (each signal's head drawn where src/gameView.js mounts it; sig.show: what it shows)
+    // A signal the city's lists give (`goDir` set: data/city.placement.json, tools/city_placement.py, #1057) takes the
+    // build's way out, distant signal and opposite track's crossing; the rules here run beside them, and every place
+    // where they differ is logged (wayDiffs).
+    this.wayDiffs = [];
+    const wayDiff = (d, what, build, rule) => this.wayDiffs.push(`s ${d.s.toFixed(0)}: ${what} ${build} (build), ${rule} (rule)`);
     this.signals = placed.map((d, i) => {
       // the GO aspect shows the direction the route takes through the junction
       const h0 = this.route.heading(d.cross - 5, 5), h1 = this.route.heading(d.cross + 30, 8);
       const turn = Math.atan2(h0.hx * h1.hy - h0.hy * h1.hx, h0.hx * h1.hx + h0.hy * h1.hy);
-      const goDir = turn > 0.45 ? 'left' : turn < -0.45 ? 'right' : 'straight';
+      const ruleDir = turn > 0.45 ? 'left' : turn < -0.45 ? 'right' : 'straight';
+      if (d.goDir !== undefined && d.goDir !== ruleDir) wayDiff(d, 'goDir', d.goDir, ruleDir);
+      const goDir = d.goDir ?? ruleDir;
       const sig = { ...d, goDir, state: 'stop', timer: 0, preferred: false, show: { aspect: 'stop', goDir }, cars: [], spawn: 0, seed: i * 31 };
       // the junction's controller: one fixed cycle (60-90 s): trams going straight in both
       // directions together, then a short turning phase if our route turns here, then the cross
@@ -294,7 +301,11 @@ export class Game {
       // where the opposite track passes the junction: oncoming trams stop there on red
       if (this.backRoute) {
         const x = this.route.at(d.cross), n = this.backRoute.nearestOnHeading(x.x, x.y, -x.hx, -x.hy);
-        if (n && n.d < 15) sig.backCross = n.s;
+        const rule = n && n.d < 15 ? n.s : undefined;
+        if (d.goDir !== undefined) {
+          if ((d.backCross === undefined) !== (rule === undefined) || (rule !== undefined && Math.abs(d.backCross - rule) > 1)) wayDiff(d, 'backCross', d.backCross?.toFixed(1) ?? 'none', rule?.toFixed(1) ?? 'none');
+        } else sig.backCross = rule;
+        if (sig.backCross === undefined) delete sig.backCross;
       }
       return sig;
     }).sort((a, b) => a.s - b.s);
@@ -648,9 +659,12 @@ export class Game {
     }
   }
 
-  // Distant signals (předvěst, yellow P plate) before main signals hidden behind a curve.
+  // Distant signals (předvěst, yellow P plate) before main signals hidden behind a curve. A signal of the city's lists
+  // has the build's (sig.distant: its s, or null; tools/city_placement.py signal_ways, #1057); the rule here places the
+  // others' and runs beside the build's (wayDiffs).
   _initDistantSignals() {
     this.distants = [];
+    const rule = new Map();
     let lastS = -1e9;
     for (const sig of this.signals) {
       let minR = Infinity;
@@ -658,9 +672,18 @@ export class Game {
       const ds = sig.s - 120;
       if (minR > 110 || ds < 30 || ds - lastS < 60) continue;
       if (this.signals.some((o) => o !== sig && o.s > ds - 20 && o.s < sig.s)) continue;
-      this.distants.push({ s: ds, main: sig }); // (it shows its main signal's GO or STOP)
+      rule.set(sig, ds);
       lastS = sig.s;
     }
+    for (const sig of this.signals) {
+      const r = rule.get(sig) ?? null, built = sig.goDir !== undefined && sig.distant !== undefined;
+      if (built && ((sig.distant === null) !== (r === null) || (r !== null && Math.abs(sig.distant - r) > 1))) {
+        this.wayDiffs.push(`s ${sig.s.toFixed(0)}: distant ${sig.distant?.toFixed(1) ?? 'none'} (build), ${r?.toFixed(1) ?? 'none'} (rule)`);
+      }
+      const ds = built ? sig.distant : r;
+      if (ds !== null) this.distants.push({ s: ds, main: sig }); // (it shows its main signal's GO or STOP)
+    }
+    if (this.wayDiffs.length) console.log(`signals' ways: the build and the game differ at ${this.wayDiffs.join('; ')}`);
   }
 
   // The speed switch (truth.json `speed-switches`, by its OSM node's lat, lon) whose node lies within 15 m of the facing

@@ -10,6 +10,8 @@
 //   `roads`). A line signal the city lacks stays as it was, cars stopping at it (until the road network binds them,
 //   #1035); a city signal the line lacks comes after the line's, with no car lanes. Each listed in data.cityLists.
 //   A signal's head (the stop it hangs by) is the city's stop id, turned into the line's stop index by the stop's name.
+//   Its way out (`goDir`), distant signal (`distant`, its s or null) and the opposite track's crossing (`backCross`, read
+//   along the line's back route) are the city's where the build placed them (#1057; src/game.js takes them).
 // - stops: each line stop (by name, its stop point within STOP_NEAR m) takes the city's stop point (`sign`, where the
 //   front stops), its platform's ends (p0, p1) and the sign's offset; the timetable's point (`s`) stays. A terminus
 //   the route's pieces stop short of keeps the line's (listed).
@@ -27,7 +29,7 @@ export const MATCH = 3;
 export const JUNCTION = 20;
 // m: a city stop of the line stop's name whose stop point is this near the line's is that stop
 const STOP_NEAR = 30;
-const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule'];
+const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule', 'goDir', 'distant', 'backCross'];
 
 export function applyCityLists(data, placement) {
   if (placement.format !== 1) throw new Error(`data/city.placement.json is of format ${placement.format}, the page reads 1`);
@@ -50,8 +52,13 @@ export function applyCityLists(data, placement) {
     if (c.p0 != null && c.p1 != null) { st.p0 = Math.min(c.p0, c.p1); st.p1 = Math.max(c.p0, c.p1); }
     out.stops.matched++;
   }
-  // signals: the city's records as this route reads them
-  const city = along.signals(placement.signals).map((c) => ({ ...c, head: c.head !== undefined ? byId.get(c.head) : undefined }));
+  // signals: the city's records as this route reads them (the opposite track's crossing at the back route's s)
+  const back = data.trackRoutes.pathBack ? new PlacementAlong(new GraphRoute(data.trackGraph, data.trackRoutes.pathBack.pieces)) : null;
+  const city = along.signals(placement.signals).map((c) => {
+    const r = { ...c, head: c.head !== undefined ? byId.get(c.head) : undefined };
+    if (c.backCross !== undefined) r.backCross = back?.sEither(c.backCross) ?? undefined;
+    return r;
+  });
   const lines = data.signals || [], used = new Set(), pair = new Map(); // line index -> city index
   const take = (i, k) => { pair.set(i, k); used.add(k); };
   for (const [i, d] of lines.entries()) {

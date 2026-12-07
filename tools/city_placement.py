@@ -22,7 +22,13 @@ of its segments within HIT m of the track, as placement.route_conflicts walks it
 edge's first node, -1 back. The page reads a list along any route by its edges (src/graphRoute.js).
 
 **Signals** (`signals`): one where walks find it on the same edge and direction within SAME m of each other (its `s0`);
-`id` OSM's first traffic signal of its junction, `dir` the way at `at`. Where the walks through it decide differently
+`id` OSM's first traffic signal of its junction, `dir` the way at `at`; `goDir` the way its GO aspect shows (src/game.js:
+the route's heading TURN rad or more left or right from 5 m before the conflict to 30 m past it, else straight),
+`distant` where its distant signal stands where one does (src/game.js _initDistantSignals: DISTANT_BACK m before it
+where the tightest radius DISTANT_LOOK m before it is under DISTANT_R m, not within DISTANT_FIRST m of the walk's start,
+DISTANT_GAP m past the last one's main signal, nor with another signal within DISTANT_CLEAR m before it), `backCross`
+where the opposite track passes its conflict (the nearest track within BACK_REACH m running the other way: oncoming trams
+stop there on red; #1057). Where the walks through it decide differently
 (their routes part before the conflict ahead, or the stops before it differ), the record is the one of the most trips
 and `ways` holds the rest by the leg the walks leave the track they share by (`leg`: the end key `edge*2+end` of the
 edge entered, src/trackGraph.js endKey; null: the walk ends first) or, where they part only behind it, by the leg
@@ -94,7 +100,7 @@ SIGN_SRC = {"truth": "truth", "dtm": "dtmpoints", "osm": "osm"}  # (a point's so
 LINES = ("17", "22", "23", "37", "9")
 PLACE_TOL = 1.0  # m on the ground: two walks' places of a signal this near are one decision
 AHEAD = 12       # pieces after a signal's where a route's way out is looked for (its `ways`)
-SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head")
+SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head", "goDir", "distant", "backCross")
 # the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
 # _speedSwitch; #1057)
 PANTO = 4.5             # m behind the front: the first car's pantograph, which works the contacts (src/tram.js PANTO_FROM_FRONT)
@@ -106,6 +112,11 @@ SPEED_SWITCH_NEAR = 15.0  # m from the fork a speed switch's OSM node lies (R07 
 SWITCH_GAP = 3.0        # m: a facing switch this near the one before is the same place (src/graphRoute.js)
 GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
 SW_KEYS = ("contact", "indicator", "speed")
+# a signal's way out, the opposite track's crossing, its distant signal (src/game.js _initSignals, _initDistantSignals)
+TURN = 0.45             # rad the route turns through the junction: the GO aspect shows left or right
+BACK_REACH = 15.0       # m from the conflict the opposite track is looked for
+DISTANT_BACK, DISTANT_R, DISTANT_LOOK = 120.0, 110.0, (20.0, 140.0)   # m: a distant signal before a signal hidden in a curve
+DISTANT_FIRST, DISTANT_GAP, DISTANT_CLEAR = 30.0, 60.0, 20.0
 
 
 def r2(v):
@@ -523,8 +534,77 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags):
     return placed, st, targets, C, raw, cross
 
 
-def signal_record(w, d, st):
-    """A placed signal of the walk as places: (edge, dir) of its s0 and the record."""
+def heading_on(w, s, span):
+    """src/route.js heading: the chord from s - span to s + span along the walk."""
+    a, b = w.R.at(s - span), w.R.at(s + span)
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    ln = math.hypot(dx, dy) or 1
+    return dx / ln, dy / ln
+
+
+def radius_on(w, s):
+    """src/route.js radiusAt: the radius at the nearest 5 m (tools/cant.py radius: the turn over 16 m), memoised."""
+    k = max(0, min(math.ceil(w.length / 5), round(s / 5)))
+    cache = w.__dict__.setdefault("_radii", {})
+    if k not in cache:
+        m = k * 5
+        a, b = heading_on(w, m - 8, 4), heading_on(w, m + 8, 4)
+        d = math.acos(max(-1.0, min(1.0, a[0] * b[0] + a[1] * b[1])))
+        cache[k] = 16 / d if d > 1e-4 else 1e6
+    return cache[k]
+
+
+def go_dir(w, cross):
+    """The way the GO aspect shows (src/game.js _initSignals): left or right where the route turns over TURN rad from 5 m
+    before the conflict to 30 m past it."""
+    h0, h1 = heading_on(w, cross - 5, 5), heading_on(w, cross + 30, 8)
+    turn = math.atan2(h0[0] * h1[1] - h0[1] * h1[0], h0[0] * h1[0] + h0[1] * h1[1])
+    return "left" if turn > TURN else "right" if turn < -TURN else "straight"
+
+
+def back_cross(net, run, x, y, hx, hy, reach=BACK_REACH):
+    """[edge, m] of the nearest track within `reach` m of (x, y) that trams run against the heading (hx, hy) (the way
+    they run there, data/city.speeds.json `dir`, both where it is not known: within 60° of the opposite), or None:
+    where oncoming trams stop on the signal's red (src/route.js nearestOnHeading on the line's back route)."""
+    best = None
+    for e in net.tree.query(Point(x, y).buffer(reach)):
+        e = int(e)
+        m = net.project(e, x, y)
+        px, py = net.at(e, m)
+        dd = math.hypot(px - x, py - y)
+        if dd >= reach or (best and dd >= best[0]):
+            continue
+        ex, ey = net.heading(e, m)
+        if not any((ex * hx + ey * hy) * r < -0.5 for r in ((run[e],) if run[e] else (1, -1))):
+            continue
+        best = (dd, e, m)
+    return None if best is None else [best[1], r2(best[2])]
+
+
+def signal_ways(w, net, placed, run):
+    """Per placed signal of the walk (by its index): its goDir, distant signal's s or None, and backCross."""
+    live = sorted((i for i, d in enumerate(placed) if not d.get("drop")), key=lambda i: placed[i]["s"])
+    out = {}
+    for i, d in enumerate(placed):
+        x, y, hx, hy = w.R.at(d["cross"])
+        out[i] = {"goDir": go_dir(w, d["cross"]), "distant": None, "backCross": back_cross(net, run, x, y, hx, hy)}
+    last = -1e9
+    for i in live:
+        g = placed[i]["s"]
+        lo, hi = g - DISTANT_LOOK[1], g - DISTANT_LOOK[0]
+        min_r = min((radius_on(w, lo + 10 * k) for k in range(math.ceil((hi - lo) / 10))), default=1e6)
+        ds = g - DISTANT_BACK
+        if min_r > DISTANT_R or ds < DISTANT_FIRST or ds - last < DISTANT_GAP:
+            continue
+        if any(j != i and ds - DISTANT_CLEAR < placed[j]["s"] < g for j in live):
+            continue
+        out[i]["distant"] = ds
+        last = g
+    return out
+
+
+def signal_record(w, d, st, more=None):
+    """A placed signal of the walk as places: (edge, dir) of its s0 and the record; `more` its signal_ways."""
     def at(s):
         e, m, _ = w.place(s)
         return [e, r2(m)]
@@ -540,6 +620,12 @@ def signal_record(w, d, st):
             rec[k] = True
     if d.get("head") is not None:
         rec["head"] = st[d["head"]]["id"]
+    if more:
+        rec["goDir"] = more["goDir"]
+        if more["distant"] is not None:
+            rec["distant"] = at(more["distant"])
+        if more["backCross"] is not None:
+            rec["backCross"] = more["backCross"]
     return (e0, d0, m0), rec
 
 
@@ -568,9 +654,9 @@ def same_decision(a, b, net, tol=None):
     on the ground (the same point read on two walks lands on either side of a node, or a few cm apart); s0, OSM's
     place, is not a decision."""
     tol = PLACE_TOL if tol is None else tol
-    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head")):
+    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head", "goDir")):
         return False
-    for k in ("at", "cross", "edge", "farEdge"):
+    for k in ("at", "cross", "edge", "farEdge", "distant", "backCross"):
         pa, pb = a.get(k), b.get(k)
         if (pa is None) != (pb is None):
             return False
@@ -1047,9 +1133,9 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     passes, sp = passes_of(g), d.get("speedSwitches") or []
     for wi, w in enumerate(walks + extra):
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags)
-        recs = []
-        for sd in placed:
-            key, rec = signal_record(w, sd, st)
+        recs, more = [], signal_ways(w, net, placed, run)
+        for i, sd in enumerate(placed):
+            key, rec = signal_record(w, sd, st, more[i])
             if w.gives(key[0], key[1]):
                 recs.append((key, rec))
         sws = walk_switches(w, net, passes, targets, placed, sp)

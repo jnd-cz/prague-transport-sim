@@ -258,10 +258,11 @@ class GameAgrees(unittest.TestCase):
             faulthandler.cancel_dump_traceback_later()
 
 
-class SwitchesAgree(unittest.TestCase):
-    """The facing switches' contacts and speed switches the build places (data/city.placement.json `switches`,
-    tools/city_placement.py, #1057) are the game's own rules' on each line's own direction, within 1 m (src/game.js
-    switchDiffs, on the city's lists: src/cityLists.js)."""
+class BuildAgrees(unittest.TestCase):
+    """What the build places of the page's rules (tools/city_placement.py, #1057): the facing switches' contacts and
+    speed switches (`switches`), the signals' way out, distant signals and the opposite track's crossing (`goDir`,
+    `distant`, `backCross`), are the game's own rules' on each line's own direction, within 1 m (src/game.js
+    switchDiffs, wayDiffs, on the city's lists: src/cityLists.js)."""
 
     def test_no_line_differs(self):
         path = ROOT / 'data' / 'city.placement.json'
@@ -281,13 +282,18 @@ class SwitchesAgree(unittest.TestCase):
                     page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
                     r = page.evaluate("""async () => { window.headless = true;
                         const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();
-                        return { diffs: g.switchDiffs, n: g.switches.length, city: g.data.citySwitches?.length ?? null }; }""")
+                        return { diffs: g.switchDiffs, ways: g.wayDiffs, n: g.switches.length, city: g.data.citySwitches?.length ?? null,
+                          signals: g.signals.length, theirs: g.signals.filter((x) => x.goDir !== undefined && 'distant' in x).length,
+                          distants: g.distants.length }; }""")
                     page.close()
                     print(f"line {line}: {r['n']} facing switches, {r['city']} of the city's along the route, "
-                          f"{len(r['diffs'])} differ{': ' + '; '.join(r['diffs']) if r['diffs'] else ''}")
+                          f"{len(r['diffs'])} differ{': ' + '; '.join(r['diffs']) if r['diffs'] else ''}; {r['signals']} signals, "
+                          f"{r['theirs']} with the build's ways, {r['distants']} distant signals, {len(r['ways'])} differ"
+                          f"{': ' + '; '.join(r['ways']) if r['ways'] else ''}")
                     with self.subTest(line=line):
                         self.assertIsNotNone(r['city'])
                         self.assertEqual(r['diffs'], [])
+                        self.assertEqual(r['ways'], [])
                 b.close()
         finally:
             headless.stop_server(server)
