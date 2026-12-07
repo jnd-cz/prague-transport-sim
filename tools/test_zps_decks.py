@@ -806,6 +806,40 @@ class Align(unittest.TestCase):
             self.assertAlmostEqual(o[(60, 13)], z, delta=0.03, msg=x0)
             self.assertAlmostEqual(o[(x0, 13)], z, delta=0.03, msg=x0)
 
+    def test_a_short_piece_of_outline_no_way_reaches_lies_straight_between_its_laid_ends(self):
+        """Barrandovský most's ramps: a line of corners across the deck 0.3 m up, 10 m past where one way ends and 10 m
+        before the next begins, and a tab on the edge there 1.4 m up: straight between the corners the two ways lay.
+        The same corners with 60 m of outline between the ways' reaches stay: another part of the structure."""
+        flat = lambda x, y: np.full(np.shape(x), 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 202.0)  # noqa: E731
+        for gap, z in ((20, 210.0), (60, 210.3)):
+            x1 = 45 + gap
+            ways = [{"p": [[0, 0], [45, 0]], "w": 8, "c": 1, "b": 1}, {"p": [[x1, 0], [x1 + 45, 0]], "w": 8, "c": 1, "b": 1}]
+            xm = 45 + gap / 2
+            deck = area([(0, -4, 210.0), (45, -4, 210.0), (xm, -4, 210.3), (x1, -4, 210.0), (x1 + 45, -4, 210.0),
+                         (x1 + 45, 4, 210.0), (x1, 4, 210.0), (xm + 1, 4, 210.3), (xm, 5, 211.4), (xm - 1, 4, 210.3),
+                         (45, 4, 210.0), (0, 4, 210.0)])
+            out = zd.align([deck], ways, [], self.surface(flat), self.NO, low)
+            d = {(q[0], q[1]): q[2] for q in deck["r"]}
+            self.assertAlmostEqual(d[(xm, -4)], z, delta=0.03, msg=gap)
+            self.assertAlmostEqual(d[(xm, 5)], 210.0 if gap == 20 else 211.4, delta=0.03, msg=gap)
+            self.assertEqual(out.get("eased", 0) > 0, gap == 20)
+
+    def test_a_lane_that_ends_on_a_carriageway_takes_its_height_there(self):
+        """Barrandovský most: a lane's own profile 0.3 m over the carriageway's where it joins it. Its end comes down
+        to the carriageway, eased back along the lane; 38 m on it is its own again. The carriageway does not move."""
+        f = lambda x, y: np.where(np.asarray(y) > 1.0, 210.3, 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 200.0)  # noqa: E731
+        lane = {"p": [[30, 2], [30, 40]], "w": 8, "c": 1, "b": 1}
+        main = area([(0, -4, 210.0), (60, -4, 210.0), (60, 4, 210.0), (0, 4, 210.0)])
+        ramp = area([(26, 4, 210.3), (34, 4, 210.3), (34, 40, 210.3), (26, 40, 210.3)])
+        out = zd.align([main, ramp], [self.ROAD, lane], [], self.surface(f), self.NO, low)
+        self.assertEqual(out["joined"], 1)
+        r = np.asarray(ramp["r"], float)
+        self.assertTrue(np.allclose(r[r[:, 1] < 4.5, 2], 210.0 + 0.3 * 2 / zd.JOIN_EASE, atol=0.02))
+        self.assertTrue(np.allclose(r[r[:, 1] > 39.5, 2], 210.3, atol=0.02))
+        self.assertTrue(np.allclose(np.asarray(main["r"], float)[:, 2], 210.0, atol=0.02))
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

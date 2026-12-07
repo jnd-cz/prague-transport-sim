@@ -868,6 +868,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (797, -2273) the track off its deck 16 -> 21 m with the car's 17 events there gone. Gone whole: the bridge by
   Chodovská (42 tilts), Barrandovský most (21), Libeňský most's west part (12), (3122, -4074) (17 m of track off).
   Left: Kartouzská's two ramps in one area (45 tilts) and the ramp by K Barrandovu (28), their corners' own.
+  **One more pass, and where two roads meet** (maintainer, #1119, on the pictures after: Barrandovský most "still
+  has some high features at the edge"). A short piece of outline no way's stretch reaches, 30 m at most between two
+  laid corners, lies straight between them: the corners across a deck's end past where its way ends, the tip of an
+  end askew (1.4 m over the deck on the ramps by Modřanská), a tab on the edge; 393 corners. And a car run that ends
+  within 3 m of a longer run of its storey takes that run's height there, eased over 15 m back along itself
+  (`JOIN_NEAR`, `JOIN_EASE`): each road's profile is its own estimate, and where a lane joins Barrandovský most's
+  carriageway its end stood 0.28 m over the carriageway's, a band of corners across the deck that much up; 25 run
+  ends in the city. The drive with the pass: 252 -> 223 events, 32 -> 29 places; track off its deck 74 -> 57 m, tram
+  tilt 13 -> 9, tram steps 2 -> 0, car grades over 12 % 22 -> 19, car tilt 85 -> 82 (Libeňský most's tracks at
+  (3438, 1331) and (3604, 1312) gone, 23 events; two car grades more at (1157, -87)). The joins leave its counts as
+  they are.
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck

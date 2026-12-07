@@ -113,6 +113,8 @@ RAIL_FLUSH = 0.5    # m: a road's own profile this near the rails is flush with 
 RAIL_EASE = 15.0    # m past where the track leaves a road's run the road comes back to its own profile
 TRAM_JOIN = 1.0     # m: a track's deck lies within this of its rails (a deck further off is over or under the track:
 # Těšnov's tram runs at the street's level, 185.6 m, under the Magistrála's flyover at 191.9 m)
+JOIN_NEAR = 3.0     # m from a run's end to another run's line: the two roads meet there (a lane's end on a carriageway)
+JOIN_EASE = 15.0    # m back along a run its end's move to the road it meets fades over (RAIL_EASE)
 WHOLE_SIDE = 30.0   # m across from a way: the corners of a deck it drives are level with it this far (a carriageway's deck)
 WHOLE_FEATURE = 30.0  # m of outline at most that corners a storey off the way span together: a bay, a stairs' head
 WHOLE_BESIDE = 15.0  # m across from a way: a deck no way drives, touching one it drives, is laid with it (RAIL_SIDE)
@@ -1788,6 +1790,29 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     # and RAIL_FLUSH m of its rails (flush with them, not a carriageway beside a raised bed), takes the rails' height
     # there, eased to its own over RAIL_EASE m past where the track leaves it. With each way on its own profile the
     # road's corners stood 0.2-0.6 m off the rails on Štefánikův and Palackého most, 1,810 m of track off its deck)
+    # (two car roads that meet on a structure lie at one height where they meet: a run that ends within JOIN_NEAR m of
+    # a longer run of its storey takes that run's height there, eased over JOIN_EASE m back along itself. Each road's
+    # profile is its own estimate: where a lane joins Barrandovský most's carriageway its end stood 0.28 m over the
+    # carriageway's, a band of corners across the deck that much up; where the link leaves the Magistrála by Hlavní
+    # nádraží, a step of 0.2 m)
+    cars_r = [r for r in runs_all if r["kind"] == "car"]
+    if len(cars_r) > 1:
+        jtree = shapely.STRtree([r["line"] for r in cars_r])
+        size = lambda r: r["core"][1] - r["core"][0]  # noqa: E731
+        for r in sorted(cars_r, key=size):
+            ss, zp = r["ss"], r["zp"]
+            for se in r["core"]:
+                i, pe, best = int(np.argmin(np.abs(ss - se))), r["line"].interpolate(se - ss[0]), None
+                for k in jtree.query(pe, predicate="dwithin", distance=JOIN_NEAR):
+                    o = cars_r[k]
+                    if o is r or size(o) < size(r):
+                        continue
+                    zo, d = o["prof"](pe.x, pe.y), o["line"].distance(pe)
+                    if abs(zo - zp[i]) <= ALIGN_STOREY and (best is None or d < best[0]):
+                        best = (d, zo)
+                if best is not None and abs(best[1] - zp[i]) > 0.02:
+                    zp += (best[1] - zp[i]) * np.clip(1 - np.abs(ss - se) / JOIN_EASE, 0, 1)
+                    out["joined"] = out.get("joined", 0) + 1
     if lines:
         _lined(runs_all, pd, lines, out, trace)
     trams = [r for r in runs_all if r["kind"] == "tram"]
@@ -1949,17 +1974,46 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             elif all(off):
                 who = [None] * len(ring)
             out["whole"] = out.get("whole", 0) + sum(b is not None and len(b) > 3 for b in who)
+            laid = [None] * len(ring)
+            for i, b in enumerate(who):
+                if b is not None:
+                    r = runs_all[b[1]]
+                    laid[i] = round(b[2] + (KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0), 2)
+            # (what no way's stretch reaches on such a deck, a short piece of outline between two laid corners, lies
+            # straight between them: the corners across a deck's end past where its way ends, the tip of an end askew, a
+            # tab on its edge. On Barrandovský most's ramps a tip stood 1.4 m over the deck and a line of corners across
+            # it 0.2-0.3 m, where one way ends and the next goes on (the maintainer, #1119: "still has some high
+            # features at the edge"). Not more than WHOLE_FEATURE m of outline: that is another part of the structure)
+            eased = set()
+            if whole and any(v is None for v in laid) and sum(v is not None for v in laid) >= 2:
+                n = len(ring)
+                seg = [math.hypot(ring[(k + 1) % n][0] - ring[k][0], ring[(k + 1) % n][1] - ring[k][1]) for k in range(n)]
+                i0, k = next(i for i in range(n) if laid[i] is not None), 1
+                while k < n:
+                    a = (i0 + k) % n
+                    if laid[a] is not None:
+                        k += 1
+                        continue
+                    m = 1
+                    while laid[(a + m) % n] is None:
+                        m += 1
+                    span = [seg[(a - 1 + v) % n] for v in range(m + 1)]
+                    if sum(span) <= WHOLE_FEATURE:
+                        z0, z1, at = laid[(a - 1) % n], laid[(a + m) % n], np.cumsum(span) / sum(span)
+                        for v in range(m):
+                            laid[(a + v) % n] = round(z0 + (z1 - z0) * float(at[v]), 2)
+                            eased.add((a + v) % n)
+                    k += m
+                out["eased"] = out.get("eased", 0) + len(eased)
             nr = []
             for i, q in enumerate(ring):
                 b = who[i]
-                if b is not None:
-                    r = runs_all[b[1]]
-                    kerb = KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0
-                    nz = round(b[2] + kerb, 2)
+                if laid[i] is not None:
+                    nz = laid[i]
                     if nz != q[2]:
                         out["moved"] += 1
                     if trace is not None:
-                        trace.setdefault("corners", []).append([pd.ids[j], q[0], q[1], q[2], nz, b[1]])
+                        trace.setdefault("corners", []).append([pd.ids[j], q[0], q[1], q[2], nz, b[1] if b is not None else -1])
                     q = [q[0], q[1], nz]
                 nr.append(q)
                 b1 = who[(i + 1) % len(ring)]
