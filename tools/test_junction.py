@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The junction controller (#33): junctions built in code through tools/junctions.py's paths and conflicts (a T
-junction, a crossroads with a tram turning, a signalled crossing alone) and one real junction of line 17 from the
-built records (Jiráskovo náměstí, skipped without data/city.heads.json), each run on src/junction.js in a page:
+junction, a crossroads with a tram turning, a signalled crossing alone), one real junction of line 17 from the
+built records (Jiráskovo náměstí, skipped without data/city.heads.json) and every junction of the city
+(data/city.junctions.json, skipped without it), each run on src/junction.js in a page:
     python -P -E tools/test_junction.py (own free-port server)."""
 import faulthandler
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -276,6 +278,8 @@ class Controller(unittest.TestCase):
                          "no data/city.heads.json or city.roads.json (tools/street_graph.py, tools/city_heads.py)")
     def test_jiraskovo_namesti(self):
         res = jn.build(only=REAL, log=lambda *a: None)
+        if not res["junctions"]:
+            self.skipTest(f"no {REAL} in data/city.heads.json: heads built before #1093 (python -P -E tools/city_heads.py)")
         rec = res["junctions"][0]
         trams = [g["id"] for g in rec["groups"] if g["kind"] == "tram"]
         self.assertEqual(len(trams), 2)
@@ -289,6 +293,22 @@ class Controller(unittest.TestCase):
             self.assertGreaterEqual(r["greens"].get(g["id"], 0) + (1 if g["id"] in r["stages"][0] else 0), 1, g["id"])
         for x in r["served"]:
             self.assertLess(x["go"] - x["asked"], 30, x)
+
+    @unittest.skipUnless((ROOT / "data" / "city.junctions.json").exists(),
+                         "no data/city.junctions.json (python -P -E tools/junctions.py)")
+    def test_every_controller(self):
+        # (every junction of the city 600 s, each tram group calling every 90 s, each a few seconds after the last)
+        with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
+            recs = json.load(f)["junctions"]
+        worst = (0.0, "")
+        for rec in recs:
+            trams = [g["id"] for g in rec["groups"] if g["kind"] == "tram"]
+            asks = [{"t": t + 13 * k, "id": tid} for k, tid in enumerate(trams) for t in range(30, 560, 90)]
+            r = self.run_plan(rec, t=600, asks=asks)
+            with self.subTest(ctl=rec["ctl"]):
+                self.safe(r)
+            worst = max([worst] + [(x["go"] - x["asked"], rec["ctl"]) for x in r["served"]])
+        self.assertLess(worst[0], 30, worst)
 
 
 if __name__ == "__main__":
