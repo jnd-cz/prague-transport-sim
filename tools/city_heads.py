@@ -575,6 +575,11 @@ def street_verdicts(res, truth):
     return out
 
 
+# heads the maintainer named for a card of their own, whatever the sample (the head: why)
+STREET_PLACES = {
+    "car@1561753911+>8024971825": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be "
+                                  "seen on the orthophoto; a street view check (maintainer, 2026-12-07)",
+}
 LANE_SHOWN = 45.0    # m of a car head's approach a card draws back from the junction
 
 
@@ -653,6 +658,12 @@ def write_street_set(res, root=ROOT):
     classes, cards, _ = review_rule.plan({c: [h["id"] for h in v] for c, v in sorted(by.items())}, dict(STREET_CLASSES),
                                          street_verdicts(res, truth), {c: split for c in STREET_CLASSES})
     found = [street_card(res, h, c, len(v)) for c, v in sorted(by.items()) for h in v if h["id"] in cards]
+    for c, v in sorted(by.items()):    # (the named places, beside the sample)
+        for h in v:
+            if h["id"] in STREET_PLACES and h["id"] not in cards:
+                card = street_card(res, h, c, len(v))
+                card.update(named=True, info=f"{STREET_PLACES[h['id']]}. {card['info']}")
+                found.append(card)
     path = os.path.join(root, "reports", "review", STREET_SET)
     if not found:
         if os.path.exists(path):

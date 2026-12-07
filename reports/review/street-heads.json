@@ -6778,6 +6778,300 @@
    ],
    "info": "Where does this head stand? The rule (a walkers' head stands on the survey's signal point within 2.5 m of its crossing's end) decides 1804 heads like it.",
    "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1561753911+>8024971825",
+   "class": "car/survey",
+   "title": "car head into j21453518 (car/survey)",
+   "x": -1325.98,
+   "y": -3983.4,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1325.98,
+     "y": -3983.4,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": -1330.47,
+     "y": -4004.07,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -1330.92,
+     "y": -3985.91,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1320.11,
+       -3960.2
+      ],
+      [
+       -1321.56,
+       -3969.39
+      ],
+      [
+       -1321.57,
+       -3969.47
+      ],
+      [
+       -1323.77,
+       -3980.17
+      ],
+      [
+       -1324.23,
+       -3982.79
+      ],
+      [
+       -1324.27,
+       -3983.03
+      ],
+      [
+       -1324.81,
+       -3986.24
+      ],
+      [
+       -1324.96,
+       -3987.1
+      ],
+      [
+       -1324.97,
+       -3987.15
+      ],
+      [
+       -1325.33,
+       -3988.93
+      ],
+      [
+       -1325.34,
+       -3988.98
+      ],
+      [
+       -1328.89,
+       -4004.43
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -1322.12,
+       -3963.93
+      ],
+      [
+       -1321.05,
+       -3966.12
+      ],
+      [
+       -1319.35,
+       -3964.36
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1323.87,
+       -3973.7
+      ],
+      [
+       -1322.9,
+       -3975.95
+      ],
+      [
+       -1321.13,
+       -3974.27
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1325.78,
+       -3983.57
+      ],
+      [
+       -1324.73,
+       -3985.78
+      ],
+      [
+       -1323.02,
+       -3984.04
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1327.76,
+       -3993.28
+      ],
+      [
+       -1326.85,
+       -3995.55
+      ],
+      [
+       -1325.04,
+       -3993.91
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1323.32,
+       -3959.69
+      ],
+      [
+       -1324.76,
+       -3968.85
+      ],
+      [
+       -1326.96,
+       -3979.54
+      ],
+      [
+       -1326.97,
+       -3979.59
+      ],
+      [
+       -1327.43,
+       -3982.23
+      ],
+      [
+       -1327.43,
+       -3982.24
+      ],
+      [
+       -1327.48,
+       -3982.48
+      ],
+      [
+       -1327.48,
+       -3982.49
+      ],
+      [
+       -1328.02,
+       -3985.71
+      ],
+      [
+       -1328.16,
+       -3986.54
+      ],
+      [
+       -1328.51,
+       -3988.27
+      ],
+      [
+       -1332.06,
+       -4003.7
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1325.33,
+       -3963.42
+      ],
+      [
+       -1324.26,
+       -3965.62
+      ],
+      [
+       -1322.56,
+       -3963.86
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1327.09,
+       -3973.2
+      ],
+      [
+       -1326.12,
+       -3975.44
+      ],
+      [
+       -1324.34,
+       -3973.76
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1328.99,
+       -3983.07
+      ],
+      [
+       -1327.95,
+       -3985.27
+      ],
+      [
+       -1326.23,
+       -3983.53
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1330.98,
+       -3992.78
+      ],
+      [
+       -1330.07,
+       -3995.04
+      ],
+      [
+       -1328.25,
+       -3993.4
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -1330.92,
+    -3985.91
+   ],
+   "info": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be seen on the orthophoto; a street view check (maintainer, 2026-12-07). Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "head_kind": "car",
+   "named": true
   }
  ]
 }
