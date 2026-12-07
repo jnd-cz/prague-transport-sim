@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["index.html", "overview.html", "reviews.html"]
+PAGES = ["index.html", "overview.html", "reviews.html", "pano.html"]
 POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
 LINE = 17
 # (the violations as the page sees them, from its first script on)

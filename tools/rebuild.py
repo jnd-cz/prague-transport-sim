@@ -300,6 +300,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
+        # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
+        (["city_names.py"], "city_names.log", "the names of the streets along the tracks and of the quarters"),
         # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand")]
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.

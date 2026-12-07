@@ -52,7 +52,9 @@ export function fileFindings(json, label) {
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
         ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
-        ...(o.recorded?.v ? { recorded: o.recorded } : {}) });
+        ...(o.recorded?.v ? { recorded: o.recorded } : {}),
+        // (chart: the heights the card carries along a line, src/cardChart.js, #1107)
+        ...(o.chart && Array.isArray(o.chart.x) && Array.isArray(o.chart.series) ? { chart: o.chart } : {}) });
       return;
     }
     for (const [k, v] of Object.entries(o)) walk(v, skip.has(k) ? kind : k);

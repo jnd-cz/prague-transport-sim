@@ -251,7 +251,8 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
 | `city_placement` (once) | `city.placement.json` | what stands on the track per edge and direction (#1025): the signals with their rules' outputs, the stops with their signs and stop points, OSM's crossings and the roads over the track, by `placement.py`'s rules along every timetable route and, for the edges no route takes, the track through them; after `city_platforms`, `dtm --city` and `tram_feed` (2.5 min). `--check` sets the five lines' own direction beside their line files, every difference with its case, and counts the second direction (`reports/city_placement.check.json`) |
 | `street_graph` (once) | `city.roads.json`, `city.footways.json` | the city's road and footway graphs beside the track graph (#16): OSM's ways in the city's tiles split where two share a node, nodes by OSM's node IDs; one record per crossing of a road or a footway with the track, and of a footway with a road, with its places on each graph; the junctions (OSM's nodes joined by short edges) and each approach's stop place (OSM's, before a zebra, back along the street, else the junction's edge, #1035); the survey's sidewalks along the streets (its district packages in `raw/dtm`). 80 s; `--stats` gives the numbers per line |
-| `city_heads` (once) | `city.heads.json` | the tram, car and walkers' heads where they stand, each with its controller (#1035, #33; the car and walkers' on the road and footway graphs, `tools/street_heads.py`): each tram head of `city.placement.json` in use tied to the crossings of `city.roads.json` it guards and to its pole (the maintainer's placed pole, else the survey's signal point nearest the spot it is expected at, else at the crossing it guards, else that spot); a car head per approach into a signalled junction, two walkers' heads per signalled crossing (`--review`, `--street-review` and their `--import`: the sets by rule and sample that calibrate the rules). 5 s; `--stats` gives the counts per line |
+| `city_heads` (once) | `city.heads.json` | the tram, car and walkers' heads where they stand, each with its controller (#1035, #33; the car and walkers' on the road and footway graphs, `tools/street_heads.py`): each tram head of `city.placement.json` in use tied to the crossings of `city.roads.json` it guards and to its pole (the maintainer's placed pole, else the survey's signal point nearest the spot it is expected at, else at the crossing it guards, else that spot); a car head per approach into a signalled junction, two walkers' heads per segment of a walk across a street (the survey's areas, `city.dtm.json`, part it at islands) (`--review`, `--street-review` and their `--import`: the sets by rule and sample that calibrate the rules). 10 s; `--stats` gives the counts per line |
+| `city_names` (once) | `city.names.json` | a place's street and quarter on the page (#1107): OSM's named highway ways with a point within 120 m of a track edge (`streets`, as a line's `roads` carry them) and its place nodes of a suburb, a quarter or a neighbourhood (`places`: the nearest names a point's quarter, not a boundary); 9,227 ways of 1,939 names and 260 quarters, 1.1 MB |
 | `platforms` | `lineN.json` | tram platforms of both directions: PID GTFS positions, names and lines, OSM shapes where mapped (`--fetch` re-reads them from the snapshot's extract) |
 | `osm_speeds` | `lineN.json` | posted speeds and dedicated track: the speed limits and banked curves (the speeds read along the line's route from `city.speeds.json` where it has one) |
 | `clearances` | `lineN.json` | roads passing under the route with their OSM `maxheight` (the profile keeps the track over them); the clearances posted for the ways along the tracks (`headroom`, `tools/headroom.py`: the page lifts a bridge model's underside to them, #71) |
@@ -918,6 +919,25 @@ overview.json` and the dev server show the page.
 - the kerb review list from the survey's provenance (`tools/kerbs.py`);
 - seams and flat or sunk kerbs between neighbouring survey areas, grouped per 30 m;
 - with `&review=reports/x.json`, every `{x, y}` in that file (a lint or headless result, a hand-made list).
+
+**On the city's tiles** (#1107): `index.html?line=city&review=reports/x.json` opens with no line's world
+(`src/cityMain.js`), for places off the five lines: the ground streams round the review camera from the city's tile
+files (866 tiles), every edge of the track graph is drawn as rails and a ribbon on its built heights
+(`data/city.heights.json`), with the far ground and the landmarks; no route, no tram, no buildings or trees yet
+(#715's tile layers). A card names its place by the street and the quarter (`data/city.names.json`) and by the nearest edge and the metres along it. Its answers go to the store `city` (`reports/reviews/city.json`), which the review directory
+and a line's review mode read with the lines'. A card may carry its own chart (`chart`: `x`, `xy` and `series` of
+heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes such a set,
+`reports/review/city-track-radius.json`, the edges whose built heights curve under 400 m. `tools/test_review_city.py`
+holds it.
+
+**The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
+map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
+(`api.mapy.cz/js/panorama/v1`, loaded on the first view) and its pictures are allowed by that page's policy alone and the
+game's stays as it is (`tools/test_csp.py` holds both). Mapy.com's JS Panorama needs an API key: the reviewer's own, typed
+into the frame once and kept in that browser's storage (`tram.mapyKey`), never in the repository or on the host; without
+one the frame asks for it and loads nothing of Mapy.com's. Mapy.com has no link that opens its panorama at a
+coordinate (its `fnc/v1` functions are `showmap`, `search`, `route`, `gpx`), so the card's `Mapy.com aerial` link stays
+the map. A review tool: not on a public target (`deploy.py` `REVIEW_TOOLS`).
 
 Choosing one (a row, a tapped pin, N / B) moves the camera there. The card says:
 - the street (OSM name) and the nearest stop;
