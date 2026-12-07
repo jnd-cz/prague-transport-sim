@@ -32,7 +32,16 @@ the lowest of `base` and `fine` at a metre is the limit, `fine` alone the restri
 - **The turning loops** (`loop-speed`, D 1/2 § 25.4 e): tools/track_loops.py's rule run on the graph, as `loops`,
   each a path [[edge, dir], ...] from the switch into the loop to the switch out of it: a route that follows one whole
   (or starts or ends on it) is held to `loop-speed` over it (track_loops.on_route), one that only shares an edge is not.
-Not here: a stop's pass point (src/speedRules.js stopPassPoints, from the stops the route reads).
+- **The speed boards** (`signs`, D 1/2 § 49.13-22; src/speedSigns.js's rules until #1056): where the posted speed
+  changes (not for OSM's own pieces at trackwork nor a change under MIN_STRETCH m), the warning a braking distance before
+  a fall of WARN_DROP or more, the curves under SMALL_RADIUS away from trackwork, the listed dangerous gradients
+  (data/truth.json `dangerous-gradients`, where their stretch falls the most: data/city.heights.json), an arrow past a
+  fork the route leaves by its diverging branch. They depend on the track before them, so they are planned along every
+  timetable route (data/city.routes.json) and kept as places {kind, at [edge, m], dir, from}: `from` the ends the routes
+  that have the board came onto its edge by (-1: a route starting there), which a route must come by to read it; a
+  warning's `for`, the restriction's place, which the route must pass.
+Not here: a stop's pass point (src/speedRules.js stopPassPoints, from the stops the route reads). After the lines'
+heights (tools/rebuild.py CITY_AFTER: the gradients read data/city.heights.json).
 """
 import argparse
 import bisect
@@ -453,7 +462,7 @@ def build(root=ROOT):
             return json.load(f)
     g = load("city.graph.json")
     G = Graph(g)
-    parts = {n: load(f"city.{n}.json") for n in ("curvature", "cant", "speeds", "routes", "placement")}
+    parts = {n: load(f"city.{n}.json") for n in ("curvature", "cant", "speeds", "routes", "placement", "heights")}
     for n, d in parts.items():
         if d.get("graph") != G.build:
             raise SystemExit(f"data/city.{n}.json is of graph {d.get('graph')}, the graph is {G.build}: python -P -E tools/rebuild.py")
@@ -471,6 +480,11 @@ def build(root=ROOT):
         fine[e][d].append([a, b, v])
     lp = loops(G)
     count["loop"] = len(lp)
+    lists = {x["id"]: x for x in load("truth.json").get("operation", {}).get("lists", [])}
+    gradients = [x for x in (lists.get("dangerous-gradients") or {}).get("entries", [])
+                 if x.get("kind") == "dangerous-gradient" and x.get("from") and x.get("to")]
+    boards = signs(G, parts["routes"]["routes"], runs, curv, K, parts["heights"]["z"], parts["placement"]["stops"], gradients)
+    count["signs"] = len(boards)
     for f in fine:
         for x in f:
             x.sort()
@@ -479,8 +493,276 @@ def build(root=ROOT):
     return {"format": FORMAT, "graph": G.build,
             "facts": {k: v for k, v in facts.items() if k != "places"}, "ids": FACTS, "places": facts["places"],
             "ahead": CURVE_AHEAD, "gentleAccel": GENTLE_A, "smallRadius": SMALL_RADIUS,
-            "base": base, "gentle": gentle, "fine": fine, "loops": [[list(x) for x in p] for p in lp], "counts": count,
+            "base": base, "gentle": gentle, "fine": fine, "loops": [[list(x) for x in p] for p in lp], "signs": boards, "counts": count,
             "provenance": prov, "attribution": sources.attribution(prov)}
+
+
+# ------------------------------------------------------------------ the speed signs (src/speedSigns.js's rules until #1056)
+GENERAL_SIGN = 50      # km/h: `max-speed`, the speed a route runs at with no sign (src/speedSigns.js GENERAL)
+MIN_STRETCH = 25       # m: a posted change shorter than this gets no sign
+WARN_DROP = 30         # km/h: § 49.15, the warning board where the speed falls by this or more
+SERVICE_BRAKE = 0.7    # m/s²: the braking distance (D 1/2 § 2.8)
+NEAR_SIGN = 35         # m: a warning this close to another board gives way
+SWITCH_GAP = 3.0       # m: forks this near the one before are one place (src/graphRoute.js SWITCH_GAP)
+SLIVER = 1.0           # m: a posted piece shorter than this is where OSM's ways join, not a speed
+ARROW_REACH = 15       # m past a fork a sign holds for the branch taken (src/speedSigns.js withArrows)
+SIGN_KINDS_ARROW = ("restriction", "point", "switchV", "slow")
+
+
+def braking_distance(v):
+    ms = v / 3.6
+    return math.ceil(ms * ms / (2 * SERVICE_BRAKE) / 5) * 5
+
+
+def plan_signs(runs, trackwork, small, gradients):
+    """The boards a route takes (src/speedSigns.js planSigns): `runs` [[from, to, km/h]] of the posted speeds along it
+    (0: none, the general speed), `trackwork` its switches' and crossings' s, `small` [{from, to, side}] its curves under
+    SMALL_RADIUS, `gradients` [{from, to, permille, up}]."""
+    out = []
+
+    def on_trackwork(a, b):
+        return any(a - NEAR_TRACKWORK < s < b + NEAR_TRACKWORK for s in trackwork)
+    signed = []
+    for a, b, v in runs:
+        v = v or GENERAL_SIGN
+        own = v == 15 and on_trackwork(a, b)
+        short = b - a < MIN_STRETCH and v != GENERAL_SIGN
+        speed = None if own or short else v
+        if signed and (speed is None or speed == signed[-1][2]):
+            signed[-1][1] = b
+            continue
+        signed.append([a, b, GENERAL_SIGN if speed is None else speed])
+    for (a0, a1, av), (b0, b1, bv) in zip(signed, signed[1:]):
+        if bv == av:
+            continue
+        if bv > GENERAL_SIGN:
+            out.append({"kind": "higher", "v": bv, "s": b0})
+        elif bv < GENERAL_SIGN:
+            out.append({"kind": "restriction", "v": bv, "s": b0})
+            if av - bv >= WARN_DROP and b0 > braking_distance(av):
+                out.append({"kind": "warning", "digit": bv // 10, "s": b0 - braking_distance(av), "for": b0})
+        else:
+            out.append({"kind": "higherEnd" if av > GENERAL_SIGN else "end", "s": b0})
+    for c in small:
+        if not on_trackwork(c["from"], c["to"]):
+            out.append({"kind": "smallRadius", "s": c["from"], "curve": c["side"], "v": 15})
+    for d in gradients:
+        out.append({"kind": "climb" if d["up"] else "descent", "permille": d["permille"], "s": d["from"]})
+        out.append({"kind": "climbEnd" if d["up"] else "descentEnd", "permille": d["permille"], "s": d["to"]})
+    out.sort(key=lambda g: g["s"])
+    kept = []
+    for g in out:
+        prev = kept[-1] if kept else None
+        if prev and g["s"] - prev["s"] < NEAR_SIGN and (g["kind"] == "warning" or prev["kind"] == "warning"):
+            if g["kind"] != "warning":
+                kept.pop()
+                kept.append(g)
+            continue
+        kept.append(g)
+    return kept
+
+
+class RouteWalk:
+    """A route's pieces [(edge, dir, from, to)] over the graph with their s (the edges' own metres), its points and what
+    it passes at each node."""
+
+    def __init__(self, G, edges):
+        self.G, self.p, s = G, [], 0.0
+        for e, d, a, b in edges:
+            self.p.append((e, 1 if d > 0 else -1, a, b, s, s + abs(b - a)))
+            s += abs(b - a)
+        self.length = s
+        self.starts = [x[4] for x in self.p]
+
+    def place(self, s):
+        """(piece index, edge, t) at s."""
+        k = max(0, min(len(self.p) - 1, bisect.bisect_right(self.starts, s) - 1))
+        e, d, a, b, s0, s1 = self.p[k]
+        return k, e, a + (s - s0) * d
+
+    def at(self, s):
+        _, e, t = self.place(max(0.0, min(self.length, s)))
+        return self.G.at(e, t)
+
+    def heading(self, s, span):
+        a, b = self.at(s - span), self.at(s + span)
+        return _unit(b[0] - a[0], b[1] - a[1])
+
+    def exit(self, k):
+        e, d = self.p[k][0], self.p[k][1]
+        return end_key(e, 1 if d > 0 else 0)
+
+    def entry(self, k):
+        e, d = self.p[k][0], self.p[k][1]
+        return end_key(e, 0 if d > 0 else 1)
+
+
+def _angle(u, v):
+    c = (u[0] * v[0] + u[1] * v[1]) / ((math.hypot(*u) * math.hypot(*v)) or 1)
+    return math.acos(max(-1.0, min(1.0, c)))
+
+
+def route_inputs(G, w, runs, curv, K, heights, stops, gradient_list):
+    """What the sign rule reads along a route: its posted runs, its trackwork's s, its curves under SMALL_RADIUS, its
+    listed gradients and its facing switches with the branch taken (src/graphRoute.js facing)."""
+    posted = []
+    for e, d, a, b, s0, s1 in w.p:
+        lo, hi = min(a, b), max(a, b)
+        part = []
+        for f, t, v in runs[e]:
+            x0, x1 = max(f, lo), min(t, hi)
+            if x1 > x0 + 1e-9:
+                part.append([s0 + (x0 - a) * d, s0 + (x1 - a) * d, v] if d > 0 else [s0 + (a - x1), s0 + (a - x0), v])
+        part.sort()
+        for x in part:
+            if posted and posted[-1][2] == x[2] and abs(posted[-1][1] - x[0]) < 1e-6:
+                posted[-1][1] = x[1]
+            else:
+                posted.append(x)
+    # (OSM's slivers where its ways join, under SLIVER m, take the speed before them: a 0.03 m piece of 15 km/h split a
+    # 30 km/h stretch of 41 m into two under MIN_STRETCH on line 17 at Hercovka, and its board went)
+    joined = []
+    for x in posted:
+        if joined and (x[1] - x[0] < SLIVER or joined[-1][2] == x[2]):
+            joined[-1][1] = x[1]
+        else:
+            joined.append(list(x))
+    posted = joined
+    work, facing = [], []
+    for k in range(len(w.p) - 1):
+        s = w.p[k][5]
+        node = G.node_at(w.exit(k))
+        if G.kind[node] == "crossing":
+            work.append(s)
+            continue
+        if w.exit(k) in G.switches:
+            work.append(s)
+            if facing and s - facing[-1]["s"] < SWITCH_GAP:
+                continue
+            legs = G.switches[w.exit(k)]
+            z = next(x for x in legs if x != w.entry(k + 1))
+            here, back, ahead = w.at(s), w.at(max(0.0, s - 2)), w.at(s + ALT_LOOK)
+            d_in = _unit(here[0] - back[0], here[1] - back[1])
+            v_route = (ahead[0] - here[0], ahead[1] - here[1])
+            tgt = G.point_along(z >> 1, z & 1, ALT_LOOK)
+            v_alt = (tgt[0] - here[0], tgt[1] - here[1])
+            cr = d_in[0] * v_route[1] - d_in[1] * v_route[0]
+            ca = d_in[0] * v_alt[1] - d_in[1] * v_alt[0]
+            facing.append({"s": s, "diverging": _angle(d_in, v_route) > _angle(d_in, v_alt), "side": "left" if cr > ca else "right"})
+        elif w.entry(k + 1) in G.switches:
+            work.append(s)
+    # the curves under SMALL_RADIUS, every 2 m, at least 6 m (src/speedSigns.js smallRadiusCurves): read at the edges'
+    # own even metres, so that every route finds a curve at the same place
+    small, run = [], None
+    for e, d, a, b, s0, s1 in w.p:
+        lo, hi = min(a, b), max(a, b)
+        ts = [2.0 * i for i in range(math.ceil(lo / 2 - 1e-9), math.floor(hi / 2 + 1e-9) + 1)]
+        for t in (ts if d > 0 else ts[::-1]):
+            s = s0 + abs(t - a)
+            if run and abs(s - run["to"]) < 1e-6:
+                continue      # (a node's metre, read on both its edges)
+            cv = curv[e]
+            k = cv[min(int(t), len(cv) - 1)] if cv else 0
+            r = K / k if k else 1e6
+            if r < SMALL_RADIUS:
+                ha, hb = w.heading(s - 1, 1), w.heading(s + 1, 1)
+                if not run:
+                    run = {"from": s, "to": s, "turn": 0.0}
+                run["to"] = s
+                run["turn"] += ha[0] * hb[1] - ha[1] * hb[0]
+            elif run:
+                if run["to"] - run["from"] >= 6:
+                    small.append({"from": run["from"], "to": run["to"], "side": "left" if run["turn"] > 0 else "right"})
+                run = None
+    if run and run["to"] - run["from"] >= 6:
+        small.append({"from": run["from"], "to": run["to"], "side": "left" if run["turn"] > 0 else "right"})
+    # the listed dangerous gradients between their stops (src/speedSigns.js locateGradients)
+    grads = []
+    if gradient_list:
+        def height(s):
+            _, e, t = w.place(max(0.0, min(w.length, s)))
+            z = heights[e] or []
+            vals = [(i, v) for i, v in enumerate(z) if v is not None]
+            if not vals:
+                return 0.0
+            f = t / 2.0
+            lo = max((x for x in vals if x[0] <= f), default=vals[0], key=lambda x: x[0])
+            hi = min((x for x in vals if x[0] >= f), default=vals[-1], key=lambda x: x[0])
+            if hi[0] == lo[0]:
+                return lo[1] / 1000
+            return (lo[1] + (hi[1] - lo[1]) * (f - lo[0]) / (hi[0] - lo[0])) / 1000
+        for gr in gradient_list:
+            a = next((q for q in stops if q[1] == gr["from"]), None)
+            b = next((q for q in stops if q[1] == gr["to"]), None)
+            if not a or not b:
+                continue
+            s0, s1 = min(a[0], b[0]), max(a[0], b[0])
+            ln = min(gr.get("length") or s1 - s0, s1 - s0)
+            up = (a[0] < b[0]) != bool(gr.get("descending"))
+            best, most, s = s0, -math.inf, s0
+            while s + ln <= s1 + 0.1:
+                dz = (height(s + ln) - height(s)) * (1 if up else -1)
+                if dz > most:
+                    most, best = dz, s
+                s += 10
+            # (not rounded to the route's whole metres, as the page's: the 10 m steps run from the stop's own point, the same
+            # place on every route)
+            grads.append({"from": best, "to": best + ln, "permille": round(gr["gradient"]), "up": up})
+    return posted, work, small, grads, facing
+
+
+def with_arrows(signs, facing):
+    """A board within ARROW_REACH m past a facing switch the route leaves by its diverging branch carries its arrow."""
+    for g in signs:
+        if g["kind"] not in SIGN_KINDS_ARROW:
+            continue
+        w = next((x for x in facing if x["diverging"] and x["s"] - 2 <= g["s"] <= x["s"] + ARROW_REACH), None)
+        if w:
+            g["arrow"] = "right" if w["side"] == "right" else "left"
+    return signs
+
+
+def route_stops(w, placement_stops):
+    """[(s, name)] of the stops whose point the route passes their way, by s."""
+    on = []
+    for st in placement_stops:
+        pt = st.get("point")
+        if not pt:
+            continue
+        for e, d, a, b, s0, s1 in w.p:
+            if e == pt[0] and d == st["dir"] and min(a, b) - 1e-6 <= pt[1] <= max(a, b) + 1e-6:
+                on.append((s0 + abs(pt[1] - a), st["name"]))
+                break
+    return sorted(on)
+
+
+def signs(G, routes, runs, curv, K, heights, placement_stops, gradient_list):
+    """The boards of every timetable route as places: {kind, at [edge, m], dir, from [the end entered by, -1 at a route's
+    start], ...}, one record a place and kind, with every end a route that has it came by (a board at a change of the
+    posted speed where an edge is entered stands only for the routes that come from a slower or faster track)."""
+    out = {}
+    for r in routes:
+        if not r.get("edges"):
+            continue
+        w = RouteWalk(G, r["edges"])
+        posted, work, small, grads, facing = route_inputs(G, w, runs, curv, K, heights, route_stops(w, placement_stops), gradient_list)
+        for g in with_arrows(plan_signs(posted, work, small, grads), facing):
+            k, e, t = w.place(g["s"])
+            came = w.exit(k - 1) if k else -1
+            rec = {x: y for x, y in g.items() if x not in ("s", "for")}
+            if "for" in g:
+                _, fe, ft = w.place(g["for"])
+                rec["for"] = [fe, r1(ft)]
+            key = (e, r1(t), w.p[k][1], json.dumps(rec, sort_keys=True))
+            if key not in out:
+                out[key] = {**rec, "at": [e, r1(t)], "dir": w.p[k][1], "from": set()}
+            out[key]["from"].add(came)
+    res = []
+    for key in sorted(out, key=lambda x: (x[0], x[1], x[2], x[3])):
+        x = out[key]
+        x["from"] = sorted(x["from"])
+        res.append(x)
+    return res
 
 
 # ------------------------------------------------------------------ reading along a route (src/edgeLimits.js's)
@@ -561,7 +843,7 @@ def main():
     nf = sum(len(x) for e in out["fine"] for x in e)
     print(f"the edges' speed limits ({out['graph']}): {nb} stretches of a curve's or a posted speed both ways, {nf} of "
           f"trackwork ({c['facing']} facing legs, {c['trailing']} trailing, {c['crossing']} crossing ends, {c['place']} by "
-          f"place; {c['loop']} loops' paths); wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
+          f"place; {c['loop']} loops' paths); {c['signs']} speed boards; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":

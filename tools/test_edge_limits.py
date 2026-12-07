@@ -8,11 +8,14 @@
 **The lines** (skipped without data/city.limits.json): each line's own direction, on its route over the graph as the
 page takes it (src/routeFile.js lineRoutes), the city's limits read along it against the page's rule on the line
 file (src/route.js speedLimits with the stretches of src/speedRules.js, as src/game.js made them until #1056: kept
-here as `OLD`), a metre each:
+in tools/edge_limits_ref.js), a metre each:
 - `base` (the curves and the posted speeds) and `fine` (the trackwork) apart, each within 0.1 km/h;
 - `base` again against the page's rule fed the city's radius and cant read along the route (tools/edge_lists.py): what
   differs there is the rule's move from the route's metres to the edges'; what differs only against the line file is
   the line's own drawing (its curvature and cant: tools/bench/edge_lists.py);
+- the boards (src/speedSigns.js planSigns until #1056) against the build's read along the route: paired by kind and
+  speed within 5 m (the page put a posted speed's board on its own 5 m samples, the build where OSM's speed changes),
+  none of the build's alone, at most BOARDS of the page's;
 - each metre that differs is put down to its cause: the line's radius or cant not the city's within the metre's
   reach (`input`), a posted speed changing within 5 m (the page read them every 5 m: `posted`), a stretch's end
   within 1.5 m (the route's metres against the edge's: `end`), else `other`: none in `fine`, at most OTHER metres a
@@ -38,6 +41,9 @@ LIMITS = os.path.join(ROOT, "data", "city.limits.json")
 # page's whole metres, which the build reads every GRID m (7 of the five lines' 85,000 on 2026-12-07: 23 km/h for 24 at
 # line 23 s 3301-3304, R 44.4 m between metres of 44.5)
 OTHER = 5
+# boards of the page a line with none of the build's within 5 m (3 on 2026-12-07: a 25 m stretch its 5 m samples made
+# 25 m, which is 24.x m and under MIN_STRETCH on the edges, lines 9 and 23; a curve 0.1 m inside the 15 m of a switch)
+BOARDS = 3
 FACTS = {"facing": 15, "trailingDiverging": 15, "trailingStraight": 30, "crossing": 15, "general": 50,
          "smallRadius": 15, "past": 0, "curveAccel": 1.0}
 
@@ -106,6 +112,43 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(tr2), 1)
 
 
+class Signs(unittest.TestCase):
+    """The boards' rule (src/speedSigns.js planSigns until #1056: its cases from tools/test_speed_signs.py)."""
+
+    @staticmethod
+    def plan(*parts, trackwork=(), small=(), gradients=()):
+        runs, s = [], 0
+        for v, m in parts:
+            runs.append([s, s + m, v])
+            s += m
+        return [f"{g['kind']}{g.get('v', g.get('digit', ''))}@{g['s']:g}" for g in EL.plan_signs(runs, list(trackwork), list(small), list(gradients))]
+
+    def test_a_change_of_the_posted_speed_has_its_board_and_a_big_fall_its_warning(self):
+        p = self.plan
+        self.assertEqual(p((0, 500)), [])                                   # (a street with no tag)
+        self.assertEqual(p((0, 200), (50, 300)), [])                        # (a tagged 50 after untagged track)
+        self.assertEqual(p((50, 300), (60, 300), (50, 300)), ["higher60@300", "higherEnd@600"])
+        self.assertEqual(p((50, 300), (60, 300), (30, 100), (50, 300)), ["higher60@300", "warning3@400", "restriction30@600", "end@700"])
+        self.assertEqual(p((60, 300), (70, 300), (60, 300)), ["higher70@300", "higher60@600"])   # (the car's 65: the page's)
+        self.assertEqual(p((50, 300), (40, 100), (50, 300)), ["restriction40@300", "end@400"])
+        self.assertEqual(p((50, 300), (20, 100), (50, 300)), ["warning2@160", "restriction20@300", "end@400"])
+        self.assertEqual(p((50, 300), (30, 10), (50, 300)), [])            # (a stretch under MIN_STRETCH)
+        self.assertEqual(p((50, 300), (15, 40), (50, 300), trackwork=[310]), [])   # (a switch's own 15)
+        self.assertEqual(p((50, 300), (15, 40), (50, 300)), ["warning1@160", "restriction15@300", "end@340"])
+        self.assertEqual([EL.braking_distance(50), EL.braking_distance(60)], [140, 200])
+
+    def test_a_small_curve_and_a_listed_gradient_have_theirs(self):
+        p = self.plan
+        self.assertEqual(p((0, 500), small=[{"from": 100, "to": 130, "side": "left"}]), ["smallRadius15@100"])
+        self.assertEqual(p((0, 500), small=[{"from": 100, "to": 130, "side": "left"}], trackwork=[120]), [])   # (§ 49.19)
+        self.assertEqual(p((0, 900), gradients=[{"from": 100, "to": 570, "permille": 80, "up": False}]), ["descent@100", "descentEnd@570"])
+
+    def test_past_a_diverging_fork_a_restriction_carries_the_branchs_arrow(self):
+        g = EL.with_arrows([{"kind": "restriction", "v": 10, "s": 105}, {"kind": "restriction", "v": 10, "s": 200}, {"kind": "smallRadius", "s": 106}],
+                           [{"s": 100, "diverging": True, "side": "right"}])
+        self.assertEqual([x.get("arrow") for x in g], ["right", None, None])
+
+
 def graph(lines, passes=()):
     """An EL.Graph of made-up edges (each a list of (x, y) points), nodes by their points."""
     nodes, a, b = {}, [], []
@@ -124,28 +167,7 @@ def graph(lines, passes=()):
 
 
 RUN = """async ([line, cityCurv, cityCant]) => {
-// The page's rule as it was until #1056 (src/route.js speedLimits and _designSpeed on main 467a9777), the reference
-// the build is held to: the curve and posted speed a metre, CURVE_AHEAD before and `past` after, and the stretches.
-const OLD = {
-  designSpeed(r, s, rad, cant, accel) {
-    const { osm } = r._speedInfo(s), floor = r.curveFloor ?? 10;
-    const v = rad < 25 ? floor : Math.max(floor, Math.floor(Math.sqrt(((accel ?? 0.8) + cant * 9.81 / 1.5) * rad) * 3.6));
-    return Math.min(osm ? Math.min(osm, r.speedTop ?? osm) : 50, v);
-  },
-  limits(r, extra = [], past = 0, accel = r.curveAccel) {
-    const metres = Math.ceil(r.length) + 1, curve = new Float32Array(metres), base = new Float32Array(metres);
-    for (let m = 0; m < metres; m++) curve[m] = OLD.designSpeed(r, m, r._radius(m), r.cantAt(m), accel);
-    for (let m = 0; m < metres; m++) {
-      let v = 99;
-      for (let j = Math.max(0, m - past); j <= Math.min(metres - 1, m + 5); j++) v = Math.min(v, curve[j]);
-      base[m] = v;
-    }
-    const fine = new Float32Array(metres).fill(99);
-    for (const e of extra) for (let m = Math.max(0, Math.floor(e.from)); m <= Math.min(metres - 1, Math.floor(e.to)); m++) fine[m] = Math.min(fine[m], e.v);
-    const metre = (s) => Math.max(0, Math.min(metres - 1, Math.floor(s)));
-    return { restriction: (s) => fine[metre(s)], at: (s) => { const m = metre(s); return Math.min(base[m], fine[m]); } };
-  },
-};
+  const OLD = await import('/tools/edge_limits_ref.js');
   const { TrackGraph } = await import('/src/trackGraph.js');
   const { GraphRoute } = await import('/src/graphRoute.js');
   const { RouteFile, lineRoutes } = await import('/src/routeFile.js');
@@ -157,7 +179,7 @@ const OLD = {
   const truth = window.__truth ||= await (await fetch('/data/truth.json')).json();
   const facts = SR.speedFacts(truth);
   const data = await (await fetch(`/data/line${line}.json`)).json();
-  const pieces = lineRoutes(rf, data).path.pieces;
+  const routes = lineRoutes(rf, data), pieces = routes.path.pieces;
   // (src/game.js: the route, its switches and trackwork on the graph, the posted speeds without OSM's own pieces)
   const mk = (curv, unit, cant) => {
     const r = new Route(data.path, data.pathExt);
@@ -171,19 +193,32 @@ const OLD = {
   const info = data.speed ? { ...data.speed, osm: SR.withoutOwnPieces(data.speed.osm, data.speed.step, switches, trackwork, facts) } : null;
   route.speedInfo = info;
   const extra = [...SR.trackworkStretches(switches, trackwork, facts), ...SR.placeStretches(facts.places, data.stops, data.speed?.osm, data.speed?.step ?? 5)];
-  const full = OLD.limits(route, extra, facts.past), base = OLD.limits(route, [], facts.past), gentleOld = OLD.limits(route, [], facts.past, 0.8);
+  const full = OLD.LIMITS.limits(route, extra, facts.past), base = OLD.LIMITS.limits(route, [], facts.past), gentleOld = OLD.LIMITS.limits(route, [], facts.past, 0.8);
   const city = mk(cityCurv, 1e-9, cityCant);
   city.speedInfo = info;
-  const cbase = OLD.limits(city, [], facts.past);
-  const { limitsAlong } = await import('/src/edgeLimits.js');
+  const cbase = OLD.LIMITS.limits(city, [], facts.past);
+  const { limitsAlong, signsAlong } = await import('/src/edgeLimits.js');
   const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json();
   const js = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6 }), jsGentle = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6, gentle: true });
+  // the boards: the page's plan as src/game.js _initSigns made it until #1056, and the build's read along the route
+  const SF = (await import('/src/speedSigns.js')).signFacts(truth), S = OLD.SIGNS, H = data.heights;
+  const heightAt = (s) => { const f = Math.max(0, Math.min(H.path.length - 1.001, s / H.step)), i = Math.floor(f), u = f - i; return H.path[i] * (1 - u) + H.path[i + 1] * u; };
+  const trackS = [...switches.map((w) => w.s), ...(trackwork.trailing || []).map((w) => w.s), ...(trackwork.crossings || [])];
+  const turnAt = (s) => { const a = route.heading(s - 1, 1), b = route.heading(s + 1, 1); return a.hx * b.hy - a.hy * b.hx; };
+  const pick = (g) => ({ kind: g.kind, s: g.s, v: g.v ?? g.digit ?? g.permille ?? null, arrow: g.arrow ?? null, curve: g.curve ?? null });
+  const oldSigns = S.withArrows(S.planSigns({ posted: info?.osm || [], step: info?.step ?? 5, top: T3.vMax * 3.6, trackwork: trackS,
+    smallRadius: S.smallRadiusCurves(route.length, (s) => route._radius(s), turnAt), gradients: S.locateGradients(SF.gradients, data.stops, heightAt) }), switches).map(pick);
+  const newSigns = signsAlong(LIM.signs, pieces, { top: T3.vMax * 3.6 }).map(pick);
+  // (the second direction, by the same rule: its limits and boards along the opposite route, #34)
+  const bp = routes.pathBack?.pieces, bEnd = bp && (bp[bp.length - 1][5] ?? bp[bp.length - 1].s1);
+  const bl = bp && limitsAlong(LIM, bp, bEnd, { top: T3.vMax * 3.6 });
+  const back = bp ? { boards: signsAlong(LIM.signs, bp, { top: T3.vMax * 3.6 }).length, km15: bl.values.filter((v) => v <= 15).length * 5 } : null;
   const n = Math.ceil(route.length) + 1, get = (f) => Array.from({ length: n }, (_, m) => f(m));
   return { length: route.length, pieces: pieces.map((p) => [p[0], p[1], p[2], p[3], p[4], p[5]]),
     at: get((m) => full.at(m)), base: get((m) => base.at(m)), fine: get((m) => full.restriction(m)), cityBase: get((m) => cbase.at(m)),
     radius: get((m) => route._radius(m)), cityRadius: get((m) => city._radius(m)), cant: get((m) => route.cantAt(m)), cityCant: get((m) => city.cantAt(m)),
     posted: data.speed?.osm || [], step: data.speed?.step ?? 5,
-    gentle: get((m) => gentleOld.at(m)), js: get((m) => js.at(m)), jsFine: get((m) => js.restriction(m)), jsGentle: get((m) => jsGentle.at(m)),
+    oldSigns, newSigns, back, gentle: get((m) => gentleOld.at(m)), js: get((m) => js.at(m)), jsFine: get((m) => js.restriction(m)), jsGentle: get((m) => jsGentle.at(m)),
     ends: extra.flatMap((e) => [e.from, e.to]) };
 }"""
 
@@ -242,6 +277,24 @@ def causes(want, got, g, kind):
     return out
 
 
+def pair_signs(old, new):
+    """The page's boards and the build's paired by kind, speed, arrow and side, nearest first: how many within 1, 5 and
+    25 m, and those of each with no pair (kind+speed@s)."""
+    key = lambda g: (g["kind"], g["v"], g["arrow"], g["curve"])  # noqa: E731
+    cand = sorted((abs(a["s"] - b["s"]), i, j) for i, a in enumerate(old) for j, b in enumerate(new) if key(a) == key(b) and abs(a["s"] - b["s"]) <= 25)
+    ua, ub, d = set(), set(), []
+    for x, i, j in cand:
+        if i not in ua and j not in ub:
+            ua.add(i)
+            ub.add(j)
+            d.append(x)
+    name = lambda g: f"{g['kind']}{g['v'] if g['v'] is not None else ''}@{g['s']:.0f}"  # noqa: E731
+    far = [f"{name(old[i])} / {new[j]['s']:.0f}" for x, i, j in cand if x > 5 and i in ua and j in ub and abs(old[i]["s"] - new[j]["s"]) == x]
+    return {"old": len(old), "new": len(new), "1": sum(1 for x in d if x <= 1), "5": sum(1 for x in d if 1 < x <= 5),
+            "25": sum(1 for x in d if x > 5), "far": far, "oldOnly": [name(g) for i, g in enumerate(old) if i not in ua],
+            "newOnly": [name(g) for j, g in enumerate(new) if j not in ub]}
+
+
 @unittest.skipUnless(os.path.exists(LIMITS), "needs data/city.limits.json (python -P -E tools/edge_limits.py)")
 class Lines(unittest.TestCase):
     def test_the_citys_limits_along_each_lines_route_are_the_pages(self):
@@ -283,6 +336,11 @@ class Lines(unittest.TestCase):
                         row[k] = c
                         if (k == "fine" and c.get("other")) or (k == "base" and len(c.get("other", ())) > OTHER):
                             other.append(f"line {line} {k}: {len(c['other'])} m, from s {c['other'][:12]}")
+                    row["signs"] = pair_signs(g["oldSigns"], g["newSigns"])
+                    row["back"] = g["back"]
+                    x = row["signs"]
+                    if x["newOnly"] or x["far"] or len(x["oldOnly"]) > BOARDS:
+                        other.append(f"line {line} boards: the build's alone {x['newOnly']}, apart over 5 m {x['far']}, the page's alone {x['oldOnly']}")
                     rows.append(row)
                     del d
                 browser.close()
@@ -297,6 +355,11 @@ class Lines(unittest.TestCase):
             print(f"| {r['line']} | {r['m']} | {same(r['at'])} | {same(r['base'])} / {same(r['city'])} | {same(r['fine'])} | "
                   f"{len(r['base'].get('input', []))}, {len(r['base'].get('posted', []))}, {len(r['base'].get('metre', []))}, {len(r['base'].get('other', []))} | "
                   f"{len(r['fine'].get('end', []))}, {len(r['fine'].get('other', []))} | {r['gentle']} |")
+        print("\n| line | boards: the page / the build | the same within 1 m | within 5 m | within 25 m | the page's alone | the build's alone | 2nd direction: boards, m at 15 km/h or less |")
+        print("|---|---|---|---|---|---|---|---|")
+        for r in rows:
+            x = r["signs"]
+            print(f"| {r['line']} | {x['old']} / {x['new']} | {x['1']} | {x['5']} | {x['25']} {', '.join(x['far'])} | {', '.join(x['oldOnly']) or '-'} | {', '.join(x['newOnly']) or '-'} | " + (f"{r['back']['boards']}, {r['back']['km15']} m |" if r["back"] else "- |"))
         self.assertEqual(errors, [])
         self.assertEqual(other, [], "\n".join(other))
 

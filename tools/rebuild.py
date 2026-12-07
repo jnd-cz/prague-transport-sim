@@ -305,8 +305,6 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
-        # (the curvature, the cant, the speeds, the routes and the placement's stops; #1056)
-        (["edge_limits.py"], "edge_limits.log", "the speed limits per edge and direction"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
         # (the graph and the routes alone: an edge's way, its radii, the switches' sides, for the page's ride; #715)
@@ -318,6 +316,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
+              # (the curvature, the cant, the speeds, the routes, the placement's stops, the heights' gradients; #1056)
+              (["edge_limits.py"], "edge_limits.log", "the speed limits and boards per edge and direction"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface")]  # (the heights, decks)
 

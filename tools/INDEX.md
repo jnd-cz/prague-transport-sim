@@ -62,6 +62,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_cross_level.py` (-P -E): The cross level of street track on every edge of the city's graph (#715 step 4; · DEVELOPING.md › The city's steps
 - `edge_drive.py` (-P -E): What a tram driving over the city's track graph reads of each edge and switch, from the build (#715,… · DEVELOPING.md › Review mode
 - `edge_lift.py` (-P -E): The rails' height over their bed on every edge of the city's graph, from the edges' styles (#715… · DEVELOPING.md › The city's steps
+- `edge_limits.py` (-P -E): The speed limits on every edge of the city's track graph, per direction (#1056): what the page worked out along a
+- `edge_limits_ref.js` (page): The page's speed limit and sign rules as they were until #1056 (src/route.js speedLimits and… · DEVELOPING.md › The city's steps
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
 - `edge_radius_review.py` (-P -E): The city's track edges whose built heights curve tighter than the floor: cards for review mod… · DEVELOPING.md › Review mode
 - `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps

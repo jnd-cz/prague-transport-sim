@@ -32,35 +32,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 RULES = r"""
 async () => {
-  const { planSigns: plan, brakingDistance, signSize, shownSize, SIGN_SCALE, signFacts, locateGradients, smallRadiusCurves, withArrows } = await import('/src/speedSigns.js');
-  const fill = (...parts) => parts.flatMap(([v, m]) => Array(m / 5).fill(v));
-  const kinds = (r) => r.map((g) => `${g.kind}${g.v ?? g.digit ?? ''}@${g.s}`);
+  const { signSize, shownSize, SIGN_SCALE, signFacts } = await import('/src/speedSigns.js');
   return {
-    plainStreet: kinds(plan({ posted: fill([0, 500]) })),
-    tagged50: kinds(plan({ posted: fill([0, 200], [50, 300]) })),
-    rychlostnik: kinds(plan({ posted: fill([50, 300], [60, 300], [50, 300]) })),
-    rychlostnikToRestriction: kinds(plan({ posted: fill([50, 300], [60, 300], [30, 100], [50, 300]) })),
-    t3On70: kinds(plan({ posted: fill([60, 300], [70, 300], [60, 300]) })),
-    restriction: kinds(plan({ posted: fill([50, 300], [40, 100], [50, 300]) })),
-    bigDrop: kinds(plan({ posted: fill([50, 300], [20, 100], [50, 300]) })),
-    shortDrop: kinds(plan({ posted: fill([50, 300], [30, 10], [50, 300]) })),
-    switchPiece: kinds(plan({ posted: fill([50, 300], [15, 40], [50, 300]), trackwork: [310] })),
-    plain15: kinds(plan({ posted: fill([50, 300], [15, 40], [50, 300]) })),
-    curve: kinds(plan({ posted: fill([0, 500]), smallRadius: [{ from: 100, to: 130, side: 'left' }] })),
-    curveOnSwitch: kinds(plan({ posted: fill([0, 500]), smallRadius: [{ from: 100, to: 130 }], trackwork: [120] })),
-    zone: kinds(plan({ posted: fill([0, 500]), zones: [{ from: 100, to: 300, v: 40 }] })),
-    descent: kinds(plan({ posted: fill([0, 900]), gradients: [{ from: 100, to: 570, permille: 80 }] })),
-    braking50: brakingDistance(50), braking60: brakingDistance(60),
     plateSize: signSize({ kind: 'restriction', v: 30 }),
     signFacts: signFacts({ operation: { lists: [
       { id: 'dangerous-gradients', entries: [{ kind: 'dangerous-gradient', place: 'X', from: 'A', to: 'B', descending: true, gradient: 80.15, length: 100 }, { kind: 'gradient', place: 'Y', gradient: 69.9 }] },
       { id: 'speed-switches', entries: [{ number: 'R07', straight: 50, diverging: 35, osm: { lat: 50.1, lon: 14.3 } }, { number: 'R01', straight: 50, diverging: 40 }] }] } }),
-    gradUp: locateGradients([{ from: 'A', to: 'B', descending: true, permille: 80, length: 100 }], [{ name: 'B', s: 100 }, { name: 'A', s: 400 }], (s) => (s < 200 ? 0 : s > 300 ? 8 : (s - 200) * 0.08)),
-    gradDown: locateGradients([{ from: 'A', to: 'B', descending: true, permille: 80, length: 100 }], [{ name: 'A', s: 100 }, { name: 'B', s: 400 }], (s) => (s < 200 ? 8 : s > 300 ? 0 : 8 - (s - 200) * 0.08)),
-    gradMissing: locateGradients([{ from: 'A', to: 'B', descending: true, permille: 80, length: 100 }], [{ name: 'A', s: 100 }], () => 0),
-    curves: smallRadiusCurves(100, (s) => (s >= 40 && s <= 60 ? 20 : 1e6), () => 0.1),
-    curveShort: smallRadiusCurves(100, (s) => (s >= 40 && s <= 44 ? 20 : 1e6), () => 0.1),
-    arrows: withArrows([{ kind: 'restriction', v: 10, s: 105 }, { kind: 'restriction', v: 10, s: 200 }, { kind: 'smallRadius', s: 106 }], [{ s: 100, routeDiverging: true, routeSide: 'right' }]).map((g) => g.arrow ?? null),
     shown: shownSize({ kind: 'restriction', v: 30 }), shown15: shownSize({ kind: 'restriction', v: 30 }, 1.5), scale: SIGN_SCALE,
     arrowSize: signSize({ kind: 'restriction', v: 10, arrow: 'left' }),
     backed: signSize({ kind: 'restriction', v: 30, backing: true }),
@@ -217,31 +194,10 @@ def check(r, p):
     def want(name, got, expected):
         if got != expected:
             f.append(f"{name}: {got} != {expected}")
-    want("a street with no tag has no sign", r["plainStreet"], [])
-    want("a tagged 50 after untagged track has no sign", r["tagged50"], [])
-    want("Rychlostník and its end", r["rychlostnik"], ["higher60@300", "higherEnd@600"])
-    want("a restriction ends a Rychlostník, no end sign of its own", r["rychlostnikToRestriction"], ["higher60@300", "warning3@400", "restriction30@600", "end@700"])
-    want("a T3 on the 70 stretch has 65", r["t3On70"], ["higher65@300", "higher60@600"])
-    want("a restriction of 10 km/h less has no warning", r["restriction"], ["restriction40@300", "end@400"])
-    want("a drop of 30 has its warning at braking distance", r["bigDrop"], ["warning2@160", "restriction20@300", "end@400"])
-    want("a stretch under 25 m has no sign", r["shortDrop"], [])
-    want("a switch's own 15 has no sign", r["switchPiece"], [])
-    want("a 15 away from any switch has one", r["plain15"], ["warning1@160", "restriction15@300", "end@340"])
-    want("a small-radius curve", r["curve"], ["smallRadius15@100"])
-    want("the curve at a switch has no sign (§ 49.19)", r["curveOnSwitch"], [])
-    want("a zone and its end", r["zone"], ["zone40@100", "zoneEnd40@300"])
-    want("a dangerous descent and its end", r["descent"], ["descent@100", "descentEnd@570"])
-    want("braking distance from 50", r["braking50"], 140)
-    want("braking distance from 60", r["braking60"], 200)
+    # (where the boards stand is the build's: tools/test_edge_limits.py, #1056)
     want("the plate", r["plateSize"], {"w": 0.2, "h": 0.3})
     want("only the listed dangerous gradients", r["signFacts"]["gradients"], [{"place": "X", "from": "A", "to": "B", "descending": True, "permille": 80, "length": 100}])
     want("only the speed switches with a node", r["signFacts"]["speedSwitches"], [{"number": "R07", "straight": 50, "diverging": 35, "lat": 50.1, "lon": 14.3}])
-    want("a listed gradient the route climbs, where it rises most", r["gradUp"], [{"from": 200, "to": 300, "permille": 80, "up": True}])
-    want("and one it descends", r["gradDown"], [{"from": 200, "to": 300, "permille": 80, "up": False}])
-    want("a gradient whose stop is not on the route", r["gradMissing"], [])
-    want("a curve under 25 m, turning left", r["curves"], [{"from": 40, "to": 60, "side": "left"}])
-    want("a run shorter than 6 m is the estimate's noise", r["curveShort"], [])
-    want("past a diverging fork a restriction carries the branch's arrow; the r sign draws its own", r["arrows"], ["right", None, None])
     want("shown at the game's scale, 200 % for testing", [r["scale"], r["shown"]], [2, {"w": 0.4, "h": 0.6}])
     want("another scale", r["shown15"], {"w": 0.3, "h": 0.45})
     want("the plate with an arrow", r["arrowSize"], {"w": 0.2, "h": 0.35})

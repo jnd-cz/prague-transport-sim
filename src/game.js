@@ -9,8 +9,7 @@ import { Route } from './route.js';
 import { GraphRoute } from './graphRoute.js';
 import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './speedRules.js';
-import { limitsAlong } from './edgeLimits.js';
-import { locateGradients, planSigns, smallRadiusCurves, withArrows } from './speedSigns.js';
+import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { t } from './i18n.js';
 
@@ -768,19 +767,15 @@ export class Game {
     this.ircLast = dir;
   }
 
-  // Track signs (#364): D 1/2's speed and gradient signs where src/speedSigns.js's `planSigns` puts them, from the posted
-  // speeds, the trackwork, the curves under 25 m and the listed dangerous gradients; and a diagnostic board where a limit
+  // Track signs (#364): D 1/2's speed and gradient signs where the build puts them along every route (data/city.limits.json
+  // `signs`, tools/edge_limits.py, #1056; src/edgeLimits.js signsAlong), from the posted speeds, the trackwork, the curves
+  // under 25 m and the listed dangerous gradients; and a diagnostic board where a limit
   // comes from a curve alone. signPlan: where the rule wants each sign; diagSigns: the diagnostic boards' { s, v, movable }.
   // src/gameView.js mounts them (moved off a platform, or to a span) and lists each with where it stands (signBoards).
   _initSigns() {
     const route = this.route, sp = route.speedInfo, top = Math.round(T3.vMax * 3.6);
     const posted = sp?.osm || [], pstep = sp?.step ?? 5;
-    const tw = this.track.trackwork || {};
-    const trackwork = [...this.switches.map((w) => w.s), ...(tw.trailing || []).map((w) => w.s), ...(tw.crossings || [])];
-    const turnAt = (s) => { const a = route.heading(s - 1, 1), b = route.heading(s + 1, 1); return a.hx * b.hy - a.hy * b.hx; };
-    const smallRadius = smallRadiusCurves(route.length, (s) => route._radius(s), turnAt);
-    const gradients = locateGradients(this.opts.signFacts?.gradients || [], this.data.stops, (s) => this.profile.height(s));
-    const plan = withArrows(planSigns({ posted, step: pstep, top, trackwork, smallRadius, gradients }), this.switches);
+    const plan = signsAlong(this.data.cityLimits.signs, route.graphRoute.pieces, { top });
     this.signPlan = plan;
     // Diagnostic boards: a curve's limit with no real sign (R 25 m and more; kept for diagnosis until a more stable
     // release, maintainer, 2026-11-08). Where the limit lies under both the posted

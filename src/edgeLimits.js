@@ -87,3 +87,36 @@ export function loopsOn(paths, pieces) {
   }
   return merged.filter(([a, b]) => b - a > 0.5);
 }
+
+// The speed boards along a route (data/city.limits.json `signs`, tools/edge_limits.py, #1056): each record a place
+// {kind, at: [edge, m], dir, from, ...} that the route passes its way, coming onto its edge by one of the ends `from`
+// lists (-1: the route starts on that edge); a warning only where the route goes on to the restriction it is for
+// (`for`). As src/speedSigns.js planSigns gave them: [{kind, s, v?, digit?, arrow?, curve?, permille?}] by s, a speed
+// over `top` (the car's highest) shown as `top`.
+export function signsAlong(list, pieces, { top = Infinity } = {}) {
+  const P = pieces.map((p) => (Array.isArray(p) ? { edge: p[0], dir: p[1], from: p[2], to: p[3], s0: p[4], s1: p[5] } : p));
+  const on = new Map();
+  P.forEach((p, k) => { const key = `${p.edge},${p.dir > 0 ? 1 : -1}`; if (!on.has(key)) on.set(key, []); on.get(key).push(k); });
+  const exit = (p) => p.edge * 2 + (p.dir > 0 ? 1 : 0);
+  // [piece index, s] where the route passes (edge, m) the way d, or null
+  const find = (e, m, d) => {
+    for (const k of on.get(`${e},${d}`) || []) {
+      const p = P[k];
+      if (Math.min(p.from, p.to) - 1e-6 <= m && m <= Math.max(p.from, p.to) + 1e-6) return [k, p.s0 + (p.s1 - p.s0) * Math.abs(m - p.from) / (Math.abs(p.to - p.from) || 1)];
+    }
+    return null;
+  };
+  const out = [];
+  for (const r of list || []) {
+    const hit = find(r.at[0], r.at[1], r.dir);
+    if (!hit) continue;
+    const [k, s] = hit, came = k ? exit(P[k - 1]) : -1;
+    if (!r.from.includes(came)) continue;
+    if (r.for) { const f = find(r.for[0], r.for[1], r.dir); if (!f || f[1] < s) continue; }
+    const g = { kind: r.kind, s };
+    for (const x of ['v', 'digit', 'arrow', 'curve', 'permille']) if (r[x] !== undefined) g[x] = r[x];
+    if (g.v !== undefined && g.kind === 'higher') g.v = Math.min(g.v, top);
+    out.push(g);
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
