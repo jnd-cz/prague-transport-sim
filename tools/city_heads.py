@@ -571,9 +571,10 @@ STREET_CLASSES = {
     "walk/survey": f"a walk across a street is parted into segments where the survey's island, median or sidewalk "
                    f"lies between what it crosses ({sh.WAIT:.0f} m deep or more); each segment's two heads stand on the "
                    f"survey's signal point within {sh.WALK_REACH} m of its ends",
-    "walk/end": "with none there, a head stands at its segment's end, where the survey's areas part the walk",
+    "walk/end": f"with none there, a head stands {sh.BACK['survey']:.0f} m past its segment's end (where the survey's "
+                "areas part the walk) on the walk's line, on the sidewalk or island",
     "walk/lanes": f"where the survey has no areas, a segment spans its road's lanes ({sh.LANE} m each) or "
-                  f"{sh.TRACK_HALF} m either side of its track, its heads at those ends",
+                  f"{sh.TRACK_HALF} m either side of its track, its heads {sh.BACK['lanes']:.0f} m past those ends",
 }
 STREET_NOTE = ("The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the "
                "head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` "
@@ -721,7 +722,9 @@ def write_street_set(res, root=ROOT):
     splits["car/edge"] = [("street", street_of.get)]    # (EDGE_AT's groups: main road, link, minor street)
     classes, cards, _ = review_rule.plan({c: [h["id"] for h in v] for c, v in sorted(by.items())}, dict(STREET_CLASSES),
                                          street_verdicts(res, truth), splits,
-                                         rounds={"car/edge": review_rule.SAMPLE})    # (no rule holds there: a round)
+                                         rounds={c: review_rule.SAMPLE for c in ("car/edge", "walk/end", "walk/lanes")})
+    # (a round, not every member: no rule holds at the junction's edge; a walk's heads miss where OSM's crossing lies
+    # off the painted one, 5 of the maintainer's 40 by 3-8 m, which no rule of these sees)
     found, groups = [], set()
     for c, v in sorted(by.items()):
         for h in v:
@@ -761,9 +764,14 @@ def walk_facts(c, r, when):
     source = f"the maintainer's answer, reports/review/{STREET_SET} ({when}, #{ISSUE})" + (
         f"; note: {r['note']}" if r.get("note") else "")
     out = []
+    clicks = [[round(r["px"], 2), round(r["py"], 2)], [round(r["px2"], 2), round(r["py2"], 2)]] if v == WALK_ELSE else None
+    if clicks:    # (each click is its nearer end's head, in either order: the maintainer clicked B first on 18 of 29)
+        ends = [(m["x"], m["y"]) for m in c["marks"][:2]]
+        if (math.dist(clicks[0], ends[1]) + math.dist(clicks[1], ends[0])
+                < math.dist(clicks[0], ends[0]) + math.dist(clicks[1], ends[1])):
+            clicks.reverse()
     for k, (hid, rule) in enumerate(zip(c["heads"], c["poles"])):
-        pole = (rule if v == WALK_RIGHT else [round(r["px" if k == 0 else "px2"], 2), round(r["py" if k == 0 else "py2"], 2)]
-                if v == WALK_ELSE else None)
+        pole = rule if v == WALK_RIGHT else clicks[k] if clicks else None
         out.append({"id": hid, "kind": "walk", "head": v != WALK_NONE, **({"pole": pole} if pole else {}),
                     "class": c["class"], "kept": bool(pole) and math.dist(pole, rule) <= TOL, "segment": c["id"],
                     "x": c["x"], "y": c["y"], "answer": v, "source": source})

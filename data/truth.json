@@ -16937,6 +16937,934 @@
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    },
    {
+    "id": "walk@r1042071143>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -5626.92,
+     -6253.22
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r1042071143",
+    "x": -5619.03,
+    "y": -6256.02,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1042071143>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -5620.26,
+     -6264.16
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r1042071143",
+    "x": -5619.03,
+    "y": -6256.02,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1139449956>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -2995.91,
+     -2910.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1139449956",
+    "x": -3000.86,
+    "y": -2914.34,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1139449956>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3007.02,
+     -2916.15
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1139449956",
+    "x": -3000.86,
+    "y": -2914.34,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262223959>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7983.59,
+     -2911.83
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262223959",
+    "x": 7991.22,
+    "y": -2913.11,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262223959>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7997.66,
+     -2914.41
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262223959",
+    "x": 7991.22,
+    "y": -2913.11,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262229650>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     8350.2,
+     -3158.24
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1262229650",
+    "x": 8355.63,
+    "y": -3152.23,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262229650>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     8358.87,
+     -3148.28
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262229650",
+    "x": 8355.63,
+    "y": -3152.23,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1270050215>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1764.61,
+     -4191.97
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1270050215",
+    "x": 1760.69,
+    "y": -4194.46,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1270050215>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1756.68,
+     -4195.24
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1270050215",
+    "x": 1760.69,
+    "y": -4194.46,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1359421605>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6242.56,
+     -6781.04
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1359421605",
+    "x": -6238.81,
+    "y": -6781.44,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1359421605>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6234.86,
+     -6782.1
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1359421605",
+    "x": -6238.81,
+    "y": -6781.44,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1420414524>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3463.94,
+     -1017.22
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1420414524",
+    "x": 3463.4,
+    "y": -1012.48,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1420414524>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3462.58,
+     -1008.04
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1420414524",
+    "x": 3463.4,
+    "y": -1012.48,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1458505559>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -8376.43,
+     -2461.79
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1458505559",
+    "x": -8378.47,
+    "y": -2469.82,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1458505559>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -8381.13,
+     -2479.5
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1458505559",
+    "x": -8378.47,
+    "y": -2469.82,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169731>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3978.04,
+     -5114.24
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169731",
+    "x": 3974.52,
+    "y": -5117.32,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169731>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3971.74,
+     -5120.54
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169731",
+    "x": 3974.52,
+    "y": -5117.32,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169741>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3990.67,
+     -5112.57
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169741",
+    "x": 3986.93,
+    "y": -5112.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169741>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3983.99,
+     -5111.21
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169741",
+    "x": 3986.93,
+    "y": -5112.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169759>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3967.57,
+     -5096.2
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1573169759",
+    "x": 3964.05,
+    "y": -5092.61,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169759>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3959.89,
+     -5088.72
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1573169759",
+    "x": 3964.05,
+    "y": -5092.61,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1616804732>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6392.36,
+     -1312.24
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1616804732",
+    "x": -6395.04,
+    "y": -1309.7,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1616804732>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6397.47,
+     -1307.33
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1616804732",
+    "x": -6395.04,
+    "y": -1309.7,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1796987356>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -288.5,
+     -6751.95
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1796987356",
+    "x": -293.56,
+    "y": -6748.8,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1796987356>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -296.69,
+     -6745.35
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1796987356",
+    "x": -293.56,
+    "y": -6748.8,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826208698~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2405.04,
+     -871.89
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826208698~0",
+    "x": 2403.39,
+    "y": -877.36,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826208698~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2401.8,
+     -883.04
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826208698~0",
+    "x": 2403.39,
+    "y": -877.36,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826281367>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2469.27,
+     -1417.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826281367",
+    "x": 2469.45,
+    "y": -1420.58,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826281367>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2469.02,
+     -1423.99
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826281367",
+    "x": 2469.45,
+    "y": -1420.58,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r208480517>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1873.02,
+     -4651.63
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r208480517",
+    "x": 1872.99,
+    "y": -4657.21,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r208480517>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1873.24,
+     -4661.75
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r208480517",
+    "x": 1872.99,
+    "y": -4657.21,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r21312471>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1980.2,
+     -1496.65
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r21312471",
+    "x": -1982.34,
+    "y": -1503.99,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r21312471>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1982.96,
+     -1511.4
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r21312471",
+    "x": -1982.34,
+    "y": -1503.99,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r249525975>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -4751.92,
+     1698.85
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r249525975",
+    "x": -4753.39,
+    "y": 1705.45,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r249525975>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -4753.21,
+     1707.29
+    ],
+    "class": "walk/survey",
+    "kept": false,
+    "segment": "walk@r249525975",
+    "x": -4753.39,
+    "y": 1705.45,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r2681331702>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1553.51,
+     2708.88
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r2681331702",
+    "x": -1548.62,
+    "y": 2709.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r2681331702>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1543.77,
+     2710.92
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r2681331702",
+    "x": -1548.62,
+    "y": 2709.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r344315331>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7797.19,
+     797.09
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r344315331",
+    "x": 7795.59,
+    "y": 803.67,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r344315331>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7795.44,
+     805.07
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r344315331",
+    "x": 7795.59,
+    "y": 803.67,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r4977200177>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2454.94,
+     592.14
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r4977200177",
+    "x": 2462.73,
+    "y": 593.44,
+    "answer": "right: both heads at the yellow marks",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r4977200177>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2470.34,
+     595.16
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r4977200177",
+    "x": 2462.73,
+    "y": 593.44,
+    "answer": "right: both heads at the yellow marks",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r6236701333>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4587.64,
+     1262.89
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r6236701333",
+    "x": 4591.73,
+    "y": 1266.91,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r6236701333>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4593.92,
+     1269.87
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r6236701333",
+    "x": 4591.73,
+    "y": 1266.91,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r645856143~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6833.93,
+     1541.45
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r645856143~0",
+    "x": -6835.12,
+    "y": 1536.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r645856143~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6835.48,
+     1532.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r645856143~0",
+    "x": -6835.12,
+    "y": 1536.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r7126143160>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7653.73,
+     -4800.44
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r7126143160",
+    "x": 7659.38,
+    "y": -4803.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r7126143160>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7665.09,
+     -4805.69
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r7126143160",
+    "x": 7659.38,
+    "y": -4803.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r734827509>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     5993.59,
+     2648.28
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r734827509",
+    "x": 5988.4,
+    "y": 2644.57,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r734827509>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     5984.72,
+     2642.78
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r734827509",
+    "x": 5988.4,
+    "y": 2644.57,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r775785107>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4778.56,
+     -3178.92
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r775785107",
+    "x": 4779.82,
+    "y": -3184.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r775785107>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4780.87,
+     -3191.47
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r775785107",
+    "x": 4779.82,
+    "y": -3184.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8536619935>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3709.28,
+     -2362.3
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8536619935",
+    "x": 3708.55,
+    "y": -2369.47,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8536619935>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3708.06,
+     -2376.67
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8536619935",
+    "x": 3708.55,
+    "y": -2369.47,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8595405203>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3525.91,
+     -5535.85
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8595405203",
+    "x": -3524.98,
+    "y": -5539.26,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8595405203>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3524.32,
+     -5542.48
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8595405203",
+    "x": -3524.98,
+    "y": -5539.26,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r9802346338~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7074.84,
+     1634.39
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r9802346338~0",
+    "x": 7075.52,
+    "y": 1638.9,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r9802346338~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7075.99,
+     1643.36
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r9802346338~0",
+    "x": 7075.52,
+    "y": 1638.9,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
     "id": "walk@t3497817751>1",
     "kind": "walk",
     "head": true,
@@ -16956,14 +17884,31 @@
     "kind": "walk",
     "head": true,
     "pole": [
-     6204.73,
-     1843.67
+     6189.51,
+     1847.52
     ],
     "class": "walk/end",
     "kept": false,
-    "x": 6194.94,
-    "y": 1845.55,
-    "answer": "elsewhere: click where the head stands",
+    "segment": "walk@t8532701219",
+    "x": 6200.12,
+    "y": 1844.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@t8532701219>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     6204.83,
+     1843.67
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@t8532701219",
+    "x": 6200.12,
+    "y": 1844.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    }
   ]

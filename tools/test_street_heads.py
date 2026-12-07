@@ -109,6 +109,7 @@ class Heads(unittest.TestCase):
         s = {tuple(h["stop"]): h for h in walk}
         self.assertEqual((s[(-15.0, -3.25)]["cls"], s[(-15.0, -3.25)]["pole"]), ("survey", [-15.3, -3.6]))
         self.assertEqual((s[(-15.0, 3.25)]["cls"], s[(-15.0, 3.25)]["faces"]), ("lanes", [-15.0, -3.25]))
+        self.assertEqual(s[(-15.0, 3.25)]["pole"], [-15.0, 5.25])    # (BACK 2 m past the lanes, on the sidewalk)
         self.assertTrue(all(h["ctl"] == "j4" and h["group"] == "walk@r2" and h.get("button") for h in walk))
         self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
 
@@ -127,6 +128,9 @@ class Heads(unittest.TestCase):
         # crossing mapped on it, the walk's by its order)
         self.assertEqual(dict(by), {"walk@r2": [[-15.0, 0.5], [-15.0, 6.0]], "walk@r2~0": [[-15.0, -6.0], [-15.0, -2.0]]})
         self.assertTrue(all(h["cls"] in ("end", "survey") and h["basis"] == "survey" for h in walk))
+        # (with no survey point near, 1 m past the end: onto the 2.5 m island, onto the sidewalk)
+        self.assertEqual({h["id"]: h["pole"] for h in walk if h["cls"] == "end"},
+                         {"walk@r2>0": [-15.0, -0.5], "walk@r2>1": [-15.0, 7.0]})
 
     def test_a_level_crossing_off_the_junctions_node_is_the_junctions(self):
         # (a tram crossing the side street 12 m south of the junction: its own node, the junction found along the road)

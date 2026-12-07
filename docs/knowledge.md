@@ -207,6 +207,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas
   (data/city.dtm.json) part a walk where an island, median or sidewalk is 1 m deep or more between the carriageway
   and track areas crossed; tracks in the carriageway with no island are one segment with it (no place to wait).
+  The maintainer's 29 segment cards (58 heads): the survey's signal point near an end held (0.14 m median, 16 of 18
+  within 1.5 m); with none, the head stands past the end on the walk's line, 0.87 m median past the survey's area
+  (the survey's own points stand 1.0 m past), 2.26 m past the lanes' guess at the kerb (parking and the gutter lie
+  outside it): `BACK` 1.0 and 2.0 m bring them to 0.56 and 1.01 m median. "Sometimes the crossing is off": OSM's
+  crossing line beside the painted one, up to 7.5 m (the facts hold those).
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),

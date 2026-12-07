@@ -72,30 +72,79 @@
   },
   {
    "class": "walk/end",
-   "rule": "with none there, a head stands at its segment's end, where the survey's areas part the walk",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island",
    "members": 661,
-   "answered": 0,
-   "against": 0,
+   "answered": 19,
+   "against": 4,
+   "splitBy": "controller",
+   "into": [
+    "walk/end/c",
+    "walk/end/j"
+   ]
+  },
+  {
+   "class": "walk/end/c",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island (controller: c)",
+   "members": 131,
+   "answered": 3,
+   "against": 1,
+   "parent": "walk/end",
    "cards": 10,
-   "byRule": 651
+   "byRule": 0,
+   "later": 118
+  },
+  {
+   "class": "walk/end/j",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island (controller: j)",
+   "members": 530,
+   "answered": 16,
+   "against": 3,
+   "parent": "walk/end",
+   "cards": 10,
+   "byRule": 0,
+   "later": 504
   },
   {
    "class": "walk/lanes",
-   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends",
    "members": 923,
+   "answered": 19,
+   "against": 2,
+   "splitBy": "controller",
+   "into": [
+    "walk/lanes/c",
+    "walk/lanes/j"
+   ]
+  },
+  {
+   "class": "walk/lanes/c",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends (controller: c)",
+   "members": 81,
    "answered": 0,
    "against": 0,
+   "parent": "walk/lanes",
    "cards": 10,
-   "byRule": 913
+   "byRule": 71
+  },
+  {
+   "class": "walk/lanes/j",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends (controller: j)",
+   "members": 842,
+   "answered": 19,
+   "against": 2,
+   "parent": "walk/lanes",
+   "cards": 10,
+   "byRule": 0,
+   "later": 813
   },
   {
    "class": "walk/survey",
    "rule": "a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends",
    "members": 2284,
-   "answered": 0,
+   "answered": 22,
    "against": 0,
-   "cards": 10,
-   "byRule": 2274
+   "cards": 0,
+   "byRule": 2262
   }
  ],
  "findings": [
@@ -5504,36 +5553,36 @@
   },
   {
    "kind": "street head pole",
-   "id": "walk@r1042071143",
-   "class": "walk/end",
-   "title": "walkers' heads of r1042071143 (walk/end)",
-   "x": -5619.03,
-   "y": -6256.02,
+   "id": "walk@r10034274918~0",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r10034274918 (walk/end/c)",
+   "x": 1447.52,
+   "y": 1024.61,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -5619.71,
-     "y": -6250.31,
+     "x": 1448.23,
+     "y": 1020.64,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -5618.36,
-     "y": -6261.72,
+     "x": 1446.81,
+     "y": 1028.58,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -5619.71,
-     "y": -6250.31,
+     "x": 1448.41,
+     "y": 1019.66,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -5618.36,
-     "y": -6261.72,
+     "x": 1446.63,
+     "y": 1029.57,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -5542,12 +5591,12 @@
     {
      "pts": [
       [
-       -5619.71,
-       -6250.31
+       1448.23,
+       1020.64
       ],
       [
-       -5616.89,
-       -6274.19
+       1443.97,
+       1044.39
       ]
      ],
      "color": "#ffffff",
@@ -5556,12 +5605,12 @@
     {
      "pts": [
       [
-       -5618.03,
-       -6264.53
+       1445.5,
+       1035.88
       ],
       [
-       -5616.89,
-       -6274.19
+       1443.97,
+       1044.39
       ]
      ],
      "color": "#9b9b9b",
@@ -5570,16 +5619,16 @@
     {
      "pts": [
       [
-       -5619.71,
-       -6250.31
+       1448.23,
+       1020.64
       ],
       [
-       -5618.36,
-       -6261.72
+       1446.81,
+       1028.58
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 11.5 m (the survey)"
+     "label": "the segment asked about, 8.1 m (the survey)"
     }
    ],
    "options": [
@@ -5593,54 +5642,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r1042071143>0",
-    "walk@r1042071143>1"
+    "walk@r10034274918~0>0",
+    "walk@r10034274918~0>1"
    ],
    "poles": [
     [
-     -5619.71,
-     -6250.31
+     1448.41,
+     1019.66
     ],
     [
-     -5618.36,
-     -6261.72
+     1446.63,
+     1029.57
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r1270050215",
-   "class": "walk/end",
-   "title": "walkers' heads of r1270050215 (walk/end)",
-   "x": 1760.69,
-   "y": -4194.46,
+   "id": "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1018233923 + t1018232304 + t4755903948 + t4755903949 + t4096977766 (walk/end/c)",
+   "x": 3119.32,
+   "y": 3858.05,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 1763.74,
-     "y": -4193.3,
+     "x": 3122.67,
+     "y": 3849.0,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 1757.64,
-     "y": -4195.62,
+     "x": 3115.97,
+     "y": 3867.09,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 1763.74,
-     "y": -4193.3,
+     "x": 3123.19,
+     "y": 3849.31,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 1757.64,
-     "y": -4195.62,
+     "x": 3115.62,
+     "y": 3868.03,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -5649,12 +5698,12 @@
     {
      "pts": [
       [
-       1771.83,
-       -4190.22
+       3131.69,
+       3824.65
       ],
       [
-       1757.64,
-       -4195.62
+       3115.97,
+       3867.09
       ]
      ],
      "color": "#ffffff",
@@ -5663,12 +5712,12 @@
     {
      "pts": [
       [
-       1771.83,
-       -4190.22
+       3131.69,
+       3824.65
       ],
       [
-       1766.08,
-       -4192.4
+       3123.43,
+       3846.94
       ]
      ],
      "color": "#9b9b9b",
@@ -5677,16 +5726,16 @@
     {
      "pts": [
       [
-       1763.74,
-       -4193.3
+       3122.67,
+       3849.0
       ],
       [
-       1757.64,
-       -4195.62
+       3115.97,
+       3867.09
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the survey)"
+     "label": "the segment asked about, 19.3 m (the survey)"
     }
    ],
    "options": [
@@ -5700,54 +5749,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r1270050215>0",
-    "walk@r1270050215>1"
+    "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766>0",
+    "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766>1"
    ],
    "poles": [
     [
-     1763.74,
-     -4193.3
+     3123.19,
+     3849.31
     ],
     [
-     1757.64,
-     -4195.62
+     3115.62,
+     3868.03
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r1359421605",
-   "class": "walk/end",
-   "title": "walkers' heads of r1359421605 (walk/end)",
-   "x": -6238.81,
-   "y": -6781.44,
+   "id": "walk@r10567876924~1",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r10567876924 (walk/end/c)",
+   "x": 3420.32,
+   "y": -504.64,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -6241.8,
-     "y": -6781.1,
+     "x": 3421.71,
+     "y": -504.35,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -6235.81,
-     "y": -6781.79,
+     "x": 3418.93,
+     "y": -504.94,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -6241.8,
-     "y": -6781.1,
+     "x": 3422.55,
+     "y": -504.27,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -6234.81,
-     "y": -6781.83,
+     "x": 3417.95,
+     "y": -505.15,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -5756,12 +5805,12 @@
     {
      "pts": [
       [
-       -6241.8,
-       -6781.1
+       3434.27,
+       -501.69
       ],
       [
-       -6235.81,
-       -6781.79
+       3418.93,
+       -504.94
       ]
      ],
      "color": "#ffffff",
@@ -5770,291 +5819,12 @@
     {
      "pts": [
       [
-       -6241.8,
-       -6781.1
+       3434.27,
+       -501.69
       ],
       [
-       -6235.81,
-       -6781.79
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.0 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1359421605>0",
-    "walk@r1359421605>1"
-   ],
-   "poles": [
-    [
-     -6241.8,
-     -6781.1
-    ],
-    [
-     -6234.81,
-     -6781.83
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1420414524",
-   "class": "walk/end",
-   "title": "walkers' heads of r1420414524 (walk/end)",
-   "x": 3463.4,
-   "y": -1012.48,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3463.77,
-     "y": -1016.09,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 3463.03,
-     "y": -1008.86,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 3463.77,
-     "y": -1016.09,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 3463.03,
-     "y": -1008.86,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       3463.77,
-       -1016.09
-      ],
-      [
-       3463.03,
-       -1008.86
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       3463.77,
-       -1016.09
-      ],
-      [
-       3463.03,
-       -1008.86
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 7.3 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1420414524>0",
-    "walk@r1420414524>1"
-   ],
-   "poles": [
-    [
-     3463.77,
-     -1016.09
-    ],
-    [
-     3463.03,
-     -1008.86
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1616804732",
-   "class": "walk/end",
-   "title": "walkers' heads of r1616804732 (walk/end)",
-   "x": -6395.04,
-   "y": -1309.7,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": -6393.16,
-     "y": -1311.34,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": -6396.92,
-     "y": -1308.07,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": -6393.16,
-     "y": -1311.34,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": -6396.92,
-     "y": -1308.07,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       -6393.16,
-       -1311.34
-      ],
-      [
-       -6396.92,
-       -1308.07
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       -6393.16,
-       -1311.34
-      ],
-      [
-       -6396.92,
-       -1308.07
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 5.0 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1616804732>0",
-    "walk@r1616804732>1"
-   ],
-   "poles": [
-    [
-     -6393.16,
-     -1311.34
-    ],
-    [
-     -6396.92,
-     -1308.07
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r2681331702",
-   "class": "walk/end",
-   "title": "walkers' heads of r2681331702 (walk/end)",
-   "x": -1548.62,
-   "y": 2709.81,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": -1552.34,
-     "y": 2707.74,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": -1544.9,
-     "y": 2711.88,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": -1552.34,
-     "y": 2707.74,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": -1544.9,
-     "y": 2711.88,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       -1565.48,
-       2700.43
-      ],
-      [
-       -1544.9,
-       2711.88
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       -1565.48,
-       2700.43
-      ],
-      [
-       -1561.56,
-       2702.61
+       3426.5,
+       -503.33
       ]
      ],
      "color": "#9b9b9b",
@@ -6063,16 +5833,16 @@
     {
      "pts": [
       [
-       -1552.34,
-       2707.74
+       3421.71,
+       -504.35
       ],
       [
-       -1544.9,
-       2711.88
+       3418.93,
+       -504.94
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 8.5 m (the survey)"
+     "label": "the segment asked about, 2.8 m (the survey)"
     }
    ],
    "options": [
@@ -6086,54 +5856,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r2681331702>0",
-    "walk@r2681331702>1"
+    "walk@r10567876924~1>0",
+    "walk@r10567876924~1>1"
    ],
    "poles": [
     [
-     -1552.34,
-     2707.74
+     3422.55,
+     -504.27
     ],
     [
-     -1544.9,
-     2711.88
+     3417.95,
+     -505.15
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r344315331",
-   "class": "walk/end",
-   "title": "walkers' heads of r344315331 (walk/end)",
-   "x": 7795.59,
-   "y": 803.67,
+   "id": "walk@r1134638657",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1134638657 (walk/end/j)",
+   "x": 5437.85,
+   "y": 1013.78,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 7796.71,
-     "y": 797.88,
+     "x": 5432.54,
+     "y": 1015.55,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 7794.48,
-     "y": 809.47,
+     "x": 5443.17,
+     "y": 1012.02,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 7796.71,
-     "y": 797.88,
+     "x": 5431.59,
+     "y": 1015.86,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 7794.48,
-     "y": 809.47,
+     "x": 5444.12,
+     "y": 1011.71,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -6142,12 +5912,12 @@
     {
      "pts": [
       [
-       7796.71,
-       797.88
+       5417.48,
+       1020.54
       ],
       [
-       7794.48,
-       809.47
+       5443.17,
+       1012.02
       ]
      ],
      "color": "#ffffff",
@@ -6156,384 +5926,12 @@
     {
      "pts": [
       [
-       7796.71,
-       797.88
+       5417.48,
+       1020.54
       ],
       [
-       7794.48,
-       809.47
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 11.8 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r344315331>0",
-    "walk@r344315331>1"
-   ],
-   "poles": [
-    [
-     7796.71,
-     797.88
-    ],
-    [
-     7794.48,
-     809.47
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r6236701333",
-   "class": "walk/end",
-   "title": "walkers' heads of r6236701333 (walk/end)",
-   "x": 4591.73,
-   "y": 1266.91,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 4588.27,
-     "y": 1263.34,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 4595.18,
-     "y": 1270.49,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 4588.27,
-     "y": 1263.34,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 4595.18,
-     "y": 1270.49,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       4588.27,
-       1263.34
-      ],
-      [
-       4595.18,
-       1270.49
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       4588.27,
-       1263.34
-      ],
-      [
-       4595.18,
-       1270.49
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 9.9 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r6236701333>0",
-    "walk@r6236701333>1"
-   ],
-   "poles": [
-    [
-     4588.27,
-     1263.34
-    ],
-    [
-     4595.18,
-     1270.49
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r7126143160",
-   "class": "walk/end",
-   "title": "walkers' heads of r7126143160 (walk/end)",
-   "x": 7659.38,
-   "y": -4803.31,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 7654.63,
-     "y": -4801.06,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 7664.13,
-     "y": -4805.55,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 7653.99,
-     "y": -4800.44,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 7664.13,
-     "y": -4805.55,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       7654.63,
-       -4801.06
-      ],
-      [
-       7664.13,
-       -4805.55
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       7654.63,
-       -4801.06
-      ],
-      [
-       7664.13,
-       -4805.55
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 10.5 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r7126143160>0",
-    "walk@r7126143160>1"
-   ],
-   "poles": [
-    [
-     7653.99,
-     -4800.44
-    ],
-    [
-     7664.13,
-     -4805.55
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@t8532701219",
-   "class": "walk/end",
-   "title": "walkers' heads of t8532701219 (walk/end)",
-   "x": 6200.12,
-   "y": 1844.2,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 6196.09,
-     "y": 1845.29,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 6204.16,
-     "y": 1843.11,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 6196.09,
-     "y": 1845.29,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 6204.9,
-     "y": 1843.51,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       6196.09,
-       1845.29
-      ],
-      [
-       6204.16,
-       1843.11
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       6196.09,
-       1845.29
-      ],
-      [
-       6204.16,
-       1843.11
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 8.4 m (the survey)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@t8532701219>0",
-    "walk@t8532701219>1"
-   ],
-   "poles": [
-    [
-     6196.09,
-     1845.29
-    ],
-    [
-     6204.9,
-     1843.51
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands at its segment's end, where the survey's areas part the walk) decides 661 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r208480517",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r208480517 (walk/lanes)",
-   "x": 1872.99,
-   "y": -4657.21,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 1872.9,
-     "y": -4653.96,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 1873.08,
-     "y": -4660.46,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 1872.9,
-     "y": -4653.96,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 1873.08,
-     "y": -4660.46,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       1872.9,
-       -4653.96
-      ],
-      [
-       1873.45,
-       -4673.46
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       1873.17,
-       -4663.71
-      ],
-      [
-       1873.45,
-       -4673.46
+       5429.64,
+       1016.51
       ]
      ],
      "color": "#9b9b9b",
@@ -6542,942 +5940,12 @@
     {
      "pts": [
       [
-       1872.9,
-       -4653.96
+       5432.54,
+       1015.55
       ],
       [
-       1873.08,
-       -4660.46
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r208480517>0",
-    "walk@r208480517>1"
-   ],
-   "poles": [
-    [
-     1872.9,
-     -4653.96
-    ],
-    [
-     1873.08,
-     -4660.46
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1262223959",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1262223959 (walk/lanes)",
-   "x": 7991.22,
-   "y": -2913.11,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 7986.42,
-     "y": -2912.22,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 7996.01,
-     "y": -2914.0,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 7986.42,
-     "y": -2912.22,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 7997.55,
-     "y": -2914.47,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       7986.42,
-       -2912.22
-      ],
-      [
-       7996.01,
-       -2914.0
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       7986.42,
-       -2912.22
-      ],
-      [
-       7996.01,
-       -2914.0
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 9.8 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1262223959>0",
-    "walk@r1262223959>1"
-   ],
-   "poles": [
-    [
-     7986.42,
-     -2912.22
-    ],
-    [
-     7997.55,
-     -2914.47
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1262229650",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1262229650 (walk/lanes)",
-   "x": 8355.63,
-   "y": -3152.23,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 8352.43,
-     "y": -3155.91,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 8358.83,
-     "y": -3148.55,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 8352.43,
-     "y": -3155.91,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 8358.83,
-     "y": -3148.55,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       8352.43,
-       -3155.91
-      ],
-      [
-       8358.83,
-       -3148.55
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       8352.43,
-       -3155.91
-      ],
-      [
-       8358.83,
-       -3148.55
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 9.8 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1262229650>0",
-    "walk@r1262229650>1"
-   ],
-   "poles": [
-    [
-     8352.43,
-     -3155.91
-    ],
-    [
-     8358.83,
-     -3148.55
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1458505559",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1458505559 (walk/lanes)",
-   "x": -8378.47,
-   "y": -2469.82,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": -8377.64,
-     "y": -2466.68,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": -8379.29,
-     "y": -2472.97,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": -8377.64,
-     "y": -2466.68,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": -8379.29,
-     "y": -2472.97,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       -8377.64,
-       -2466.68
-      ],
-      [
-       -8379.29,
-       -2472.97
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       -8377.64,
-       -2466.68
-      ],
-      [
-       -8379.29,
-       -2472.97
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1458505559>0",
-    "walk@r1458505559>1"
-   ],
-   "poles": [
-    [
-     -8377.64,
-     -2466.68
-    ],
-    [
-     -8379.29,
-     -2472.97
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1573169731",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1573169731 (walk/lanes)",
-   "x": 3974.52,
-   "y": -5117.32,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3976.77,
-     "y": -5114.97,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 3972.27,
-     "y": -5119.67,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 3976.77,
-     "y": -5114.97,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 3972.27,
-     "y": -5119.67,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       3976.77,
-       -5114.97
-      ],
-      [
-       3972.27,
-       -5119.67
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       3976.77,
-       -5114.97
-      ],
-      [
-       3972.27,
-       -5119.67
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1573169731>0",
-    "walk@r1573169731>1"
-   ],
-   "poles": [
-    [
-     3976.77,
-     -5114.97
-    ],
-    [
-     3972.27,
-     -5119.67
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1573169741",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1573169741 (walk/lanes)",
-   "x": 3986.93,
-   "y": -5112.31,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3988.52,
-     "y": -5112.64,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 3985.34,
-     "y": -5111.97,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 3988.52,
-     "y": -5112.64,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 3985.34,
-     "y": -5111.97,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       3988.52,
-       -5112.64
-      ],
-      [
-       3985.34,
-       -5111.97
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       3988.52,
-       -5112.64
-      ],
-      [
-       3985.34,
-       -5111.97
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 3.2 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1573169741>0",
-    "walk@r1573169741>1"
-   ],
-   "poles": [
-    [
-     3988.52,
-     -5112.64
-    ],
-    [
-     3985.34,
-     -5111.97
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1573169759",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1573169759 (walk/lanes)",
-   "x": 3964.05,
-   "y": -5092.61,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3965.07,
-     "y": -5093.88,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 3963.03,
-     "y": -5091.34,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 3965.07,
-     "y": -5093.88,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 3963.03,
-     "y": -5091.34,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       3965.07,
-       -5093.88
-      ],
-      [
-       3963.03,
-       -5091.34
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       3965.07,
-       -5093.88
-      ],
-      [
-       3963.03,
-       -5091.34
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 3.2 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1573169759>0",
-    "walk@r1573169759>1"
-   ],
-   "poles": [
-    [
-     3965.07,
-     -5093.88
-    ],
-    [
-     3963.03,
-     -5091.34
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1796987356",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r1796987356 (walk/lanes)",
-   "x": -293.56,
-   "y": -6748.8,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": -291.03,
-     "y": -6750.83,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": -296.1,
-     "y": -6746.76,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": -291.03,
-     "y": -6750.83,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": -296.1,
-     "y": -6746.76,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       -291.03,
-       -6750.83
-      ],
-      [
-       -296.1,
-       -6746.76
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       -291.03,
-       -6750.83
-      ],
-      [
-       -296.1,
-       -6746.76
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r1796987356>0",
-    "walk@r1796987356>1"
-   ],
-   "poles": [
-    [
-     -291.03,
-     -6750.83
-    ],
-    [
-     -296.1,
-     -6746.76
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r734827509",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r734827509 (walk/lanes)",
-   "x": 5988.4,
-   "y": 2644.57,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 5991.18,
-     "y": 2646.24,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 5985.61,
-     "y": 2642.9,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 5991.18,
-     "y": 2646.24,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 5985.61,
-     "y": 2642.9,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       5991.18,
-       2646.24
-      ],
-      [
-       5985.61,
-       2642.9
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       5991.18,
-       2646.24
-      ],
-      [
-       5985.61,
-       2642.9
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r734827509>0",
-    "walk@r734827509>1"
-   ],
-   "poles": [
-    [
-     5991.18,
-     2646.24
-    ],
-    [
-     5985.61,
-     2642.9
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r775785107",
-   "class": "walk/lanes",
-   "title": "walkers' heads of r775785107 (walk/lanes)",
-   "x": 4779.82,
-   "y": -3184.2,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 4779.09,
-     "y": -3181.03,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": 4780.54,
-     "y": -3187.37,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": 4779.09,
-     "y": -3181.03,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": 4780.54,
-     "y": -3187.37,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       4779.09,
-       -3181.03
-      ],
-      [
-       4780.54,
-       -3187.37
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       4779.09,
-       -3181.03
-      ],
-      [
-       4780.54,
-       -3187.37
-      ]
-     ],
-     "color": "#3e9dff",
-     "label": "the segment asked about, 6.5 m (the lanes)"
-    }
-   ],
-   "options": [
-    "right: both heads at the yellow marks",
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
-    "no heads: this segment has no signals of its own",
-    "the segment is drawn wrong: say in the note where it should end",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
-   },
-   "heads": [
-    "walk@r775785107>0",
-    "walk@r775785107>1"
-   ],
-   "poles": [
-    [
-     4779.09,
-     -3181.03
-    ],
-    [
-     4780.54,
-     -3187.37
-    ]
-   ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads at those ends) decides 923 heads like them.",
-   "head_kind": "walk"
-  },
-  {
-   "kind": "street head pole",
-   "id": "walk@r1139449956",
-   "class": "walk/survey",
-   "title": "walkers' heads of r1139449956 (walk/survey)",
-   "x": -3000.86,
-   "y": -2914.34,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": -2995.68,
-     "y": -2912.25,
-     "color": "#ff9e31",
-     "label": "end A"
-    },
-    {
-     "x": -3006.03,
-     "y": -2916.42,
-     "color": "#3e9dff",
-     "label": "end B"
-    },
-    {
-     "x": -2995.84,
-     "y": -2910.24,
-     "color": "#ffd60a",
-     "label": "where the rule stands head A"
-    },
-    {
-     "x": -3006.86,
-     "y": -2916.15,
-     "color": "#ffd60a",
-     "label": "where the rule stands head B"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       -2995.68,
-       -2912.25
-      ],
-      [
-       -3006.03,
-       -2916.42
-      ]
-     ],
-     "color": "#ffffff",
-     "label": "the walk across the street, as the crossings map it"
-    },
-    {
-     "pts": [
-      [
-       -2995.68,
-       -2912.25
-      ],
-      [
-       -3006.03,
-       -2916.42
+       5443.17,
+       1012.02
       ]
      ],
      "color": "#3e9dff",
@@ -7495,54 +5963,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r1139449956>0",
-    "walk@r1139449956>1"
+    "walk@r1134638657>0",
+    "walk@r1134638657>1"
    ],
    "poles": [
     [
-     -2995.84,
-     -2910.24
+     5431.59,
+     1015.86
     ],
     [
-     -3006.86,
-     -2916.15
+     5444.12,
+     1011.71
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r1826208698~0",
-   "class": "walk/survey",
-   "title": "walkers' heads of r1826208698 (walk/survey)",
-   "x": 2403.39,
-   "y": -877.36,
+   "id": "walk@r1144972792",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1144972792 (walk/end/j)",
+   "x": 1488.62,
+   "y": -4672.6,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 2404.68,
-     "y": -872.88,
+     "x": 1485.52,
+     "y": -4672.35,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 2402.09,
-     "y": -881.84,
+     "x": 1491.72,
+     "y": -4672.84,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 2405.05,
-     "y": -872.12,
+     "x": 1484.52,
+     "y": -4672.27,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 2401.73,
-     "y": -882.97,
+     "x": 1492.72,
+     "y": -4672.92,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -7551,12 +6019,12 @@
     {
      "pts": [
       [
-       2404.68,
-       -872.88
+       1485.52,
+       -4672.35
       ],
       [
-       2400.45,
-       -887.49
+       1491.72,
+       -4672.84
       ]
      ],
      "color": "#ffffff",
@@ -7565,12 +6033,105 @@
     {
      "pts": [
       [
-       2401.47,
-       -883.98
+       1485.52,
+       -4672.35
       ],
       [
-       2400.45,
-       -887.49
+       1491.72,
+       -4672.84
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1144972792>0",
+    "walk@r1144972792>1"
+   ],
+   "poles": [
+    [
+     1484.52,
+     -4672.27
+    ],
+    [
+     1492.72,
+     -4672.92
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1165898911",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1165898911 (walk/end/c)",
+   "x": -719.72,
+   "y": -3596.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -716.98,
+     "y": -3598.32,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -722.45,
+     "y": -3595.38,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -716.1,
+     "y": -3598.8,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -723.33,
+     "y": -3594.9,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -716.98,
+       -3598.32
+      ],
+      [
+       -737.82,
+       -3587.09
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -724.3,
+       -3594.38
+      ],
+      [
+       -730.33,
+       -3591.13
       ]
      ],
      "color": "#9b9b9b",
@@ -7579,16 +6140,29 @@
     {
      "pts": [
       [
-       2404.68,
-       -872.88
+       -732.28,
+       -3590.08
       ],
       [
-       2402.09,
-       -881.84
+       -737.82,
+       -3587.09
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       -716.98,
+       -3598.32
+      ],
+      [
+       -722.45,
+       -3595.38
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 9.3 m (the survey)"
+     "label": "the segment asked about, 6.2 m (the survey)"
     }
    ],
    "options": [
@@ -7602,54 +6176,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r1826208698~0>0",
-    "walk@r1826208698~0>1"
+    "walk@r1165898911>0",
+    "walk@r1165898911>1"
    ],
    "poles": [
     [
-     2405.05,
-     -872.12
+     -716.1,
+     -3598.8
     ],
     [
-     2401.73,
-     -882.97
+     -723.33,
+     -3594.9
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r1826281367",
-   "class": "walk/survey",
-   "title": "walkers' heads of r1826281367 (walk/survey)",
-   "x": 2469.45,
-   "y": -1420.58,
+   "id": "walk@r1286582587",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1286582587 (walk/end/c)",
+   "x": 2823.57,
+   "y": 4362.95,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 2469.56,
-     "y": -1418.21,
+     "x": 2826.95,
+     "y": 4361.74,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 2469.34,
-     "y": -1422.95,
+     "x": 2820.19,
+     "y": 4364.17,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 2469.2,
-     "y": -1417.32,
+     "x": 2827.89,
+     "y": 4361.4,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 2468.88,
-     "y": -1423.99,
+     "x": 2819.25,
+     "y": 4364.51,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -7658,12 +6232,12 @@
     {
      "pts": [
       [
-       2469.56,
-       -1418.21
+       2826.95,
+       4361.74
       ],
       [
-       2469.11,
-       -1427.68
+       2807.99,
+       4368.57
       ]
      ],
      "color": "#ffffff",
@@ -7672,12 +6246,12 @@
     {
      "pts": [
       [
-       2469.24,
-       -1424.94
+       2814.65,
+       4366.17
       ],
       [
-       2469.11,
-       -1427.68
+       2807.99,
+       4368.57
       ]
      ],
      "color": "#9b9b9b",
@@ -7686,16 +6260,16 @@
     {
      "pts": [
       [
-       2469.56,
-       -1418.21
+       2826.95,
+       4361.74
       ],
       [
-       2469.34,
-       -1422.95
+       2820.19,
+       4364.17
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 4.8 m (the survey)"
+     "label": "the segment asked about, 7.2 m (the survey)"
     }
    ],
    "options": [
@@ -7709,54 +6283,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r1826281367>0",
-    "walk@r1826281367>1"
+    "walk@r1286582587>0",
+    "walk@r1286582587>1"
    ],
    "poles": [
     [
-     2469.2,
-     -1417.32
+     2827.89,
+     4361.4
     ],
     [
-     2468.88,
-     -1423.99
+     2819.25,
+     4364.51
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r21312471",
-   "class": "walk/survey",
-   "title": "walkers' heads of r21312471 (walk/survey)",
-   "x": -1982.34,
-   "y": -1503.99,
+   "id": "walk@r1286583028",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1286583028 (walk/end/c)",
+   "x": 2811.32,
+   "y": 4367.37,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -1982.01,
-     "y": -1498.1,
+     "x": 2814.65,
+     "y": 4366.17,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -1982.67,
-     "y": -1509.88,
+     "x": 2807.99,
+     "y": 4368.57,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -1980.14,
-     "y": -1496.66,
+     "x": 2815.59,
+     "y": 4365.83,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -1982.55,
-     "y": -1510.84,
+     "x": 2807.05,
+     "y": 4368.91,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -7765,12 +6339,12 @@
     {
      "pts": [
       [
-       -1982.01,
-       -1498.1
+       2826.95,
+       4361.74
       ],
       [
-       -1982.67,
-       -1509.88
+       2807.99,
+       4368.57
       ]
      ],
      "color": "#ffffff",
@@ -7779,16 +6353,30 @@
     {
      "pts": [
       [
-       -1982.01,
-       -1498.1
+       2826.95,
+       4361.74
       ],
       [
-       -1982.67,
-       -1509.88
+       2820.19,
+       4364.17
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       2814.65,
+       4366.17
+      ],
+      [
+       2807.99,
+       4368.57
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 11.8 m (the survey)"
+     "label": "the segment asked about, 7.1 m (the survey)"
     }
    ],
    "options": [
@@ -7802,54 +6390,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r21312471>0",
-    "walk@r21312471>1"
+    "walk@r1286583028>0",
+    "walk@r1286583028>1"
    ],
    "poles": [
     [
-     -1980.14,
-     -1496.66
+     2815.59,
+     4365.83
     ],
     [
-     -1982.55,
-     -1510.84
+     2807.05,
+     4368.91
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r249525975",
-   "class": "walk/survey",
-   "title": "walkers' heads of r249525975 (walk/survey)",
-   "x": -4753.39,
-   "y": 1705.45,
+   "id": "walk@r1399777163",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1399777163 (walk/end/j)",
+   "x": 1107.21,
+   "y": -4644.48,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -4752.61,
-     "y": 1699.76,
+     "x": 1110.08,
+     "y": -4642.24,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -4754.17,
-     "y": 1711.13,
+     "x": 1104.35,
+     "y": -4646.71,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -4751.91,
-     "y": 1698.89,
+     "x": 1110.86,
+     "y": -4641.62,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -4754.17,
-     "y": 1711.13,
+     "x": 1103.56,
+     "y": -4647.33,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -7858,12 +6446,12 @@
     {
      "pts": [
       [
-       -4752.61,
-       1699.76
+       1110.08,
+       -4642.24
       ],
       [
-       -4754.17,
-       1711.13
+       1104.35,
+       -4646.71
       ]
      ],
      "color": "#ffffff",
@@ -7872,16 +6460,16 @@
     {
      "pts": [
       [
-       -4752.61,
-       1699.76
+       1110.08,
+       -4642.24
       ],
       [
-       -4754.17,
-       1711.13
+       1104.35,
+       -4646.71
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 11.5 m (the survey)"
+     "label": "the segment asked about, 7.3 m (the survey)"
     }
    ],
    "options": [
@@ -7895,54 +6483,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r249525975>0",
-    "walk@r249525975>1"
+    "walk@r1399777163>0",
+    "walk@r1399777163>1"
    ],
    "poles": [
     [
-     -4751.91,
-     1698.89
+     1110.86,
+     -4641.62
     ],
     [
-     -4754.17,
-     1711.13
+     1103.56,
+     -4647.33
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r4977200177",
-   "class": "walk/survey",
-   "title": "walkers' heads of r4977200177 (walk/survey)",
-   "x": 2462.73,
-   "y": 593.44,
+   "id": "walk@r1421082233",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1421082233 (walk/end/j)",
+   "x": -4007.4,
+   "y": -6106.85,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 2455.79,
-     "y": 592.21,
+     "x": -4005.81,
+     "y": -6110.64,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 2469.68,
-     "y": 594.68,
+     "x": -4009.0,
+     "y": -6103.07,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 2454.94,
-     "y": 592.14,
+     "x": -4005.42,
+     "y": -6111.56,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 2470.34,
-     "y": 595.16,
+     "x": -4009.39,
+     "y": -6102.15,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -7951,12 +6539,12 @@
     {
      "pts": [
       [
-       2455.79,
-       592.21
+       -4005.81,
+       -6110.64
       ],
       [
-       2469.68,
-       594.68
+       -4009.0,
+       -6103.07
       ]
      ],
      "color": "#ffffff",
@@ -7965,12 +6553,105 @@
     {
      "pts": [
       [
-       2455.79,
-       592.21
+       -4005.81,
+       -6110.64
       ],
       [
-       2469.68,
-       594.68
+       -4009.0,
+       -6103.07
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 8.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1421082233>0",
+    "walk@r1421082233>1"
+   ],
+   "poles": [
+    [
+     -4005.42,
+     -6111.56
+    ],
+    [
+     -4009.39,
+     -6102.15
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1544913133",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1544913133 (walk/end/j)",
+   "x": 434.38,
+   "y": -1602.05,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 427.31,
+     "y": -1602.06,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 441.46,
+     "y": -1602.04,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 426.31,
+     "y": -1602.06,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 442.46,
+     "y": -1602.04,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       427.31,
+       -1602.06
+      ],
+      [
+       441.46,
+       -1602.04
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       427.31,
+       -1602.06
+      ],
+      [
+       441.46,
+       -1602.04
       ]
      ],
      "color": "#3e9dff",
@@ -7988,54 +6669,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r4977200177>0",
-    "walk@r4977200177>1"
+    "walk@r1544913133>0",
+    "walk@r1544913133>1"
    ],
    "poles": [
     [
-     2454.94,
-     592.14
+     426.31,
+     -1602.06
     ],
     [
-     2470.34,
-     595.16
+     442.46,
+     -1602.04
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r645856143~0",
-   "class": "walk/survey",
-   "title": "walkers' heads of r645856143 (walk/survey)",
-   "x": -6835.12,
-   "y": 1536.81,
+   "id": "walk@r242768868~0",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r242768868 (walk/end/c)",
+   "x": 6344.36,
+   "y": -4559.82,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -6834.52,
-     "y": 1540.27,
+     "x": 6343.45,
+     "y": -4560.7,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -6835.72,
-     "y": 1533.35,
+     "x": 6345.28,
+     "y": -4558.93,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -6833.91,
-     "y": 1541.49,
+     "x": 6342.73,
+     "y": -4561.39,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -6835.29,
-     "y": 1531.85,
+     "x": 6346.36,
+     "y": -4557.8,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -8044,12 +6725,12 @@
     {
      "pts": [
       [
-       -6834.52,
-       1540.27
+       6343.45,
+       -4560.7
       ],
       [
-       -6837.23,
-       1524.66
+       6353.51,
+       -4551.0
       ]
      ],
      "color": "#ffffff",
@@ -8058,12 +6739,12 @@
     {
      "pts": [
       [
-       -6836.12,
-       1531.05
+       6347.01,
+       -4557.26
       ],
       [
-       -6837.23,
-       1524.66
+       6353.51,
+       -4551.0
       ]
      ],
      "color": "#9b9b9b",
@@ -8072,16 +6753,16 @@
     {
      "pts": [
       [
-       -6834.52,
-       1540.27
+       6343.45,
+       -4560.7
       ],
       [
-       -6835.72,
-       1533.35
+       6345.28,
+       -4558.93
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 7.0 m (the survey)"
+     "label": "the segment asked about, 2.5 m (the survey)"
     }
    ],
    "options": [
@@ -8095,54 +6776,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r645856143~0>0",
-    "walk@r645856143~0>1"
+    "walk@r242768868~0>0",
+    "walk@r242768868~0>1"
    ],
    "poles": [
     [
-     -6833.91,
-     1541.49
+     6342.73,
+     -4561.39
     ],
     [
-     -6835.29,
-     1531.85
+     6346.36,
+     -4557.8
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r8536619935",
-   "class": "walk/survey",
-   "title": "walkers' heads of r8536619935 (walk/survey)",
-   "x": 3708.55,
-   "y": -2369.47,
+   "id": "walk@r26230958",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r26230958 (walk/end/c)",
+   "x": -311.0,
+   "y": -2305.0,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 3709.08,
-     "y": -2363.24,
+     "x": -318.26,
+     "y": -2308.08,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 3708.02,
-     "y": -2375.7,
+     "x": -303.75,
+     "y": -2301.92,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 3709.26,
-     "y": -2362.33,
+     "x": -319.18,
+     "y": -2308.47,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 3707.91,
-     "y": -2377.18,
+     "x": -302.83,
+     "y": -2301.52,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -8151,12 +6832,12 @@
     {
      "pts": [
       [
-       3709.08,
-       -2363.24
+       -318.26,
+       -2308.08
       ],
       [
-       3708.02,
-       -2375.7
+       -303.75,
+       -2301.92
       ]
      ],
      "color": "#ffffff",
@@ -8165,16 +6846,16 @@
     {
      "pts": [
       [
-       3709.08,
-       -2363.24
+       -318.26,
+       -2308.08
       ],
       [
-       3708.02,
-       -2375.7
+       -303.75,
+       -2301.92
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 12.5 m (the survey)"
+     "label": "the segment asked about, 15.8 m (the survey)"
     }
    ],
    "options": [
@@ -8188,54 +6869,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r8536619935>0",
-    "walk@r8536619935>1"
+    "walk@r26230958>0",
+    "walk@r26230958>1"
    ],
    "poles": [
     [
-     3709.26,
-     -2362.33
+     -319.18,
+     -2308.47
     ],
     [
-     3707.91,
-     -2377.18
+     -302.83,
+     -2301.52
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r8595405203",
-   "class": "walk/survey",
-   "title": "walkers' heads of r8595405203 (walk/survey)",
-   "x": -3524.98,
-   "y": -5539.26,
+   "id": "walk@r3124286900",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r3124286900 (walk/end/j)",
+   "x": -514.01,
+   "y": 1308.86,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -3525.57,
-     "y": -5536.61,
+     "x": -517.2,
+     "y": 1308.6,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": -3524.38,
-     "y": -5541.91,
+     "x": -510.83,
+     "y": 1309.12,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": -3525.57,
-     "y": -5536.61,
+     "x": -518.2,
+     "y": 1308.52,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": -3524.98,
-     "y": -5540.82,
+     "x": -509.8,
+     "y": 1309.24,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -8244,12 +6925,12 @@
     {
      "pts": [
       [
-       -3525.57,
-       -5536.61
+       -517.2,
+       1308.6
       ],
       [
-       -3524.38,
-       -5541.91
+       -510.83,
+       1309.12
       ]
      ],
      "color": "#ffffff",
@@ -8258,16 +6939,16 @@
     {
      "pts": [
       [
-       -3525.57,
-       -5536.61
+       -517.2,
+       1308.6
       ],
       [
-       -3524.38,
-       -5541.91
+       -510.83,
+       1309.12
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 5.4 m (the survey)"
+     "label": "the segment asked about, 6.4 m (the survey)"
     }
    ],
    "options": [
@@ -8281,54 +6962,54 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r8595405203>0",
-    "walk@r8595405203>1"
+    "walk@r3124286900>0",
+    "walk@r3124286900>1"
    ],
    "poles": [
     [
-     -3525.57,
-     -5536.61
+     -518.2,
+     1308.52
     ],
     [
-     -3524.98,
-     -5540.82
+     -509.8,
+     1309.24
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
    "head_kind": "walk"
   },
   {
    "kind": "street head pole",
-   "id": "walk@r9802346338~0",
-   "class": "walk/survey",
-   "title": "walkers' heads of r9802346338 (walk/survey)",
-   "x": 7075.52,
-   "y": 1638.9,
+   "id": "walk@r3686657781~1",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r3686657781 (walk/end/c)",
+   "x": 3110.87,
+   "y": -4008.23,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 7075.1,
-     "y": 1635.64,
+     "x": 3113.46,
+     "y": -4007.87,
      "color": "#ff9e31",
      "label": "end A"
     },
     {
-     "x": 7075.95,
-     "y": 1642.16,
+     "x": 3108.28,
+     "y": -4008.6,
      "color": "#3e9dff",
      "label": "end B"
     },
     {
-     "x": 7074.82,
-     "y": 1634.42,
+     "x": 3114.45,
+     "y": -4007.74,
      "color": "#ffd60a",
      "label": "where the rule stands head A"
     },
     {
-     "x": 7075.92,
-     "y": 1643.24,
+     "x": 3106.78,
+     "y": -4009.12,
      "color": "#ffd60a",
      "label": "where the rule stands head B"
     }
@@ -8337,12 +7018,12 @@
     {
      "pts": [
       [
-       7075.1,
-       1635.64
+       3123.29,
+       -4006.5
       ],
       [
-       7076.92,
-       1649.67
+       3108.28,
+       -4008.6
       ]
      ],
      "color": "#ffffff",
@@ -8351,12 +7032,12 @@
     {
      "pts": [
       [
-       7076.25,
-       1644.44
+       3123.29,
+       -4006.5
       ],
       [
-       7076.92,
-       1649.67
+       3116.71,
+       -4007.42
       ]
      ],
      "color": "#9b9b9b",
@@ -8365,16 +7046,16 @@
     {
      "pts": [
       [
-       7075.1,
-       1635.64
+       3113.46,
+       -4007.87
       ],
       [
-       7075.95,
-       1642.16
+       3108.28,
+       -4008.6
       ]
      ],
      "color": "#3e9dff",
-     "label": "the segment asked about, 6.6 m (the survey)"
+     "label": "the segment asked about, 5.2 m (the survey)"
     }
    ],
    "options": [
@@ -8388,20 +7069,2311 @@
     "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
    },
    "heads": [
-    "walk@r9802346338~0>0",
-    "walk@r9802346338~0>1"
+    "walk@r3686657781~1>0",
+    "walk@r3686657781~1>1"
    ],
    "poles": [
     [
-     7074.82,
-     1634.42
+     3114.45,
+     -4007.74
     ],
     [
-     7075.92,
-     1643.24
+     3106.78,
+     -4009.12
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends) decides 2284 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r645861313",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r645861313 (walk/end/j)",
+   "x": -6283.46,
+   "y": 1520.7,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6283.08,
+     "y": 1515.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -6283.84,
+     "y": 1526.31,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -6283.01,
+     "y": 1514.1,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -6284.46,
+     "y": 1527.11,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -6283.08,
+       1515.09
+      ],
+      [
+       -6283.84,
+       1526.31
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -6283.08,
+       1515.09
+      ],
+      [
+       -6283.84,
+       1526.31
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 11.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r645861313>0",
+    "walk@r645861313>1"
+   ],
+   "poles": [
+    [
+     -6283.01,
+     1514.1
+    ],
+    [
+     -6284.46,
+     1527.11
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r922782905",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r922782905 (walk/end/j)",
+   "x": 1104.44,
+   "y": -4628.75,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1107.31,
+     "y": -4632.27,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1101.57,
+     "y": -4625.22,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1107.94,
+     "y": -4633.05,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1100.94,
+     "y": -4624.44,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1107.31,
+       -4632.27
+      ],
+      [
+       1101.57,
+       -4625.22
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1107.31,
+       -4632.27
+      ],
+      [
+       1101.57,
+       -4625.22
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.1 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r922782905>0",
+    "walk@r922782905>1"
+   ],
+   "poles": [
+    [
+     1107.94,
+     -4633.05
+    ],
+    [
+     1100.94,
+     -4624.44
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t1814848278+t3791255841",
+   "class": "walk/end/j",
+   "title": "walkers' heads of t1814848278 + t3791255841 (walk/end/j)",
+   "x": -1547.45,
+   "y": 880.63,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1548.22,
+     "y": 877.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -1546.69,
+     "y": 884.18,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -1548.43,
+     "y": 876.11,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -1546.48,
+     "y": 885.16,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1548.22,
+       877.09
+      ],
+      [
+       -1546.69,
+       884.18
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -1548.22,
+       877.09
+      ],
+      [
+       -1546.69,
+       884.18
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 7.3 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t1814848278+t3791255841>0",
+    "walk@t1814848278+t3791255841>1"
+   ],
+   "poles": [
+    [
+     -1548.43,
+     876.11
+    ],
+    [
+     -1546.48,
+     885.16
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t5213952127+t5213952128",
+   "class": "walk/end/c",
+   "title": "walkers' heads of t5213952127 + t5213952128 (walk/end/c)",
+   "x": -4548.6,
+   "y": 148.06,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -4548.42,
+     "y": 144.73,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -4548.77,
+     "y": 151.38,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -4548.37,
+     "y": 143.73,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -4548.82,
+     "y": 152.38,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -4548.42,
+       144.73
+      ],
+      [
+       -4548.77,
+       151.38
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -4548.42,
+       144.73
+      ],
+      [
+       -4548.77,
+       151.38
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.7 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t5213952127+t5213952128>0",
+    "walk@t5213952127+t5213952128>1"
+   ],
+   "poles": [
+    [
+     -4548.37,
+     143.73
+    ],
+    [
+     -4548.82,
+     152.38
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1131753530",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1131753530 (walk/lanes/c)",
+   "x": 2133.3,
+   "y": -315.87,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2133.74,
+     "y": -319.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2132.86,
+     "y": -312.65,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2134.01,
+     "y": -321.07,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2132.59,
+     "y": -310.67,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2133.74,
+       -319.09
+      ],
+      [
+       2132.86,
+       -312.65
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2133.74,
+       -319.09
+      ],
+      [
+       2132.86,
+       -312.65
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1131753530>0",
+    "walk@r1131753530>1"
+   ],
+   "poles": [
+    [
+     2134.01,
+     -321.07
+    ],
+    [
+     2132.59,
+     -310.67
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1138616549",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1138616549 (walk/lanes/j)",
+   "x": 1795.13,
+   "y": -1183.92,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1793.49,
+     "y": -1179.33,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1796.78,
+     "y": -1188.51,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1792.82,
+     "y": -1177.44,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1797.45,
+     "y": -1190.39,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1793.49,
+       -1179.33
+      ],
+      [
+       1796.78,
+       -1188.51
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1793.49,
+       -1179.33
+      ],
+      [
+       1796.78,
+       -1188.51
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1138616549>0",
+    "walk@r1138616549>1"
+   ],
+   "poles": [
+    [
+     1792.82,
+     -1177.44
+    ],
+    [
+     1797.45,
+     -1190.39
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1139437759",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1139437759 (walk/lanes/c)",
+   "x": -3956.11,
+   "y": -3080.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3957.69,
+     "y": -3081.21,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -3954.52,
+     "y": -3080.48,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -3959.64,
+     "y": -3081.67,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -3952.57,
+     "y": -3080.03,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3957.69,
+       -3081.21
+      ],
+      [
+       -3954.52,
+       -3080.48
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -3957.69,
+       -3081.21
+      ],
+      [
+       -3954.52,
+       -3080.48
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 3.2 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1139437759>0",
+    "walk@r1139437759>1"
+   ],
+   "poles": [
+    [
+     -3959.64,
+     -3081.67
+    ],
+    [
+     -3952.57,
+     -3080.03
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1140111698",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1140111698 (walk/lanes/j)",
+   "x": 3266.89,
+   "y": -2151.76,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3270.13,
+     "y": -2151.46,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3263.66,
+     "y": -2152.06,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3272.12,
+     "y": -2151.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3261.67,
+     "y": -2152.25,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3288.28,
+       -2149.75
+      ],
+      [
+       3263.66,
+       -2152.06
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3288.28,
+       -2149.75
+      ],
+      [
+       3281.81,
+       -2150.36
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3270.13,
+       -2151.46
+      ],
+      [
+       3263.66,
+       -2152.06
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1140111698>0",
+    "walk@r1140111698>1"
+   ],
+   "poles": [
+    [
+     3272.12,
+     -2151.27
+    ],
+    [
+     3261.67,
+     -2152.25
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1140817568",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1140817568 (walk/lanes/j)",
+   "x": 8031.16,
+   "y": -2640.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 8034.24,
+     "y": -2641.65,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 8028.09,
+     "y": -2639.55,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 8036.14,
+     "y": -2642.29,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 8026.21,
+     "y": -2639.65,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       8058.7,
+       -2649.99
+      ],
+      [
+       8028.09,
+       -2639.55
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       8058.7,
+       -2649.99
+      ],
+      [
+       8051.15,
+       -2647.41
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       8046.17,
+       -2645.71
+      ],
+      [
+       8040.01,
+       -2643.61
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       8034.24,
+       -2641.65
+      ],
+      [
+       8028.09,
+       -2639.55
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1140817568>0",
+    "walk@r1140817568>1"
+   ],
+   "poles": [
+    [
+     8036.14,
+     -2642.29
+    ],
+    [
+     8026.21,
+     -2639.65
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1144981722",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1144981722 (walk/lanes/j)",
+   "x": 2168.52,
+   "y": -4900.86,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2165.47,
+     "y": -4901.97,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2171.58,
+     "y": -4899.76,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2163.59,
+     "y": -4902.65,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2173.23,
+     "y": -4899.17,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2156.37,
+       -4905.25
+      ],
+      [
+       2180.98,
+       -4896.37
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2156.37,
+       -4905.25
+      ],
+      [
+       2161.15,
+       -4903.53
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       2174.87,
+       -4898.57
+      ],
+      [
+       2180.98,
+       -4896.37
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       2165.47,
+       -4901.97
+      ],
+      [
+       2171.58,
+       -4899.76
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1144981722>0",
+    "walk@r1144981722>1"
+   ],
+   "poles": [
+    [
+     2163.59,
+     -4902.65
+    ],
+    [
+     2173.23,
+     -4899.17
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t12492172766+t12492172765",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of t12492172766 + t12492172765 (walk/lanes/c)",
+   "x": 788.35,
+   "y": -4188.83,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 791.38,
+     "y": -4187.66,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 785.32,
+     "y": -4190.0,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 793.24,
+     "y": -4186.95,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 783.77,
+     "y": -4190.59,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       791.38,
+       -4187.66
+      ],
+      [
+       775.77,
+       -4193.68
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       782.22,
+       -4191.19
+      ],
+      [
+       775.77,
+       -4193.68
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       791.38,
+       -4187.66
+      ],
+      [
+       785.32,
+       -4190.0
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t12492172766+t12492172765>0",
+    "walk@t12492172766+t12492172765>1"
+   ],
+   "poles": [
+    [
+     793.24,
+     -4186.95
+    ],
+    [
+     783.77,
+     -4190.59
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1295535143",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1295535143 (walk/lanes/j)",
+   "x": 3243.47,
+   "y": -5026.26,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3246.39,
+     "y": -5024.83,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3240.55,
+     "y": -5027.7,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3247.46,
+     "y": -5024.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3238.76,
+     "y": -5028.58,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3255.05,
+       -5020.59
+      ],
+      [
+       3240.55,
+       -5027.7
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3255.05,
+       -5020.59
+      ],
+      [
+       3248.54,
+       -5023.78
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3246.39,
+       -5024.83
+      ],
+      [
+       3240.55,
+       -5027.7
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1295535143>0",
+    "walk@r1295535143>1"
+   ],
+   "poles": [
+    [
+     3247.46,
+     -5024.31
+    ],
+    [
+     3238.76,
+     -5028.58
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1297848029",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1297848029 (walk/lanes/j)",
+   "x": 4452.52,
+   "y": 2197.39,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4453.37,
+     "y": 2192.59,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4451.68,
+     "y": 2202.19,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4453.55,
+     "y": 2191.53,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4451.18,
+     "y": 2203.19,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4454.86,
+       2184.06
+      ],
+      [
+       4451.68,
+       2202.19
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4454.86,
+       2184.06
+      ],
+      [
+       4453.74,
+       2190.47
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       4453.37,
+       2192.59
+      ],
+      [
+       4451.68,
+       2202.19
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1297848029>0",
+    "walk@r1297848029>1"
+   ],
+   "poles": [
+    [
+     4453.55,
+     2191.53
+    ],
+    [
+     4451.18,
+     2203.19
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1551150112",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1551150112 (walk/lanes/c)",
+   "x": -1520.13,
+   "y": -2969.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1523.37,
+     "y": -2968.94,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -1516.9,
+     "y": -2969.53,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -1525.36,
+     "y": -2968.76,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -1514.91,
+     "y": -2969.71,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1523.37,
+       -2968.94
+      ],
+      [
+       -1516.9,
+       -2969.53
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -1523.37,
+       -2968.94
+      ],
+      [
+       -1516.9,
+       -2969.53
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1551150112>0",
+    "walk@r1551150112>1"
+   ],
+   "poles": [
+    [
+     -1525.36,
+     -2968.76
+    ],
+    [
+     -1514.91,
+     -2969.71
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1573170647",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1573170647 (walk/lanes/j)",
+   "x": 4713.74,
+   "y": -3742.82,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4718.03,
+     "y": -3745.15,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4709.46,
+     "y": -3740.5,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4719.79,
+     "y": -3746.1,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4707.7,
+     "y": -3739.55,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4718.03,
+       -3745.15
+      ],
+      [
+       4709.46,
+       -3740.5
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4718.03,
+       -3745.15
+      ],
+      [
+       4709.46,
+       -3740.5
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1573170647>0",
+    "walk@r1573170647>1"
+   ],
+   "poles": [
+    [
+     4719.79,
+     -3746.1
+    ],
+    [
+     4707.7,
+     -3739.55
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1573170653",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1573170653 (walk/lanes/j)",
+   "x": 4742.84,
+   "y": -3717.08,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4741.45,
+     "y": -3717.92,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4744.24,
+     "y": -3716.24,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4739.74,
+     "y": -3718.96,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4745.95,
+     "y": -3715.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4741.45,
+       -3717.92
+      ],
+      [
+       4744.24,
+       -3716.24
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4741.45,
+       -3717.92
+      ],
+      [
+       4744.24,
+       -3716.24
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 3.2 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1573170653>0",
+    "walk@r1573170653>1"
+   ],
+   "poles": [
+    [
+     4739.74,
+     -3718.96
+    ],
+    [
+     4745.95,
+     -3715.2
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r282777488",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r282777488 (walk/lanes/c)",
+   "x": 346.47,
+   "y": -7302.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 343.91,
+     "y": -7300.63,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 349.02,
+     "y": -7304.65,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 342.57,
+     "y": -7299.57,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 350.59,
+     "y": -7305.89,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       336.12,
+       -7294.49
+      ],
+      [
+       349.02,
+       -7304.65
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       336.12,
+       -7294.49
+      ],
+      [
+       341.23,
+       -7298.51
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       343.91,
+       -7300.63
+      ],
+      [
+       349.02,
+       -7304.65
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r282777488>0",
+    "walk@r282777488>1"
+   ],
+   "poles": [
+    [
+     342.57,
+     -7299.57
+    ],
+    [
+     350.59,
+     -7305.89
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r302672908",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r302672908 (walk/lanes/c)",
+   "x": 3334.83,
+   "y": -5970.7,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3336.92,
+     "y": -5966.3,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3332.74,
+     "y": -5975.11,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3337.78,
+     "y": -5964.49,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3331.89,
+     "y": -5976.92,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3336.92,
+       -5966.3
+      ],
+      [
+       3332.74,
+       -5975.11
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3336.92,
+       -5966.3
+      ],
+      [
+       3332.74,
+       -5975.11
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r302672908>0",
+    "walk@r302672908>1"
+   ],
+   "poles": [
+    [
+     3337.78,
+     -5964.49
+    ],
+    [
+     3331.89,
+     -5976.92
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r360015761",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r360015761 (walk/lanes/j)",
+   "x": 5921.24,
+   "y": -2722.41,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5924.45,
+     "y": -2722.95,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 5918.04,
+     "y": -2721.88,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 5926.42,
+     "y": -2723.28,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 5916.06,
+     "y": -2721.55,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5924.45,
+       -2722.95
+      ],
+      [
+       5918.04,
+       -2721.88
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       5924.45,
+       -2722.95
+      ],
+      [
+       5918.04,
+       -2721.88
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r360015761>0",
+    "walk@r360015761>1"
+   ],
+   "poles": [
+    [
+     5926.42,
+     -2723.28
+    ],
+    [
+     5916.06,
+     -2721.55
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r426177018",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r426177018 (walk/lanes/c)",
+   "x": 2110.43,
+   "y": -310.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2107.2,
+     "y": -310.97,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2113.66,
+     "y": -310.23,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2105.22,
+     "y": -311.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2115.65,
+     "y": -310.0,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2107.2,
+       -310.97
+      ],
+      [
+       2113.66,
+       -310.23
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2107.2,
+       -310.97
+      ],
+      [
+       2113.66,
+       -310.23
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r426177018>0",
+    "walk@r426177018>1"
+   ],
+   "poles": [
+    [
+     2105.22,
+     -311.2
+    ],
+    [
+     2115.65,
+     -310.0
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r696828064",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r696828064 (walk/lanes/c)",
+   "x": 5673.09,
+   "y": 3165.65,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5670.41,
+     "y": 3163.82,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 5675.78,
+     "y": 3167.48,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 5668.96,
+     "y": 3162.83,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 5677.43,
+     "y": 3168.6,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5662.14,
+       3158.18
+      ],
+      [
+       5675.78,
+       3167.48
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       5662.14,
+       3158.18
+      ],
+      [
+       5667.51,
+       3161.84
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       5670.41,
+       3163.82
+      ],
+      [
+       5675.78,
+       3167.48
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r696828064>0",
+    "walk@r696828064>1"
+   ],
+   "poles": [
+    [
+     5668.96,
+     3162.83
+    ],
+    [
+     5677.43,
+     3168.6
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r701270432",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r701270432 (walk/lanes/j)",
+   "x": -3302.23,
+   "y": -1175.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3301.6,
+     "y": -1178.42,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -3302.87,
+     "y": -1172.05,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -3301.2,
+     "y": -1180.38,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -3303.26,
+     "y": -1170.08,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3301.6,
+       -1178.42
+      ],
+      [
+       -3302.87,
+       -1172.05
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -3301.6,
+       -1178.42
+      ],
+      [
+       -3302.87,
+       -1172.05
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r701270432>0",
+    "walk@r701270432>1"
+   ],
+   "poles": [
+    [
+     -3301.2,
+     -1180.38
+    ],
+    [
+     -3303.26,
+     -1170.08
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r7375492285",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r7375492285 (walk/lanes/c)",
+   "x": 1789.26,
+   "y": -4670.06,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1789.13,
+     "y": -4666.81,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1789.38,
+     "y": -4673.31,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1789.06,
+     "y": -4665.14,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1789.46,
+     "y": -4675.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1788.74,
+       -4656.97
+      ],
+      [
+       1789.38,
+       -4673.31
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1788.74,
+       -4656.97
+      ],
+      [
+       1789.0,
+       -4663.47
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       1789.13,
+       -4666.81
+      ],
+      [
+       1789.38,
+       -4673.31
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r7375492285>0",
+    "walk@r7375492285>1"
+   ],
+   "poles": [
+    [
+     1789.06,
+     -4665.14
+    ],
+    [
+     1789.46,
+     -4675.31
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
    "head_kind": "walk"
   },
   {

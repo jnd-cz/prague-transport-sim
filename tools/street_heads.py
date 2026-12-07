@@ -27,7 +27,7 @@ the survey's areas a walker crosses along it (road, parking, tram, rail, cycle),
 island, a median, a sidewalk) is WAIT m deep or more, within the walk's ends; a crossing no run covers spans its
 road's lanes or TRACK_HALF m either side of its track. Keyed `walk@{crossing keys joined by +}>{0|1}` (`{walk}~{n}`
 for a run no crossing is mapped on), end 0 toward the first crossing's end 0; its pole the survey's signal point within
-WALK_REACH m of the end, else the end. Both ends are one signal group. `button` where OSM tags a crossing of it
+WALK_REACH m of the end, else BACK m past the end on the walk's line, onto the sidewalk or island. Both ends are one signal group. `button` where OSM tags a crossing of it
 `button_operated=yes`.
 
 **A head's class** (`cls`) says how its place was decided, for the review set by rule and sample: car `survey` (a
@@ -62,6 +62,10 @@ TRACK_HALF = 1.6   # m either side of a track's crossing a walker crosses where 
 WALK_JOIN = 2.0    # m: two crossings' ends this near, or an end on the other's node, are one walk
 SEG_MIN = 1.5      # m: a run of crossed survey area shorter than this, with no crossing mapped on it, is no segment
 BEYOND = 12.0      # m past the walk's ends a run it crosses may go on to its edge
+BACK = {"survey": 1.0, "lanes": 2.0}    # m past a segment's end, on the walk's line, its head stands with no survey
+# point near: on the survey's area 1.0 (the maintainer's 20 heads 0.87 m median, the survey's own points 1.0 m), past the
+# lanes' guess at the kerb 2.0 (their 20 heads 2.26 m: parking and the gutter lie outside the lanes); half the waiting
+# area's depth at most between two segments of one walk (2026-12-07, #1035)
 # road classes that get a car head only where OSM maps their signal or a zebra before the junction: driveways, parking
 # aisles and park ways meeting a signalled junction's node had nothing mapped (3 of 10 junction's-edge approaches
 # sampled on the orthophoto), a bus road with its painted line before the zebra had (#1035, 2026-12-07)
@@ -435,15 +439,17 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
             moves = {"crossing": ks[0] if ks else wk, "crossings": ks, **({"roads": roads_} if roads_ else {}),
                      **({"tracks": tracks} if tracks else {})}
             pts = [(ox + ux * a, oy + uy * a), (ox + ux * b, oy + uy * b)]
+            gaps = (a - segs[n - 1][1] if n else math.inf, segs[n + 1][0] - b if n + 1 < len(segs) else math.inf)
             for k_, (ex, ey) in enumerate(pts):
                 fx, fy = pts[1 - k_]
                 got = survey_near(tree, S, ex, ey, WALK_REACH)
+                back = min(BACK[basis], gaps[k_] / 2) * (-1 if k_ == 0 else 1)
                 cls = "survey" if got else ("end" if basis == "survey" else "lanes")
                 out.append({"id": f"walk@{key}>{k_}", "kind": "walk", "ctl": cc, "group": f"walk@{key}",
                             "stop": [round(ex, 2), round(ey, 2)], "faces": [round(fx, 2), round(fy, 2)],
                             "moves": moves, "cls": cls, "seg": round(b - a, 2), "basis": basis,
                             "walk": [[round(ox + ux * t, 2), round(oy + uy * t, 2)] for t in (segs[0][0], segs[-1][1])],
-                            "pole": got[1] if got else [round(ex, 2), round(ey, 2)],
+                            "pole": got[1] if got else [round(ex + ux * back, 2), round(ey + uy * back, 2)],
                             "poleSrc": "survey" if got else "rule", **({"poleId": int(got[0])} if got else {}),
                             **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {})})
     return out, none

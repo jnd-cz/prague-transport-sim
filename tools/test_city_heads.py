@@ -123,10 +123,14 @@ class Answers(unittest.TestCase):
 class WalkAnswers(unittest.TestCase):
     def test_a_segment_card_answers_both_its_heads(self):
         c = {"id": "walk@r2", "heads": ["walk@r2>0", "walk@r2>1"], "poles": [[0.0, -3.0], [0.0, 3.0]],
-             "class": "walk/end", "x": 0.0, "y": 0.0}
+             "class": "walk/end", "x": 0.0, "y": 0.0,
+             "marks": [{"x": 0.0, "y": -2.0, "label": "end A"}, {"x": 0.0, "y": 2.0, "label": "end B"}]}
         a, b = ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.5, "py": -3.5, "px2": 0.0, "py2": 3.0}, "d")
         self.assertEqual((a["id"], a["pole"], a["kept"], b["id"], b["pole"], b["kept"]),
                          ("walk@r2>0", [0.5, -3.5], True, "walk@r2>1", [0.0, 3.0], True))
+        # (clicked B's head first: each click is its nearer end's)
+        a, b = ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.0, "py": 3.0, "px2": 0.5, "py2": -3.5}, "d")
+        self.assertEqual((a["pole"], b["pole"]), ([0.5, -3.5], [0.0, 3.0]))
         self.assertEqual([f["head"] for f in ch.street_fact(c, {"v": ch.WALK_NONE}, "d")], [False, False])
         self.assertEqual(ch.street_fact(c, {"v": ch.WALK_SEG, "note": "to the island"}, "d"),
                          "the segment drawn wrong: to the island")
