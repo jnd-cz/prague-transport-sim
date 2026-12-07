@@ -14,6 +14,7 @@
 // Verdicts (#136): a button per answer and a note on the card, saved per line (src/verdicts.js) on the
 // server; tools/deploy.py --pull-reviews (or reports/reviews/ locally) hands them to the agent.
 import * as THREE from 'three';
+import { cardChart } from './cardChart.js';
 import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
@@ -169,7 +170,7 @@ export class Review {
     this._names();
     this._ui();
     this.file = url || null; // (the findings file it was opened with: the list starts on it)
-    this.verdicts = new Verdicts(`line${data.line}`, { line: data.line, file: url || null }, () => this._sync());
+    this.verdicts = new Verdicts(data.city ? 'city' : `line${data.line}`, { line: data.line, file: url || null }, () => this._sync());
     this._input();
     this._track();
     // findings: the data's own, then the file's
@@ -180,10 +181,10 @@ export class Review {
       this.findings.push(...kerbFindings(data.dtm), ...grouped(pts));
     }
     this.ready = (url ? loadFindings(url).then((items) => this.findings.push(...items))
-      .catch((e) => this._note(`could not read ${url}: ${e.message}`)) : Promise.resolve()).then(() => {
+      .catch((e) => { this.unread = `could not read ${url}: ${e.message}`; this._note(this.unread); }) : Promise.resolve()).then(() => {
       for (const f of this.findings) {
         f.z ??= ground.at(f.x, f.y);
-        const n = route.nearest(f.x, f.y);
+        const n = route ? route.nearest(f.x, f.y) : null;
         f.s = n ? Math.round(n.s) : null;
       }
       this._filters();
@@ -199,7 +200,7 @@ export class Review {
         this._note(`${this.list.length} findings: tap a pin or choose one in the list`);
       }
       else if (this.list.length) this.select(0);
-      else { const p = route.at(0); this.T = { x: p.x, y: p.y, z: ground.at(p.x, p.y) }; }
+      else if (route) { const p = route.at(0); this.T = { x: p.x, y: p.y, z: ground.at(p.x, p.y) }; }
       // (the address's views over the place: its marks, its height layer, its section, its parts hidden)
       const v = this.view;
       this.views.marks();
@@ -239,9 +240,61 @@ export class Review {
   }
 
   where(x, y) {
-    const n = this.route.nearest(x, y), stops = this.data.stops;
-    const st = n ? stops.reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs(a.s - n.s) ? b : a)) : null;
-    return { street: this.streetAt(x, y), stop: st?.name, ds: st ? Math.round(n.s - st.s) : null, s: n ? Math.round(n.s) : null, d: n ? Math.round(n.d) : null };
+    const n = this.route ? this.route.nearest(x, y) : null, stops = this.data.stops;
+    const st = n && stops.length ? stops.reduce((a, b) => (Math.abs(b.s - n.s) < Math.abs(a.s - n.s) ? b : a)) : null;
+    return { street: this.streetAt(x, y), quarter: this.quarterAt(x, y),
+      stop: st?.name, ds: st ? Math.round(n.s - st.s) : null, s: n ? Math.round(n.s) : null, d: n ? Math.round(n.d) : null };
+  }
+
+  // the city's quarter a place lies in: OSM's nearest place node of a suburb, a quarter or a neighbourhood within 1.5 km
+  // (data/city.names.json, tools/city_names.py: a name to find the place by, not a boundary)
+  quarterAt(x, y) {
+    let best = null, bd = 1500;
+    for (const p of this.data.places || []) {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd) { bd = d; best = p.n; }
+    }
+    return best;
+  }
+
+  // the track edge nearest a place within 30 m, on the city's tiles: { e, s: metres along it from its first node, d }
+  edgeAt(x, y) {
+    let best = null;
+    for (const t of this.data.tracks || []) {
+      if (t.e === undefined) continue;
+      let acc = 0;
+      for (let i = 1; i < t.p.length; i++) {
+        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i], dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy;
+        const u = L ? Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L)) : 0, d = Math.hypot(x - x0 - u * dx, y - y0 - u * dy);
+        if (d < 30 && (!best || d < best.d)) best = { e: t.e, s: Math.round(acc + u * Math.sqrt(L)), d: Math.round(d) };
+        acc += Math.sqrt(L);
+      }
+    }
+    return best;
+  }
+
+  // Mapy.com's street panorama at a finding, in a frame beside the map (pano.html, src/pano.js, #1107): a page of its
+  // own, so that Mapy.com's script runs under that page's policy, not the game's. `open`: the card's button, which
+  // shows it or closes it; else an open one moves to the card chosen.
+  _pano(f, open = false) {
+    if (!f) return;
+    if (open && this.pano) { this.pano.remove(); this.pano = null; return; }
+    const L = this.links(f.x, f.y), yaw = Math.round(((this.yaw * 180) / Math.PI + 360) % 360);
+    if (this.pano) {
+      this.pano.querySelector('iframe').contentWindow?.postMessage({ type: 'pano', lat: L.lat, lon: L.lon, yaw }, location.origin);
+      return;
+    }
+    const box = (this.pano = document.createElement('div'));
+    box.id = 'rvPano';
+    const frame = document.createElement('iframe');
+    frame.title = 'Street panorama';
+    frame.src = `pano.html?lat=${L.lat.toFixed(6)}&lon=${L.lon.toFixed(6)}&yaw=${yaw}`;
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.title = 'close the panorama';
+    close.addEventListener('click', () => { box.remove(); this.pano = null; });
+    box.append(frame, close);
+    document.body.appendChild(box);
   }
 
   // ------------------------------------------------------------------ links
@@ -280,6 +333,14 @@ body.review #gl { touch-action: none }
 #review .rvCard .dim, #review .dim { opacity: .7 }
 /* (the card first: a taller one, e.g. a track-height chart, scrolls on its own, the list keeps four rows, #178) */
 #review .rvList { overflow: auto; flex: 1 1 0; min-height: 16em }
+/* (the panel as tall as the window: the list takes what the card leaves, not four rows on a tall screen, #1107) */
+#review:not(.min) { height: 100% }
+/* (the street panorama beside the map, #1107: the map's left half, under the credit; a phone's over the sheet) */
+#rvPano { position: fixed; left: 8px; bottom: 8px; width: min(48vw, calc(100vw - 404px)); height: 52vh; z-index: 59; background: #14171c;
+  border: 1px solid #444; border-radius: 8px; overflow: hidden }
+#rvPano iframe { width: 100%; height: 100%; border: 0; display: block }
+#rvPano > button { position: absolute; top: 2px; right: 4px; min-height: 0; width: 26px; height: 26px; font: 16px/1 system-ui, sans-serif; color: #eee;
+  background: rgba(30,34,42,.9); border: 1px solid #555; border-radius: 6px; cursor: pointer }
 #review .rvItem { padding: 8px 10px; border-top: 1px solid #2a2a2a; cursor: pointer }
 #review .rvItem.sel { background: #3a4250 }
 #review .rvItem .sw, #review .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px }
@@ -298,19 +359,20 @@ body.review #gl { touch-action: none }
 #review label.chk input { width: 18px; height: 18px; margin: 0 }
 #review.min .rvList, #review.min .rvRow.more, #review.min .legend { display: none }
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
-  #review { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 52vh; border-radius: 12px 12px 0 0; font-size: 14px;
+  #review, #review:not(.min) { top: auto; bottom: 0; left: 0; right: 0; width: auto; height: auto; max-height: 52vh; border-radius: 12px 12px 0 0; font-size: 14px;
     overflow-y: auto; display: block }
   #review .rvList { overflow: visible; min-height: 0 }
   #review .rvCard { overflow: visible }
   #review button, #review select, #review a.btn { min-height: 42px; padding: 8px 12px }
   #review .rvItem { padding: 11px 12px }
+  #rvPano { left: 4px; right: 4px; top: 4px; bottom: auto; width: auto; height: 44vh }
 }`;
     document.head.appendChild(css);
     document.body.classList.add('review');
     const box = (this.box = document.createElement('div'));
     box.id = 'review';
     box.innerHTML = `
-<div class="rvHead"><b>Review · line ${this.data.line}</b><span class="dim" id="rvCount"></span><button id="rvLay">Layers</button><button id="rvMin" title="fold the panel">▾</button></div>
+<div class="rvHead"><b>Review · ${this.data.city ? 'city' : `line ${this.data.line}`}</b><span class="dim" id="rvCount"></span><button id="rvLay">Layers</button><button id="rvMin" title="fold the panel">▾</button></div>
 <div class="rvRow more" id="rvLayers"></div>
 <div class="legend" id="rvLegend">${Object.entries(CLASS_COLORS).map(([c, col]) => `<span><span class="sw" style="background:${col}"></span>${c}</span>`).join('')}</div>
 <div class="legend" id="rvTrackLegend">tracks: ${Object.entries(TRACK_COLORS).map(([c, col]) => `<span><span class="sw" style="background:${col}"></span>${c}</span>`).join('')}</div>
@@ -369,6 +431,7 @@ body.review #gl { touch-action: none }
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.go) this.select(Math.max(0, Math.min(this.list.length - 1, this.cur + +b.dataset.go)));
+      if (b.dataset.pano) this._pano(this.list[this.cur], true);
       if (this.placing?.n === 'many') {   // (its own button saves the points placed; another answer drops them)
         if (this.placing.b === b) { this._placedMany(); return; }
         this.placing = null;
@@ -398,7 +461,12 @@ body.review #gl { touch-action: none }
     this.$ = $;
   }
 
-  _note(msg) { this.$('rvCard').innerHTML = `<span class="dim">${msg}</span>`; }
+  _note(msg) {
+    const s = document.createElement('span');
+    s.className = 'dim';
+    s.textContent = msg;
+    this.$('rvCard').replaceChildren(s);
+  }
 
   _filters() {
     const sel = this.$('rvFilter'), by = {};
@@ -428,7 +496,7 @@ body.review #gl { touch-action: none }
       const r = this._answer(f);
       const lines = f.kind === 'trackheight' ? ` · lines ${[...new Set(f.spans.map((s) => s.line))].sort((a, b) => a - b).join(', ')}` : '';
       return `<div class="rvItem${r?.v ? ' done' : ''}" data-i="${i}"><span class="sw" style="background:${SRC_COLORS[f.src]}"></span><b>${esc(f.kind)}</b>${f.title ? ` · ${esc(f.title)}` : ''}${lines} · ${f.mag.toFixed(0)}${r?.v ? ` · <span class="vd">✓ ${esc(r.v)}</span>` : ''}<br>
-<span class="dim">${w.street || w.stop || ''}${w.s !== null ? ` · s ${w.s} m` : ''}</span></div>`;
+<span class="dim">${esc([w.street || w.stop, w.quarter].filter(Boolean).join(', '))}${w.s !== null ? ` · s ${w.s} m` : ''}</span></div>`;
     }).join('') + (this.list.length > 400 ? `<div class="rvItem dim">… ${this.list.length - 400} more (narrow the filter)</div>` : '');
     this.cur = -1;
     this._markers();
@@ -444,7 +512,9 @@ body.review #gl { touch-action: none }
       const response = await fetch('data/lines.json');
       if (!response.ok) throw new Error('line list unavailable');
       const lines = await response.json();
-      const stores = await Promise.all(lines.filter((l) => String(l.line) !== String(this.data.line)).map((l) => readLineAnswers(`line${l.line}`)));
+      // (and the city's store, where review mode on the city's tiles saves, #1107)
+      const others = [...lines.filter((l) => String(l.line) !== String(this.data.line)).map((l) => `line${l.line}`), ...(this.data.city ? [] : ['city'])];
+      const stores = await Promise.all(others.map((n) => readLineAnswers(n)));
       this.otherAnswers = {};
       for (const store of stores) for (const [k, v] of Object.entries(store.items))
         if (!this.otherAnswers[k] || (v.t || 0) >= (this.otherAnswers[k].t || 0)) this.otherAnswers[k] = v;
@@ -459,6 +529,11 @@ body.review #gl { touch-action: none }
     this.cur = i;
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
+    // (on the city's tiles a place's ground comes with its tile, as the window reaches it: its height then, #1107)
+    if (this.data.city) this.ground.later(f.x, f.y, () => {
+      f.z = this.ground.at(f.x, f.y);
+      if (this.list[this.cur] === f) { this.T.z = f.z; this._render(); }
+    });
     if (this.dist > 120) this.dist = 60;
     this.box.querySelectorAll('.rvItem').forEach((r) => r.classList.toggle('sel', +r.dataset.i === i));
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
@@ -469,6 +544,7 @@ body.review #gl { touch-action: none }
     if (manyOf(f) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
     else if (this.layers.flat) { this.orthoAt = null; this._ortho(); }
     this._card(f);
+    if (this.pano) this._pano(f);
     this.$('rvCard').scrollTop = 0;
     this._highlight(f);
     this._render();
@@ -476,7 +552,11 @@ body.review #gl { touch-action: none }
 
   _card(f) {
     const w = this.where(f.x, f.y), L = this.links(f.x, f.y);
-    const place = [w.street, w.stop && `${w.stop} ${w.ds >= 0 ? '+' : '−'}${Math.abs(w.ds)} m`].filter(Boolean).join(' · ');
+    const place = [w.street, w.quarter, w.stop && `${w.stop} ${w.ds >= 0 ? '+' : '−'}${Math.abs(w.ds)} m`].filter(Boolean).join(' · ');
+    // (where along the track: our route's s, or on the city's tiles the nearest edge and the metres along it)
+    const edge = this.route ? null : this.edgeAt(f.x, f.y); // (for the card alone: the list asks where() of every finding)
+    const along = edge ? `edge ${edge.e}, ${edge.s} m along it${edge.d ? `, ${edge.d} m beside` : ''}`
+      : w.s !== null ? `s ${w.s} m, ${w.d} m from the track` : '';
     this.$('rvCard').innerHTML = `
 <div><span class="kind">${esc(f.kind)}</span> <span class="dim">(${f.src}, ${this.cur + 1} / ${this.list.length})</span></div>
 <div>${esc(f.info)}</div>
@@ -484,12 +564,13 @@ ${f.cls ? `<div class="dim" id="rvRule">${ruleText(f.cls)}</div>` : ''}
 ${f.marks ? `<div class="dim">${f.marks.map((m) => `<span style="color:${esc(m.color || '#fff')}">●</span> ${esc(m.label || '')}`).join(' · ')}</div>` : ''}
 ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>
-<div class="dim">${place || '—'}<br>s ${w.s ?? '?'} m, ${w.d ?? '?'} m from the track · x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
-<div class="rvRow" style="padding:6px 0 0">${['Mapillary', 'Panoramax', 'Mapy.com', 'Street View'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k}</a>`).join('')}</div>
+<div class="dim" id="rvPlace">${esc(place) || '—'}<br>${along ? `${along} · ` : ''}x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
+<div class="rvRow" style="padding:6px 0 0"><button data-pano="1" title="Mapy.com's street panorama beside the map">Panorama</button>${['Mapy.com', 'Street View', 'Mapillary', 'Panoramax'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k === 'Mapy.com' ? 'Mapy.com aerial' : k}</a>`).join('')}</div>
 <div class="rvRow" style="padding:6px 0 0"><button data-go="-1">◀ prev</button><button data-go="1">next ▶</button><button data-copy="1">Copy link</button></div>
 <div id="rvSrc">${this._srcHtml(f)}</div>
 ${this._verdictHtml(f)}`;
-    this.heightChart = f.kind === 'trackheight' ? heightProfile(f, this.route, this.ground.profile) : null;
+    // (a track-height decision's profile along our route, or the chart the card itself carries, src/cardChart.js)
+    this.heightChart = f.kind === 'trackheight' && this.route ? heightProfile(f, this.route, this.ground.profile) : cardChart(f);
     if (this.heightChart) {
       this.$('rvHeight').innerHTML = this.heightChart.html;
       const svg = this.$('heightProfile');
@@ -499,22 +580,24 @@ ${this._verdictHtml(f)}`;
         svg.querySelectorAll(`[data-series="${button.dataset.heightSeries}"]`).forEach((item) => { item.style.display = visible ? '' : 'none'; });
       }));
       const preview = this.$('rvPreview');
-      this.$('rvCard').querySelectorAll('button[data-v]').forEach((button) => {
-        const show = () => {
-          const answer = options(f)[+button.dataset.v];
-          const reason = this.$('rvNote')?.value.trim() ? 'A note keeps this answer held for review.' :
-            f.answer_explanations?.[answer] || (['other level (deck / under)', 'unsure'].includes(answer) ? 'This answer stays held for review.' : null);
-          const hasPreview = !reason && !!f.answer_previews?.[answer];
-          svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = hasPreview && item.dataset.preview === answer ? '' : 'none'; });
-          preview.textContent = reason ? `Held: ${reason}` : hasPreview ? 'Orange: imported profile at sampled points (DI keeps priority). Uncovered spans keep their existing rule.' : 'Preview unavailable: regenerate the findings file.';
-        };
-        button.addEventListener('mouseenter', show); button.addEventListener('focus', show);
-        const clear = () => {
-          if (button.matches(':focus, :hover')) return;
-          preview.textContent = ''; svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = 'none'; });
-        };
-        button.addEventListener('mouseleave', clear); button.addEventListener('blur', clear);
-      });
+      if (preview) {
+        this.$('rvCard').querySelectorAll('button[data-v]').forEach((button) => {
+          const show = () => {
+            const answer = options(f)[+button.dataset.v];
+            const reason = this.$('rvNote')?.value.trim() ? 'A note keeps this answer held for review.' :
+              f.answer_explanations?.[answer] || (['other level (deck / under)', 'unsure'].includes(answer) ? 'This answer stays held for review.' : null);
+            const hasPreview = !reason && !!f.answer_previews?.[answer];
+            svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = hasPreview && item.dataset.preview === answer ? '' : 'none'; });
+            preview.textContent = reason ? `Held: ${reason}` : hasPreview ? 'Orange: imported profile at sampled points (DI keeps priority). Uncovered spans keep their existing rule.' : 'Preview unavailable: regenerate the findings file.';
+          };
+          button.addEventListener('mouseenter', show); button.addEventListener('focus', show);
+          const clear = () => {
+            if (button.matches(':focus, :hover')) return;
+            preview.textContent = ''; svg.querySelectorAll('[data-preview]').forEach((item) => { item.style.display = 'none'; });
+          };
+          button.addEventListener('mouseleave', clear); button.addEventListener('blur', clear);
+        });
+      }
       const pick = (e) => {
         const r = svg.getBoundingClientRect(), chart = this.heightChart;
         const px = (e.clientX - r.left) / r.width * chart.width;
@@ -549,6 +632,7 @@ ${this._verdictHtml(f)}`;
   _loadSource() {
     if (this.src !== undefined) return;
     this.src = null;
+    if (this.data.city) return; // (the survey's source lines are a line's file)
     fetch(`data/line${this.data.line}.zps.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((j) => {
       // per line: kind, level, height class, flat x,y,z; bounding boxes for the near layer
       this.src = j.lines.map((l) => { const p = l.slice(3); return { k: j.kinds[l[0]], l: l[1], h: l[2], p, box: bboxFlat(p) }; });
@@ -648,17 +732,32 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       this._card(f);
     } else if (this.atPlace) this.cur = -1;
     else if (this.list.length) this.select(Math.min(Math.max(this.cur, 0), this.list.length - 1));
-    else { this.cur = -1; this.$('rvCard').innerHTML = '<div class="dim">nothing left in this list</div>'; }
+    else { this.cur = -1; this._note(this.unread || 'nothing left in this list'); }
   }
 
   // ------------------------------------------------------------------ layers
   // our track: a 1.2 m ribbon over everything (WebGL draws lines 1 px wide whatever their width)
   _track() {
     const pos = [], idx = [], r = this.route, prof = this.ground.profile;
-    for (let s = 0, i = 0; s <= r.length; s += 3, i++) {
+    if (r) for (let s = 0, i = 0; s <= r.length; s += 3, i++) {
       const p = r.at(s), z = prof.height(s) + 0.4;
       pos.push(p.x + p.hy * 0.6, z, -(p.y - p.hx * 0.6), p.x - p.hy * 0.6, z, -(p.y + p.hx * 0.6));
       if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    }
+    // (the city's tiles, src/cityMain.js: no route of ours, every edge's ribbon along its own heights: a rail 7 cm
+    // wide is under a pixel from 90 m, and the first card's place looked off the track, #1107)
+    else for (const t of this.data.tracks || []) {
+      if (!t.zs || t.p.length < 2) continue;
+      let acc = 0, prev = -1;
+      for (let i = 0; i < t.p.length; i++) {
+        if (i) acc += Math.hypot(t.p[i][0] - t.p[i - 1][0], t.p[i][1] - t.p[i - 1][1]);
+        const a = t.p[Math.max(0, i - 1)], c = t.p[Math.min(t.p.length - 1, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+        const hx = (c[0] - a[0]) / d, hy = (c[1] - a[1]) / d, f = Math.min(t.zs.length - 1.001, acc / 2), k = Math.floor(f);
+        const z = t.zs[k] + (t.zs[k + 1] - t.zs[k]) * (f - k) + 0.4, base = pos.length / 3;
+        pos.push(t.p[i][0] + hy * 0.6, z, -(t.p[i][1] - hx * 0.6), t.p[i][0] - hy * 0.6, z, -(t.p[i][1] + hx * 0.6));
+        if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+        prev = base;
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -850,7 +949,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     }
     if (f.kind === 'trackheight') for (const span of f.spans) {
       const pts = span.profile.map((p) => {
-        const n = this.route.nearest(...p.xy);
+        const n = this.route ? this.route.nearest(...p.xy) : null;
         return [p.xy[0], p.xy[1], n && n.d < 8 ? this.ground.profile.height(n.s) : this.ground.at(...p.xy)];
       });
       if (pts.length < 2) continue;
