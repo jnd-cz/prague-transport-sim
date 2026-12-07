@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The car and walkers' heads and the controllers (tools/street_heads.py, #1035): python -P -E tools/test_street_heads.py.
+
+A made-up crossroads in metres, built by tools/street_graph.py: a street along x with a traffic signal on its western
+approach, a side street along y, a signalled zebra across the street 15 m west of the junction; the survey's signal
+points at the car head's spot and at the zebra's south end."""
+import os
+import sys
+import unittest
+from collections import defaultdict
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import street_graph as sg  # noqa: E402
+import street_heads as sh  # noqa: E402
+from test_street_graph import graph_of  # noqa: E402
+
+
+def crossroads(extra=()):
+    P = {1: (-100, 0), 2: (-15, 0), 3: (-10, 0), 4: (0, 0), 5: (100, 0), 6: (0, -100), 7: (0, 100),
+         8: (-15, -8), 9: (-15, 8), 20: (60, 60)}
+    way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
+    ways = [way(10, [1, 2, 3, 4, 5], {"highway": "secondary", "lanes": "2"}),
+            way(11, [6, 4, 7], {"highway": "tertiary"}),
+            way(12, [8, 2, 9], {"highway": "footway", "footway": "crossing", "crossing": "traffic_signals"})] +         [way(*w) for w in extra]
+    tagged = {2: {"highway": "crossing", "crossing": "traffic_signals"},
+              3: {"highway": "traffic_signals", "traffic_signals:direction": "forward"}}
+    res = sg.build(ways, set(), tagged, graph_of([((500, 500), (600, 500))]), log=lambda *a: None)
+    keys = ("cls", "oneway", "lanes", "level", "car", "psv")
+    rn, re_ = sg.columns(res["roads"], keys)
+    fn, fe = sg.columns(res["foot"], ("cls", "on"))
+    xs = [{k: ([sg.mm(v[0]), sg.mm(v[1])] if k == "xy" else v) for k, v in c.items()} for c in res["crossings"]]
+    app = [{**a, "stop": sg.mm(a["stop"])} for a in res["approaches"]]
+    return {"nodes": rn, "edges": re_, "junctions": res["junctions"], "approaches": app, "crossings": xs}, \
+        {"nodes": fn, "edges": fe}
+
+
+class Heads(unittest.TestCase):
+    def setUp(self):
+        roads, foot = crossroads()
+        self.R, self.F = sh.Graph(roads), sh.Graph(foot)
+        self.roads = roads
+        self.of = [-1] * len(self.R.ids)
+        for j, v in enumerate(roads["junctions"]):
+            for i in v:
+                self.of[i] = j
+        self.ctl = sh.junction_ctl(self.R, roads["junctions"])
+        # (the survey: a signal at the western approach's spot, 1 m past its stop line and its lane's 3.25 m plus 1 m
+        # to the right, i.e. south; one at the zebra's south end)
+        self.S = np.array([[-9.0, -4.4], [-15.3, -3.6]])
+        self.T = sh.survey_tree(self.S)
+
+    def test_the_controller_is_the_junctions_lowest_osm_node(self):
+        (j,) = [j for j, v in enumerate(self.roads["junctions"]) if 4 in [self.R.ids[i] for i in v]]
+        self.assertEqual(self.ctl[j], "j4")
+        self.assertEqual(sh.signalled_junctions(self.roads["approaches"]), {j})
+
+    def test_a_car_head_per_approach_its_pole_on_the_survey_or_at_the_spot(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        cars = {h["id"]: h for h in sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig,
+                                                   self.ctl, self.S, self.T)}
+        # (four ways into it: the street from each side, the side street from each side; a way's two by their direction)
+        self.assertEqual(sorted(cars), ["car@10+>4", "car@10->4", "car@11+>4", "car@11->4"])
+        west = [h for h in sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig,
+                                          self.ctl, self.S, self.T) if h["stopSrc"] == "osm"]
+        self.assertEqual(len(west), 1)
+        (w,) = west
+        self.assertEqual((w["cls"], w["pole"], w["ctl"]), ("survey", [-9.0, -4.4], "j4"))
+        # (the other approaches have no stop line mapped: the junction's edge, EDGE_AT before the node by the
+        # street's class, their pole at the spot)
+        edge = {h["id"]: h for h in cars.values() if h["stopSrc"] == "edge"}
+        self.assertEqual(sorted(edge), ["car@10->4", "car@11+>4", "car@11->4"])
+        self.assertTrue(all(h["cls"] == "edge" for h in edge.values()))
+        x, y = self.R.point(
+            edge["car@11+>4"]["stop"][0], edge["car@11+>4"]["stop"][1] / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1)), (0.0, -sg.EDGE_AT["main"]))    # (tertiary: a main road)
+        self.assertEqual(len(w["exits"]), 3)
+
+    def test_a_service_road_gets_a_head_only_where_osm_maps_something_before_the_junction(self):
+        roads, _ = crossroads([(13, [20, 4], {"highway": "service", "service": "parking_aisle"})])
+        R = sh.Graph(roads)
+        of = [-1] * len(R.ids)
+        for j, v in enumerate(roads["junctions"]):
+            for i in v:
+                of[i] = j
+        sig = sh.signalled_junctions(roads["approaches"])
+        cars = sh.car_heads(R, roads["junctions"], of, roads["approaches"], sig, sh.junction_ctl(R, roads["junctions"]),
+                            self.S, self.T)
+        self.assertEqual(sorted(h["id"] for h in cars), ["car@10+>4", "car@10->4", "car@11+>4", "car@11->4"])
+
+    def test_a_stop_line_placed_by_the_maintainer_lies_on_its_street(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        cars = {h["id"]: h for h in sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig,
+                                                   self.ctl, self.S, self.T)}
+        h = cars["car@11+>4"]    # (the side street from the south)
+        q, mm_, dq = sh.stop_on(self.R, self.of, *h["_app"], (1.5, -7.0))
+        x, y = self.R.point(q, mm_ / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1), dq), (0.0, -7.0, h["_app"][1]))
+        self.assertIsNone(sh.stop_on(self.R, self.of, *h["_app"], (25.0, -7.0)))    # (beyond STOP_FACT_REACH)
+
+    def test_the_walkers_heads_at_both_ends_of_the_zebra_under_the_junctions_controller(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        walk, none = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,
+                                     {2})
+        self.assertEqual(none, [])
+        # (no survey there: the segment spans the street's lanes, one each way of 3.25 m)
+        self.assertEqual(sorted(h["stop"] for h in walk), [[-15.0, -3.25], [-15.0, 3.25]])
+        s = {tuple(h["stop"]): h for h in walk}
+        self.assertEqual((s[(-15.0, -3.25)]["cls"], s[(-15.0, -3.25)]["pole"]), ("survey", [-15.3, -3.6]))
+        self.assertEqual((s[(-15.0, 3.25)]["cls"], s[(-15.0, 3.25)]["faces"]), ("lanes", [-15.0, -3.25]))
+        self.assertEqual(s[(-15.0, 3.25)]["pole"], [-15.0, 5.25])    # (BACK 2 m past the lanes, on the sidewalk)
+        self.assertTrue(all(h["ctl"] == "j4" and h["group"] == "walk@r2" and h.get("button") for h in walk))
+        self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
+
+    def test_an_island_parts_the_walk_into_segments_each_with_its_two_heads(self):
+        # (the survey: the carriageway each way, an island 2 m deep between, 2 m off the crossing's node)
+        box = lambda c, y0, y1: {"c": c, "l": 0, "r": [[-30, y0, 0], [0, y0, 0], [0, y1, 0], [-30, y1, 0]]}  # noqa: E731
+        areas, atree = sh.survey_areas({"areas": [box("road", -6, -2), box("island", -2, 0.5), box("road", 0.5, 6),
+                                                  box("sidewalk", -9, -6), box("sidewalk", 6, 9)]})
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        walk, _ = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,
+                                  set(), None, areas, atree)
+        by = defaultdict(list)
+        for h in walk:
+            by[h["group"]].append(sorted(h["stop"]))
+        # (the crossing's node lies on the island, within 1 m of the far run: that segment its own; the near one, no
+        # crossing mapped on it, the walk's by its order)
+        self.assertEqual(dict(by), {"walk@r2": [[-15.0, 0.5], [-15.0, 6.0]], "walk@r2~0": [[-15.0, -6.0], [-15.0, -2.0]]})
+        self.assertTrue(all(h["cls"] in ("end", "survey") and h["basis"] == "survey" for h in walk))
+        # (with no survey point near, 1 m past the end: onto the 2.5 m island, onto the sidewalk)
+        self.assertEqual({h["id"]: h["pole"] for h in walk if h["cls"] == "end"},
+                         {"walk@r2>0": [-15.0, -0.5], "walk@r2>1": [-15.0, 7.0]})
+
+    def test_a_level_crossing_off_the_junctions_node_is_the_junctions(self):
+        # (a tram crossing the side street 12 m south of the junction: its own node, the junction found along the road)
+        e = next(k for k, f in enumerate(self.R.edges) if f["way"] == 11 and 4 in (self.R.ids[f["a"]], self.R.ids[f["b"]]))
+        f = self.R.edges[e]
+        node4 = f["b"] if self.R.ids[f["b"]] == 4 else f["a"]
+        far = f["a"] if node4 == f["b"] else f["b"]
+        j = sh.junction_near(self.R, self.of, [(node4, 12.0), (far, f["length"] - 12.0)], signalled=set())
+        self.assertEqual(self.ctl[j], "j4")
+        # (a crossing at the side street's far end, 100 m out: beyond CTL_REACH m, a controller of its own)
+        self.assertEqual(sh.junction_near(self.R, self.of, [(far, 0.0)]), -1)
+        h = {"guards": [["l99", 3.0]], "at": [0, 1.0]}
+        self.assertEqual(sh.tram_ctl(h, {"l99": {"kind": "level", "road": far}}, self.of, self.ctl, self.R), "cl99")
+        self.assertEqual(sh.crossing_key({"kind": "tram", "id": 0, "track": [5, 1200]}), "t@5:1200")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

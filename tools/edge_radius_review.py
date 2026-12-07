@@ -33,7 +33,7 @@ CHORD = 5.0     # m: the solve's bins; at the 2 m samples' own scale a 500 m cur
 REACH = 50.0    # m of the edge each side of the place on its card
 SAME = 25.0     # m: places this near each other are one (both tracks, a junction's legs)
 ANSWERED = 15.0  # m: an answer covers the places this near it (as line_heights' answers do)
-OPTIONS = ['hold 500 m', 'keep as built', 'unsure']
+OPTIONS = ['hold 500 m', 'keep as built', 'follow the ground', 'unsure']
 
 
 def radius_along(z, step):
@@ -113,21 +113,23 @@ def card(graph, heights, lines, tree, pl, ll_of, lidar=None, dsm=None):
     pts = [line.interpolate(min(line.length, i * step)) for i in idx]
     z = np.array([Z[e][i] / 1000 for i in idx])
     flat = held(z, step)
-    other = []
-    for p in pts:   # (the nearest other edge 1.5-6 m off: the other track, or a junction's leg)
-        best = None
+    # the other track: one edge, the one that runs 1.5-6 m beside the most of the card's points (the nearest edge at
+    # each point hopped between the other track and a junction's legs, each on its own height: a line swinging by
+    # decimetres that no track has, maintainer, 2026-12-07)
+    beside = {}
+    for n, p in enumerate(pts):
         for j in tree.query(p.buffer(6)):
             j = int(j)
-            d = lines[j].distance(p)
-            if j != e and 1.5 <= d <= 6 and (best is None or d < best[0]) and len(Z[j]) > 1 and all(v is not None for v in Z[j]):
-                best = (d, j)
-        if best is None:
-            other.append(None)
-            continue
-        f = lines[best[1]].project(p) / step
-        zz = Z[best[1]]
-        k = min(int(f), len(zz) - 2)
-        other.append(round((zz[k] + (zz[k + 1] - zz[k]) * (f - k)) / 1000, 3))
+            if j != e and len(Z[j]) > 1 and all(v is not None for v in Z[j]) and 1.5 <= lines[j].distance(p) <= 6:
+                beside.setdefault(j, []).append(n)
+    other = [None] * len(pts)
+    if beside:
+        j = max(beside, key=lambda k: (len(beside[k]), -k))
+        zz = Z[j]
+        for n in beside[j]:
+            f = lines[j].project(pts[n]) / step
+            k = min(int(f), len(zz) - 2)
+            other[n] = round((zz[k] + (zz[k + 1] - zz[k]) * (f - k)) / 1000, 3)
     series = [{'key': 'built', 'name': 'built', 'color': '#48d5ff', 'y': [round(float(v), 3) for v in z]},
               {'key': 'held', 'name': f'held to {FLOOR:.0f} m', 'color': '#ff9e31', 'dash': '4 3', 'y': [round(float(v), 3) for v in flat]}]
     if any(v is not None for v in other):
@@ -140,7 +142,8 @@ def card(graph, heights, lines, tree, pl, ll_of, lidar=None, dsm=None):
     lat, lon = ll_of(x, y)
     move = round(float(np.abs(flat - z).max()) * 1000)
     src = sorted({v for s0, s1, v in heights['src'][e] if s0 <= (i1 - 1) * step and s1 >= i0 * step})
-    return {'kind': 'track radius', 'id': f'edge-radius-{lat:.4f}-{lon:.4f}', 'x': round(x, 2), 'y': round(y, 2), 'mag': round(FLOOR - r),
+    return {'kind': 'track radius', 'id': f'edge-radius-{lat:.4f}-{lon:.4f}', 'x': round(x, 2), 'y': round(y, 2),
+            'z': round(Z[e][min(len(Z[e]) - 1, round(at / step))] / 1000, 3), 'mag': round(FLOOR - r),
             'status': 'review', 'edge': e, 'radius': round(r),
             'title': f'the built track curves at {r:.0f} m here, under the {FLOOR:.0f} m floor',
             'marks': [{'x': round(x, 2), 'y': round(y, 2), 'label': f'{r:.0f} m', 'color': '#ff2fd0'}],

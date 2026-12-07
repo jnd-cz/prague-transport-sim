@@ -4,6 +4,7 @@
 // data/tiles.json), the city's track edges are drawn as rails (src/cityTracks.js), with the
 // far ground and the landmarks. No route, no tram, no menu: a place off every line opens, and its answers go to the
 // store `city` (src/review.js). Called from src/main.js before anything of a line is read.
+// Without `review` the same world is the free ride's (src/cityDrive.js): the player's tram on the graph.
 import * as THREE from 'three';
 import { GFX } from './gfx.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
@@ -14,9 +15,10 @@ import { Landmarks } from './landmarks.js';
 import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
+import { driveCity } from './cityDrive.js';
 
-export const CITY = 'city';
-const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most) // (the line's name in the address and the answers' store)
+export const CITY = 'city'; // (the line's name in the address and the answers' store)
+const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
 const GAUGE = 1.435, FOG = [180, 950], FAR = 1.6;
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
@@ -126,6 +128,13 @@ export async function startCity(load, params) {
     const lm = await fetchLandmarks(load);
     if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  if (!params.has('review')) {
+    window.world = world;
+    const at = (params.get('at') || '').split(',').map(Number);
+    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step,
+      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, draw: () => { if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+    return;
+  }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
   let called = { streets: [], places: [] };
   try {
