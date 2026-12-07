@@ -25,7 +25,8 @@ found is mirrored; its pole the survey's signal point within WALK_REACH m of the
 signal group. `button` where OSM tags the crossing `button_operated=yes`.
 
 **A head's class** (`cls`) says how its place was decided, for the review set by rule and sample: car `survey` (a
-survey point at the spot), `spot`, `edge` (no stop line or zebra mapped: the junction's edge); walkers `survey`,
+survey point at the spot), `spot`, `edge` (no stop line or zebra mapped: the junction's edge), `inner` (its street
+runs from another signalled junction under INNER m: a compound junction's inner link); walkers `survey`,
 `end`, `mirrored`; a crossing with no end found gets no head and is counted.
 """
 import math
@@ -49,6 +50,8 @@ ACROSS = 0.7       # |cos|: a footway leaving the crossing's node this far from 
 # aisles and park ways meeting a signalled junction's node had nothing mapped (3 of 10 junction's-edge approaches
 # sampled on the orthophoto), a bus road with its painted line before the zebra had (#1035, 2026-12-07)
 MAPPED_ONLY = {"service", "living_street"}
+INNER = 40.0    # m: an approach whose street runs from another signalled junction shorter than this is a compound
+#                junction's inner link (a tram reservation's or a median's crossing: 582 car heads, #1035, 2026-12-07)
 STOP_FACT_REACH = 10.0    # m from the street's line a stop line the maintainer placed is taken onto it
 CTL_REACH = 40.0   # m along its road from a signalled junction's node: a signalled crossing is that junction's
 
@@ -173,7 +176,11 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
         out_m = kerb_out(R.edges[q], dq) + CAR_KERB
         sx, sy = x + hx * CAR_AHEAD + hy * out_m, y + hy * CAR_AHEAD - hx * out_m
         got = survey_near(tree, S, sx, sy, CAR_REACH, (x, y, hx, hy))
-        cls = "edge" if a["src"] in ("edge", "node") else ("survey" if got else "spot")
+        chain = sg.street_back(R, R.at, of, a["edge"], d, reach=INNER)
+        q0, dq0, acc0 = chain[-1]
+        s0 = R.edges[q0]["a"] if dq0 > 0 else R.edges[q0]["b"]
+        inner = of[s0] >= 0 and of[s0] in signalled and acc0 + R.edges[q0]["length"] < INNER
+        cls = "inner" if inner else "edge" if a["src"] in ("edge", "node") else ("survey" if got else "spot")
         pole = got[1] if got else [round(sx, 2), round(sy, 2)]
         exits = []
         group = set(junctions[j])

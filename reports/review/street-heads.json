@@ -10,29 +10,38 @@
   {
    "class": "car/edge",
    "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street",
-   "members": 548,
+   "members": 248,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 538
+   "byRule": 238
+  },
+  {
+   "class": "car/inner",
+   "rule": "an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other",
+   "members": 582,
+   "answered": 0,
+   "against": 0,
+   "cards": 10,
+   "byRule": 572
   },
   {
    "class": "car/spot",
    "rule": "with no survey signal point there, a car head stands on a pole of its own at that spot",
-   "members": 893,
+   "members": 724,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 883
+   "byRule": 714
   },
   {
    "class": "car/survey",
    "rule": "a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it",
-   "members": 1052,
+   "members": 939,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 1042
+   "byRule": 929
   },
   {
    "class": "walk/end",
@@ -65,30 +74,30 @@
  "findings": [
   {
    "kind": "street head pole",
-   "id": "car@4568551->250821",
+   "id": "car@77809375+>2110450762",
    "class": "car/edge",
-   "title": "car head into j250821 (car/edge)",
-   "x": -3456.59,
-   "y": 1791.49,
+   "title": "car head into j2110450762 (car/edge)",
+   "x": -662.43,
+   "y": 1271.39,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": -3456.59,
-     "y": 1791.49,
+     "x": -662.43,
+     "y": 1271.39,
      "color": "#ff9e31",
      "label": "the car's stop line (edge)"
     },
     {
-     "x": -3458.57,
-     "y": 1777.55,
+     "x": -646.44,
+     "y": 1271.81,
      "color": "#ffffff",
      "label": "the junction's node (OSM)"
     },
     {
-     "x": -3462.55,
-     "y": 1787.7,
+     "x": -657.65,
+     "y": 1264.54,
      "color": "#ffd60a",
      "label": "where the rule stands it"
     }
@@ -97,42 +106,243 @@
     {
      "pts": [
       [
-       -3457.98,
-       1793.21
+       -691.51,
+       1273.87
       ],
       [
-       -3458.87,
-       1787.14
-      ],
-      [
-       -3459.31,
-       1784.06
-      ],
-      [
-       -3459.32,
-       1784.05
-      ],
-      [
-       -3460.18,
-       1777.77
+       -646.53,
+       1275.06
       ]
      ],
      "color": "#30d158",
-     "label": "the lane this head is for, the way the cars run"
+     "label": "the lanes this head is for, the way the cars run"
     },
     {
      "pts": [
       [
-       -3459.95,
-       1789.45
+       -687.47,
+       1272.58
       ],
       [
-       -3458.85,
-       1787.27
+       -685.51,
+       1274.03
       ],
       [
-       -3457.17,
-       1789.05
+       -687.55,
+       1275.38
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -677.48,
+       1272.84
+      ],
+      [
+       -675.52,
+       1274.3
+      ],
+      [
+       -677.55,
+       1275.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -667.48,
+       1273.11
+      ],
+      [
+       -665.52,
+       1274.56
+      ],
+      [
+       -667.56,
+       1275.91
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -657.48,
+       1273.37
+      ],
+      [
+       -655.52,
+       1274.82
+      ],
+      [
+       -657.56,
+       1276.17
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -691.42,
+       1270.62
+      ],
+      [
+       -646.44,
+       1271.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -687.39,
+       1269.33
+      ],
+      [
+       -685.43,
+       1270.78
+      ],
+      [
+       -687.46,
+       1272.13
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -677.39,
+       1269.59
+      ],
+      [
+       -675.43,
+       1271.05
+      ],
+      [
+       -677.47,
+       1272.39
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -667.4,
+       1269.86
+      ],
+      [
+       -665.43,
+       1271.31
+      ],
+      [
+       -667.47,
+       1272.66
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -657.4,
+       1270.12
+      ],
+      [
+       -655.44,
+       1271.57
+      ],
+      [
+       -657.47,
+       1272.92
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -691.34,
+       1267.38
+      ],
+      [
+       -646.35,
+       1268.56
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -687.3,
+       1266.08
+      ],
+      [
+       -685.34,
+       1267.53
+      ],
+      [
+       -687.38,
+       1268.88
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -677.31,
+       1266.35
+      ],
+      [
+       -675.34,
+       1267.8
+      ],
+      [
+       -677.38,
+       1269.14
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -667.31,
+       1266.61
+      ],
+      [
+       -665.35,
+       1268.06
+      ],
+      [
+       -667.38,
+       1269.41
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -657.31,
+       1266.87
+      ],
+      [
+       -655.35,
+       1268.32
+      ],
+      [
+       -657.39,
+       1269.67
       ]
      ],
      "color": "#30d158"
@@ -150,17 +360,1695 @@
     "the stop line elsewhere: click its stop line, then the head": 2
    },
    "pole": [
-    -3462.55,
-    1787.7
+    -657.65,
+    1264.54
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@79271206+>21311927",
+   "class": "car/edge",
+   "title": "car head into j21311927 (car/edge)",
+   "x": 3285.91,
+   "y": -2182.27,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3285.91,
+     "y": -2182.27,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 3286.51,
+     "y": -2166.29,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 3291.7,
+     "y": -2178.23,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3277.38,
+       -2209.62
+      ],
+      [
+       3281.21,
+       -2200.15
+      ],
+      [
+       3283.87,
+       -2186.24
+      ],
+      [
+       3284.76,
+       -2177.49
+      ],
+      [
+       3284.89,
+       -2166.27
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       3280.18,
+       -2206.44
+      ],
+      [
+       3279.63,
+       -2204.06
+      ],
+      [
+       3277.58,
+       -2205.39
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3283.3,
+       -2196.7
+      ],
+      [
+       3282.3,
+       -2194.47
+      ],
+      [
+       3280.54,
+       -2196.17
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3285.19,
+       -2186.78
+      ],
+      [
+       3284.03,
+       -2184.63
+      ],
+      [
+       3282.41,
+       -2186.45
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3286.17,
+       -2176.68
+      ],
+      [
+       3284.79,
+       -2174.66
+      ],
+      [
+       3283.37,
+       -2176.65
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3280.39,
+       -2210.84
+      ],
+      [
+       3284.28,
+       -2201.22
+      ],
+      [
+       3284.33,
+       -2201.07
+      ],
+      [
+       3284.37,
+       -2200.92
+      ],
+      [
+       3287.07,
+       -2186.78
+      ],
+      [
+       3287.09,
+       -2186.64
+      ],
+      [
+       3288.0,
+       -2177.74
+      ],
+      [
+       3288.01,
+       -2177.6
+      ],
+      [
+       3288.14,
+       -2166.31
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3283.19,
+       -2207.66
+      ],
+      [
+       3282.64,
+       -2205.28
+      ],
+      [
+       3280.59,
+       -2206.61
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3286.37,
+       -2197.93
+      ],
+      [
+       3285.37,
+       -2195.71
+      ],
+      [
+       3283.62,
+       -2197.41
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3288.25,
+       -2188.06
+      ],
+      [
+       3287.17,
+       -2185.87
+      ],
+      [
+       3285.49,
+       -2187.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3289.38,
+       -2177.95
+      ],
+      [
+       3288.03,
+       -2175.91
+      ],
+      [
+       3286.59,
+       -2177.88
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    3291.7,
+    -2178.23
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@408566399+>2374218242",
+   "class": "car/edge",
+   "title": "car head into j2374218242 (car/edge)",
+   "x": 4793.12,
+   "y": -3591.11,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4793.12,
+     "y": -3591.11,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 4795.9,
+     "y": -3575.35,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 4802.45,
+     "y": -3588.24,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4787.16,
+       -3619.65
+      ],
+      [
+       4789.3,
+       -3614.1
+      ],
+      [
+       4789.35,
+       -3613.95
+      ],
+      [
+       4792.61,
+       -3602.22
+      ],
+      [
+       4792.64,
+       -3602.1
+      ],
+      [
+       4795.43,
+       -3587.75
+      ],
+      [
+       4795.44,
+       -3587.71
+      ],
+      [
+       4797.5,
+       -3575.62
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       4789.91,
+       -3616.42
+      ],
+      [
+       4789.32,
+       -3614.05
+      ],
+      [
+       4787.29,
+       -3615.41
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4792.81,
+       -3606.72
+      ],
+      [
+       4792.0,
+       -3604.42
+      ],
+      [
+       4790.11,
+       -3605.97
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4795.08,
+       -3596.87
+      ],
+      [
+       4794.09,
+       -3594.64
+      ],
+      [
+       4792.33,
+       -3596.34
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4796.98,
+       -3587.02
+      ],
+      [
+       4795.93,
+       -3584.81
+      ],
+      [
+       4794.22,
+       -3586.55
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4790.19,
+       -3620.82
+      ],
+      [
+       4792.33,
+       -3615.27
+      ],
+      [
+       4792.48,
+       -3614.82
+      ],
+      [
+       4795.74,
+       -3603.09
+      ],
+      [
+       4795.83,
+       -3602.72
+      ],
+      [
+       4798.62,
+       -3588.37
+      ],
+      [
+       4798.65,
+       -3588.26
+      ],
+      [
+       4800.7,
+       -3576.17
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4792.94,
+       -3617.59
+      ],
+      [
+       4792.35,
+       -3615.22
+      ],
+      [
+       4790.32,
+       -3616.58
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4795.86,
+       -3607.89
+      ],
+      [
+       4795.04,
+       -3605.59
+      ],
+      [
+       4793.16,
+       -3607.14
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4798.16,
+       -3598.06
+      ],
+      [
+       4797.17,
+       -3595.83
+      ],
+      [
+       4795.41,
+       -3597.52
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4800.07,
+       -3588.21
+      ],
+      [
+       4799.03,
+       -3586.0
+      ],
+      [
+       4797.31,
+       -3587.74
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    4802.45,
+    -3588.24
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@476039110+>4700724660",
+   "class": "car/edge",
+   "title": "car head into j4696978825 (car/edge)",
+   "x": -704.74,
+   "y": -1214.4,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -704.74,
+     "y": -1214.4,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -698.24,
+     "y": -1216.39,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -701.91,
+     "y": -1220.86,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -705.7,
+       -1212.41
+      ],
+      [
+       -700.47,
+       -1214.01
+      ],
+      [
+       -697.76,
+       -1214.83
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -702.28,
+       -1214.92
+      ],
+      [
+       -699.96,
+       -1214.17
+      ],
+      [
+       -701.46,
+       -1212.24
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -706.65,
+       -1215.51
+      ],
+      [
+       -701.42,
+       -1217.12
+      ],
+      [
+       -701.41,
+       -1217.12
+      ],
+      [
+       -698.71,
+       -1217.94
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -703.24,
+       -1218.03
+      ],
+      [
+       -700.92,
+       -1217.27
+      ],
+      [
+       -702.42,
+       -1215.35
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -701.91,
+    -1220.86
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@591018919+>1119886725",
+   "class": "car/edge",
+   "title": "car head into j1119886725 (car/edge)",
+   "x": -6289.49,
+   "y": -2312.77,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6289.49,
+     "y": -2312.77,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -6281.83,
+     "y": -2326.8,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -6291.43,
+     "y": -2319.56,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -6305.59,
+       -2288.51
+      ],
+      [
+       -6299.18,
+       -2296.02
+      ],
+      [
+       -6299.1,
+       -2296.12
+      ],
+      [
+       -6292.12,
+       -2305.83
+      ],
+      [
+       -6292.08,
+       -2305.88
+      ],
+      [
+       -6286.73,
+       -2314.01
+      ],
+      [
+       -6286.65,
+       -2314.14
+      ],
+      [
+       -6282.77,
+       -2321.41
+      ],
+      [
+       -6282.74,
+       -2321.45
+      ],
+      [
+       -6281.49,
+       -2323.97
+      ],
+      [
+       -6280.39,
+       -2326.04
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -6304.06,
+       -2292.46
+      ],
+      [
+       -6301.7,
+       -2293.08
+      ],
+      [
+       -6301.93,
+       -2290.65
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6297.9,
+       -2300.19
+      ],
+      [
+       -6295.6,
+       -2300.99
+      ],
+      [
+       -6295.63,
+       -2298.55
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6292.16,
+       -2308.3
+      ],
+      [
+       -6289.9,
+       -2309.2
+      ],
+      [
+       -6289.83,
+       -2306.76
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6286.9,
+       -2316.65
+      ],
+      [
+       -6284.72,
+       -2317.75
+      ],
+      [
+       -6284.43,
+       -2315.33
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6308.06,
+       -2290.62
+      ],
+      [
+       -6301.7,
+       -2298.08
+      ],
+      [
+       -6294.78,
+       -2307.7
+      ],
+      [
+       -6289.48,
+       -2315.74
+      ],
+      [
+       -6285.64,
+       -2322.92
+      ],
+      [
+       -6284.4,
+       -2325.44
+      ],
+      [
+       -6284.37,
+       -2325.48
+      ],
+      [
+       -6283.26,
+       -2327.57
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6306.53,
+       -2294.57
+      ],
+      [
+       -6304.17,
+       -2295.19
+      ],
+      [
+       -6304.4,
+       -2292.76
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6300.38,
+       -2302.3
+      ],
+      [
+       -6298.08,
+       -2303.11
+      ],
+      [
+       -6298.11,
+       -2300.67
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6294.66,
+       -2310.43
+      ],
+      [
+       -6292.39,
+       -2311.33
+      ],
+      [
+       -6292.32,
+       -2308.89
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6289.43,
+       -2318.8
+      ],
+      [
+       -6287.26,
+       -2319.9
+      ],
+      [
+       -6286.97,
+       -2317.48
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -6291.43,
+    -2319.56
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@870822738+>694258",
+   "class": "car/edge",
+   "title": "car head into j694258 (car/edge)",
+   "x": 2226.38,
+   "y": -5193.22,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2226.38,
+     "y": -5193.22,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 2239.3,
+     "y": -5191.84,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 2231.11,
+     "y": -5198.46,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2194.43,
+       -5195.6
+      ],
+      [
+       2229.33,
+       -5194.78
+      ],
+      [
+       2229.49,
+       -5194.77
+      ],
+      [
+       2234.97,
+       -5194.08
+      ],
+      [
+       2234.99,
+       -5194.08
+      ],
+      [
+       2239.52,
+       -5193.45
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       2198.46,
+       -5196.91
+      ],
+      [
+       2200.43,
+       -5195.46
+      ],
+      [
+       2198.4,
+       -5194.11
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2208.46,
+       -5196.67
+      ],
+      [
+       2210.43,
+       -5195.23
+      ],
+      [
+       2208.39,
+       -5193.87
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2218.46,
+       -5196.44
+      ],
+      [
+       2220.42,
+       -5194.99
+      ],
+      [
+       2218.39,
+       -5193.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2228.52,
+       -5196.2
+      ],
+      [
+       2230.41,
+       -5194.65
+      ],
+      [
+       2228.31,
+       -5193.41
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    2231.11,
+    -5198.46
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@927174775->330442443",
+   "class": "car/edge",
+   "title": "car head into j29941100 (car/edge)",
+   "x": 1201.89,
+   "y": -7870.12,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1201.89,
+     "y": -7870.12,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 1196.98,
+     "y": -7854.89,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 1208.66,
+     "y": -7863.1,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1212.33,
+       -7897.22
+      ],
+      [
+       1198.52,
+       -7854.4
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       1212.44,
+       -7892.99
+      ],
+      [
+       1210.49,
+       -7891.51
+      ],
+      [
+       1209.77,
+       -7893.85
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1209.37,
+       -7883.47
+      ],
+      [
+       1207.42,
+       -7882.0
+      ],
+      [
+       1206.7,
+       -7884.33
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1206.3,
+       -7873.95
+      ],
+      [
+       1204.35,
+       -7872.48
+      ],
+      [
+       1203.64,
+       -7874.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1203.23,
+       -7864.43
+      ],
+      [
+       1201.28,
+       -7862.96
+      ],
+      [
+       1200.57,
+       -7865.29
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1215.43,
+       -7896.23
+      ],
+      [
+       1201.62,
+       -7853.4
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1215.53,
+       -7891.99
+      ],
+      [
+       1213.59,
+       -7890.52
+      ],
+      [
+       1212.87,
+       -7892.85
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1212.46,
+       -7882.47
+      ],
+      [
+       1210.52,
+       -7881.0
+      ],
+      [
+       1209.8,
+       -7883.33
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1209.39,
+       -7872.95
+      ],
+      [
+       1207.45,
+       -7871.48
+      ],
+      [
+       1206.73,
+       -7873.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1206.32,
+       -7863.44
+      ],
+      [
+       1204.38,
+       -7861.96
+      ],
+      [
+       1203.66,
+       -7864.3
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    1208.66,
+    -7863.1
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@947741010+>1792004644",
+   "class": "car/edge",
+   "title": "car head into j1792004644 (car/edge)",
+   "x": 2358.54,
+   "y": -653.92,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2358.54,
+     "y": -653.92,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 2367.03,
+     "y": -644.08,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 2365.59,
+     "y": -653.93,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2348.51,
+       -668.03
+      ],
+      [
+       2365.0,
+       -648.92
+      ],
+      [
+       2368.26,
+       -645.14
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       2352.18,
+       -665.92
+      ],
+      [
+       2352.42,
+       -663.49
+      ],
+      [
+       2350.06,
+       -664.09
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2358.71,
+       -658.35
+      ],
+      [
+       2358.96,
+       -655.92
+      ],
+      [
+       2356.59,
+       -656.52
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2365.24,
+       -650.78
+      ],
+      [
+       2365.49,
+       -648.35
+      ],
+      [
+       2363.12,
+       -648.95
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    2365.59,
+    -653.93
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1188458106+>28976779",
+   "class": "car/edge",
+   "title": "car head into j28976779 (car/edge)",
+   "x": 1927.75,
+   "y": -7678.05,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1927.75,
+     "y": -7678.05,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 1936.89,
+     "y": -7691.18,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 1925.99,
+     "y": -7684.88,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1909.87,
+       -7655.15
+      ],
+      [
+       1917.01,
+       -7665.48
+      ],
+      [
+       1917.01,
+       -7665.48
+      ],
+      [
+       1926.0,
+       -7678.39
+      ],
+      [
+       1935.56,
+       -7692.11
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       1910.99,
+       -7659.24
+      ],
+      [
+       1913.28,
+       -7660.09
+      ],
+      [
+       1913.3,
+       -7657.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1916.69,
+       -7667.46
+      ],
+      [
+       1918.98,
+       -7668.31
+      ],
+      [
+       1918.98,
+       -7665.86
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1922.4,
+       -7675.67
+      ],
+      [
+       1924.69,
+       -7676.51
+      ],
+      [
+       1924.7,
+       -7674.07
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1928.12,
+       -7683.87
+      ],
+      [
+       1930.41,
+       -7684.72
+      ],
+      [
+       1930.42,
+       -7682.27
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    1925.99,
+    -7684.88
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1481568548+>12069751544",
+   "class": "car/edge",
+   "title": "car head into j12069751544 (car/edge)",
+   "x": 7449.31,
+   "y": 792.73,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7449.31,
+     "y": 792.73,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 7448.62,
+     "y": 805.68,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 7454.18,
+     "y": 793.8,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       7449.25,
+       760.69
+      ],
+      [
+       7451.13,
+       796.43
+      ],
+      [
+       7451.13,
+       796.55
+      ],
+      [
+       7451.12,
+       796.67
+      ],
+      [
+       7450.24,
+       805.84
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       7450.86,
+       764.61
+      ],
+      [
+       7449.56,
+       766.68
+      ],
+      [
+       7448.06,
+       764.76
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7451.38,
+       774.6
+      ],
+      [
+       7450.09,
+       776.67
+      ],
+      [
+       7448.59,
+       774.75
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7451.91,
+       784.58
+      ],
+      [
+       7450.61,
+       786.66
+      ],
+      [
+       7449.11,
+       784.73
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7452.43,
+       794.58
+      ],
+      [
+       7451.13,
+       796.64
+      ],
+      [
+       7449.64,
+       794.71
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    7454.18,
+    793.8
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 248 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@8590651+>21516897",
-   "class": "car/edge",
-   "title": "car head into j21516897 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j21516897 (car/inner)",
    "x": -6386.14,
    "y": -1337.21,
    "mag": 1,
@@ -263,14 +2151,14 @@
     -6379.11,
     -1334.08
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@11096207+>7874717803",
-   "class": "car/edge",
-   "title": "car head into j7874717803 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j7874717803 (car/inner)",
    "x": -1808.57,
    "y": -5617.5,
    "mag": 1,
@@ -552,14 +2440,14 @@
     -1814.83,
     -5620.74
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@116999346+>6269777241",
-   "class": "car/edge",
-   "title": "car head into j25665985 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j25665985 (car/inner)",
    "x": 4533.28,
    "y": 1464.88,
    "mag": 1,
@@ -737,14 +2625,14 @@
     4532.8,
     1455.82
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@118322545+>12877807686",
-   "class": "car/edge",
-   "title": "car head into j12877807686 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j12877807686 (car/inner)",
    "x": -520.24,
    "y": -1976.8,
    "mag": 1,
@@ -835,14 +2723,14 @@
     -524.96,
     -1971.55
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@377105229+>13915263790",
-   "class": "car/edge",
-   "title": "car head into j13915263790 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j13915263790 (car/inner)",
    "x": -3957.42,
    "y": -1397.4,
    "mag": 1,
@@ -941,14 +2829,230 @@
     -3961.77,
     -1401.41
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@420172676+>1616805058",
+   "class": "car/inner",
+   "title": "car head into j1616805058 (car/inner)",
+   "x": -3355.24,
+   "y": -1517.88,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3355.24,
+     "y": -1517.88,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": -3369.14,
+     "y": -1543.46,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -3362.05,
+     "y": -1519.73,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3355.47,
+       -1514.6
+      ],
+      [
+       -3358.96,
+       -1521.91
+      ],
+      [
+       -3361.09,
+       -1525.65
+      ],
+      [
+       -3361.1,
+       -1525.67
+      ],
+      [
+       -3370.56,
+       -1542.67
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -3358.46,
+       -1517.61
+      ],
+      [
+       -3358.06,
+       -1520.02
+      ],
+      [
+       -3355.93,
+       -1518.82
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3363.1,
+       -1526.37
+      ],
+      [
+       -3362.84,
+       -1528.79
+      ],
+      [
+       -3360.65,
+       -1527.73
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3367.95,
+       -1535.11
+      ],
+      [
+       -3367.7,
+       -1537.53
+      ],
+      [
+       -3365.51,
+       -1536.47
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -3362.05,
+    -1519.73
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@483508430+>8778889313",
+   "class": "car/inner",
+   "title": "car head into j8778889313 (car/inner)",
+   "x": -751.26,
+   "y": -2267.3,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -751.26,
+     "y": -2267.3,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": -754.88,
+     "y": -2271.16,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -757.17,
+     "y": -2267.06,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -745.59,
+       -2263.45
+      ],
+      [
+       -748.35,
+       -2265.14
+      ],
+      [
+       -751.62,
+       -2267.57
+      ],
+      [
+       -754.88,
+       -2271.16
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -749.8,
+       -2264.47
+      ],
+      [
+       -750.57,
+       -2266.79
+      ],
+      [
+       -748.13,
+       -2266.72
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -757.17,
+    -2267.06
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@503977295+>25917793",
-   "class": "car/edge",
-   "title": "car head into j25917793 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j25917793 (car/inner)",
    "x": 4656.16,
    "y": -1816.05,
    "mag": 1,
@@ -1030,35 +3134,35 @@
     4650.24,
     -1819.89
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
-   "id": "car@1188458106+>28976779",
-   "class": "car/edge",
-   "title": "car head into j28976779 (car/edge)",
-   "x": 1927.75,
-   "y": -7678.05,
+   "id": "car@784834875->9571012662",
+   "class": "car/inner",
+   "title": "car head into j9571012662 (car/inner)",
+   "x": 4762.86,
+   "y": -3181.16,
    "mag": 1,
    "status": "review",
    "pick": true,
    "marks": [
     {
-     "x": 1927.75,
-     "y": -7678.05,
+     "x": 4762.86,
+     "y": -3181.16,
      "color": "#ff9e31",
-     "label": "the car's stop line (edge)"
+     "label": "the car's stop line (osm)"
     },
     {
-     "x": 1936.89,
-     "y": -7691.18,
+     "x": 4747.79,
+     "y": -3157.8,
      "color": "#ffffff",
      "label": "the junction's node (OSM)"
     },
     {
-     "x": 1925.99,
-     "y": -7684.88,
+     "x": 4764.85,
+     "y": -3174.39,
      "color": "#ffd60a",
      "label": "where the rule stands it"
     }
@@ -1067,24 +3171,16 @@
     {
      "pts": [
       [
-       1909.87,
-       -7655.15
+       4764.23,
+       -3180.28
       ],
       [
-       1917.01,
-       -7665.48
+       4752.88,
+       -3162.78
       ],
       [
-       1917.01,
-       -7665.48
-      ],
-      [
-       1926.0,
-       -7678.39
-      ],
-      [
-       1935.56,
-       -7692.11
+       4749.16,
+       -3156.93
       ]
      ],
      "color": "#30d158",
@@ -1093,16 +3189,16 @@
     {
      "pts": [
       [
-       1910.99,
-       -7659.24
+       4763.22,
+       -3176.16
       ],
       [
-       1913.28,
-       -7660.09
+       4760.96,
+       -3175.24
       ],
       [
-       1913.3,
-       -7657.64
+       4760.87,
+       -3177.68
       ]
      ],
      "color": "#30d158"
@@ -1110,16 +3206,16 @@
     {
      "pts": [
       [
-       1916.69,
-       -7667.46
+       4757.78,
+       -3167.77
       ],
       [
-       1918.98,
-       -7668.31
+       4755.52,
+       -3166.85
       ],
       [
-       1918.98,
-       -7665.86
+       4755.43,
+       -3169.29
       ]
      ],
      "color": "#30d158"
@@ -1127,33 +3223,16 @@
     {
      "pts": [
       [
-       1922.4,
-       -7675.67
+       4752.37,
+       -3159.38
       ],
       [
-       1924.69,
-       -7676.51
+       4750.12,
+       -3158.44
       ],
       [
-       1924.7,
-       -7674.07
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       1928.12,
-       -7683.87
-      ],
-      [
-       1930.41,
-       -7684.72
-      ],
-      [
-       1930.42,
-       -7682.27
+       4750.01,
+       -3160.88
       ]
      ],
      "color": "#30d158"
@@ -1171,161 +3250,17 @@
     "the stop line elsewhere: click its stop line, then the head": 2
    },
    "pole": [
-    1925.99,
-    -7684.88
+    4764.85,
+    -3174.39
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
-   "head_kind": "car"
-  },
-  {
-   "kind": "street head pole",
-   "id": "car@1481568548+>12069751544",
-   "class": "car/edge",
-   "title": "car head into j12069751544 (car/edge)",
-   "x": 7449.31,
-   "y": 792.73,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 7449.31,
-     "y": 792.73,
-     "color": "#ff9e31",
-     "label": "the car's stop line (edge)"
-    },
-    {
-     "x": 7448.62,
-     "y": 805.68,
-     "color": "#ffffff",
-     "label": "the junction's node (OSM)"
-    },
-    {
-     "x": 7454.18,
-     "y": 793.8,
-     "color": "#ffd60a",
-     "label": "where the rule stands it"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       7449.25,
-       760.69
-      ],
-      [
-       7451.13,
-       796.43
-      ],
-      [
-       7451.13,
-       796.55
-      ],
-      [
-       7451.12,
-       796.67
-      ],
-      [
-       7450.24,
-       805.84
-      ]
-     ],
-     "color": "#30d158",
-     "label": "the lane this head is for, the way the cars run"
-    },
-    {
-     "pts": [
-      [
-       7450.86,
-       764.61
-      ],
-      [
-       7449.56,
-       766.68
-      ],
-      [
-       7448.06,
-       764.76
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       7451.38,
-       774.6
-      ],
-      [
-       7450.09,
-       776.67
-      ],
-      [
-       7448.59,
-       774.75
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       7451.91,
-       784.58
-      ],
-      [
-       7450.61,
-       786.66
-      ],
-      [
-       7449.11,
-       784.73
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       7452.43,
-       794.58
-      ],
-      [
-       7451.13,
-       796.64
-      ],
-      [
-       7449.64,
-       794.71
-      ]
-     ],
-     "color": "#30d158"
-    }
-   ],
-   "options": [
-    "right: the head stands at the yellow mark",
-    "elsewhere: click where the head stands",
-    "the stop line elsewhere: click its stop line, then the head",
-    "no head here",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where the head stands": 1,
-    "the stop line elsewhere: click its stop line, then the head": 2
-   },
-   "pole": [
-    7454.18,
-    793.8
-   ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
    "kind": "street head pole",
    "id": "car@1530947437->25917671",
-   "class": "car/edge",
-   "title": "car head into j25917671 (car/edge)",
+   "class": "car/inner",
+   "title": "car head into j25917671 (car/inner)",
    "x": 5054.27,
    "y": -1416.34,
    "mag": 1,
@@ -1399,7 +3334,7 @@
     5059.72,
     -1411.87
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 548 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (an approach whose street runs from another signalled junction under 40 m (a compound junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other) decides 582 heads like it.",
    "head_kind": "car"
   },
   {
@@ -1522,7 +3457,7 @@
     -8454.93,
     -2814.08
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -1743,7 +3678,7 @@
     1177.0,
     -7865.26
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -1895,7 +3830,7 @@
     787.53,
     -1455.79
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -2213,7 +4148,7 @@
     509.23,
     -1592.95
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -2404,7 +4339,333 @@
     2189.56,
     -4943.27
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@474039588+>32439418",
+   "class": "car/spot",
+   "title": "car head into j32439418 (car/spot)",
+   "x": 3748.52,
+   "y": 2696.59,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3748.52,
+     "y": 2696.59,
+     "color": "#ff9e31",
+     "label": "the car's stop line (osm)"
+    },
+    {
+     "x": 3759.17,
+     "y": 2678.24,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 3744.62,
+     "y": 2689.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3739.93,
+       2719.0
+      ],
+      [
+       3751.37,
+       2698.15
+      ],
+      [
+       3751.37,
+       2698.14
+      ],
+      [
+       3753.44,
+       2694.35
+      ],
+      [
+       3761.97,
+       2679.89
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       3740.63,
+       2714.82
+      ],
+      [
+       3742.82,
+       2713.74
+      ],
+      [
+       3743.08,
+       2716.17
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3745.44,
+       2706.05
+      ],
+      [
+       3747.63,
+       2704.97
+      ],
+      [
+       3747.89,
+       2707.4
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3750.25,
+       2697.29
+      ],
+      [
+       3752.43,
+       2696.2
+      ],
+      [
+       3752.7,
+       2698.63
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3755.23,
+       2688.56
+      ],
+      [
+       3757.45,
+       2687.55
+      ],
+      [
+       3757.64,
+       2689.99
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3737.08,
+       2717.43
+      ],
+      [
+       3748.52,
+       2696.59
+      ],
+      [
+       3750.61,
+       2692.75
+      ],
+      [
+       3759.17,
+       2678.24
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3737.78,
+       2713.25
+      ],
+      [
+       3739.97,
+       2712.18
+      ],
+      [
+       3740.23,
+       2714.6
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3742.59,
+       2704.49
+      ],
+      [
+       3744.78,
+       2703.41
+      ],
+      [
+       3745.04,
+       2705.84
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3747.4,
+       2695.73
+      ],
+      [
+       3749.58,
+       2694.64
+      ],
+      [
+       3749.86,
+       2697.06
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3752.38,
+       2687.0
+      ],
+      [
+       3754.6,
+       2685.99
+      ],
+      [
+       3754.79,
+       2688.42
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3734.23,
+       2715.87
+      ],
+      [
+       3745.67,
+       2695.03
+      ],
+      [
+       3747.76,
+       2691.19
+      ],
+      [
+       3747.81,
+       2691.09
+      ],
+      [
+       3756.37,
+       2676.59
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3734.93,
+       2711.69
+      ],
+      [
+       3737.12,
+       2710.61
+      ],
+      [
+       3737.38,
+       2713.04
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3739.74,
+       2702.92
+      ],
+      [
+       3741.93,
+       2701.84
+      ],
+      [
+       3742.19,
+       2704.27
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3744.55,
+       2694.16
+      ],
+      [
+       3746.73,
+       2693.07
+      ],
+      [
+       3747.01,
+       2695.5
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3749.53,
+       2685.44
+      ],
+      [
+       3751.75,
+       2684.42
+      ],
+      [
+       3751.94,
+       2686.86
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    3744.62,
+    2689.2
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -2544,7 +4805,7 @@
     -8099.02,
     -359.85
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -2747,126 +5008,7 @@
     -6548.97,
     -2892.12
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
-   "head_kind": "car"
-  },
-  {
-   "kind": "street head pole",
-   "id": "car@784834875->9571012662",
-   "class": "car/spot",
-   "title": "car head into j9571012662 (car/spot)",
-   "x": 4762.86,
-   "y": -3181.16,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 4762.86,
-     "y": -3181.16,
-     "color": "#ff9e31",
-     "label": "the car's stop line (osm)"
-    },
-    {
-     "x": 4747.79,
-     "y": -3157.8,
-     "color": "#ffffff",
-     "label": "the junction's node (OSM)"
-    },
-    {
-     "x": 4764.85,
-     "y": -3174.39,
-     "color": "#ffd60a",
-     "label": "where the rule stands it"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       4764.23,
-       -3180.28
-      ],
-      [
-       4752.88,
-       -3162.78
-      ],
-      [
-       4749.16,
-       -3156.93
-      ]
-     ],
-     "color": "#30d158",
-     "label": "the lane this head is for, the way the cars run"
-    },
-    {
-     "pts": [
-      [
-       4763.22,
-       -3176.16
-      ],
-      [
-       4760.96,
-       -3175.24
-      ],
-      [
-       4760.87,
-       -3177.68
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       4757.78,
-       -3167.77
-      ],
-      [
-       4755.52,
-       -3166.85
-      ],
-      [
-       4755.43,
-       -3169.29
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       4752.37,
-       -3159.38
-      ],
-      [
-       4750.12,
-       -3158.44
-      ],
-      [
-       4750.01,
-       -3160.88
-      ]
-     ],
-     "color": "#30d158"
-    }
-   ],
-   "options": [
-    "right: the head stands at the yellow mark",
-    "elsewhere: click where the head stands",
-    "the stop line elsewhere: click its stop line, then the head",
-    "no head here",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where the head stands": 1,
-    "the stop line elsewhere: click its stop line, then the head": 2
-   },
-   "pole": [
-    4764.85,
-    -3174.39
-   ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -3026,7 +5168,7 @@
     6377.16,
     -4579.34
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -3194,7 +5336,7 @@
     -1371.84,
     -3973.36
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 893 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (with no survey signal point there, a car head stands on a pole of its own at that spot) decides 724 heads like it.",
    "head_kind": "car"
   },
   {
@@ -3393,7 +5535,7 @@
     5250.82,
     3809.52
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -3636,7 +5778,7 @@
     -3450.29,
     1770.81
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -4091,7 +6233,7 @@
     669.0,
     -1035.44
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -4430,7 +6572,7 @@
     365.51,
     -1369.08
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -4590,7 +6732,7 @@
     2955.54,
     -2479.31
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -4839,7 +6981,7 @@
     3505.51,
     -1498.04
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -5088,7 +7230,7 @@
     4687.47,
     -1819.61
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -5359,7 +7501,7 @@
     -2212.7,
     1755.92
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -5503,7 +7645,7 @@
     1053.67,
     -1612.17
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -5764,7 +7906,7 @@
     3431.66,
     -828.36
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car"
   },
   {
@@ -7069,7 +9211,7 @@
     -1330.92,
     -3985.91
    ],
-   "info": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be seen on the orthophoto; a street view check (maintainer, 2026-12-07). Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 1052 heads like it.",
+   "info": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be seen on the orthophoto; a street view check (maintainer, 2026-12-07). Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 939 heads like it.",
    "head_kind": "car",
    "named": true
   }

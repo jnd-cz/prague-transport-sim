@@ -548,6 +548,8 @@ STREET_CLASSES = {
     "car/survey": f"a car head stands on the survey's signal point nearest the spot {sh.CAR_AHEAD} m past its stop line "
                   f"and {sh.CAR_KERB} m beyond the carriageway's edge on the right, within {sh.CAR_REACH:.0f} m of it",
     "car/spot": "with no survey signal point there, a car head stands on a pole of its own at that spot",
+    "car/inner": f"an approach whose street runs from another signalled junction under {sh.INNER:.0f} m (a compound "
+                 "junction's inner link, across a tram reservation or a median) gets a head and a stop line as any other",
     "car/edge": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's "
                 f"edge: {sg.EDGE_AT['main']:.0f} m before its node on a main road, {sg.EDGE_AT['link']:.0f} m on a link, "
                 f"{sg.EDGE_AT['minor']:.0f} m on a minor street, within the street",
