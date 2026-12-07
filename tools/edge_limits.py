@@ -1,0 +1,568 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The speed limits on every edge of the city's track graph, per direction (#1056): what the page worked out along a
+line's route at every start (src/route.js `speedLimits`, src/speedRules.js), once for every track and either way.
+
+    python -P -E tools/edge_limits.py              # data/city.limits.json
+    python -P -E tools/test_edge_limits.py --lines   # against each built line's limits on the page
+
+The rules are the page's, as they were (docs/decisions/2026-11-07-speed-limits-and-signs.md):
+- **The curve and the posted speed** (`base`): each metre of an edge from its first node allows the speed of its
+  radius (data/city.curvature.json) with its cant's credit (data/city.cant.json): `curve-lateral-acceleration`
+  unbalanced plus what the cant takes, in whole km/h, at least `small-radius-speed`, and that speed under SMALL_RADIUS;
+  never above the posted speed (data/city.speeds.json), and `max-speed` where none is posted. The car's own top speed
+  is the page's (the build knows no car). A metre's speed holds from CURVE_AHEAD m before it to `restriction-past` m
+  after it, the way a tram runs: so the stretches differ by direction, and may start before the edge's end they are
+  entered by, on whatever piece of a route comes before.
+- **OSM's 15 km/h pieces at trackwork** are the trackwork's own stretches: a posted run at `switch-facing-speed` with a
+  switch or a crossing within NEAR_TRACKWORK m of it, along the track, counts as untagged.
+- **The trackwork** (`fine`, D 1/2 § 25.4-5): a facing switch from TIP m before its fork to its frog on the leg taken,
+  a trailing one from its frog on the leg come by to TIP m past the fork (straight or diverging by the legs' lines), a
+  crossing DIAMOND m either side of its node, each `restriction-past` m on; written on the edge of the leg (a facing
+  switch's: from TIP m before the leg's entry, on the route's piece before).
+- **The local rules by place** (`trojska-descent`): from the stop `from` to the next one, `to`, where OSM posts no
+  speed, by the timetable's routes that run from one straight to the other (data/city.routes.json, the stops' points of
+  data/city.placement.json).
+- `gentle`: `base` at the autopilot's milder GENTLE_A, which it eases towards with time in hand (src/autopilot.js).
+
+The file: `limits` an edge each, [forward, back] (forward: from its first node on), each [[from, to, km/h], ...] in m
+along the edge from its first node, `from` < `to`; a stretch past the edge's ends continues along the route's
+pieces either side. `base` covers each edge whole, half-open [from, to) a metre each; `fine` holds the metres from
+floor(from) to floor(to), as the page's restrictions did. A route reads them along its pieces (src/edgeLimits.js):
+the lowest of `base` and `fine` at a metre is the limit, `fine` alone the restriction a derailment is judged by.
+- **The turning loops** (`loop-speed`, D 1/2 § 25.4 e): tools/track_loops.py's rule run on the graph, as `loops`,
+  each a path [[edge, dir], ...] from the switch into the loop to the switch out of it: a route that follows one whole
+  (or starts or ends on it) is held to `loop-speed` over it (track_loops.on_route), one that only shares an edge is not.
+Not here: a stop's pass point (src/speedRules.js stopPassPoints, from the stops the route reads).
+"""
+import argparse
+import bisect
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+from atomic import replacing  # noqa: E402
+import sources  # noqa: E402
+import track_graph  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "data", "city.limits.json")
+FORMAT = 1
+FACTS = {"facing": "switch-facing-speed", "trailingDiverging": "switch-trailing-diverging-speed",
+         "trailingStraight": "switch-trailing-straight-speed", "crossing": "crossing-speed", "general": "max-speed",
+         "smallRadius": "small-radius-speed", "past": "restriction-past", "curveAccel": "curve-lateral-acceleration",
+         "loop": "loop-speed"}
+PLACES = ["trojska-descent"]
+SMALL_RADIUS = 25      # m: a curve under it has its sign and `small-radius-speed` (src/speedSigns.js SMALL_RADIUS)
+CURVE_AHEAD = 5        # m a curve's limit starts before the radius asks for it (src/route.js CURVE_AHEAD)
+GRID = 0.1             # m between the speeds read along an edge: a route's metres fall between the edge's
+GENTLE_A = 0.8         # m/s²: the autopilot's curves with time in hand (src/autopilot.js, src/route.js A_LAT)
+G = 9.81
+GAUGE_W = 1.5          # m between the rails' contact points the cant is over (src/route.js)
+TIP = 4.0              # m before the fork (src/speedRules.js TIP)
+FROG = 11.5            # m past the fork where none is measured (src/speedRules.js FROG)
+DIAMOND = 3.0          # m either side of a crossing node (src/speedRules.js DIAMOND)
+NEAR_TRACKWORK = 15.0  # m (src/speedRules.js NEAR_TRACKWORK)
+ALT_LOOK = 14.0        # m along a leg for its line (src/graphRoute.js ALT_LOOK)
+GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
+
+
+def end_key(e, end):
+    return e * 2 + end
+
+
+class Graph:
+    """data/city.graph.json as the page reads it (src/trackGraph.js): the passes in the file's order, the switches by
+    their trunk, the edges' points."""
+
+    def __init__(self, g):
+        self.g, self.build = g, g["build"]
+        E = g["edges"]
+        self.a, self.b, self.kind = E["a"], E["b"], g["nodes"]["kind"]
+        self.n = len(self.a)
+        self.pts = [track_graph.edge_points(g, i) for i in range(self.n)]
+        self.cum = []
+        for p in self.pts:
+            c = [0.0]
+            for i in range(1, len(p)):
+                c.append(c[-1] + math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]))
+            self.cum.append(c)
+        self.length = [c[-1] for c in self.cum]
+        self.passes = {}
+        P = g["passes"]
+        for i in range(0, len(P), 4):
+            x, y = end_key(P[i], P[i + 1]), end_key(P[i + 2], P[i + 3])
+            self.passes.setdefault(x, []).append(y)
+            if y != x:
+                self.passes.setdefault(y, []).append(x)
+        self.switches = {k: v for k, v in self.passes.items() if len(v) > 1}   # trunk -> legs (src/trackGraph.js)
+
+    def node_at(self, k):
+        return self.b[k >> 1] if k & 1 else self.a[k >> 1]
+
+    def point_along(self, e, end, d):
+        """The point d m along edge e from its end `end`, clamped (src/trackGraph.js pointAlong)."""
+        L = self.length[e]
+        return self.at(e, L - d if end else d)
+
+    def at(self, e, t):
+        c, p = self.cum[e], self.pts[e]
+        t = max(0.0, min(c[-1], t))
+        i = max(0, min(len(c) - 2, bisect.bisect_right(c, t) - 1))
+        seg = (c[i + 1] - c[i]) or 1e-9
+        u = (t - c[i]) / seg
+        return (p[i][0] + (p[i + 1][0] - p[i][0]) * u, p[i][1] + (p[i + 1][1] - p[i][1]) * u)
+
+    def distance_to(self, e, x, y):
+        p, best = self.pts[e], math.inf
+        for k in range(len(p) - 1):
+            a, b = p[k], p[k + 1]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            l2 = ex * ex + ey * ey
+            t = max(0.0, min(1.0, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)) if l2 > 0 else 0.0
+            best = min(best, math.hypot(a[0] + ex * t - x, a[1] + ey * t - y))
+        return best
+
+    def straightest(self, k):
+        """Of the ends a tram leaving by end k may enter by, the one going on most nearly straight, or None."""
+        outs = self.passes.get(k) or []
+        if not outs:
+            return None
+        here, back = self.point_along(k >> 1, k & 1, 0.0), self.point_along(k >> 1, k & 1, 3.0)
+        d = (here[0] - back[0], here[1] - back[1])
+
+        def turn(y):
+            t = self.point_along(y >> 1, y & 1, 3.0)
+            v = (t[0] - here[0], t[1] - here[1])
+            return -(d[0] * v[0] + d[1] * v[1]) / ((math.hypot(*d) * math.hypot(*v)) or 1)
+        return min(outs, key=lambda y: (turn(y), y))
+
+    def walk(self, k, d):
+        """The point d m on from the node at end k into its edge, on along the straightest passes past its other end."""
+        e = k >> 1
+        while d > self.length[e]:
+            nxt = self.straightest(end_key(e, 1 - (k & 1)))
+            if nxt is None:
+                break
+            d -= self.length[e]
+            k, e = nxt, nxt >> 1
+        return self.point_along(e, k & 1, d)
+
+
+def speed_facts(truth):
+    facts = truth.get("operation", {}).get("facts", [])
+    by = {f["id"]: f for f in facts}
+    out = {}
+    for k, i in FACTS.items():
+        v = by.get(i, {}).get("value")
+        if not isinstance(v, (int, float)):
+            raise SystemExit(f"data/truth.json operation: no value for the fact {i}")
+        out[k] = v
+    out["places"] = []
+    for i in PLACES:
+        f = by.get(i)
+        if not f or not f.get("place") or not isinstance(f.get("value"), list):
+            raise SystemExit(f"data/truth.json operation: no place and speeds for the fact {i}")
+        out["places"].append({**f["place"], "v": max(f["value"]), "id": i})
+    return out
+
+
+def design_speed(osm, r, cant, facts, accel):
+    """km/h a metre allows (src/route.js _designSpeed without the car's top speed)."""
+    floor = facts["smallRadius"]
+    v = floor if r < SMALL_RADIUS else max(floor, math.floor(math.sqrt((accel + cant * G / GAUGE_W) * r) * 3.6))
+    cap = osm if osm else facts["general"]
+    return min(cap, v)
+
+
+def run_value(runs, t):
+    """The value of the run [from, to, value] holding t (tools/edge_lists.py run_value)."""
+    v = 0
+    for f, _, x in runs:
+        if f <= t + 1e-9:
+            v = x
+        else:
+            break
+    return v
+
+
+def trackwork_nodes(G):
+    """The nodes a switch or a crossing stands at."""
+    out = {G.node_at(k) for k in G.switches}
+    out |= {i for i, k in enumerate(G.kind) if k == "crossing"}
+    return out
+
+
+def without_own_pieces(G, runs, facts):
+    """Each edge's posted runs with OSM's pieces at `switch-facing-speed` near trackwork set to 0 (untagged): a piece,
+    with the pieces of that speed it runs on into over the nodes, that has a switch or a crossing within
+    NEAR_TRACKWORK m of it along the track (src/speedRules.js withoutOwnPieces)."""
+    at, v15 = trackwork_nodes(G), facts["facing"]
+
+    def near(k, reach):
+        """A trackwork node within `reach` m on from the node at end k, away from its edge."""
+        seen, stack = set(), [(k, reach)]
+        while stack:
+            k, left = stack.pop()
+            if G.node_at(k) in at:
+                return True
+            for y in G.passes.get(k) or ():
+                if (y, left) in seen:
+                    continue
+                seen.add((y, left))
+                L = G.length[y >> 1]
+                if L <= left:
+                    stack.append((end_key(y >> 1, 1 - (y & 1)), left - L))
+        return False
+
+    def touching(k):
+        """The ends past the node at end k whose edge's run at that end is at v15 too."""
+        out = []
+        for y in G.passes.get(k) or ():
+            r = runs[y >> 1]
+            if r and (r[-1][2] if y & 1 else r[0][2]) == v15:
+                out.append(y)
+        return out
+
+    out = [[list(x) for x in r] for r in runs]
+    for e, r in enumerate(runs):
+        L = G.length[e]
+        for j, (f, t, v) in enumerate(r):
+            if v == v15 and any(near_end(G, runs, e, end, gap, near, touching) for end, gap in ((0, f), (1, L - t))):
+                out[e][j][2] = 0
+    return out
+
+
+def near_end(G, runs, e, end, gap, near, touching):
+    """A trackwork node within NEAR_TRACKWORK m of a piece's end `gap` m from edge e's end `end`: past that end (the
+    pieces of the same speed it runs on into, over the nodes, with it)."""
+    k = end_key(e, end)
+    if gap > 1e-6:
+        return gap < NEAR_TRACKWORK and near(k, NEAR_TRACKWORK - gap)
+    seen, todo = {k}, [k]
+    while todo:
+        x = todo.pop()
+        if near(x, NEAR_TRACKWORK):
+            return True
+        for y in touching(x):
+            far, rr, L = end_key(y >> 1, 1 - (y & 1)), runs[y >> 1], G.length[y >> 1]
+            if len(rr) == 1:
+                if far not in seen:
+                    seen.add(far)
+                    todo.append(far)
+                continue
+            # (its piece ends inside that edge: the trackwork past its end within reach)
+            rest = L - (rr[0][1] if not (y & 1) else L - rr[-1][0])
+            if rest < NEAR_TRACKWORK and near(far, NEAR_TRACKWORK - rest):
+                return True
+    return False
+
+
+def rle(vals):
+    """[[first, last, v]] of equal values."""
+    out = []
+    for i, v in enumerate(vals):
+        if out and out[-1][2] == v:
+            out[-1][1] = i
+        else:
+            out.append([i, i, v])
+    return out
+
+
+def r1(x):
+    return float(round(x, 2))
+
+
+def speeds_on(L, cv, K, cs, runs, facts, accel):
+    """(t, km/h) every GRID m of an edge of length L from its first node: the radius (K / r a metre, read between the
+    metres as tools/edge_lists.py does), the cant (every `step` m) and the posted runs there."""
+    import numpy as np
+    t = np.append(np.arange(0.0, L, GRID), L)
+    if cv:
+        k = np.round(np.interp(np.minimum(t, len(cv) - 1.0), np.arange(len(cv)), np.asarray(cv, dtype=float)))
+    else:
+        k = np.zeros_like(t)
+    r = np.where(k > 0, K / np.maximum(k, 1), 1e6)
+    c = cs["c"] or []   # (none on an edge the cant was not read for: level)
+    if c:
+        f = np.clip(t / cs["step"], 0.0, max(0.0, len(c) - 1.001))
+        ca = np.abs(np.interp(f, np.arange(len(c)), np.asarray(c, dtype=float))) * cs["unit"]
+    else:
+        ca = np.zeros_like(t)
+    starts = np.asarray([x[0] for x in runs], dtype=float)
+    vals = np.asarray([x[2] for x in runs], dtype=float)
+    osm = vals[np.clip(np.searchsorted(starts, t + 1e-9, side="right") - 1, 0, len(vals) - 1)] if len(vals) else np.zeros_like(t)
+    floor = facts["smallRadius"]
+    v = np.maximum(floor, np.floor(np.sqrt((accel + ca * G / GAUGE_W) * r) * 3.6))
+    v = np.where(r < SMALL_RADIUS, floor, v)
+    return t, np.minimum(np.where(osm > 0, osm, facts["general"]), v)
+
+
+def base_limits(G, curv, K, cant, runs, facts, accel):
+    """[[forward], [back]] an edge each: its speeds (speeds_on) as stretches, widened the way a tram runs: each from
+    CURVE_AHEAD m before it to `past` m after."""
+    past = facts["past"]
+    out = []
+    for e in range(G.n):
+        L = G.length[e]
+        t, v = speeds_on(L, curv[e], K, cant[e], runs[e], facts, accel)
+        fwd, back = [], []
+        for a, b, x in rle(v.tolist()):
+            lo, hi = (t[a] - GRID / 2 if a else 0.0), (min(L, t[b] + GRID / 2) if b < len(t) - 1 else L)
+            fwd.append([r1(lo - CURVE_AHEAD), r1(hi + past), int(x)])
+            back.append([r1(lo - past), r1(hi + CURVE_AHEAD), int(x)])
+        out.append([fwd, back])
+    return out
+
+
+def loops(G):
+    """[[[edge, dir], ...]]: the turning loops' paths (tools/track_loops.py's rule on the graph), the way round, dir 1
+    from the edge's first node."""
+    import di_network
+    import track_loops
+    from shapely.geometry import LineString
+
+    class Net:     # (the city's graph as the rule reads DI's network)
+        through, out_dir = di_network.Network.through, di_network.Network.out_dir
+
+        def __init__(self):
+            xy = G.g["nodes"]["xy"]
+            self.nodes = {i: {"xy": (xy[2 * i] / 1000, xy[2 * i + 1] / 1000)} for i in range(len(xy) // 2)}
+            self.edges = {e: {"a": G.a[e], "b": G.b[e], "line": LineString(G.pts[e])} for e in range(G.n) if len(G.pts[e]) > 1}
+            self.passes, self.at = {}, {}
+            for k, ys in G.passes.items():
+                self.passes[(k >> 1, k & 1)] = [(y >> 1, y & 1) for y in ys]
+            for e in self.edges:
+                for end in (0, 1):
+                    self.at.setdefault(G.node_at(end_key(e, end)), []).append((e, end))
+    return sorted({tuple((e, d) for e, d in c["path"]) for c in track_loops.find(Net())})
+
+
+def frog_at(G, alt_edge, on):
+    """How far along a leg from its fork the other leg (alt_edge) lies a gauge off, to 0.5 m, or None outside
+    FROG_RANGE; `on(d)` the leg's point d m from the fork (src/graphRoute.js frogAt)."""
+    for k in range(1, int(FROG_RANGE[1] * 2) + 1):
+        d = k * 0.5
+        x, y = on(d)
+        if G.distance_to(alt_edge, x, y) >= GAUGE:
+            return d if d >= FROG_RANGE[0] else None
+    return None
+
+
+def _unit(x, y):
+    l = math.hypot(x, y) or 1
+    return x / l, y / l
+
+
+def trackwork(G, facts):
+    """([[forward], [back]] an edge each, and the counts): the switches' and crossings' stretches on the edges of the
+    legs they are passed by, in m along the edge, past its ends where they reach over the node."""
+    past = facts["past"]
+    out = [[[], []] for _ in range(G.n)]
+    count = {"facing": 0, "trailing": 0, "crossing": 0}
+
+    def put(k_entry, lo, hi, v, exit_=False):
+        """A stretch [lo, hi] in m from the node at end k (into the edge from it: entry; along the edge to it: exit),
+        on that edge in its direction."""
+        e, end = k_entry >> 1, k_entry & 1
+        L = G.length[e]
+        if not exit_:
+            d = 0 if end == 0 else 1     # entered by its first node: forward
+            a, b = (lo, hi) if end == 0 else (L - hi, L - lo)
+        else:
+            d = 0 if end == 1 else 1     # left by its last node: forward
+            a, b = (L + lo, L + hi) if end == 1 else (-hi, -lo)
+        out[e][d].append([r1(a), r1(b), v])
+
+    for trunk, legs in G.switches.items():
+        node = G.node_at(trunk)
+        here = G.point_along(trunk >> 1, trunk & 1, 0.0)
+        for leg in legs:
+            # facing: the tram leaves the trunk's edge by `trunk` and enters `leg`
+            z = next(x for x in legs if x != leg)
+            fr = frog_at(G, z >> 1, lambda d, leg=leg: G.walk(leg, d))
+            put(leg, -TIP, (fr if fr is not None else FROG) + past, facts["facing"])
+            count["facing"] += 1
+            # trailing: by `leg` to the node, on into the trunk's edge; not where the leg's end is a trunk itself
+            # (faced there: src/graphRoute.js trackwork), nor at a crossing
+            if leg in G.switches or G.kind[node] == "crossing":
+                continue
+            others = [x for x in legs if x != leg]
+            z = others[0]
+            on = _unit(*[a - b for a, b in zip(G.walk(trunk, 2.0), here)])
+            back = G.walk(leg, ALT_LOOK)
+            v_route = (back[0] - here[0], back[1] - here[1])
+            tgt = G.point_along(z >> 1, z & 1, ALT_LOOK)
+            v_alt = (tgt[0] - here[0], tgt[1] - here[1])
+            in_route = -(on[0] * v_route[0] + on[1] * v_route[1]) / (math.hypot(*v_route) or 1)
+            in_alt = -(on[0] * v_alt[0] + on[1] * v_alt[1]) / (math.hypot(*v_alt) or 1)
+            fr = frog_at(G, z >> 1, lambda d, leg=leg: G.walk(leg, d))
+            v = facts["trailingDiverging"] if in_route < in_alt else facts["trailingStraight"]
+            put(leg, -(fr if fr is not None else FROG), TIP + past, v, exit_=True)
+            count["trailing"] += 1
+    for k in range(2 * G.n):
+        if G.kind[G.node_at(k)] == "crossing" and G.passes.get(k):
+            put(k, -DIAMOND, DIAMOND + past, facts["crossing"], exit_=True)
+            count["crossing"] += 1
+    return out, count
+
+
+def place_stretches(G, routes, placement, runs, facts):
+    """The local rules by place on the edges between their two stops, where OSM posts no speed: [(edge, dir, from,
+    to, v)] (dir 0 forward, 1 back), by the timetable's routes that run from one stop straight to the other."""
+    stops = placement["stops"]
+    out = set()
+    for p in facts["places"]:
+        for r in routes:
+            pieces, s = [], 0.0
+            for e, d, a, b in r.get("edges") or ():
+                pieces.append((e, d, a, b, s, s + abs(b - a)))
+                s += abs(b - a)
+            # the route's stops in order: each stop record whose point lies on a piece passed its way
+            on = []
+            for st in stops:
+                pt = st.get("point")
+                if not pt:
+                    continue
+                for e, d, a, b, s0, s1 in pieces:
+                    if e == pt[0] and d == st["dir"] and min(a, b) - 1e-6 <= pt[1] <= max(a, b) + 1e-6:
+                        on.append((s0 + abs(pt[1] - a), st["name"]))
+                        break
+            on.sort()
+            for (sa, na), (sb, nb) in zip(on, on[1:]):
+                if na != p["from"] or nb != p["to"]:
+                    continue
+                for e, d, a, b, s0, s1 in pieces:
+                    lo, hi = max(s0, sa), min(s1, sb)
+                    if hi <= lo:
+                        continue
+                    ta, tb = a + (lo - s0) * d, a + (hi - s0) * d
+                    t0, t1 = min(ta, tb), max(ta, tb)
+                    # (where OSM posts no speed on the edge)
+                    for f, t, v in runs[e]:
+                        x0, x1 = max(f, t0), min(t, t1)
+                        if x1 > x0 and not v:
+                            out.add((e, 0 if d > 0 else 1, r1(x0), r1(x1), p["v"]))
+    return sorted(out)
+
+
+def build(root=ROOT):
+    def load(name):
+        with open(os.path.join(root, "data", name), encoding="utf-8") as f:
+            return json.load(f)
+    g = load("city.graph.json")
+    G = Graph(g)
+    parts = {n: load(f"city.{n}.json") for n in ("curvature", "cant", "speeds", "routes", "placement")}
+    for n, d in parts.items():
+        if d.get("graph") != G.build:
+            raise SystemExit(f"data/city.{n}.json is of graph {d.get('graph')}, the graph is {G.build}: python -P -E tools/rebuild.py")
+    facts = speed_facts(load("truth.json"))
+    curv, K = parts["curvature"]["curvature"], parts["curvature"]["K"]
+    cn = parts["cant"]
+    cant = [{"step": cn["step"], "unit": cn["unit"], "c": c} for c in cn["cant"]]
+    raw = parts["speeds"]["runs"]
+    runs = without_own_pieces(G, raw, facts)
+    base = base_limits(G, curv, K, cant, runs, facts, facts["curveAccel"])
+    gentle = base_limits(G, curv, K, cant, runs, facts, GENTLE_A)
+    fine, count = trackwork(G, facts)
+    places = place_stretches(G, parts["routes"]["routes"], parts["placement"], raw, facts)
+    for e, d, a, b, v in places:
+        fine[e][d].append([a, b, v])
+    lp = loops(G)
+    count["loop"] = len(lp)
+    for f in fine:
+        for x in f:
+            x.sort()
+    count["place"] = len(places)
+    prov = sources.stamp("edge_limits.py", {"limits": sources.single("tracks", "dtm-di", G.n, "edges")})
+    return {"format": FORMAT, "graph": G.build,
+            "facts": {k: v for k, v in facts.items() if k != "places"}, "ids": FACTS, "places": facts["places"],
+            "ahead": CURVE_AHEAD, "gentleAccel": GENTLE_A, "smallRadius": SMALL_RADIUS,
+            "base": base, "gentle": gentle, "fine": fine, "loops": [[list(x) for x in p] for p in lp], "counts": count,
+            "provenance": prov, "attribution": sources.attribution(prov)}
+
+
+# ------------------------------------------------------------------ reading along a route (src/edgeLimits.js's)
+def along(lim, pieces, length, key="base"):
+    """km/h a metre from 0 to ceil(length) along a route's pieces [[edge, dir, from, to, s0, s1], ...]: `base` (the
+    lowest of each metre's stretches, half-open) and `fine` (floor(from) to floor(to)); 99 where none."""
+    n = int(math.ceil(length)) + 1
+    base, fine = [99.0] * n, [99.0] * n
+    for e, d, a, b, s0, s1 in pieces:
+        if abs(b - a) < 1e-9 or s1 - s0 < 1e-9:
+            continue
+        k = (b - a) / (s1 - s0)
+        side = 0 if d > 0 else 1
+
+        def s_of(t, a=a, s0=s0, k=k):
+            return s0 + (t - a) / k
+        for lst, arr, half in ((lim[key][e][side], base, True), (lim["fine"][e][side] if key == "base" else [], fine, False)):
+            for f, t, v in lst:
+                sa, sb = sorted((s_of(f), s_of(t)))
+                if half:
+                    m0, m1 = math.ceil(sa - 1e-9), math.ceil(sb - 1e-9) - 1
+                else:
+                    m0, m1 = math.floor(sa), math.floor(sb)
+                for m in range(max(0, m0), min(n - 1, m1) + 1):
+                    if v < arr[m]:
+                        arr[m] = v
+    if key == "base":
+        for a, b in loops_on(lim["loops"], pieces):
+            for m in range(max(0, math.floor(a)), min(n - 1, math.floor(b + lim["facts"]["past"])) + 1):
+                fine[m] = min(fine[m], lim["facts"]["loop"])
+    # (a metre no stretch holds half-open, the route's last at its edge's very end: the metre before it)
+    for m in range(n):
+        if base[m] == 99.0:
+            base[m] = base[m - 1] if m else next((v for v in base if v != 99.0), 99.0)
+    return base, fine
+
+
+def loops_on(paths, pieces):
+    """[[from, to]] in route metres of the loops' paths the route follows whole, or starts or ends on
+    (tools/track_loops.py on_route; src/edgeLimits.js loopsOn)."""
+    seq = []
+    for e, d, a, b, s0, s1 in pieces:
+        d = 1 if d > 0 else -1
+        if seq and seq[-1][:2] == [e, d]:
+            seq[-1][3] = s1
+        else:
+            seq.append([e, d, s0, s1])
+    out = []
+    for path in paths:
+        k = len(path)
+        for i in range(len(seq)):
+            for j in range(k):
+                if seq[i][:2] != path[j] or (j and i):
+                    continue
+                m = 0
+                while j + m < k and i + m < len(seq) and seq[i + m][:2] == path[j + m]:
+                    m += 1
+                if j + m < k and i + m != len(seq):
+                    continue
+                out.append([seq[i][2], seq[i + m - 1][3]])
+    out.sort()
+    merged = []
+    for a, b in out:
+        if merged and a <= merged[-1][1] + 0.5:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return [x for x in merged if x[1] - x[0] > 0.5]
+
+
+def main():
+    argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args()
+    out = build()
+    with replacing(OUT, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    c = out["counts"]
+    nb = sum(len(x) for e in out["base"] for x in e)
+    nf = sum(len(x) for e in out["fine"] for x in e)
+    print(f"the edges' speed limits ({out['graph']}): {nb} stretches of a curve's or a posted speed both ways, {nf} of "
+          f"trackwork ({c['facing']} facing legs, {c['trailing']} trailing, {c['crossing']} crossing ends, {c['place']} by "
+          f"place; {c['loop']} loops' paths); wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
+
+
+if __name__ == "__main__":
+    main()

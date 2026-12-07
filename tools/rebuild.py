@@ -305,6 +305,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
+        # (the curvature, the cant, the speeds, the routes and the placement's stops; #1056)
+        (["edge_limits.py"], "edge_limits.log", "the speed limits per edge and direction"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
         # (the graph and the routes alone: an edge's way, its radii, the switches' sides, for the page's ride; #715)
