@@ -149,8 +149,10 @@ def surface_fill(chs, lifts):
     it), the surface at the axis plus the style's lift (#480; the page's surface profile until then): the lidar ground
     off structures, the survey's deck on one (the lidar lies under it). Weighted as a height, so the solver curves into
     it; source 'surface'. Not where the lidar is steeper than any track (MAX_GRADE: Petřín's funicular, held its whole
-    length, took 2-3 m steps on the hill). Returns the metres filled and those left without a surface (a structure
-    without a deck)."""
+    length, took 2-3 m steps on the hill). A structure without a deck has no surface of the track's: its bins are
+    marked `bridge`, and the curve bridges the hold from the heights at both its sides however long it is (held_runs;
+    #715: left empty, the lines' and the edges' later fill took the lidar under the bridges and over the tunnels,
+    steps of 1-6 m on 13 edges). Returns the metres filled and those left to the curve."""
     filled = left = 0.0
     for c in chs:
         bins = sorted((x for x in c.bins if x['xy']), key=lambda x: x['s'])
@@ -167,6 +169,7 @@ def surface_fill(chs, lifts):
                     z = h.get('survey') if on_structure else (None if h.get('terrain') is None else h['terrain'] + lifts.at(h['xy']))
                     if z is None:
                         left += BIN
+                        h['bridge'] = on_structure
                         continue
                     h['z'], h['w'], h['src'] = round(z, 3), 1.0, 'surface'
                     filled += BIN
@@ -214,8 +217,21 @@ class Chain:
                 if len(s) == 1:
                     return z[0], r['src'][0]
                 i = min(max(1, bisect.bisect_left(s, t)), len(s) - 1)
-                k = (t - s[i - 1]) / (s[i] - s[i - 1])
-                return z[i - 1] + (z[i] - z[i - 1]) * k, r['src'][i - 1 if k < .5 else i]
+                h = s[i] - s[i - 1]
+                k = (t - s[i - 1]) / h
+                src = r['src'][i - 1 if k < .5 else i]
+                if not 0.0 < k < 1.0:
+                    return z[i - 1] + (z[i] - z[i - 1]) * k, src   # (at a point, and past the run's ends: its last grade)
+                # (between two points the curve through them, each point's grade the mean of its two sides': the solve
+                # holds the radius from point to point, BIN m apart, and read along the chords between them a 500 m
+                # curve was a corner of 10 per mille every 5 m at the 2 m samples, #715. The curve leaves the chord by
+                # the arc's rise over it, 6 mm at 500 m)
+                g = (z[i] - z[i - 1]) / h
+                g0 = g if i < 2 else (z[i] - z[i - 2]) / (s[i] - s[i - 2])
+                g1 = g if i > len(s) - 2 else (z[i + 1] - z[i - 1]) / (s[i + 1] - s[i - 1])
+                k2, k3 = k * k, k * k * k
+                return ((2 * k3 - 3 * k2 + 1) * z[i - 1] + (k3 - 2 * k2 + k) * h * g0
+                        + (-2 * k3 + 3 * k2) * z[i] + (k3 - k2) * h * g1), src
         return None, None
 
     def direction(self, t):
@@ -488,7 +504,7 @@ def held_runs(series):
         held = 0
         while held < len(run) and run[-1 - held]['w'] == 0:
             held += 1
-        if held and run[-1]['s'] - run[-held]['s'] > HELD_GAP:
+        if held and run[-1]['s'] - run[-held]['s'] > HELD_GAP and not all(b.get('bridge') for b in run[-held:]):
             cut.append(run[-held:])
             runs.append(run[:-held])
             run = []
@@ -1313,9 +1329,15 @@ def fill_gaps(pts, zs, srcs, surface, step=OUT_STEP):
             continue
         a = zs[k - 1] - ea if k > 0 else None
         b = zs[j + 1] - eb if j + 1 < n else None
+        # (a surface steeper than any track is not the track's: the ground under a deck, the hill over a tunnel. Between
+        # two known heights the straight line then, as a held bin starts, #715)
+        around = ([ea] if ea is not None else []) + sf + ([eb] if eb is not None else [])
+        steep = any(abs(q - p) > MAX_GRADE * step for p, q in zip(around, around[1:]))
         for i, v in enumerate(sf):
             u = (i + 1) / (len(sf) + 1)
             shift = (a if b is None else b if a is None else a + (b - a) * u) if (a is not None or b is not None) else 0.0
+            if steep and k > 0 and j + 1 < n:
+                v, shift = zs[k - 1] + (zs[j + 1] - zs[k - 1]) * u, 0.0
             zs[k + i] = round(v + shift, 3)
             if srcs is not None:
                 srcs[k + i] = 'surface'

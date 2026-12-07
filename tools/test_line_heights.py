@@ -123,6 +123,35 @@ class Assembly(unittest.TestCase):
         self.assertAlmostEqual(short.z_at(120)[0], 100.6, delta=.02)  # (bridged by the curve)
         self.assertEqual(short.z_at(120)[1], 'curve')
 
+    def test_a_long_hold_on_a_structure_without_a_deck_is_bridged_by_the_curve(self):
+        """#715: left empty, the later fill took the lidar under the bridges and over the tunnels (steps of 1-6 m on 13
+        of the city's edges). Off a structure a long hold still cuts the profile (the test above)."""
+        c = chain([(0, 0), (300, 0)], lambda s: None if 100 < s < 190 else 100 + .005 * s, terrain=lambda s: 93.0)
+        for x in c.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        filled, left = lh.surface_fill([c], NoLift())
+        self.assertEqual((filled, left), (0.0, 90.0))
+        quiet(lh.assemble, [c])
+        self.assertEqual(len(c.runs), 1)
+        self.assertEqual(c.held, [])
+        for t in (110, 145, 180):   # (the grade of both sides across it, not the ground 7 m under)
+            self.assertAlmostEqual(c.z_at(t)[0], 100 + .005 * t, delta=.02)
+        self.assertEqual(c.z_at(145)[1], 'curve')
+
+    def test_between_two_points_the_height_follows_the_curve_through_them(self):
+        """#715: read along the chords between the 5 m points, a 500 m curve was a corner of 10 per mille at every point."""
+        R = 500.0
+        c = chain([(0, 0), (200, 0)], lambda s: 100 + (s - 100) ** 2 / (2 * R))
+        c.runs = [{'s': [x['s'] for x in c.bins], 'z': [x['z'] for x in c.bins], 'src': ['dtmp'] * len(c.bins)}]
+        zs = [c.z_at(50 + .5 * k)[0] for k in range(201)]   # (50 m to 150 m, every half metre)
+        true = [100 + (50 + .5 * k - 100) ** 2 / (2 * R) for k in range(201)]
+        self.assertLess(max(abs(a - b) for a, b in zip(zs, true)), .0005)
+        bend = [abs(zs[k + 1] - 2 * zs[k] + zs[k - 1]) / .25 for k in range(1, 200)]   # (1 / radius)
+        self.assertLess(max(bend), 1.6 / R, max(bend) * R)
+        for x in c.bins[2:-2]:   # (at a point, the point's height)
+            self.assertAlmostEqual(c.z_at(x['s'])[0], x['z'], places=9)
+
     @staticmethod
     def sag(s):
         # -6 % into +6 % along a 100 m radius: no curve at the street's 500 m stays within 10 cm of it
@@ -985,6 +1014,13 @@ class Surface(unittest.TestCase):
         self.assertEqual(zs[:2], [100.96, 100.98])
         self.assertEqual(zs[4:7], [101.25, 101.3, 101.35])
         self.assertEqual(srcs, ['surface', 'surface', 'x', 'x', 'surface', 'surface', 'surface', 'x'])
+
+    def test_a_surface_steeper_than_any_track_is_not_filled_in(self):
+        """#715: the ground under a deck between two known heights: the straight line between them."""
+        zs = [101.0, None, None, None, 101.4]
+        under = lambda xy: 101.0 + xy[0] * .05 if xy[0] < 1 or xy[0] > 7 else 94.0
+        lh.fill_gaps([(0, 0), (8, 0)], zs, None, under)
+        self.assertEqual(zs, [101.0, 101.1, 101.2, 101.3, 101.4])
 
 
 class Workers(unittest.TestCase):
