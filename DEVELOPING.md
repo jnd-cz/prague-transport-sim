@@ -245,6 +245,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `city_platforms` (once) | `city.platforms.json`, `city.stops.json` | the world's tram platforms with their stop points, read without a timetable, and the pinned timetable's stops bound to them (below, The city's platforms and survey; #715 step 4). Without `raw/dtmpoints/city.signs.json` the stop points lack the survey's signs, and the step says so |
 | `dtm --city` (once) | `city.dtm.json` | the survey round every track at once, the city in a line's place: after `city_platforms` (the shelters' stops), from the districts `raw/dtm/` holds (6 min) |
 | `zps_source --city` (once) | `city.zps.json` | the survey's lines round every track of the graph as a line's `zps.json` has them (walls, the stairs' outlines and step edges, boundaries, terrain edges): 619,300 lines of 15 kinds from the 17 districts held, 50.5 MB, 3 min. Every source line of the five lines is in it but 11 boundary lines of line 17's; all 6,262 of their wall lines (#715 step 4, stage C) |
+| `ipr_track_scheme` (once) | `city.scheme.json` | what every track is laid in by IPR's network scheme, per edge (#1112; DATA.md, The track surfaces by IPR's network scheme): the styles' baseline where no fact or source says, read by `edge_styles` and by each line's `track_styles`; after `city_platforms` (its fit takes the termini from the stops' names), 1 min |
 | `edge_styles` (once) | `city.styles.json` | the track styles and the rails' height over the bed on every edge of the graph (below, The track facts on every edge): after the city's survey, before `ipr_pits` as a line's `track_styles` is (6 min) |
 | `edge_beds` (once) | `city.beds.json` | the bed of every edge: how far its style reaches to each side every 2 m, by `track_beds.py`'s rule with the city's survey and every other edge as the track beside (#715 step 4, stage C). 2.5 min; `--check` reads each built line's `tracks[].bed` against it: the sides within 5 cm at 82.5 to 93.1 % of a line's samples, within 20 cm at 90.2 to 98.0 % (main 8a3d9e6) |
 | `edge_cant` (once) | `city.cant.json` | the cant on every edge: `cant.py`'s rule on each edge's path, with the graph's posted speeds, the line's own dedicated-track test against the city's roads (`osm_speeds.dedicated`), the city's platforms, and level within 150 m along every timetable route from its ends (a line is level at its own route's two ends; `city.routes.json`), one value where edges meet (#715 step 4, stage C). 40 s: 984 edges, 50.9 km canted by 2 mm and more; `--check` reads each built line's `cant` against it: within 2 mm on 94.0 to 97.4 % of a line's samples (main 8a3d9e6), the rest where a road lies within a hair of the 5 m samples' test (line 9 at s 2264: 5.9 m against 6.0), the city's platforms against a line's stops, and another route's end |
@@ -334,9 +335,15 @@ graph 0ffcad51, 2,404 edges:
 - `tools/city_osm.py` `city_roads`: the roads and footways within 200 m of a track, with OSM's way and node IDs,
   and the crossing nodes: 46,754 ways, 2,882 km, 6,604 nodes; of the five lines' 29,193 road records all but 7 are
   the same.
-- `python -P -E tools/edge_styles.py` (6 min) writes `data/city.styles.json`: ballast 52.4 km, embedded 58.8, grass
-  42.0, panels 1.9, setts 1.4. The lines' style at every metre is the same on 99.7-99.8 % (90, 51, 59, 26, 15 m differ
-  on lines 9, 17, 22, 23, 37): a track crossing at a node the line's fitted path passes 0.1-0.3 m beside (the edges
+- `python -P -E tools/edge_styles.py` (8 min) writes `data/city.styles.json`. With IPR's network scheme as the baseline
+  (#1112, graph dd3fa0d9, 2026-12-07): ballast 64.4 km, embedded 122.3, grass 43.6, panels 27.2, setts 56.5, and 33.5
+  km with no section (190.1 before it: ballast 52.4, embedded 58.8, grass 42.0, panels 1.9, setts 1.4). It prints the
+  km by what laid them: the scheme lays 81.0 km of embedded, 37.3 of setts, 25.3 of panels, 12.0 of ballast and 1.1
+  of grass, and turns 17.2 km of the junctions' embedded into setts. The lines' style at every metre is the same on
+  99.5-99.8 % (68, 99, 94, 13, 32 m differ on lines 9, 17, 22, 23, 37; 90, 51, 59, 26, 15 m before the scheme): a
+  run of the scheme's near its 15 m floor, kept on one reading and joined to its neighbour on the other, the two read
+  every 2 m from different starts (line 17 at s 7655-7698: a crossing's setts on the line, a junction's embedded on
+  the edge; line 22 at s 53-78), a track crossing at a node the line's fitted path passes 0.1-0.3 m beside (the edges
   have its pad: line 23 at s 787-803, line 22 at s 4251-4265), the city's survey against the line's (line 9 at s
   8683-8706, line 17 at s 16426-16445), and the ends of the lidar's ballast runs, read every 2 m from a path's start
   and so up to 2 m apart.
@@ -345,8 +352,9 @@ graph 0ffcad51, 2,404 edges:
   edge the bed stepped by over 10 mm at 46 of the graph's 2,799 passes between edges (110 mm where two ballast tracks
   merge and one has a paved crossing 5 m before the switch); the field steps at none. On plain track it is the
   line's rule to the millimetre. The lines' lift lies within 1 mm of it on 96.1-99.7 % of samples and within 30 mm
-  on 99.8-100 %; the 12 stretches over that are the line's own dip between two touching sections of one style (the
-  bed came up to the rails and down again over 30 m: line 9 at s 26526, line 22 at s 3714 and 17472), a switch where
+  on 99.8-100 %; the stretches over that were 12, and are 8 since touching sections of one offset are one bed in a
+  line's lift too (`track_styles.lifted`, #1112: the bed came up to the rails and down again over 30 m between them, at
+  line 9's s 26526, line 22's s 3714 and 17472, and wherever the scheme's ballast met the lidar's): a switch where
   another leg's paving lies nearer than a ramp (line 9 at s 3356; line 17 at s 7426, 7582, 9050), a route taking a
   paved leg onto grassed track (line 23 at s 814), and the styles' own differences above. `--written` keeps the
   written sections and works the lift out again (25 s).
@@ -450,7 +458,9 @@ ahead of the camera along `H`; a compass heading is 7.8° more in the local fram
 **A place from above, for a question about its tracks** (#715, #940): `python -P -E tools/place_picture.py --stop
 "Sídliště Řepy" --lines 9,10` draws IPR's orthophoto with the city graph's edges numbered, arrows the way trams run, the
 lines' route edges coloured, and every platform labelled with what uses it; `--osm` adds OSM's tram ways and the nodes
-they share, `--at=X,Y --half M` another place. The picture goes to `reports/places/` (scratch). What a terminus's trips
+they share, `--at=X,Y --half M` another place; `--styles` draws every edge's track style as the bed's two edges in
+the style's colour, each section's ends dotted and the metres by what laid them listed, yellow where no section is
+(`--styles FILE` another build's `city.styles.json`: a rule change before and after, #1112). The picture goes to `reports/places/` (scratch). What a terminus's trips
 do, `python -P -E -X utf8 tools/trip_ends.py 9,17` (each line's first and last stops with their platforms and depot
 markers) and `--stop NAME` (its trips by hour, with their service days and dates).
 
@@ -987,6 +997,16 @@ per line, one flight or not and how steep; `--table` alone); `--import` takes th
 heights there and IPR's lidar part by over 1 m (#653; `python -P -E tools/sidewalk_walls_review.py`, which prints the
 metres per line and kind; `--table` alone, `--list N` each kind's longest stretches); `--import` takes the answers into
 `data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
+`?line=22&review=reports/review/track-pieces-22.json` asks what each piece of track is laid in and where it begins
+and ends (#1114; `python -P -E tools/style_pieces.py --cards`; without `--cards` it counts the city's pieces by
+class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,539 in the
+city on 2026-12-07, 2,361 of 10 m and more. A line's set lists its pieces in route order, a piece on two lines on the
+first (783 cards on the five lines); `?line=city&review=reports/review/city-track-pieces.json` is the city's set by
+rule and sample, a class a style with what laid it (20 classes, 183 cards). A card draws its piece's tracks in the
+style's colour. Its answers: the style as drawn between the marks, another style, or a style with its two ends placed
+on the map (the answer's button, then the start, then the end). `--import` takes them into `data/truth.json`
+`trackPieces` as exact pieces, which `tools/track_styles.py` lays as marked over every other section (`exact`). The
+sets are cut from the built styles: write them again after a rebuild that moves the styles.
 `?line=37&review=reports/review/loop-tracks-37.json` asks on which track of a terminus loop of several each line's trams
 rest between arriving and leaving again, a card a line at a terminus in the line's world, its tracks marked (#940;
 `python -P -E tools/loop_tracks_review.py`, from `data/city.routes.json`); `--import` takes the answers into

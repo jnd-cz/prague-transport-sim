@@ -502,7 +502,8 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.features.json"], "data/city.heads.json", True),
-    "edge_styles": (["data/city.dtm.json", "data/city.platforms.json"], "data/city.styles.json", True),
+    "ipr_track_scheme": (["data/city.graph.json", "data/city.platforms.json", "raw/in.txt"], "data/city.scheme.json", True),
+    "edge_styles": (["data/city.dtm.json", "data/city.platforms.json", "data/city.scheme.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
     "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
@@ -631,6 +632,9 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
         self.assertLess(first.index("dtm.py --city"), first.index("edge_styles.py"))
+        # (the scheme's reading takes its termini from the stops and is the styles' baseline, #1112)
+        self.assertLess(first.index("city_platforms.py"), first.index("ipr_track_scheme.py"))
+        self.assertLess(first.index("ipr_track_scheme.py"), first.index("edge_styles.py"))
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER], ["edge_structures.py", "edge_cross_level.py", "street_profile.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
