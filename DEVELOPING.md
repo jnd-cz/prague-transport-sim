@@ -930,6 +930,15 @@ heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes 
 `reports/review/city-track-radius.json`, the edges whose built heights curve under 400 m. `tools/test_review_city.py`
 holds it.
 
+**The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
+the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
+the tram, four at most, before the page opens, the rest behind it. Its route is made from how the switches lie
+(`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
+the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
+the next switch faced, C the view. No stops, signals, traffic, sound, cab or lean of the rails yet, and the rails are
+the review's thin ones. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
+tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
+
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
 (`api.mapy.cz/js/panorama/v1`, loaded on the first view) and its pictures are allowed by that page's policy alone and the
