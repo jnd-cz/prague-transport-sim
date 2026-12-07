@@ -65,7 +65,7 @@ export async function startCity(load, params) {
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
-  const objects = file.index.layers.buildings && !params.has('bare') ? new TileObjects(world, file.index, tiles) : null;
+  const objects = (file.index.layers.buildings || file.index.layers.tracks) && !params.has('bare') ? new TileObjects(world, file.index, tiles) : null;
   window.tileObjects = objects;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)
@@ -94,7 +94,8 @@ export async function startCity(load, params) {
     });
   }
   if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
-  world.add(buildCityRails(tracks, heights.step));
+  // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
+  if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
   let landmarks = null;
   try {

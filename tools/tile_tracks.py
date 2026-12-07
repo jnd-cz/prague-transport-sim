@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from the build (#715
+stage D, #31): what the page draws a tile's rails from, so that Start needs only the window's tiles' tracks.
+
+    python -P -E tools/tile_tracks.py    # data/tiles/TILE.tracks.bin, their part of data/tiles.json, the measure
+
+**From** the city's track graph (data/city.graph.json: every edge's points) and its per-edge files: the top of rail
+(data/city.heights.json, every `step` m from the edge's first node), the cross level and the cant (data/city.crosslevel.json,
+data/city.cant.json: the rails' lean, + = the left rail lower as the edge is drawn) and the rails' lift over their bed
+(data/city.styles.json `lift`).
+
+**What the build now gives, that the page summed per edge at load** (src/cityRails.js over src/cityTracks.js: five
+city-wide files read and 2,390 edges' rails made, 838 k triangles, whatever the window shows): at each of an edge's
+points its height, the half gauge's rise of its left rail (`tilt`, m: -HALF * lean / RAIL_BASE, the lean held to
+LEAN_MAX) and whether the piece's rails stand over their bed (their sides are drawn where the lift is over SIDES_FROM).
+
+**Where a piece goes:** each segment of an edge to the tile its middle lies in; an edge's run of segments in one tile
+is a piece, with both its end points (the point on a tile's border is in both tiles' pieces, so the rails meet).
+
+**A tile's file** (tools/tile_file.py), beside its ground's: the header holds the origin `o` [x, y, z] (the tile's
+middle, the points' mean height) and `pieces` [[edge, points, sides, m]] (m: metres along the edge of the piece's
+first point); the payload Float32 x, y, z, tilt, lift per point of each piece in turn, x, y, z from `o` (lift: m
+the rails stand over their bed there).
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import tile_file  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAYER = "tracks"
+HALF = 0.72          # m: a rail's centre from the track's line (src/world.js GAUGE_HALF)
+RAIL_BASE = 1.5      # m: what the lean is measured over (src/route.js rollAt)
+LEAN_MAX = 0.1       # m: the cant and the cross level together (tools/cant.py CANT_MAX)
+SIDES_FROM = 0.03    # m: rails this far over their bed get their sides (src/world.js)
+
+
+def along(values, step, unit, s):
+    """A per-edge list every `step` m, at s m along the edge (linear; 0 where the edge has none)."""
+    n = len(values) if values else 0
+    if not n:
+        return 0.0
+    if n < 2:
+        return values[0] * unit
+    f = max(0.0, min(n - 1.001, s / step))
+    i = int(f)
+    return (values[i] * (1 - (f - i)) + values[i + 1] * (f - i)) * unit
+
+
+def heights_of(z):
+    """An edge's heights in m with no hole: a sample without one on the line between its neighbours that have one
+    (data before #1105; None where the edge has none at all)."""
+    if not z or all(v is None for v in z):
+        return None
+    known = [i for i, v in enumerate(z) if v is not None]
+    if len(known) == len(z):
+        return [v / 1000 for v in z]
+    return [float(v) / 1000 for v in np.interp(range(len(z)), known, [z[i] for i in known])]
+
+
+def edge_points(pts, z, step, lean, lift):
+    """[(x, y, z, tilt, lift, m)] at each of an edge's points; `lean`: [(values, step, unit)], `lift`: (values, step, unit)."""
+    out, m = [], 0.0
+    n = len(z)
+    for i, (x, y) in enumerate(pts):
+        if i:
+            m += math.hypot(x - pts[i - 1][0], y - pts[i - 1][1])
+        f = min(n - 1, m / step)
+        i0 = min(int(f), n - 1)
+        zz = z[i0] + (z[min(i0 + 1, n - 1)] - z[i0]) * (f - i0)
+        c = sum(along(v, st, u, m) for v, st, u in lean)
+        out.append((x, y, zz, -HALF * max(-LEAN_MAX, min(LEAN_MAX, c)) / RAIL_BASE, along(*lift, m) if lift else 0.0, m))
+    return out
+
+
+def cut(points, T, E0, N0):
+    """{(e, n): [(first, last)]}: the runs of an edge's segments by the tile their middle lies in, as point indexes
+    (a run's points are first..last inclusive)."""
+    out, run = {}, None
+    for i in range(len(points) - 1):
+        a, b = points[i], points[i + 1]
+        key = (math.floor(((a[0] + b[0]) / 2 + E0) / T), math.floor(((a[1] + b[1]) / 2 + N0) / T))
+        if run and run[0] == key:
+            run[2] = i + 1
+        else:
+            if run:
+                out.setdefault(run[0], []).append((run[1], run[2]))
+            run = [key, i, i + 1]
+    if run:
+        out.setdefault(run[0], []).append((run[1], run[2]))
+    return out
+
+
+def tracks_file(name, graph, pieces, box):
+    """A tile's file from its pieces [(edge, [(x, y, z, tilt, lift, m)])]."""
+    zs = [p[2] for _, P in pieces for p in P]
+    o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(sum(zs) / len(zs), 2)]
+    head, rows = [], []
+    for e, P in pieces:
+        head.append([e, len(P), int(any(p[4] > SIDES_FROM for p in P)), round(P[0][5], 2)])
+        rows.extend((p[0] - o[0], p[1] - o[1], p[2] - o[2], p[3], p[4]) for p in P)
+    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "pieces": head}
+    return tile_file.pack(header, np.asarray(rows, dtype="<f4").tobytes())
+
+
+def build(graph, heights, crosslevel, cant, styles, T, E0, N0):
+    """{(e, n): [(edge, points)]} and what was left out."""
+    import track_graph
+    L = styles.get("lift") or {}
+    out, skipped, metres = {}, [], 0.0
+    for e in range(len(graph["edges"]["a"])):
+        z = heights_of(heights["z"][e])
+        pts = track_graph.edge_points(graph, e)
+        if z is None or len(pts) < 2:
+            skipped.append(e)
+            continue
+        lean = [(d[k][e], d["step"], d["unit"]) for d, k in ((crosslevel, "crossLevel"), (cant, "cant")) if d[k][e]]
+        lift = (L["v"][e], L["step"], L["unit"]) if L.get("v") and L["v"][e] else None
+        P = edge_points(pts, z, heights["step"], lean, lift)
+        metres += P[-1][5]
+        for key, runs in cut(P, T, E0, N0).items():
+            for a, b in runs:
+                out.setdefault(key, []).append((e, P[a:b + 1]))
+    return out, skipped, metres
+
+
+def write(out, graph, index, root=ROOT):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
+    from atomic import replacing
+    from geo import tile_box
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    for t in entries.values():
+        t.pop(LAYER, None)
+    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
+    keep, sizes = set(), []
+    for (e, n), pieces in sorted(out.items()):
+        name = names.get((e, n)) or f"e{e}_n{n}"
+        box = tile_box(e, n)
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
+        blob = tracks_file(name, graph, pieces, box)
+        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
+            fh.write(blob)
+        keep.add(tile_file.name_of(name, LAYER))
+        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(pieces)}
+        sizes.append(len(blob))
+    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no track now: its old file)
+        if f.endswith(f".{LAYER}.bin") and f not in keep:
+            os.remove(os.path.join(root, "data", "tiles", f))
+    index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift"]}
+    import sources
+    index["provenance"] = sources.stamp("tile_tracks.py", prev=index.get("provenance"), lists={
+        "tracks": sources.single("tracks", "dtm-di", sum(len(p) for p in out.values()), "pieces: the edges' points with "
+                                 "their top of rail and lean, cut to the tiles")}, root=root)
+    index["attribution"] = sources.attribution(index["provenance"])
+    index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return sizes
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.parse_args()
+    t0 = time.time()
+
+    def read(name):
+        with open(os.path.join(ROOT, "data", f"city.{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    graph, heights, crosslevel, cant, styles = (read(n) for n in ("graph", "heights", "crosslevel", "cant", "styles"))
+    for name, d in (("heights", heights), ("crosslevel", crosslevel), ("cant", cant), ("styles", styles)):
+        if d.get("graph") != graph["build"]:
+            sys.exit(f"data/city.{name}.json is of graph {d.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
+    index = tile_file.load_index()
+    if not index:
+        sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
+    if index.get("graph") != graph["build"]:
+        sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
+    T, (E0, N0) = index["tile"], index["origin"]
+    out, skipped, metres = build(graph, heights, crosslevel, cant, styles, T, E0, N0)
+    grounded = {(t["e"], t["n"]) for t in index["tiles"] if t.get("ground")}
+    off = sorted(k for k in out if k not in grounded)
+    sizes = write(out, graph["build"], index)
+    pieces = sum(len(p) for p in out.values())
+    points = sum(len(P) for p in out.values() for _, P in p)
+    cut_m = sum(P[-1][5] - P[0][5] for p in out.values() for _, P in p)
+    print(f"tracks: {len(graph['edges']['a']) - len(skipped)} edges ({metres / 1000:.1f} km) in {pieces} pieces over {len(out)} tiles, "
+          f"{points} points; the pieces' metres {cut_m / 1000:.1f} km")
+    if skipped:
+        print(f"  {len(skipped)} edges without a height left out: {skipped[:10]}")
+    if off:
+        print(f"  {len(off)} tiles with track and no ground tile: {off[:6]}")
+    s = sorted(sizes)
+    print(f"  files: {sum(s) / 1e6:.2f} MB in all, a tile {s[len(s) // 2] / 1000:.1f} kB median, {s[-1] / 1000:.1f} kB at most; {time.time() - t0:.1f} s")
+
+
+if __name__ == "__main__":
+    main()

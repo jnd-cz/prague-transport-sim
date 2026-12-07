@@ -82,7 +82,10 @@ def main():
               // (the card names its place: the street and the quarter where the names are built, the edge and the metres along it)
               const placed = document.getElementById('rvPlace')?.textContent || '';
               const panel = document.getElementById('review').getBoundingClientRect(), listBox = R.$('rvList').getBoundingClientRect();
-              const rails = window.world.getObjectByName('cityRails');
+              // (the rails: the tiles' own, tools/tile_tracks.py, or every edge's made at load where the data has no such layer)
+              const TO = window.tileObjects, tileRails = !!TO?.hasTracks;
+              if (TO) await wait(() => TO.settled);
+              const rails = tileRails ? { children: TO.group.children.filter((m) => m.userData.part === 'rail'), userData: { edges: TO.fetched.pieces } } : window.world.getObjectByName('cityRails');
               // (no rail at 0 m: a sample the heights' file has none for lies between its neighbours)
               let low = Infinity, railTris = 0;
               for (const m of rails.children) {
@@ -96,7 +99,7 @@ def main():
               for (let i = 0; i < R.list.length; i++) { R.markers.getMatrixAt(i, { fromArray: (a, o) => pin.set(a.subarray ? a.subarray(o, o + 16) : a.slice(o, o + 16)) }); pins.push(pin[13]); }
               return { pins, opened: R.opened, head: document.querySelector('.rvHead b').textContent, held, tiles: G.drawn.size, index: G.tiles.size, z: R.T.z,
                        ground: R.ground.at(R.T.x, R.T.y), at: [R.T.x, R.T.y], card: f?.id, list: R.list.length, chart: !!svg, series, heldShown, dots,
-                       rails: railTris, railEdges: rails.userData.edges, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
+                       rails: railTris, railEdges: rails.userData.edges, tileRails, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
                        edges: R.data.tracks.length, low, placed, names: R.data.roads.length, panel: [panel.height, innerHeight, listBox.bottom], route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
             }""")
             # (every layer that needs no outside service, switched on and off: none of them needs a route or a line's survey)
@@ -156,7 +159,7 @@ def main():
         check(r["index"] > 800, f"the city's tiles in the index: {r['index']}")
         check(abs(r["z"] - r["ground"]) < 0.01 and 150 < r["z"] < 400, f"the camera's target at {r['z']}, the ground {r['ground']}")
         check(abs(r["at"][0] - AT[0]) < 0.1 and abs(r["at"][1] - AT[1]) < 0.1, f"the first card's place: {r['at']}")
-        check(r["edges"] > 2000 and r["rails"] > 10000 and r["ribbon"] > 5000, f"the city's edges: {r['edges']}, rails {r['rails']}, ribbon {r['ribbon']} triangles")
+        check(r["edges"] > 2000 and r["rails"] > (500 if r["tileRails"] else 10000) and r["ribbon"] > 5000, f"the city's edges: {r['edges']}, rails {r['rails']}, ribbon {r['ribbon']} triangles")
         check(r["low"] > 150, f"the lowest rail at {r['low']} m")
         check("edge 1971" in r["placed"] and "m along it" in r["placed"], f"the card's place: {r['placed']!r}")
         check(not r["names"] or "Hostiva" in r["placed"] or "Stra" in r["placed"] or "·" in r["placed"].split("edge")[0], f"no street or quarter in {r['placed']!r} with {r['names']} names")

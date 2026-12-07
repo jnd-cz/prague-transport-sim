@@ -57,7 +57,8 @@ machine cache (tools/city_terrain.py: outside the checkout, so its key is declar
 mesh of the current inputs is not there, city_terrain.py builds it first (13 min, 15 GB). Last, a rebuild of every line
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
 --city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
-the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5; about 20 min where
+the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
+tile_tracks.py the tracks per tile, TILE.tracks.bin, #31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
@@ -423,6 +424,7 @@ ALL_LINES = ("9", "17", "22", "23", "37")   # (a rebuild of them all, a batch's,
 CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
 CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
+TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its top of rail and lean: the page's rails, #31)
 
 
 def city_tiles():
@@ -446,6 +448,13 @@ def city_tiles():
     timeline("city", TILE_OBJECTS, t2, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the objects FAILED, see reports/rebuild/tile_objects.log"
+    t3 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tracks.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TRACKS[0]), *TILE_TRACKS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_TRACKS, t3, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the tracks FAILED, see reports/rebuild/tile_tracks.log"
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 

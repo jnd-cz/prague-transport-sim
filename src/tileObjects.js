@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What stands on a tile, drawn with the tile (#31, #715 stage D step 5): the buildings and the trees of the city's tile
-// files (data/tiles/TILE.buildings.bin, TILE.trees.bin, tools/tile_objects.py), fetched when the ground's window draws
-// the tile and dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
+// files (data/tiles/TILE.buildings.bin, TILE.trees.bin, tools/tile_objects.py) and its tracks' rails (TILE.tracks.bin,
+// tools/tile_tracks.py: each point with its top of rail and lean), fetched when the ground's window draws the tile and
+// dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
 // are in its vertices, a tree's ground in its record, so nothing here asks the ground.
 //
 // Not here yet: the bridge models (`k` 1: cut against the trams' space along a route, src/buildings.js buildLod2), the
@@ -11,6 +12,8 @@ import * as THREE from 'three';
 import { rng } from './random.js';
 import { weatherize } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
+import { RAIL_HEAD, BED_BELOW } from './heights.js';
+import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -79,11 +82,15 @@ export class TileObjects {
     this.tiles = tiles;
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks).map((t) => [`${t.e},${t.n}`, t]));
+    this.half = index.layers.tracks?.half ?? 0.72;
+    this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
+    // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
+    this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, ms: 0 };
     const M = lod2Materials();
     this.mats = M;
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
@@ -123,13 +130,40 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr] = await Promise.all([t.buildings ? this._file(t, 'buildings') : null, t.trees ? this._file(t, 'trees') : null]);
+    const [b, tr, rails] = await Promise.all(['buildings', 'trees', 'tracks'].map((layer) => (t[layer] ? this._file(t, layer) : null)));
     const t0 = performance.now();
+    if (rails) out.push(...this._tracks(rails));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
+    return out;
+  }
+
+  // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
+  // their sides where the piece's rails stand over their bed (src/world.js "track bed + rails")
+  _tracks({ header, at, buf }) {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, H = this.half;
+    const cg = new ChunkedGeometry(this.railMat), tmp = new THREE.Group();
+    let v = 0;
+    for (const [, n, sides] of header.pieces) {
+      const line = [], z = [], tilt = [], lift = [];
+      for (let i = 0; i < n; i++, v += 5) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
+      for (const side of [1, -1]) {
+        const zr = z.map((q, i) => q + side * tilt[i]);
+        addRibbon(cg, line, 0.1, zr, RAIL_HEAD, null, side * H);
+        if (sides) {
+          for (const face of [-0.05, 0.05]) {
+            addSide(cg, line, side * H + face, zr.map((q) => q + RAIL_HEAD), z.map((q, i) => q - lift[i] - BED_BELOW + tilt[i] * (side + face / H)));
+          }
+        }
+      }
+    }
+    cg.build(tmp, 'rail');
+    const out = [...tmp.children];
+    for (const m of out) Object.assign(m.userData, { part: 'rail', own: true });
+    this.fetched.pieces += header.pieces.length;
     return out;
   }
 

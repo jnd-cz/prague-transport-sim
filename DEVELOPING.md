@@ -941,7 +941,10 @@ heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes 
 holds it.
 
 **What stands on a tile** (#31): on the city's tiles (the review and the ride) the buildings and trees are the
-tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), fetched when the ground's
+tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), and the rails are made
+from the tile's tracks (`TILE.tracks.bin`, `python -P -E tools/tile_tracks.py`, after the tiles' ground in a batch:
+every edge's points cut to the tiles, each with its top of rail, its lean and its lift over the bed; 346 km in 3,154
+pieces over 291 tiles, 2.7 MB, under a second), fetched when the ground's
 window draws a tile and dropped with it (`src/tileObjects.js`; `window.tileObjects.fetched` counts them; `&bare`
 leaves them out). Their heights are the build's. Not drawn yet: the bridge models (cut along a route today), the
 retaining walls; the trees stand as the register has them, without a line's rules (a crown at a facade, a tree on a

@@ -144,7 +144,7 @@ def main():
             o = r.get(name)
             if o:
                 check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
-                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
         if r.get("objects1"):
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:
