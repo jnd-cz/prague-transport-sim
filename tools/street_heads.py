@@ -8,9 +8,10 @@ crossing of its own (a tram's level crossing, a footway's crossing of a road or 
 junction), by the crossing's key; `p{edge}:{mm}`, the tram placement's junction middle where no road or footway meets.
 A junction is signalled where an approach's stop line is OSM's traffic signals, or a tram head guards it.
 
-**Car heads:** one per approach into a signalled junction a car or bus may drive (#16's `approaches`), keyed by the
+**Car heads:** one per approach into a signalled junction a car or bus may drive (#16's `approaches`; a service road's or
+living street's only where OSM maps its signal or a zebra there, MAPPED_ONLY), keyed by the
 approach's OSM way, the way it runs along it and the OSM node it enters the junction by (`car@{way}{+|-}>{node}`): its stop line `stop` [edge, mm,
-dir] on the road graph (the approach's stop place, street_graph.approaches: OSM's signal, else CLEAR before the zebra,
+dir] on the road graph (the approach's stop place, street_graph.approaches: OSM's signal, else ZEBRA_CLEAR before the zebra,
 on its edge or back along the street, else the junction's edge; `stopSrc` osm, zebra or edge; `fact` where the
 maintainer placed it, the street's edge nearest within STOP_FACT_REACH m), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
 edges out, until #556's lanes turn them), and its pole: the archive survey's signal point on the kerb's side nearest
@@ -44,6 +45,10 @@ WALK_REACH = 2.5   # m from a crossing's end
 END_MAX = 20.0     # m: a crossing way this long or shorter ends at its far node
 END_AT = 8.0       # m on along a longer one
 ACROSS = 0.7       # |cos|: a footway leaving the crossing's node this far from in line with what it crosses runs across
+# road classes that get a car head only where OSM maps their signal or a zebra before the junction: driveways, parking
+# aisles and park ways meeting a signalled junction's node had nothing mapped (3 of 10 junction's-edge approaches
+# sampled on the orthophoto), a bus road with its painted line before the zebra had (#1035, 2026-12-07)
+MAPPED_ONLY = {"service", "living_street"}
 STOP_FACT_REACH = 10.0    # m from the street's line a stop line the maintainer placed is taken onto it
 CTL_REACH = 40.0   # m along its road from a signalled junction's node: a signalled crossing is that junction's
 
@@ -146,7 +151,9 @@ def kerb_out(e, d):
 
 
 def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
-    """The car heads: one per approach into a signalled junction a car or bus may drive."""
+    """The car heads: one per approach into a signalled junction a car or bus may drive (a SIGNAL_MAPPED_ONLY road's only
+    where OSM maps its signal or a zebra before the junction)."""
+    import street_graph as sg
     out = []
     for a in approaches:
         j = a["junction"]
@@ -154,6 +161,8 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
             continue
         e = R.edges[a["edge"]]
         if not (e.get("car") or e.get("psv")):
+            continue
+        if sg.CLASSES[e["cls"]] in MAPPED_ONLY and a["src"] not in ("osm", "zebra"):
             continue
         d = a["dir"]
         node = e["b"] if d > 0 else e["a"]

@@ -181,6 +181,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   such nodes (`street_graph.approaches`), and a zebra tagged only on its crossing way counts. The rest stand at the
   junction's edge (`EDGE_AT`). In the maintainer's words, the stop line "should be at the edge of the junction and if
   possible in front of zebra crossing when there is one present" (chat, 2026-12-07, relayed by #33's session).
+  - Checked on the orthophoto (30 approaches, 10 per rule, 2026-12-07): OSM's lines sit on the painted ones (8 of 9
+    readable within 2 m; one bike box 3 m further back). 1.5 m before a zebra was 2-6.5 m too near: OSM's crossing
+    node is mid-crosswalk. OSM's own signal stop lines stand a median 5.3 m before the crossing node ahead (801
+    approaches), the paint 5.5 m (`ZEBRA_CLEAR`). The junction's edge errs both ways: 5 m of paint against 13-16 m
+    where the cross street is narrow; 3 of its 10 were driveways, a parking aisle and a park way meeting the
+    junction's node (car heads on service roads now need OSM's signal or zebra). 246 of OSM's "stop lines" lay within
+    3 m of the junction's node: OSM tags a signalled junction's node itself (`AT_NODE`).
+  - Where the approach's own kerb begins (the survey's sidewalk settling within 1.5 m of its running offset) predicts
+    OSM's lines worse than one distance (median error 5.9 m against 4.2 m) and is found for 210 of 667: not used.
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),

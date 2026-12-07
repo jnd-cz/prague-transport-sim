@@ -16,13 +16,13 @@ import street_heads as sh  # noqa: E402
 from test_street_graph import graph_of  # noqa: E402
 
 
-def crossroads():
+def crossroads(extra=()):
     P = {1: (-100, 0), 2: (-15, 0), 3: (-10, 0), 4: (0, 0), 5: (100, 0), 6: (0, -100), 7: (0, 100),
-         8: (-15, -8), 9: (-15, 8)}
+         8: (-15, -8), 9: (-15, 8), 20: (60, 60)}
     way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
     ways = [way(10, [1, 2, 3, 4, 5], {"highway": "secondary", "lanes": "2"}),
             way(11, [6, 4, 7], {"highway": "tertiary"}),
-            way(12, [8, 2, 9], {"highway": "footway", "footway": "crossing", "crossing": "traffic_signals"})]
+            way(12, [8, 2, 9], {"highway": "footway", "footway": "crossing", "crossing": "traffic_signals"})] +         [way(*w) for w in extra]
     tagged = {2: {"highway": "crossing", "crossing": "traffic_signals"},
               3: {"highway": "traffic_signals", "traffic_signals:direction": "forward"}}
     res = sg.build(ways, set(), tagged, graph_of([((500, 500), (600, 500))]), log=lambda *a: None)
@@ -75,6 +75,18 @@ class Heads(unittest.TestCase):
             edge["car@11+>4"]["stop"][0], edge["car@11+>4"]["stop"][1] / 1000)[:2]
         self.assertEqual((round(x, 1), round(y, 1)), (0.0, -sg.EDGE_AT["main"]))    # (tertiary: a main road)
         self.assertEqual(len(w["exits"]), 3)
+
+    def test_a_service_road_gets_a_head_only_where_osm_maps_something_before_the_junction(self):
+        roads, _ = crossroads([(13, [20, 4], {"highway": "service", "service": "parking_aisle"})])
+        R = sh.Graph(roads)
+        of = [-1] * len(R.ids)
+        for j, v in enumerate(roads["junctions"]):
+            for i in v:
+                of[i] = j
+        sig = sh.signalled_junctions(roads["approaches"])
+        cars = sh.car_heads(R, roads["junctions"], of, roads["approaches"], sig, sh.junction_ctl(R, roads["junctions"]),
+                            self.S, self.T)
+        self.assertEqual(sorted(h["id"] for h in cars), ["car@10+>4", "car@10->4", "car@11+>4", "car@11->4"])
 
     def test_a_stop_line_placed_by_the_maintainer_lies_on_its_street(self):
         sig = sh.signalled_junctions(self.roads["approaches"])

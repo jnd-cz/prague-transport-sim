@@ -137,9 +137,9 @@ class Graphs(unittest.TestCase):
         a = app[(100, 1, 10)]
         self.assertEqual((a["src"], a["kind"], a["sig"], round(a["stop"], 1)), ("osm", "signals", 5, 80.0))
         # (into node 3 from the east: no stop line mapped; the zebra at x 140, 40 m before the node, within STOP_REACH:
-        # the stop line CLEAR m before it, the way the car comes)
+        # the stop line ZEBRA_CLEAR m before its node, the way the car comes)
         a = app[(100, -1, 3)]
-        self.assertEqual((a["src"], round(a["stop"], 1)), ("zebra", 41.5))
+        self.assertEqual((a["src"], round(a["stop"], 1)), ("zebra", round(40 + sg.ZEBRA_CLEAR, 1)))
         # (into node 3 up the side street from the north: nothing on it; the junction's edge, a minor street's 13 m
         # before the node)
         b = app[(101, -1, 3)]
@@ -151,14 +151,17 @@ class Graphs(unittest.TestCase):
         # a zebra at x -10 on the second way, a signal at x -45 on the third (past STOP_REACH); a crossing way over the
         # cross street at y 9 tagged a zebra, with no node on it; its south arm 16 m long from another junction)
         P = {20: (0, 0), 21: (-6, 0), 22: (-30, 0), 23: (-60, 0), 24: (-10, 0), 25: (-45, 0), 26: (0, 60),
-             27: (0, -16), 28: (8, -16), 29: (-8, -16), 30: (0, -40), 31: (-4, 9), 32: (4, 9)}
+             27: (0, -16), 28: (8, -16), 29: (-8, -16), 30: (0, -40), 31: (-4, 9), 32: (4, 9), 33: (-4, 6), 34: (4, 6)}
         way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
         ways = [way(200, [20, 21], {"highway": "secondary"}), way(201, [21, 24, 22], {"highway": "secondary"}),
                 way(202, [22, 25, 23], {"highway": "secondary"}), way(203, [20, 26], {"highway": "residential"}),
                 way(204, [20, 27], {"highway": "secondary"}), way(205, [29, 27, 28], {"highway": "residential"}),
                 way(206, [27, 30], {"highway": "residential"}),
-                way(207, [31, 32], {"highway": "footway", "footway": "crossing", "crossing": "marked"})]
-        tagged = {24: {"highway": "crossing", "crossing": "zebra"}, 25: {"highway": "traffic_signals"}}
+                way(207, [31, 32], {"highway": "footway", "footway": "crossing", "crossing": "marked"}),
+                way(208, [33, 34], {"highway": "footway", "footway": "crossing", "crossing": "marked", "bridge": "yes",
+                                    "layer": "1"})]    # (a footbridge's, 6 m before the node: not the street's)
+        tagged = {24: {"highway": "crossing", "crossing": "zebra"}, 25: {"highway": "traffic_signals"},
+                  20: {"highway": "traffic_signals"}}    # (OSM's way of saying the crossroads has lights)
         res = sg.build(ways, set(), tagged, graph_of([((500, 0), (600, 0))]), log=lambda *a: None)
         R = res["roads"]
         app = {(R.edges[a["edge"]]["way"], a["dir"]): a for a in res["approaches"]
@@ -170,13 +173,15 @@ class Graphs(unittest.TestCase):
             return round(math.hypot(x, y), 1), R.edges[ei]["way"]
         # (from the west: nothing on the last way; the zebra 10 m back on the way before it, the line CLEAR before it)
         a = app[(200, -1)]
-        self.assertEqual((a["src"], before(a)), ("zebra", (11.5, 201)))
+        self.assertEqual((a["src"], before(a)), ("zebra", (round(10 + sg.ZEBRA_CLEAR, 1), 201)))
         # (from the north: the crossing way 9 m before the node, tagged on the way only)
         a = app[(203, -1)]
-        self.assertEqual((a["src"], before(a)), ("zebra", (10.5, 203)))
+        self.assertEqual((a["src"], before(a)), ("zebra", (round(9 + sg.ZEBRA_CLEAR, 1), 203)))
         # (from the south: 16 m of street from another junction, as long as a main road's 16 m: CLEAR from its start)
         a = app[(204, -1)]
         self.assertEqual((a["src"], before(a)), ("edge", (14.5, 204)))
+        # (the signal on the crossroads' node is no stop line: each approach's line is its rule's, the junction signalled)
+        self.assertEqual({(a["kind"], a["sig"]) for a in app.values()}, {("signals", 20)})
         self.assertEqual([j for j in res["junctions"] if len(j) > 1], [])    # (the crossing way splits nothing)
 
     def test_a_dual_carriageways_nodes_are_one_junction(self):

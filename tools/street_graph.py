@@ -31,10 +31,11 @@ for the city, not per line, part of the baseline every line is driven on).
   and per junction
   its **approaches**: each edge a car may enter it by, with the **stop place** on it (mm from the edge's `a`):
   OSM's stop line where one is mapped on it within STOP_REACH m (traffic signals, stop, give way, by their direction),
-  else before the last zebra in the way (CLEAR m before it; a zebra OSM tags on a crossing way with no node on the road
-  counts); else the same back along the street through its own nodes (`stopEdge` [edge, dir] the edge it lies on);
+  else before the last zebra in the way (ZEBRA_CLEAR m before its crossing node; a zebra OSM tags on a crossing way
+  with no node on the road, on the road's level, counts); else the same back along the street through its own nodes (`stopEdge` [edge, dir] the edge it lies on);
   else the junction's edge, EDGE_AT m before its node by the street's class, within the street (#1035; `src` osm,
-  zebra or edge); its `lanes` that way (OSM's).
+  zebra or edge). OSM's signal within AT_NODE m of the node is the junction's (`kind` signals, `sig`), not its stop
+  line; its `lanes` that way (OSM's).
   The stop line per lane and the lanes' places across the carriageway are #556's division's.
 
 **The files**, column-wise as data/city.graph.json (tools/track_graph.py): `nodes` (`id`, `xy` flat mm in the city
@@ -96,11 +97,16 @@ TOUCH = 1.2      # m: a road's node this near a track it does not cross meets it
 JOIN = 15.0      # m: a road edge this short between two nodes of three edges or more joins them into one junction
 JOIN_ONE = 20.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane)
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
-CLEAR = 1.5      # m before a zebra the stop line stands where none is mapped
+CLEAR = 1.5      # m: the least a stop line stands from the street's start (another junction)
+# m before a zebra's crossing node (mid-crosswalk) the stop line stands where none is mapped: OSM's own signal stop
+# lines stand a median 5.3 m before the crossing node just ahead (q25-q75 3.9-6.1, 801 approaches, batch L), the
+# orthophoto's painted ones 5.5 m (7 of 30 sampled, #1035, 2026-12-07)
+ZEBRA_CLEAR = 5.3
 # m before the junction's node the stop line stands where neither a stop line nor a zebra is mapped along the street
 # (the junction's edge, #1035): the median of the 1,803 mapped ones at signalled junctions (batch L's data,
 # 2026-12-07), by the street's class; no better told by the crossing road's width (its lanes mostly untagged)
 EDGE_AT = {"main": 16.0, "link": 20.0, "minor": 13.0}
+AT_NODE = 3.0    # m: OSM's signal this near the junction's node is the junction's ("it has lights"), not a stop line
 STOP_TAGS = {"traffic_signals": "signals", "stop": "stop", "give_way": "give_way"}
 # the survey's sidewalks along a street (tools/network.py's rule for a line's, #683, from the survey's own areas)
 # (measured city-wide on the sides OSM speaks of, 2026-12-06: the survey's sidewalk or cycle area within 12 m of the
@@ -531,31 +537,33 @@ def approaches(G, groups, of, places):
             stop, src, sig, kind = (L if d > 0 else 0.0), "node", None, "none"
             mapped = [(far(m), m, k, n) for m, k, n, dd in places.get(ei, ()) if k in STOP_TAGS.values()
                       and (dd in (None, 0) or dd == d) and far(m) <= STOP_REACH]
+            mark = [q for q in mapped if q[0] < AT_NODE]    # (the junction's own tag: signalled, its line elsewhere)
+            if mark:
+                _, _, kind, sig = min(mark)
+            mapped = [q for q in mapped if q[0] >= AT_NODE]
             zebras = [(far(m), m) for m, k, n, dd in places.get(ei, ()) if k == "zebra" and far(m) <= STOP_REACH]
             where = None
             if mapped:
                 _, stop, kind, sig = min(mapped)
                 src = "osm"
-            elif zebras:
-                f, m = min(zebras)
-                stop, src = (m - CLEAR if d > 0 else m + CLEAR), "zebra"
-                stop = max(0.0, min(L, stop))
-            else:    # (back along the street; else the junction's edge)
-                chain = street_back(G, at, of, ei, d)
+            else:    # (CLEAR before the zebra, or back along the street; else the junction's edge)
+                chain = street_back(G, at, of, ei, d, reach=STOP_REACH + ZEBRA_CLEAR)
                 total = chain[-1][2] + G.edges[chain[-1][0]]["length"]
-                found = []
-                for q, dq, acc in chain[1:]:
+                found = [(1, min(zebras)[0], min(zebras)[0] + ZEBRA_CLEAR, "none", None, "zebra")] if zebras else []
+                for q, dq, acc in (() if zebras else chain[1:]):
                     Lq = G.edges[q]["length"]
                     for m, k, n, dd in places.get(q, ()):
                         f = acc + (Lq - m if dq > 0 else m)
                         if f > STOP_REACH:
                             continue
-                        if k in STOP_TAGS.values() and dd in (None, 0, dq):
+                        if k in STOP_TAGS.values() and dd in (None, 0, dq) and f >= AT_NODE:
                             found.append((0, f, f, k, n, "osm"))
                         elif k == "zebra":
-                            found.append((1, f, f + CLEAR, "none", None, "zebra"))
+                            found.append((1, f, f + ZEBRA_CLEAR, "none", None, "zebra"))
                 if found:
-                    _, _, f, kind, sig, src = min(found)
+                    _, _, f, k_, n_, src = min(found)
+                    if src == "osm" or not mark:
+                        kind, sig = k_, n_
                 else:
                     f, src = min(EDGE_AT[edge_group(e["cls"])], max(0.0, total - CLEAR)), "edge"
                 q, dq, stop = on_street(G, chain, min(f, total))
@@ -579,6 +587,8 @@ def crossing_ways(osm_ways, R, places):
         w = shapely.LineString(P)
         for ei in tree.query(w, predicate="crosses"):
             ei = int(ei)
+            if R.edges[ei]["level"] != level(t):
+                continue    # (a footbridge's or an underpass's crossing over another level, #1035's orthophoto)
             hit = w.intersection(lines[ei])
             for pt in getattr(hit, "geoms", [hit]):
                 if pt.geom_type != "Point":

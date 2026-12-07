@@ -48,6 +48,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 import shapely
+import shapely.ops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
@@ -574,11 +575,55 @@ def street_verdicts(res, truth):
     return out
 
 
+LANE_SHOWN = 45.0    # m of a car head's approach a card draws back from the junction
+
+
+def approach_lines(res, h):
+    """A car card's lines: each lane of the approach the head is for (OSM's lanes that way, else one), drawn LANE_SHOWN m
+    back from the junction's node on the side the cars drive, chevrons pointing the way they run; the node marked."""
+    R, of = res["R"], res["of"]
+    e0, d0 = h["_app"]
+    chain = sg.street_back(R, R.at, of, e0, d0, reach=LANE_SHOWN)
+    P = []
+    for q, dq, _ in reversed(chain):    # (the farthest first, each the way the cars run)
+        pts = R.edges[q]["pts"] if dq > 0 else R.edges[q]["pts"][::-1]
+        P.extend(pts if not P else pts[1:])
+    line = shapely.LineString(P)
+    if line.length > LANE_SHOWN:
+        line = shapely.ops.substring(line, line.length - LANE_SHOWN, line.length)
+    e = R.edges[e0]
+    fwd, back = e.get("lanes") or [0, 0]
+    k = max(1, (fwd + back) if e.get("oneway") else (fwd if d0 > 0 else back))
+    width = sh.kerb_out(e, d0) * (2 if e.get("oneway") else 1)
+    offs = [(-width / 2 if e.get("oneway") else 0.0) + (i + 0.5) * width / k for i in range(k)]
+    out = []
+    for i, off in enumerate(offs):
+        lane = line.offset_curve(-off) if off else line    # (shapely: a positive offset is to the left)
+        pts = [[round(x, 2), round(y, 2)] for x, y in lane.coords]
+        if len(pts) > 1:
+            out.append({"pts": pts, "color": "#30d158",
+                        **({"label": f"the lane{'s' if k > 1 else ''} this head is for, the way the cars run"} if i == 0 else {})})
+        for t in range(5, int(lane.length), 10):    # (a chevron every 10 m, its tip toward the junction)
+            a, b = lane.interpolate(t - 1.0), lane.interpolate(t + 1.0)
+            hx, hy = b.x - a.x, b.y - a.y
+            m = math.hypot(hx, hy) or 1.0
+            hx, hy = hx / m, hy / m
+            tip = (b.x, b.y)
+            out.append({"pts": [[round(tip[0] - 2 * hx + 1.4 * hy, 2), round(tip[1] - 2 * hy - 1.4 * hx, 2)],
+                                [round(tip[0], 2), round(tip[1], 2)],
+                                [round(tip[0] - 2 * hx - 1.4 * hy, 2), round(tip[1] - 2 * hy + 1.4 * hx, 2)]],
+                        "color": "#30d158"})
+    return out
+
+
 def street_card(res, h, cls, n):
     car = h["kind"] == "car"
     if h["kind"] == "car":
         x, y = h["_stop"]
         marks = [{"x": x, "y": y, "color": "#ff9e31", "label": f"the car's stop line ({h['stopSrc']})"}]
+        e = res["R"].edges[h["_app"][0]]
+        nx, ny = res["R"].xy[e["b"] if h["_app"][1] > 0 else e["a"]]
+        marks.append({"x": round(nx, 2), "y": round(ny, 2), "color": "#ffffff", "label": "the junction's node (OSM)"})
         what = f"car head into {h['ctl']}"
     else:
         x, y = h["stop"]
@@ -589,6 +634,7 @@ def street_card(res, h, cls, n):
     marks.append({"x": pole[0], "y": pole[1], "color": "#ffd60a", "label": "where the rule stands it"})
     return {"kind": STREET_KIND, "id": h["id"], "class": cls, "title": f"{what} ({cls})", "x": round(x, 2),
             "y": round(y, 2), "mag": 1, "status": "review", "pick": True, "marks": marks,
+            **({"lines": approach_lines(res, h)} if car else {}),
             "options": [RIGHT, ELSE] + ([STOP_ELSE] if car else []) + [NONE_HERE, UNSURE],
             "place_options": {ELSE: 1, **({STOP_ELSE: 2} if car else {})}, "pole": pole,
             "info": f"Where does this head stand{' and where is its stop line' if car else ''}? The rule "
