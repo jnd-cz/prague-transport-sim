@@ -795,7 +795,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   tilts 265 → 15, steps 81 → 4; cars: tilts 576 → 215, steep 69 → 38, steps 17 → 6, a deck narrower than the road 535
   → 42. Libeňský most's west part across (every 55 m): road, track and outline 1-8 cm off the rails (20-37 cm before),
   the sidewalk 12 cm up. Edge 1422 on its east part runs up to 3.9 m under its sister track 3 m beside it (a hold
-  hung from one archive point): the rails' rule, to fix there.
+  hung from one archive point); #1105 fixed it (every archive height taken, the ones under the deck peeled off), the
+  two tracks' decks there now within 2 cm.
+- **The deck fit is a build step of its own, after the rails** (#1018, `tools/deck_fit.py`; the maintainer, #1106:
+  "rails have priority, including railway heights when we will implement them. Deck fit should follow after that").
+  It runs after `line_heights` and before what reads the decks with the rails (`line_structures`, `edge_structures`,
+  `street_profile`), on the survey file `dtm.py` wrote, in place; `dtm.py` keeps `invent` (the city's place has the
+  city's OSM roads for it). The rails' staging reads built deck heights (`import_track_heights.py` through
+  `track_decks.load_decks`: every `data/line*.dtm.json` area as a candidate, selected for 0 m on the five lines), so an
+  area the fit changes keeps the survey's rings as `r0` / `h0` and a deck it makes carries `inv` 2;
+  `track_decks.survey_areas` reads the file as the survey left it, and the fit starts from that (`zps_decks.unfit`):
+  the rails take no height the decks took from them, and the step run twice writes the same bytes. A line's file
+  holds its corridor alone (80 m round its path): given every track of the city, line 9's took 104 decks (25,400 m²)
+  on other lines' bridges, 15 (885 m²) with new decks kept inside its corridor. Libeňský most's road ramps from the
+  former stop sit on solid ground (the maintainer, #1106): the survey draws them at level 0 and they get no deck.
+  The archive (DTMP) in the snapshot holds the track axes and furniture points alone; its service's planimetry layer
+  (the track axes' own, MapServer/10) has road edges (71800), sidewalk edges (81800), railings (61530) and bridge
+  lines with a height at every vertex: on the main span, where the survey has no deck, 299 road-edge points within
+  1 m of the rails' height (median 5 cm over them). Not a source yet (`sources.py` `dtmp`: not in the snapshot).
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data

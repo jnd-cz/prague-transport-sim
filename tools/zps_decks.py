@@ -1238,7 +1238,19 @@ def _sample(P, step):
     return s, np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
 
 
-def align(areas, cars, tracks, surface, rails, ground, trace=None):
+def unfit(areas):
+    """The areas as the survey build left them (in place, and returned): the decks the fit made dropped (`inv` 2),
+    each area the fit changed back on the survey's rings (`r0`, `h0`; tools/deck_fit.py)."""
+    areas[:] = [a for a in areas if a.get("inv") != 2]
+    for a in areas:
+        if "r0" in a:
+            a["r"] = a.pop("r0")
+            if "h0" in a:
+                a["h"] = a.pop("h0")
+    return areas
+
+
+def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
     """One structure, one surface (#1018; in place). Along each car road (a line's `roads` records, cars, no tunnel,
     joined end to end where one of a name goes on straight: _car_chains) and each tram track (points along the city
     graph's edge), every ALIGN_STEP m, the way drives its decks as the page reads them (PageDecks: a car road from the
@@ -1259,7 +1271,9 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
     beside it; a deck that carries only track is flat, as the page lays it). An outline's edge between two corners of one run gets a corner every
     ALIGN_DENSE m on its profile. Then each run's band where no deck of its storey is (a hole, a deck narrower than
     the way) becomes a deck at the profile (`inv` 2, class road or tram). trace (a dict): the runs and each corner's
-    move. Returns counts."""
+    move. within (a polygon): where the survey file reaches; a track or road with no deck gets one only inside it (a
+    line's file holds its corridor alone: given every track of the city, line 9's took 104 decks on other lines'
+    bridges). Returns counts."""
     out = {"ways": 0, "runs": 0, "railed": 0, "moved": 0, "added": 0, "filled": 0, "m2": 0.0}
     rx, ry, rz = (np.asarray(v, float) for v in rails) if rails is not None else (np.zeros(0),) * 3
     rtree = shapely.STRtree(shapely.points(rx, ry)) if len(rx) else None
@@ -1310,6 +1324,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
             # most's east part, 290 m, which the surface model has no deck of either; three tram bridges of 25-75 m)
             with np.errstate(invalid="ignore"):
                 bare = np.isfinite(g) & (zr - g > INVENT_CLEAR) & ~np.isfinite(z)
+            if within is not None:
+                bare &= shapely.contains_xy(within, x, y)
             i = 0
             while i < len(s):
                 if not bare[i]:
@@ -1330,7 +1346,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None):
             z, dk, mid = pd.follow(x, y, g, up, sd)
             # (OSM's bridge with no deck of its storey, beside a track's run on a structure: at the track's rails)
             if btree is not None:
-                for i in np.flatnonzero(up & ~np.isfinite(z) & np.isfinite(g)):
+                inside = shapely.contains_xy(within, x, y) if within is not None else np.ones(len(s), bool)
+                for i in np.flatnonzero(up & ~np.isfinite(z) & np.isfinite(g) & inside):
                     pt = shapely.Point(x[i], y[i])
                     for ti in btree.query(pt, predicate="dwithin", distance=RAIL_SIDE):
                         tr = beside[ti]
@@ -1707,7 +1724,6 @@ def summary(checked, flat, n_ramps, decks):
     """The build's record (provenance checks.decks)."""
     return {"vertices": {**checked["vertices"], "opening": flat["vertices"]}, "split": checked.get("split", {}),
             "storeys": checked.get("storeys", {}), "invented": checked.get("invented", {}),
-            "aligned": checked.get("aligned", {}),
             "held": checked["held"],
             "heldAreas": checked["heldAreas"], "over": checked["over"], "ramps": n_ramps, "decks": decks,
             "openings": [o for o in flat["openings"] if o.get("sagging") or o.get("src", "default") != "default"]}

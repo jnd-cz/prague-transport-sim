@@ -179,6 +179,15 @@ class Decks:
         return out
 
 
+def survey_areas(areas):
+    """A survey file's areas as the survey build left them: (index in the file, area, ring, holes). A deck
+    tools/deck_fit.py laid to the rails keeps the survey's rings as r0 / h0, and one it made (inv 2) is no survey: the
+    rails take no height the decks took from them (#1018)."""
+    for i, area in enumerate(areas):
+        if area.get('inv') != 2:
+            yield i, area, area.get('r0', area['r']), area.get('h0', area.get('h', []))
+
+
 def load_decks(root):
     root = Path(root)
     manifest = json.loads((root / 'data/MANIFEST.json').read_text(encoding='utf-8'))
@@ -191,13 +200,13 @@ def load_decks(root):
         digest = sha(path)
         published = manifest['files'].get(name, {}).get('sha256') == digest
         data = json.loads(path.read_text(encoding='utf-8'))
-        for i, area in enumerate(data['areas']):
+        for i, area, ring, holes in survey_areas(data['areas']):
             identity = f'{name}#areas/{i}'
             records.append(
                 {
                     'id': identity,
-                    'ring': area['r'],
-                    'holes': [[v[:2] for v in h] for h in area.get('h', [])],
+                    'ring': ring,
+                    'holes': [[v[:2] for v in h] for h in holes],
                     'class': area['c'],
                     'level': area['l'],
                     'source': {
