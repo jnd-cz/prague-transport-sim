@@ -758,6 +758,54 @@ class Align(unittest.TestCase):
         self.assertAlmostEqual(tip[2], 210.0, delta=0.05)
         self.assertTrue(np.allclose(r[:, 2], 210.0, atol=0.05))
 
+    def test_a_deck_is_level_across_its_way_out_to_its_bays_and_the_sidewalk_beside_it(self):
+        """Libeňský most's west part: a bay at the stairs' head, its corners 9 m from the way's axis and 2.6 m down
+        (the survey's heights there are the stairs', not the deck's), and a sidewalk 8 m wide beside the carriageway,
+        its far edge crumpled by 0.9 m. Every corner of the deck the way drives lies at the way's profile, and the
+        sidewalk that touches it a kerb over it (the maintainer, 2026-12-07: little to no tilt across; a sidewalk at
+        kerb height from the road's surface). A deck a storey down that only touches it in plan stays."""
+        flat = lambda x, y: np.full(np.shape(x), 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 202.0)  # noqa: E731
+        road = area([(0, -4, 210.0), (60, -4, 210.0), (60, 4, 210.0), (35, 4, 210.0), (35, 9, 207.4), (25, 9, 207.4),
+                     (25, 4, 210.0), (0, 4, 210.0)])
+        walk = area([(0, -4, 210.1), (0, -12, 210.6), (60, -12, 209.7), (60, -4, 210.3)], cls="sidewalk")
+        under = area([(0, 4, 205.0), (20, 4, 205.0), (20, 14, 205.0), (0, 14, 205.0)])
+        areas = [road, walk, under]
+        out = zd.align(areas, [self.ROAD], [], self.surface(flat), self.NO, low)
+        self.assertGreater(out["whole"], 0)
+        self.assertTrue(np.allclose(np.asarray(road["r"], float)[:, 2], 210.0, atol=0.03))
+        self.assertTrue(np.allclose(np.asarray(walk["r"], float)[:, 2], 210.0 + zd.KERB, atol=0.03))
+        self.assertTrue(np.allclose(np.asarray(under["r"], float)[:, 2], 205.0))
+
+    def test_an_outlines_corners_at_another_ways_level_are_that_ways(self):
+        """The Magistrála's bridge outline by Hlavní nádraží runs on under its link, 6 m down, for a quarter of its
+        length (so the link is not one of the ways that drive the outline): those corners lie within the link's
+        reach, and stay; they are no feature on the Magistrála's deck."""
+        f = lambda x, y: np.where((np.asarray(y) > 5.5) & (np.asarray(x) > 44), 204.0, 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 195.0)  # noqa: E731
+        link = {"p": [[45, 10], [60, 10]], "w": 6, "c": 1, "b": 1}
+        high = area([(0, -4, 210.0), (60, -4, 210.0), (60, 4, 210.0), (0, 4, 210.0)])
+        under = area([(45, 7, 204.0), (60, 7, 204.0), (60, 13, 204.0), (45, 13, 204.0)])
+        outline = area([(0, -4, 210.0), (20, -4, 210.0), (40, -4, 210.0), (60, -4, 210.0), (60, 13, 204.0), (45, 13, 204.0),
+                        (45, 5, 210.0), (0, 5, 210.0)], cls="deck")
+        zd.align([high, under, outline], [self.ROAD, link], [], self.surface(f), self.NO, low)
+        o = {(q[0], q[1]): q[2] for q in outline["r"]}
+        self.assertEqual((o[(60, 13)], o[(45, 13)]), (204.0, 204.0))
+
+    def test_a_long_stretch_of_corners_a_storey_off_is_another_level_not_a_feature(self):
+        """The same outline coming 6 m down along 40 m with no way mapped there (a street the structure comes down to):
+        too long for a bay or a stairs' head, it stays; 10 m of it would be a feature and be laid."""
+        flat = lambda x, y: np.full(np.shape(x), 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 195.0)  # noqa: E731
+        for x0, z in ((20, 204.0), (50, 210.0)):
+            high = area([(0, -4, 210.0), (60, -4, 210.0), (60, 4, 210.0), (0, 4, 210.0)])
+            outline = area([(0, -4, 210.0), (20, -4, 210.0), (40, -4, 210.0), (60, -4, 210.0), (60, 5, 210.0), (60, 13, 204.0),
+                            (x0, 13, 204.0), (x0, 5, 210.0), (0, 5, 210.0)], cls="deck")
+            zd.align([high, outline], [self.ROAD], [], self.surface(flat), self.NO, low)
+            o = {(q[0], q[1]): q[2] for q in outline["r"]}
+            self.assertAlmostEqual(o[(60, 13)], z, delta=0.03, msg=x0)
+            self.assertAlmostEqual(o[(x0, 13)], z, delta=0.03, msg=x0)
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

@@ -850,6 +850,24 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   runs' ends moved by up to 1 m (the city's drive 397 -> 418 events; kept to the run, 5 runs are laid and the drive
   is 397 again). Not yet: a sidewalk slopes from the kerb line to the edge with no kerb step; the page draws a made
   sidewalk as any deck of its class.
+- **A deck is level across its way** (maintainer, #1119, 2026-12-07, on the pictures of the two readings: "there
+  should be little to no tilt (only to let the water drain)"; the outlying heights "come from lamps, parapets, side
+  stairs and such"; a "sidewalk can be fitted at kerb height from road surface"). `zps_decks.align`'s corner stage
+  (`WHOLE_SIDE`, `WHOLE_BESIDE`, `WHOLE_FEATURE`): every corner of a deck a way drives takes that way's profile
+  where it lies beside the way, up to 30 m across, and a deck no way drives that touches a driven one at its level (a
+  sidewalk, an edge strip) is laid with it, 15 m across at most, a kerb over a carriageway. Before, a corner past the
+  way's reach (4 m past its edge) or 2.5 m off the profile kept the survey's height. What it must not take, each found
+  on the city's drive: a level 0.5-2.5 m off a track's rails (a carriageway beside a raised bed); corners within
+  another way's reach (by Hlavní nádraží the Magistrála's bridge outline comes 0-7 m down to its link: laid to the
+  Magistrála, 50 car tilts on the link); corners a storey off that follow one another along more than 30 m of outline
+  (another level drawn in the outline, not a bay or a stairs' head); and no corners are put along an edge with an end
+  laid this way (each took the nearest way's profile, a zigzag: 89 tilts of up to 54 %). On #1105's rails and batch
+  L's city file with the archive's lines: 1,804 corners laid by it; the city's drive 382 -> 252 events, 35 -> 32
+  places; car tilt 191 -> 85, car grades over 12 % 35 -> 22, track off its deck 86 -> 74 m, tram tilt 15 -> 13; car
+  kinks 3 -> 5 and steps 4 -> 5 (three events at (1157, -87), where the link leaves the Magistrála), and at
+  (797, -2273) the track off its deck 16 -> 21 m with the car's 17 events there gone. Gone whole: the bridge by
+  Chodovská (42 tilts), Barrandovský most (21), Libeňský most's west part (12), (3122, -4074) (17 m of track off).
+  Left: Kartouzská's two ramps in one area (45 tilts) and the ramp by K Barrandovu (28), their corners' own.
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck
@@ -861,7 +879,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   32 (one area of 8,105 m² over two ramps 5 m apart: its corners too). Trojský most's south end (the track 10-14 cm
   off its deck on 6.5 % with every corner at the rails) is the same reading. The city file has 1,478 decks with
   60,532 corners and 125,741 outline points at 2 m: their triangles would add about 2.5 MB to its 70 MB. Not
-  changed: the reading is the page's and the build's together (a question in #1119).
+  changed: the reading is the page's and the build's together (a question in #1119). With the decks level across
+  their ways (above) the reading matters less: of 424 samples at the places left, 78 over 8 % as the page reads, 50
+  from the triangles.
 - **A bridge's end askew to its way by more than 4 m** (#1018, `END_SKEW`, `SKEW_WITNESS`): a run's reach past its
   end follows the deck the way reads there, as far as that deck's corners beside the way, 10 m at most (`DRIVE_NEAR`),
   where the deck ends there and the surface model stands 0.3 m nearer the way's level than the deck's outline does.

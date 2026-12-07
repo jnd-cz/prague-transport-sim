@@ -113,6 +113,9 @@ RAIL_FLUSH = 0.5    # m: a road's own profile this near the rails is flush with 
 RAIL_EASE = 15.0    # m past where the track leaves a road's run the road comes back to its own profile
 TRAM_JOIN = 1.0     # m: a track's deck lies within this of its rails (a deck further off is over or under the track:
 # Těšnov's tram runs at the street's level, 185.6 m, under the Magistrála's flyover at 191.9 m)
+WHOLE_SIDE = 30.0   # m across from a way: the corners of a deck it drives are level with it this far (a carriageway's deck)
+WHOLE_FEATURE = 30.0  # m of outline at most that corners a storey off the way span together: a bay, a stairs' head
+WHOLE_BESIDE = 15.0  # m across from a way: a deck no way drives, touching one it drives, is laid with it (RAIL_SIDE)
 SIDE_CLASSES = {"sidewalk", "cycle", "island"}
 # (a made deck's structure across, from the archive's street lines: _across)
 LINE_KINDS = {"road", "bridge", "railing", "barrier", "wall", "path"}  # tools/dtmp_lines.py's kinds seen from above
@@ -1831,14 +1834,29 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             driven.setdefault(jj, {})[ri] = c
     driven = {jj: {ri for ri, c in d.items() if c >= DRIVE_SHARE * max(d.values())} for jj, d in driven.items()}
     hit = rtree2.query(pd.polys, predicate="intersects")[0].tolist() if pd.polys else []
-    for j in sorted(set(hit)):
+    # (a deck is level across its way (the maintainer, 2026-12-07, on the pictures of #1119: "there should be little to
+    # no tilt (only to let the water drain)"; the outlying heights "come from lamps, parapets, side stairs", and a
+    # "sidewalk can be fitted at kerb height from road surface"). So every corner of a deck a way drives takes that
+    # way's profile where it lies beside the way, however far across (WHOLE_SIDE) and however far off its own height
+    # is; and a deck no way drives that touches a driven one at its level (a sidewalk, an edge strip) is laid with it,
+    # WHOLE_BESIDE m across at most. Before, a corner past the way's reach (ALIGN_SIDE) or ALIGN_STOREY off the
+    # profile kept the survey's height: the bays at the stairs' heads of Libeňský most's west part, 2.5 m down)
+    beside = {}
+    for k, runs_k in driven.items():
+        for j in pd.tree.query(pd.polys[k].buffer(0.3), predicate="intersects"):
+            if j not in driven:
+                for ri in runs_k:
+                    beside.setdefault(int(j), {}).setdefault(ri, k)
+    for j in sorted(set(hit) | set(beside)):
         area = areas[pd.ids[j]]
         mine = driven.get(j)
+        zmid = float(np.median([q[2] for q in area["r"]]))
+        whole = [(ri, j, WHOLE_SIDE) for ri in mine] if mine is not None else [(ri, k, WHOLE_BESIDE) for ri, k in beside.get(j, {}).items()]
         side_cls = area["c"] in SIDE_CLASSES
         rings = [area["r"]] + list(area.get("h") or [])
         new_rings = []
         for ring in rings:
-            def best_at(px, py, pz, j=j, mine=mine):
+            def best_at(px, py, pz, j=j, mine=mine, whole=whole, zmid=zmid):
                 pt = shapely.Point(px, py)
                 best = None
                 for ri in rtree2.query(pt, predicate="intersects"):
@@ -1878,8 +1896,59 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                         d = r["line"].distance(pt)
                         if best is None or d < best[0]:
                             best = (d, ri, zz)
+                # (not a corner within another way's reach: it lies where a deck of that way's may run under or over
+                # this one in one outline. The Magistrála's bridge outline by Hlavní nádraží runs on under its link,
+                # sloping 0-7 m down to it: laid to the Magistrála those corners stood up to 7 m over the link's deck,
+                # 50 car tilts on the link; and kept only where they lay within 1 m of the link's profile, every other
+                # corner of that edge, 89 tilts of up to 54 %)
+                theirs = best is None and whole and any(
+                    mine is None or ri not in mine for ri in rtree2.query(pt, predicate="intersects"))
+                if best is None and not theirs:
+                    for ri, k, side in whole:
+                        r = runs_all[ri]
+                        u = r["line"].project(pt)
+                        if u <= 0 or u >= r["line"].length:
+                            continue
+                        ds = r["drive_s"][k]
+                        sq = u + r["ss"][0]
+                        i = np.searchsorted(ds, sq)
+                        if min(abs(ds[max(i - 1, 0)] - sq), abs(ds[min(i, len(ds) - 1)] - sq)) > DRIVE_NEAR:
+                            continue
+                        zz, d = r["prof"](px, py), r["line"].distance(pt)
+                        if d > side or (mine is None and abs(zmid - zz) > ALIGN_STOREY):
+                            continue
+                        # (beside a track a level RAIL_FLUSH to ALIGN_STOREY off its rails is a carriageway beside a
+                        # raised bed, not a feature on the deck: it stays, as by Nový Hloubětín, 0.2-0.33 m under them)
+                        if r["kind"] == "tram" and RAIL_FLUSH < abs(pz - zz) <= ALIGN_STOREY:
+                            continue
+                        if best is None or d < best[0]:
+                            best = (d, ri, zz, abs(pz - zz) > ALIGN_STOREY)
                 return best
             who = [best_at(q[0], q[1], q[2]) for q in ring]
+            # (corners a storey off the way that follow one another along more than WHOLE_FEATURE m of the outline are
+            # another level drawn in it, a ramp or a street the structure comes down to, not a feature on the deck: they
+            # stay. By Hlavní nádraží the Magistrála's outline comes down to its link and the streets under it along
+            # 60-150 m; laid to the Magistrála those corners stood up to 7 m over them, 50-89 car tilts)
+            off = [b is not None and len(b) > 3 and b[3] for b in who]
+            if any(off) and not all(off):
+                n, i = len(ring), next(i for i in range(len(ring)) if not off[i])
+                seg = [math.hypot(ring[(k + 1) % n][0] - ring[k][0], ring[(k + 1) % n][1] - ring[k][1]) for k in range(n)]
+                k = 0
+                while k < n:
+                    a = (i + k) % n
+                    if not off[a]:
+                        k += 1
+                        continue
+                    m = 1
+                    while off[(a + m) % n]:
+                        m += 1
+                    if sum(seg[(a - 1 + v) % n] for v in range(m + 1)) > WHOLE_FEATURE:
+                        for v in range(m):
+                            who[(a + v) % n] = None
+                    k += m
+            elif all(off):
+                who = [None] * len(ring)
+            out["whole"] = out.get("whole", 0) + sum(b is not None and len(b) > 3 for b in who)
             nr = []
             for i, q in enumerate(ring):
                 b = who[i]
@@ -1894,7 +1963,10 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                     q = [q[0], q[1], nz]
                 nr.append(q)
                 b1 = who[(i + 1) % len(ring)]
-                if b is not None and b1 is not None:
+                # (not an edge with an end laid from across the whole deck: no way's reach covers it, and corners put
+                # along it each took the profile of whichever way lay nearest, a zigzag between the Magistrála's and its
+                # link's by Hlavní nádraží, 89 car tilts of up to 54 %)
+                if b is not None and b1 is not None and len(b) == 3 and len(b1) == 3:
                     # (the edge between two laid corners takes a corner every ALIGN_DENSE m: its run's profile, and
                     # where its ends are two runs', as where one track's edge ends and the next begins on a bridge,
                     # each the run a corner there would take. Left straight between two runs' corners, 25 m of
@@ -1905,7 +1977,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                     for u in np.arange(1, n + 1) / (n + 1):
                         pt = p0 + (p1 - p0) * u
                         bb = b if b[1] == b1[1] else best_at(pt[0], pt[1], ring[i][2] + (q1[2] - ring[i][2]) * u)
-                        if bb is None:
+                        if bb is None or len(bb) > 3:
                             continue
                         r = runs_all[bb[1]]
                         kerb = KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0
