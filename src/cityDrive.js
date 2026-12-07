@@ -7,7 +7,7 @@
 // panel says the speed the track allows (src/rideLists.js). No traffic, sound or timetable yet, and no signal shows an
 // aspect: no junction controller runs here (#33).
 import * as THREE from 'three';
-import { Tram } from './tram.js';
+import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, makeStopSign, makeTramSignal } from './models.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts } from './speedRules.js';
@@ -84,13 +84,25 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   if (lists) setPosts();
 
   const pose = () => placeConsist(model, ride.s, (q) => ride.at(q));
+  // A facing switch's overhead contact (the build's, src/rideLists.js; #1057): the pantograph passing under it with
+  // current throws a two-way switch to its diverging leg, coasting to its straight one (src/game.js, D 1/2 § 25)
+  const contactAhead = () => (lists && lists.made === ride.made ? lists.switches.find((w) => w.contact != null && w.contact > ride.s - PANTO_FROM_FRONT - 0.01) : null);
+  const work = (w, current) => {
+    const n = ride.nextSwitch(80);
+    if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
+    ride.throwNext(1 - n.set);
+  };
   // one step of the simulation: the tram on its place, held at the track's end
   const stepOnce = (h) => {
     const mid = ride.s - tram.length / 2;
+    lists?.refresh();
+    const w = contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
     tram.update(h, { grade: ride.grade(mid), radius: ride.radiusAt(ride.s - 4) });
     if (ride.s >= ride.end - 0.5 && tram.v > 0) { tram.v = 0; tram.eq.setLever(-5); }
+    if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { worked.push({ s: w.s, current: tram.drawing }); work(w, tram.drawing); }
     ride.tend();
   };
+  const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
   const keys = { ArrowUp: 1, KeyW: 1, ArrowDown: -1, KeyS: -1 };
   addEventListener('keydown', (e) => {
     if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) ride.throwNext(); return; }
@@ -120,7 +132,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   let then = performance.now(), owed = 0, clock = 0;
   const text = () => {
     const n = ride.nextSwitch(), lever = tram.eq.lever;
-    const sw = n ? `switch in ${n.dist.toFixed(0)} m: ${(SIDES[n.legs.length] || [])[n.set] ?? `leg ${n.set + 1} of ${n.legs.length}`}  (Tab throws it)` : 'no switch within 400 m';
+    const c = contactAhead(), under = c && n && Math.abs(c.s - n.s) < 1 ? `, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)` : '';
+    const sw = n ? `switch in ${n.dist.toFixed(0)} m: ${(SIDES[n.legs.length] || [])[n.set] ?? `leg ${n.set + 1} of ${n.legs.length}`}${under}  (Tab throws it)` : 'no switch within 400 m';
     let more = '';
     if (lists) {
       const v = lists.limitAt(ride.s), low = lists.lowerAhead(ride.s), st = lists.nextStop(ride.s), g = lists.nextSignal(ride.s);
@@ -148,7 +161,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     renderer.render(scene, camera);
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
-  const api = { ride, tram, model, view, opened, lists, posts, paused: false, step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); } };
+  const api = { ride, tram, model, view, opened, lists, posts, worked, contacts: true, paused: false, step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); } };
   window.ride = api;
   requestAnimationFrame(frame);
 }
