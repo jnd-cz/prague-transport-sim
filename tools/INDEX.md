@@ -175,6 +175,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
+- `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
 - `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode

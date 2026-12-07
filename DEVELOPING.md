@@ -950,7 +950,12 @@ leaves them out). Their heights are the build's, and so is which trees stand and
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`, and a tree's
 size from IPR's surface model where it reads a height of 3 to 35 m over the ground: 30,511 of 53,356 trees on batch
 L's data, the others by their place; 59,239 of the register's 76,601 plants stand). Not drawn yet: the bridge models
-(cut along a route today), the retaining walls.
+(cut along a route today), the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
+(benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
+(`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
+`data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
+a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the lights, poles,
+signs and shelters are in the files and not drawn yet.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round

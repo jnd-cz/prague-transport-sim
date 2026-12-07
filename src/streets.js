@@ -133,12 +133,15 @@ export function buildZebras(group, data, ground, trackDist) {
 // datový podklad © IPR Praha): manhole covers and valve caps as flat discs on the drawn ground, gutter
 // inlets as grates turned by their heading (the nearest street's, tools/features.py), above-ground hydrants as
 // small red posts. One instanced mesh per kind for the whole line (a few thousand instances: a few draw calls).
+// (a record with the build's `gz`, a tile's, tools/tile_features.py, lies on it: the tiles' ground with the paved beds;
+// the kinds' shapes and materials are made once, a tile's detail shares them)
+let DETAIL = null;
 export function buildStreetDetail(data, ground, near = null) {
   const group = new THREE.Group();
   const feats = data.features;
   const flat = (geo) => geo.rotateX(-Math.PI / 2);
   const iron = (c) => weatherize(new THREE.MeshLambertMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { wet: 0.6 });
-  const kinds = {
+  const kinds = (DETAIL ||= {
     // (size: the width of a flat one, the height of the hydrant, for the distance it is drawn to, src/nearbatch.js)
     manhole: { geo: flat(new THREE.CircleGeometry(0.32, 14)), mat: iron(0x3a3a3c), turn: false, size: 0.64 },
     // (the castings' own sizes, #14 from #18: an underground hydrant's surface box is oval, 0.374 x 0.27 m across its top
@@ -148,7 +151,7 @@ export function buildStreetDetail(data, ground, near = null) {
     valve_cap: { geo: flat(new THREE.CircleGeometry(0.135, 12)), mat: iron(0x3d3d3d), turn: false, size: 0.27 },
     gutter_inlet: { geo: flat(new THREE.PlaneGeometry(0.62, 0.36)), mat: iron(0x242424), turn: true, size: 0.5 },
     hydrant: { geo: new THREE.CylinderGeometry(0.11, 0.14, 0.85, 8).translate(0, 0.42, 0), mat: new THREE.MeshLambertMaterial({ color: 0x9c1d16 }), turn: false, size: 0.85, upright: true },
-  };
+  });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const [k, def] of Object.entries(kinds)) {
     const list = feats.of(k);
@@ -160,8 +163,8 @@ export function buildStreetDetail(data, ground, near = null) {
       q.setFromAxisAngle(up, def.turn ? (o.heading === undefined ? 0 : yaw(o.heading)) : (o.x * 7.3 + o.y * 3.1) % (Math.PI * 2));
       // (between the rails on the paved track bed, which is drawn above the street's height: most covers
       // at Strossmayerovo náměstí lie in the track and were hidden under it)
-      const onTrack = ground.trackDist && ground.trackDist(o.x, o.y) < 1.8 && ground.trackAt;
-      p.set(o.x, Math.max(ground.surface(o.x, o.y), onTrack ? ground.trackAt(o.x, o.y) + 0.16 : -Infinity) + 0.015, -o.y);
+      const onTrack = o.gz === undefined && ground.trackDist && ground.trackDist(o.x, o.y) < 1.8 && ground.trackAt;
+      p.set(o.x, (o.gz ?? Math.max(ground.surface(o.x, o.y), onTrack ? ground.trackAt(o.x, o.y) + 0.16 : -Infinity)) + 0.015, -o.y);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
     });

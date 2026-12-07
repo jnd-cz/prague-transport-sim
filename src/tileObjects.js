@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What stands on a tile, drawn with the tile (#31, #715 stage D step 5): the buildings and the trees of the city's tile
 // files (data/tiles/TILE.buildings.bin, TILE.trees.bin, tools/tile_objects.py) and its tracks' rails (TILE.tracks.bin,
-// tools/tile_tracks.py: each point with its top of rail and lean), fetched when the ground's window draws the tile and
-// dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
+// tools/tile_tracks.py: each point with its top of rail and lean) and its street detail and furniture (TILE.features.bin,
+// tools/tile_features.py: the feature layer's records with the ground under each), fetched when the ground's window draws
+// the tile and dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
 // are in its vertices, a tree's ground in its record, so nothing here asks the ground.
 //
 // The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
@@ -16,6 +17,9 @@ import { weatherize } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
+import { Features, VERSION as FEATURES_VERSION } from './features.js';
+import { buildStreetDetail } from './streets.js';
+import { buildFurniture } from './furniture.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -84,7 +88,9 @@ export class TileObjects {
     this.tiles = tiles;
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features).map((t) => [`${t.e},${t.n}`, t]));
+    // (the placed objects, tools/tile_features.py: read where the page reads their version)
+    this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
@@ -92,7 +98,7 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, ms: 0 };
     const M = lod2Materials();
     this.mats = M;
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
@@ -132,14 +138,30 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails] = await Promise.all(['buildings', 'trees', 'tracks'].map((layer) => (t[layer] ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft] = await Promise.all(['buildings', 'trees', 'tracks', 'features'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    // (the furniture's models come with the first tile that has any)
+    const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
+    out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
+    return out;
+  }
+
+  // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
+  // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
+  // in the file and not drawn
+  async _features(header) {
+    const data = { features: new Features(header) }, ground = { surface: () => NaN };
+    const out = [];
+    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground)]) {
+      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
+    }
+    this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
     return out;
   }
 
