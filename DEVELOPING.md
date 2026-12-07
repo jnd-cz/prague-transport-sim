@@ -983,6 +983,16 @@ free (`ride.left` says where and why). `python -P -E tools/test_route_ride.py` d
 then rides every route of the file to its end in the page (574 routes, 8,045 km, 9,350 switches faced, none against
 the route; their 17,127 stops in order, 84 not in the placement).
 
+**The timetable's trams** (#35): the free ride's page runs every vehicle of the pinned feed's first day
+(`src/gtfsRuns.js` vehicleRuns) over the graph (`src/cityRuns.js`): out of its depot's yard, its trips, round each
+terminus to its next trip's first stop, where it stands until it departs, and into its depot after its last. The
+rules the feed leaves to the game are in the module's head (the ways the shortest over the graph, reversing only at a
+dead end or in a yard; the times the feed's minutes spread by metres, 50 km/h at most, late until slack gives it
+back). The ones within 800 m of the player drive on the edges (`src/cityTrams.js`): their route requests hold a
+switch until they have passed it (`Switch.request`'s lock, which the player's ride takes too). `&time=HH:MM` sets the
+clock (08:00 without), `&trams=0` leaves them out. `python -P -E tools/test_city_trams.py` follows a run through a
+terminus turn and a run into its depot, samples every vehicle's day for jumps and drives the near ones for a minute.
+
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
 (`api.mapy.cz/js/panorama/v1`, loaded on the first view) and its pictures are allowed by that page's policy alone and the
