@@ -37,6 +37,19 @@ point's side and offset (`side`, `off`), `request`, `vienna` (the kerb's offset 
 **Crossings** (`crossings`): OSM's pedestrian, tram and level crossings, each on every edge within its reach, no
 direction; and the roads and footways over the track (`roads`): where each OSM way crosses an edge, with its kind.
 
+**Switches** (`switches`, #1057): each facing switch a walk passes the way it faces it, keyed by its trunk (`trunk`: the
+end key `edge*2+end` it is faced from, src/trackGraph.js), `dir` and `at` its fork on the edge arrived by: where the
+overhead contact that works it hangs (`contact`: src/game.js's rule, CONTACT_BACK m before the switch, moved out of
+where a tram stands at a stop or a signal with its pantograph under it, PANTO m behind the front, and a contact of a
+switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
+contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it), and for a speed switch
+of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
+R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
+signal at its frog, `frog` m past it where the other leg lies a gauge off). The contact depends on the stops and
+signals before the switch, and a signal's stop line on the way out: where walks decide it differently, the record is the
+one of the most trips and `ways` holds the others by the leg they leave by (`leg`) or arrive by (`from`), as a signal's. A place before the walk's start
+is null.
+
 **Speeds** (`speeds`): the edges trams run both ways on whose OSM ways post a speed per direction
 (`maxspeed:forward` / `:backward`): {edge: [[from, to, km/h], ...] for the way back}; an edge not listed has one speed
 both ways (data/city.speeds.json `runs`).
@@ -82,6 +95,17 @@ LINES = ("17", "22", "23", "37", "9")
 PLACE_TOL = 1.0  # m on the ground: two walks' places of a signal this near are one decision
 AHEAD = 12       # pieces after a signal's where a route's way out is looked for (its `ways`)
 SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head")
+# the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
+# _speedSwitch; #1057)
+PANTO = 4.5             # m behind the front: the first car's pantograph, which works the contacts (src/tram.js PANTO_FROM_FRONT)
+CONTACT_BACK = 22.0     # m before the switch its contact hangs, out of the stops' and signals' standing zones
+CONTACT_GAP, FOLLOW = 4.0, 40.0   # m: contacts of switches following within FOLLOW m keep their order, CONTACT_GAP m apart
+INDICATOR_BACK = 8.0    # m before the switch its indicator hangs over the track
+PLATE, CALL, ENTRY = 190.0, 160.0, 27.0   # m before a speed switch: its number plate, call signal, entry signal (R01)
+SPEED_SWITCH_NEAR = 15.0  # m from the fork a speed switch's OSM node lies (R07 9 m from line 9's, R09 on it)
+SWITCH_GAP = 3.0        # m: a facing switch this near the one before is the same place (src/graphRoute.js)
+GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
+SW_KEYS = ("contact", "indicator", "speed")
 
 
 def r2(v):
@@ -681,6 +705,191 @@ def merge_signals(walks, found, net):
     return out, n
 
 
+# ---------------------------------------------------------------- the facing switches (#1057)
+def passes_of(g):
+    """{end key: [end keys a tram may go on by]} in src/trackGraph.js's order (a switch's legs in it)."""
+    out = defaultdict(list)
+    P = g["passes"]
+    for i in range(0, len(P), 4):
+        x, y = P[i] * 2 + P[i + 1], P[i + 2] * 2 + P[i + 3]
+        out[x].append(y)
+        if y != x:
+            out[y].append(x)
+    return out
+
+
+def facing_on(w, passes):
+    """The facing switches along the walk as src/graphRoute.js facing finds them: [(s, piece index, trunk, leg)], one
+    where forks lie within SWITCH_GAP m of the one before (a crossover's)."""
+    out = []
+    for k in range(len(w.pieces) - 1):
+        e, d = w.pieces[k][:2]
+        trunk = e * 2 + (1 if d > 0 else 0)
+        if len(passes.get(trunk, ())) < 2:
+            continue
+        s = w.pieces[k][5]
+        if out and s - out[-1][0] < SWITCH_GAP:
+            continue
+        e2, d2 = w.pieces[k + 1][:2]
+        out.append((s, k, trunk, e2 * 2 + (0 if d2 > 0 else 1)))
+    return out
+
+
+def contact_at(s, targets, signals):
+    """src/game.js _contactPos: CONTACT_BACK m before the switch at s, but not where a tram stands with its pantograph
+    at a stop (its stop point in `targets`) or a signal (its stop line in `signals`): after the standing zone where 10 m
+    are left before the switch, else before it where that is within 75 m."""
+    zones = [(t - 20 - PANTO - 3, t + 12 - PANTO + 2) for t in targets] + [(g - 3 - 18 - PANTO, g - PANTO + 1) for g in signals]
+    c = s - CONTACT_BACK
+    for _ in range(3):
+        z = next((z for z in zones if z[0] < c < z[1]), None)
+        if z is None:
+            break
+        if s - (z[1] + 4) >= 10:
+            c = z[1] + 4
+        elif s - (z[0] - 2) <= 75:
+            c = z[0] - 2
+        else:
+            break
+    return c
+
+
+def frog_on(w, net, s, leg):
+    """How far past the fork at s the leg's edge lies a gauge off the walk, to 0.5 m, or None outside FROG_RANGE."""
+    line = net.lines[leg >> 1]
+    for k in range(1, int(FROG_RANGE[1] * 2) + 1):
+        d = k * 0.5
+        if s + d > w.R.length:
+            return None
+        x, y, _, _ = w.R.at(s + d)
+        if line.distance(Point(x, y)) >= GAUGE:
+            return d if d >= FROG_RANGE[0] else None
+    return None
+
+
+def walk_switches(w, net, passes, targets, placed, speed_switches=()):
+    """The facing switches the walk gives, each [(trunk, dir), record] (the module's docstring, Switches)."""
+    sigs = [d["s"] for d in placed if not d.get("drop")]
+    fs = facing_on(w, passes)
+    contacts = []
+    for i, (s, _, _, _) in enumerate(fs):
+        c = contact_at(s, targets, sigs)
+        if i and c < contacts[-1] + CONTACT_GAP and s - fs[i - 1][0] < FOLLOW:
+            c = min(contacts[-1] + CONTACT_GAP, s - PANTO - 1)
+        contacts.append(c)
+
+    def at(v):
+        if v < 0 or v > w.length:
+            return None
+        e, m, _ = w.place(v)
+        return [e, r2(m)]
+    out = []
+    for (s, k, trunk, leg), c in zip(fs, contacts):
+        e, d, _, t = w.pieces[k][:4]
+        if not w.gives(e, d):
+            continue
+        rec = {"id": f"switch:{trunk}", "trunk": trunk, "dir": d, "at": [e, r2(t)], "contact": at(c),
+               "indicator": at(s - INDICATOR_BACK)}
+        x, y = net.at(e, t)
+        sp = next((q for q in speed_switches if math.hypot(q["x"] - x, q["y"] - y) < SPEED_SWITCH_NEAR), None)
+        if sp:
+            alt = next(z for z in passes[trunk] if z != leg)
+            rec["speed"] = {"number": sp["number"], "straight": sp.get("straight"), "diverging": sp.get("diverging"),
+                            "plate": at(s - PLATE), "call": at(s - CALL), "entry": at(s - ENTRY), "frog": frog_on(w, net, s, alt)}
+        out.append(((trunk, d), rec))
+    return out
+
+
+def same_switch(a, b, net, tol=None):
+    """Whether two walks placed a switch's contact and signs alike: each place both have within `tol` m on the ground (a
+    walk that starts nearer the switch lacks the places before it; that is no other decision)."""
+    tol = PLACE_TOL if tol is None else tol
+
+    def near(pa, pb):
+        return pa is None or pb is None or math.dist(net.at(*pa), net.at(*pb)) <= tol
+    if not (near(a["contact"], b["contact"]) and near(a["indicator"], b["indicator"])):
+        return False
+    sa, sb = a.get("speed"), b.get("speed")
+    if (sa is None) != (sb is None):
+        return False
+    return sa is None or (sa["number"] == sb["number"] and all(near(sa[k], sb[k]) for k in ("plate", "call", "entry"))
+                          and (sa["frog"] is None or sb["frog"] is None or abs(sa["frog"] - sb["frog"]) <= tol))
+
+
+def merge_switches(walks, found, net):
+    """The switches of all walks as one list, and counts: per trunk and direction the record of the most trips (of
+    those alike, the one with the most places), the others by the leg they leave or arrive by (`ways`: `leg`, `from`)."""
+    by = defaultdict(dict)
+    for wi, recs in found.items():
+        for key, rec in recs:
+            by[key].setdefault(wi, rec)
+    out, n = [], Counter()
+    for key in sorted(by):
+        have = by[key]
+        reps, of = [], {}
+        for wi, rec in have.items():
+            k = next((i for i, r in enumerate(reps) if same_switch(r, rec, net)), None)
+            if k is None:
+                reps.append(rec)
+                k = len(reps) - 1
+            of[wi] = k
+        trips = Counter()
+        for wi, k in of.items():
+            trips[k] += walks[wi].trips or 1
+        base_k = max(trips, key=lambda k: (trips[k], -k))
+        full = lambda r: sum(r[f] is not None for f in ("contact", "indicator"))  # noqa: E731
+        base_wi = max((wi for wi, k in of.items() if k == base_k), key=lambda wi: (full(have[wi]), walks[wi].trips, -wi))
+        base = dict(have[base_wi])
+        base["walks"] = len(have)
+        if len(reps) > 1:
+            # (a signal past the switch stands by the way out, so its contact: by the leg taken first, as a signal's
+            # ways, then by the one arrived by)
+            place = {wi: (key[0] >> 1, key[1], have[wi]["at"][1]) for wi in have}
+            seqs = {wi: ahead(walks[wi], *place[wi]) for wi in have}
+            backs = {wi: behind(walks[wi], *place[wi]) for wi in have}
+            base_legs = {x for wi, k in of.items() if k == base_k for x in seqs[wi]}
+            base_from = {x for wi, k in of.items() if k == base_k for x in backs[wi]}
+            ways = {}
+            for wi, k in sorted(of.items(), key=lambda q: -(walks[q[0]].trips or 1)):
+                if k == base_k:
+                    continue
+                leg = next((("leg", x) for x in seqs[wi] if x not in base_legs), None)
+                if leg is None:
+                    leg = next((("from", x) for x in backs[wi] if x not in base_from), None)
+                if leg is None:
+                    n["walks read as the most trips'"] += 1
+                    continue
+                if leg in ways and ways[leg] != k:
+                    n["legs whose walks differ"] += 1
+                    continue
+                ways[leg] = k
+            listed = [{how: leg, **{f: reps[k].get(f) for f in SW_KEYS if reps[k].get(f) != base.get(f)}}
+                      for (how, leg), k in sorted(ways.items(), key=lambda q: (q[0][0] == "from", q[0][1]))]
+            if listed:
+                base["ways"] = listed
+                n["with ways"] += 1
+        n["switches"] += 1
+        n["speed switches"] += "speed" in base
+        out.append(base)
+    return out, n
+
+
+def speed_switches(truth):
+    """data/truth.json's speed switches with an OSM node, in the city's frame: [{number, straight, diverging, x, y}]."""
+    import geo
+    lists = (truth.get("operation") or {}).get("lists") or []
+    entries = next((x["entries"] for x in lists if x.get("id") == "speed-switches"), [])
+    F, out = geo.Frame(), []
+    for q in entries:
+        o = q.get("osm") or {}
+        if o.get("lat") is None or o.get("lon") is None:
+            continue
+        x, y = F.xy(o["lat"], o["lon"])
+        out.append({"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging"),
+                    "x": float(x), "y": float(y)})
+    return out
+
+
 def stop_places(net, stops, points, walks, run):
     """Each stop's sign as {edge, m, dir, src, off}: the edge and point of its stop point (city.platforms.json `points`),
     the way the routes that call there pass it (by trips), else the way trams run on the edge, else the way its pole
@@ -808,7 +1017,8 @@ def direction_speeds(net, run, ways, pts, step=5.0):
 def load(root=ROOT):
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
-            "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json")}
+            "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
+            "speedSwitches": speed_switches(rd("truth.json"))}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -833,7 +1043,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     places = stop_places(net, stops, points, walks[:n_routes], run)
     tree = shapely.STRtree(shapely.points([(p["x"], p["y"]) for p in ins["points"]])) if ins["points"] else None
     srv = survey(srv_areas, [net.at(p["edge"], p["m"]) for p in places if p])
-    found, stop_found, extra_out = {}, {}, []
+    found, stop_found, extra_out, sw_found = {}, {}, [], {}
+    passes, sp = passes_of(g), d.get("speedSwitches") or []
     for wi, w in enumerate(walks + extra):
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags)
         recs = []
@@ -841,11 +1052,13 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             key, rec = signal_record(w, sd, st)
             if w.gives(key[0], key[1]):
                 recs.append((key, rec))
+        sws = walk_switches(w, net, passes, targets, placed, sp)
         if wi >= len(walks):
             extra_out.append({"walk": w, "signals": placed, "records": recs, "stops": st, "targets": targets, "C": C,
-                              "raw": raw, "cross": cross})
+                              "raw": raw, "cross": cross, "switches": sws})
             continue
         found[wi] = recs
+        sw_found[wi] = sws
         for s, t in zip(st, targets):
             pe = places[s["k"]]
             if not w.gives(pe["edge"], pe["dir"]):
@@ -854,6 +1067,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
     signals, n = merge_signals(walks, found, net)
+    switches, n_sw = merge_switches(walks, sw_found, net)
     out_stops = []
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
         out_stops.append(stop_record(walks[wi], s, t, vienna_of(walks[wi], srv, s, t), places[s["k"]]))
@@ -861,14 +1075,17 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     log(f"signals: {len(signals)} {dict(rules)}; {n['with ways']} decided per way out ({n['legs whose walks differ']} legs whose "
         f"walks still differ, {n["walks read as the most trips'"]} walks that differ with no leg of their own); stops: {len(out_stops)} of {len(stops)}, {sum(1 for s in out_stops if s['sign'] is None)} "
         f"without a sign, {sum(1 for s in out_stops if s['vienna'] is not None)} Vienna-type ({time.time() - t0:.0f} s)")
-    return {"signals": signals, "stops": out_stops, "crossings": crossing_records(net, ins["points"]),
+    log(f"switches: {n_sw['switches']} facing switches and the way each is faced, {n_sw['speed switches']} speed switches; "
+        f"{n_sw['with ways']} decided per way in ({n_sw['legs whose walks differ']} legs whose walks still differ, "
+        f"{n_sw["walks read as the most trips'"]} walks that differ with no leg of their own) ({time.time() - t0:.0f} s)")
+    return {"signals": signals, "stops": out_stops, "switches": switches, "crossings": crossing_records(net, ins["points"]),
             "roads": road_records(hits, ins["roads"]), "net": net, "walks": walks, "extra": extra_out, "hits": hits, "found": found,
             "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags)}
 
 
 def write(res, g, dst=OUT, speeds=None):
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
-           "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {}}
+           "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {}}
     out["provenance"] = sources.stamp("city_placement.py", {
         "signals": sources.entry("signals", [len(res["signals"]), 0], "junctions"),
         "stops": sources.entry("signs", [sum(1 for s in res["stops"] if s.get("signSrc") == k) for k in ("truth", "dtmpoints", "osm")]
@@ -902,6 +1119,7 @@ def main():
     speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
     out = write(res, d["graph"], a.out, speeds)
     print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
+          f"{len(out['switches'])} facing switches, "
           f"{len(out['crossings'])} crossings, {len(out['roads'])} roads over the track, {len(speeds)} edges with a "
           f"speed per direction (of {sum(1 for w in ins['tram_ways'] if any(k in w['tags'] for k in ('maxspeed:forward', 'maxspeed:backward')))} "
           f"OSM tram ways posting one) ({time.time() - t0:.0f} s)")

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What stands on the track, read along a route (#32 step 2, #34): data/city.placement.json (tools/city_placement.py,
-// #1025) places the signals, the stops, the crossings and the roads over the track per edge of the city's graph and
+// #1025) places the signals, the stops, the facing switches' contacts and signs (#1057), the crossings and the roads over
+// the track per edge of the city's graph and
 // direction, each place [edge, m] (m along the edge from its first node) with `dir` (1 the way from the edge's first
 // node). Read along a route's pieces (src/graphRoute.js) they are the lists at `s` the line file holds for its own
 // direction, for any route and either direction. The reading is tools/city_placement_check.py's (`resolve`,
@@ -46,13 +47,14 @@ export class PlacementAlong {
     return this.sOf(place[0], place[1], 1) ?? this.sOf(place[0], place[1], -1);
   }
 
-  // A signal record as this route reads it: the way out (`leg`) or in (`from`) it takes where `ways` lists it, null where
-  // that way has none (tools/city_placement_check.py resolve).
+  // A signal or switch record as this route reads it: the way out (`leg`) or in (`from`) it takes where `ways` lists it,
+  // null where that way has none (tools/city_placement_check.py resolve). A signal is looked for by its s0 either way, a
+  // switch (`trunk`) by its fork the way it is faced.
   resolve(rec) {
     if (!rec.ways) return rec;
-    const [e, m] = rec.s0, P = this.route.pieces;
+    const [e, m] = rec.s0 ?? rec.at, P = this.route.pieces;
     let seq = null, back = null;
-    for (const d of [1, -1]) {
+    for (const d of (rec.trunk !== undefined ? [rec.dir, -rec.dir] : [1, -1])) {
       const k = this.pieceAt(e, m, d);
       if (k < 0) continue;
       seq = new Set(P.slice(k + 1, k + 1 + AHEAD).map((p) => p.entry));
@@ -112,6 +114,24 @@ export class PlacementAlong {
       if (st.sign) { d.sign = this.sEither(st.sign); d.signSrc = st.signSrc; if (st.signOff !== undefined) d.signOff = st.signOff; }
       if (st.p0) d.p0 = this.sEither(st.p0);
       if (st.p1) d.p1 = this.sEither(st.p1);
+      out.push(d);
+    }
+    return out.sort((a, b) => a.s - b.s);
+  }
+
+  // The facing switches the route faces, by s, as the build placed them (tools/city_placement.py walk_switches, #1057):
+  // { id, s (the fork), contact, indicator, speed?: { number, straight, diverging, plate, call, entry, frog } }, each
+  // place at the route's s, null before its start. A record is the route's where the route leaves its fork's node by
+  // the record's trunk (src/graphRoute.js facing).
+  switches(list) {
+    const out = [], P = this.route.pieces;
+    for (const rec of list || []) {
+      const k = this.pieceAt(rec.at[0], rec.at[1], rec.dir);
+      if (k < 0 || k === P.length - 1 || P[k].exit !== rec.trunk) continue;
+      const r = this.resolve(rec);
+      if (!r) continue;
+      const d = { id: r.id, s: this.sOf(rec.at[0], rec.at[1], rec.dir), contact: this.sEither(r.contact), indicator: this.sEither(r.indicator) };
+      if (r.speed) d.speed = { ...r.speed, plate: this.sEither(r.speed.plate), call: this.sEither(r.speed.call), entry: this.sEither(r.speed.entry) };
       out.push(d);
     }
     return out.sort((a, b) => a.s - b.s);

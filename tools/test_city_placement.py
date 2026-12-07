@@ -135,6 +135,64 @@ class Placement(unittest.TestCase):
         self.assertEqual(cp.direction_speeds(net, [1, 1, 1, 0, 0], [{"tags": {"maxspeed": "30"}, "geometry": []}], None), {})
 
 
+class Switches(unittest.TestCase):
+    """The facing switches' contacts and signs (#1057; src/game.js _initSwitches, _contactPos)."""
+
+    def test_a_contact_before_a_switch_by_the_way_out_its_signal_stands_by(self):
+        res = cp.build(data(), ins(), [], {"S1"}, log=lambda *a: None)
+        (sw,) = res["switches"]
+        self.assertEqual((sw["id"], sw["trunk"], sw["dir"], sw["at"]), ("switch:1", 1, 1, [0, 500.0]))
+        # (straight on, the most trips: its signal 12 m past the switch, no standing zone at 22 m before it)
+        self.assertEqual((sw["contact"], sw["indicator"]), ([0, 478.0], [0, 492.0]))
+        # (the turn: its signal at 489, the pantograph's zone 463.5-485.5: the contact past it, 10.5 m before the switch)
+        self.assertEqual(sw["ways"], [{"leg": 4, "contact": [0, 489.5]}])
+        walks = {w.name: w for w in res["walks"]}
+        self.assertEqual(cc.resolve(sw, walks["B"])["contact"], [0, 489.5])
+        self.assertEqual(cc.resolve(sw, walks["A"])["contact"], [0, 478.0])
+
+    def test_the_contact_rule_as_the_page_has_it(self):
+        self.assertEqual(cp.contact_at(100, [], []), 78)
+        # (a stop's zone 47.5-84.5 round its stop point at 75: 11.5 m left after it, the contact there)
+        self.assertEqual(cp.contact_at(100, [75], []), 84.5 + 4)
+        # (a stop point at 95: its zone 67.5-104.5 leaves no 10 m, the contact before it)
+        self.assertEqual(cp.contact_at(100, [95], []), 67.5 - 2)
+        # (a signal's stop line at 90: the zone 64.5-86.5, 9.5 m after it: before it)
+        self.assertEqual(cp.contact_at(100, [], [90]), 64.5 - 2)
+
+    def test_following_switches_keep_their_contacts_apart(self):
+        def two(far):
+            # (straight on along edge 1 to a second switch `far` m past the first: on to edge 5 or edge 6)
+            g = graph()
+            g["edges"]["xy"][1] = enc([(500, 0), (500 + far, 0)])
+            g["edges"]["a"] += [2, 2]
+            g["edges"]["b"] += [7, 8]
+            g["edges"]["xy"] += [enc([(500 + far, 0), (600 + far, 0)]), enc([(500 + far, 0), (600 + far, 50)])]
+            g["passes"] += [1, 1, 5, 0, 1, 1, 6, 0]
+            net = cp.Net(g)
+            w = cp.Walk(net, [(0, 1, 0, 500), (1, 1, 0, far), (5, 1, 0, 100)], 10, "W")
+            return dict(cp.walk_switches(w, net, cp.passes_of(g), [], []))
+        recs = two(500)
+        self.assertEqual(sorted(recs), [(1, 1), (3, 1)])
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [1, 478.0]))
+        # (30 m on: its own 22 m before it, after the first's)
+        recs = two(30)
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [1, 8.0]))
+        # (3.5 m on, past SWITCH_GAP: its own would lie 0.5 m before the first's 4 m, so 4 m after it)
+        recs = two(3.5)
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [0, 482.0]))
+
+    def test_a_speed_switch_gets_its_plate_call_and_entry_signals(self):
+        net = cp.Net(graph())
+        w = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, net.length[2])], 10, "B")
+        sp = [{"number": "R07", "straight": 50, "diverging": 35, "x": 509.0, "y": 0.0}]
+        ((key, rec),) = cp.walk_switches(w, net, cp.passes_of(graph()), [], [], sp)
+        self.assertEqual(rec["speed"]["number"], "R07")
+        self.assertEqual([rec["speed"][k] for k in ("plate", "call", "entry")], [[0, 310.0], [0, 340.0], [0, 473.0]])
+        self.assertIsNone(rec["speed"]["frog"])    # (a 45° turn: a gauge off within 2 m, the page takes its median)
+        far = [{"number": "R09", "x": 520.0, "y": 0.0}]   # (20 m off the fork: another switch's)
+        self.assertNotIn("speed", cp.walk_switches(w, net, cp.passes_of(graph()), [], [], far)[0][1])
+
+
 class Check(unittest.TestCase):
     def test_match_pairs_nearest_first(self):
         self.assertEqual(cc.match([10, 20], [19.5, 11, 40], 2), ([(1, 0), (0, 1)], [], [2]))

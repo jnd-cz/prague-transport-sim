@@ -675,7 +675,10 @@ export class Game {
 
   // the facing switches: where each one's overhead contact is, its position (sw.pos; sw.shown, what its indicator
   // shows) and whether it is worked by radio. A speed switch's (truth.json `speed-switches`) elements are drawn by
-  // src/gameView.js at R01's distances.
+  // src/gameView.js at R01's distances. Where the city's lists give them (data.citySwitches: data/city.placement.json
+  // `switches`, tools/city_placement.py, #1057; src/cityLists.js), each switch the build has at its fork (within 1 m)
+  // takes its contact, indicator and speed switch with its elements' places (sw.at); the rules here place the others,
+  // and run beside the build's: every place where they differ by more than 1 m is logged (switchDiffs).
   _initSwitches() {
     // contacts of closely following switches keep their order and at least 4 m between them
     const contacts = [];
@@ -686,16 +689,31 @@ export class Game {
       if (k > 0 && c < prev + 4 && d.s - list[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
       contacts.push(c);
     });
+    const city = this.data.citySwitches;
+    const built = list.map((d) => (city ? city.find((b) => Math.abs(b.s - d.s) < 1) ?? null : null));
+    this.switchDiffs = [];
+    if (city) {
+      list.forEach((d, k) => {
+        const b = built[k], own = this._speedSwitchAt(d.s);
+        if (!b) { this.switchDiffs.push(`s ${d.s.toFixed(0)}: no switch of the city's`); return; }
+        if (b.contact !== null && Math.abs(b.contact - contacts[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${contacts[k].toFixed(1)} (rule)`);
+        if ((b.speed?.number ?? null) !== (own?.number ?? null)) this.switchDiffs.push(`s ${d.s.toFixed(0)}: speed switch ${b.speed?.number ?? 'none'} (build), ${own?.number ?? 'none'} (rule)`);
+      });
+      if (this.switchDiffs.length) console.log(`switches: the build and the game differ at ${this.switchDiffs.join('; ')}`);
+    }
     const gr = this.route.graphRoute;
     this.switches = list.map((d, k) => {
       const required = d.routeDiverging ? 'diverging' : 'straight';
       const divSide = d.routeDiverging ? d.routeSide : (d.routeSide === 'left' ? 'right' : 'left');
-      const speedSwitch = this._speedSwitchAt(d.s);
+      const b = built[k];
+      const speedSwitch = b ? (b.speed ? { number: b.speed.number, straight: b.speed.straight, diverging: b.speed.diverging } : null) : this._speedSwitchAt(d.s);
       const pos = this.rand() < 0.5 ? 'straight' : 'diverging';
       const sw = {
         ...d, required, divSide, speedSwitch, pos,
-        contact: contacts[k], passedContact: false, passed: false,
+        contact: b?.contact ?? contacts[k], passedContact: false, passed: false,
       };
+      // (the build's places of its signs: src/gameView.js; null where the build has none, the rule's there)
+      if (b) Object.defineProperty(sw, 'at', { value: { indicator: b.indicator, plate: b.speed?.plate ?? null, call: b.speed?.call ?? null, entry: b.speed?.entry ?? null } });
       // on the graph (#32): its position is the graph's switch's, which a route request sets (`pos` = asks for that
       // leg: refused while a tram stands over it). The pieces after the first are the other forks of one crossover
       // (within 3 m): the route's legs asked of them with it.

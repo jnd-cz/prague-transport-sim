@@ -14,6 +14,8 @@
 //   front stops), its platform's ends (p0, p1) and the sign's offset; the timetable's point (`s`) stays. A terminus
 //   the route's pieces stop short of keeps the line's (listed).
 // - crossings: the city's, every place merged as the line file's were.
+// - switches (#1057): the facing switches' contacts, indicators and speed switches the city places, read along the
+//   route (data.citySwitches; src/game.js _initSwitches takes them by their fork). Data built before them: none.
 // ?lists=line keeps the line file's lists (to compare: the seeded runs of both).
 import { GraphRoute } from './graphRoute.js';
 import { PlacementAlong } from './placementAlong.js';
@@ -80,6 +82,9 @@ export function applyCityLists(data, placement) {
     data.signals.push(d);
     out.signals.cityOnly.push({ i: data.signals.length - 1, s: Math.round(c.s), rule: c.rule, id: c.id });
   });
+  // the facing switches' contacts and signs
+  if (placement.switches) data.citySwitches = along.switches(placement.switches);
+  out.switches = data.citySwitches?.length ?? null;
   // crossings
   const before = data.crossings.length;
   data.crossings = along.crossings(placement.crossings);

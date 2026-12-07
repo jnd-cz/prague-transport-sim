@@ -258,5 +258,41 @@ class GameAgrees(unittest.TestCase):
             faulthandler.cancel_dump_traceback_later()
 
 
+class SwitchesAgree(unittest.TestCase):
+    """The facing switches' contacts and speed switches the build places (data/city.placement.json `switches`,
+    tools/city_placement.py, #1057) are the game's own rules' on each line's own direction, within 1 m (src/game.js
+    switchDiffs, on the city's lists: src/cityLists.js)."""
+
+    def test_no_line_differs(self):
+        path = ROOT / 'data' / 'city.placement.json'
+        if not path.exists() or 'switches' not in json.loads(path.read_text(encoding='utf-8')):
+            self.skipTest('no switches in data/city.placement.json (python -P -E tools/city_placement.py)')
+        lines = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json')) if p.stem[4:].isdigit()]
+        faulthandler.dump_traceback_later(900, exit=True)
+        import headless
+        from playwright.sync_api import sync_playwright
+        server, url = headless.serve(0)
+        try:
+            with sync_playwright() as pw:
+                b = gpu.launch(pw)[0]
+                for line in lines:
+                    page = b.new_page()
+                    page.goto(f"{url}/?line={line}", wait_until='load')
+                    page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
+                    r = page.evaluate("""async () => { window.headless = true;
+                        const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();
+                        return { diffs: g.switchDiffs, n: g.switches.length, city: g.data.citySwitches?.length ?? null }; }""")
+                    page.close()
+                    print(f"line {line}: {r['n']} facing switches, {r['city']} of the city's along the route, "
+                          f"{len(r['diffs'])} differ{': ' + '; '.join(r['diffs']) if r['diffs'] else ''}")
+                    with self.subTest(line=line):
+                        self.assertIsNotNone(r['city'])
+                        self.assertEqual(r['diffs'], [])
+                b.close()
+        finally:
+            headless.stop_server(server)
+            faulthandler.cancel_dump_traceback_later()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
