@@ -24,6 +24,7 @@ import { junctionTurns, indicating } from './indicators.js';
 import { signalsAt } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
+import { CITY, startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
 import { PerfLog, machine } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
@@ -70,6 +71,12 @@ applyStatic();
 let lines = [];
 try { lines = await (await load.get('data/lines.json')).json(); } catch { /* single-line build */ }
 const params = new URLSearchParams(location.search);
+// (?line=city&review=…: review mode on the city's tiles, no line's world, src/cityMain.js, #1107. This module's own
+// start never runs then)
+if (params.get('line') === CITY && params.has('review')) {
+  await startCity(load, params);
+  await new Promise(() => {});
+}
 let lineId = params.get('line');
 try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage unavailable */ }
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';

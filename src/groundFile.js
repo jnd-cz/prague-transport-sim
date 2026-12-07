@@ -42,6 +42,15 @@ export async function fetchGround(load, lineId) {
 // heights from the build), their files the city's: a city tile holds every line's tracks and the survey whole. The
 // classes' draw and area names are the index's (data/tiles.json), over every tile.
 export async function fetchGroundTiles(load, lineId) {
+  if (lineId === null) {
+    // (no line: every tile of the city that has ground, review mode on the city's tiles, src/cityMain.js, #1107)
+    const ir = await load.get('data/tiles.json');
+    if (!ir.ok) throw new Error(`no tiles to stream (data/tiles.json ${ir.status})`);
+    const index = await ir.json(), g = index.layers.ground;
+    const tiles = index.tiles.filter((t) => t.ground).map((t) => ({ name: t.name, e: t.e, n: t.n, bytes: t.ground.bytes, digest: t.ground.digest }));
+    return { layout: { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles },
+      lineLayout: null, buffer: null, graph: index.graph };
+  }
   const [jr, ir] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get('data/tiles.json')]);
   if (!jr.ok || !ir.ok) throw new Error(`line ${lineId}: no tiles to stream (data/line${lineId}.ground.json ${jr.status}, data/tiles.json ${ir.status})`);
   const line = await jr.json(), index = await ir.json(), g = index.layers.ground;
