@@ -60,9 +60,12 @@ export class Hud {
       put(e.nsName, 'textContent', st.name + (st.request ? ' ✋' : ''));
       const at = game.atPlatform && Math.abs(tram.v) < 0.1;
       let sub = at ? t('hud.atPlatform') : `${d > 999 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m'}`;
-      sub += ` · ${t('hud.dep')} ${fmtTime(st.sched).slice(0, 5)}`;
+      if (st.sched != null) sub += ` · ${t('hud.dep')} ${fmtTime(st.sched).slice(0, 5)}`; // (a ride with no timetable has none, src/rideGame.js)
       if (st.served) sub += ` · ${st.waiting + st.alight > 0 ? t('hud.boarding', { up: st.waiting, down: st.alight }) : t('hud.boarded')}`;
       put(e.nsSub, 'textContent', sub);
+    } else if (!game.stops.length || game.nextStop >= game.stops.length) { // (no stop ahead: a free ride past its route's last)
+      put(e.nsName, 'textContent', '–');
+      put(e.nsSub, 'textContent', '–');
     }
     put(e.clockText, 'textContent', fmtTime(game.clock));
     const last = [...game.log].reverse().find((l) => l.dev !== undefined);
@@ -90,7 +93,7 @@ export class Hud {
     const nl = game.nextLimitChange();
     const K = (k) => `<span class="k">${t(k)}</span>`;
     put(e.info, 'innerHTML', [
-      `${K('info.line')} <span class="big">${game.line}</span> <span class="k">→</span> ${game.stops[game.stops.length - 1].name}`,
+      game.line && game.stops.length ? `${K('info.line')} <span class="big">${game.line}</span> <span class="k">→</span> ${game.stops[game.stops.length - 1].name}` : null,
       `${K('info.pax')} <span class="big">${tram.passengers}</span>/${tram.capacity}`,
       `${K('info.climate')} ${t('info.temps', { o: Math.round(game.climate.tout), i: Math.round(game.climate.tin), c: Math.round(game.climate.tcab) })}`,
       `${K('info.heating')} ${t('info.heatState', { s: game.climate.saloon, c: game.climate.cab, f: t(game.climate.flap ? 'flap.open' : 'flap.closed') })}`,
@@ -101,7 +104,7 @@ export class Hud {
       `${K('info.grade')} ${(tram.grade * 1000 >= 0 ? '+' : '') + Math.round(tram.grade * 1000)} ‰ · ${Math.round(game.profile.height(tram.s))} ${t('info.altitude')}`,
       `${K('info.adhesion')} ${t(`adh.${game.weather}`)} μ ${tram.mu.toFixed(2)} · ${K('info.sand')} ${Math.round(tram.sand * 100)} %`,
       `${K('info.switch')} ${sw && sw.s - tram.s < 300 ? `${Math.round(sw.s - tram.s)} m · ${t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`)}` : '—'}`,
-    ].join('<br>'));
+    ].filter(Boolean).join('<br>'));
 
     // assist chips
     const chips = [];

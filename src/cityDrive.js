@@ -2,31 +2,44 @@
 // The free ride's page (#715, #32 "Next, on this"): `?line=city` without `review`, `&at=x,y` for where it starts (the
 // edge nearest to it; the city frame's origin without). The player's tram stands on the city's track graph
 // (src/freeRide.js), the ground's tiles stream round it, and at each switch it takes the leg the switch lies in:
-// Tab throws the next one faced. The tram is the game's own (src/tram.js, the arcade lever), its model the built-in
-// car, the camera the game's two views (src/cameras.js). Along its route stand the city's stops and tram signals, and the
-// panel says the speed the track allows (src/rideLists.js). No traffic, sound or timetable yet, and no signal shows an
-// aspect: no junction controller runs here (#33).
+// Tab throws the next one faced. The tram is the game's own (src/tram.js), its model the built-in car, and its cab
+// the line game's (#1123), by the game's own modules: the cab's frame and the mirror (src/cabframe.js, src/mirror.js),
+// the desk and the overlays (src/hud.js), the controls in both modes with the touch buttons and the gamepad
+// (src/input.js, src/touch.js, src/gamepad.js) and the sound (src/audio.js: the built-in sounds, the frogs of the
+// route's switches and crossings). What those read of a shift's game the ride gives them (src/rideGame.js). Along its
+// route stand the city's stops and tram signals, and the desk shows the speed the track allows (src/rideLists.js).
+// No traffic, passengers or timetable yet, and no signal shows an aspect: no junction controller runs here (#33).
+// The address: `&controls=advanced` (or `arcade`) and `&assist=0` over what the menu kept on this device.
 import * as THREE from 'three';
 import { Tram } from './tram.js';
-import { makeT3, placeConsist, makeStopSign, makeTramSignal } from './models.js';
+import { makeT3, placeConsist, poseT3, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
-import { speedFacts } from './speedRules.js';
-import { makeView, poseCamera } from './cameras.js';
+import { speedFacts, FROG } from './speedRules.js';
+import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, nearestEdge } from './freeRide.js';
+import { RideGame } from './rideGame.js';
+import { Hud } from './hud.js';
+import { TramAudio } from './audio.js';
+import { Controls } from './input.js';
+import { TouchControls } from './touch.js';
+import { Gamepad } from './gamepad.js';
+import { CabFrame } from './cabframe.js';
+import { Mirror } from './mirror.js';
+import { signalsAt } from './lamps.js';
+import { keptValue } from './menu.js';
+import { actionOf } from './keys.js';
+import { t } from './i18n.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
-const SIDES = { 2: ['left', 'right'], 3: ['left', 'middle', 'right'] };
+const $ = (id) => document.getElementById(id);
 
-// the line game's panels, which this page has none of yet (the cab's frame, the desk, the mirror, the menu)
-const GAME_PANELS = ['menu', 'cab', 'mirror', 'dash', 'help', 'action', 'pausePanel', 'assist', 'top', 'minimap', 'results'];
-
+// the ride's own line over the desk: the graph's edge under the tram, the track's end
 function panel() {
-  for (const id of GAME_PANELS) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
   const d = document.createElement('div');
   d.id = 'rideBox';
-  d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:5;padding:8px 12px;border-radius:8px;background:rgba(20,22,26,.82);'
-    + 'color:#e8eaee;font:13px/1.5 system-ui,sans-serif;pointer-events:none;white-space:pre';
+  d.style.cssText = 'position:fixed;left:12px;bottom:calc(var(--dashH) + 46px);z-index:5;padding:4px 10px;border-radius:8px;background:rgba(20,22,26,.82);'
+    + 'color:#e8eaee;font:12px/1.5 system-ui,sans-serif;pointer-events:none;white-space:pre';
   document.body.appendChild(d);
   return d;
 }
@@ -55,11 +68,15 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   }
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive);
   tram.place = ride.place;
-  tram.eq.mode = 'arcade';
+  // the controls and the helpers as the menu kept them on this device, or as the address says
+  const params = new URLSearchParams(location.search);
+  const mode = (params.get('controls') || keptValue('optControls')) === 'advanced' ? 'advanced' : 'arcade';
+  tram.eq.mode = mode;
+  $('optControls').value = mode; // (src/input.js controlMode reads the menu's)
+  const assist = params.has('assist') ? params.get('assist') !== '0' : keptValue('optAssist') !== false;
   const model = makeT3({ line: '', cars: 1 });
   world.add(model);
   const view = makeView();
-  view.chase = true;
   const box = panel();
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
   let lists = null;
@@ -83,27 +100,75 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   if (lists) setPosts();
 
-  const pose = () => placeConsist(model, ride.s, (q) => ride.at(q));
-  // one step of the simulation: the tram on its place, held at the track's end
-  const stepOnce = (h) => {
-    const mid = ride.s - tram.length / 2;
-    tram.update(h, { grade: ride.grade(mid), radius: ride.radiusAt(ride.s - 4) });
-    if (ride.s >= ride.end - 0.5 && tram.v > 0) { tram.v = 0; tram.eq.setLever(-5); }
-    ride.tend();
+  // ---------------------------------------------------------------- the game's cab round the ride (#1123)
+  const audio = new TramAudio();
+  const lamps = { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] };
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, opts: { assist } });
+  const hud = new Hud();
+  hud.panel.foldKey = false; // (Tab is the ride's switch key)
+  const page = {
+    game, tram, traffic: null, run: { gameView: null }, pilot: null,
+    reporter: { isOpen: false, open() {} }, inspect: { active: false, key() { return false; }, toggle() {} },
   };
-  const keys = { ArrowUp: 1, KeyW: 1, ArrowDown: -1, KeyS: -1 };
+  // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
+  // its contacts in the wire and the radio the ride has none of)
+  // (set before the game's controls, and heard before them: the ride has no autopilot yet, so its key is not theirs
+  // to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners were set)
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) ride.throwNext(); return; }
-    if (e.code === 'KeyC' && !e.repeat) { view.chase = !view.chase; return; }
-    if (e.code === 'Space') { e.preventDefault(); tram.eq.emergency(true); return; }
-    const dir = keys[e.code];
-    if (dir) { e.preventDefault(); if (!e.repeat) tram.eq.press(dir); }
+    if (actionOf(e.key) === 'autopilot') { e.stopImmediatePropagation(); return; }
+    if (e.code !== 'Tab' && e.key !== 'Tab') return;
+    if (e.target.closest?.('input, textarea, select')) return;
+    e.preventDefault();
+    if (!e.repeat && !game.paused) { game.throwSwitch(); remade(); }
+  }, true);
+  const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle() {} } });
+  const touch = new TouchControls({ deadman: () => false, sheet: () => hud.panel.toggleSheet() });
+  const pad = new Gamepad({
+    onConnect: (id) => game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
+    onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
   });
-  addEventListener('keyup', (e) => {
-    if (e.code === 'Space') tram.eq.emergency(false);
-    else if (keys[e.code] && tram.eq.held === keys[e.code]) tram.eq.press(0);
-  });
-  addEventListener('blur', () => { if (tram.eq.held) tram.eq.press(0); });
+  const cabFrame = new CabFrame($('cabFrame'));
+  const mirror = new Mirror(renderer, scene, $('mirror'));
+  const poseOurMirror = (cam) => poseMirror(cam, model);
+  const mirrorShown = () => !view.chase && view.mirrorOn;
+  // the sound starts with the player's first key or touch (a page may not sound before one)
+  const wake = () => { audio.start(); audio.ctx?.resume?.(); removeEventListener('keydown', wake, true); removeEventListener('pointerdown', wake, true); };
+  addEventListener('keydown', wake, true);
+  addEventListener('pointerdown', wake, true);
+  // the frogs the axles sound over: the route's facing and trailing switches and its crossings (src/rideLists.js)
+  const track = () => { if (lists) audio.setTrack({ switches: lists.switches, trailing: lists.trackwork.trailing, crossings: lists.trackwork.crossings }, FROG); };
+  track();
+  // the route made again: its lists, the posts along it, the game's view of them and the frogs
+  const remade = () => {
+    if (lists?.refresh()) setPosts();
+    if (game.sync()) track();
+  };
+
+  const pose = () => {
+    placeConsist(model, ride.s, (q) => ride.at(q));
+    poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
+      collector: CONTACT_WIRE - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
+    // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
+    const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
+    if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');
+    lamps.lit = lit;
+  };
+  // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
+  const stepOnce = (h) => {
+    controls.hold(h);
+    game.update(h, controls.input);
+    remade();
+  };
+  $('btnResume').addEventListener('click', () => { game.paused = false; });
+  $('btnToMenu').addEventListener('click', () => { location.search = ''; }); // (the line game's menu)
+  // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
+  // (the pause's Settings open the menu, which this page never builds)
+  for (const id of ['line', 'pax', 'score', 'btnSettings']) $(id).style.display = 'none';
+  $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
+  hud.show(true);
+  $('mirror').classList.remove('hidden');
+  document.body.classList.add('shift');
+  touch.sync();
 
   const [x0, y0] = ride.at(ride.s);
   await tiles.settle([[x0, y0]], FIRST, null, scene.fog.far);
@@ -117,38 +182,40 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   console.log(`free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
   load.finish();
 
-  let then = performance.now(), owed = 0, clock = 0;
-  const text = () => {
-    const n = ride.nextSwitch(), lever = tram.eq.lever;
-    const sw = n ? `switch in ${n.dist.toFixed(0)} m: ${(SIDES[n.legs.length] || [])[n.set] ?? `leg ${n.set + 1} of ${n.legs.length}`}  (Tab throws it)` : 'no switch within 400 m';
-    let more = '';
-    if (lists) {
-      const v = lists.limitAt(ride.s), low = lists.lowerAhead(ride.s), st = lists.nextStop(ride.s), g = lists.nextSignal(ride.s);
-      more = `\nlimit ${v.toFixed(0)} km/h${Math.abs(tram.kmh) > v + 3 ? '  TOO FAST' : ''}${low ? `   ${low.v.toFixed(0)} in ${low.dist} m` : ''}`
-        + `\n${st ? `next stop ${st.name}${st.request ? ' (on request)' : ''}: ${Math.max(0, st.target - ride.s).toFixed(0)} m` : 'no stop on the route ahead'}`
-        + (g && g.s - ride.s < 400 ? `   signal in ${(g.s - ride.s).toFixed(0)} m` : '');
-    }
-    const end = ride.end - ride.s < 400 ? `\nthe track ends in ${(ride.end - ride.s).toFixed(0)} m` : '';
-    return `${Math.abs(tram.kmh).toFixed(0)} km/h   lever ${lever > 0 ? `drive ${lever}` : lever < 0 ? `brake ${-lever}` : '0'}   edge ${ride.place.edge}\n${sw}${more}${end}\n↑ ↓ lever · Space stop · C view`;
-  };
+  let then = performance.now(), owed = 0, clock = 0, hudTimer = 0;
+  const text = () => `${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   const frame = (now) => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;
-    if (!api.paused) {
+    audio.setActive(!game.paused);
+    if (!api.paused && !game.paused) {
       owed += dt;
       while (owed >= STEP) { stepOnce(STEP); owed -= STEP; clock += STEP; }
     }
+    controls.leverClicks();
+    remade();
     pose();
-    if (lists?.refresh()) setPosts();
+    model.visible = view.chase; // (the cab view draws its frame, not the car round the eye)
     poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt, t: clock });
+    if (view.chase) hud.panel.setLook(0);
+    else {
+      cabFrame.draw(camera, model.userData.cars[0], leadFront(model), game.frontDoorOpenness, mirrorShown() ? $('mirror') : null);
+      hud.panel.setLook(view.look, lookMax(camera));
+    }
+    audio.update(tram, game.currentLimit, dt);
+    hudTimer -= dt;
+    if (hudTimer <= 0) { hudTimer = 1 / 30; hud.update(game, game.opts); box.textContent = text(); }
+    $('pausePanel').classList.toggle('show', game.paused);
     tiles.tick(now, camera, null, 0, scene.fog.far);
-    box.textContent = text();
     draw();
     renderer.render(scene, camera);
+    if (mirrorShown()) mirror.draw(now, !game.paused, poseOurMirror, model);
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
-  const api = { ride, tram, model, view, opened, lists, posts, paused: false, step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); } };
+  // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
+  const api = { ride, tram, model, view, opened, lists, posts, game, hud, audio, controls, lamps, mirror, pad, touch, paused: false,
+    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); } };
   window.ride = api;
   requestAnimationFrame(frame);
 }
