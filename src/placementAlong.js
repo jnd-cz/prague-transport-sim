@@ -122,7 +122,8 @@ export class PlacementAlong {
   }
 
   // The facing switches the route faces, by s, as the build placed them (tools/city_placement.py walk_switches, #1057):
-  // { id, s (the fork), contact, indicator, speed?: { number, straight, diverging, plate, call, entry, frog } }, each
+  // { id, s (the fork), contact, indicator, turn (null, or { side, to: where its indicators stop }), speed?: { number,
+  // straight, diverging, plate, call, entry, frog } }, each
   // place at the route's s, null before its start. A record is the route's where the route leaves its fork's node by
   // the record's trunk (src/graphRoute.js facing).
   switches(list) {
@@ -133,6 +134,7 @@ export class PlacementAlong {
       const r = this.resolve(rec);
       if (!r) continue;
       const d = { id: r.id, s: this.sOf(rec.at[0], rec.at[1], rec.dir), contact: this.sEither(r.contact), indicator: this.sEither(r.indicator) };
+      if (r.turn !== undefined) d.turn = r.turn && { side: r.turn.side, to: this.sEither(r.turn.to) };
       if (r.speed) d.speed = { ...r.speed, plate: this.sEither(r.speed.plate), call: this.sEither(r.speed.call), entry: this.sEither(r.speed.entry) };
       out.push(d);
     }

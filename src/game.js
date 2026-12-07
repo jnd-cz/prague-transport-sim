@@ -11,6 +11,7 @@ import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, placeStretches, stopPassPoints, trackworkStretches, withoutOwnPieces } from './speedRules.js';
 import { locateGradients, planSigns, smallRadiusCurves, withArrows } from './speedSigns.js';
 import { toLatLon } from './geo.js';
+import { junctionTurns } from './indicators.js';
 import { t } from './i18n.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0;
@@ -721,6 +722,10 @@ export class Game {
         if (!b) { this.switchDiffs.push(`s ${d.s.toFixed(0)}: no switch of the city's`); return; }
         if (b.contact !== null && Math.abs(b.contact - contacts[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${contacts[k].toFixed(1)} (rule)`);
         if ((b.speed?.number ?? null) !== (own?.number ?? null)) this.switchDiffs.push(`s ${d.s.toFixed(0)}: speed switch ${b.speed?.number ?? 'none'} (build), ${own?.number ?? 'none'} (rule)`);
+        const [rt] = junctionTurns(this.route, [{ s: d.s }]), bt = b.turn ?? null;
+        if ((bt === null) !== (rt === undefined) || (bt && (bt.side !== rt.side || bt.to === null || Math.abs(bt.to - rt.s1) > 1))) {
+          this.switchDiffs.push(`s ${d.s.toFixed(0)}: turn ${bt ? `${bt.side} to ${bt.to?.toFixed(0)}` : 'none'} (build), ${rt ? `${rt.side} to ${rt.s1.toFixed(0)}` : 'none'} (rule)`);
+        }
       });
       if (this.switchDiffs.length) console.log(`switches: the build and the game differ at ${this.switchDiffs.join('; ')}`);
     }
@@ -737,6 +742,8 @@ export class Game {
       };
       // (the build's places of its signs: src/gameView.js; null where the build has none, the rule's there)
       if (b) Object.defineProperty(sw, 'at', { value: { indicator: b.indicator, plate: b.speed?.plate ?? null, call: b.speed?.call ?? null, entry: b.speed?.entry ?? null } });
+      // (the build's turn at it, src/indicators.js junctionTurns; not enumerable: the switches are logged)
+      if (b && b.turn !== undefined) Object.defineProperty(sw, 'turn', { value: b.turn, enumerable: false });
       // on the graph (#32): its position is the graph's switch's, which a route request sets (`pos` = asks for that
       // leg: refused while a tram stands over it). The pieces after the first are the other forks of one crossover
       // (within 3 m): the route's legs asked of them with it.

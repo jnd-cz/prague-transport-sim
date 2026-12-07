@@ -234,6 +234,14 @@ class SignalWays(unittest.TestCase):
         (m,) = cp.signal_ways(w, net, [{"s": 100, "cross": 104}], [1]).values()
         self.assertEqual(m["goDir"], "straight")
 
+    def test_the_indicators_blink_for_a_turn_past_a_switch(self):
+        import math
+        net, w = self.bend(25, math.pi / 2, left=False)
+        side, to = cp.turn_at(w, 295)
+        self.assertEqual(side, "right")
+        self.assertTrue(295 + 25 < to < 295 + 50)    # (80 % of the turn: past the arc's middle, before its end and on)
+        self.assertIsNone(cp.turn_at(w, 100))        # (straight on)
+
     def test_the_opposite_track_is_the_one_trams_run_the_other_way(self):
         g = {"build": BUILD, "edges": {"a": [0, 2], "b": [1, 3], "xy": [enc([(0, 0), (200, 0)]), enc([(200, 3), (0, 3)])]},
              "passes": [], "nodes": {"xy": [], "kind": []}}

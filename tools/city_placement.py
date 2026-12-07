@@ -51,7 +51,9 @@ switch following within FOLLOW m at least CONTACT_GAP m after the one before), s
 contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
-signal at its frog, `frog` m past it where the other leg lies a gauge off). The contact depends on the stops and
+signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
+src/indicators.js junctionTurns, the side its trams blink to where it turns over IND_TURN within IND_RUN m past the
+switch, and `to`, where the heading has turned 80 % of the way: the blinking ends; null where it goes on). The contact depends on the stops and
 signals before the switch, and a signal's stop line on the way out: where walks decide it differently, the record is the
 one of the most trips and `ways` holds the others by the leg they leave by (`leg`) or arrive by (`from`), as a signal's. A place before the walk's start
 is null.
@@ -111,7 +113,8 @@ PLATE, CALL, ENTRY = 190.0, 160.0, 27.0   # m before a speed switch: its number 
 SPEED_SWITCH_NEAR = 15.0  # m from the fork a speed switch's OSM node lies (R07 9 m from line 9's, R09 on it)
 SWITCH_GAP = 3.0        # m: a facing switch this near the one before is the same place (src/graphRoute.js)
 GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
-SW_KEYS = ("contact", "indicator", "speed")
+SW_KEYS = ("contact", "indicator", "speed", "turn")
+IND_TURN, IND_RUN = math.radians(30), 40.0   # a junction turn the indicators blink for (src/indicators.js TURN, TURN_RUN)
 # a signal's way out, the opposite track's crossing, its distant signal (src/game.js _initSignals, _initDistantSignals)
 TURN = 0.45             # rad the route turns through the junction: the GO aspect shows left or right
 BACK_REACH = 15.0       # m from the conflict the opposite track is looked for
@@ -876,6 +879,8 @@ def walk_switches(w, net, passes, targets, placed, speed_switches=()):
             continue
         rec = {"id": f"switch:{trunk}", "trunk": trunk, "dir": d, "at": [e, r2(t)], "contact": at(c),
                "indicator": at(s - INDICATOR_BACK)}
+        tr = turn_at(w, s)
+        rec["turn"] = {"side": tr[0], "to": at(tr[1])} if tr else None
         x, y = net.at(e, t)
         sp = next((q for q in speed_switches if math.hypot(q["x"] - x, q["y"] - y) < SPEED_SWITCH_NEAR), None)
         if sp:
@@ -886,6 +891,22 @@ def walk_switches(w, net, passes, targets, placed, speed_switches=()):
     return out
 
 
+def turn_at(w, s):
+    """src/indicators.js junctionTurns at the switch at s: (side, s where the blinking ends) or None."""
+    h0 = heading_on(w, s, 3)
+
+    def ang(v):
+        h = heading_on(w, v, 3)
+        return math.atan2(h0[0] * h[1] - h0[1] * h[0], h0[0] * h[0] + h0[1] * h[1])
+    d = ang(s + IND_RUN)
+    if abs(d) < IND_TURN:
+        return None
+    s1 = s
+    while s1 < s + 2 * IND_RUN and abs(ang(s1)) < 0.8 * abs(d):
+        s1 += 2
+    return ("left" if d > 0 else "right"), s1
+
+
 def same_switch(a, b, net, tol=None):
     """Whether two walks placed a switch's contact and signs alike: each place both have within `tol` m on the ground (a
     walk that starts nearer the switch lacks the places before it; that is no other decision)."""
@@ -894,6 +915,9 @@ def same_switch(a, b, net, tol=None):
     def near(pa, pb):
         return pa is None or pb is None or math.dist(net.at(*pa), net.at(*pb)) <= tol
     if not (near(a["contact"], b["contact"]) and near(a["indicator"], b["indicator"])):
+        return False
+    ta, tb = a.get("turn"), b.get("turn")
+    if (ta is None) != (tb is None) or (ta and (ta["side"] != tb["side"] or not near(ta["to"], tb["to"]))):
         return False
     sa, sb = a.get("speed"), b.get("speed")
     if (sa is None) != (sb is None):
