@@ -105,7 +105,7 @@ export async function startCity(load, params) {
     window.world = world;
     const at = (params.get('at') || '').split(',').map(Number);
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step,
-      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+      at: at.length >= 2 && at.every(Number.isFinite) ? at : null, dir: +params.get('dir') || 0, draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)

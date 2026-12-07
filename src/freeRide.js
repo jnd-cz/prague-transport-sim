@@ -75,6 +75,7 @@ export class FreeRide {
 
   _make(pieces) {
     this.route = new GraphRoute(this.graph, pieces);
+    this.made = (this.made || 0) + 1; // (what reads along the route reads it again: src/rideLists.js)
     const last = this.route.pieces[this.route.pieces.length - 1];
     this.ended = !this.graph.next(last.exit).length && Math.abs(last.to - (last.dir > 0 ? this.graph.length[last.edge] : 0)) < 1e-6;
     if (this.place) { this.place.route = this.route; this.place.blocked = null; }
@@ -120,11 +121,16 @@ export class FreeRide {
     const a = this.at(s - span / 2), b = this.at(s + span / 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
   }
-  // the curve's radius at s (m), from the turn over 10 m
-  radiusAt(s) {
-    const a = this.heading(s - 5), b = this.heading(s + 5);
+  // the curve's radius at s (m), from the turn over `span` m (the build's curvature: over 16 m, src/route.js _radius)
+  radiusAt(s, span = 10) {
+    const a = this.heading(s - span / 2), b = this.heading(s + span / 2);
     const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
-    return turn > 1e-5 ? 10 / turn : 1e6;
+    return turn > 1e-5 ? span / turn : 1e6;
+  }
+  // the point `lateral` m to the left of the track at s, and the track's heading there
+  offset(s, lateral) {
+    const p = this.at(s), h = this.heading(s, 3);
+    return { x: p[0] - h[1] * lateral, y: p[1] + h[0] * lateral, z: p[2], hx: h[0], hy: h[1] };
   }
 
   // The next switch the tram faces within `reach` m: { sw, s, dist, legs (left to right), set (index into legs) }, or null

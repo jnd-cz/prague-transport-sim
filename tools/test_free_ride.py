@@ -45,6 +45,18 @@ DRIVE = """async () => {
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
   const n1 = R.nextSwitch(4000);
   out.first = n1 && { dist: n1.dist, legs: n1.legs.length, set: n1.set };
+  // (what stands along the route: the city's stops and signals in the route's order, a post for each; the limit where
+  // it stands, at a faced switch and over the whole route)
+  const L = A.lists;
+  if (L) {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    let lo = Infinity, hi = 0;
+    for (const v of L.limit) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.length, posts: A.posts.children.length,
+      ordered: L.stops.every((st, i) => !i || st.target >= L.stops[i - 1].target), start: L.limitAt(R.s), lo, hi,
+      atSwitch: n1 ? L.limitAt(n1.s + 2) : null, facing: L.facts.facing, general: L.facts.general, floor: L.facts.smallRadius,
+      next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
+  }
   if (!n1) return out;
   const leg1 = n1.legs[n1.set];
   T.eq.setLever(5);
@@ -137,6 +149,16 @@ def main():
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:
             print("(no buildings in data/tiles.json: the tiles' objects not checked)")
+        li = r.get("lists")
+        if li:
+            check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
+            check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+            check(li["floor"] <= li["lo"] and li["hi"] <= li["general"] and li["floor"] <= li["start"] <= li["general"], f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{li['general']})")
+            check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")
+            check(li["made"][0] == li["made"][1], f"the lists of route {li['made'][0]}, the ride's {li['made'][1]}")
+            check("limit" in r.get("panel", "limit") and "next stop" in r.get("panel", "next stop"), f"the panel: {r.get('panel')!r}")
+        else:
+            fails.append("the ride has no lists: data/city.placement.json or data/truth.json not read")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps(r))
     finally:

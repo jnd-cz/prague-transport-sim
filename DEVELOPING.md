@@ -952,8 +952,11 @@ the city's track graph nearest to that place (the frame's origin without `at`), 
 the tram, four at most, before the page opens, the rest behind it. Its route is made from how the switches lie
 (`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
 the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
-the next switch faced, C the view. No stops, signals, traffic, sound, cab or lean of the rails yet, and the rails are
-the review's thin ones. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
+the next switch faced, C the view. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
+says otherwise). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
+line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
+a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
+controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
 tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
 
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
