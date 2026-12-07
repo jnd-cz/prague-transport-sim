@@ -445,7 +445,9 @@ body.review #gl { touch-action: none }
       const response = await fetch('data/lines.json');
       if (!response.ok) throw new Error('line list unavailable');
       const lines = await response.json();
-      const stores = await Promise.all(lines.filter((l) => String(l.line) !== String(this.data.line)).map((l) => readLineAnswers(`line${l.line}`)));
+      // (and the city's store, where review mode on the city's tiles saves, #1107)
+      const others = [...lines.filter((l) => String(l.line) !== String(this.data.line)).map((l) => `line${l.line}`), ...(this.data.city ? [] : ['city'])];
+      const stores = await Promise.all(others.map((n) => readLineAnswers(n)));
       this.otherAnswers = {};
       for (const store of stores) for (const [k, v] of Object.entries(store.items))
         if (!this.otherAnswers[k] || (v.t || 0) >= (this.otherAnswers[k].t || 0)) this.otherAnswers[k] = v;
@@ -664,12 +666,26 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // ------------------------------------------------------------------ layers
   // our track: a 1.2 m ribbon over everything (WebGL draws lines 1 px wide whatever their width)
   _track() {
-    if (!this.route) return; // (the city's tiles: no route of ours, src/cityMain.js)
     const pos = [], idx = [], r = this.route, prof = this.ground.profile;
-    for (let s = 0, i = 0; s <= r.length; s += 3, i++) {
+    if (r) for (let s = 0, i = 0; s <= r.length; s += 3, i++) {
       const p = r.at(s), z = prof.height(s) + 0.4;
       pos.push(p.x + p.hy * 0.6, z, -(p.y - p.hx * 0.6), p.x - p.hy * 0.6, z, -(p.y + p.hx * 0.6));
       if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+    }
+    // (the city's tiles, src/cityMain.js: no route of ours, every edge's ribbon along its own heights: a rail 7 cm
+    // wide is under a pixel from 90 m, and the first card's place looked off the track, #1107)
+    else for (const t of this.data.tracks || []) {
+      if (!t.zs || t.p.length < 2) continue;
+      let acc = 0, prev = -1;
+      for (let i = 0; i < t.p.length; i++) {
+        if (i) acc += Math.hypot(t.p[i][0] - t.p[i - 1][0], t.p[i][1] - t.p[i - 1][1]);
+        const a = t.p[Math.max(0, i - 1)], c = t.p[Math.min(t.p.length - 1, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+        const hx = (c[0] - a[0]) / d, hy = (c[1] - a[1]) / d, f = Math.min(t.zs.length - 1.001, acc / 2), k = Math.floor(f);
+        const z = t.zs[k] + (t.zs[k + 1] - t.zs[k]) * (f - k) + 0.4, base = pos.length / 3;
+        pos.push(t.p[i][0] + hy * 0.6, z, -(t.p[i][1] - hx * 0.6), t.p[i][0] - hy * 0.6, z, -(t.p[i][1] + hx * 0.6));
+        if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+        prev = base;
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
