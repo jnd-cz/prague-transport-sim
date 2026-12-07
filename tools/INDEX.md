@@ -67,6 +67,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps
 - `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29… · DEVELOPING.md › The city's steps
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city… · DEVELOPING.md › The city's steps
+- `edge_wire.py` (-P -E): The contact wire's height over every edge of the city's track graph, from the build (#1059, #71): lower under a
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
 - `fact_review.py` (-P -E): The facts a source now matches, for the maintainer's review before they retire (#670): · DATA.md › Publishing
@@ -209,6 +210,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
 - `walk_graph.py` (-I): The footway network as one graph (#683): how it holds together, read from data/lineN.network.json's walks.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
+- `wire.py` (-P -E): The contact wire's height over the rail heads, in the build: src/wire.js's rule as it stands, in Pytho… · DEVELOPING.md › The city's steps
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps

@@ -31,7 +31,8 @@ the crossings it guards and its pole (city_heads: data/city.heads.json, #1035). 
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
-stage C). Then per line:
+stage C), and the contact wire's height over every edge, lower under a structure (edge_wire: data/city.wire.json,
+#1059). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -317,7 +318,9 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
-              (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface")]  # (the heights, decks)
+              (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
+              # (the built top of rail, the bridge models, the posted clearances; #1059)
+              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge")]
 
 
 def city():
