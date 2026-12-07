@@ -370,6 +370,17 @@ it offline with DI in the same 16 district export polygons and on both paths of 
 The city-wide archive is only about 15 MB; the assessment clips it to the DI area. Results and the
 matching/structure checks are documented in [the fallback assessment](docs/decisions/2026-10-30-track-height-fallback.md).
 
+### Archived DTMP street lines at the bridges
+
+`python -P -E tools/dtmp_lines.py --fetch` (on the maintainer's word; `--places` prints what it would ask) takes the
+archive's street lines from the same layer (MapServer layer 10) where a deck may be built from them: road and path
+edges, railings, barriers, retaining walls and bridge lines (`dtmp_lines.CODES`), each with its heights and its record's
+dates. The layer holds 1.56 million lines of these codes over the city, so they are asked only in boxes 30 m round the
+ways OSM tags a bridge (the city's roads and footways, the tram ways) and round the decks the build made itself; the
+boxes go into the snapshot (`raw/dtmp-lines/places.json`) with the ID inventory, the query batches and their hashes
+(`provenance.json`). `python -P -E tools/dtmp_lines.py` reports the snapshot offline; `dtmp_lines.lines()` reads it,
+checked against the hashes. The current survey comes first: a line is evidence only where the survey draws no deck.
+
 ## The store (admin)
 
 An SFTP-only account `tramdata` on the storage server, chrooted to its folder (`store/sources`,

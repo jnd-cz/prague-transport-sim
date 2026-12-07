@@ -812,7 +812,54 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   The archive (DTMP) in the snapshot holds the track axes and furniture points alone; its service's planimetry layer
   (the track axes' own, MapServer/10) has road edges (71800), sidewalk edges (81800), railings (61530) and bridge
   lines with a height at every vertex: on the main span, where the survey has no deck, 299 road-edge points within
-  1 m of the rails' height (median 5 cm over them). Not a source yet (`sources.py` `dtmp`: not in the snapshot).
+  1 m of the rails' height (median 5 cm over them).
+- **The archive's street lines at the bridges are a source** (#1018, `tools/dtmp_lines.py`, `raw/dtmp-lines`,
+  `sources.py` `dtmp`; fetched 2026-12-07 on the maintainer's word, #1106). The layer holds 1.56 million lines of the
+  ten codes taken (road 71800 606 k, path 81800 857 k, bridge 71425 51 k, railing 61530 37 k, bridge unseen 71430
+  11 k) over the city, so they are asked in 185 boxes (4.0 km²) 30 m round the ways OSM tags a bridge (542 of the
+  city's roads and footways, 80 tram ways) and the 127 decks the build made: 50,031 lines, 575 km, a height at every
+  one of their 175 k points (road 273 km, path 145 km, bridge lines 64 km, railings 34 km, barriers 23 km, walls
+  8 km). The label `81800` is "zeleň - chodníky": paths in green, not a street's sidewalk, whose kerb is a road line.
+  Of the 70 decks of 20 m² and more the fit makes (9,160 m²), 67 (8,654 m²) have archive lines within 0.6 m of their
+  height within 20 m: Libeňský most's main span 920 m of road lines, the tram bridge by Nový Hloubětín its railings
+  and bridge lines both sides. No build step reads them yet: a made deck is still its way's band.
+- **Four rules of the fit found on the places left** (#1018, `zps_decks.align`; the city's drive after them: 590 →
+  398 events at 44 → 36 places, track with its deck over 10 cm off its rails 267 → 88 m, no kind worse):
+  - *A track lays every deck within 1 m of its rails, not only the one it reads.* On Trojský most the survey draws
+    the bridge's outline at the rails and the tram's body in it 0.3-0.6 m under them for 250 m; the track read the
+    outline and the body stayed.
+  - *A run's reach goes 4 m past its ends* (`END_PAST`), straight on at the end's grade where the way itself ends
+    there, as OSM's bridge way does at the bridge's end: a deck's end lies askew to its way. Trojský most's aprons'
+    end corners stayed the survey's 0.3-0.7 m under the run 3 cm outside its reach, 20 % steep for 4 m. Not where
+    the way goes on over another deck of its storey: that end is a seam (the link leaving the Magistrála by Hlavní
+    nádraží took the seam's corners 0.3-0.6 m over the Magistrála's, a step of 0.38 m).
+  - *The corners added along an edge between two runs' corners take the run a corner there would take.* Left
+    straight between them, the edge ignored a profile's curve where one track edge ends and the next begins.
+  - *A track's own deck with no car road takes the rails out to 15 m across* where its corners lie within 0.5 m of
+    them. Dvorecký most carries trams and buses and no car road; its deck widens to 23 m at its east end, the
+    corners 7-10 m from the tracks stayed 0.17-0.27 m over the rails, and the page's surface between them buried
+    25 m of each track (46 → 2 samples off; (5635, 1697), 23 → 0).
+  What the page's rule cannot do: a deck's surface comes from its outline alone, so within a half-width of an end
+  edge it is drawn towards the end's height. On Trojský most's south end (6.5 %, the tram's body 13 m wide) the track
+  reads 10-14 cm off its deck for 9 m with every corner at the rails.
+- **Two tracks side by side lie at one height; where they do not, it is a fault in the heights four times of five**
+  (#1018, measured on #1105's `city.heights.json`; the rules are the rail solve's and not written yet). 98,845
+  samples of one track beside another 2-5.5 m off, running the same way: the two differ by a median 2 cm, 7 cm at
+  the 90th percentile, 18 cm at the 99th; over 0.4 m at 173 samples in 15 stretches, 326 m, at 8 places. Where both
+  heights are DI's: 57 of 51,558 samples, at two places. By cause:
+  - *An archive height standing 0.5-2 m over both the lidar's ground (2023) and the surface model (2026) with no
+    structure there, the track beside it on the ground*: 10 stretches, 142 m. Nádraží Podbaba (7; edges 478, 484,
+    488-490: the same records thrown out on one edge and kept on the next), Smíchovské nádraží (2; edge 583 0.6-0.8 m
+    up for 50 m), Park Maxe van der Stoela (edge 285: one archive point 1.05 m over the ground lifts a 30 m curve).
+    `archive_before_lidar` takes such a record only on paved track and with a year before the flight.
+  - *Really apart*: 3 stretches, 58 m. Ústřední dílny's yard (0.40 m, the surface model with each track), Pobřežní
+    cesta (0.46 m, DI on both, the ground 0.23 m apart).
+  - *DI's straight line through an underpass*: Třebenická, 76 m, up to 1.17 m. Edge 1605 dips in a measured curve
+    (290.24, 290.10, 290.06, 290.10, 290.22 … 291.98); edge 1608, 3.2 m beside it under the same 70 m of structure,
+    climbs 0.17-0.18 m every 8 m without a break.
+  - *A depot hall with no heights*: Vozovna Vokovice, 50 m, 1.0 m. Edge 73 is bridged by a curve between its ends;
+    edge 30 takes the terrain model, which under the hall's roof stands a metre over both tracks' ends. (The same
+    terrain makes Pankrác's and Hloubětín's hall tracks look 1.4-2 m sunk: there the rails are the archive's.)
 - **The cars' lanes on the drawn street** (#1018, `tools/bench/lanes.js`, `headless.py --checks lanes`): every lane and
   connector driven every metre, a car standing on it as the traffic stands it; steps over 0.15 m beyond the grade
   either side, grades over 12 %, rolls over 8 %, grade changes over 8 % a metre, a place per 5 m cell. Main's data

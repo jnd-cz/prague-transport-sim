@@ -572,6 +572,52 @@ class Align(unittest.TestCase):
         self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.02 * b[:, 0], atol=0.08))
         self.assertEqual([q[2] for q in fly["r"]], [206.0] * 4)
 
+    def test_a_track_lays_every_deck_at_its_rails_not_only_the_nearest(self):
+        """Trojský most: the bridge's outline at the rails and the tram's body in it 0.4 m under them; both take the
+        rails, the body's long edges with a corner every few metres."""
+        track = {"p": [[0, 0], [60, 0]], "z": (200.0 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        outline = area([(0, -15, 200.0), (60, -15, 201.8), (60, 15, 201.8), (0, 15, 200.0)], cls="deck")
+        body = area([(0, -3, 199.6), (60, -3, 201.4), (60, 3, 201.4), (0, 3, 199.6)], cls="tram")
+        areas = [outline, body]
+        zd.align(areas, [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = np.asarray(body["r"], float)
+        self.assertGreater(len(b), 20)
+        self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.03 * b[:, 0], atol=0.03))
+        o = np.asarray(outline["r"], float)
+        self.assertTrue(np.allclose(o[:, 2], 200.0 + 0.03 * o[:, 0], atol=0.03))
+
+    def test_a_decks_end_past_the_end_of_its_way_is_laid_too(self):
+        """A bridge's way that ends where OSM's bridge ends, the deck's end askew to it 3 m further: its end corners
+        take the way's grade carried straight on, not the survey's 0.5 m under it."""
+        track = {"p": [[0, 0], [40, 0]], "z": (200.0 + 0.05 * np.arange(0, 41, 2.0)).tolist(), "step": 2.0}
+        body = area([(-1, -3, 199.4), (40, -3, 201.9), (40, 3, 201.9), (-3, 3, 199.3)], cls="tram")
+        zd.align([body], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = np.asarray(body["r"], float)
+        self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.05 * b[:, 0], atol=0.03), b[np.argmax(np.abs(b[:, 2] - 200.0 - 0.05 * b[:, 0]))])
+
+    def test_a_decks_end_that_is_a_seam_with_the_next_deck_is_not_reached_past_the_way(self):
+        """As above, but the way's line goes on over another deck there (a link leaving a carriageway's deck): the
+        seam's corners, 3 m before the way's start, stay the survey's."""
+        track = {"p": [[0, 0], [40, 0]], "z": (200.0 + 0.05 * np.arange(0, 41, 2.0)).tolist(), "step": 2.0}
+        body = area([(-3, -3, 199.4), (40, -3, 201.9), (40, 3, 201.9), (-3, 3, 199.4)], cls="tram")
+        other = area([(-30, -8, 199.4), (-3, -8, 199.4), (-3, 8, 199.4), (-30, 8, 199.4)])
+        zd.align([body, other], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = {(q[0], q[1]): q[2] for q in body["r"]}
+        self.assertEqual((b[(-3, -3)], b[(-3, 3)]), (199.4, 199.4))
+        self.assertAlmostEqual(b[(40, -3)], 202.0, delta=0.03)
+
+    def test_a_tracks_wide_deck_with_no_road_takes_the_rails_out_to_its_far_corners(self):
+        """Dvorecký most's end: a deck 24 m wide under a track and no car road, its far corners 0.25 m over the rails
+        take the rails' height; a corner a storey's step off them (0.8 m) stays."""
+        track = {"p": [[0, 0], [60, 0]], "z": (200.0 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        deck = area([(0, -12, 200.25), (60, -12, 202.05), (60, 12, 202.05), (30, 12, 201.15), (0, 12, 200.25)])
+        zd.align([deck], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        d = np.asarray(deck["r"], float)
+        self.assertTrue(np.allclose(d[:, 2], 200.0 + 0.03 * d[:, 0], atol=0.03))
+        high = area([(0, -12, 200.8), (60, -12, 202.6), (60, 12, 202.6), (0, 12, 200.8)])
+        zd.align([high], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual([q[2] for q in high["r"]], [200.8, 202.6, 202.6, 200.8])
+
     def test_a_bridge_with_a_track_is_fitted_from_its_rails(self):
         """A road bridge with the track beside the carriageway: the surface model reads 0.3 m over the solved rails; the
         road and its sidewalk take the rails' height (the sidewalk a kerb up), not the surface's."""

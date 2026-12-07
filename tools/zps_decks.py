@@ -92,6 +92,7 @@ DRIVE_NEAR = 10.0   # m along a run from where it drives a deck: the deck's corn
 # along the split, 2.2 m over it, sinking the Magistrála 5 m)
 ALIGN_GAP = 10.0    # m: a hole in a way's decks at most this long, the ground more than INVENT_CLEAR under, is filled
 ALIGN_DENSE = 3.0   # m between the corners of an outline's edge along a way (the profile between them)
+END_PAST = 4.0      # m a run's reach goes on past its ends: a deck's end askew to its way (ALIGN_SIDE along)
 END_BESIDE = 4      # samples of street before and after a run its level comes from (tools/line_heights.py DECK_BESIDE)
 LOW_WIN = 4         # samples either side the surface's lower quarter is taken over: a car's deck under its traffic
 KERB = 0.15         # m a sidewalk stands over a carriageway on a deck (src/groundDraw.js KERB)
@@ -1385,30 +1386,64 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
             if ok.sum() < 2:
                 continue
             zp = np.interp(ss, ss[ok], zp[ok])
-            # (a sample on an outline is not within it: the run's line one sample past each end, its decks' ends in)
-            a1, b1 = max(a - 1, 0), min(b + 1, len(s) - 1)
-            line = shapely.LineString(np.column_stack([x[a1:b1 + 1], y[a1:b1 + 1]]))
+            # (a sample on an outline is not within it, and a deck's end lies askew to its way: the run's line END_PAST
+            # past each end, its decks' ends in. One sample past, the end corners of Trojský most's aprons stayed at
+            # the survey's 0.3-0.7 m under the run 3 cm outside its reach, 20 % steep for 4 m. The band, where a deck
+            # is made, goes one sample past as before)
+            n = int(round(END_PAST / ALIGN_STEP))
+            a1, b1 = max(a - n, 0), min(b + n, len(s) - 1)
+            a2, b2 = max(a - 1, 0), min(b + 1, len(s) - 1)
             # (past the run's ends the profile goes on: a track's at its rails, a road's at its grade over the last 3 m)
             if zr is not None:
                 ss, zp = s[a1:b1 + 1], zr[a1:b1 + 1].copy()
             else:
                 k3 = min(3, len(ss) - 1)
                 g0, g1 = (zp[k3] - zp[0]) / (ss[k3] - ss[0]), (zp[-1] - zp[-1 - k3]) / (ss[-1] - ss[-1 - k3])
-                zp = np.r_[[zp[0] - g0 * (s[a] - s[a1])] * (a - a1), zp, [zp[-1] + g1 * (s[b1] - s[b])] * (b1 - b)]
+                zp = np.r_[zp[0] - g0 * (s[a] - s[a1:a]), zp, zp[-1] + g1 * (s[b + 1:b1 + 1] - s[b])]
                 ss = s[a1:b1 + 1]
+            # (where the way itself ends at the run's end, as OSM's bridge way at the bridge's, straight on at the end's
+            # direction and grade)
+            xs, ys = np.asarray(x[a1:b1 + 1], float), np.asarray(y[a1:b1 + 1], float)
+            for end, miss in ((0, n - (a - a1)), (-1, n - (b1 - b))):
+                i0, i1, ik = (0, 1, min(3, len(ss) - 1)) if end == 0 else (-1, -2, -1 - min(3, len(ss) - 1))
+                d = float(np.hypot(xs[i0] - xs[i1], ys[i0] - ys[i1]))
+                if miss <= 0 or d <= 0:
+                    continue
+                t = np.arange(1, miss + 1) * ALIGN_STEP
+                gr = (zp[i0] - zp[ik]) / abs(ss[i0] - ss[ik])
+                ex, ey = xs[i0] + (xs[i0] - xs[i1]) / d * t, ys[i0] + (ys[i0] - ys[i1]) / d * t
+                if end == 0:
+                    xs, ys = np.r_[ex[::-1], xs], np.r_[ey[::-1], ys]
+                    ss, zp = np.r_[(ss[0] - t)[::-1], ss], np.r_[(zp[0] + gr * t)[::-1], zp]
+                else:
+                    xs, ys = np.r_[xs, ex], np.r_[ys, ey]
+                    ss, zp = np.r_[ss, ss[-1] + t], np.r_[zp, zp[-1] + gr * t]
+            # (not past an end where the way goes on over another deck of its storey: there the deck's end is a seam,
+            # its corners the next deck's too. The link leaving the Magistrála by Hlavní nádraží took the seam's corners
+            # 0.3-0.6 m over the Magistrála's own, a step of 0.38 m)
+            for end in (0, -1):
+                k = ss < s[a] - ALIGN_STEP - 1e-6 if end == 0 else ss > s[b] + ALIGN_STEP + 1e-6
+                if k.any() and any(abs(zz - zq) <= ALIGN_STOREY
+                                   for cs, zq in zip(pd.candidates(xs[k], ys[k]), zp[k]) for _, zz in cs):
+                    xs, ys, ss, zp = xs[~k], ys[~k], ss[~k], zp[~k]
+            line = shapely.LineString(np.column_stack([xs, ys]))
             reach = line.buffer(hw + ALIGN_SIDE, cap_style="flat")
-            band = line.buffer(hw, cap_style="flat")
+            band = shapely.LineString(np.column_stack([x[a2:b2 + 1], y[a2:b2 + 1]])).buffer(hw, cap_style="flat")
 
             def prof(px, py, line=line, ss=ss, zp=zp):
                 return float(np.interp(line.project(shapely.Point(px, py)) + ss[0], ss, zp))
             out["runs"] += 1
             # (the decks the run drives: the one it reads and any other within DRIVE_ON of it, as the bridge's outline
-            # under the carriageway, at 3 samples or more)
+            # under the carriageway, at 3 samples or more. A track drives every deck within TRAM_JOIN of its rails: on
+            # Trojský most the survey draws the bridge's outline at the rails and the tram's body in it 0.3-0.6 m under
+            # them, 250 m; the track read the outline, the body stayed, and within 30 m of the bridge's end, where the
+            # page's surface of a 36 m wide outline is drawn to the end's height, the track stood 0.1-0.3 m off both)
             cnt, at_s = {}, {}
             for i in range(a, b + 1):
                 if np.isfinite(z[i]):
+                    ref, tol = (zr[i], TRAM_JOIN) if zr is not None else (z[i], DRIVE_ON)
                     for jj, zz in mid[i]:
-                        if abs(zz - z[i]) <= DRIVE_ON:
+                        if abs(zz - ref) <= tol:
                             cnt[jj] = cnt.get(jj, 0) + 1
                             at_s.setdefault(jj, []).append(s[i])
             if trace is not None:
@@ -1458,6 +1493,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
             zp += np.interp(ss, ss[k], d[k]) * np.clip(1 - far / RAIL_EASE, 0, 1)
             out["railed"] += 1
     rtree2 = shapely.STRtree([r["reach"] for r in runs_all])
+    far_of = [ri for ri, r in enumerate(runs_all) if r["kind"] == "tram"]
+    ftree = shapely.STRtree([runs_all[ri]["line"].buffer(RAIL_SIDE, cap_style="flat") for ri in far_of]) if far_of else None
     # (a deck is the runs' that drive it at least DRIVE_SHARE as much as the one driving it most: by Hlavní nádraží the
     # Magistrála's run touched its link's deck at the split, and took the link's corners on their shared edge)
     driven = {}
@@ -1473,9 +1510,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
         rings = [area["r"]] + list(area.get("h") or [])
         new_rings = []
         for ring in rings:
-            who = []
-            for q in ring:
-                pt = shapely.Point(q[0], q[1])
+            def best_at(px, py, pz, j=j, mine=mine):
+                pt = shapely.Point(px, py)
                 best = None
                 for ri in rtree2.query(pt, predicate="intersects"):
                     if mine is not None and ri not in mine:
@@ -1487,13 +1523,35 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
                         k = np.searchsorted(ds, sq)
                         if min(abs(ds[max(k - 1, 0)] - sq), abs(ds[min(k, len(ds) - 1)] - sq)) > DRIVE_NEAR:
                             continue
-                    zz = r["prof"](q[0], q[1])
-                    if abs(q[2] - zz) > ALIGN_STOREY:
+                    zz = r["prof"](px, py)
+                    if abs(pz - zz) > ALIGN_STOREY:
                         continue
                     d = r["line"].distance(pt) - (0.5 if r["kind"] == "tram" else 0.0)
                     if best is None or d < best[0]:
                         best = (d, ri, zz)
-                who.append(best)
+                if best is None and mine is not None and ftree is not None:
+                    # (a corner no run reaches, on a deck a track drives, within RAIL_SIDE across and flush with its
+                    # rails (RAIL_FLUSH): the rails' height. Dvorecký most carries trams and buses and no car road: its
+                    # deck widens to 23 m at its east end, the corners 7-10 m from the tracks stayed the survey's
+                    # 0.17-0.27 m over the rails, and the page's surface between them buried 25 m of each track)
+                    for fi in ftree.query(pt, predicate="intersects"):
+                        ri = far_of[fi]
+                        if ri not in mine:
+                            continue
+                        r = runs_all[ri]
+                        sq = r["line"].project(pt) + r["ss"][0]
+                        ds = r["drive_s"][j]
+                        k = np.searchsorted(ds, sq)
+                        if min(abs(ds[max(k - 1, 0)] - sq), abs(ds[min(k, len(ds) - 1)] - sq)) > DRIVE_NEAR:
+                            continue
+                        zz = r["prof"](px, py)
+                        if abs(pz - zz) > RAIL_FLUSH:
+                            continue
+                        d = r["line"].distance(pt)
+                        if best is None or d < best[0]:
+                            best = (d, ri, zz)
+                return best
+            who = [best_at(q[0], q[1], q[2]) for q in ring]
             nr = []
             for i, q in enumerate(ring):
                 b = who[i]
@@ -1508,12 +1566,20 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None):
                     q = [q[0], q[1], nz]
                 nr.append(q)
                 b1 = who[(i + 1) % len(ring)]
-                if b is not None and b1 is not None and b[1] == b1[1]:
-                    r = runs_all[b[1]]
-                    p0, p1 = np.asarray(ring[i][:2], float), np.asarray(ring[(i + 1) % len(ring)][:2], float)
+                if b is not None and b1 is not None:
+                    # (the edge between two laid corners takes a corner every ALIGN_DENSE m: its run's profile, and
+                    # where its ends are two runs', as where one track's edge ends and the next begins on a bridge,
+                    # each the run a corner there would take. Left straight between two runs' corners, 25 m of
+                    # Dvorecký most's deck stood 0.15-0.34 m over rails that curve down to its end)
+                    q1 = ring[(i + 1) % len(ring)]
+                    p0, p1 = np.asarray(ring[i][:2], float), np.asarray(q1[:2], float)
                     n = int(np.hypot(*(p1 - p0)) // ALIGN_DENSE)
                     for u in np.arange(1, n + 1) / (n + 1):
                         pt = p0 + (p1 - p0) * u
+                        bb = b if b[1] == b1[1] else best_at(pt[0], pt[1], ring[i][2] + (q1[2] - ring[i][2]) * u)
+                        if bb is None:
+                            continue
+                        r = runs_all[bb[1]]
                         kerb = KERB if side_cls and (r["kind"] == "car" or r.get("roaded")) else 0.0
                         nr.append([round(float(pt[0]), 2), round(float(pt[1]), 2), round(r["prof"](*pt) + kerb, 2)])
                         out["added"] += 1

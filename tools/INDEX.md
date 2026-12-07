@@ -54,6 +54,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm_packages.py` (-P -E): One ZPS month per district: CURRENT's snapshot, otherwise the… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_points.py` (-P -E) · DEVELOPING.md › The city's steps
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
+- `dtmp_lines.py` (-P -E): The archived technical map's street lines at the city's bridges: road and pat… · DATA.md › Archived DTMP street lines at the bridges
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
 - `edge_beds.py` (-P -E): The bed of every edge of the city's track graph (#715 step 4, stage C): how far the track's style reaches to each
 - `edge_cant.py` (-P -E): The cant on every edge of the city's graph (#715 step 4, stage C): a line's `cant` along its route, once for each
