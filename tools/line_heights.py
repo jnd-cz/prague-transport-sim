@@ -86,8 +86,6 @@ TIGHT = 0.95        # a solved curve under this share of the floor is a place fo
 NEAR_MEET = 2.0  # m: two tracks meeting a third this near each other along it meet each other too (Ke Stírce: two
                  # track ends 0.65 m apart on a third track, 9 cm apart in height, pinned it to both)
 HOLD_WEIGHT = 1e-3  # a held bin's pull towards the straight line across its hold
-BRIDGE_ARCHIVE = 1.5  # m: on a bridged hold without a deck in the surface model, an archive height this near the line
-                      # between the hold's sides is the old deck's rail, not the ground under it
 BRIDGE_END_STEP = 0.15  # m: a known height at a bridged hold's end this far off the line of the two beyond it is not the track's
 DECK_BESIDE = 4  # bins of known heights each side of a bridged hold where the surface model is read against the rails
 BRIDGE_EASE, BRIDGE_BASE = 60.0, 20.0  # m: a hold bridged on a structure comes from each side's grade, measured over
@@ -232,21 +230,29 @@ def surface_fill(chs, lifts, decks=None):
                     if deck:
                         bins[lo]['deck_beside'] = [(y['s'], decks(y['xy'])) for y in beside]
                     elif lo > 0 and hi < len(bins) and bins[lo - 1].get('z') is not None and bins[hi].get('z') is not None:
-                        # (no deck in the model, a bridge taken down since: the archive's rail heights on it, those
-                        # within BRIDGE_ARCHIVE of the line between the hold's sides. Libeňský most's east part, in
-                        # rebuilding: 114 of the archive's 174 heights lie on the old deck, 190.0-192.4 m, the rest on
-                        # the ground 6 m under it, and the line alone ran 0.9 m under the deck's level stretch)
-                        (s0, z0), (s1, z1) = ((bins[k]['s'], bins[k]['z']) for k in (lo - 1, hi))
+                        # (no deck in the model, a bridge taken down since: the archive's rail heights on it. Libeňský
+                        # most's east part, in rebuilding: 114 of the archive's 174 heights lie on the old deck,
+                        # 190.0-192.4 m, the rest on the ground 6 m under it; the line between the hold's sides ran
+                        # 0.9 m under the deck's level stretch. Every archive height of the hold is taken, and the
+                        # ones under the deck then go, below: a gate round the line between the sides left the deck
+                        # out on the bridge's other track, whose side was a height on the ground, and the curve hung
+                        # 3.9 m under the sister track 3 m beside it)
                         for h in bins[lo:hi]:
-                            a = h.get('archive')
-                            if a is not None and abs(a - (z0 + (z1 - z0) * (h['s'] - s0) / (s1 - s0))) <= BRIDGE_ARCHIVE:
-                                h['z'], h['w'], h['src'] = round(a, 3), 1.0, 'dtmp'
+                            if h.get('archive') is not None:
+                                h['z'], h['w'], h['src'] = round(h['archive'], 3), 1.0, 'dtmp'
                                 filled += BIN
                                 left -= BIN
-                        # (a bin where the archive has both the deck and the ground under it reads between them: of
-                        # the heights on and beside the hold, one under the line between its two neighbours is not
-                        # the rail's and goes back to the curve, until none is)
-                        pts = [h for h in bins[max(0, lo - DECK_BESIDE):hi + DECK_BESIDE] if h.get('z') is not None]
+                        # (the ground under the deck, and a bin where the archive has both and reads between them: of
+                        # the heights on and beside the hold, the one furthest under the line between its two
+                        # neighbours is not the rail's and goes back to the curve, until none is BRIDGE_END_STEP under.
+                        # A stretch on the ground goes from both its ends inwards; the deck's heights beside it stand
+                        # over their neighbours' line and stay)
+                        # (beside: the DECK_BESIDE known heights each side within BRIDGE_EASE m, past a short hold too:
+                        # the one bin next to the other track's hold was a height on the ground, with nothing beyond
+                        # it to stand under)
+                        known = lambda hs, at: [h for h in hs if h.get('z') is not None and abs(h['s'] - at) <= BRIDGE_EASE]  # noqa: E731
+                        pts = (known(bins[:lo], bins[lo]['s'])[-DECK_BESIDE:] + [h for h in bins[lo:hi] if h.get('z') is not None]
+                               + known(bins[hi:], bins[hi - 1]['s'])[:DECK_BESIDE])
                         while True:
                             low = [(p['z'] - (a['z'] + (b['z'] - a['z']) * (p['s'] - a['s']) / (b['s'] - a['s'])), i)
                                    for i, (a, p, b) in enumerate(zip(pts, pts[1:], pts[2:]), 1)]
