@@ -172,6 +172,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   #16's crossing records: on 2-4 track edges where the edges meet (177 nodes), over a road and a track at once (100):
   a crossing's key is its kind and node. A tram's level crossing is mostly a node of its own a few metres off the road
   junction's: found along the road within 40 m, the tram heads' controller is the road junction's for 477 of 658.
+- **Car stop lines where OSM maps none** (#1035, batch L's data, 2026-12-07): the 1,803 OSM maps at signalled
+  junctions (its signal, or a zebra before the line) stand a median 15.7 m before the junction's node (q25-q75
+  9.9-20.2): 16.0 m on main roads, 20.0 m on links, 13.2 m on minor streets. The crossing road's width tells no more
+  (its lanes are mostly untagged: half its width is 3.2 m at most nodes); one distance for all errs a median 5.1 m, one
+  per class 4.8 m. Of the 673 approaches then left at the node, 464 began at a node where OSM only splits the street
+  into ways, 189 at another junction: the search for OSM's stop line and zebra now goes back along the street through
+  such nodes (`street_graph.approaches`), and a zebra tagged only on its crossing way counts. The rest stand at the
+  junction's edge (`EDGE_AT`). In the maintainer's words, the stop line "should be at the edge of the junction and if
+  possible in front of zebra crossing when there is one present" (chat, 2026-12-07, relayed by #33's session).
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),

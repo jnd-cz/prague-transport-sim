@@ -105,5 +105,16 @@ class Answers(unittest.TestCase):
         self.assertIsNone(ch.fact_of(facts, "9@2-", 9, 200.5, 0.0, 1.0, 0.0, False))
 
 
+    def test_a_car_cards_stop_line_answer_places_the_line_then_the_head(self):
+        c = {"id": "car@7+>9", "head_kind": "car", "class": "car/edge", "x": 0.0, "y": -16.0, "pole": [4.6, -14.0],
+             "options": [ch.RIGHT, ch.ELSE, ch.STOP_ELSE, ch.NONE_HERE, ch.UNSURE]}
+        f = ch.street_fact(c, {"v": ch.STOP_ELSE, "px": 0.2, "py": -9.0, "px2": 4.0, "py2": -7.5}, "d")
+        self.assertEqual((f["stop"], f["pole"], f["stopKept"], f["kept"]), ([0.2, -9.0], [4.0, -7.5], False, False))
+        self.assertEqual(ch.street_fact(c, {"v": ch.STOP_ELSE, "px": 0.2, "py": -9.0}, "d"),
+                         "its stop line and its head were not both placed")
+        f = ch.street_fact(c, {"v": ch.RIGHT}, "d")
+        self.assertEqual(("stop" in f, f["kept"]), (False, True))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

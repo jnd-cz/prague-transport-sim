@@ -52,6 +52,7 @@ import shapely
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
 import sources  # noqa: E402
+import street_graph as sg  # noqa: E402
 import street_heads as sh  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -291,8 +292,10 @@ def build(root=ROOT, log=print):
                                        buttons(), net)
     sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
     kept = []
-    for h in cars + walkers:    # (the maintainer's word first: a pole placed, or no head there)
+    for h in cars + walkers:    # (the maintainer's word first: a pole placed, a stop line placed, or no head there)
         h["_rule"] = (h["cls"], h["pole"])
+        if h["kind"] == "car":
+            h["_stop"] = [round(v, 2) for v in R.point(h["stop"][0], h["stop"][1] / 1000.0)[:2]]
         if "poleId" in h:    # (the survey's own id, as the tram heads': its index is this build's)
             h["poleKind"], h["poleId"] = S_ids[h["poleId"]][0], str(S_ids[h["poleId"]][1])
         f = sfacts.get(h["id"])
@@ -300,6 +303,12 @@ def build(root=ROOT, log=print):
             continue
         if f and f.get("pole"):
             h.update(pole=list(f["pole"]), poleSrc="fact")
+        if f and f.get("stop") and h["kind"] == "car":
+            st = sh.stop_on(R, of, *h["_app"], f["stop"])
+            if st:
+                h.update(stop=st, stopSrc="fact")
+            else:
+                log(f"  {h['id']}: its placed stop line lies over {sh.STOP_FACT_REACH:.0f} m from its street: not taken")
         kept.append(h)
     cars, walkers = [h for h in kept if h["kind"] == "car"], [h for h in kept if h["kind"] == "walk"]
     log(f"{len(signalled)} signalled junctions; {len(cars)} car heads, {len(walkers)} walkers' heads, {len(no_ends)} "
@@ -375,7 +384,8 @@ def street_stats(res):
         wc = Counter(h["cls"] for h in ws)
         rows.append({"line": ln, "signalled junctions": len({h["ctl"] for h in cs}), "car stop lines": len(cs),
                      "by rule: OSM's signal / before the zebra": f"{src.get('osm', 0)} / {src.get('zebra', 0)}",
-                     "none mapped (at the node)": src.get("node", 0),
+                     "none mapped (the junction's edge)": src.get("edge", 0) + src.get("node", 0),
+                     "placed (fact)": src.get("fact", 0),
                      "car poles: survey / spot / fact": f"{pole.get('survey', 0)} / {pole.get('rule', 0)} / {pole.get('fact', 0)}",
                      "signalled crossings": len(crossings_in) + sum(1 for t in none_t if t in cells[ln]),
                      "with heads by rule": len(crossings_in), "no end found": sum(1 for t in none_t if t in cells[ln]),
@@ -395,6 +405,7 @@ def table(rows):
 RIGHT = "right: the head stands at the yellow mark"
 ELSE = "elsewhere: click where the head stands"
 NONE_HERE = "no head here"
+STOP_ELSE = "the stop line elsewhere: click its stop line, then the head"    # (a car head's card, #1035)
 UNSURE = "unsure"
 CLASSES = {    # class: its rule
     "survey": f"the head stands on the survey's signal point (a traffic light's pole) on the tram's right, nearest the "
@@ -536,15 +547,19 @@ STREET_CLASSES = {
     "car/survey": f"a car head stands on the survey's signal point nearest the spot {sh.CAR_AHEAD} m past its stop line "
                   f"and {sh.CAR_KERB} m beyond the carriageway's edge on the right, within {sh.CAR_REACH:.0f} m of it",
     "car/spot": "with no survey signal point there, a car head stands on a pole of its own at that spot",
-    "car/node": "where no stop line is mapped, the approach's head stands at the junction's node, its pole at the spot",
+    "car/edge": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's "
+                f"edge: {sg.EDGE_AT['main']:.0f} m before its node on a main road, {sg.EDGE_AT['link']:.0f} m on a link, "
+                f"{sg.EDGE_AT['minor']:.0f} m on a minor street, within the street",
     "walk/survey": f"a walkers' head stands on the survey's signal point within {sh.WALK_REACH} m of its crossing's end",
     "walk/end": "with none there, it stands at the end of the crossing, where the footway reaches the kerb",
     "walk/mirrored": "where the footway graph has one end, the other mirrors it across the crossing",
 }
 STREET_NOTE = ("The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the "
                "head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` "
-               "where, placed on the map or the mark the answer confirmed; tools/city_heads.py places it there.")
-STREET_READER = ("tools/city_heads.py: a car or walkers' head's pole, or no head there; city_heads.py --street-import "
+               "where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, "
+               "placed (`stopKept` whether within 3 m of the rule's); tools/city_heads.py places them there.")
+STREET_READER = ("tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; "
+                 "city_heads.py --street-import "
                  "writes it (#1035)")
 
 
@@ -554,14 +569,16 @@ def street_verdicts(res, truth):
     for h in res["cars"] + res["walkers"]:
         f = facts.get(h["id"])
         if f:
-            out[h["id"]] = bool(f.get("pole")) and math.dist(h["_rule"][1], f["pole"]) <= TOL
+            out[h["id"]] = (bool(f.get("pole")) and math.dist(h["_rule"][1], f["pole"]) <= TOL
+                            and not (f.get("stop") and h.get("_stop") and math.dist(h["_stop"], f["stop"]) > TOL))
     return out
 
 
 def street_card(res, h, cls, n):
+    car = h["kind"] == "car"
     if h["kind"] == "car":
-        x, y = res["R"].point(h["stop"][0], h["stop"][1] / 1000.0)[:2]
-        marks = [{"x": round(x, 2), "y": round(y, 2), "color": "#ff9e31", "label": f"the car's stop line ({h['stopSrc']})"}]
+        x, y = h["_stop"]
+        marks = [{"x": x, "y": y, "color": "#ff9e31", "label": f"the car's stop line ({h['stopSrc']})"}]
         what = f"car head into {h['ctl']}"
     else:
         x, y = h["stop"]
@@ -572,8 +589,10 @@ def street_card(res, h, cls, n):
     marks.append({"x": pole[0], "y": pole[1], "color": "#ffd60a", "label": "where the rule stands it"})
     return {"kind": STREET_KIND, "id": h["id"], "class": cls, "title": f"{what} ({cls})", "x": round(x, 2),
             "y": round(y, 2), "mag": 1, "status": "review", "pick": True, "marks": marks,
-            "options": [RIGHT, ELSE, NONE_HERE, UNSURE], "place_options": {ELSE: 1}, "pole": pole,
-            "info": f"Where does this head stand? The rule ({STREET_CLASSES[cls]}) decides {n} heads like it.",
+            "options": [RIGHT, ELSE] + ([STOP_ELSE] if car else []) + [NONE_HERE, UNSURE],
+            "place_options": {ELSE: 1, **({STOP_ELSE: 2} if car else {})}, "pole": pole,
+            "info": f"Where does this head stand{' and where is its stop line' if car else ''}? The rule "
+                    f"({STREET_CLASSES[cls]}) decides {n} heads like it.",
             "head_kind": h["kind"]}
 
 
@@ -605,16 +624,24 @@ def write_street_set(res, root=ROOT):
 
 
 def street_fact(c, r, when):
+    """The fact of street card `c`'s answer `r`, or why it is held. A car card's "the stop line elsewhere" carries two
+    points: the stop line (`stop`, the importer's [x, y]; city_heads.py takes it onto the street), then the head."""
     v = r["v"]
-    if v not in (RIGHT, ELSE, NONE_HERE) or v not in c["options"]:
+    if v not in (RIGHT, ELSE, NONE_HERE, STOP_ELSE) or v not in c["options"]:
         return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
     if v == ELSE and "px" not in r:
         return "its head was not placed"
-    pole = c["pole"] if v == RIGHT else [round(r["px"], 2), round(r["py"], 2)] if v == ELSE else None
+    if v == STOP_ELSE and "px2" not in r:
+        return "its stop line and its head were not both placed"
+    stop = [round(r["px"], 2), round(r["py"], 2)] if v == STOP_ELSE else None
+    pole = (c["pole"] if v == RIGHT else [round(r["px"], 2), round(r["py"], 2)] if v == ELSE
+            else [round(r["px2"], 2), round(r["py2"], 2)] if v == STOP_ELSE else None)
     source = f"the maintainer's answer, reports/review/{STREET_SET} ({when}, #{ISSUE})" + (
         f"; note: {r['note']}" if r.get("note") else "")
     return {"id": c["id"], "kind": c["head_kind"], "head": v != NONE_HERE, **({"pole": pole} if pole else {}),
-            "class": c["class"], "kept": v == RIGHT or (v == ELSE and math.dist(pole, c["pole"]) <= TOL),
+            **({"stop": stop, "stopKept": math.dist(stop, (c["x"], c["y"])) <= TOL} if stop else {}),
+            "class": c["class"], "kept": v == RIGHT or (v in (ELSE, STOP_ELSE) and math.dist(pole, c["pole"]) <= TOL
+                                                        and not (stop and math.dist(stop, (c["x"], c["y"])) > TOL)),
             "x": c["x"], "y": c["y"], "answer": v, "source": source}
 
 

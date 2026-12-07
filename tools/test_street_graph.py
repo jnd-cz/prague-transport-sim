@@ -4,6 +4,7 @@
 Made-up OSM ways in metres: a street along x with a side street, a tram track across both, a footway with its crossing
 over the street, and a dual carriageway's junction; the graphs, their shared crossings, the junctions and the stop
 places checked against what the rules say."""
+import math
 import os
 import sys
 import unittest
@@ -139,9 +140,44 @@ class Graphs(unittest.TestCase):
         # the stop line CLEAR m before it, the way the car comes)
         a = app[(100, -1, 3)]
         self.assertEqual((a["src"], round(a["stop"], 1)), ("zebra", 41.5))
-        # (into node 3 up the side street from the north: nothing on it, the node)
-        self.assertEqual(app[(101, -1, 3)]["src"], "node")
+        # (into node 3 up the side street from the north: nothing on it; the junction's edge, a minor street's 13 m
+        # before the node)
+        b = app[(101, -1, 3)]
+        self.assertEqual((b["src"], round(b["stop"], 1), "stopEdge" in b), ("edge", sg.EDGE_AT["minor"], False))
         self.assertEqual(a["lanes"], 1)
+
+    def test_the_stop_line_back_along_the_street_and_at_the_junctions_edge(self):
+        # (a street into the crossroads at node 20 (x 0), split by OSM into ways at x -6 (node 21) and x -30 (node 22):
+        # a zebra at x -10 on the second way, a signal at x -45 on the third (past STOP_REACH); a crossing way over the
+        # cross street at y 9 tagged a zebra, with no node on it; its south arm 16 m long from another junction)
+        P = {20: (0, 0), 21: (-6, 0), 22: (-30, 0), 23: (-60, 0), 24: (-10, 0), 25: (-45, 0), 26: (0, 60),
+             27: (0, -16), 28: (8, -16), 29: (-8, -16), 30: (0, -40), 31: (-4, 9), 32: (4, 9)}
+        way = lambda wid, ids, tags: (wid, [P[i] for i in ids], ids, tags)  # noqa: E731
+        ways = [way(200, [20, 21], {"highway": "secondary"}), way(201, [21, 24, 22], {"highway": "secondary"}),
+                way(202, [22, 25, 23], {"highway": "secondary"}), way(203, [20, 26], {"highway": "residential"}),
+                way(204, [20, 27], {"highway": "secondary"}), way(205, [29, 27, 28], {"highway": "residential"}),
+                way(206, [27, 30], {"highway": "residential"}),
+                way(207, [31, 32], {"highway": "footway", "footway": "crossing", "crossing": "marked"})]
+        tagged = {24: {"highway": "crossing", "crossing": "zebra"}, 25: {"highway": "traffic_signals"}}
+        res = sg.build(ways, set(), tagged, graph_of([((500, 0), (600, 0))]), log=lambda *a: None)
+        R = res["roads"]
+        app = {(R.edges[a["edge"]]["way"], a["dir"]): a for a in res["approaches"]
+               if R.nodes[R.edges[a["edge"]]["b" if a["dir"] > 0 else "a"]]["id"] == 20}
+
+        def before(a):    # (m before node 20, the stop line's edge)
+            ei, d = a.get("stopEdge") or (a["edge"], a["dir"])
+            x, y = sg.point_at(R.edges[ei], a["stop"])
+            return round(math.hypot(x, y), 1), R.edges[ei]["way"]
+        # (from the west: nothing on the last way; the zebra 10 m back on the way before it, the line CLEAR before it)
+        a = app[(200, -1)]
+        self.assertEqual((a["src"], before(a)), ("zebra", (11.5, 201)))
+        # (from the north: the crossing way 9 m before the node, tagged on the way only)
+        a = app[(203, -1)]
+        self.assertEqual((a["src"], before(a)), ("zebra", (10.5, 203)))
+        # (from the south: 16 m of street from another junction, as long as a main road's 16 m: CLEAR from its start)
+        a = app[(204, -1)]
+        self.assertEqual((a["src"], before(a)), ("edge", (14.5, 204)))
+        self.assertEqual([j for j in res["junctions"] if len(j) > 1], [])    # (the crossing way splits nothing)
 
     def test_a_dual_carriageways_nodes_are_one_junction(self):
         P = {1: (0, 0), 2: (100, 0), 3: (100, 12), 4: (0, 12), 5: (200, 0), 6: (200, 12), 7: (100, -80), 8: (100, 90)}

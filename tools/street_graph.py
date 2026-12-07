@@ -31,7 +31,10 @@ for the city, not per line, part of the baseline every line is driven on).
   and per junction
   its **approaches**: each edge a car may enter it by, with the **stop place** on it (mm from the edge's `a`):
   OSM's stop line where one is mapped on it within STOP_REACH m (traffic signals, stop, give way, by their direction),
-  else before the last zebra in the way (CLEAR m before it), else the junction's node; its `lanes` that way (OSM's).
+  else before the last zebra in the way (CLEAR m before it; a zebra OSM tags on a crossing way with no node on the road
+  counts); else the same back along the street through its own nodes (`stopEdge` [edge, dir] the edge it lies on);
+  else the junction's edge, EDGE_AT m before its node by the street's class, within the street (#1035; `src` osm,
+  zebra or edge); its `lanes` that way (OSM's).
   The stop line per lane and the lanes' places across the carriageway are #556's division's.
 
 **The files**, column-wise as data/city.graph.json (tools/track_graph.py): `nodes` (`id`, `xy` flat mm in the city
@@ -94,6 +97,10 @@ JOIN = 15.0      # m: a road edge this short between two nodes of three edges or
 JOIN_ONE = 20.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane)
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
 CLEAR = 1.5      # m before a zebra the stop line stands where none is mapped
+# m before the junction's node the stop line stands where neither a stop line nor a zebra is mapped along the street
+# (the junction's edge, #1035): the median of the 1,803 mapped ones at signalled junctions (batch L's data,
+# 2026-12-07), by the street's class; no better told by the crossing road's width (its lanes mostly untagged)
+EDGE_AT = {"main": 16.0, "link": 20.0, "minor": 13.0}
 STOP_TAGS = {"traffic_signals": "signals", "stop": "stop", "give_way": "give_way"}
 # the survey's sidewalks along a street (tools/network.py's rule for a line's, #683, from the survey's own areas)
 # (measured city-wide on the sides OSM speaks of, 2026-12-06: the survey's sidewalk or cycle area within 12 m of the
@@ -465,10 +472,51 @@ def along(e, xy):
     return s
 
 
+def edge_group(cls):
+    """EDGE_AT's group of a road class (CLASSES index)."""
+    name = CLASSES[cls]
+    if name.endswith("_link"):
+        return "link"
+    return "main" if name in ("motorway", "trunk", "primary", "secondary", "tertiary") else "minor"
+
+
+def street_back(G, at, of, ei, d, reach=STOP_REACH):
+    """The approach's street back from its junction: [(edge, dir, m from the junction's node to the edge's end nearer
+    it)], from edge `ei` run way `d` back through nodes of its own (two edges, no junction) until `reach` m."""
+    out, acc = [], 0.0
+    while True:
+        e = G.edges[ei]
+        out.append((ei, d, acc))
+        acc += e["length"]
+        s = e["a"] if d > 0 else e["b"]
+        if acc >= reach or of[s] >= 0 or len(at[s]) != 2:
+            return out
+        ei = at[s][0] if at[s][1] == ei else at[s][1]
+        d = 1 if G.edges[ei]["b"] == s else -1
+
+
+def on_street(G, chain, far):
+    """(edge, m from its a) `far` m before the junction's node along `chain` (street_back), within the street."""
+    for ei, d, acc in chain:
+        L = G.edges[ei]["length"]
+        if far <= acc + L or ei == chain[-1][0]:
+            f = min(far - acc, L)
+            return ei, d, (L - f if d > 0 else f)
+
+
 def approaches(G, groups, of, places):
-    """Each junction's approaches: [{edge, dir, junction, stop: m from a, src, sig, kind, lanes}]. `places` {edge:
-    [(m, kind, OSM node, its direction 1/-1/0 along the edge or None)]}: the stop lines and crossings mapped on it."""
+    """Each junction's approaches: [{edge, dir, junction, stop: m from a, src, sig, kind, lanes}], `stopEdge` [edge,
+    dir] where the stop line lies on an edge before the approach's own. `places` {edge: [(m, kind, OSM node, its
+    direction 1/-1/0 along the edge or None)]}: the stop lines and crossings mapped on it.
+    The stop line: OSM's on the approach's edge (`osm`), else CLEAR before its zebra (`zebra`); else the same back
+    along the street through its own nodes, where OSM splits a street into ways (STOP_REACH from the node); else
+    the junction's edge, EDGE_AT before its node, within the street (`edge`). (Before #1035 the last was the node
+    itself, the junction's middle: 673 of the 2,476 car heads at signalled junctions, batch L.)"""
     out = []
+    at = defaultdict(list)
+    for ei, e in enumerate(G.edges):
+        at[e["a"]].append(ei)
+        at[e["b"]].append(ei)
     for ei, e in enumerate(G.edges):
         for d, end in ((1, e["b"]), (-1, e["a"])):
             j = of[end]
@@ -483,17 +531,61 @@ def approaches(G, groups, of, places):
             stop, src, sig, kind = (L if d > 0 else 0.0), "node", None, "none"
             mapped = [(far(m), m, k, n) for m, k, n, dd in places.get(ei, ()) if k in STOP_TAGS.values()
                       and (dd in (None, 0) or dd == d) and far(m) <= STOP_REACH]
+            zebras = [(far(m), m) for m, k, n, dd in places.get(ei, ()) if k == "zebra" and far(m) <= STOP_REACH]
+            where = None
             if mapped:
                 _, stop, kind, sig = min(mapped)
                 src = "osm"
-            else:
-                zebras = [(far(m), m) for m, k, n, dd in places.get(ei, ()) if k == "zebra" and far(m) <= STOP_REACH]
-                if zebras:
-                    f, m = min(zebras)
-                    stop, src = (m - CLEAR if d > 0 else m + CLEAR), "zebra"
-                    stop = max(0.0, min(L, stop))
+            elif zebras:
+                f, m = min(zebras)
+                stop, src = (m - CLEAR if d > 0 else m + CLEAR), "zebra"
+                stop = max(0.0, min(L, stop))
+            else:    # (back along the street; else the junction's edge)
+                chain = street_back(G, at, of, ei, d)
+                total = chain[-1][2] + G.edges[chain[-1][0]]["length"]
+                found = []
+                for q, dq, acc in chain[1:]:
+                    Lq = G.edges[q]["length"]
+                    for m, k, n, dd in places.get(q, ()):
+                        f = acc + (Lq - m if dq > 0 else m)
+                        if f > STOP_REACH:
+                            continue
+                        if k in STOP_TAGS.values() and dd in (None, 0, dq):
+                            found.append((0, f, f, k, n, "osm"))
+                        elif k == "zebra":
+                            found.append((1, f, f + CLEAR, "none", None, "zebra"))
+                if found:
+                    _, _, f, kind, sig, src = min(found)
+                else:
+                    f, src = min(EDGE_AT[edge_group(e["cls"])], max(0.0, total - CLEAR)), "edge"
+                q, dq, stop = on_street(G, chain, min(f, total))
+                if q != ei:
+                    where = [q, dq]
             out.append({"edge": ei, "dir": d, "junction": j, "stop": stop, "src": src, "sig": sig, "kind": kind,
-                        "lanes": e["lanes"][0 if d > 0 else 1]})
+                        "lanes": e["lanes"][0 if d > 0 else 1], **({"stopEdge": where} if where else {})})
+    return out
+
+
+def crossing_ways(osm_ways, R, places):
+    """`places` with the zebras OSM tags on a crossing way (`footway=crossing`, its crossing tags a zebra's or
+    signals') where it crosses a road with no crossing node there (#1035): for the approaches' stop lines only, so the
+    junctions stay as the nodes made them."""
+    lines = [shapely.LineString(e["pts"]) for e in R.edges]
+    tree = shapely.STRtree(lines)
+    out = defaultdict(list, {k: list(v) for k, v in places.items()})
+    for wid, P, ids, t in osm_ways:
+        if t.get("footway") != "crossing" or control(t) not in ("zebra", "signals") or len(P) < 2:
+            continue
+        w = shapely.LineString(P)
+        for ei in tree.query(w, predicate="crosses"):
+            ei = int(ei)
+            hit = w.intersection(lines[ei])
+            for pt in getattr(hit, "geoms", [hit]):
+                if pt.geom_type != "Point":
+                    continue
+                m = lines[ei].project(pt)
+                if not any(k in ("zebra", "crossing") and abs(m - q) < 3.0 for q, k, *_ in out[ei]):
+                    out[ei].append((m, "zebra", wid, None))
     return out
 
 
@@ -813,7 +905,7 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     # (a stop line or crossing mapped inside an edge, not at its ends: a car may stop there, so its ends are two junctions)
     held = {ei for ei, v in places.items() for m, *_ in v if 0.5 < m < R.edges[ei]["length"] - 0.5}
     groups, of = junctions(R, held=held, facts=junction_facts)
-    app = approaches(R, groups, of, places)
+    app = approaches(R, groups, of, crossing_ways(osm_ways, R, places))
     log(f"graphs: roads {len(R.nodes)} nodes, {len(R.edges)} edges, {len(groups)} junctions, {len(app)} approaches; "
         f"footways {len(Fg.nodes)} nodes, {len(Fg.edges)} edges; crossings {len(crossings)} "
         f"({time.time() - t0:.0f} s)")
@@ -946,7 +1038,7 @@ def stats(res, g, routes, cells_of, log=print):
         rows.append({"line": ln, "tiles": len(cells), "road nodes": len(rn), "pass": deg.get(2, 0),
                      "junction nodes": sum(v for k, v in deg.items() if k >= 3), "junctions": len(js),
                      "of 2+ nodes": multi, "approaches": len(app), "stop osm": src.get("osm", 0),
-                     "stop zebra": src.get("zebra", 0), "stop node": src.get("node", 0),
+                     "stop zebra": src.get("zebra", 0), "stop edge": src.get("edge", 0),
                      "level": ck.get("level", 0), "tram": ck.get("tram", 0), "with OSM node": cid,
                      "foot km": round(L / 1000, 1),
                      "survey's sidewalks km": round(sum(sum(1 for v in d if v) for i in fe for d in (

@@ -66,11 +66,25 @@ class Heads(unittest.TestCase):
         self.assertEqual(len(west), 1)
         (w,) = west
         self.assertEqual((w["cls"], w["pole"], w["ctl"]), ("survey", [-9.0, -4.4], "j4"))
-        # (the other approaches have no stop line mapped: the junction's node, their pole at the spot)
-        self.assertTrue(all(h["cls"] == "node" for h in sh.car_heads(
-            self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig, self.ctl, self.S, self.T)
-            if h["stopSrc"] == "node"))
+        # (the other approaches have no stop line mapped: the junction's edge, EDGE_AT before the node by the
+        # street's class, their pole at the spot)
+        edge = {h["id"]: h for h in cars.values() if h["stopSrc"] == "edge"}
+        self.assertEqual(sorted(edge), ["car@10->4", "car@11+>4", "car@11->4"])
+        self.assertTrue(all(h["cls"] == "edge" for h in edge.values()))
+        x, y = self.R.point(
+            edge["car@11+>4"]["stop"][0], edge["car@11+>4"]["stop"][1] / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1)), (0.0, -sg.EDGE_AT["main"]))    # (tertiary: a main road)
         self.assertEqual(len(w["exits"]), 3)
+
+    def test_a_stop_line_placed_by_the_maintainer_lies_on_its_street(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        cars = {h["id"]: h for h in sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig,
+                                                   self.ctl, self.S, self.T)}
+        h = cars["car@11+>4"]    # (the side street from the south)
+        q, mm_, dq = sh.stop_on(self.R, self.of, *h["_app"], (1.5, -7.0))
+        x, y = self.R.point(q, mm_ / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1), dq), (0.0, -7.0, h["_app"][1]))
+        self.assertIsNone(sh.stop_on(self.R, self.of, *h["_app"], (25.0, -7.0)))    # (beyond STOP_FACT_REACH)
 
     def test_the_walkers_heads_at_both_ends_of_the_zebra_under_the_junctions_controller(self):
         sig = sh.signalled_junctions(self.roads["approaches"])

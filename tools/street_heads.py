@@ -10,8 +10,9 @@ A junction is signalled where an approach's stop line is OSM's traffic signals, 
 
 **Car heads:** one per approach into a signalled junction a car or bus may drive (#16's `approaches`), keyed by the
 approach's OSM way, the way it runs along it and the OSM node it enters the junction by (`car@{way}{+|-}>{node}`): its stop line `stop` [edge, mm,
-dir] on the road graph (the approach's stop place: OSM's signal there, else CLEAR before the zebra, else the junction's
-node, `stopSrc` osm, zebra or node), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
+dir] on the road graph (the approach's stop place, street_graph.approaches: OSM's signal, else CLEAR before the zebra,
+on its edge or back along the street, else the junction's edge; `stopSrc` osm, zebra or edge; `fact` where the
+maintainer placed it, the street's edge nearest within STOP_FACT_REACH m), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
 edges out, until #556's lanes turn them), and its pole: the archive survey's signal point on the kerb's side nearest
 the spot CAR_AHEAD m past the stop line and CAR_KERB m beyond the carriageway's edge (its lanes that way LANE m each;
 a one-way street's half), within CAR_REACH m of it, else that spot.
@@ -23,7 +24,7 @@ found is mirrored; its pole the survey's signal point within WALK_REACH m of the
 signal group. `button` where OSM tags the crossing `button_operated=yes`.
 
 **A head's class** (`cls`) says how its place was decided, for the review set by rule and sample: car `survey` (a
-survey point at the spot), `spot`, `node` (no stop line mapped: the head at the junction's node); walkers `survey`,
+survey point at the spot), `spot`, `edge` (no stop line or zebra mapped: the junction's edge); walkers `survey`,
 `end`, `mirrored`; a crossing with no end found gets no head and is counted.
 """
 import math
@@ -43,6 +44,7 @@ WALK_REACH = 2.5   # m from a crossing's end
 END_MAX = 20.0     # m: a crossing way this long or shorter ends at its far node
 END_AT = 8.0       # m on along a longer one
 ACROSS = 0.7       # |cos|: a footway leaving the crossing's node this far from in line with what it crosses runs across
+STOP_FACT_REACH = 10.0    # m from the street's line a stop line the maintainer placed is taken onto it
 CTL_REACH = 40.0   # m along its road from a signalled junction's node: a signalled crossing is that junction's
 
 
@@ -156,12 +158,13 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
         d = a["dir"]
         node = e["b"] if d > 0 else e["a"]
         m = a["stop"] / 1000.0
-        x, y, hx, hy = R.point(a["edge"], m)
-        hx, hy = hx * d, hy * d
-        out_m = kerb_out(e, d) + CAR_KERB
+        q, dq = a.get("stopEdge") or (a["edge"], d)    # (the stop line back along the street, before this edge)
+        x, y, hx, hy = R.point(q, m)
+        hx, hy = hx * dq, hy * dq
+        out_m = kerb_out(R.edges[q], dq) + CAR_KERB
         sx, sy = x + hx * CAR_AHEAD + hy * out_m, y + hy * CAR_AHEAD - hx * out_m
         got = survey_near(tree, S, sx, sy, CAR_REACH, (x, y, hx, hy))
-        cls = "node" if a["src"] == "node" else ("survey" if got else "spot")
+        cls = "edge" if a["src"] in ("edge", "node") else ("survey" if got else "spot")
         pole = got[1] if got else [round(sx, 2), round(sy, 2)]
         exits = []
         group = set(junctions[j])
@@ -174,11 +177,26 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
             if f["b"] in group and f.get("oneway", 0) in (0, -1) and k != a["edge"]:
                 exits.append([k, -1])
         hid = f"car@{e['way']}{'+' if d > 0 else '-'}>{R.ids[node] or node}"
-        out.append({"id": hid, "kind": "car", "ctl": ctl[j], "group": hid, "stop": [a["edge"], a["stop"], d],
+        out.append({"id": hid, "kind": "car", "ctl": ctl[j], "group": hid, "stop": [q, a["stop"], dq],
                     "stopSrc": a["src"], "lanes": a.get("lanes") or 0, "exits": sorted(exits), "cls": cls,
                     "pole": pole, "poleSrc": "survey" if got else "rule",
-                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy)})
+                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d)})
     return out
+
+
+def stop_on(R, of, edge, d, xy, reach=STOP_FACT_REACH):
+    """[edge, mm, dir] of the approach (`edge` run way `d`)'s street nearest `xy` (a stop line the maintainer placed),
+    back from the junction through the street's own nodes (street_graph.street_back), or None beyond `reach` m."""
+    import street_graph as sg
+    best = None
+    for q, dq, _ in sg.street_back(R, R.at, of, edge, d, reach=80.0):
+        e = R.edges[q]
+        m = sg.along(e, xy)
+        p = sg.point_at(e, m)
+        dist = math.hypot(p[0] - xy[0], p[1] - xy[1])
+        if dist <= reach and (best is None or dist < best[0]):
+            best = (dist, [q, round(m * 1000), dq])
+    return best[1] if best else None
 
 
 def crossing_ends(F, R, c, net=None):
