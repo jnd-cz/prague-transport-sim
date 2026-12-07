@@ -518,6 +518,181 @@ class Invent(unittest.TestCase):
         self.assertEqual(out["areas"], 0)
 
 
+class Align(unittest.TestCase):
+    """One structure, one surface (#1018): a way over a structure's decks gives its corners one profile."""
+
+    @staticmethod
+    def surface(f):
+        class Dsm:
+            def sample(self, E, N):
+                return np.asarray(f(np.asarray(E, float), np.asarray(N, float)), float) + zd.SURFACE_OFFSET
+
+        class Id:
+            def to_jtsk(self, x, y):
+                return np.asarray(x, float), np.asarray(y, float)
+        return zd.Surface(Dsm(), Id(), ground=ground)
+
+    NO = (np.zeros(0), np.zeros(0), np.zeros(0))
+    ROAD = {"p": [[0, 0], [60, 0]], "w": 8, "c": 1, "b": 1}
+
+    def test_a_bridge_crumpled_by_its_corners_is_one_slope(self):
+        """Těšnov's Magistrála: the survey's corners 0.3-1.3 m under the surface model, unevenly; the carriageway and
+        its sidewalk take the surface's slope at the level of the street past the bridge's end (0.1 m under the
+        surface there), the sidewalk a kerb over it."""
+        slope = lambda x, y: 210.0 + 0.05 * np.asarray(x)  # noqa: E731
+        noise = [0.0, -0.6, 0.3, -0.9, 0.1, -0.4]
+        road = area([(x, -4, 209.6 + 0.05 * x + n) for x, n in zip(range(0, 60, 10), noise)]
+                    + [(x, 4, 209.6 + 0.05 * x - n) for x, n in zip(range(50, -10, -10), noise)])
+        walk = area([(0, 4, 209.8), (50, 4, 212.4), (50, 7, 212.2), (0, 7, 209.7)], cls="sidewalk")
+        areas = [road, walk]
+        street = lambda x, y: np.where(np.asarray(x) > 50, 209.9 + 0.05 * np.asarray(x), 200.0)  # noqa: E731
+        out = zd.align(areas, [self.ROAD], [], self.surface(slope), self.NO, street)
+        self.assertGreater(out["moved"], 10)
+        r = np.asarray(road["r"], float)
+        off = r[:, 2] - (210.0 + 0.05 * r[:, 0])
+        k = (r[:, 0] > 5) & (r[:, 0] < 45)
+        fit = np.polyval(np.polyfit(r[k, 0], off[k], 1), r[k, 0])
+        self.assertLess(np.abs(off[k] - fit).max(), 0.02)  # (the offset straight along it: no crumple)
+        self.assertLess(abs(np.median(off[k]) + 0.1), 0.03)  # (the street's level at the end, not the survey's corners')
+        w = np.asarray(walk["r"], float)
+        far = (np.abs(w[:, 1]) > 4.5) & (w[:, 0] > 5) & (w[:, 0] < 45)
+        e = r[r[:, 1] > 3.9]
+        e = e[np.argsort(e[:, 0])]
+        self.assertTrue(np.allclose(w[far, 2] - np.interp(w[far, 0], e[:, 0], e[:, 2]), zd.KERB, atol=0.03))
+
+    def test_a_tram_deck_lies_at_its_rails_and_the_flyover_over_it_stays(self):
+        """A tram's decks within 1 m of its rails take them; Těšnov's Magistrála 6 m over the track is not its deck."""
+        rails = (np.arange(0, 61, 2.0), np.zeros(31), 200.0 + 0.02 * np.arange(0, 61, 2.0))
+        bed = area([(0, -2, 199.6), (60, -2, 201.5), (60, 2, 200.9), (0, 2, 200.3)], cls="tram")
+        fly = area([(20, -10, 206.0), (40, -10, 206.0), (40, 10, 206.0), (20, 10, 206.0)])
+        areas = [bed, fly]
+        flat = lambda x, y: np.full(np.shape(x), 206.0)  # noqa: E731
+        zd.align(areas, [], [[[0, 0], [60, 0]]], self.surface(flat), rails, lambda x, y: np.full(np.shape(x), 194.0))
+        b = np.asarray(bed["r"], float)
+        self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.02 * b[:, 0], atol=0.08))
+        self.assertEqual([q[2] for q in fly["r"]], [206.0] * 4)
+
+    def test_a_track_lays_every_deck_at_its_rails_not_only_the_nearest(self):
+        """Trojský most: the bridge's outline at the rails and the tram's body in it 0.4 m under them; both take the
+        rails, the body's long edges with a corner every few metres."""
+        track = {"p": [[0, 0], [60, 0]], "z": (200.0 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        outline = area([(0, -15, 200.0), (60, -15, 201.8), (60, 15, 201.8), (0, 15, 200.0)], cls="deck")
+        body = area([(0, -3, 199.6), (60, -3, 201.4), (60, 3, 201.4), (0, 3, 199.6)], cls="tram")
+        areas = [outline, body]
+        zd.align(areas, [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = np.asarray(body["r"], float)
+        self.assertGreater(len(b), 20)
+        self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.03 * b[:, 0], atol=0.03))
+        o = np.asarray(outline["r"], float)
+        self.assertTrue(np.allclose(o[:, 2], 200.0 + 0.03 * o[:, 0], atol=0.03))
+
+    def test_a_decks_end_past_the_end_of_its_way_is_laid_too(self):
+        """A bridge's way that ends where OSM's bridge ends, the deck's end askew to it 3 m further: its end corners
+        take the way's grade carried straight on, not the survey's 0.5 m under it."""
+        track = {"p": [[0, 0], [40, 0]], "z": (200.0 + 0.05 * np.arange(0, 41, 2.0)).tolist(), "step": 2.0}
+        body = area([(-1, -3, 199.4), (40, -3, 201.9), (40, 3, 201.9), (-3, 3, 199.3)], cls="tram")
+        zd.align([body], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = np.asarray(body["r"], float)
+        self.assertTrue(np.allclose(b[:, 2], 200.0 + 0.05 * b[:, 0], atol=0.03), b[np.argmax(np.abs(b[:, 2] - 200.0 - 0.05 * b[:, 0]))])
+
+    def test_a_decks_end_that_is_a_seam_with_the_next_deck_is_not_reached_past_the_way(self):
+        """As above, but the way's line goes on over another deck there (a link leaving a carriageway's deck): the
+        seam's corners, 3 m before the way's start, stay the survey's."""
+        track = {"p": [[0, 0], [40, 0]], "z": (200.0 + 0.05 * np.arange(0, 41, 2.0)).tolist(), "step": 2.0}
+        body = area([(-3, -3, 199.4), (40, -3, 201.9), (40, 3, 201.9), (-3, 3, 199.4)], cls="tram")
+        other = area([(-30, -8, 199.4), (-3, -8, 199.4), (-3, 8, 199.4), (-30, 8, 199.4)])
+        zd.align([body, other], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        b = {(q[0], q[1]): q[2] for q in body["r"]}
+        self.assertEqual((b[(-3, -3)], b[(-3, 3)]), (199.4, 199.4))
+        self.assertAlmostEqual(b[(40, -3)], 202.0, delta=0.03)
+
+    def test_a_tracks_wide_deck_with_no_road_takes_the_rails_out_to_its_far_corners(self):
+        """Dvorecký most's end: a deck 24 m wide under a track and no car road, its far corners 0.25 m over the rails
+        take the rails' height; a corner a storey's step off them (0.8 m) stays."""
+        track = {"p": [[0, 0], [60, 0]], "z": (200.0 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        deck = area([(0, -12, 200.25), (60, -12, 202.05), (60, 12, 202.05), (30, 12, 201.15), (0, 12, 200.25)])
+        zd.align([deck], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        d = np.asarray(deck["r"], float)
+        self.assertTrue(np.allclose(d[:, 2], 200.0 + 0.03 * d[:, 0], atol=0.03))
+        high = area([(0, -12, 200.8), (60, -12, 202.6), (60, 12, 202.6), (0, 12, 200.8)])
+        zd.align([high], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual([q[2] for q in high["r"]], [200.8, 202.6, 202.6, 200.8])
+
+    def test_a_bridge_with_a_track_is_fitted_from_its_rails(self):
+        """A road bridge with the track beside the carriageway: the surface model reads 0.3 m over the solved rails; the
+        road and its sidewalk take the rails' height (the sidewalk a kerb up), not the surface's."""
+        track = {"p": [[0, 5], [60, 5]], "z": (200.0 + 0.01 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        bed = area([(0, 3, 200.2), (60, 3, 200.9), (60, 7, 200.9), (0, 7, 200.2)], cls="tram")
+        road = area([(0, -4, 200.4), (60, -4, 200.8), (60, 3, 200.8), (0, 3, 200.4)])
+        walk = area([(0, -7, 200.5), (60, -7, 201.1), (60, -4, 201.1), (0, -4, 200.5)], cls="sidewalk")
+        areas = [bed, road, walk]
+        surf = self.surface(lambda x, y: 200.3 + 0.01 * np.asarray(x))
+        out = zd.align(areas, [dict(self.ROAD, w=7)], [track], surf, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual(out["railed"], 1)
+        for a, up in ((bed, 0.0), (road, 0.0)):
+            r = np.asarray(a["r"], float)
+            r = r[(r[:, 0] > 2) & (r[:, 0] < 58)]
+            self.assertTrue(np.allclose(r[:, 2], 200.0 + 0.01 * r[:, 0] + up, atol=0.03), a["c"])
+        w = np.asarray(walk["r"], float)
+        out_edge = w[(w[:, 1] < -6) & (w[:, 0] > 2) & (w[:, 0] < 58)]
+        self.assertTrue(np.allclose(out_edge[:, 2], 200.0 + 0.01 * out_edge[:, 0] + zd.KERB, atol=0.03))
+
+    def test_a_track_on_a_structure_with_no_deck_gets_one_and_the_bridge_road_beside_it(self):
+        """Libeňský most's east part: the rails 8 m over the ground from x 10 to 50, no deck in the survey or the surface
+        model; the track's band becomes a deck at its rails, and OSM's bridge road 6 m beside it one at the same height."""
+        track = {"p": [[0, 0], [60, 0]], "z": [205.0] * 31, "step": 2.0}
+        cut = lambda x, y: np.where((np.asarray(x) > 10) & (np.asarray(x) < 50), 197.0, 205.0)  # noqa: E731
+        road = {"p": [[0, 6], [60, 6]], "w": 6, "c": 1, "b": 1}
+        areas = []
+        out = zd.align(areas, [road], [track], self.surface(cut), self.NO, cut)
+        self.assertEqual(out["filled"], 2)
+        got = {a["c"]: np.asarray(a["r"], float) for a in areas}
+        self.assertEqual(sorted(got), ["road", "tram"])
+        for c, (y0, y1) in (("tram", (-1.6, 1.6)), ("road", (3, 9))):
+            r = got[c]
+            self.assertTrue(np.allclose(r[:, 2], 205.0, atol=0.02), c)
+            self.assertTrue(10 <= r[:, 0].min() <= 12 and 48 <= r[:, 0].max() <= 50, c)
+            self.assertTrue(np.isclose(r[:, 1].min(), y0, atol=0.1) and np.isclose(r[:, 1].max(), y1, atol=0.1), c)
+
+    def test_a_hole_in_a_decks_way_is_filled(self):
+        """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
+        a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])
+        b = area([(31, -4, 210.0), (60, -4, 210.0), (60, 4, 210.0), (31, 4, 210.0)])
+        areas = [a, b]
+        flat = lambda x, y: np.full(np.shape(x), 210.0)  # noqa: E731
+        out = zd.align(areas, [self.ROAD], [], self.surface(flat), self.NO, lambda x, y: np.full(np.shape(x), 202.0))
+        self.assertEqual(out["filled"], 1)
+        new = np.asarray(areas[2]["r"], float)
+        self.assertEqual((areas[2]["inv"], areas[2]["c"]), (2, "road"))
+        self.assertTrue(25 - 0.1 <= new[:, 0].min() and new[:, 0].max() <= 31 + 0.1)
+        self.assertTrue(np.allclose(new[:, 2], 210.0, atol=0.05))
+
+    def test_ways_that_continue_are_one_chain_a_side_street_is_not(self):
+        """Těšnov's Magistrála in short ways, one drawn the other way round; a street off it at a right angle."""
+        ws = [{"p": [[0, 0], [40, 0]], "c": 1, "w": 8, "b": 1}, {"p": [[80, 2], [40, 0]], "c": 1, "w": 8},
+              {"p": [[40, 0], [40, 30]], "c": 1, "w": 6}]
+        ch = sorted(zd._car_chains(ws), key=lambda c: -len(c[0]))
+        self.assertEqual(len(ch), 2)
+        P, hw, fl = ch[0]
+        self.assertEqual((P[0].tolist(), P[-1].tolist(), hw, fl.tolist()), ([0, 0], [80, 2], 4.0, [True, True, False]))
+
+    def test_a_way_comes_onto_its_bridge_after_the_street_under_the_outline(self):
+        """The link by Hlavní nádraží: its first metres on the street (194 m) under the deck's outline in plan, then OSM's
+        bridge, where it comes onto the deck the surface model sees; the street's level is not held."""
+        pd = zd.PageDecks([area([(0, -4, 200.0), (50, -4, 202.0), (50, 4, 202.0), (0, 4, 200.0)])])
+        x = np.arange(-10, 40, 1.0)
+        z, _, _ = pd.follow(x, np.zeros(len(x)), np.full(len(x), 194.0), x > 5, np.full(len(x), 201.0))
+        self.assertTrue(np.isnan(z[x <= 5]).all())
+        self.assertTrue(np.isfinite(z[x > 5]).all())
+
+    def test_a_street_under_a_bridge_moves_nothing(self):
+        deck = area([(20, -10, 207.0), (40, -10, 207.0), (40, 10, 207.0), (20, 10, 207.0)])
+        areas = [deck]
+        street = dict(self.ROAD, b=0)
+        out = zd.align(areas, [street], [], self.surface(lambda x, y: np.full(np.shape(x), 207.0)), self.NO, ground)
+        self.assertEqual((out["runs"], out["moved"], out["filled"]), (0, 0, 0))
+
+
 class Openings(unittest.TestCase):
     def divadelni(self):
         """The street under the deck 5.26 m under its top, maxheight 4.4; the deck's portal corners sag to the floor."""

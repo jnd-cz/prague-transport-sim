@@ -314,7 +314,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand")]
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
-CITY_AFTER = [(["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
+CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
+              (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface")]  # (the heights, decks)
 
@@ -349,6 +350,13 @@ def heights(lines):
         return f"heights of {', '.join(lines)}: FAILED, see reports/rebuild/heights.log"
     # (the spans, decks and underpasses read the built top of rail: tools/line_structures.py, #480)
     for line in lines:
+        # (the survey's decks laid to their ways once the rails are solved, before what reads the decks with them:
+        # tools/deck_fit.py, #1018)
+        if line in DTM and line not in HOLD:
+            log = os.path.join(ROOT, "reports", "rebuild", f"line{line}.deck_fit.log")
+            times.append(run_step(f"line{line}", ["deck_fit.py", "--line", line], log, phase="heights", needs=needs(line)))
+            if times[-1][2] not in (0, "skip"):
+                return f"deck fit of line {line}: FAILED, see reports/rebuild/line{line}.deck_fit.log"
         log = os.path.join(ROOT, "reports", "rebuild", f"line{line}.line_structures.log")
         times.append(run_step(f"line{line}", ["line_structures.py", "--line", line], log, phase="heights", needs=needs(line)))
         if times[-1][2] not in (0, "skip"):
