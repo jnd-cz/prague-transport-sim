@@ -103,7 +103,7 @@ NOINDEX = """<IfModule mod_headers.c>
 """
 ROBOTS = b"User-agent: *\nDisallow: /\n"
 # what serves review mode and its answers: never on a public target (#350)
-REVIEW_TOOLS = ("review.php", "reviews.html", "reviews/", "reports/review/", "overview.html", "src/overview.js")
+REVIEW_TOOLS = ("review.php", "reviews.html", "reviews/", "reports/review/", "overview.html", "src/overview.js", "pano.html", "src/pano.js")
 # files other tools upload beside the site, never deleted by a deploy (they are not in its manifest either): the
 # project's overview, tools/overview.py, every few minutes (#826)
 KEPT = ("overview.json",)

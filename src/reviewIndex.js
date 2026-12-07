@@ -13,9 +13,10 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // (a PR's question items are Markdown: bold and code shown plain)
 const plain = (t) => esc(String(t).replace(/\*\*|`/g, ''));
 
-// {finding id: record}, the newest record of each over every line's store
+// {finding id: record}, the newest record of each over every line's store and the city's (review mode on the city's
+// tiles saves there, src/cityMain.js, #1107)
 export async function answers(lines) {
-  const stores = await Promise.all(lines.map((l) => readLineAnswers(`line${l}`)));
+  const stores = await Promise.all([...lines.map((l) => `line${l}`), 'city'].map((n) => readLineAnswers(n)));
   const items = {};
   for (const s of stores) for (const [k, v] of Object.entries(s.items)) if (!items[k] || (v.t || 0) >= (items[k].t || 0)) items[k] = v;
   return { items, online: stores.every((s) => s.available) };
@@ -48,7 +49,7 @@ const name = (set) => set.title || set.file.split('/').pop().replace(/\.json$/, 
 function setRow(set) {
   const c = set.c;
   const links = set.lines.length
-    ? set.lines.map((l) => `<a href="index.html?line=${encodeURIComponent(l)}&review${set.ids ? '' : `=${encodeURIComponent(set.file)}`}${c && c.waiting ? '&todo' : ''}">line ${esc(l)}</a>`).join('')
+    ? set.lines.map((l) => `<a href="index.html?line=${encodeURIComponent(l)}&review${set.ids ? '' : `=${encodeURIComponent(set.file)}`}${c && c.waiting ? '&todo' : ''}">${l === 'city' ? 'city' : `line ${esc(l)}`}</a>`).join('')
     : '<span class="bad">no line known: open it from its issue</span>';
   const counts = set.error ? `<span class="bad">${esc(set.error)}</span>`
     : `<span class="wait">${c.waiting} waiting</span> · <span class="done">${c.answered} answered</span>${c.unsure ? ` (<span class="unsure">${c.unsure} unsure</span>)` : ''}`;
