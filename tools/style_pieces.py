@@ -31,6 +31,7 @@ import argparse
 import json
 import math
 import os
+import pathlib
 import sys
 import time
 
@@ -408,7 +409,7 @@ def do_import(lines, reviews):
                 for c in json.load(f)["findings"]:
                     found.setdefault(c["id"], c)
     newest = answers_of(reviews, [f"line{ln}" for ln in lines] + ["city"], found)
-    truth_p = os.path.join(ROOT, "data", "truth.json")
+    truth_p = pathlib.Path(ROOT, "data", "truth.json")  # (write_truth reads it as a path)
     with open(truth_p, encoding="utf-8") as f:
         truth = json.load(f)
     got = {a["id"]: a for a in (truth.get("trackPieces") or {}).get("answers", [])}

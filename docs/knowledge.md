@@ -161,6 +161,57 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
   23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
   held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
+- **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
+  built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
+  tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for
+  302, nothing for 676 (the head at the junction's node). The survey's nearest signal point on the right stands a
+  median 4.6 m past OSM's car stop line and 2.1 m beyond the carriageway's edge (lanes x 3.25 m; 918 of 1,489 with one
+  within 15 m): at that spot within 4 m for 871 heads. Of 2,114 signalled crossings (#16's `control` signals), 2,102
+  have both ends on the footway graph (2 mirrored), 12 none; 1,804 of their 4,208 walkers' heads have the survey's signal
+  point within 2.5 m of their end; OSM tags 1,123 of them `button_operated`. One OSM crossing node can be several of
+  #16's crossing records: on 2-4 track edges where the edges meet (177 nodes), over a road and a track at once (100):
+  a crossing's key is its kind and node. A tram's level crossing is mostly a node of its own a few metres off the road
+  junction's: found along the road within 40 m, the tram heads' controller is the road junction's for 477 of 658.
+- **Car stop lines where OSM maps none** (#1035, batch L's data, 2026-12-07): the 1,803 OSM maps at signalled
+  junctions (its signal, or a zebra before the line) stand a median 15.7 m before the junction's node (q25-q75
+  9.9-20.2): 16.0 m on main roads, 20.0 m on links, 13.2 m on minor streets. The crossing road's width tells no more
+  (its lanes are mostly untagged: half its width is 3.2 m at most nodes); one distance for all errs a median 5.1 m, one
+  per class 4.8 m. Of the 673 approaches then left at the node, 464 began at a node where OSM only splits the street
+  into ways, 189 at another junction: the search for OSM's stop line and zebra now goes back along the street through
+  such nodes (`street_graph.approaches`), and a zebra tagged only on its crossing way counts. The rest stand at the
+  junction's edge (`EDGE_AT`). In the maintainer's words, the stop line "should be at the edge of the junction and if
+  possible in front of zebra crossing when there is one present" (chat, 2026-12-07, relayed by #33's session).
+  - Checked on the orthophoto (30 approaches, 10 per rule, 2026-12-07): OSM's lines sit on the painted ones (8 of 9
+    readable within 2 m; one bike box 3 m further back). 1.5 m before a zebra was 2-6.5 m too near: OSM's crossing
+    node is mid-crosswalk. OSM's own signal stop lines stand a median 5.3 m before the crossing node ahead (801
+    approaches), the paint 5.5 m (`ZEBRA_CLEAR`). The junction's edge errs both ways: 5 m of paint against 13-16 m
+    where the cross street is narrow; 3 of its 10 were driveways, a parking aisle and a park way meeting the
+    junction's node (car heads on service roads now need OSM's signal or zebra). 246 of OSM's "stop lines" lay within
+    3 m of the junction's node: OSM tags a signalled junction's node itself (`AT_NODE`).
+  - Where the approach's own kerb begins (the survey's sidewalk settling within 1.5 m of its running offset) predicts
+    OSM's lines worse than one distance (median error 5.9 m against 4.2 m) and is found for 210 of 667: not used.
+  - The maintainer's cards (2026-12-07, 43 answered): where OSM maps the line (car/spot, car/survey) it held within
+    1.5 m for 13 of 14 (one 3.7 m); at the junction's edge 7 of 10 moved, by -16 to +5.5 m (two where OSM's node is
+    itself at the junction's mouth, the line at the node), 3 had no head (a side lane and a one-way street meeting a
+    signalled junction unsignalled): no one distance fits, the answers are facts. All 10 heads on a compound
+    junction's inner link had none (`INNER`): no head there. Car heads hang mid-arm over the lane, 2.1-7.3 m from the
+    survey's pole on the right (14 answers): the facts keep the head (`arm`) and the pole (`ARM`).
+- **One junction is one controller** (#16's cards, 74 answered 2026-12-07, `tools/junction_review.py`): an edge
+  between two of OSM's nodes is "one junction" when one set of signals covers both, and a large junction's inner
+  link may still carry a stop line (Ohrada's 56-59 m links, Kbelská's 37-51 m, Spojovací's 43 m: the facts' `stop`,
+  an approach `inner` of its own junction). One-way or link edges: one junction 14 of 16 up to 20 m, 11 of 12 at
+  20-28 m, 0 of 2 at 28-30 m (`JOIN_ONE` 28 m); two-way over 15 m 3 of the sample's 14 (`JOIN` stays 15 m). Of the
+  named places Balabenka's edges were two junctions 7 of 8: its side arms are a merge and independent T junctions.
+- **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
+  2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
+  maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas
+  (data/city.dtm.json) part a walk where an island, median or sidewalk is 1 m deep or more between the carriageway
+  and track areas crossed; tracks in the carriageway with no island are one segment with it (no place to wait).
+  The maintainer's 29 segment cards (58 heads): the survey's signal point near an end held (0.14 m median, 16 of 18
+  within 1.5 m); with none, the head stands past the end on the walk's line, 0.87 m median past the survey's area
+  (the survey's own points stand 1.0 m past), 2.26 m past the lanes' guess at the kerb (parking and the gutter lie
+  outside it): `BACK` 1.0 and 2.0 m bring them to 0.56 and 1.01 m median. "Sometimes the crossing is off": OSM's
+  crossing line beside the painted one, up to 7.5 m (the facts hold those).
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
