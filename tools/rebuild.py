@@ -15,7 +15,9 @@ data/city.structures.json), its curvature (cant --graph, data/city.curvature.jso
 (build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
 platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
 data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms), the survey's lines round
-it (zps_source --city: data/city.zps.json: the walls and the stairs' edges the ground reads, #715 stage C) and the
+it (zps_source --city: data/city.zps.json: the walls and the stairs' edges the ground reads, #715 stage C), what
+every track is laid in by IPR's network scheme (ipr_track_scheme: data/city.scheme.json, #1112: the styles' baseline, the
+edges' and the lines'; it reads the graph and the stops' names) and the
 track styles of every edge with the rails' height over the bed (edge_styles: data/city.styles.json; it reads the
 survey and the lidar as it is, before ipr_pits), the bed of every edge (edge_beds: data/city.beds.json, #715 stage C; it reads the
 styles and the survey) and the placed objects round every track (features --city:
@@ -54,7 +56,8 @@ a step that reads it and finds none stops the build (tools/step_inputs.py, #701)
 machine cache (tools/city_terrain.py: outside the checkout, so its key is declared in the step's record); where the
 mesh of the current inputs is not there, city_terrain.py builds it first (13 min, 15 GB). Last, a rebuild of every line
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
---city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; about 20 min where
+--city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
+the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
@@ -290,6 +293,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
         (["zps_source.py", "--city"], "city_zps.log", "the city's survey lines"),  # (walls, stairs edges; the stairs' areas)
+        # (the styles' baseline where no fact or source says, the edges' and the lines': the graph, the stops' names; #1112)
+        (["ipr_track_scheme.py"], "ipr_track_scheme.log", "the track surfaces by IPR's network scheme"),
         (["edge_styles.py"], "edge_styles.log", "the track styles of every edge"),  # (the survey's areas; the lidar before ipr_pits)
         (["edge_beds.py"], "edge_beds.log", "the beds of every edge"),  # (the styles, the survey's areas; #715 stage C)
         (["edge_cant.py"], "edge_cant.log", "the cant of every edge"),  # (the speeds, platforms, roads, the routes' ends)
@@ -417,6 +422,7 @@ def ground(lines):
 ALL_LINES = ("9", "17", "22", "23", "37")   # (a rebuild of them all, a batch's, also builds the city's tiles)
 CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
 CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
+TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
 
 
 def city_tiles():
@@ -432,6 +438,14 @@ def city_tiles():
     timeline("city", CITY_TILES, t, None, r.returncode)   # (no tracer: seconds only)
     if r.returncode:
         return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
+    # (the buildings, walls and trees cut to the tiles, their heights from the ground just published: #715 stage D step 5)
+    t2 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_objects.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_OBJECTS[0]), *TILE_OBJECTS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_OBJECTS, t2, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the objects FAILED, see reports/rebuild/tile_objects.log"
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 

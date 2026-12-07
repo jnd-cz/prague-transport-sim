@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the build (#715 stage
+D step 5, #30 step 1): what the page places on the ground at load today, so that Start needs only the window's tiles.
+
+    python -P -E tools/tile_objects.py    # data/tiles/TILE.{buildings,trees,walls}.bin, their part of data/tiles.json, the measure
+
+**From** the city's Geoportál layers (data/city.geo.json and data/city.bld.bin, tools/geoportal.py --city: LOD2 and
+Mosty 3D within 220 m of a track, the retaining walls' lines, the city's tree register), the ground of the city's tiles
+(data/tiles/TILE.ground.bin: the highest triangle under a point, as the page's ground answers it), the tracks of
+data/city.graph.json and OSM's building footprints round them (tools/city_osm.py city_buildings).
+
+**What the build now gives, that the page derived per object at load** (src/buildings.js buildLod2, src/trees.js):
+- a building's **passage lift**: where a corner (every triangle's first) stands within PASSAGE_NEAR m of a track, the
+  model's every point under the ground there plus PASSAGE_CLEAR m comes up to it (the page: its own route only; here
+  every track of the city, so a passage over another line's track is lifted too);
+- its **sunk foundation**: its points within SINK_FROM m of its lowest come down SINK m (the model's own, no ground);
+- its **class** (CLASSES, src/buildings.js buildingClass): by the OSM building's kind under its centroid, the share of its
+  roof that is flat, its height and its footprint's box (the page: the line's OSM footprints);
+- a tree's and a wall point's **ground height**.
+A bridge model (Mosty 3D, `k` 1) is written as it is: the page clips it against the trams' space and the survey's decks
+along the route (route-dependent, the next step's). The landmarks are one city-wide list (stage D step 4), not here.
+
+**Where an object goes:** a building to the tile its centroid lies in, a tree to its point's, a wall to its middle's;
+one that reaches into another tile stays whole in its own (the page draws a tile's objects with the tile, and a tile's
+neighbours are in the window with it). A tile with none of a layer has no file of it.
+
+**A tile's file** (tools/tile_file.py) per layer, beside its ground's:
+- `buildings`: the header holds the quantisation `q`, the origin `o` [x, y, z] (the tile's middle, the vertices' mean
+  height), per building its vertex count `b`, its class `c` (an index into data/tiles.json layers.buildings.classes),
+  `k` (1 a bridge model) where any is one, `lift` (the passage's height, 0 none); the payload Int16 x, y, z per vertex
+  of each building's triangles in turn (as data/city.bld.bin), from `o` in `q` m, lift and sinking applied;
+- `trees`: the header's `trees` [[x, y, kind, z]] (the register's kind, z the ground's, null off it);
+- `walls`: the header's `walls` [{p: [[x, y, z]], h}].
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+from collections import Counter, defaultdict
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import tile_file  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LAYERS = ("buildings", "trees", "walls")
+PASSAGE_NEAR = 2.5    # m: a corner this near a track is over it (src/buildings.js: route.distance < 2.5)
+PASSAGE_CLEAR = 6.3   # m over the ground there a passage is lifted to (src/buildings.js: ground.at + 6.3)
+PASSAGE_MIN = 0.5     # m: a lift under this over the model's lowest point is none (src/buildings.js: clear > zmin + 0.5)
+SINK_FROM, SINK = 0.3, 2.5    # m (src/buildings.js: the foundation sunk to hide the terrain's gaps)
+CLASSES = ("old", "panel", "church", "industrial", "glass", "bridge")
+CHURCH = {"church", "cathedral", "chapel", "religious", "synagogue", "mosque", "temple", "monastery"}
+INDUSTRIAL = {"industrial", "warehouse", "garage", "garages", "service", "hangar", "factory", "manufacture",
+              "storage_tank", "transportation", "train_station", "shed", "depot", "parking"}
+OFFICE = {"office", "commercial", "retail", "hotel", "supermarket", "hospital", "university", "public"}
+RESID = {"apartments", "residential", "yes", "dormitory", "flats"}
+
+
+def building_class(kind, flat, height, area):
+    """src/buildings.js buildingClass."""
+    if kind in CHURCH:
+        return "church"
+    if kind in INDUSTRIAL:
+        return "industrial"
+    if kind in OFFICE and flat > 0.8 and height > 12:
+        return "glass"
+    if kind in RESID and flat > 0.85 and height >= 15 and area >= 250:
+        return "panel"
+    if flat > 0.9 and height < 9 and area > 600:
+        return "industrial"
+    return "old"
+
+
+def flat_share(P):
+    """The share of a model's roof (faces up to within 72 degrees of level, by area) that is flat (within 14 degrees):
+    src/buildings.js's classify. P: (n, 3) its triangles' corners in turn."""
+    A, B, C = P[0::3], P[1::3], P[2::3]
+    N = np.cross(B - A, C - A)
+    L = np.linalg.norm(N, axis=1)
+    ok = L > 1e-6
+    up = np.zeros(len(L))
+    up[ok] = np.abs(N[ok, 2]) / L[ok]
+    roof = L[up > 0.3].sum()
+    return float(L[up > 0.97].sum() / roof) if roof else 0.0
+
+
+def tile_of(x, y, T, E0, N0):
+    return int(math.floor((x + E0) / T)), int(math.floor((y + N0) / T))
+
+
+def decode_buildings(geo, blob):
+    """data/city.bld.bin as its chunks list it: [(the triangles' corners (n, 3) in m, the kind: 0 a building, 1 a
+    bridge model)]."""
+    q = geo["q"]
+    arr = np.frombuffer(blob, dtype="<i2").reshape(-1, 3).astype(float) * q
+    out = []
+    for ch in geo["chunks"]:
+        o = np.asarray(ch["o"], float)
+        v = ch["v"]
+        for i, count in enumerate(ch["b"]):
+            out.append((arr[v:v + count] + o, (ch.get("k") or [0] * len(ch["b"]))[i]))
+            v += count
+    return out
+
+
+def place_building(P, kind, ground, near_track, kind_at):
+    """A building's points with the passage lift and the sunk foundation applied, its class and lift: (P, class,
+    lift). `ground(xs, ys)`: heights (NaN off the tiles); `near_track(xs, ys)`: bools; `kind_at(x, y)`: OSM's kind."""
+    P = P.copy()
+    zmin = float(P[:, 2].min())
+    lift = 0.0
+    if kind != 1:
+        first = P[0::3]
+        near = near_track(first[:, 0], first[:, 1])
+        if near.any():
+            z = ground(first[near, 0], first[near, 1])
+            z = z[np.isfinite(z)]
+            if len(z):
+                clear = float(z.max()) + PASSAGE_CLEAR
+                if clear > zmin + PASSAGE_MIN:
+                    lift = clear
+        if lift:
+            P[:, 2] = np.maximum(P[:, 2], lift)
+            zmin = lift
+        else:
+            P[P[:, 2] < zmin + SINK_FROM, 2] -= SINK
+    if kind == 1:
+        return P, "bridge", 0.0
+    cx, cy = float(P[:, 0].mean()), float(P[:, 1].mean())
+    area = float((P[:, 0].max() - P[:, 0].min()) * (P[:, 1].max() - P[:, 1].min()) * 0.6)
+    return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
+
+
+def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print):
+    """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts."""
+    out = defaultdict(lambda: defaultdict(list))
+    span = Counter()
+    t0 = time.time()
+    B = decode_buildings(geo["buildings"], blob)
+    for i, (P, kind) in enumerate(B):
+        P2, cls, lift = place_building(P, kind, ground, near_track, kind_at)
+        key = tile_of(float(P2[:, 0].mean()), float(P2[:, 1].mean()), T, E0, N0)
+        out[key]["buildings"].append((P2, cls, kind, lift))
+        tiles = {tile_of(x, y, T, E0, N0) for x, y in ((P2[:, 0].min(), P2[:, 1].min()), (P2[:, 0].max(), P2[:, 1].max()),
+                                                         (P2[:, 0].min(), P2[:, 1].max()), (P2[:, 0].max(), P2[:, 1].min()))}
+        span[len(tiles)] += 1
+        if (i + 1) % 20000 == 0:
+            log(f"  {i + 1}/{len(B)} buildings ({time.time() - t0:.0f} s)")
+    trees = geo.get("trees") or []
+    if trees:
+        X = np.array([t[0] for t in trees], float)
+        Y = np.array([t[1] for t in trees], float)
+        Z = ground(X, Y)
+        for t, z in zip(trees, Z.tolist()):
+            out[tile_of(t[0], t[1], T, E0, N0)]["trees"].append(
+                [round(t[0], 2), round(t[1], 2), t[2] if len(t) > 2 else 0, round(z, 2) if math.isfinite(z) else None])
+    for w in geo.get("walls") or []:
+        p = np.asarray(w["p"], float)
+        Z = ground(p[:, 0], p[:, 1])
+        mid = ((p[:, 0].min() + p[:, 0].max()) / 2, (p[:, 1].min() + p[:, 1].max()) / 2)
+        out[tile_of(*mid, T, E0, N0)]["walls"].append({"p": [[round(x, 2), round(y, 2), round(z, 2) if math.isfinite(z) else None]
+                                                              for (x, y), z in zip(p[:, :2].tolist(), Z.tolist())],
+                                                        "h": w.get("h")})
+    return out, {"buildings": len(B), "span": dict(span), "trees": len(trees), "walls": len(geo.get("walls") or [])}
+
+
+def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
+    """A tile's buildings file: (bytes, the count)."""
+    ox, oy = (e + 0.5) * T - E0, (n + 0.5) * T - N0
+    allz = np.concatenate([P[:, 2] for P, *_ in recs])
+    oz = round(float(allz.mean()), 1)
+    o = np.array([ox, oy, oz])
+    Q = np.concatenate([np.clip(np.rint((P - o) / q), -32768, 32767) for P, *_ in recs]).astype("<i2")
+    header = {"tile": name, "layer": "buildings", "graph": graph, "q": q, "o": [ox, oy, oz],
+              "b": [len(P) for P, *_ in recs], "c": [CLASSES.index(c) for _, c, _, _ in recs],
+              "lift": [round(lift, 2) for *_, lift in recs]}
+    if any(k for _, _, k, _ in recs):
+        header["k"] = [int(k) for _, _, k, _ in recs]
+    return tile_file.pack(header, Q.tobytes()), len(recs)
+
+
+def write(out, graph, q, index, root=ROOT):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): {layer: [bytes a tile]}."""
+    from atomic import replacing
+    from geo import tile_box
+    T, (E0, N0) = index["tile"], index["origin"]
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    for t in entries.values():
+        for layer in LAYERS:
+            t.pop(layer, None)
+    sizes = defaultdict(list)
+    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
+    keep = set()
+    for (e, n), layers in sorted(out.items()):
+        name = names.get((e, n)) or f"e{e}_n{n}"
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
+        for layer in LAYERS:
+            recs = layers.get(layer)
+            if not recs:
+                continue
+            if layer == "buildings":
+                blob, count = buildings_file(name, graph, recs, q, T, E0, N0, e, n)
+            else:
+                blob, count = tile_file.pack({"tile": name, "layer": layer, "graph": graph, layer: recs}, b""), len(recs)
+            with replacing(tile_file.path(name, layer, root), "wb") as fh:
+                fh.write(blob)
+            keep.add(tile_file.name_of(name, layer))
+            entry[layer] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
+            sizes[layer].append(len(blob))
+    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with none of a layer now: its old file)
+        if f.split(".")[-2:-1] and f.split(".")[-2] in LAYERS and f not in keep:
+            os.remove(os.path.join(root, "data", "tiles", f))
+    index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q}
+    index["layers"]["trees"] = {}
+    index["layers"]["walls"] = {}
+    n = {layer: sum(e[layer]["count"] for e in entries.values() if layer in e) for layer in LAYERS}
+    bridges = sum(1 for layers in out.values() for _, c, _, _ in layers.get("buildings", ()) if c == "bridge")
+    import sources
+    index["provenance"] = sources.stamp("tile_objects.py", prev=index.get("provenance"), lists={
+        "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: lifted over a track, "
+                                    "the foundation sunk, classed, cut to the tiles"),
+        "buildings[k=1]": sources.single("structures", "mosty3d", bridges, "models"),
+        "trees": sources.single("trees", "trees", n["trees"], "features, on the tiles' ground"),
+        "walls": sources.single("walls", "walls", n["walls"], "features, on the tiles' ground")}, root=root)
+    index["attribution"] = sources.attribution(index["provenance"])
+    index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return sizes
+
+
+# ---------------------------------------------------------------- the city's inputs
+class CityGround:
+    """The ground of the city's tiles (data/tiles/TILE.ground.bin) by point: the highest triangle under it, as the
+    page's ground answers it (tools/network.py Survey.hit on one tile's file); NaN off the tiles. Keeps KEEP tiles."""
+    KEEP = 40
+
+    def __init__(self, index, root=ROOT):
+        self.root, self.T, (self.E0, self.N0) = root, index["tile"], index["origin"]
+        self.names = {(t["e"], t["n"]): t["name"] for t in index["tiles"] if "ground" in t}
+        self.sv = {}
+
+    def _survey(self, key):
+        import network
+        if key in self.sv:
+            self.sv[key] = self.sv.pop(key)    # (the most recent last)
+            return self.sv[key]
+        h, payload = tile_file.read(self.names[key], "ground", self.root)
+        s = network.Survey.__new__(network.Survey)
+        entry = {"e": key[0], "n": key[1], "offset": 0, "bytes": len(payload), "layout": h["layout"]}
+        s.layout = {"tile": self.T, "origin": [self.E0, self.N0], "tiles": [entry]}
+        s.blob, s.T, s.E0, s.N0 = payload, self.T, self.E0, self.N0
+        s.tiles, s.names, s.ids, s.kinds, s.cache, s.under, s.grid = {key: entry}, [""], {"": 0}, [], {}, [], None
+        self.sv[key] = s
+        while len(self.sv) > self.KEEP:
+            self.sv.pop(next(iter(self.sv)))
+        return s
+
+    def __call__(self, xs, ys):
+        xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+        z = np.full(len(xs), np.nan)
+        keys = [tile_of(x, y, self.T, self.E0, self.N0) for x, y in zip(xs.tolist(), ys.tolist())]
+        by = defaultdict(list)
+        for i, k in enumerate(keys):
+            by[k].append(i)
+        for k, idx in by.items():
+            if k in self.names:
+                idx = np.asarray(idx)
+                z[idx] = self._survey(k).hit(xs[idx], ys[idx])[1]
+        return z
+
+
+def city_inputs(root=ROOT, log=print):
+    """(geo, blob, ground, near_track, kind_at, the index) of the city."""
+    import shapely
+    import city_osm
+    with open(os.path.join(root, "data", "city.geo.json"), encoding="utf-8") as f:
+        geo = json.load(f)
+    with open(os.path.join(root, "data", geo["buildings"]["file"]), "rb") as f:
+        blob = f.read()
+    index = tile_file.load_index(root)
+    if index is None:
+        raise SystemExit("tile_objects: no data/tiles.json (city_ground.py --publish, a rebuild step)")
+    g, tracks = city_osm.city_tracks(root)
+    if geo.get("graph") not in (None, g["build"]) or index.get("graph") != g["build"]:
+        raise SystemExit(f"tile_objects: city.geo.json of graph {geo.get('graph')}, data/tiles.json of {index.get('graph')}, "
+                         f"the graph is {g['build']}")
+    ttree = shapely.STRtree(tracks)
+
+    def near_track(xs, ys):
+        pts = shapely.points(np.column_stack([xs, ys]))
+        hit = np.zeros(len(pts), bool)
+        hit[np.unique(ttree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0])] = True
+        return hit
+    t0 = time.time()
+    fps = city_osm.city_buildings(root)
+    polys = [shapely.Polygon(b["p"]) for b in fps]
+    ok = [i for i, p in enumerate(polys) if p.is_valid and not p.is_empty]
+    ftree = shapely.STRtree([polys[i] for i in ok])
+    log(f"OSM's building footprints: {len(ok)} ({time.time() - t0:.0f} s)")
+
+    def kind_at(x, y):
+        for j in ftree.query(shapely.Point(x, y), predicate="within").tolist():
+            return fps[ok[j]].get("k") or "yes"
+        return "yes"
+    return geo, blob, CityGround(index, root), near_track, kind_at, index, g["build"]
+
+
+def line_bytes(root=ROOT):
+    """{line: the bytes of its buildings, walls and trees today (lineN.bld.bin and lineN.geo.json)}."""
+    out = {}
+    for ln in ("9", "17", "22", "23", "37"):
+        n = 0
+        for f in (f"line{ln}.bld.bin", f"line{ln}.geo.json"):
+            p = os.path.join(root, "data", f)
+            n += os.path.getsize(p) if os.path.exists(p) else 0
+        out[ln] = n
+    return out
+
+
+def measure(sizes, counts, index, root=ROOT):
+    """The measure's lines: per layer the tiles, their bytes (median, 90th percentile, most), the whole; against the
+    lines' files; the buildings over two tiles or more."""
+    lines = []
+    for layer in LAYERS:
+        v = sorted(sizes.get(layer) or [0])
+        lines.append(f"| {layer} | {len(sizes.get(layer) or [])} | {v[len(v) // 2] / 1e3:.1f} kB | "
+                     f"{v[int(len(v) * 0.9)] / 1e3:.1f} kB | {v[-1] / 1e3:.1f} kB | {sum(v) / 1e6:.1f} MB |")
+    lb = line_bytes(root)
+    span = counts["span"]
+    return {"table": lines, "lines": lb, "span": span, "counts": counts}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    t0 = time.time()
+    geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
+    T, (E0, N0) = index["tile"], index["origin"]
+    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0)
+    sizes = write(out, graph, geo["buildings"]["q"], index)
+    m = measure(sizes, counts, index)
+    print(f"{counts['buildings']} buildings, {counts['trees']} trees, {counts['walls']} walls to {len(out)} tiles "
+          f"({time.time() - t0:.0f} s)")
+    print("| layer | tiles | median | 90th percentile | most | all |\n|---|---|---|---|---|---|")
+    print("\n".join(m["table"]))
+    print("the lines' files today (lineN.bld.bin + lineN.geo.json):", {k: f"{v / 1e6:.1f} MB" for k, v in m["lines"].items()})
+    print("buildings by the tiles their box reaches:", m["span"])
+    cls = Counter(c for layers in out.values() for _, c, _, _ in layers.get("buildings", ()))
+    lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
+    print("classes:", dict(cls), "lifted over a track:", lifted)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

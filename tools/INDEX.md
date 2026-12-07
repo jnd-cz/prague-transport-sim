@@ -96,8 +96,9 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometry (#106). · DEVELOPING.md › Heavy jobs
 - `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
+- `ipr_layers.py` (-I): IPR's planning layers kept whole in the snapshot (#1113; the maintainer, 2026-12-07: store them): wh… · DATA.md › IPR's planning layers
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
-- `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standards' pp. 18-19, "the state of the tram network
+- `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
@@ -159,6 +160,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2, for #3… · DEVELOPING.md › The city's steps
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the track's are, grad… · DEVELOPING.md › Heavy jobs
+- `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confirm or to pin exactl… · DEVELOPING.md › Review mode
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · DEVELOPING.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on ever… · DEVELOPING.md › Package submissions
@@ -174,6 +176,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
+- `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the build… · DATA.md › Publishing
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
 - `track_bridges.py` (-P -E): Track on a Mosty 3D bridge: the structures OSM does not tag, for the track-height structure mask (#192).
@@ -190,7 +193,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_sources.py` (-P -E): Where a line's track did not come from DI (#20, #237). · DEVELOPING.md › Review mode
 - `track_span_evidence.py` (-P -E): Explicitly reviewed structure profiles; no proposal is applied automatically (#106). · DEVELOPING.md › Review mode
 - `track_structure_review.py` (-P -E): Group held heights into structure decisions, without approving a height (#106). · DEVELOPING.md › Review mode
-- `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of the maintainer's marks and the survey's
+- `track_styles.py` (-P -E): The line's track styles, built offline (#276 step 2, #479): one implementation of the maintainer's… · DEVELOPING.md › Review mode
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut to its tram routes,

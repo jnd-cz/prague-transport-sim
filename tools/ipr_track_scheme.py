@@ -2,8 +2,11 @@
 """What every track is laid in by IPR's network scheme (the track standards' pp. 18-19, "the state of the tram network
 at 31 December 2025", #1095), read onto our track graph: a candidate for the track styles (#574), not a fact.
 
-    python -P -E tools/ipr_track_scheme.py               # reports/ipr-track-scheme.json: the runs per edge, the fit
+    python -P -E tools/ipr_track_scheme.py               # data/city.scheme.json: the runs per edge, the fit
     python -P -E tools/ipr_track_scheme.py --calibrate   # also against our styles, the user's answers and OSM
+
+A step of the rebuild since #1112 (the maintainer, 2026-12-07: the scheme is the styles' baseline where no fact or
+source says what the track is laid in): tools/track_styles.py reads the file (`Scheme`), the edges' and the lines'.
 
 The scheme is a CAD drawing of the whole network over two pages, each track a black hairline (its rail) with the
 surface's colour drawn beside it, on that track's side (the legend, p. 18: LEGEND); a thin colour is the same surface
@@ -16,14 +19,18 @@ locally where it is dense (the centre's two tracks drawn ~50 m apart, lines up t
 - then every 5 m of every edge takes the nearest colour within REACH m on its own side, away from its parallel twin
   (`classify`).
 
-Calibrated 2026-12-06 (`--calibrate`; the graph 346 km, the scheme names a class on 285 km of it): of the user's 17
+Calibrated 2026-12-07 (`--calibrate`; the graph 346 km, the scheme names a class on 320 km of it, the rest depots and
+yards; 285 km until a thin black was read as open track on 49E1, #1100): of the user's 17
 track-surface answers (truth `trackSurfaceReview`: 13 setts, 4 embedded) the scheme's most frequent class there is the
-answer at 15. Where OSM tags a surface, the scheme says setts on 81 % of OSM's setts and asphalt on 73 % of OSM's
+answer at 15. Where OSM tags a surface, the scheme says setts on 80 % of OSM's setts and asphalt on 73 % of OSM's
 asphalt; OSM's concrete is the scheme's BKV panels on half its length. On the sections the user marked for the styles
-(source `user` or `review`) the scheme's grass is ours on 5.3 of 5.3 km, its asphalt 0.6 of 0.6 (embedded), its panels
-1.5 of 2.5, its open track 0.6 of 0.9, and its setts none of 2.1: those marks are older than the setts style (#574),
-when a paved track was `embedded` whatever it was laid in. A candidate for the styles where they have none (189 km of
-the graph) and for review cards where they part, not a fact over the user's marks. The maintainer (#1095): the scheme
+(source `user` or `review`) the scheme's grass is ours on 4.8 of 4.8 km, its asphalt 0.6 of 0.7 (embedded), its panels
+1.5 of 2.5, its open track 2.3 of 2.9, and its setts none of 1.8: those marks are older than the setts style (#574),
+when a paved track was `embedded` whatever it was laid in. **Against the lidar** (`over_lidar`, a source the scheme
+and the marks had no part in; 312 km with a survey's heights): the rails stand a median 0.18 m over the lidar's ground
+on the scheme's open track and 0.10 m or more on 78 % of its 60 km; on every paved class and on grass the median is
+0.00-0.02 m and 5-15 % reach 0.10 m (docs/research/track-surface-sources.md). A candidate for the styles where they
+have none (190 km of the graph) and for review cards where they part, not a fact over the user's marks. The maintainer (#1095): the scheme
 exaggerates the junctions' size and the tracks' spacing, but is a very useful source of where each surface lies; the
 exact borders are refined later by reviews and orthophoto comparisons.
 """
@@ -42,7 +49,8 @@ from atomic import replacing  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DERIVED = os.path.join(ROOT, "raw", "reference", "ipr-katalog", "derived")
-OUT = os.path.join(ROOT, "reports", "ipr-track-scheme.json")
+OUT = os.path.join(ROOT, "data", "city.scheme.json")
+FORMAT = 1
 # the legend (p. 18), by colour; a stroke of the thick width is the surface, of the thin width the surface with 49E1
 LEGEND = {"#ff0000": "panels_bkv", "#ff007f": "precast", "#bababa": "setts", "#00ffff": "pavers", "#0000ff": "asphalt",
           "#ffff00": "infill_panels", "#00ff00": "grass", "#dd6e00": "concrete", "#ff7f00": "drain_concrete",
@@ -61,6 +69,9 @@ CONTROL = {18: {"Sídliště Řepy": (288.8, 468.8), "Slivenec": (435.6, 226.3),
 STEP = 5.0      # m between the graph's samples
 REACH = 45.0    # m: the farthest a track's colour is taken from (the centre's are drawn ~25 m off each track)
 NEAR = 2.0      # m: a colour this near the axis is on neither side
+OPEN_LIFT = 0.10             # m: rails this far over the lidar's ground stand on open track (#591)
+LIDAR_MAX = 1.0              # m: farther from the lidar's ground is a deck, or track built after its flight
+SURVEYED = ("di", "dtmp")    # the heights' sources that are a survey's (data/city.heights.json `src`)
 GRID = 250.0    # m between the shift field's nodes
 WINDOWS = ((900.0, (150.0, 100.0, 70.0)), (600.0, (90.0, 60.0, 45.0)), (400.0, (60.0, 45.0, 35.0)))
 
@@ -79,7 +90,7 @@ def strokes(doc, dense=0.2):
             kind = "rail"
         elif any(abs(w - t) < 0.02 for t in THICK):
             kind = LEGEND[c]
-        elif any(abs(w - t) < 0.02 for t in THIN) and c != "#000000":
+        elif any(abs(w - t) < 0.02 for t in THIN):   # (a thin black too: open track on 49E1, Motol, Hostivař, Modřany)
             kind = LEGEND[c] + "_49e1"
         else:
             continue
@@ -256,6 +267,37 @@ def read(graph, stops, log=print):
     return runs_of(gi, gs, cls), fit
 
 
+def over_lidar(graph, runs, heights, ground, step=STEP):
+    """{class: the rails' heights over the lidar's ground (m), every `step` m of the class's runs}: a check of the
+    scheme the styles had no part in (#1100). Open track shows its ballast below the rail heads, paved and grass
+    track a surface level with them (#591). Only where the height is a survey's (SURVEYED: where it is the lidar's
+    own, the difference says nothing), read at the axis and 0.5 m either side (the median), and under LIDAR_MAX (a
+    bridge's deck and a line built after the flight are not in the lidar). `heights`: data/city.heights.json;
+    `ground(x, y)`: the lidar's ground at points of the city frame."""
+    import track_graph
+    out = collections.defaultdict(list)
+    for i, rs in runs.items():
+        i = int(i)
+        xy = np.asarray(track_graph.edge_points(graph, i), float)
+        z = heights["z"][i]
+        if len(xy) < 2 or not z:
+            continue
+        seg = np.hypot(*np.diff(xy, axis=0).T)
+        s = np.concatenate([[0.0], np.cumsum(seg)])
+        for a, b, c in rs:
+            ss = np.arange(a + step / 2, b, step)
+            ss = ss[[any(q[0] - 0.01 <= v <= q[1] + 0.01 and q[2] in SURVEYED for q in heights["src"][i] or []) for v in ss]]
+            if not len(ss):
+                continue
+            k = np.clip(np.searchsorted(s, ss) - 1, 0, len(seg) - 1)
+            t = np.diff(xy, axis=0)[k] / np.maximum(seg[k], 1e-9)[:, None]
+            x, y = np.interp(ss, s, xy[:, 0]), np.interp(ss, s, xy[:, 1])
+            g = np.nanmedian([np.asarray(ground(x - o * t[:, 1], y + o * t[:, 0]), float) for o in (-0.5, 0.0, 0.5)], axis=0)
+            d = np.interp(ss, np.arange(len(z)) * heights["step"], np.asarray(z, float) / 1000.0) - g
+            out[c.replace("_49e1", "")] += d[np.isfinite(d) & (np.abs(d) < LIDAR_MAX)].tolist()
+    return dict(out)
+
+
 def calibrate(graph, runs, log=print):
     """The scheme's classes against our built styles (all, and the user's answered sections), in km."""
     with open(os.path.join(ROOT, "data", "city.styles.json"), encoding="utf-8") as f:
@@ -328,6 +370,16 @@ def calibrate(graph, runs, log=print):
     log(f"{'':10s}" + "".join(f"{c[:8]:>9s}" for c in cols))
     for r in ("setts", "asphalt", "concrete", "other", "untagged"):
         log(f"{r:10s}" + "".join(f"{osm[(r, c)]:9.1f}" for c in cols))
+    from ipr_dtm import IprDtm
+    with open(os.path.join(ROOT, "data", "city.heights.json"), encoding="utf-8") as f:
+        heights = json.load(f)
+    ipr = IprDtm()
+    lift = over_lidar(graph, runs, heights, lambda x, y: ipr.sample(x + frame.E0, y + frame.N0))
+    log(f"\nthe rails over the lidar's ground by the scheme's class (a survey's heights only): km, the median (m), "
+        f"the share at {OPEN_LIFT} m and more")
+    for c in sorted(lift, key=lambda c: -len(lift[c])):
+        d = np.asarray(lift[c])
+        log(f"  {c:15s}{len(d) * STEP / 1000:7.1f}{np.median(d):7.2f}{np.mean(d >= OPEN_LIFT):6.0%}")
     return tab
 
 
@@ -346,11 +398,14 @@ def main():
         for x0, x1, c in rs:
             tot[c] += (x1 - x0) / 1000
     print("the graph by the scheme's class, km:", {k: round(v, 1) for k, v in tot.most_common()})
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    import sources
+    doc = {"format": FORMAT, "graph": graph.get("build"), "fit": fit, "classes": STYLE,
+           "runs": {str(e): rs for e, rs in sorted(runs.items())}}
+    doc["provenance"] = sources.stamp("ipr_track_scheme.py", {"runs": sources.single(
+        "trackSurface", "ipr-scheme", sum(1 for rs in runs.values() if any(c != "none" for *_, c in rs)), "edges")})
+    doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as f:
-        json.dump({"source": "raw/reference/ipr-katalog/detaily-standardy-tramvajovych-trati.pdf pp. 18-19 (the state at "
-                   "2025-12-31), private reference: a candidate, not a fact", "graph": graph.get("build"), "fit": fit,
-                   "classes": STYLE, "runs": runs}, f, ensure_ascii=False)
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print(f"-> {os.path.relpath(OUT, ROOT)}")
     if a.calibrate:
         calibrate(graph, runs)

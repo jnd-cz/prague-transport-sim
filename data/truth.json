@@ -43,7 +43,8 @@
   "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
   "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it",
   "streetJunctions": "tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; tools/junction_review.py --import writes it (#16)",
-  "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)"
+  "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
+  "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
  },
  "t3PhotoModel": [
   {
@@ -17910,6 +17911,602 @@
     "y": 1844.2,
     "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
     "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   }
+  ]
+ },
+ "trackPieces": {
+  "note": "The maintainer's exact track style pieces (reports/review/track-pieces-N.json and city-track-pieces.json, tools/style_pieces.py, #1114): the style of the track between two points, laid as marked: no hole is cut into it and no junction rule changes it. `placed` says the two points were set on the map; else they are the card's, where the rules' division ended.",
+  "answers": [
+   {
+    "id": "piece-50.09186-14.49820",
+    "style": "panels",
+    "between": [
+     [
+      50.0917716,
+      14.4989673
+     ],
+     [
+      50.0918793,
+      14.4977964
+     ]
+    ],
+    "placed": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09198-14.49606",
+    "style": "panels",
+    "between": [
+     [
+      50.0920772,
+      14.4943812
+     ],
+     [
+      50.0918853,
+      14.4977431
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09202-14.47893",
+    "style": "panels",
+    "between": [
+     [
+      50.091953,
+      14.478272
+     ],
+     [
+      50.0920889,
+      14.4795913
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09208-14.49427",
+    "style": "panels",
+    "between": [
+     [
+      50.0920897,
+      14.4941584
+     ],
+     [
+      50.0920772,
+      14.4943812
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09210-14.47973",
+    "style": "panels",
+    "between": [
+     [
+      50.0920889,
+      14.4795913
+     ],
+     [
+      50.0921183,
+      14.4798671
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09213-14.49346",
+    "style": "panels",
+    "between": [
+     [
+      50.0921775,
+      14.4927718
+     ],
+     [
+      50.0920897,
+      14.4941584
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09218-14.49270",
+    "style": "panels",
+    "between": [
+     [
+      50.0921878,
+      14.4926329
+     ],
+     [
+      50.0921775,
+      14.4927718
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09219-14.48051",
+    "style": "panels",
+    "between": [
+     [
+      50.0921183,
+      14.4798671
+     ],
+     [
+      50.0922546,
+      14.4811508
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09224-14.49202",
+    "style": "panels",
+    "between": [
+     [
+      50.0922916,
+      14.4914081
+     ],
+     [
+      50.0921878,
+      14.4926329
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09227-14.48128",
+    "style": "panels",
+    "between": [
+     [
+      50.0922546,
+      14.4811508
+     ],
+     [
+      50.0922826,
+      14.4814128
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09230-14.49129",
+    "style": "panels",
+    "between": [
+     [
+      50.0923142,
+      14.4911731
+     ],
+     [
+      50.0922916,
+      14.4914081
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09235-14.48206",
+    "style": "panels",
+    "between": [
+     [
+      50.0922826,
+      14.4814128
+     ],
+     [
+      50.092413,
+      14.4827149
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09237-14.49067",
+    "style": "panels",
+    "between": [
+     [
+      50.0924174,
+      14.4901613
+     ],
+     [
+      50.0923142,
+      14.4911731
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09242-14.48283",
+    "style": "panels",
+    "between": [
+     [
+      50.092413,
+      14.4827149
+     ],
+     [
+      50.0924301,
+      14.482951
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09243-14.49001",
+    "style": "panels",
+    "between": [
+     [
+      50.092447,
+      14.4898573
+     ],
+     [
+      50.0924174,
+      14.4901613
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09252-14.48460",
+    "style": "panels",
+    "between": [
+     [
+      50.0924301,
+      14.482951
+     ],
+     [
+      50.0925424,
+      14.4862456
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09252-14.48837",
+    "style": "panels",
+    "between": [
+     [
+      50.0925354,
+      14.4868772
+     ],
+     [
+      50.092447,
+      14.4898573
+     ]
+    ],
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.09254-14.48656",
+    "style": "panels",
+    "between": [
+     [
+      50.0925424,
+      14.4862456
+     ],
+     [
+      50.0925354,
+      14.4868772
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10417-14.52797",
+    "style": "embedded",
+    "between": [
+     [
+      50.1041398,
+      14.5278406
+     ],
+     [
+      50.1042007,
+      14.5281036
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10431-14.52857",
+    "style": "ballast",
+    "between": [
+     [
+      50.1042007,
+      14.5281036
+     ],
+     [
+      50.104419,
+      14.529045
+     ]
+    ],
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10453-14.52955",
+    "style": "setts",
+    "between": [
+     [
+      50.1044187,
+      14.5290432
+     ],
+     [
+      50.1046326,
+      14.5299683
+     ]
+    ],
+    "placed": true,
+    "drawn": "setts",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10470-14.53044",
+    "style": "ballast",
+    "between": [
+     [
+      50.104809,
+      14.5308971
+     ],
+     [
+      50.1045979,
+      14.5299866
+     ]
+    ],
+    "placed": true,
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10491-14.53132",
+    "style": "embedded",
+    "between": [
+     [
+      50.1049765,
+      14.531615
+     ],
+     [
+      50.1048105,
+      14.5308935
+     ]
+    ],
+    "placed": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10501-14.53175",
+    "style": "ballast",
+    "between": [
+     [
+      50.1049754,
+      14.5316145
+     ],
+     [
+      50.1050198,
+      14.53181
+     ]
+    ],
+    "placed": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10538-14.53337",
+    "style": "ballast",
+    "between": [
+     [
+      50.1050469,
+      14.5319225
+     ],
+     [
+      50.1057172,
+      14.5348102
+     ]
+    ],
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10575-14.53496",
+    "style": "embedded",
+    "between": [
+     [
+      50.1057201,
+      14.5348245
+     ],
+     [
+      50.1057664,
+      14.5350263
+     ]
+    ],
+    "placed": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10607-14.53635",
+    "style": "ballast",
+    "between": [
+     [
+      50.1061105,
+      14.5366048
+     ],
+     [
+      50.1057676,
+      14.5350262
+     ]
+    ],
+    "placed": true,
+    "drawn": "panels",
+    "by": "default",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10620-14.53762",
+    "style": "ballast",
+    "between": [
+     [
+      50.1061188,
+      14.5366623
+     ],
+     [
+      50.1062469,
+      14.5385194
+     ]
+    ],
+    "placed": true,
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10626-14.53868",
+    "style": "embedded",
+    "between": [
+     [
+      50.1062466,
+      14.5385188
+     ],
+     [
+      50.1062657,
+      14.5388529
+     ]
+    ],
+    "placed": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10633-14.53996",
+    "style": "ballast",
+    "between": [
+     [
+      50.1062651,
+      14.5388523
+     ],
+     [
+      50.1064016,
+      14.5411319
+     ]
+    ],
+    "placed": true,
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10647-14.54234",
+    "style": "ballast",
+    "between": [
+     [
+      50.1064046,
+      14.5411919
+     ],
+     [
+      50.1065423,
+      14.5434778
+     ]
+    ],
+    "placed": true,
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10656-14.54370",
+    "style": "embedded",
+    "between": [
+     [
+      50.1065701,
+      14.5439555
+     ],
+     [
+      50.1065475,
+      14.5435808
+     ]
+    ],
+    "placed": true,
+    "drawn": "setts",
+    "by": "junction",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10665-14.54524",
+    "style": "ballast",
+    "between": [
+     [
+      50.1065706,
+      14.5439566
+     ],
+     [
+      50.1067233,
+      14.5465179
+     ]
+    ],
+    "drawn": "ballast",
+    "by": "lidar",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10679-14.54700",
+    "style": "setts",
+    "between": [
+     [
+      50.1069092,
+      14.5473698
+     ],
+     [
+      50.1067657,
+      14.5466133
+     ]
+    ],
+    "placed": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
    }
   ]
  }

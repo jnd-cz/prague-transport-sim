@@ -181,9 +181,14 @@ export class Review {
       this.findings.push(...kerbFindings(data.dtm), ...grouped(pts));
     }
     this.ready = (url ? loadFindings(url).then((items) => this.findings.push(...items))
-      .catch((e) => this._note(`could not read ${url}: ${e.message}`)) : Promise.resolve()).then(() => {
+      .catch((e) => { this.unread = `could not read ${url}: ${e.message}`; this._note(this.unread); }) : Promise.resolve()).then(() => {
       for (const f of this.findings) {
+        // (a card's own height, the rail's from its build, stands; else the ground's. On the city's tiles the ground
+        // of a place comes with its tile: until then the pin stands at the last height read anywhere, and it is put
+        // on its ground when the tile comes, maintainer, 2026-12-07: pins in the air and under the ground)
+        const own = typeof f.z === 'number';
         f.z ??= ground.at(f.x, f.y);
+        if (!own && data.city) ground.later(f.x, f.y, () => this._grounded(f));
         const n = route ? route.nearest(f.x, f.y) : null;
         f.s = n ? Math.round(n.s) : null;
       }
@@ -461,7 +466,12 @@ body.review #gl { touch-action: none }
     this.$ = $;
   }
 
-  _note(msg) { this.$('rvCard').innerHTML = `<span class="dim">${msg}</span>`; }
+  _note(msg) {
+    const s = document.createElement('span');
+    s.className = 'dim';
+    s.textContent = msg;
+    this.$('rvCard').replaceChildren(s);
+  }
 
   _filters() {
     const sel = this.$('rvFilter'), by = {};
@@ -525,10 +535,7 @@ body.review #gl { touch-action: none }
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
     // (on the city's tiles a place's ground comes with its tile, as the window reaches it: its height then, #1107)
-    if (this.data.city) this.ground.later(f.x, f.y, () => {
-      f.z = this.ground.at(f.x, f.y);
-      if (this.list[this.cur] === f) { this.T.z = f.z; this._render(); }
-    });
+    if (this.data.city && !f.ownZ) this.ground.later(f.x, f.y, () => this._grounded(f));
     if (this.dist > 120) this.dist = 60;
     this.box.querySelectorAll('.rvItem').forEach((r) => r.classList.toggle('sel', +r.dataset.i === i));
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
@@ -727,7 +734,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       this._card(f);
     } else if (this.atPlace) this.cur = -1;
     else if (this.list.length) this.select(Math.min(Math.max(this.cur, 0), this.list.length - 1));
-    else { this.cur = -1; this.$('rvCard').innerHTML = '<div class="dim">nothing left in this list</div>'; }
+    else { this.cur = -1; this._note(this.unread || 'nothing left in this list'); }
   }
 
   // ------------------------------------------------------------------ layers
@@ -760,6 +767,15 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this.trackLine = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#3ee0ff', transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide }));
     this.trackLine.renderOrder = 5;
     this.group.add(this.trackLine);
+  }
+
+  // a finding's tile came (the city's tiles): its height from the ground there, its pin and the view's target on it
+  _grounded(f) {
+    const z = this.ground.lookup.height(f.x, f.y);
+    if (z === null || z === undefined || Math.abs(z - f.z) < 0.01) return;
+    f.z = z;
+    if (this.list[this.cur] === f && !this.atPlace) this.T.z = z;
+    if (!this.pinsSoon) this.pinsSoon = setTimeout(() => { this.pinsSoon = null; this._markers(); this._render(); this.dirty = true; }, 50);
   }
 
   // a pin per finding in the list (0.5 m thick, 7 m tall: seen and tapped from 100 m away)

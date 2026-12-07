@@ -65,6 +65,27 @@ class Places(unittest.TestCase):
 
 
 class Card(unittest.TestCase):
+    def test_the_other_track_is_one_edge_and_the_card_carries_the_rails_height(self):
+        # (the track beside it 4 m off the whole way, 1 m higher; a short leg 2 m off for 20 m, 5 m higher: the nearest
+        # edge at each point took the leg there and the line jumped by 4 m)
+        g, h = city([(ridge, 'di')])
+        for y, x0, x1, dz in ((4000, 0, 200000, 1.0), (2000, 90000, 110000, 5.0)):
+            n = len(g['nodes']['kind'])
+            g['nodes']['xy'] += [x0, y, x1, y]
+            g['nodes']['kind'] += ['end', 'end']
+            g['edges']['a'].append(n)
+            g['edges']['b'].append(n + 1)
+            g['edges']['xy'].append([x0, y, x1 - x0, 0])
+            g['edges']['src'].append('di')
+            h['z'].append([int(round((ridge(x0 / 1000 + 2.0 * i) + dz) * 1000)) for i in range((x1 - x0) // 2000 + 1)])
+            h['src'].append([[0.0, (x1 - x0) / 1000, 'di']])
+        lines = [shapely.LineString(track_graph.edge_points(g, e)) for e in range(3)]
+        pl = next(p for p in er.places(g, h) if p[1] == 0)
+        f = er.card(g, h, lines, shapely.STRtree(lines), pl, lambda x, y: (50.0, 14.0))
+        built, other = (next(s for s in f['chart']['series'] if s['key'] == k)['y'] for k in ('built', 'other'))
+        self.assertTrue(all(o is not None and abs(o - b - 1.0) < 0.01 for o, b in zip(other, built)))
+        self.assertAlmostEqual(f['z'], ridge(pl[2]), delta=0.05)
+
     def test_the_card_carries_its_place_its_question_and_its_chart(self):
         g, h = city([(ridge, 'di')])
         lines = [shapely.LineString(track_graph.edge_points(g, 0))]
