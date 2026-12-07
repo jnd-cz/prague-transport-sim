@@ -398,7 +398,7 @@ boxes go into the snapshot (`raw/dtmp-lines/places.json`) with the ID inventory,
 checked against the hashes. The current survey comes first: a line is evidence only where the survey draws no deck.
 `tools/deck_fit.py` reads them where the checkout's snapshot has them: a deck the fit makes takes its carriageway and
 sidewalks from them (`zps_decks._across`); in a checkout without them it is its way's band, and the step's counts say
-so (`checks.deckFit.lines` 0).
+so (`checks.deckFit.lines` 0). The acquisition of 2026-12-07 is published in snapshot `2026-12-07d`.
 
 ## The store (admin)
 
