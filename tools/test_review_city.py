@@ -85,6 +85,19 @@ def main():
                        rails: rails ? rails.geometry.index.count / 3 : 0, ribbon: R.trackLine ? R.trackLine.geometry.index.count / 3 : 0,
                        edges: R.data.tracks.length, route: R.route, buttons: [...document.querySelectorAll('#rvCard button[data-v]')].map((b) => b.textContent) };
             }""")
+            # (every layer that needs no outside service, switched on and off: none of them needs a route or a line's survey)
+            r["layers"] = page.evaluate("""async () => {
+              const R = window.review, names = [];
+              if (!R.$('rvLayers').offsetParent) R.$('rvLay').click();
+              for (const b of document.querySelectorAll('#rvLayers [data-layer]')) {
+                const n = b.dataset.layer;
+                if (n === 'ortho' || n === 'flat' || n === 'sources') continue;
+                b.click(); R._render(); await new Promise((ok) => setTimeout(ok, 150));
+                b.click(); R._render(); await new Promise((ok) => setTimeout(ok, 50));
+                names.push(n);
+              }
+              return names;
+            }""")
             page.click('#rvCard button[data-v="1"]')
             page.wait_for_function("() => window.review.cur === 1", timeout=20000)
             r["second"] = page.evaluate("() => ({ chart: !!document.getElementById('heightProfile'), count: window.review.$('rvCount').textContent })")
@@ -112,6 +125,7 @@ def main():
         check(store and store["meta"]["line"] == "city", f"the city's store: {store and store['meta']}")
         item = next(iter((store or {}).get("items", {}).values()), None)
         check(item and item["v"] == "keep as built" and item["id"] == "edge-radius-test", f"the answer saved: {item}")
+        check(len(r["layers"]) >= 6, f"the layers tried: {r['layers']}")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps({k: v for k, v in r.items() if k not in ("buttons",)}))
     finally:
