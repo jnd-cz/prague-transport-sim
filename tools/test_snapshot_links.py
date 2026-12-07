@@ -153,6 +153,14 @@ class Links(unittest.TestCase):
         for root in (busy, dry):
             self.assertFalse(os.path.samefile(root / "raw" / "a.json", self.cache.path("sources", h)))
 
+    def test_relink_leaves_a_copy_of_a_file_out_of_links(self):
+        self.cached(b"cell")
+        root = self.checkout("wt", {"raw/a.json": b"cell"})
+        with patch.object(snapshot, "NTFS_LINKS", 1):
+            freed, out = self.quiet(snapshot.relink, self.cache, [str(root)], dry=True)
+        self.assertEqual(freed, 0)
+        self.assertIn("wt: 0 copies would be linked", out)
+
     def test_relink_leaves_a_file_in_use(self):
         h = self.cached(b"cell")
         root = self.checkout("wt", {"raw/a.json": b"cell"})

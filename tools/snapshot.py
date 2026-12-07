@@ -591,8 +591,10 @@ def relink(cache, roots, busy=(), dry=False, out=print):
         for c, p, h in pairs:
             if not (os.path.isfile(c) and os.path.isfile(p)) or os.path.samefile(c, p):
                 continue
-            st = os.stat(p)
-            if st.st_nlink > 1 or st.st_size != os.path.getsize(c):  # (shared already; other bytes: a change)
+            st, sc = os.stat(p), os.stat(c)
+            if st.st_nlink > 1 or st.st_size != sc.st_size:  # (shared already; other bytes: a change)
+                continue
+            if sc.st_nlink >= NTFS_LINKS:  # (no links left: it stays a copy, as fetch leaves it)
                 continue
             if not (sha256(p) == h if h else filecmp.cmp(c, p, shallow=False)):
                 continue
@@ -908,7 +910,8 @@ if __name__ == "__main__":
         valued = {"--cache", "--store"}
         roots = [a for i, a in enumerate(args[1:], 1) if not a.startswith("--") and args[i - 1] not in valued]
         import baseline_store  # (the heavy queue: a checkout running a job is left alone)
-        busy = [j["root"] for j in baseline_store.queue() if j.get("state") == "running"]
+        me = {os.getpid(), os.getppid()}  # (relink in its own turn, heavy.py its parent: not a job in the way)
+        busy = [j["root"] for j in baseline_store.queue() if j.get("state") == "running" and j["pid"] not in me]
         total = relink(cache, roots or worktrees(), busy, "--dry-run" in args)
         print(f"{total / 1e9:.2f} GB {'would be ' if '--dry-run' in args else ''}freed")
     else:
