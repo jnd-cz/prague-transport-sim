@@ -31,14 +31,32 @@ DRIVE = """async () => {
   const wait = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
   const p0 = R.at(R.s);
   await wait(() => G.lookups.has(G.keyAt(p0[0], p0[1])));
+  // (what stands on the tiles, where the build has it, tools/tile_objects.py: with the tiles the ground draws)
+  const O = window.tileObjects;
+  const objects = () => ({ held: [...O.held.keys()].sort(), drawn: [...G.drawn.keys()].filter((k) => O.at.has(k)).sort(), fetched: { ...O.fetched },
+    meshes: O.group.children.length, parts: [...new Set(O.group.children.map((m) => m.userData.part))].sort() });
+  if (O) await wait(() => O.settled);
+  const objects0 = O ? objects() : null;
   A.paused = true; // (the test steps the simulation itself; the tiles follow the camera with the frames)
   const lookup = window.groundTiles.lookup;
   const here = () => { const p = R.at(R.s); return { s: R.s, edge: R.place.edge, x: p[0], y: p[1], z: p[2], ground: lookup.height(p[0], p[1]) }; };
-  const out = { opened: A.opened, start: here(), car: A.model.userData.cars[0].position.y };
+  const out = { opened: A.opened, objects0, start: here(), car: A.model.userData.cars[0].position.y };
   // over the first switch faced, as it lies
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
   const n1 = R.nextSwitch(4000);
   out.first = n1 && { dist: n1.dist, legs: n1.legs.length, set: n1.set };
+  // (what stands along the route: the city's stops and signals in the route's order, a post for each; the limit where
+  // it stands, at a faced switch and over the whole route)
+  const L = A.lists;
+  if (L) {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    let lo = Infinity, hi = 0;
+    for (const v of L.limit) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.length, posts: A.posts.children.length,
+      ordered: L.stops.every((st, i) => !i || st.target >= L.stops[i - 1].target), start: L.limitAt(R.s), lo, hi,
+      atSwitch: n1 ? L.limitAt(n1.s + 2) : null, facing: L.facts.facing, general: L.facts.general, floor: L.facts.smallRadius,
+      next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
+  }
   if (!n1) return out;
   const leg1 = n1.legs[n1.set];
   T.eq.setLever(5);
@@ -63,6 +81,7 @@ DRIVE = """async () => {
   const p1 = R.at(R.s);
   out.followed = await wait(() => G.lookups.has(G.keyAt(p1[0], p1[1])) && G.drawn.has(G.keyAt(p1[0], p1[1])));
   out.stopped.at = here();
+  if (O) { await wait(() => O.settled); out.objects1 = objects(); }
   await new Promise((ok) => setTimeout(ok, 300));
   out.panel = document.getElementById('rideBox').textContent;
   return out;
@@ -119,6 +138,27 @@ def main():
             check(r["start"]["ground"] is not None, "no ground under the start")
             check(abs(r["stopped"]["v"]) < 0.05, f"braked for 30 s: {r['stopped']['v']} m/s")
             check("km/h" in r["panel"] and "edge" in r["panel"], f"the panel: {r['panel']!r}")
+        if r.get("objects0"):
+            check(r["objects0"]["fetched"]["tiles"] <= 12, f"the objects of {r['objects0']['fetched']['tiles']} tiles fetched before the ride began (the window round the tram alone)")
+        for name in ("objects0", "objects1"):
+            o = r.get(name)
+            if o:
+                check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+        if r.get("objects1"):
+            check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
+        else:
+            print("(no buildings in data/tiles.json: the tiles' objects not checked)")
+        li = r.get("lists")
+        if li:
+            check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
+            check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+            check(li["floor"] <= li["lo"] and li["hi"] <= li["general"] and li["floor"] <= li["start"] <= li["general"], f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{li['general']})")
+            check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")
+            check(li["made"][0] == li["made"][1], f"the lists of route {li['made'][0]}, the ride's {li['made'][1]}")
+            check("limit" in r.get("panel", "limit") and "next stop" in r.get("panel", "next stop"), f"the panel: {r.get('panel')!r}")
+        else:
+            fails.append("the ride has no lists: data/city.placement.json or data/truth.json not read")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps(r))
     finally:

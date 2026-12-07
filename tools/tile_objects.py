@@ -16,7 +16,10 @@ data/city.graph.json and OSM's building footprints round them (tools/city_osm.py
 - its **sunk foundation**: its points within SINK_FROM m of its lowest come down SINK m (the model's own, no ground);
 - its **class** (CLASSES, src/buildings.js buildingClass): by the OSM building's kind under its centroid, the share of its
   roof that is flat, its height and its footprint's box (the page: the line's OSM footprints);
-- a tree's and a wall point's **ground height**.
+- a wall point's **ground height**;
+- which **trees** stand and each one's crown (tools/tile_trees.py: the rows' samples, a tree under a roof or on a
+  track, a crown narrowed at a facade or lifted over the wire; its size by its place, raised to IPR's surface model's
+  height where that reads more).
 A bridge model (Mosty 3D, `k` 1) is written as it is: the page clips it against the trams' space and the survey's decks
 along the route (route-dependent, the next step's). The landmarks are one city-wide list (stage D step 4), not here.
 
@@ -29,7 +32,8 @@ neighbours are in the window with it). A tile with none of a layer has no file o
   height), per building its vertex count `b`, its class `c` (an index into data/tiles.json layers.buildings.classes),
   `k` (1 a bridge model) where any is one, `lift` (the passage's height, 0 none); the payload Int16 x, y, z per vertex
   of each building's triangles in turn (as data/city.bld.bin), from `o` in `q` m, lift and sinking applied;
-- `trees`: the header's `trees` [[x, y, kind, z]] (the register's kind, z the ground's, null off it);
+- `trees`: the header's `trees`, a tree [x, y, kind, z, bottom, top, radius] (the crown's bottom and top over z, its
+  radius, m), a bush or a container [x, y, kind, z, size] (tools/tile_trees.py);
 - `walls`: the header's `walls` [{p: [[x, y, z]], h}].
 """
 import argparse
@@ -134,8 +138,10 @@ def place_building(P, kind, ground, near_track, kind_at):
     return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
 
 
-def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print):
-    """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts."""
+def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None):
+    """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
+    `plant(trees, placed buildings)`: the trees' records and what became of each (tools/tile_trees.py); without it a
+    tree is its place and its ground alone."""
     out = defaultdict(lambda: defaultdict(list))
     span = Counter()
     t0 = time.time()
@@ -150,7 +156,12 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print):
         if (i + 1) % 20000 == 0:
             log(f"  {i + 1}/{len(B)} buildings ({time.time() - t0:.0f} s)")
     trees = geo.get("trees") or []
-    if trees:
+    planted = None
+    if trees and plant:
+        recs, planted = plant(trees, [rec[0] for layers in out.values() for rec in layers["buildings"]])
+        for r in recs:
+            out[tile_of(r[0], r[1], T, E0, N0)]["trees"].append(r)
+    elif trees:
         X = np.array([t[0] for t in trees], float)
         Y = np.array([t[1] for t in trees], float)
         Z = ground(X, Y)
@@ -164,7 +175,8 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print):
         out[tile_of(*mid, T, E0, N0)]["walls"].append({"p": [[round(x, 2), round(y, 2), round(z, 2) if math.isfinite(z) else None]
                                                               for (x, y), z in zip(p[:, :2].tolist(), Z.tolist())],
                                                         "h": w.get("h")})
-    return out, {"buildings": len(B), "span": dict(span), "trees": len(trees), "walls": len(geo.get("walls") or [])}
+    return out, {"buildings": len(B), "span": dict(span), "trees": len(trees), "walls": len(geo.get("walls") or []),
+                 **({"planted": dict(planted)} if planted is not None else {})}
 
 
 def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
@@ -260,6 +272,15 @@ class CityGround:
             self.sv.pop(next(iter(self.sv)))
         return s
 
+    def surface(self, x, y):
+        """The survey's class of the ground at a point ('road', 'sidewalk', ...), '' where it is none of the survey's."""
+        k = tile_of(x, y, self.T, self.E0, self.N0)
+        if k not in self.names:
+            return ""
+        s = self._survey(k)
+        cid, _, kk = s.hit(np.array([x]), np.array([y]))
+        return s.names[int(cid[0])] if kk[0] >= 0 and s.kinds[int(kk[0])] == "survey" else ""
+
     def __call__(self, xs, ys):
         xs, ys = np.asarray(xs, float), np.asarray(ys, float)
         z = np.full(len(xs), np.nan)
@@ -310,6 +331,46 @@ def city_inputs(root=ROOT, log=print):
     return geo, blob, CityGround(index, root), near_track, kind_at, index, g["build"]
 
 
+def tree_planter(ground, root=ROOT, log=print):
+    """`plant` for cut(): tools/tile_trees.py over the city's tracks with their heights, the tiles' ground and its
+    classes, and IPR's surface model where raw/ has it (else every tree's size is by its place)."""
+    import city_osm
+    import tile_trees
+    _, lines = city_osm.city_tracks(root)
+    z, step = None, 2.0
+    try:
+        with open(os.path.join(root, "data", "city.heights.json"), encoding="utf-8") as f:
+            h = json.load(f)
+        z, step = [[None if v is None else v / 1000 for v in e] if e else None for e in h["z"]], h["step"]
+    except OSError:
+        pass
+    tracks = tile_trees.Tracks(lines, z, step)
+    canopy = None
+    try:
+        import geo
+        from ipr_dsm import IprDsm
+        dsm, (ox, oy) = IprDsm(), geo.ORIGIN
+        ring = [(0.0, 0.0)] + [(d * math.cos(a * math.pi / 4), d * math.sin(a * math.pi / 4)) for d in (tile_trees.CANOPY / 2, tile_trees.CANOPY) for a in range(8)]
+
+        def canopy(xs, ys, zs):
+            top = np.full(len(xs), -np.inf)
+            for dx, dy in ring:
+                v = dsm.sample(xs + dx + ox, ys + dy + oy)
+                top = np.where(np.isfinite(v), np.maximum(top, v), top)
+            return np.where(np.isfinite(top), top - zs, np.nan)
+    except (OSError, ImportError, SystemExit) as e:
+        log(f"the surface model not read ({e}): every tree's size by its place")
+
+    def plant(trees, buildings):
+        t0 = time.time()
+        roofs = tile_trees.Roofs(buildings)
+        log(f"the roofs over the trees: {len(roofs.t)} triangles in {len(roofs.grid)} cells ({time.time() - t0:.0f} s)")
+        recs, what = tile_trees.plant(trees, ground, roofs, tracks, ground.surface, canopy)
+        log(f"the trees: {len(recs)} of {len(trees)} stand ({time.time() - t0:.0f} s)")
+        return recs, what
+    return plant
+
+
 def line_bytes(root=ROOT):
     """{line: the bytes of its buildings, walls and trees today (lineN.bld.bin and lineN.geo.json)}."""
     out = {}
@@ -342,7 +403,7 @@ def main():
     t0 = time.time()
     geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
     T, (E0, N0) = index["tile"], index["origin"]
-    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0)
+    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground))
     sizes = write(out, graph, geo["buildings"]["q"], index)
     m = measure(sizes, counts, index)
     print(f"{counts['buildings']} buildings, {counts['trees']} trees, {counts['walls']} walls to {len(out)} tiles "
@@ -354,6 +415,8 @@ def main():
     cls = Counter(c for layers in out.values() for _, c, _, _ in layers.get("buildings", ()))
     lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
     print("classes:", dict(cls), "lifted over a track:", lifted)
+    if counts.get("planted"):
+        print("the trees, by what became of each:", dict(sorted(counts["planted"].items(), key=lambda kv: -kv[1])))
     return 0
 
 

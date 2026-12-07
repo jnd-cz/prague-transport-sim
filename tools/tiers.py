@@ -36,7 +36,7 @@ KINDS = [
     ("docs", ("*.md", "docs/*", ".claude/*", ".github/*", "LICENSE", "ruff.toml", "CLAUDE.md"),
      "nothing; the PR says so", "all"),
     ("review", ("src/review.js", "src/reviewFindings.js", "src/reviewIndex.js", "src/verdicts.js", "src/reviewView.js",
-                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/freeRide.js", "tools/test_free_ride.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
+                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/tileObjects.js", "src/cityRails.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py, tools/test_review_view.py, tools/test_review_city.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js",

@@ -49,7 +49,7 @@ export async function fetchGroundTiles(load, lineId) {
     const index = await ir.json(), g = index.layers.ground;
     const tiles = index.tiles.filter((t) => t.ground).map((t) => ({ name: t.name, e: t.e, n: t.n, bytes: t.ground.bytes, digest: t.ground.digest }));
     return { layout: { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles },
-      lineLayout: null, buffer: null, graph: index.graph };
+      lineLayout: null, buffer: null, graph: index.graph, index };
   }
   const [jr, ir] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get('data/tiles.json')]);
   if (!jr.ok || !ir.ok) throw new Error(`line ${lineId}: no tiles to stream (data/line${lineId}.ground.json ${jr.status}, data/tiles.json ${ir.status})`);
@@ -61,7 +61,7 @@ export async function fetchGroundTiles(load, lineId) {
     return { name: t.name, e: t.e, n: t.n, bytes: c.ground.bytes, digest: c.ground.digest };
   });
   const layout = { tile: index.tile, origin: index.origin, unit: index.unit, classes: g.classes, draw: g.draw, area: g.area, tiles };
-  return { layout, lineLayout: line, buffer: null, graph: index.graph };
+  return { layout, lineLayout: line, buffer: null, graph: index.graph, index };
 }
 
 const TILE_MAGIC = 0x4c544754; // 'TGTL' (tools/tile_file.py)
