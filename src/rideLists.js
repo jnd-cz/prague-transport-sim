@@ -33,7 +33,7 @@ export class RideLists {
     const F = this.facts, a = Math.max(0, Math.floor(R.s - BEHIND)), n = Math.max(1, Math.ceil(R.route.length) - a + 1);
     const curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const r = R.radiusAt(a + i, 16);
+      const r = R.radiusOf(a + i);
       curve[i] = Math.min(F.general, r < SMALL_RADIUS ? F.smallRadius : Math.max(F.smallRadius, Math.floor(Math.sqrt(F.curveAccel * r) * 3.6)));
     }
     const limit = new Float32Array(n);

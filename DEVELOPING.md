@@ -956,7 +956,8 @@ the tram, four at most, before the page opens, the rest behind it. Its route is 
 (`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
 the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
 the next switch faced, C the view. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
-says otherwise). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
+says otherwise; the way, the curves' radii and each switch's legs from left to right are the build's where the data
+has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city step). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
 line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
 a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
 controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E

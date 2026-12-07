@@ -59,10 +59,13 @@ export function nearestEdge(graph, x, y, room = 60) {
 
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
-  // heights; `start`: { edge, off, dir }; `length`: the tram's (m)
-  constructor(graph, tracks, step, start, length) {
+  // heights; `start`: { edge, off, dir }; `length`: the tram's (m); `drive`: data/city.drive.json (tools/edge_drive.py:
+  // the edges' radii and the switches' legs from left to right) or null, read from the graph's points then
+  constructor(graph, tracks, step, start, length, drive = null) {
     this.graph = graph;
     this.step = step;
+    this.curves = drive?.curve || null;
+    this.legs = drive ? new Map(drive.switches.trunk.map((k, i) => [k, drive.switches.legs[i]])) : null;
     this.zs = new Map(tracks.filter((t) => t.zs).map((t) => [t.e, t.zs]));
     this.ended = false; // the track ends within the route made
     // (the tram's rear stands on the start's edge: the route begins a tram's length and a little behind its front)
@@ -127,6 +130,13 @@ export class FreeRide {
     const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
     return turn > 1e-5 ? span / turn : 1e6;
   }
+  // the curve's radius at s as the limits read it: the build's for the edge there, else from the route's points over 16 m
+  radiusOf(s) {
+    if (!this.curves) return this.radiusAt(s, 16);
+    const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)], r = this.curves.r[p.edge];
+    const v = r?.[Math.max(0, Math.min(r.length - 1, Math.round((p.from + (q - p.s0) * p.k) / this.curves.step)))];
+    return v || 1e6;
+  }
   // the point `lateral` m to the left of the track at s, and the track's heading there
   offset(s, lateral) {
     const p = this.at(s), h = this.heading(s, 3);
@@ -142,7 +152,7 @@ export class FreeRide {
       if (!p.facing || p.s1 < this.s) continue;
       const here = this.at(p.s1), h = this.heading(p.s1 - 3);
       const side = (leg) => { const t = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK); return h[0] * (t[1] - here[1]) - h[1] * (t[0] - here[0]); };
-      const legs = [...p.facing.legs].sort((a, b) => side(b) - side(a));
+      const legs = this.legs?.get(p.facing.trunk) ?? [...p.facing.legs].sort((a, b) => side(b) - side(a));
       return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i };
     }
     return null;

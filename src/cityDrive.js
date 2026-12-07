@@ -39,7 +39,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // The way the trams run on the start's edge: the way the timetable's routes take it (data/city.routes.json, by their
   // trips), as the stops and signals stand for that way; an edge no route takes, from its first node on. `dir` in the
   // address (1 or -1) says otherwise.
-  let way = dir === 1 || dir === -1 ? dir : 0;
+  // (the build's facts of the edges, tools/edge_drive.py, where the data has them: the way, the radii, the switches' sides)
+  let drive = null;
+  try {
+    const dr = await load.get('data/city.drive.json');
+    if (dr.ok) { drive = await dr.json(); if (drive.graph !== graph.build) { console.warn('free ride: data/city.drive.json is of another graph build, not read'); drive = null; } }
+  } catch (e) { console.warn('free ride: the edges\' driving facts not read', e); }
+  let way = dir === 1 || dir === -1 ? dir : drive ? drive.dir[start.edge] || 1 : 0;
   if (!way) {
     try {
       const rr = await load.get('data/city.routes.json');
@@ -47,7 +53,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     } catch (e) { console.warn('free ride: the routes not read, the start runs from its edge\'s first node on', e); }
     way = way < 0 ? -1 : 1;
   }
-  const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length);
+  const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive);
   tram.place = ride.place;
   tram.eq.mode = 'arcade';
   const model = makeT3({ line: '', cars: 1 });
@@ -107,7 +113,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // tiles' window loaded what lies round the origin first)
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
-  const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, dir: way };
+  const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, dir: way, drive: !!drive };
   console.log(`free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
   load.finish();
 
