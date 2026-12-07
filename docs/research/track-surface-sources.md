@@ -77,6 +77,24 @@ lidar changes on the same edge at 95. The distance between the two: a quarter wi
 three quarters within 125 m; 46 % within 30 m. So the scheme gives the class and the lidar, a crossing's hole or a
 junction's end gives the border.
 
+## Where they part, looked at on the orthophoto
+
+17 places from the longest disagreeing runs, each a 90 m picture of IPR's leaf-off flight of April 2026
+(`tools/place_picture.py --at=x,y --half 45 --no-edges --no-platforms`), read by eye:
+
+| the two sources | places looked at | right |
+|---|---|---|
+| the list says grass, the scheme paved, in mid-stretch | Bořislavka – Na Pískách (−3721, 1787), Hadovka (−2922, 1780), Sídliště Petřiny – Petřiny (−5614, 787), Zborov (5309, −1874), Limuzská (5723, −1889) | the list, 5 of 5: a green band between the kerbs |
+| the same at a structure | Bohemians (1942, −2654, the bridge over the Botič), Kubánské náměstí (3686, −2550, the loop) | the scheme, 2 of 2: paved; under the railway bridge at Otakarova (1169, −2538) the track is hidden |
+| the lidar says open, the scheme paved | Vozovna Vokovice – Nad Džbánem (−6099, 1531), Sídliště Hloubětín – Lehovec (9077, 927), Zahradní Město (5761, −3892), Hostivařská – Nádraží Hostivař (7442, −4922), Střelničná – Kyselova (3483, 3873) | the lidar, 5 of 5: sleepers in ballast |
+| no fact, the scheme says open, the lidar level | Říčanova – Břevnovský klášter (−4707, 99), Ládví – Štěpničná (4348, 3871) | the scheme, 2 of 2: sleepers in ballast, drawn as panels today |
+| no fact, the scheme says grass | Invalidovna (3367, 768), Hradčanská (−920, 1271) | the scheme, 2 of 2: grass, drawn as panels today |
+
+So a source that looked at the place (the list, the lidar) wins over the scheme, and the scheme wins over the
+default. Where the scheme paves the list's grass on Evropská it draws asphalt with 49E1: perhaps the cover the
+green was laid on. At the two places of the fourth row our rails lie level with the lidar's ballast, where open
+track stands 0.18 m over it: the heights there are suspect (noted on #732).
+
 ## The rails
 
 The scheme also draws where the rails are 49E1 (flat-bottom, on sleepers or in grass) and not grooved: **79 km** of
@@ -89,8 +107,9 @@ A rule order that the numbers support, to be tried on the styles' own checks:
 
 1. The maintainer's marks and answers, as now.
 2. Open track from the lidar where a survey gave the height, as now; elsewhere from the scheme (17.9 km).
-3. Grass from the list and the survey, as now; the scheme's grass where neither has it (6.5 km), and the list's
-   stretches cut where the scheme paves 60 m or more (5.5 km), both after a sample of cards (#729).
+3. Grass from the list and the survey, as now, and kept where the scheme paves it in mid-stretch (the list was
+   right at 5 of 5); the scheme's grass where neither has it (6.5 km; right at 2 of 2). On a bridge and round a loop
+   the scheme's paving cuts the list's stretch (right at 2 of 2).
 4. The paved class from the scheme in place of `panels` (140 km), and at junctions in place of `embedded` where it
    says setts (17.5 km).
 5. Depots and yards keep the default (25 km).
@@ -102,6 +121,6 @@ setts and panels stand the same height over the bed. A style for concrete pavers
 ## Not done
 
 - No rule was changed and nothing was rebuilt.
-- The orthophoto was not read: it would tell grass from paved where the list and the scheme part.
+- The orthophoto was read by eye at 17 places only; a greenness measure along every track would settle grass against paved everywhere, and needs the flight's tiles for 346 km of track.
 - The lists of runs come from a scratch script over the tool's output; the tables above are repeated by
   `ipr_track_scheme.py --calibrate`.
