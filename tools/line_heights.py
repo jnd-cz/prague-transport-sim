@@ -86,6 +86,8 @@ TIGHT = 0.95        # a solved curve under this share of the floor is a place fo
 NEAR_MEET = 2.0  # m: two tracks meeting a third this near each other along it meet each other too (Ke Stírce: two
                  # track ends 0.65 m apart on a third track, 9 cm apart in height, pinned it to both)
 HOLD_WEIGHT = 1e-3  # a held bin's pull towards the straight line across its hold
+BRIDGE_ARCHIVE = 1.5  # m: on a bridged hold without a deck in the surface model, an archive height this near the line
+                      # between the hold's sides is the old deck's rail, not the ground under it
 BRIDGE_END_STEP = 0.15  # m: a known height at a bridged hold's end this far off the line of the two beyond it is not the track's
 DECK_BESIDE = 4  # bins of known heights each side of a bridged hold where the surface model is read against the rails
 BRIDGE_EASE, BRIDGE_BASE = 60.0, 20.0  # m: a hold bridged on a structure comes from each side's grade, measured over
@@ -199,8 +201,9 @@ def surface_fill(chs, lifts, decks=None):
                     # (the surface model along the hold, where it is a deck's: whole and no steeper than a track. The
                     # curve then follows its shape between the heights at both sides, solve_run)
                     top = [decks(h['xy']) if decks else None for h in run]
-                    deck = all(v is not None for v in top) and not any(abs(q - p) > MAX_GRADE * (b['s'] - a['s'])
-                                                                         for p, q, a, b in zip(top, top[1:], run, run[1:]))
+                    # (never in a tunnel: the model there is the hill or the hall over the track)
+                    deck = (all(v is not None for v in top) and not any('tunnel_unverified' in (h.get('flags') or ()) for h in run)
+                            and not any(abs(q - p) > MAX_GRADE * (b['s'] - a['s']) for p, q, a, b in zip(top, top[1:], run, run[1:])))
                     # (a pole, a railing or a tram in the model is one cell: the median of three bins along the hold)
                     flat = [sorted(top[max(0, i - 1):i + 2])[len(top[max(0, i - 1):i + 2]) // 2] for i in range(len(top))] if deck else top
                     for h, v in zip(run, flat):
@@ -228,6 +231,30 @@ def surface_fill(chs, lifts, decks=None):
                     beside = [y for y in bins[max(0, lo - DECK_BESIDE):lo] + bins[hi:hi + DECK_BESIDE] if y.get('z') is not None]
                     if deck:
                         bins[lo]['deck_beside'] = [(y['s'], decks(y['xy'])) for y in beside]
+                    elif lo > 0 and hi < len(bins) and bins[lo - 1].get('z') is not None and bins[hi].get('z') is not None:
+                        # (no deck in the model, a bridge taken down since: the archive's rail heights on it, those
+                        # within BRIDGE_ARCHIVE of the line between the hold's sides. Libeňský most's east part, in
+                        # rebuilding: 114 of the archive's 174 heights lie on the old deck, 190.0-192.4 m, the rest on
+                        # the ground 6 m under it, and the line alone ran 0.9 m under the deck's level stretch)
+                        (s0, z0), (s1, z1) = ((bins[k]['s'], bins[k]['z']) for k in (lo - 1, hi))
+                        for h in bins[lo:hi]:
+                            a = h.get('archive')
+                            if a is not None and abs(a - (z0 + (z1 - z0) * (h['s'] - s0) / (s1 - s0))) <= BRIDGE_ARCHIVE:
+                                h['z'], h['w'], h['src'] = round(a, 3), 1.0, 'dtmp'
+                                filled += BIN
+                                left -= BIN
+                        # (a bin where the archive has both the deck and the ground under it reads between them: of
+                        # the heights on and beside the hold, one under the line between its two neighbours is not
+                        # the rail's and goes back to the curve, until none is)
+                        pts = [h for h in bins[max(0, lo - DECK_BESIDE):hi + DECK_BESIDE] if h.get('z') is not None]
+                        while True:
+                            low = [(p['z'] - (a['z'] + (b['z'] - a['z']) * (p['s'] - a['s']) / (b['s'] - a['s'])), i)
+                                   for i, (a, p, b) in enumerate(zip(pts, pts[1:], pts[2:]), 1)]
+                            worst = min(low, default=(0.0, 0))
+                            if worst[0] >= -BRIDGE_END_STEP:
+                                break
+                            h = pts.pop(worst[1])
+                            h['z'], h['w'], h['src'], h['bridge'] = None, 0.0, None, True
                     left += BIN * len(run)
                     run = []
                 for h, on_structure in zip(run if not steep else [], structure):
@@ -1429,6 +1456,8 @@ def fill_gaps(pts, zs, srcs, surface, step=OUT_STEP):
             shift = (a if b is None else b if a is None else a + (b - a) * u) if (a is not None or b is not None) else 0.0
             if steep and k > 0 and j + 1 < n:
                 v, shift = zs[k - 1] + (zs[j + 1] - zs[k - 1]) * u, 0.0
+            elif steep and (k > 0 or j + 1 < n):   # (a track's end under a roof or a hill: level from its last known height)
+                v, shift = (zs[k - 1] if k > 0 else zs[j + 1]), 0.0
             zs[k + i] = round(v + shift, 3)
             if srcs is not None:
                 srcs[k + i] = 'surface'
