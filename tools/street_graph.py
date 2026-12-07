@@ -27,7 +27,8 @@ for the city, not per line, part of the baseline every line is driven on).
   an edge of at most JOIN m links two of them, JOIN_ONE m where it is one-way or a link (a dual carriageway's crossing
   is four of OSM's nodes; a bridge's edge or a motorway's joins none: an interchange's ramps meet it at merges; nor
   does an edge with a stop line or crossing mapped inside it, where a car may stop; the maintainer's word on a pair of
-  nodes, data/truth.json streetJunctions from tools/junction_review.py's cards, wins over the rule);
+  nodes, data/truth.json streetJunctions from tools/junction_review.py's cards, wins over the rule; where it says
+  cars still wait on the edge inside one junction, the edge is an approach of it too, `inner`);
   and per junction
   its **approaches**: each edge a car may enter it by, with the **stop place** on it (mm from the edge's `a`):
   OSM's stop line where one is mapped on it within STOP_REACH m (traffic signals, stop, give way, by their direction),
@@ -95,7 +96,9 @@ SNAP = 3.0       # m: OSM's node of the way on a tram way this near a crossing i
 TOUCH = 1.2      # m: a road's node this near a track it does not cross meets it there (a side street ending on the
                  # tram's street: its cars cross the track turning; tools/city_placement.py HIT)
 JOIN = 15.0      # m: a road edge this short between two nodes of three edges or more joins them into one junction
-JOIN_ONE = 20.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane)
+JOIN_ONE = 28.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane); the
+#                  maintainer's cards (#16, 2026-12-07): one-way or link edges up to 20 m one junction 14 of 16, 20-28
+#                  m 11 of 12, 28-30 m 0 of 2 (two-way edges stay at JOIN: over 15 m one 3 of the sample's 14)
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
 CLEAR = 1.5      # m: the least a stop line stands from the street's start (another junction)
 # m before a zebra's crossing node (mid-crosswalk) the stop line stands where none is mapped: OSM's own signal stop
@@ -510,10 +513,11 @@ def on_street(G, chain, far):
             return ei, d, (L - f if d > 0 else f)
 
 
-def approaches(G, groups, of, places):
+def approaches(G, groups, of, places, stops=None):
     """Each junction's approaches: [{edge, dir, junction, stop: m from a, src, sig, kind, lanes}], `stopEdge` [edge,
     dir] where the stop line lies on an edge before the approach's own. `places` {edge: [(m, kind, OSM node, its
-    direction 1/-1/0 along the edge or None)]}: the stop lines and crossings mapped on it.
+    direction 1/-1/0 along the edge or None)]}: the stop lines and crossings mapped on it. `stops` {node pair: OSM node
+    or True}: an edge inside a junction cars still wait on (junction_stops), an approach of it too (`inner`).
     The stop line: OSM's on the approach's edge (`osm`), else CLEAR before its zebra (`zebra`); else the same back
     along the street through its own nodes, where OSM splits a street into ways (STOP_REACH from the node); else
     the junction's edge, EDGE_AT before its node, within the street (`edge`). (Before #1035 the last was the node
@@ -527,8 +531,13 @@ def approaches(G, groups, of, places):
         for d, end in ((1, e["b"]), (-1, e["a"])):
             j = of[end]
             start = e["a"] if d > 0 else e["b"]
-            if j < 0 or of[start] == j:
+            if j < 0:
                 continue
+            inner = of[start] == j
+            if inner:    # (inside its junction: an approach only where the maintainer says cars wait on it)
+                w = (stops or {}).get(pair(G, e))
+                if not w or (w is not True and w != G.nodes[end]["id"]):
+                    continue
             if e["oneway"] and e["oneway"] != d:
                 continue
             L = e["length"]
@@ -570,7 +579,8 @@ def approaches(G, groups, of, places):
                 if q != ei:
                     where = [q, dq]
             out.append({"edge": ei, "dir": d, "junction": j, "stop": stop, "src": src, "sig": sig, "kind": kind,
-                        "lanes": e["lanes"][0 if d > 0 else 1], **({"stopEdge": where} if where else {})})
+                        "lanes": e["lanes"][0 if d > 0 else 1], **({"stopEdge": where} if where else {}),
+                        **({"inner": True} if inner else {})})
     return out
 
 
@@ -763,6 +773,15 @@ def junction_facts(root=ROOT):
     return {tuple(f["nodes"]): bool(f["join"]) for f in truth.get("streetJunctions", {}).get("facts", [])}
 
 
+def junction_stops(root=ROOT):
+    """The maintainer's stop lines inside one junction (data/truth.json streetJunctions `stop`): {(node, node): the OSM
+    node the cars wait before, or True each way the edge is driven}."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        truth = json.load(f)
+    return {tuple(f["nodes"]): f["stop"] for f in truth.get("streetJunctions", {}).get("facts", [])
+            if f.get("join") and f.get("stop")}
+
+
 def read_osm(cells, xy, src=None):
     """OSM's highway ways touching the tiles `cells`, the tram ways' nodes, and the tagged nodes of the highways (stop
     lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
@@ -786,7 +805,7 @@ def read_osm(cells, xy, src=None):
     return keep, tram_nodes, tagged
 
 
-def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_facts=None):
+def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_facts=None, junction_stops=None):
     """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`; `survey`
     the survey's walking areas (read_survey), which give the streets their sidewalks (`on` 1 or 3, the edges' `side`)."""
     t0 = time.time()
@@ -915,7 +934,7 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     # (a stop line or crossing mapped inside an edge, not at its ends: a car may stop there, so its ends are two junctions)
     held = {ei for ei, v in places.items() for m, *_ in v if 0.5 < m < R.edges[ei]["length"] - 0.5}
     groups, of = junctions(R, held=held, facts=junction_facts)
-    app = approaches(R, groups, of, crossing_ways(osm_ways, R, places))
+    app = approaches(R, groups, of, crossing_ways(osm_ways, R, places), junction_stops)
     log(f"graphs: roads {len(R.nodes)} nodes, {len(R.edges)} edges, {len(groups)} junctions, {len(app)} approaches; "
         f"footways {len(Fg.nodes)} nodes, {len(Fg.edges)} edges; crossings {len(crossings)} "
         f"({time.time() - t0:.0f} s)")
@@ -1148,7 +1167,8 @@ def main():
     print(f"OSM read: {len(osm_ways)} highway ways in the city's {len(cells)} tiles ({time.time() - t0:.0f} s)")
     survey = read_survey()
     print(f"survey: {len(survey)} sidewalk and cycle areas ({time.time() - t0:.0f} s)")
-    res = build(osm_ways, tram_nodes, tagged, g, survey=survey, junction_facts=junction_facts())
+    res = build(osm_ways, tram_nodes, tagged, g, survey=survey, junction_facts=junction_facts(),
+                junction_stops=junction_stops())
     if a.stats:
         routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
 

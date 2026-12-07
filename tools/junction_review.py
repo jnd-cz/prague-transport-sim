@@ -29,9 +29,31 @@ import street_graph as sg  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ISSUE, LINE, SET, KIND = 16, "17", "street-junctions.json", "junction join"
 ONE = "one junction: a car drives on between them, no stop line"
+ONE_STOP = "one junction, but a stop line between: cars wait on this edge under the same signals"
 TWO = "two junctions: a stop line between them, or a place a car waits"
 UNSURE = "unsure"
-OPTIONS = [ONE, TWO, UNSURE]
+OPTIONS = [ONE, ONE_STOP, TWO, UNSURE]
+# The maintainer's notes on the first set's answers, read (2026-12-07; the unclear ones checked on the orthophoto):
+# {id: (join, stop, why)}, `stop` the OSM node the cars on the edge wait before, or True each way it is driven. One
+# junction is one controller: a large junction's inner link may still carry a stop line (Ohrada, Kbelská, Spojovací).
+NOTED = {
+    "junction@306268240-306268750": (True, True, "one junction, a stop line between"),
+    "junction@344481243-344481246": (True, True, "one junction, a stop line between"),
+    "junction@8705190881-8705246417": (True, True, "a stop line, the arm part of the larger junction"),
+    "junction@21303849-8705246417": (True, True, "a stop line, the arm part of the larger junction"),
+    "junction@21262875-30727076": (True, True, "a stop line, part of the larger junction"),
+    "junction@306266916-344481243": (True, 306266916, "the stop line at the node's end: before the side entry's "
+                                     "node, eastward (orthophoto)"),
+    "junction@29527230-306266916": (True, None, "a side entry under the large junction, entered from the lane by it"),
+    "junction@473232769-6269777213": (False, None, "an independent side arm: the far node a merge, the stop line at "
+                                      "the near one (orthophoto)"),
+    "junction@21311255-1464415432": (False, None, "an unrelated side street, not signalled"),
+    "junction@25670170-475086063": (False, None, "independent arms, no signals, no stop line"),
+    "junction@25936259-421940785": (False, None, "a T junction and a private property's gate across the street, "
+                                    "unsignalled (orthophoto)"),
+    "junction@25973399-371174513": (False, None, "the stop line at the south node, the main street's junction; the "
+                                    "north node a parking lot's T (orthophoto)"),
+}
 BANDS = (10.0, 15.0, 20.0, 25.0, 30.0)    # m: the sample's bands of edge length (the caps tried: 15 and 20 m)
 PER = 5    # cards a band and kind
 MAIN = {c for c in sg.CLASSES if c.split("_")[0] in ("trunk", "primary", "secondary", "tertiary")}
@@ -44,8 +66,10 @@ PLACE_SHORT = 10.0     # m: the shortest edge asked about there (shorter ones ev
 PLACE_LONG = 60.0      # m: the longest
 PLACE_MAX = 8          # cards a place: the main streets' first, then the nearest
 NOTE = ("The maintainer's word on which of OSM's road nodes are one junction (tools/junction_review.py, #16): `nodes` the "
-        "two OSM nodes an edge of the road graph links, `join` whether they are one junction (a car drives on between "
-        "them without a stop line); tools/street_graph.py junction_facts joins or parts them whatever its rule says.")
+        "two OSM nodes an edge of the road graph links, `join` whether they are one junction (one controller: a car "
+        "drives on between them), `stop` where cars still wait on the edge inside it (the OSM node they wait before, "
+        "or true each way the edge is driven); tools/street_graph.py junction_facts joins or parts them whatever its "
+        "rule says, junction_stops makes the edge an approach of its own junction.")
 READER = ("tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; "
           "tools/junction_review.py --import writes it (#16)")
 
@@ -176,7 +200,7 @@ def write_set(root=ROOT):
     from atomic import replacing
     out = {"schema": 1, "issue": ISSUE, "line": LINE, "graph": g["build"],
            "title": "Which of OSM's road nodes are one junction: the cap of the junction rule",
-           "rule": "Are the two orange nodes one junction, a car driving on between them without a stop line?",
+           "rule": "Are the two orange nodes one junction (one set of signals), and do cars wait on the edge between them?",
            "places": {k: [round(v[0], 2), round(v[1], 2)] for k, v in places.items()}, "findings": found}
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=1)
@@ -188,12 +212,17 @@ def write_set(root=ROOT):
 
 
 def fact(c, r, day):
-    """A fact of an answer, or a str: why it is held."""
+    """A fact of an answer, or a str: why it is held. `stop` where cars wait on a joined edge (ONE_STOP, NOTED)."""
     v = r["v"]
-    if v not in (ONE, TWO):
+    noted = NOTED.get(c["id"])
+    if v not in (ONE, ONE_STOP, TWO) and not noted:
         return "unsure" if v == UNSURE else f"not one of the card's answers ({v})"
     source = f"maintainer, review reports/review/{SET}, {day} (#{ISSUE}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
-    return {"id": c["id"], "nodes": c["nodes"], "join": v == ONE, "length": c["length"], "cls": c["cls"],
+    join, stop = (v in (ONE, ONE_STOP)), (True if v == ONE_STOP else None)
+    if noted:
+        join, stop = noted[0], noted[1]
+        source += f"; read as {'one junction' if join else 'two junctions'}{', a stop line between' if stop else ''}: {noted[2]}"
+    return {"id": c["id"], "nodes": c["nodes"], "join": join, **({"stop": stop} if stop else {}), "length": c["length"], "cls": c["cls"],
             "oneway": c["oneway"], **({"place": c["place"]} if c.get("place") else {}), "x": c["x"], "y": c["y"],
             "source": source}
 

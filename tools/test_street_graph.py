@@ -206,6 +206,15 @@ class Graphs(unittest.TestCase):
                        junction_facts={(2, 3): True})
         (j,) = [v for v in res["junctions"] if len(v) > 1]
         self.assertEqual(sorted(res["roads"].nodes[i]["id"] for i in j), [2, 3])
+        self.assertFalse(any(a.get("inner") for a in res["approaches"]))
+        # (one junction, but cars wait on the piece before node 3 (#16's answers): an approach of its own junction)
+        res = sg.build(ways2, set(), tagged, graph_of([((500, 500), (600, 500))]), log=lambda *a: None,
+                       junction_facts={(2, 3): True}, junction_stops={(2, 3): 3})
+        R = res["roads"]
+        (a,) = [a for a in res["approaches"] if a.get("inner")]
+        e = R.edges[a["edge"]]
+        self.assertEqual((round(e["length"]), R.nodes[e["b"] if a["dir"] > 0 else e["a"]]["id"]), (12, 3))
+        self.assertEqual(a["junction"], next(k for k, v in enumerate(res["junctions"]) if len(v) > 1))
 
 
 class Sidewalks(unittest.TestCase):

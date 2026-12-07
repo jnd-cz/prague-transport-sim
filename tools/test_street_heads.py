@@ -7,6 +7,7 @@ points at the car head's spot and at the zebra's south end."""
 import os
 import sys
 import unittest
+from collections import defaultdict
 
 import numpy as np
 
@@ -47,7 +48,7 @@ class Heads(unittest.TestCase):
         self.ctl = sh.junction_ctl(self.R, roads["junctions"])
         # (the survey: a signal at the western approach's spot, 1 m past its stop line and its lane's 3.25 m plus 1 m
         # to the right, i.e. south; one at the zebra's south end)
-        self.S = np.array([[-9.0, -4.4], [-15.3, -8.2]])
+        self.S = np.array([[-9.0, -4.4], [-15.3, -3.6]])
         self.T = sh.survey_tree(self.S)
 
     def test_the_controller_is_the_junctions_lowest_osm_node(self):
@@ -103,13 +104,29 @@ class Heads(unittest.TestCase):
         walk, none = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,
                                      {2})
         self.assertEqual(none, [])
-        self.assertEqual(sorted(h["stop"] for h in walk), [[-15.0, -8.0], [-15.0, 8.0]])
+        # (no survey there: the segment spans the street's lanes, one each way of 3.25 m)
+        self.assertEqual(sorted(h["stop"] for h in walk), [[-15.0, -3.25], [-15.0, 3.25]])
         s = {tuple(h["stop"]): h for h in walk}
-        self.assertEqual((s[(-15.0, -8.0)]["cls"], s[(-15.0, -8.0)]["pole"]), ("survey", [-15.3, -8.2]))
-        self.assertEqual((s[(-15.0, 8.0)]["cls"], s[(-15.0, 8.0)]["faces"]), ("end", [-15.0, -8.0]))
+        self.assertEqual((s[(-15.0, -3.25)]["cls"], s[(-15.0, -3.25)]["pole"]), ("survey", [-15.3, -3.6]))
+        self.assertEqual((s[(-15.0, 3.25)]["cls"], s[(-15.0, 3.25)]["faces"]), ("lanes", [-15.0, -3.25]))
         self.assertTrue(all(h["ctl"] == "j4" and h["group"] == "walk@r2" and h.get("button") for h in walk))
-        self.assertEqual(walk[0]["moves"], {"crossing": "r2", "roads": [10]})
+        self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
 
+    def test_an_island_parts_the_walk_into_segments_each_with_its_two_heads(self):
+        # (the survey: the carriageway each way, an island 2 m deep between, 2 m off the crossing's node)
+        box = lambda c, y0, y1: {"c": c, "l": 0, "r": [[-30, y0, 0], [0, y0, 0], [0, y1, 0], [-30, y1, 0]]}  # noqa: E731
+        areas, atree = sh.survey_areas({"areas": [box("road", -6, -2), box("island", -2, 0.5), box("road", 0.5, 6),
+                                                  box("sidewalk", -9, -6), box("sidewalk", 6, 9)]})
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        walk, _ = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,
+                                  set(), None, areas, atree)
+        by = defaultdict(list)
+        for h in walk:
+            by[h["group"]].append(sorted(h["stop"]))
+        # (the crossing's node lies on the island, within 1 m of the far run: that segment its own; the near one, no
+        # crossing mapped on it, the walk's by its order)
+        self.assertEqual(dict(by), {"walk@r2": [[-15.0, 0.5], [-15.0, 6.0]], "walk@r2~0": [[-15.0, -6.0], [-15.0, -2.0]]})
+        self.assertTrue(all(h["cls"] in ("end", "survey") and h["basis"] == "survey" for h in walk))
 
     def test_a_level_crossing_off_the_junctions_node_is_the_junctions(self):
         # (a tram crossing the side street 12 m south of the junction: its own node, the junction found along the road)

@@ -190,6 +190,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     3 m of the junction's node: OSM tags a signalled junction's node itself (`AT_NODE`).
   - Where the approach's own kerb begins (the survey's sidewalk settling within 1.5 m of its running offset) predicts
     OSM's lines worse than one distance (median error 5.9 m against 4.2 m) and is found for 210 of 667: not used.
+  - The maintainer's cards (2026-12-07, 43 answered): where OSM maps the line (car/spot, car/survey) it held within
+    1.5 m for 13 of 14 (one 3.7 m); at the junction's edge 7 of 10 moved, by -16 to +5.5 m (two where OSM's node is
+    itself at the junction's mouth, the line at the node), 3 had no head (a side lane and a one-way street meeting a
+    signalled junction unsignalled): no one distance fits, the answers are facts. All 10 heads on a compound
+    junction's inner link had none (`INNER`): no head there. Car heads hang mid-arm over the lane, 2.1-7.3 m from the
+    survey's pole on the right (14 answers): the facts keep the head (`arm`) and the pole (`ARM`).
+- **One junction is one controller** (#16's cards, 74 answered 2026-12-07, `tools/junction_review.py`): an edge
+  between two of OSM's nodes is "one junction" when one set of signals covers both, and a large junction's inner
+  link may still carry a stop line (Ohrada's 56-59 m links, Kbelská's 37-51 m, Spojovací's 43 m: the facts' `stop`,
+  an approach `inner` of its own junction). One-way or link edges: one junction 14 of 16 up to 20 m, 11 of 12 at
+  20-28 m, 0 of 2 at 28-30 m (`JOIN_ONE` 28 m); two-way over 15 m 3 of the sample's 14 (`JOIN` stays 15 m). Of the
+  named places Balabenka's edges were two junctions 7 of 8: its side arms are a merge and independent T junctions.
+- **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
+  2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
+  maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas
+  (data/city.dtm.json) part a walk where an island, median or sidewalk is 1 m deep or more between the carriageway
+  and track areas crossed; tracks in the carriageway with no island are one segment with it (no place to wait).
 - **Bicycles in OSM's Prague** (#16, the flags on the road and footway graphs; the maintainer, 2026-12-06: no graph of
   their own): painted lanes on 114 km of street a way, shared lanes' marks 81 km, shared bus lanes 29 km, contraflow
   lanes 5 km, one-way streets bikes ride both ways 75 km; cycleways 152 km (137 shared with walkers, `foot=designated`),
