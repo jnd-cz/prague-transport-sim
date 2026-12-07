@@ -265,6 +265,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
 | `features` | `lineN.features.json` | the feature layer (#14): every placed object as a record with its source's id, kind, place, heading and mount; now the archive survey's points (raw answers fetched by `dtm_points.py --refresh`) and the surveyed shelter footprints (`docs/decisions/2026-11-28-feature-layer.md`; `--geojson OUT` writes them for a review) |
 | `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails; the city's edges the same way (filled from the surface, their ends joined where they meet: `write_graph_heights`, #715), so who draws an edge reads only the file |
+| `deck_fit` (a line after the heights; `--city` once, first of the city's steps after them) | `lineN.dtm.json`, `city.dtm.json` (in place) | the survey's decks laid to their ways once the rails are solved (#1018): a track's deck at its rails, a road flush beside it too, a road bridge extruded from its ends, a track on a structure with no deck given one (`inv` 2); an area it changes keeps the survey's rings as `r0` / `h0`, which the rails' staging reads (`track_decks.survey_areas`), so the step run again writes the same (line 9: 23 s; the city 3 min, 2.6 GB) |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
 | `edge_structures` (once, after the heights) | `city.decks.json` | every edge's spans, decks, walled ramps and the roads under it, from the built top of rail (`city.heights.json`, which `line_heights` writes with the lines') |
@@ -1114,7 +1115,7 @@ the pinned #291 and only proposes.
 - Every job that keeps several cores or GBs busy for over a minute waits for the machine's other heavy jobs and
   holds its turn, so that it does not spoil another's measurement (#516). These take their
   turn themselves: `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py`;
-  `build_line.py`, `dtm.py`, `line_heights.py`, `import_track_heights.py`, `street_profile.py` and
+  `build_line.py`, `dtm.py`, `line_heights.py`, `deck_fit.py`, `import_track_heights.py`, `street_profile.py` and
   `ground_partition.py` when run alone; `city_ground.py`; `ground_place.py` for several places or `--rings` (one place runs as it
   is); `test_all.py` for the whole suite (`tools/test_heavy.py` holds this list to the code). Anything else runs
   through `heavy.py`.

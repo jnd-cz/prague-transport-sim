@@ -41,6 +41,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `cross_level.py` (-P -E): Cross level of street track from the road's crossfall (#538): the rails of a track in a sloping… · DEVELOPING.md › The single steps
 - `data_reference.py` (-I): Read-only published data and temporary git references for shot.py and datadiff.py (#158).
 - `datadiff.py` (-I): Compare working data with published cache blobs, per class and place (#158). · DEVELOPING.md › Compare a view or rebuilt data
+- `deck_drive.py` (-P -E): The city's car roads and tram tracks driven over the survey's decks every metre, the deck read as the page reads it
+- `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one structure, one surface. · DEVELOPING.md › Heavy jobs
 - `deploy.py` (-P -E): Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-r… · DEVELOPING.md › To a web host
 - `di_network.py` (-P -E): DI's track network as a graph, and routes matched over it (#237). · DEVELOPING.md › The single steps
 - `di_tracks.py` (-P -E): DI's track records as chains (#20, #237): the current DTM transport layer (DI) and the archived DTMP axes.
@@ -53,6 +55,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `dtm_packages.py` (-P -E): One ZPS month per district: CURRENT's snapshot, otherwise the… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
 - `dtm_points.py` (-P -E) · DEVELOPING.md › The city's steps
 - `dtm_schema.py` (-I): Inspect and compare DTM download schemas without changing the sour… · DATA.md › Regional DTM monthly downloads and JVF transition (#63)
+- `dtmp_lines.py` (-P -E): The archived technical map's street lines at the city's bridges: road and pat… · DATA.md › Archived DTMP street lines at the bridges
 - `dtmp_tracks.py` (-P -E): Archived DTMP tram axes and height fallback assessment for the DI districts (#61). · DATA.md › Archived DTMP track heights
 - `edge_beds.py` (-P -E): The bed of every edge of the city's track graph (#715 step 4, stage C): how far the track's style reaches to each
 - `edge_cant.py` (-P -E): The cant on every edge of the city's graph (#715 step 4, stage C): a line's `cant` along its route, once for each

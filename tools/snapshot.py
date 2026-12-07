@@ -123,6 +123,12 @@ SOURCES = [
      "source": "Archived DTMP tram track axes, CTMTP_KOD=55010, https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; query batches, dates and hashes in provenance.json",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
      "refresh": "python -P -E tools/dtmp_tracks.py --fetch --acquire-only; inspect offline with tools/dtmp_tracks.py before snapshot publication"},
+    {"name": "dtmp-lines", "globs": ["raw/dtmp-lines/*.json"],
+     "source": "Archived DTMP street lines at the city's bridges (road and path edges, railings, barriers, bridge lines: the "
+               "codes of tools/dtmp_lines.py CODES), https://gs-pub.praha.eu/arcgis/rest/services/dtmp/dtmp/MapServer/10; "
+               "the boxes asked in places.json, query batches, date and hashes in provenance.json",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
+     "refresh": "python -P -E tools/dtmp_lines.py --fetch (on the maintainer's word; --places prints what it would ask)"},
     {"name": "ortho", "globs": ["raw/ortho/*"],
      "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer, tools/ortho_lanes.py tiles)",
      "licence": "CC BY 4.0, IPR Praha", "refresh": "rerun tools/ortho_lanes.py"},
