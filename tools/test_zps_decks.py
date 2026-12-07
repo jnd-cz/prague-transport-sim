@@ -744,6 +744,20 @@ class Align(unittest.TestCase):
         out, by = self.across([self.span(8.6, 205.0)])
         self.assertEqual((sorted(by), out["across"]), (["road", "tram"], 1))
 
+    def test_a_decks_tip_past_an_end_far_askew_is_laid_too(self):
+        """Povltavská's bridge over the tracks by Trojská: the deck's end 16 m askew to its way, the corner at its tip
+        8 m before the way comes onto the deck and the survey's 1.8 m under the rest: laid with the deck, as far as
+        the deck the way reads at its end goes on beside it."""
+        deck = area([(7, -4, 208.2), (60, -4, 210.0), (60, 4, 210.0), (23, 4, 210.0)])
+        areas = [deck]
+        flat = lambda x, y: np.full(np.shape(x), 210.0)  # noqa: E731
+        zd.align(areas, [self.ROAD], [], self.surface(flat), self.NO, lambda x, y: np.full(np.shape(x), 202.0))
+        r = np.asarray(areas[0]["r"], float)
+        tip = r[np.argmin(r[:, 0])]
+        self.assertTrue(np.allclose(tip[:2], (7, -4)))
+        self.assertAlmostEqual(tip[2], 210.0, delta=0.05)
+        self.assertTrue(np.allclose(r[:, 2], 210.0, atol=0.05))
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

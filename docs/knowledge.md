@@ -850,6 +850,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   runs' ends moved by up to 1 m (the city's drive 397 -> 418 events; kept to the run, 5 runs are laid and the drive
   is 397 again). Not yet: a sidewalk slopes from the kerb line to the edge with no kerb step; the page draws a made
   sidewalk as any deck of its class.
+- **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
+  the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
+  each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck
+  with two arms side by side at different heights, or wider than it is evenly sloped, the far outline pulls. At the
+  drive's 11 places with a car tilt, 1,129 samples across a car way: over 8 % at 256 as the page reads, at 102 read
+  from the constrained Delaunay triangles of the same outline (linear in each), at 266 read from the outline's points
+  near alone (within twice the nearest's distance + 2 m: no gain). By place, page -> triangles: (-1691, -5344) 77 -> 0,
+  (3374, -4437) 44 -> 8, (-1772, -5156) 16 -> 5, (3058, 1369) 6 -> 0, (-1879, -5066) 28 -> 16, (-1752, -1418) 44 ->
+  32 (one area of 8,105 m² over two ramps 5 m apart: its corners too). Trojský most's south end (the track 10-14 cm
+  off its deck on 6.5 % with every corner at the rails) is the same reading. The city file has 1,478 decks with
+  60,532 corners and 125,741 outline points at 2 m: their triangles would add about 2.5 MB to its 70 MB. Not
+  changed: the reading is the page's and the build's together (a question in #1119).
+- **A bridge's end askew to its way by more than 4 m** (#1018, `END_SKEW`, `SKEW_WITNESS`): a run's reach past its
+  end follows the deck the way reads there, as far as that deck's corners beside the way, 10 m at most (`DRIVE_NEAR`),
+  where the deck ends there and the surface model stands 0.3 m nearer the way's level than the deck's outline does.
+  Povltavská's bridge over the tracks by Trojská (4022, 2095): its end lies 10.5 m askew, and the corner at its tip,
+  6.7 m past where the way leaves the deck, stayed the survey's 200.1 m, 1.87 m under the rest (the surface model
+  202.3 m): 15 car tilts of up to 21 %, none after. Without the witness the reach also took three corners on an askew
+  end by Barrandovský most (-1782, -5041) down 0.38 m, 10 car tilts more: the surface model there, 200.87 m, stands
+  with the survey's 200.74-200.92 m. The city's drive with it: 397 -> 382 events, 36 -> 35 places.
 - **Four rules of the fit found on the places left** (#1018, `zps_decks.align`; the city's drive after them: 590 →
   398 events at 44 → 36 places, track with its deck over 10 cm off its rails 267 → 88 m, no kind worse):
   - *A track lays every deck within 1 m of its rails, not only the one it reads.* On Trojský most the survey draws

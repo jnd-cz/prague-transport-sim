@@ -94,6 +94,9 @@ DRIVE_NEAR = 10.0   # m along a run from where it drives a deck: the deck's corn
 ALIGN_GAP = 10.0    # m: a hole in a way's decks at most this long, the ground more than INVENT_CLEAR under, is filled
 ALIGN_DENSE = 3.0   # m between the corners of an outline's edge along a way (the profile between them)
 END_PAST = 4.0      # m a run's reach goes on past its ends: a deck's end askew to its way (ALIGN_SIDE along)
+END_SKEW = 10.0     # m past its end at most a run's reach follows the deck it reads there, a bridge's end askew by
+# more (DRIVE_NEAR: a corner further along from where the run drives its deck is not the run's)
+SKEW_WITNESS = 0.3  # m nearer the surface model the way's level lies there than the deck's outline: the outline is wrong
 END_BESIDE = 4      # samples of street before and after a run its level comes from (tools/line_heights.py DECK_BESIDE)
 LOW_WIN = 4         # samples either side the surface's lower quarter is taken over: a car's deck under its traffic
 KERB = 0.15         # m a sidewalk stands over a carriageway on a deck (src/groundDraw.js KERB)
@@ -1682,8 +1685,33 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             # past each end, its decks' ends in. One sample past, the end corners of Trojský most's aprons stayed at
             # the survey's 0.3-0.7 m under the run 3 cm outside its reach, 20 % steep for 4 m. The band, where a deck
             # is made, goes one sample past as before)
-            n = int(round(END_PAST / ALIGN_STEP))
-            a1, b1 = max(a - n, 0), min(b + n, len(s) - 1)
+            # (further where the deck the way reads at its end ends past it beside the way, a bridge's end askew by
+            # more: as far as that deck's corners within the reach's width, END_SKEW m at most. Povltavská's bridge
+            # over the tracks by Trojská: its end lies 10.5 m askew, the corner at its tip 6.7 m past where the way
+            # leaves the deck stayed the survey's 1.87 m under the rest, a tilt of 25 % across the way for 15 m)
+            ns = []
+            for e, o in ((a, a + 1), (b, b - 1)):
+                need, w = END_PAST, math.hypot(x[e] - x[o], y[e] - y[o])
+                if w > 0:
+                    tx, ty = (x[e] - x[o]) / w, (y[e] - y[o]) / w
+                    ref, tol = (zr[e], TRAM_JOIN) if zr is not None else (z[e], DRIVE_ON)
+                    for jj, zz in mid[e]:
+                        if abs(zz - ref) <= tol:
+                            c = np.asarray(pd.dense[jj])[:, :2] - (x[e], y[e])
+                            along, side = c[:, 0] * tx + c[:, 1] * ty, np.abs(c[:, 1] * tx - c[:, 0] * ty)
+                            # (only a deck that ends there, and only where the surface model stands nearer the
+                            # way's level than the outline there does, by SKEW_WITNESS: by Barrandovský most the
+                            # survey's corners on a deck's askew end lay within 0.1 m of the surface, and laid to the
+                            # way they went down 0.38 m, 10 car tilts more. Povltavská's tip lies 2.2 m under it)
+                            k = (side <= hw + ALIGN_SIDE) & (along > 0)
+                            if not k.any() or along[k].max() > END_SKEW or surface is None:
+                                continue
+                            q = np.asarray(pd.dense[jj])[k]
+                            sq = np.asarray(surface.points(q[:, 0], q[:, 1]), float)
+                            if np.isfinite(sq).any() and np.nanmedian(np.abs(q[:, 2] - sq)) > np.nanmedian(np.abs(ref - sq)) + SKEW_WITNESS:
+                                need = max(need, float(along[k].max()) + ALIGN_STEP)
+                ns.append(int(round(need / ALIGN_STEP)))
+            a1, b1 = max(a - ns[0], 0), min(b + ns[1], len(s) - 1)
             a2, b2 = max(a - 1, 0), min(b + 1, len(s) - 1)
             # (past the run's ends the profile goes on: a track's at its rails, a road's at its grade over the last 3 m)
             if zr is not None:
@@ -1696,7 +1724,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             # (where the way itself ends at the run's end, as OSM's bridge way at the bridge's, straight on at the end's
             # direction and grade)
             xs, ys = np.asarray(x[a1:b1 + 1], float), np.asarray(y[a1:b1 + 1], float)
-            for end, miss in ((0, n - (a - a1)), (-1, n - (b1 - b))):
+            for end, miss in ((0, ns[0] - (a - a1)), (-1, ns[1] - (b1 - b))):
                 i0, i1, ik = (0, 1, min(3, len(ss) - 1)) if end == 0 else (-1, -2, -1 - min(3, len(ss) - 1))
                 d = float(np.hypot(xs[i0] - xs[i1], ys[i0] - ys[i1]))
                 if miss <= 0 or d <= 0:
