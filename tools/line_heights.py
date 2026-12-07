@@ -86,6 +86,12 @@ TIGHT = 0.95        # a solved curve under this share of the floor is a place fo
 NEAR_MEET = 2.0  # m: two tracks meeting a third this near each other along it meet each other too (Ke Stírce: two
                  # track ends 0.65 m apart on a third track, 9 cm apart in height, pinned it to both)
 HOLD_WEIGHT = 1e-3  # a held bin's pull towards the straight line across its hold
+BRIDGE_ARCHIVE = 1.5  # m: on a bridged hold without a deck in the surface model, an archive height this near the line
+                      # between the hold's sides is the old deck's rail, not the ground under it
+BRIDGE_END_STEP = 0.15  # m: a known height at a bridged hold's end this far off the line of the two beyond it is not the track's
+DECK_BESIDE = 4  # bins of known heights each side of a bridged hold where the surface model is read against the rails
+BRIDGE_EASE, BRIDGE_BASE = 60.0, 20.0  # m: a hold bridged on a structure comes from each side's grade, measured over
+                                       # the last BRIDGE_BASE m of known heights, to the straight line over BRIDGE_EASE m
 PIN_MERGE = 0.5  # m: pinned points this near each other along a track are one (their mean)
 MEET_GIVE = 0.03  # m a pin may give where an answer holds the floor and the tracks' meeting points need a tighter curve
 MEET_WEIGHT = 100.0  # a giving pin's weight where the pins at PIN_WEIGHT leave that solve short of the floor (solve_run)
@@ -144,26 +150,114 @@ class LiftMap:
         return (v[i] + (v[i + 1] - v[i]) * (f - i)) * L['unit']
 
 
-def surface_fill(chs, lifts):
+class Decks:
+    """The top of what stands at a point in IPR's 1 m surface model (tools/ipr_dsm.py): a bridge's deck where the lidar
+    ground lies under it. Read on first use; None where the model is not in the snapshot or has no surface there."""
+
+    def __init__(self):
+        self.dsm = None
+
+    def __call__(self, xy):
+        if self.dsm is None:
+            try:
+                import ipr_dsm
+                from geo import ORIGIN
+                self.dsm, self.origin = ipr_dsm.IprDsm(), ORIGIN
+            except (OSError, ImportError):
+                self.dsm = False
+        if not self.dsm:
+            return None
+        z = float(self.dsm.sample(np.array([xy[0] + self.origin[0]]), np.array([xy[1] + self.origin[1]]))[0])
+        return None if z != z else z
+
+
+def surface_fill(chs, lifts, decks=None):
     """Where a chain is held for longer than HELD_GAP (no source the staging could choose, the curve does not bridge
     it), the surface at the axis plus the style's lift (#480; the page's surface profile until then): the lidar ground
     off structures, the survey's deck on one (the lidar lies under it). Weighted as a height, so the solver curves into
     it; source 'surface'. Not where the lidar is steeper than any track (MAX_GRADE: Petřín's funicular, held its whole
-    length, took 2-3 m steps on the hill). Returns the metres filled and those left without a surface (a structure
-    without a deck)."""
+    length, took 2-3 m steps on the hill). A structure without a deck has no surface of the track's: its bins are
+    marked `bridge`, and the curve bridges the hold from the heights at both its sides however long it is: along the
+    surface model's deck (`decks`), moved to meet the heights at both sides, where the model has a deck there, else
+    leaving each side at the grade the track has there (held_runs, solve_run;
+    #715: left empty, the lines' and the edges' later fill took the lidar under the bridges and over the tunnels,
+    steps of 1-6 m on 13 edges). Returns the metres filled and those left to the curve."""
     filled = left = 0.0
     for c in chs:
         bins = sorted((x for x in c.bins if x['xy']), key=lambda x: x['s'])
         run = []
-        for x in bins + [None]:
+        for at, x in enumerate(bins + [None]):
             if x is not None and x.get('z') is None and (not run or x['s'] - run[-1]['s'] <= 2 * BIN + 1e-6):
                 run.append(x)
                 continue
             steep = any(a.get('terrain') is not None and b.get('terrain') is not None
                         and abs(b['terrain'] - a['terrain']) > MAX_GRADE * (b['s'] - a['s']) for a, b in zip(run, run[1:]))
-            if run and run[-1]['s'] - run[0]['s'] > HELD_GAP and not steep:
-                for h in run:
-                    on_structure = bool(STRUCTURE_FLAGS & set(h.get('flags') or ()))
+            if run and run[-1]['s'] - run[0]['s'] > HELD_GAP:
+                structure = [bool(STRUCTURE_FLAGS & set(h.get('flags') or ())) for h in run]
+                # (a hold that is mostly a structure and has no surface of the track's, the lidar steep under a deck's
+                # ends or no deck surveyed, is the curve's to bridge, whole: the few bins at its ends that carry another
+                # flag would cut it)
+                if 2 * sum(structure) >= len(run) and (steep or all(h.get('survey') is None for h, on in zip(run, structure) if on)):
+                    # (the surface model along the hold, where it is a deck's: whole and no steeper than a track. The
+                    # curve then follows its shape between the heights at both sides, solve_run)
+                    top = [decks(h['xy']) if decks else None for h in run]
+                    # (never in a tunnel: the model there is the hill or the hall over the track)
+                    deck = (all(v is not None for v in top) and not any('tunnel_unverified' in (h.get('flags') or ()) for h in run)
+                            and not any(abs(q - p) > MAX_GRADE * (b['s'] - a['s']) for p, q, a, b in zip(top, top[1:], run, run[1:])))
+                    # (a pole, a railing or a tram in the model is one cell: the median of three bins along the hold)
+                    flat = [sorted(top[max(0, i - 1):i + 2])[len(top[max(0, i - 1):i + 2]) // 2] for i in range(len(top))] if deck else top
+                    for h, v in zip(run, flat):
+                        h['bridge'] = True
+                        if deck:
+                            h['deck'] = v
+                    # (and the model at the known heights beside the hold, DECK_BESIDE bins each side: how far over the
+                    # rails it reads here. Kept on the hold's first bin: the smoother writes the known bins anew)
+                    lo, hi = at - len(run), at
+                    # (the known height right at the hold's end that steps off the line of the two beyond it is the
+                    # archive's point at the abutment, on the ground beside the deck's end: 0.42 m and 0.73 m under the
+                    # track at the two ends of the long viaduct's river span, where the curve then dipped 0.5 m. It is
+                    # the hold's)
+                    for k1, k2, k3 in ((lo - 1, lo - 2, lo - 3), (hi, hi + 1, hi + 2)):
+                        if min(k1, k3) < 0 or max(k1, k3) >= len(bins):
+                            continue
+                        b1, b2, b3 = bins[k1], bins[k2], bins[k3]
+                        if any(y.get('z') is None for y in (b1, b2, b3)) or abs(b3['s'] - b1['s']) > 2 * BIN + 1e-6:
+                            continue
+                        if abs(b1['z'] - (b2['z'] + (b2['z'] - b3['z']) * (b1['s'] - b2['s']) / (b2['s'] - b3['s']))) > BRIDGE_END_STEP:
+                            b1['z'], b1['w'], b1['src'], b1['bridge'] = None, 0.0, None, True
+                            if deck:
+                                b1['deck'] = decks(b1['xy'])
+                            lo, hi = (lo - 1, hi) if k1 < lo else (lo, hi + 1)
+                    beside = [y for y in bins[max(0, lo - DECK_BESIDE):lo] + bins[hi:hi + DECK_BESIDE] if y.get('z') is not None]
+                    if deck:
+                        bins[lo]['deck_beside'] = [(y['s'], decks(y['xy'])) for y in beside]
+                    elif lo > 0 and hi < len(bins) and bins[lo - 1].get('z') is not None and bins[hi].get('z') is not None:
+                        # (no deck in the model, a bridge taken down since: the archive's rail heights on it, those
+                        # within BRIDGE_ARCHIVE of the line between the hold's sides. Libeňský most's east part, in
+                        # rebuilding: 114 of the archive's 174 heights lie on the old deck, 190.0-192.4 m, the rest on
+                        # the ground 6 m under it, and the line alone ran 0.9 m under the deck's level stretch)
+                        (s0, z0), (s1, z1) = ((bins[k]['s'], bins[k]['z']) for k in (lo - 1, hi))
+                        for h in bins[lo:hi]:
+                            a = h.get('archive')
+                            if a is not None and abs(a - (z0 + (z1 - z0) * (h['s'] - s0) / (s1 - s0))) <= BRIDGE_ARCHIVE:
+                                h['z'], h['w'], h['src'] = round(a, 3), 1.0, 'dtmp'
+                                filled += BIN
+                                left -= BIN
+                        # (a bin where the archive has both the deck and the ground under it reads between them: of
+                        # the heights on and beside the hold, one under the line between its two neighbours is not
+                        # the rail's and goes back to the curve, until none is)
+                        pts = [h for h in bins[max(0, lo - DECK_BESIDE):hi + DECK_BESIDE] if h.get('z') is not None]
+                        while True:
+                            low = [(p['z'] - (a['z'] + (b['z'] - a['z']) * (p['s'] - a['s']) / (b['s'] - a['s'])), i)
+                                   for i, (a, p, b) in enumerate(zip(pts, pts[1:], pts[2:]), 1)]
+                            worst = min(low, default=(0.0, 0))
+                            if worst[0] >= -BRIDGE_END_STEP:
+                                break
+                            h = pts.pop(worst[1])
+                            h['z'], h['w'], h['src'], h['bridge'] = None, 0.0, None, True
+                    left += BIN * len(run)
+                    run = []
+                for h, on_structure in zip(run if not steep else [], structure):
                     z = h.get('survey') if on_structure else (None if h.get('terrain') is None else h['terrain'] + lifts.at(h['xy']))
                     if z is None:
                         left += BIN
@@ -214,8 +308,21 @@ class Chain:
                 if len(s) == 1:
                     return z[0], r['src'][0]
                 i = min(max(1, bisect.bisect_left(s, t)), len(s) - 1)
-                k = (t - s[i - 1]) / (s[i] - s[i - 1])
-                return z[i - 1] + (z[i] - z[i - 1]) * k, r['src'][i - 1 if k < .5 else i]
+                h = s[i] - s[i - 1]
+                k = (t - s[i - 1]) / h
+                src = r['src'][i - 1 if k < .5 else i]
+                if not 0.0 < k < 1.0:
+                    return z[i - 1] + (z[i] - z[i - 1]) * k, src   # (at a point, and past the run's ends: its last grade)
+                # (between two points the curve through them, each point's grade the mean of its two sides': the solve
+                # holds the radius from point to point, BIN m apart, and read along the chords between them a 500 m
+                # curve was a corner of 10 per mille every 5 m at the 2 m samples, #715. The curve leaves the chord by
+                # the arc's rise over it, 6 mm at 500 m)
+                g = (z[i] - z[i - 1]) / h
+                g0 = g if i < 2 else (z[i] - z[i - 2]) / (s[i] - s[i - 2])
+                g1 = g if i > len(s) - 2 else (z[i + 1] - z[i - 1]) / (s[i + 1] - s[i - 1])
+                k2, k3 = k * k, k * k * k
+                return ((2 * k3 - 3 * k2 + 1) * z[i - 1] + (k3 - 2 * k2 + k) * h * g0
+                        + (-2 * k3 + 3 * k2) * z[i] + (k3 - k2) * h * g1), src
         return None, None
 
     def direction(self, t):
@@ -488,7 +595,7 @@ def held_runs(series):
         held = 0
         while held < len(run) and run[-1 - held]['w'] == 0:
             held += 1
-        if held and run[-1]['s'] - run[-held]['s'] > HELD_GAP:
+        if held and run[-1]['s'] - run[-held]['s'] > HELD_GAP and not all(b.get('bridge') for b in run[-held:]):
             cut.append(run[-held:])
             runs.append(run[:-held])
             run = []
@@ -551,6 +658,7 @@ def solve_run(c, run, r):
     # (a held bin starts on the straight line between its neighbours, at HOLD_WEIGHT: at weight 0 the curve was
     # free to sag anywhere the radius allows, 5 cm under a straight grade across 40 m)
     known = [(x['s'], x['z']) for x in run if x['z'] is not None]
+    holds = defaultdict(list)
     for x in run:
         if x['z'] is not None:
             x['zf'] = x['z']
@@ -558,6 +666,32 @@ def solve_run(c, run, r):
         k = bisect.bisect_left(known, (x['s'],))
         (s0, z0), (s1, z1) = known[max(0, k - 1)], known[min(len(known) - 1, k)]
         x['zf'] = z0 if s1 == s0 else z0 + (z1 - z0) * (x['s'] - s0) / (s1 - s0)
+        if x.get('bridge') and s1 > s0 and 0 < k < len(known):
+            holds[k].append(x)
+    for k, hold in holds.items():
+        (s0, z0), (s1, z1) = known[k - 1], known[k]
+        if all(x.get('deck') is not None for x in hold) and any(v is not None for _, v in hold[0].get('deck_beside', ())):
+            # (the deck's shape in the surface model, lowered by what it reads over the rails beside the hold (the median): the model reads
+            # 5-19 cm over the rails beside the city's bridges, and its crest on the long viaduct (edge 1421) stands 0.8 m
+            # over the straight line between the viaduct's ends, #715)
+            near = lambda sk: min(known, key=lambda q: abs(q[0] - sk))
+            over = sorted(v - near(sk)[1] for sk, v in hold[0].get('deck_beside', ()) if v is not None and abs(near(sk)[0] - sk) < BIN / 2)
+            if over:
+                d = over[len(over) // 2]
+                for x in hold:
+                    x['zf'] = x['deck'] - d
+            continue
+        # (else it leaves each side at the track's grade there and comes to the straight line over BRIDGE_EASE m:
+        # straight from end to end it met both sides in a corner)
+        g, ease = (z1 - z0) / (s1 - s0), min(BRIDGE_EASE, (s1 - s0) / 2)
+        a = next((p for p in reversed(known[:k - 1]) if BRIDGE_BASE <= s0 - p[0] <= 3 * BRIDGE_BASE), None)
+        b = next((p for p in known[k + 1:] if BRIDGE_BASE <= p[0] - s1 <= 3 * BRIDGE_BASE), None)
+        for x in hold:
+            u, v = (x['s'] - s0) / ease, (s1 - x['s']) / ease
+            if a and u < 1:
+                x['zf'] += ((z0 - a[1]) / (s0 - a[0]) - g) * ease * u * (1 - u) ** 2
+            if b and v < 1:
+                x['zf'] -= ((b[1] - z1) / (b[0] - s1) - g) * ease * v * (1 - v) ** 2
     s, zf = [x['s'] for x in run], [x['zf'] for x in run]
     rmin0 = [r['switch'] if any(a <= si <= b for a, b in c.switch)
              else r['open'] if x['kind'] == 'open' else r['street'] for si, x in zip(s, run)]
@@ -1313,9 +1447,17 @@ def fill_gaps(pts, zs, srcs, surface, step=OUT_STEP):
             continue
         a = zs[k - 1] - ea if k > 0 else None
         b = zs[j + 1] - eb if j + 1 < n else None
+        # (a surface steeper than any track is not the track's: the ground under a deck, the hill over a tunnel. Between
+        # two known heights the straight line then, as a held bin starts, #715)
+        around = ([ea] if ea is not None else []) + sf + ([eb] if eb is not None else [])
+        steep = any(abs(q - p) > MAX_GRADE * step for p, q in zip(around, around[1:]))
         for i, v in enumerate(sf):
             u = (i + 1) / (len(sf) + 1)
             shift = (a if b is None else b if a is None else a + (b - a) * u) if (a is not None or b is not None) else 0.0
+            if steep and k > 0 and j + 1 < n:
+                v, shift = zs[k - 1] + (zs[j + 1] - zs[k - 1]) * u, 0.0
+            elif steep and (k > 0 or j + 1 < n):   # (a track's end under a roof or a hill: level from its last known height)
+                v, shift = (zs[k - 1] if k > 0 else zs[j + 1]), 0.0
             zs[k + i] = round(v + shift, 3)
             if srcs is not None:
                 srcs[k + i] = 'surface'
@@ -1328,10 +1470,15 @@ GRAPH = ROOT / 'data' / 'city.graph.json'
 GRAPH_HEIGHTS = ROOT / 'data' / 'city.heights.json'
 
 
-def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
+def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS, surface=None):
     """The heights along every edge of the city's track graph, every OUT_STEP m from its first node (a), as a line's
-    path takes them (Lookup.along): `z` per edge in millimetres (null where no chain gives one), `src` per edge as
-    ranges [[s0, s1, source], ...]; `graph` the graph's build. None where the graph is not built."""
+    drawn tracks take them: read along the chains (Lookup.along), the samples no chain gives filled from the surface
+    (fill_gaps) and the edges' ends brought together where they meet (join_ends), so that who draws an edge needs
+    nothing but this file (#715: the page drew a sample without a height at 0 m, and edges met 1.4 cm apart at their
+    nodes; 1,917 samples of 186 edges and 3 whole edges had none). `z` per edge in millimetres (null only where the
+    surface has no height either), `src` per edge as ranges [[s0, s1, source], ...]; `graph` the graph's build.
+    `surface(xy)` -> m or None (default: the lidar plus the style's lift, as a line's). None where the graph is not
+    built."""
     import sources
     import track_graph
     from atomic import replacing
@@ -1340,8 +1487,20 @@ def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
         return None
     g = json.loads(graph.read_text(encoding='utf-8'))
     zs_all, src_all, metres = [], [], Counter()
+    edges, filled = [], 0.0
     for i in range(len(g['edges']['a'])):
-        zs, srcs, _ = lookup.along(track_graph.edge_points(g, i))
+        pts = [tuple(p[:2]) for p in track_graph.edge_points(g, i)]
+        zs, srcs, _ = lookup.along(pts)
+        if any(z is None for z in zs) and len(pts) > 1:
+            if surface is None:
+                surface = Surface(LiftMap())
+            filled += fill_gaps(pts, zs, srcs, surface)
+        edges.append({'p': pts, 'zs': zs if len(pts) > 1 and len(zs) > 1 and any(z is not None for z in zs) else None, 'all': zs, 'srcs': srcs})
+    joined = 0
+    for _ in range(2):  # (as a line's tracks: a reference may move near its own end)
+        joined = join_ends(edges)
+    for t in edges:
+        zs, srcs = t['all'], t['srcs']
         zs_all.append([None if z is None else int(round(z * 1000)) for z in zs])
         rs = ranges(srcs)
         src_all.append(rs)
@@ -1356,7 +1515,7 @@ def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS):
     nulls = sum(z is None for zs in zs_all for z in zs)
     total = sum(metres.values()) or 1
     print(f"the graph's heights ({g['build']}): {len(zs_all)} edges, {sum(len(z) for z in zs_all)} samples, "
-          f"{nulls} without a height; " + ', '.join(f'{k} {metres[k] / total:.1%}' for k in LEVELS if metres[k])
+          f"{filled:.0f} m filled from the surface, {joined} ends joined, {nulls} without a height; " + ', '.join(f'{k} {metres[k] / total:.1%}' for k in LEVELS if metres[k])
           + f'; wrote {dst.name}', flush=True)
     return out
 
@@ -1587,7 +1746,7 @@ def main():
     del staged
     ha.apply(chs)
     took('chains and answers')
-    filled, left = surface_fill(chs, LiftMap())
+    filled, left = surface_fill(chs, LiftMap(), Decks())
     print(f'surface where a hold is too long to bridge: {filled:.0f} m filled, {left:.0f} m on a structure without a deck', flush=True)
     for c in chs:
         for x in c.bins:
