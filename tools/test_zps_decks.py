@@ -852,6 +852,18 @@ class Align(unittest.TestCase):
             z = np.asarray(deck["r"], float)[:, 2]
             self.assertEqual((out.get("surveyed", 0), bool(np.allclose(z, 193.25, atol=0.03))), (int(even), even), length)
 
+    def test_a_track_lays_a_deck_shorter_than_a_roads_shortest(self):
+        """A culvert's slab under the track by Modřany: 4 m along the track, 0.6 m off its rails. A track's deck
+        within TRAM_JOIN of its rails is its, from TRAM_MIN m; a road's run needs ALIGN_MIN m."""
+        track = {"p": [[0, 0], [40, 0]], "z": [200.0] * 21, "step": 2.0}
+        slab = area([(18, -3, 199.4), (22, -3, 199.4), (22, 3, 199.4), (18, 3, 199.4)], cls="tram")
+        zd.align([slab], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 195.0))
+        self.assertTrue(np.allclose(np.asarray(slab["r"], float)[:, 2], 200.0, atol=0.03))
+        road = area([(18, -4, 199.4), (22, -4, 199.4), (22, 4, 199.4), (18, 4, 199.4)])
+        out = zd.align([road], [dict(self.ROAD, p=[[0, 0], [40, 0]])], [], self.surface(lambda x, y: np.full(np.shape(x), 200.0)),
+                       self.NO, lambda x, y: np.full(np.shape(x), 195.0))
+        self.assertEqual(out["runs"], 0)
+
     def test_a_hole_in_a_decks_way_is_filled(self):
         """Two decks with 6 m between them over a cutting 8 m down: the band between them becomes a deck."""
         a = area([(0, -4, 210.0), (25, -4, 210.0), (25, 4, 210.0), (0, 4, 210.0)])

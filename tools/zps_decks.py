@@ -85,6 +85,8 @@ STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plan
 RING_STEP = 2.0     # m between an outline's points the page reads a deck's inside from (src/terrain.js RING_STEP)
 ALIGN_STEP = 1.0    # m between a way's samples
 ALIGN_MIN = 6.0     # m of a way on its decks: a structure, not a deck's corner the way grazes
+TRAM_MIN = 3.0      # m of a track on a deck within TRAM_JOIN of its rails: its deck, however short (a culvert's slab under
+# the track by Modřany, 61 m2: 0.69 m off the rails, the worst left in the city, with no run to lay it)
 ALIGN_JOIN = 4.0    # m: a way reads the deck within this of the height it came at (src/terrain.js deckAt's tol)
 ALIGN_SIDE = 4.0    # m past a way's edge its structure's corners take its profile: the sidewalks, the edge strips
 ALIGN_STOREY = 2.5  # m: a corner further off the profile is another storey's, a deck over or under the way
@@ -1731,7 +1733,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                                 z[i] = zt
                                 break
         on = np.isfinite(z)
-        if on.sum() * ALIGN_STEP < ALIGN_MIN:
+        if on.sum() * ALIGN_STEP < (TRAM_MIN if kind == "tram" else ALIGN_MIN):
             continue
         # (runs: samples on decks, holes up to ALIGN_GAP over a drop joined in)
         idx = np.flatnonzero(on)
@@ -1746,7 +1748,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
         runs.append((a0, idx[-1]))
         out["ways"] += 1
         for a, b in runs:
-            if s[b] - s[a] < ALIGN_MIN:
+            if s[b] - s[a] < (TRAM_MIN if kind == "tram" else ALIGN_MIN):
                 continue
             ss = s[a:b + 1]
             if zr is not None:

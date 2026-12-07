@@ -950,6 +950,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   survey's corners at 193.2-193.3 m, flush; the 9 m run's own profile fell 1.37 m along it, and the corners laid to
   it stood 0.6 m out of the street. 19 runs in the city; the drive 198 -> 187 events, 29 -> 28 places (that place's
   11 events gone, 4 of them tram tilts; nothing else moved): tram tilt 5 -> 1, track off its deck 36 -> 33 m.
+- **The two readings of a deck, driven over the whole city** (#1018, night of 2026-12-07, the fit's city file with
+  every rule above; the drive with `PageDecks.z_at` and `candidates` read from the constrained Delaunay triangles of
+  the outline's points). At the drive's limits: as the page reads 187 events at 28 places (car tilt 79, grades 17,
+  kinks 5, steps 6; track off its deck 33 m, tram tilt 1); from triangles 270 at 28 (car tilt 139, grades 31, kinks
+  19, steps 19; track off 15 m, tram tilt 0). At half the limits (5 cm off, 4 % tilt, 4 % a metre): page 659 at 54
+  (track off 202 m, tram tilt 82, car tilt 216, kinks 28, steps 12); triangles 535 at 41 (track off 106 m, tram tilt
+  15, car tilt 246, kinks 38, steps 35). So triangles are smoother under a track (on Krejcárek's 6 % ramp 133 fine
+  events -> 15: every weighted point up or down the slope pulls the page's reading, 5-10 cm and 4-7 % across) and
+  rougher under a car: flat facets meet in kinks and steps and show each corner's own error, which the weighting
+  smooths. Neither reading is the better for both.
+- **A track lays a deck from 3 m along it** (`TRAM_MIN`; a road's run needs 6 m, `ALIGN_MIN`): a deck within 1 m of
+  a track's rails is its, however short. A culvert's slab by Modřany (-2488, -8570), 61 m², stood 0.69 m off the
+  rails with no run to lay it, the worst offset left. 20 runs more; the drive 187 -> 179 events, 28 -> 26 places,
+  track off its deck 33 -> 25 m; 13 short made decks more (200 m²).
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck
