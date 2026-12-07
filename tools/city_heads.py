@@ -75,6 +75,26 @@ def key(rec):
     return f"{rec['id'].split('/')[-1]}@{rec['at'][0]}{'+' if rec['dir'] > 0 else '-'}"
 
 
+PLACED_NEAR = 2.0    # m: a placed head's stop line from the one the maintainer placed (#1085 places it there)
+
+
+def fact_of(facts, k, node, x, y, hx, hy, placed):
+    """The maintainer's fact for head `k` (OSM node `node`, its stop line (x, y), the tram running (hx, hy)), or None.
+    The key's edge is where the placement stood the head, and the placement now stands an answered head where the
+    answer put it (#1085): its key there, or a placed head under a nearer node's id. So: the key; else
+    placement.head_fact's match (the node and the way the tram runs); else, for a placed head, the fact whose stop line
+    it stands on."""
+    toward = lambda f: f.get("toward") is None or f["toward"][0] * hx + f["toward"][1] * hy > 0.5  # noqa: E731
+    mine = facts.get(node, ())
+    f = next((f for f in mine if f["id"] == k), None) or next((f for f in mine if toward(f)), None)
+    if f or not placed:
+        return f
+    near = [(math.dist((x, y), f["at"]), f["id"], f) for fs in facts.values() for f in fs
+            if f.get("at") and f.get("head") and toward(f)]
+    near = [q for q in near if q[0] <= PLACED_NEAR]
+    return min(near)[2] if near else None
+
+
 def points(feat, kinds):
     """The feature file's points of `kinds`: (array of [x, y], [(kind, id)])."""
     xy, ids = [], []
@@ -188,7 +208,9 @@ def build(root=ROOT, log=print):
             raise SystemExit(f"city_heads: {name} is of graph {d.get('graph')}, the graph is {g['build']}")
     truth = load("truth.json")
     net = cp.Net(g)
-    facts = {f["id"]: f for f in truth.get("tramSignals", {}).get("facts", [])}
+    facts = defaultdict(list)
+    for f in truth.get("tramSignals", {}).get("facts", []):
+        facts[int(f["node"])].append(f)
     S, S_ids = points(feat, SURVEY)
     S_tree = shapely.STRtree(shapely.points(S)) if len(S) else None
     crossings_on = defaultdict(list)
@@ -206,21 +228,23 @@ def build(root=ROOT, log=print):
         if rec.get("drop"):
             continue
         k = key(rec)
-        f = facts.get(k)
-        if f and f.get("head") is False:    # (the maintainer's word: no head there)
-            gone += 1
-            continue
         e, m = rec["at"]
         d = rec["dir"]
         x, y = net.at(e, m)
         hx, hy = net.heading(e, m)
         hx, hy = hx * d, hy * d
+        f = fact_of(facts, k, int(rec["id"].split("/")[-1]), x, y, hx, hy, rec.get("rule") == "placedHead")
+        if f and f.get("head") is False:    # (the maintainer's word: no head there)
+            gone += 1
+            continue
         h = {"id": k, "osm": rec["id"], "kind": "tram", "at": rec["at"], "dir": d, "rule": rec.get("rule"),
              "exits": exits_of(rec, net, routes_on),
              "guards": sorted([ci, round(a, 1)] for ci, a in guarded(rec, net, routes_on, crossings_on).items())}
         cross = next((a for ci, a in h["guards"] if roads["crossings"][ci]["kind"] == "tram" and a <= CROSS_REACH), None)
         cls, i, rule_pole = pole_of(x, y, hx, hy, S, S_tree, cross)
         h["_rule"] = (cls, rule_pole)    # (the rule's, whatever the facts: the review)
+        if f:
+            h["fact"] = f["id"]
         if f and f.get("pole"):
             pole, src = list(f["pole"]), "fact"
         else:
@@ -388,7 +412,8 @@ def verdicts(res, truth):
     """{head id: whether the maintainer's pole lies within TOL m of the rule's} of the heads in use with a pole answered
     (this set's or #1068's placed head): the rule as it is now, not as it was when they answered."""
     facts = {f["id"]: f for f in truth.get("tramSignals", {}).get("facts", []) if f.get("pole")}
-    return {h["id"]: math.dist(h["_rule"][1], facts[h["id"]]["pole"]) <= TOL for h in res["heads"] if h["id"] in facts}
+    return {h["id"]: math.dist(h["_rule"][1], facts[h["fact"]]["pole"]) <= TOL for h in res["heads"]
+            if h.get("fact") in facts}
 
 
 def card(res, h, cls, n):
@@ -417,7 +442,7 @@ def card(res, h, cls, n):
             "options": options, "place_options": {ELSE: 1},
             "info": f"Where does this tram head stand? The rule ({CLASSES[cls]}) decides {n} heads like it.",
             "node": int(h["osm"].split("/")[-1]), "edge": e, "dir": d, "toward": [round(hx, 4), round(hy, 4)],
-            "pole": pole}
+            "pole": pole, **({"fact": h["fact"]} if h.get("fact") else {})}
 
 
 def write_set(res, root=ROOT):
@@ -496,7 +521,8 @@ def do_import(res, root=ROOT, reviews=None):
         if isinstance(got, str):
             print(f"  held: {i}: {got}")
             continue
-        facts[i] = merged(facts.get(i), got)
+        fid = found[i].get("fact") or i    # (the fact the head was matched to, under its own id)
+        facts[fid] = merged(facts.get(fid), got)
         n += 1
     note = section.get("note", "")
     write_section(truth_p, "tramSignals", {"note": note if NOTE_POLE in note else (note + " " + NOTE_POLE).strip(),
