@@ -123,6 +123,64 @@ class Assembly(unittest.TestCase):
         self.assertAlmostEqual(short.z_at(120)[0], 100.6, delta=.02)  # (bridged by the curve)
         self.assertEqual(short.z_at(120)[1], 'curve')
 
+    def test_a_long_hold_on_a_structure_without_a_deck_is_bridged_by_the_curve(self):
+        """#715: left empty, the later fill took the lidar under the bridges and over the tunnels (steps of 1-6 m on 13
+        of the city's edges). Off a structure a long hold still cuts the profile (the test above)."""
+        c = chain([(0, 0), (300, 0)], lambda s: None if 100 < s < 190 else 100 + .005 * s, terrain=lambda s: 93.0)
+        for x in c.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        filled, left = lh.surface_fill([c], NoLift())
+        self.assertEqual((filled, left), (0.0, 90.0))
+        quiet(lh.assemble, [c])
+        self.assertEqual(len(c.runs), 1)
+        self.assertEqual(c.held, [])
+        for t in (110, 145, 180):   # (the grade of both sides across it, not the ground 7 m under)
+            self.assertAlmostEqual(c.z_at(t)[0], 100 + .005 * t, delta=.02)
+        self.assertEqual(c.z_at(145)[1], 'curve')
+
+    def test_a_bridged_hold_follows_the_surface_models_deck_between_the_known_heights(self):
+        """#715, the long viaduct's river span: level track both sides, the deck a crest 0.6 m over the straight line
+        between them and read 0.2 m over the rails; the archive's point at each abutment 0.5 m under the track."""
+        crest = lambda s: 100.0 + .6 * math.sin(math.pi * (s - 100) / 200) ** 2 if 100 < s < 300 else 100.0
+        c = chain([(0, 0), (400, 0)], lambda s: None if 100 < s < 300 else 100.0, terrain=lambda s: 92.0 if 105 < s < 295 else 100.0)
+        for x in c.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        ends = [x for x in c.bins if x['s'] in (97.5, 302.5)]
+        self.assertEqual(len(ends), 2)
+        for x in ends:
+            x['z'] = 99.5
+        lh.surface_fill([c], NoLift(), lambda xy: crest(xy[0]) + .2)
+        self.assertTrue(all(x['z'] is None and x['bridge'] for x in ends))   # (the abutments' points are the hold's)
+        quiet(lh.assemble, [c])
+        self.assertEqual(len(c.runs), 1)
+        for t in (90, 150, 200, 250, 310):   # (the held bins pull at HOLD_WEIGHT: the crest comes within a decimetre)
+            self.assertAlmostEqual(c.z_at(t)[0], crest(t), delta=.12)
+        self.assertGreater(c.z_at(200)[0], 100.45)
+        # (without the model there: from each side's grade to the straight line, no corner and no crest)
+        d = chain([(0, 0), (400, 0)], lambda s: None if 100 < s < 300 else 100.0, terrain=lambda s: 92.0 if 105 < s < 295 else 100.0)
+        for x in d.bins:
+            if x['z'] is None:
+                x['flags'] = ['structure_hint']
+        lh.surface_fill([d], NoLift(), lambda xy: None)
+        quiet(lh.assemble, [d])
+        for t in (150, 200, 250):
+            self.assertAlmostEqual(d.z_at(t)[0], 100.0, delta=.02)
+
+    def test_between_two_points_the_height_follows_the_curve_through_them(self):
+        """#715: read along the chords between the 5 m points, a 500 m curve was a corner of 10 per mille at every point."""
+        R = 500.0
+        c = chain([(0, 0), (200, 0)], lambda s: 100 + (s - 100) ** 2 / (2 * R))
+        c.runs = [{'s': [x['s'] for x in c.bins], 'z': [x['z'] for x in c.bins], 'src': ['dtmp'] * len(c.bins)}]
+        zs = [c.z_at(50 + .5 * k)[0] for k in range(201)]   # (50 m to 150 m, every half metre)
+        true = [100 + (50 + .5 * k - 100) ** 2 / (2 * R) for k in range(201)]
+        self.assertLess(max(abs(a - b) for a, b in zip(zs, true)), .0005)
+        bend = [abs(zs[k + 1] - 2 * zs[k] + zs[k - 1]) / .25 for k in range(1, 200)]   # (1 / radius)
+        self.assertLess(max(bend), 1.6 / R, max(bend) * R)
+        for x in c.bins[2:-2]:   # (at a point, the point's height)
+            self.assertAlmostEqual(c.z_at(x['s'])[0], x['z'], places=9)
+
     @staticmethod
     def sag(s):
         # -6 % into +6 % along a 100 m radius: no curve at the street's 500 m stays within 10 cm of it
@@ -986,6 +1044,13 @@ class Surface(unittest.TestCase):
         self.assertEqual(zs[4:7], [101.25, 101.3, 101.35])
         self.assertEqual(srcs, ['surface', 'surface', 'x', 'x', 'surface', 'surface', 'surface', 'x'])
 
+    def test_a_surface_steeper_than_any_track_is_not_filled_in(self):
+        """#715: the ground under a deck between two known heights: the straight line between them."""
+        zs = [101.0, None, None, None, 101.4]
+        under = lambda xy: 101.0 + xy[0] * .05 if xy[0] < 1 or xy[0] > 7 else 94.0
+        lh.fill_gaps([(0, 0), (8, 0)], zs, None, under)
+        self.assertEqual(zs, [101.0, 101.1, 101.2, 101.3, 101.4])
+
 
 class Workers(unittest.TestCase):
     def test_first_solves_in_workers_as_in_one_process(self):
@@ -1064,7 +1129,7 @@ class GraphHeights(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
             src.write_text(json.dumps(g), encoding="utf-8")
-            out = quiet(lh.write_graph_heights, lookup, src, dst)
+            out = quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: None)  # (no surface there either)
             back = json.loads(dst.read_text(encoding="utf-8"))
         self.assertEqual(back["graph"], "0badc0de")
         self.assertEqual(back["step"], lh.OUT_STEP)
@@ -1075,6 +1140,41 @@ class GraphHeights(unittest.TestCase):
         self.assertTrue(all(z is None for z in z2))
         self.assertEqual(back["src"][2], [[0.0, 60.0, "surface"]])
         self.assertEqual(out["z"], back["z"])
+
+    def test_a_sample_no_chain_gives_takes_the_surface_and_edges_meet_at_their_node(self):
+        """#715: the page drew an edge's sample without a height at 0 m (line 22, 4634,-1893: two of four edges had none
+        at the node) and edges met 1.4 cm apart; the file now carries every height, as a line's drawn tracks do."""
+        import json
+        import tempfile
+        c = chain([(0.0, 0.0), (100.0, 0.0)], lambda s: 200 + 0.01 * s)
+        quiet(lh.assemble, [c])
+        lookup = lh.Lookup([c])
+        # (an edge along the chain and 20 m past its end; two edges leaving its start, one of them 3 cm higher there)
+        g = {"build": "0badc0de", "nodes": {"xy": [0, 0, 120000, 0, 0, 30000, 0, -30000], "kind": ["end"] * 4},
+             "edges": {"a": [0, 0, 0], "b": [1, 2, 3], "xy": [[0, 0, 120000, 0], [0, 0, 0, 30000], [0, 0, 0, -30000]]}}
+        real = lookup.along
+
+        def along(pts):
+            zs, srcs, L = real(pts)
+            if pts[-1][1] > 1:  # (the edge north: 3 cm over the others at the node, as a short edge sampled off its chain)
+                zs = [200.03] * len(zs)
+            elif pts[-1][1] < -1:
+                zs = [200.0] * len(zs)
+            return zs, srcs, L
+        with mock.patch.object(lookup, "along", along), tempfile.TemporaryDirectory() as d:
+            src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
+            src.write_text(json.dumps(g), encoding="utf-8")
+            quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: 150.0 + 0.01 * xy[0])
+            back = json.loads(dst.read_text(encoding="utf-8"))
+        z0, z1, z2 = back["z"]
+        self.assertTrue(all(z is not None for z in z0), z0[-12:])
+        # (past the chain's end the surface's slope, shifted to meet the chain's last height: 201.0 m at x = 100)
+        self.assertLessEqual(abs(z0[-1] - 201200), 25, z0[-12:])
+        self.assertIn("surface", [r[2] for r in back["src"][0]])
+        # (the three ends at the node within a millimetre of each other; 10 m and more along, each its own again)
+        self.assertLessEqual(max(z0[0], z1[0], z2[0]) - min(z0[0], z1[0], z2[0]), 1, (z0[0], z1[0], z2[0]))
+        self.assertEqual(z1[-1], 200030)
+        self.assertEqual(z2[-1], 200000)
 
     def test_no_graph_no_file(self):
         import tempfile
