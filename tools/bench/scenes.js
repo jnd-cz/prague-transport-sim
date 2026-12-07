@@ -396,6 +396,40 @@ export const SCENES = {
     }, report: () => ({ a, b, held: [A.kcFor?.id ?? null, B.kcFor?.id ?? null] }) };
   },
 
+  // Our tram held by a circle of five cars it is not of (#733: line 37 seed 4 at Spojovací on #1080's branch, our tram stood
+  // at its first stop for good). Our track runs west along y 0. A one-way street north at x 0 turns west at y 8 and south
+  // over the track at x -12: car 1 with its front 2 m before the band there, held off the track by car 5 on its way past
+  // it; cars 2, 3 and 4 queued behind it, car 4 standing on the track at x 0. Car 5 on a one-way street east at y -6 that
+  // turns north-east over the track through (0, 0), held off it by car 4. Each car halts 8 m short of the one it waits
+  // for, so none of them can clear the tracks: the circle stands for good. Our tram stands behind car 4, its front at x 7
+  // (one coming up changed the circle: car 5 gave way to it).
+  // Reports when cars 1 and 5 are past (car 1 south of y -15; car 5 north of y 15, or gone).
+  crossedCircle() {
+    const T = build({ roads: [{ p: [[0, -40], [0, 8], [-12, 8], [-12, -40]], o: 1 }, { p: [[-24, -6], [-6, -6], [6, 6], [6, 40]], o: 1 }],
+      track: [[100, 0], [-100, 0]], tram: { s: 93, v: 0 } });
+    // (the first s along a car's path where `f` holds of the point: the corners are rounded, so placed by where, not by s)
+    const sAt = (c, f) => { for (let s = 0; s < c.path.length; s += 0.05) if (f(c.path.at(s))) return s; return null; };
+    const A = addCar(T, { road: 0, dir: 1, s: 0, v: 10, vNow: 0, id: 1 });
+    A.s = sAt(A, (p) => p.x < -11.9 && p.y < 4.6 + A.half); // (its front at y 4.6 on the leg south, 2 m before the band)
+    const q = [A];
+    for (const id of [2, 3, 4]) { // (each 1.5 m behind the one before)
+      const c = addCar(T, { road: 0, dir: 1, s: 0, v: 10, vNow: 0, id }), prev = q[q.length - 1];
+      c.s = prev.s - prev.half - 1.5 - c.half;
+      q.push(c);
+    }
+    // (car 4's tail on the band at x 0, y 1: the queue's gaps opened behind car 3 so)
+    const prev = q[3];
+    prev.s = Math.min(prev.s, sAt(prev, (p) => p.y > 1 + prev.half));
+    const E = addCar(T, { road: 1, dir: 1, s: 0, v: 10, vNow: 0, id: 5 });
+    E.s = sAt(E, (p) => p.x > -12); // (its middle at x -12, y -6: on car 1's way)
+    let a = null, e = null;
+    return { T, t: 60, each: (T, clock) => {
+      const pa = A.active && A.path.at(A.s), pe = E.active && E.path.at(E.s);
+      if (a === null && (!pa || pa.y < -15)) a = r1(clock);
+      if (e === null && (!pe || pe.y > 15)) e = r1(clock);
+    }, report: () => ({ a, e, held: [A.kcFor?.id ?? null, E.kcFor?.id ?? null] }) };
+  },
+
   // A one-way street south over the opposite track (y 3.4) and ours (y 0), a short lane over both, its exit full by a
   // standing queue; the car on that lane, its front on the opposite track's band. The queue moves off at 0.2 s as our tram
   // comes at 12 m/s, 85 m off: the car, past the group's first band, waits for it there and crosses after its tail (#602,

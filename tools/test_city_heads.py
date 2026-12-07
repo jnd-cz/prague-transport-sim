@@ -82,10 +82,27 @@ class Answers(unittest.TestCase):
         self.assertEqual(ch.fact(self.card, {"v": ch.UNSURE}, "d", self.res), "unsure")
 
     def test_the_verdicts_are_the_rule_as_it_is_now_against_the_answered_pole(self):
-        heads = [{"id": "5@0+", "_rule": ("survey", [104.0, -3.0])}, {"id": "6@0+", "_rule": ("rule", [5.5, -3.4])},
-                 {"id": "7@0+", "_rule": ("rule", [0.0, 0.0])}]
+        heads = [{"id": "5@0+", "fact": "5@0+", "_rule": ("survey", [104.0, -3.0])},
+                 {"id": "6@1+", "fact": "6@0+", "_rule": ("rule", [5.5, -3.4])}, {"id": "7@0+", "_rule": ("rule", [0.0, 0.0])}]
         truth = {"tramSignals": {"facts": [{"id": "5@0+", "pole": [105.0, -2.0]}, {"id": "6@0+", "pole": [15.0, -3.4]}]}}
-        self.assertEqual(ch.verdicts({"heads": heads}, truth), {"5@0+": True, "6@0+": False})
+        self.assertEqual(ch.verdicts({"heads": heads}, truth), {"5@0+": True, "6@1+": False})
+
+    def test_a_head_finds_its_fact_by_key_by_the_way_it_runs_or_where_it_was_placed(self):
+        east, north = [1.0, 0.0], [0.0, 1.0]
+        a = {"id": "5@0+", "node": 5, "toward": north, "head": True, "at": [0.0, 0.0]}
+        b = {"id": "5@3+", "node": 5, "toward": east, "head": True, "at": [50.0, 0.0]}
+        c = {"id": "8@9-", "node": 8, "toward": east, "head": True, "at": [200.0, 0.0]}
+        facts = {5: [a, b], 8: [c]}
+        self.assertIs(ch.fact_of(facts, "5@3+", 5, 0.0, 0.0, 0.0, 1.0, False), b)    # (its key first)
+        # (the placement stood it on another edge since the answer: the node and the way the tram runs)
+        self.assertIs(ch.fact_of(facts, "5@4+", 5, 0.0, 0.0, 0.0, 1.0, False), a)
+        self.assertIs(ch.fact_of(facts, "5@4-", 5, 0.0, 0.0, 1.0, 0.0, False), b)
+        self.assertIsNone(ch.fact_of(facts, "5@4-", 5, 0.0, 0.0, -1.0, 0.0, False))
+        # (a placed head under a nearer node's id: the fact whose stop line it stands on, running its way)
+        self.assertIs(ch.fact_of(facts, "9@2-", 9, 200.5, 0.0, 1.0, 0.0, True), c)
+        self.assertIsNone(ch.fact_of(facts, "9@2-", 9, 200.5, 0.0, -1.0, 0.0, True))
+        self.assertIsNone(ch.fact_of(facts, "9@2-", 9, 203.0, 0.0, 1.0, 0.0, True))
+        self.assertIsNone(ch.fact_of(facts, "9@2-", 9, 200.5, 0.0, 1.0, 0.0, False))
 
 
 if __name__ == "__main__":

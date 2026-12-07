@@ -21,6 +21,8 @@ Usage (python -I is enough; the store is reached with the system's `sftp`, ssh c
                                                    # the branch's issue holds the `rebuild` label, #280)
     python -I tools/snapshot.py verify [--base main]   # after a publish: all in the store, new files intact
     python -I tools/snapshot.py cache-prune [--dry-run]   # drop cached files no checkout links any more
+    python -I tools/snapshot.py relink [CHECKOUT ...] [--dry-run]  # copies of cached files in checkouts (default:
+                                                   # every worktree) swapped for links (#1101)
 Options: --store HOST:DIR (default tramdata:store, or $TRAMDATA_STORE); --cache DIR (default
 $TRAMDATA_CACHE; none: files are copied into the checkout only) or --no-cache.
 
@@ -30,6 +32,8 @@ hard-linked into raw/ and data/ and protected against writing in place; see DATA
 A new snapshot is a deliberate step: refresh the inputs (instructions per source group below and in
 DATA.md), check the build, then `publish`. The Overpass API is not a source any more.
 """
+import errno
+import filecmp
 import glob
 import hashlib
 import json
@@ -253,6 +257,14 @@ def put(src, dst):
 
 
 # ---------------------------------------------------------------- the machine's store cache (#77)
+NTFS_LINKS = 1024  # (the most links one file may have on NTFS; other disks allow more)
+
+
+def link_limit(e):
+    """Whether os.link failed because the file has all the links its disk allows (#1101)."""
+    return e.errno == errno.EMLINK or getattr(e, "winerror", None) == 1142  # (ERROR_TOO_MANY_LINKS)
+
+
 class Cache:
     """A folder every checkout on this computer shares, laid out like the store: sources/<sha256>,
     builds/<sha256>, and unzipped/<zip sha256>/ for the unzipped archives (DTM packages, terrain). Set it with TRAMDATA_CACHE (or
@@ -263,11 +275,14 @@ class Cache:
     `icacls /deny user:(WD,AD)`; elsewhere: read-only mode), and that holds through every link: a tool
     writing a linked file in place fails loudly instead of changing every checkout's copy, while the
     tools' temp + rename (tools/atomic.py) replaces only its own link. Linking needs the same volume;
-    on another one the files are copied out of the cache (no download, no saving of space)."""
+    on another one the files are copied out of the cache (no download, no saving of space). A file that has
+    all the links its disk allows (NTFS: 1,024) is copied alone: one geoportal cell sits at 421 paths of a
+    snapshot, so three checkouts fill it, and taking that for another volume copied ~9 GB into each (#1101)."""
 
     def __init__(self, root):
         self.root = root
         self.copies = False  # (set once linking failed: another volume)
+        self.full = 0  # (files copied because their cached file has no links left)
 
     @staticmethod
     def open(spec):
@@ -320,17 +335,34 @@ class Cache:
         if not self.copies:
             try:
                 os.link(src, tmp)
-                os.replace(tmp, dst)
-                return
             except OSError as e:
-                self.copies = True
-                print(f"note: no hard links from {self.root} to {rel(os.path.dirname(dst))} ({e.strerror}): copying")
+                if link_limit(e):  # (this file only: the next one links again)
+                    self.full += 1
+                    if self.full == 1:
+                        print(f"note: the cached file of {rel(dst)} has all the links the disk allows: copied, "
+                              "as any more like it")
+                else:
+                    self.copies = True
+                    print(f"note: no hard links from {self.root} to {rel(os.path.dirname(dst))} ({e.strerror}): copying")
+            else:
+                try:
+                    os.replace(tmp, dst)
+                except OSError:
+                    os.remove(tmp)
+                    raise
+                return
         put(src, dst)
 
     def holds(self, kind, h, p):
-        """Whether checkout file p is this cached file (a link: no need to hash it)."""
+        """Whether checkout file p is this cached file: a link (no need to hash it), or a copy of a cached file
+        that has no links left (placing it again would only copy it again)."""
         c = self.path(kind, h)
-        return os.path.exists(p) and os.path.exists(c) and os.path.samefile(p, c)
+        if not (os.path.exists(p) and os.path.exists(c)):
+            return False
+        if os.path.samefile(p, c):
+            return True
+        st = os.stat(c)
+        return st.st_nlink >= NTFS_LINKS and os.path.getsize(p) == st.st_size and sha256(p) == h
 
     def protect(self, folder):
         """Deny writing the data of every file in folder (idempotent; one call per folder)."""
@@ -523,6 +555,77 @@ def fetch(store, sid, cache=None):
                         dst.flush()
                         os.fsync(dst.fileno())
     drop_replaced(sid)
+
+
+def relink(cache, roots, busy=(), dry=False, out=print):
+    """In each checkout of roots, a copy of a file the cache holds is swapped for a link to it (#1101): the files of
+    the checkout's own snapshot and what was unzipped from them, compared byte for byte first. For checkouts fetched
+    while the cache's links ran out (or by a snapshot.py from before #1101). A checkout running a heavy job (busy) is
+    left alone, and so is a file in use or with other links. Returns the bytes freed (dry: that would be)."""
+    busy = {os.path.normcase(os.path.abspath(r)) for r in busy}
+    total = 0
+    for root in roots:
+        name = os.path.basename(os.path.abspath(root))
+        if os.path.normcase(os.path.abspath(root)) in busy:
+            out(f"{name}: a heavy job runs there: left as it is")
+            continue
+        try:
+            with open(os.path.join(root, "snapshots", "CURRENT"), encoding="utf-8") as f:
+                sid = f.read().strip()
+            with open(os.path.join(root, "snapshots", f"{sid}.json"), encoding="utf-8") as f:
+                snap = json.load(f)
+        except OSError:
+            out(f"{name}: no snapshot: left as it is")
+            continue
+        pairs = []  # (cached file, checkout file, its sha256: None for an unzipped member, compared with the cache's)
+        for g in snap["groups"]:
+            for f in g["files"]:
+                p = os.path.join(root, f["path"])
+                pairs.append((cache.path("sources", f["sha256"]), p, f["sha256"]))
+                if g.get("unzip") and p.endswith(".zip"):
+                    d = cache.path("unzipped", f["sha256"])
+                    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                        pairs.append((os.path.join(d, n), os.path.join(p[:-4], n), None))
+        n = freed = 0
+        left = []
+        for c, p, h in pairs:
+            if not (os.path.isfile(c) and os.path.isfile(p)) or os.path.samefile(c, p):
+                continue
+            st, sc = os.stat(p), os.stat(c)
+            if st.st_nlink > 1 or st.st_size != sc.st_size:  # (shared already; other bytes: a change)
+                continue
+            if sc.st_nlink >= NTFS_LINKS:  # (no links left: it stays a copy, as fetch leaves it)
+                continue
+            if not (sha256(p) == h if h else filecmp.cmp(c, p, shallow=False)):
+                continue
+            if dry:
+                n, freed = n + 1, freed + st.st_size
+                continue
+            tmp = f"{p}.{os.getpid()}.part"
+            try:
+                os.link(c, tmp)
+            except OSError as e:
+                if not link_limit(e):  # (a file with no links left stays a copy, as fetch leaves it)
+                    left.append((os.path.relpath(p, root), e.strerror))
+                continue
+            try:
+                os.replace(tmp, p)
+            except OSError as e:  # (in use)
+                os.remove(tmp)
+                left.append((os.path.relpath(p, root), e.strerror))
+                continue
+            n, freed = n + 1, freed + st.st_size
+        total += freed
+        out(f"{name}: {n} copies {'would be ' if dry else ''}linked to the cache, {freed / 1e9:.2f} GB"
+            + (f"; {len(left)} left as they are, e.g. {left[0][0]} ({left[0][1]})" if left else ""))
+    return total
+
+
+def worktrees():
+    """The repository's checkouts (git worktree list)."""
+    lines = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=ROOT, capture_output=True, text=True,
+                           check=True).stdout.splitlines()
+    return [os.path.normpath(ln[9:]) for ln in lines if ln.startswith("worktree ")]
 
 
 def unzipped_drift(z):
@@ -801,5 +904,15 @@ if __name__ == "__main__":
         if not cache:
             raise SystemExit("no cache: set TRAMDATA_CACHE or pass --cache DIR")
         cache.prune("--dry-run" in args)
+    elif cmd == "relink":
+        if not cache:
+            raise SystemExit("no cache: set TRAMDATA_CACHE or pass --cache DIR")
+        valued = {"--cache", "--store"}
+        roots = [a for i, a in enumerate(args[1:], 1) if not a.startswith("--") and args[i - 1] not in valued]
+        import baseline_store  # (the heavy queue: a checkout running a job is left alone)
+        me = {os.getpid(), os.getppid()}  # (relink in its own turn, heavy.py its parent: not a job in the way)
+        busy = [j["root"] for j in baseline_store.queue() if j.get("state") == "running" and j["pid"] not in me]
+        total = relink(cache, roots or worktrees(), busy, "--dry-run" in args)
+        print(f"{total / 1e9:.2f} GB {'would be ' if '--dry-run' in args else ''}freed")
     else:
         print(__doc__)
