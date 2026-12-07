@@ -919,6 +919,16 @@ overview.json` and the dev server show the page.
 - seams and flat or sunk kerbs between neighbouring survey areas, grouped per 30 m;
 - with `&review=reports/x.json`, every `{x, y}` in that file (a lint or headless result, a hand-made list).
 
+**On the city's tiles** (#1107): `index.html?line=city&review=reports/x.json` opens with no line's world
+(`src/cityMain.js`), for places off the five lines: the ground streams round the review camera from the city's tile
+files (866 tiles), every edge of the track graph is drawn as rails and a ribbon on its built heights
+(`data/city.heights.json`), with the far ground and the landmarks; no route, no tram, no buildings or trees yet
+(#715's tile layers). Its answers go to the store `city` (`reports/reviews/city.json`), which the review directory
+and a line's review mode read with the lines'. A card may carry its own chart (`chart`: `x`, `xy` and `series` of
+heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes such a set,
+`reports/review/city-track-radius.json`, the edges whose built heights curve under 400 m. `tools/test_review_city.py`
+holds it.
+
 Choosing one (a row, a tapped pin, N / B) moves the camera there. The card says:
 - the street (OSM name) and the nearest stop;
 - `s`, `x, y` and lat/lon;
