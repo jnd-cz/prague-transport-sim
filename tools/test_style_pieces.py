@@ -125,5 +125,34 @@ class Cards(unittest.TestCase):
         self.assertIsNone(P.verdict("setts", None))
 
 
+class Import(unittest.TestCase):
+    def test_the_import_writes_the_answers_into_the_truth_file_and_names_its_reader(self):
+        # (run end to end on files: it failed on the truth file's path the first time answers came, 2026-12-07)
+        import json
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as root:
+            for d in ("data", "reports/review", "reports/reviews"):
+                os.makedirs(os.path.join(root, d))
+            with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8", newline="\n") as f:
+                f.write('{\n "readers": {\n  "trackStyles": "x"\n },\n "trackStyles": []\n}\n')
+            cards = [{"id": "piece-a", "style": "panels", "by": "default", "between": [[50.0, 14.0], [50.001, 14.0]]},
+                     {"id": "piece-b", "style": "setts", "by": "scheme", "between": [[50.1, 14.0], [50.101, 14.0]]}]
+            with open(os.path.join(root, "reports", "review", "track-pieces-37.json"), "w", encoding="utf-8") as f:
+                json.dump({"findings": cards}, f)
+            store = {"items": {"a": {"kind": "track piece", "id": "piece-a", "v": "open ballast", "t": 1796600000000, "note": "by the depot"},
+                               "b": {"kind": "track piece", "id": "piece-b", "v": "unsure", "t": 1796600000000}}}
+            with open(os.path.join(root, "reports", "reviews", "line37.json"), "w", encoding="utf-8") as f:
+                json.dump(store, f)
+            with mock.patch.object(P, "ROOT", root), mock.patch.object(geo, "Frame", lambda: None), mock.patch("builtins.print"):
+                P.do_import(["37"], "reports/reviews")
+                P.do_import(["37"], "reports/reviews")   # (a second run leaves the file as it is)
+            with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+                t = json.load(f)
+        self.assertEqual([(a["id"], a["style"], a["drawn"], a["note"]) for a in t["trackPieces"]["answers"]], [("piece-a", "ballast", "panels", "by the depot")])
+        self.assertIn("trackPieces", t["readers"])
+        self.assertEqual(t["trackStyles"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
