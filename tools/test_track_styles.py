@@ -307,6 +307,26 @@ class Baseline(unittest.TestCase):
         self.assertEqual([(round(a), round(b), st) for a, b, st in side["styles"] if st != "ballast"], [(36, 44, "setts")])
 
 
+class Exact(unittest.TestCase):
+    """#1114: the maintainer's exact pieces (truth.json trackPieces), laid as marked."""
+
+    def test_an_exact_piece_is_laid_as_marked_over_a_hole_and_every_other_section(self):
+        F = geo.Frame()
+        ll = lambda x, y: [float(v) for v in F.ll(x, y)]  # noqa: E731
+        data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}],
+                "roads": [{"p": [[200, -20], [200, 20]], "w": 8, "c": 1}]}
+        truth = {"trackStyles": [{"line": "x", "from": "A", "to": "B", "style": "grass"}]}
+        self.assertEqual(spans_of(T.sections(data, truth, None)), [(0, 188, "grass"), (188, 212, "embedded"), (212, 600, "grass")])
+        truth["trackPieces"] = {"answers": [{"id": "piece-a", "style": "setts", "between": [ll(150, 0), ll(260, 0)]},
+                                            {"id": "piece-b", "style": "ballast", "between": [ll(240, 0), ll(300, 0)]},
+                                            {"id": "piece-c", "style": "unknown", "between": [ll(400, 0), ll(500, 0)]}]}
+        secs = T.sections(data, truth, None)
+        self.assertEqual([(*spans_of([x])[0], x["source"]) for x in secs],
+                         [(0, 150, "grass", "user"), (150, 240, "setts", "piece"), (240, 300, "ballast", "piece"),
+                          (300, 600, "grass", "user")])   # (the crossing's hole is the piece's; the later piece wins its overlap)
+        self.assertEqual([x.get("card") for x in secs if x["source"] == "piece"], ["piece-a", "piece-b"])
+
+
 def styled(style, **extra):
     """A 600 m straight route, one mark of `style` over all of it, and what crosses it."""
     data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}], **extra}
