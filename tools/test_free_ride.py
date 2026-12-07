@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The free ride on the city's tiles (?line=city without review, src/cityDrive.js, src/freeRide.js; #715, #32):
+python -P -E tools/test_free_ride.py
+(tools/serve.py's handler on a free port; needs data/ with the city's tiles). The page opens with no line's file on
+the tiles round the tram, the tram stands on the city's rails, drives on over a switch by the leg it lies in, and
+takes the other leg once the switch is thrown."""
+import faulthandler
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
+
+# (50.0768 N 14.4895 E: the junction by the Černokostelecká depot, 520 m from the nearest of the five lines' routes)
+AT = (4673.84, -1830.48)
+
+
+class Quiet(serve.NoCache):
+    def log_message(self, *args):
+        pass
+
+
+DRIVE = """async () => {
+  const A = window.ride, R = A.ride, T = A.tram;
+  const G = window.groundTiles;
+  const wait = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
+  const p0 = R.at(R.s);
+  await wait(() => G.lookups.has(G.keyAt(p0[0], p0[1])));
+  A.paused = true; // (the test steps the simulation itself; the tiles follow the camera with the frames)
+  const lookup = window.groundTiles.lookup;
+  const here = () => { const p = R.at(R.s); return { s: R.s, edge: R.place.edge, x: p[0], y: p[1], z: p[2], ground: lookup.height(p[0], p[1]) }; };
+  const out = { opened: A.opened, start: here(), car: A.model.userData.cars[0].position.y };
+  // over the first switch faced, as it lies
+  const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
+  const n1 = R.nextSwitch(4000);
+  out.first = n1 && { dist: n1.dist, legs: n1.legs.length, set: n1.set };
+  if (!n1) return out;
+  const leg1 = n1.legs[n1.set];
+  T.eq.setLever(5);
+  A.step(0.05, 400); // (20 s on the last drive step)
+  out.after20 = { v: T.v, s: R.s - out.start.s };
+  past(n1);
+  out.took1 = { edge: R.route.pieces[n1.piece + 1].edge, leg: leg1 >> 1, at: here(), wrong: R.place.log.wrong };
+  // the next one thrown to its other leg
+  const n2 = R.nextSwitch(4000);
+  out.second = n2 && { dist: n2.dist, legs: n2.legs.length, set: n2.set };
+  if (!n2) return out;
+  const want = n2.legs[(n2.set + 1) % n2.legs.length];
+  out.thrown = R.throwNext(null, 4000);
+  out.routed = R.route.pieces[n2.piece + 1].entry === want;
+  past(n2);
+  out.took2 = { edge: R.route.pieces[n2.piece + 1].edge, leg: want >> 1, lies: n2.sw.set === want, at: here(), wrong: R.place.log.wrong, passed: R.place.log.passed };
+  // braked to a stand
+  T.eq.setLever(-5);
+  A.step(0.05, 600);
+  out.stopped = { v: T.v, at: here() };
+  // (the frames bring the tiles round where it stands)
+  const p1 = R.at(R.s);
+  out.followed = await wait(() => G.lookups.has(G.keyAt(p1[0], p1[1])) && G.drawn.has(G.keyAt(p1[0], p1[1])));
+  out.stopped.at = here();
+  await new Promise((ok) => setTimeout(ok, 300));
+  out.panel = document.getElementById('rideBox').textContent;
+  return out;
+}"""
+
+
+def main():
+    faulthandler.dump_traceback_later(300, exit=True)
+    if not os.path.exists(os.path.join(serve.ROOT, "data", "tiles.json")):
+        print("no data/tiles.json: python -I tools/snapshot.py data-fetch (skipped)")
+        return 0
+    server = serve.Server(('127.0.0.1', 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    fails = []
+    try:
+        with sync_playwright() as p:
+            browser = gpu.launch(p)[0]
+            page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+            errors, asked = [], []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("request", lambda q: asked.append(q.url))
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}", timeout=120000)
+            page.wait_for_function("() => window.ride", timeout=120000)
+            r = page.evaluate(DRIVE)
+            browser.close()
+        line_files = [u for u in asked if "/data/line" in u and "lines.json" not in u]
+
+        def check(ok, what):
+            if not ok:
+                fails.append(what)
+
+        def on_rail(h, what):
+            check(150 < h["z"] < 400, f"{what}: the rail at {h['z']} m")
+            check(h["ground"] is None or abs(h["z"] - h["ground"]) < 0.6, f"{what}: the rail at {h['z']:.2f} m, the ground {h['ground']}")
+        check(not line_files, f"a line's file read: {line_files[:3]}")
+        check(1 <= r["opened"]["tiles"] <= 4, f"the page opened on {r['opened']['tiles']} tiles (the tram's, four at most)")
+        check(abs(r["start"]["x"] - AT[0]) < 80 and abs(r["start"]["y"] - AT[1]) < 80, f"the tram starts at {r['start']}")
+        on_rail(r["start"], "the start")
+        check(abs(r["car"] - r["start"]["z"]) < 2.5, f"the car's body at {r['car']:.2f} m over a rail at {r['start']['z']:.2f} m")
+        check(r.get("first"), "no switch faced within 4 km of the start")
+        if r.get("took1"):
+            check(3 < r["after20"]["v"] < 20 and r["after20"]["s"] > 40, f"20 s on drive: {r['after20']}")
+            check(r["took1"]["edge"] == r["took1"]["leg"] and r["took1"]["wrong"] == 0, f"the first switch as it lay: {r['took1']}")
+            on_rail(r["took1"]["at"], "past the first switch")
+        check(r.get("second"), "no second switch faced within 4 km")
+        if r.get("took2"):
+            check(r["thrown"] and r["routed"], f"the switch thrown: {r['thrown']}, the route by its new leg: {r['routed']}")
+            t = r["took2"]
+            check(t["edge"] == t["leg"] and t["lies"] and t["wrong"] == 0 and t["passed"] >= 2, f"the thrown switch's leg taken: {t}")
+            on_rail(t["at"], "past the thrown switch")
+            check(r["followed"] and r["stopped"]["at"]["ground"] is not None, f"the tiles did not follow the tram to {r['stopped']['at']}")
+            on_rail(r["stopped"]["at"], "where it stands")
+            check(r["start"]["ground"] is not None, "no ground under the start")
+            check(abs(r["stopped"]["v"]) < 0.05, f"braked for 30 s: {r['stopped']['v']} m/s")
+            check("km/h" in r["panel"] and "edge" in r["panel"], f"the panel: {r['panel']!r}")
+        check(not errors, f"page errors: {errors[:3]}")
+        print(json.dumps(r))
+    finally:
+        server.shutdown()
+    for f in fails:
+        print("FAIL", f)
+    print("free ride on the city's tiles:", "OK" if not fails else f"{len(fails)} failed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -73,7 +73,7 @@ try { lines = await (await load.get('data/lines.json')).json(); } catch { /* sin
 const params = new URLSearchParams(location.search);
 // (?line=city&review=…: review mode on the city's tiles, no line's world, src/cityMain.js, #1107. This module's own
 // start never runs then)
-if (params.get('line') === CITY && params.has('review')) {
+if (params.get('line') === CITY) {
   await startCity(load, params);
   await new Promise(() => {});
 }
