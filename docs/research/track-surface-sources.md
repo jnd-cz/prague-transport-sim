@@ -95,6 +95,12 @@ default. Where the scheme paves the list's grass on Evropská it draws asphalt w
 green was laid on. At the two places of the fourth row our rails lie level with the lidar's ballast, where open
 track stands 0.18 m over it: the heights there are suspect (noted on #732).
 
+**The same over the graph:** the scheme says open track, a survey gave the height, and the rails lie within 0.07 m
+of the lidar's ground on 10.7 km, 2.3 km of it in 15 runs of 100 m and more. Beside the two above: Trojská (edges
+1375 and 1389, 220 and 120 m), Kavalírka (236 and 248, 190 m each), Lihovar (546 and 541, 150 and 130 m), Smíchovské
+nádraží (541 and 546, 120 m each), Obora Hvězda (19, 125 m), Říčanova (202, 105 m). Not looked at on the orthophoto:
+each is either a height to check or the scheme's border lying off.
+
 ## The rails
 
 The scheme also draws where the rails are 49E1 (flat-bottom, on sleepers or in grass) and not grooved: **79 km** of
