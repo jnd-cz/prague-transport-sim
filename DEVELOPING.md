@@ -970,7 +970,7 @@ has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city ste
 with its start, its end and one radius, the run in and out with it, and its speed holds over the whole of it: 4,238
 curves over 143 km, 2,318 stretches of a curve's speed over 74 km, 0.14 MB). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
 line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
-a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
+a switch faced or trailed, a crossing; 50 km/h else) and the next stop. The tram leans with the rails (the edge's cant and cross level). No signal shows an aspect (no junction
 controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
 tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
 

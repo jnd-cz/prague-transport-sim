@@ -45,6 +45,10 @@ DRIVE = """async () => {
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
   const n1 = R.nextSwitch(4000);
   out.first = n1 && { dist: n1.dist, legs: n1.legs.length, set: n1.set };
+  // (the rails' lean under the tram: the edge's cant and cross level, as the tiles' rails are laid)
+  let leanMost = 0, leanAt = 0;
+  for (let q = R.s; q < R.route.length; q += 5) { const v = R.rollAt(q); if (Math.abs(v) > Math.abs(leanMost)) { leanMost = v; leanAt = q; } }
+  out.lean = { most: leanMost, at: leanAt - R.s, here: R.at(leanAt)[3], limit: Math.atan2(0.1, 1.5) };
   // (what stands along the route: the city's stops and signals in the route's order, a post for each; the limit where
   // it stands, at a faced switch and over the whole route)
   const L = A.lists;
@@ -149,6 +153,9 @@ def main():
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:
             print("(no buildings in data/tiles.json: the tiles' objects not checked)")
+        le = r.get("lean")
+        if le:
+            check(0.002 < abs(le["most"]) <= le["limit"] + 1e-9 and le["here"] == le["most"], f"the rails' lean along the route: {le}")
         li = r.get("lists")
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
