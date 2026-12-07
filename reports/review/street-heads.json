@@ -1,0 +1,9674 @@
+{
+ "schema": 1,
+ "issue": 1035,
+ "line": "17",
+ "graph": "dd3fa0d9",
+ "roads": "6119f0ec",
+ "title": "Car and walkers' heads: where each stands, on the survey's signal point or a pole of its own",
+ "rule": "Where does this head stand?",
+ "classes": [
+  {
+   "class": "car/edge",
+   "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street",
+   "members": 251,
+   "answered": 7,
+   "against": 7,
+   "splitBy": "street",
+   "into": [
+    "car/edge/link",
+    "car/edge/main",
+    "car/edge/minor"
+   ]
+  },
+  {
+   "class": "car/edge/link",
+   "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street (street: link)",
+   "members": 12,
+   "answered": 0,
+   "against": 0,
+   "parent": "car/edge",
+   "cards": 10,
+   "byRule": 2
+  },
+  {
+   "class": "car/edge/main",
+   "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street (street: main)",
+   "members": 154,
+   "answered": 6,
+   "against": 6,
+   "parent": "car/edge",
+   "cards": 10,
+   "byRule": 0,
+   "later": 138
+  },
+  {
+   "class": "car/edge/minor",
+   "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street (street: minor)",
+   "members": 85,
+   "answered": 1,
+   "against": 1,
+   "parent": "car/edge",
+   "cards": 10,
+   "byRule": 0,
+   "later": 74
+  },
+  {
+   "class": "car/spot",
+   "rule": "with no survey signal point there, a car head stands on a pole of its own at that spot",
+   "members": 730,
+   "answered": 10,
+   "against": 0,
+   "cards": 0,
+   "byRule": 720
+  },
+  {
+   "class": "car/survey",
+   "rule": "a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it",
+   "members": 946,
+   "answered": 11,
+   "against": 0,
+   "cards": 0,
+   "byRule": 935
+  },
+  {
+   "class": "walk/end",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island",
+   "members": 661,
+   "answered": 19,
+   "against": 4,
+   "splitBy": "controller",
+   "into": [
+    "walk/end/c",
+    "walk/end/j"
+   ]
+  },
+  {
+   "class": "walk/end/c",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island (controller: c)",
+   "members": 131,
+   "answered": 3,
+   "against": 1,
+   "parent": "walk/end",
+   "cards": 10,
+   "byRule": 0,
+   "later": 118
+  },
+  {
+   "class": "walk/end/j",
+   "rule": "with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island (controller: j)",
+   "members": 530,
+   "answered": 16,
+   "against": 3,
+   "parent": "walk/end",
+   "cards": 10,
+   "byRule": 0,
+   "later": 504
+  },
+  {
+   "class": "walk/lanes",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends",
+   "members": 923,
+   "answered": 19,
+   "against": 2,
+   "splitBy": "controller",
+   "into": [
+    "walk/lanes/c",
+    "walk/lanes/j"
+   ]
+  },
+  {
+   "class": "walk/lanes/c",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends (controller: c)",
+   "members": 81,
+   "answered": 0,
+   "against": 0,
+   "parent": "walk/lanes",
+   "cards": 10,
+   "byRule": 71
+  },
+  {
+   "class": "walk/lanes/j",
+   "rule": "where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends (controller: j)",
+   "members": 842,
+   "answered": 19,
+   "against": 2,
+   "parent": "walk/lanes",
+   "cards": 10,
+   "byRule": 0,
+   "later": 813
+  },
+  {
+   "class": "walk/survey",
+   "rule": "a walk across a street is parted into segments where the survey's island, median or sidewalk lies between what it crosses (1 m deep or more); each segment's two heads stand on the survey's signal point within 2.5 m of its ends",
+   "members": 2284,
+   "answered": 22,
+   "against": 0,
+   "cards": 0,
+   "byRule": 2262
+  }
+ ],
+ "findings": [
+  {
+   "kind": "street head pole",
+   "id": "car@22634512+>377178322",
+   "class": "car/edge/minor",
+   "title": "car head into j377178322 (car/edge/minor)",
+   "x": 5966.71,
+   "y": -4065.16,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5966.71,
+     "y": -4065.16,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 5953.77,
+     "y": -4066.43,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 5961.3,
+     "y": -4057.05,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5983.44,
+       -4061.88
+      ],
+      [
+       5975.51,
+       -4062.67
+      ],
+      [
+       5953.62,
+       -4064.81
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       5979.32,
+       -4060.88
+      ],
+      [
+       5977.47,
+       -4062.47
+      ],
+      [
+       5979.6,
+       -4063.67
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5969.37,
+       -4061.86
+      ],
+      [
+       5967.52,
+       -4063.45
+      ],
+      [
+       5969.64,
+       -4064.65
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5959.42,
+       -4062.84
+      ],
+      [
+       5957.56,
+       -4064.42
+      ],
+      [
+       5959.69,
+       -4065.62
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5983.12,
+       -4058.65
+      ],
+      [
+       5975.2,
+       -4059.43
+      ],
+      [
+       5953.3,
+       -4061.58
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5979.0,
+       -4057.65
+      ],
+      [
+       5977.15,
+       -4059.24
+      ],
+      [
+       5979.28,
+       -4060.44
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5969.05,
+       -4058.63
+      ],
+      [
+       5967.2,
+       -4060.22
+      ],
+      [
+       5969.32,
+       -4061.41
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5959.1,
+       -4059.6
+      ],
+      [
+       5957.24,
+       -4061.19
+      ],
+      [
+       5959.37,
+       -4062.39
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    5961.3,
+    -4057.05
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@22870261+>25697634",
+   "class": "car/edge/link",
+   "title": "car head into j25697634 (car/edge/link)",
+   "x": -3180.36,
+   "y": -9881.86,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3180.36,
+     "y": -9881.86,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -3197.89,
+     "y": -9891.49,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -3186.18,
+     "y": -9880.81,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3158.45,
+       -9869.82
+      ],
+      [
+       -3197.89,
+       -9891.49
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -3162.63,
+       -9870.52
+      ],
+      [
+       -3163.71,
+       -9872.71
+      ],
+      [
+       -3161.28,
+       -9872.97
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3171.39,
+       -9875.33
+      ],
+      [
+       -3172.47,
+       -9877.52
+      ],
+      [
+       -3170.04,
+       -9877.79
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3180.16,
+       -9880.15
+      ],
+      [
+       -3181.23,
+       -9882.34
+      ],
+      [
+       -3178.81,
+       -9882.6
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3188.92,
+       -9884.96
+      ],
+      [
+       -3190.0,
+       -9887.15
+      ],
+      [
+       -3187.57,
+       -9887.42
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -3186.18,
+    -9880.81
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@24731712+>32438879",
+   "class": "car/edge/main",
+   "title": "car head into j32438879 (car/edge/main)",
+   "x": 3981.38,
+   "y": 405.42,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3981.38,
+     "y": 405.42,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 3981.44,
+     "y": 389.42,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 3976.06,
+     "y": 400.78,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3978.76,
+       434.28
+      ],
+      [
+       3979.03,
+       430.4
+      ],
+      [
+       3979.48,
+       421.59
+      ],
+      [
+       3979.73,
+       408.6
+      ],
+      [
+       3979.8,
+       398.93
+      ],
+      [
+       3979.81,
+       389.42
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       3977.63,
+       430.22
+      ],
+      [
+       3979.13,
+       428.29
+      ],
+      [
+       3980.43,
+       430.36
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3978.11,
+       420.28
+      ],
+      [
+       3979.54,
+       418.3
+      ],
+      [
+       3980.9,
+       420.33
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3978.3,
+       410.28
+      ],
+      [
+       3979.74,
+       408.31
+      ],
+      [
+       3981.1,
+       410.33
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3978.39,
+       400.3
+      ],
+      [
+       3979.8,
+       398.31
+      ],
+      [
+       3981.19,
+       400.31
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    3976.06,
+    400.78
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@25319635+>31029482",
+   "class": "car/edge/main",
+   "title": "car head into j31029482 (car/edge/main)",
+   "x": 87.65,
+   "y": -7524.57,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 87.65,
+     "y": -7524.57,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 95.98,
+     "y": -7538.23,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 85.47,
+     "y": -7531.28,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       77.44,
+       -7497.33
+      ],
+      [
+       78.26,
+       -7500.7
+      ],
+      [
+       78.28,
+       -7500.79
+      ],
+      [
+       85.14,
+       -7523.49
+      ],
+      [
+       85.19,
+       -7523.62
+      ],
+      [
+       85.25,
+       -7523.75
+      ],
+      [
+       85.31,
+       -7523.87
+      ],
+      [
+       94.59,
+       -7539.07
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       77.07,
+       -7501.62
+      ],
+      [
+       78.99,
+       -7503.12
+      ],
+      [
+       79.75,
+       -7500.8
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       79.96,
+       -7511.19
+      ],
+      [
+       81.88,
+       -7512.7
+      ],
+      [
+       82.64,
+       -7510.38
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       82.85,
+       -7520.76
+      ],
+      [
+       84.77,
+       -7522.27
+      ],
+      [
+       85.54,
+       -7519.95
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       87.4,
+       -7529.98
+      ],
+      [
+       89.64,
+       -7530.96
+      ],
+      [
+       89.79,
+       -7528.52
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    85.47,
+    -7531.28
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@30096686+>21713476",
+   "class": "car/edge/minor",
+   "title": "car head into j21713476 (car/edge/minor)",
+   "x": -1242.55,
+   "y": -83.93,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1242.55,
+     "y": -83.93,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -1241.13,
+     "y": -71.01,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -1236.73,
+     "y": -79.94,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1244.06,
+       -115.92
+      ],
+      [
+       -1242.68,
+       -100.04
+      ],
+      [
+       -1239.52,
+       -71.18
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -1242.32,
+       -112.05
+      ],
+      [
+       -1243.54,
+       -109.94
+      ],
+      [
+       -1245.11,
+       -111.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1241.45,
+       -102.09
+      ],
+      [
+       -1242.67,
+       -99.98
+      ],
+      [
+       -1244.24,
+       -101.85
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1240.41,
+       -92.18
+      ],
+      [
+       -1241.58,
+       -90.03
+      ],
+      [
+       -1243.19,
+       -91.87
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1239.32,
+       -82.24
+      ],
+      [
+       -1240.49,
+       -80.09
+      ],
+      [
+       -1242.1,
+       -81.93
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -1236.73,
+    -79.94
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@32405641+>285886339",
+   "class": "car/edge/main",
+   "title": "car head into j285886339 (car/edge/main)",
+   "x": 1337.14,
+   "y": -9314.99,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1337.14,
+     "y": -9314.99,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 1352.7,
+     "y": -9318.71,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 1340.37,
+     "y": -9321.26,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1308.56,
+       -9309.94
+      ],
+      [
+       1317.19,
+       -9311.87
+      ],
+      [
+       1326.45,
+       -9314.1
+      ],
+      [
+       1352.32,
+       -9320.29
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       1312.15,
+       -9312.18
+      ],
+      [
+       1314.41,
+       -9311.25
+      ],
+      [
+       1312.77,
+       -9309.45
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1321.87,
+       -9314.44
+      ],
+      [
+       1324.15,
+       -9313.54
+      ],
+      [
+       1322.53,
+       -9311.72
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1331.6,
+       -9316.77
+      ],
+      [
+       1333.87,
+       -9315.87
+      ],
+      [
+       1332.25,
+       -9314.05
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1341.32,
+       -9319.1
+      ],
+      [
+       1343.59,
+       -9318.2
+      ],
+      [
+       1341.98,
+       -9316.38
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    1340.37,
+    -9321.26
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@33783722->344315330",
+   "class": "car/edge/minor",
+   "title": "car head into j344315330 (car/edge/minor)",
+   "x": 7814.13,
+   "y": 811.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7814.13,
+     "y": 811.64,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 7811.49,
+     "y": 824.37,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 7818.43,
+     "y": 817.23,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       7817.02,
+       805.76
+      ],
+      [
+       7815.54,
+       812.86
+      ],
+      [
+       7814.71,
+       816.82
+      ],
+      [
+       7813.09,
+       824.7
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       7817.57,
+       809.96
+      ],
+      [
+       7815.79,
+       811.63
+      ],
+      [
+       7814.83,
+       809.39
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7815.54,
+       819.75
+      ],
+      [
+       7813.76,
+       821.42
+      ],
+      [
+       7812.8,
+       819.18
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    7818.43,
+    817.23
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@95598742+>8385104683",
+   "class": "car/edge/minor",
+   "title": "car head into j8385104683 (car/edge/minor)",
+   "x": -2311.62,
+   "y": 933.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -2311.62,
+     "y": 933.24,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -2322.62,
+     "y": 926.34,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -2317.45,
+     "y": 934.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -2283.14,
+       947.83
+      ],
+      [
+       -2297.12,
+       940.77
+      ],
+      [
+       -2306.92,
+       935.8
+      ],
+      [
+       -2308.01,
+       935.24
+      ],
+      [
+       -2315.27,
+       931.22
+      ],
+      [
+       -2322.62,
+       926.34
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -2287.34,
+       947.27
+      ],
+      [
+       -2288.49,
+       945.12
+      ],
+      [
+       -2286.08,
+       944.77
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -2296.27,
+       942.77
+      ],
+      [
+       -2297.42,
+       940.62
+      ],
+      [
+       -2295.01,
+       940.27
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -2305.19,
+       938.25
+      ],
+      [
+       -2306.34,
+       936.09
+      ],
+      [
+       -2303.92,
+       935.75
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -2314.05,
+       933.5
+      ],
+      [
+       -2315.12,
+       931.3
+      ],
+      [
+       -2312.69,
+       931.05
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -2317.45,
+    934.27
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@128548446+>2331882608",
+   "class": "car/edge/minor",
+   "title": "car head into j2331882608 (car/edge/minor)",
+   "x": 2738.93,
+   "y": 4057.75,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2738.93,
+     "y": 4057.75,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 2751.66,
+     "y": 4060.42,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 2744.54,
+     "y": 4053.46,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2723.68,
+       4052.88
+      ],
+      [
+       2751.99,
+       4058.83
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       2727.88,
+       4052.33
+      ],
+      [
+       2729.55,
+       4054.11
+      ],
+      [
+       2727.3,
+       4055.07
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2737.67,
+       4054.39
+      ],
+      [
+       2739.34,
+       4056.17
+      ],
+      [
+       2737.09,
+       4057.13
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       2747.45,
+       4056.45
+      ],
+      [
+       2749.12,
+       4058.23
+      ],
+      [
+       2746.88,
+       4059.19
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    2744.54,
+    4053.46
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@208639544+>5633377337",
+   "class": "car/edge/minor",
+   "title": "car head into j5633377337 (car/edge/minor)",
+   "x": 1041.88,
+   "y": -4372.16,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1041.88,
+     "y": -4372.16,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 1042.9,
+     "y": -4384.22,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 1039.41,
+     "y": -4378.77,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1034.79,
+       -4364.88
+      ],
+      [
+       1040.47,
+       -4372.97
+      ],
+      [
+       1042.47,
+       -4376.6
+      ],
+      [
+       1042.9,
+       -4380.15
+      ],
+      [
+       1041.41,
+       -4383.57
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       1035.94,
+       -4368.96
+      ],
+      [
+       1038.24,
+       -4369.79
+      ],
+      [
+       1038.23,
+       -4367.35
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       1041.07,
+       -4376.74
+      ],
+      [
+       1042.71,
+       -4378.55
+      ],
+      [
+       1043.85,
+       -4376.39
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    1039.41,
+    -4378.77
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@220418030->1616804808",
+   "class": "car/edge/link",
+   "title": "car head into j1616804808 (car/edge/link)",
+   "x": -6384.0,
+   "y": -1266.23,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6384.0,
+     "y": -1266.23,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -6384.14,
+     "y": -1286.22,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -6392.63,
+     "y": -1270.77,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -6385.45,
+       -1241.21
+      ],
+      [
+       -6385.76,
+       -1286.21
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -6386.88,
+       -1245.21
+      ],
+      [
+       -6385.49,
+       -1247.21
+      ],
+      [
+       -6384.08,
+       -1245.22
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6386.95,
+       -1255.2
+      ],
+      [
+       -6385.56,
+       -1257.21
+      ],
+      [
+       -6384.15,
+       -1255.22
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6387.02,
+       -1265.2
+      ],
+      [
+       -6385.63,
+       -1267.21
+      ],
+      [
+       -6384.22,
+       -1265.22
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6387.09,
+       -1275.2
+      ],
+      [
+       -6385.7,
+       -1277.21
+      ],
+      [
+       -6384.29,
+       -1275.22
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6388.7,
+       -1241.19
+      ],
+      [
+       -6389.01,
+       -1286.19
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6390.13,
+       -1245.18
+      ],
+      [
+       -6388.74,
+       -1247.19
+      ],
+      [
+       -6387.33,
+       -1245.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6390.2,
+       -1255.18
+      ],
+      [
+       -6388.81,
+       -1257.19
+      ],
+      [
+       -6387.4,
+       -1255.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6390.27,
+       -1265.18
+      ],
+      [
+       -6388.88,
+       -1267.19
+      ],
+      [
+       -6387.47,
+       -1265.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6390.34,
+       -1275.18
+      ],
+      [
+       -6388.95,
+       -1277.19
+      ],
+      [
+       -6387.54,
+       -1275.2
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -6392.63,
+    -1270.77
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@340460065+>3476928515",
+   "class": "car/edge/minor",
+   "title": "car head into j67017071 (car/edge/minor)",
+   "x": -5475.69,
+   "y": -129.5,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -5475.69,
+     "y": -129.5,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -5488.44,
+     "y": -127.45,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -5479.23,
+     "y": -124.75,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -5444.5,
+       -124.66
+      ],
+      [
+       -5467.17,
+       -130.4
+      ],
+      [
+       -5471.42,
+       -130.3
+      ],
+      [
+       -5473.73,
+       -130.0
+      ],
+      [
+       -5482.29,
+       -127.81
+      ],
+      [
+       -5484.62,
+       -127.39
+      ],
+      [
+       -5488.44,
+       -127.45
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -5448.72,
+       -124.28
+      ],
+      [
+       -5450.31,
+       -126.13
+      ],
+      [
+       -5448.03,
+       -127.0
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5458.41,
+       -126.74
+      ],
+      [
+       -5460.0,
+       -128.59
+      ],
+      [
+       -5457.72,
+       -129.45
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5467.74,
+       -128.99
+      ],
+      [
+       -5469.78,
+       -130.34
+      ],
+      [
+       -5467.81,
+       -131.79
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5477.29,
+       -127.65
+      ],
+      [
+       -5479.57,
+       -128.51
+      ],
+      [
+       -5477.98,
+       -130.36
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -5479.23,
+    -124.75
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@374912645+>3782950434",
+   "class": "car/edge/minor",
+   "title": "car head into j67017071 (car/edge/minor)",
+   "x": -5428.1,
+   "y": -124.19,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -5428.1,
+     "y": -124.19,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -5415.47,
+     "y": -121.1,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -5422.75,
+     "y": -126.71,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -5459.19,
+       -131.79
+      ],
+      [
+       -5433.78,
+       -125.58
+      ],
+      [
+       -5415.47,
+       -121.1
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -5454.97,
+       -132.2
+      ],
+      [
+       -5453.36,
+       -130.36
+      ],
+      [
+       -5455.63,
+       -129.48
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5445.25,
+       -129.82
+      ],
+      [
+       -5443.64,
+       -127.99
+      ],
+      [
+       -5445.92,
+       -127.1
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5435.54,
+       -127.45
+      ],
+      [
+       -5433.93,
+       -125.61
+      ],
+      [
+       -5436.2,
+       -124.73
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -5425.83,
+       -125.07
+      ],
+      [
+       -5424.22,
+       -123.24
+      ],
+      [
+       -5426.49,
+       -122.35
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -5422.75,
+    -126.71
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@448145917+>5834666310",
+   "class": "car/edge/main",
+   "title": "car head into j5834666310 (car/edge/main)",
+   "x": 7799.46,
+   "y": 1490.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 7799.46,
+     "y": 1490.85,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 7815.08,
+     "y": 1487.39,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 7801.13,
+     "y": 1486.11,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       7771.5,
+       1498.7
+      ],
+      [
+       7797.23,
+       1493.01
+      ],
+      [
+       7815.43,
+       1488.98
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       7775.1,
+       1496.47
+      ],
+      [
+       7777.35,
+       1497.41
+      ],
+      [
+       7775.7,
+       1499.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7784.86,
+       1494.31
+      ],
+      [
+       7787.12,
+       1495.25
+      ],
+      [
+       7785.47,
+       1497.04
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7794.63,
+       1492.15
+      ],
+      [
+       7796.88,
+       1493.08
+      ],
+      [
+       7795.23,
+       1494.88
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7804.39,
+       1489.99
+      ],
+      [
+       7806.65,
+       1490.92
+      ],
+      [
+       7805.0,
+       1492.72
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7770.79,
+       1495.53
+      ],
+      [
+       7796.53,
+       1489.83
+      ],
+      [
+       7814.73,
+       1485.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7774.4,
+       1493.3
+      ],
+      [
+       7776.65,
+       1494.23
+      ],
+      [
+       7775.0,
+       1496.03
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7784.16,
+       1491.14
+      ],
+      [
+       7786.42,
+       1492.07
+      ],
+      [
+       7784.77,
+       1493.87
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7793.93,
+       1488.98
+      ],
+      [
+       7796.18,
+       1489.91
+      ],
+      [
+       7794.53,
+       1491.71
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       7803.69,
+       1486.82
+      ],
+      [
+       7805.94,
+       1487.75
+      ],
+      [
+       7804.29,
+       1489.55
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    7801.13,
+    1486.11
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@475334547+>21312409",
+   "class": "car/edge/link",
+   "title": "car head into j21312409 (car/edge/link)",
+   "x": -9627.6,
+   "y": -2780.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -9627.6,
+     "y": -2780.6,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -9647.3,
+     "y": -2777.76,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -9632.55,
+     "y": -2775.57,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -9603.6,
+       -2773.06
+      ],
+      [
+       -9604.72,
+       -2773.92
+      ],
+      [
+       -9604.85,
+       -2774.01
+      ],
+      [
+       -9608.24,
+       -2776.12
+      ],
+      [
+       -9608.37,
+       -2776.19
+      ],
+      [
+       -9611.7,
+       -2777.88
+      ],
+      [
+       -9611.78,
+       -2777.92
+      ],
+      [
+       -9614.89,
+       -2779.29
+      ],
+      [
+       -9614.96,
+       -2779.32
+      ],
+      [
+       -9618.49,
+       -2780.69
+      ],
+      [
+       -9618.69,
+       -2780.76
+      ],
+      [
+       -9622.01,
+       -2781.59
+      ],
+      [
+       -9622.18,
+       -2781.62
+      ],
+      [
+       -9625.69,
+       -2782.1
+      ],
+      [
+       -9625.8,
+       -2782.11
+      ],
+      [
+       -9629.34,
+       -2782.34
+      ],
+      [
+       -9629.51,
+       -2782.35
+      ],
+      [
+       -9632.86,
+       -2782.22
+      ],
+      [
+       -9632.97,
+       -2782.21
+      ],
+      [
+       -9636.73,
+       -2781.81
+      ],
+      [
+       -9636.88,
+       -2781.79
+      ],
+      [
+       -9640.35,
+       -2781.1
+      ],
+      [
+       -9643.86,
+       -2780.41
+      ],
+      [
+       -9643.99,
+       -2780.38
+      ],
+      [
+       -9647.73,
+       -2779.33
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -9607.63,
+       -2774.09
+      ],
+      [
+       -9608.62,
+       -2776.32
+      ],
+      [
+       -9606.19,
+       -2776.49
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9616.39,
+       -2778.37
+      ],
+      [
+       -9617.74,
+       -2780.4
+      ],
+      [
+       -9615.37,
+       -2780.98
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9625.65,
+       -2780.68
+      ],
+      [
+       -9627.54,
+       -2782.22
+      ],
+      [
+       -9625.44,
+       -2783.47
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9635.32,
+       -2780.55
+      ],
+      [
+       -9637.5,
+       -2781.66
+      ],
+      [
+       -9635.71,
+       -2783.32
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9644.94,
+       -2778.66
+      ],
+      [
+       -9647.24,
+       -2779.47
+      ],
+      [
+       -9645.7,
+       -2781.35
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9605.57,
+       -2770.48
+      ],
+      [
+       -9606.63,
+       -2771.3
+      ],
+      [
+       -9609.9,
+       -2773.33
+      ],
+      [
+       -9613.13,
+       -2774.96
+      ],
+      [
+       -9616.17,
+       -2776.31
+      ],
+      [
+       -9619.58,
+       -2777.63
+      ],
+      [
+       -9622.71,
+       -2778.41
+      ],
+      [
+       -9626.07,
+       -2778.87
+      ],
+      [
+       -9629.47,
+       -2779.09
+      ],
+      [
+       -9632.68,
+       -2778.97
+      ],
+      [
+       -9636.32,
+       -2778.58
+      ],
+      [
+       -9639.72,
+       -2777.91
+      ],
+      [
+       -9639.72,
+       -2777.91
+      ],
+      [
+       -9643.17,
+       -2777.23
+      ],
+      [
+       -9646.86,
+       -2776.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9609.59,
+       -2771.49
+      ],
+      [
+       -9610.63,
+       -2773.7
+      ],
+      [
+       -9608.2,
+       -2773.92
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9618.41,
+       -2775.67
+      ],
+      [
+       -9619.79,
+       -2777.68
+      ],
+      [
+       -9617.43,
+       -2778.3
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9627.75,
+       -2777.58
+      ],
+      [
+       -9629.66,
+       -2779.09
+      ],
+      [
+       -9627.59,
+       -2780.37
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -9637.34,
+       -2776.95
+      ],
+      [
+       -9639.58,
+       -2777.94
+      ],
+      [
+       -9637.89,
+       -2779.7
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -9632.55,
+    -2775.57
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@475401543->31779998",
+   "class": "car/edge/link",
+   "title": "car head into j31779998 (car/edge/link)",
+   "x": -8474.24,
+   "y": -2562.44,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -8474.24,
+     "y": -2562.44,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -8454.25,
+     "y": -2562.9,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -8469.77,
+     "y": -2567.89,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -8499.27,
+       -2563.5
+      ],
+      [
+       -8480.25,
+       -2563.92
+      ],
+      [
+       -8454.29,
+       -2564.53
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -8495.3,
+       -2564.98
+      ],
+      [
+       -8493.27,
+       -2563.63
+      ],
+      [
+       -8495.24,
+       -2562.19
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8485.31,
+       -2565.21
+      ],
+      [
+       -8483.28,
+       -2563.85
+      ],
+      [
+       -8485.24,
+       -2562.41
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8475.31,
+       -2565.44
+      ],
+      [
+       -8473.28,
+       -2564.08
+      ],
+      [
+       -8475.25,
+       -2562.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8465.31,
+       -2565.67
+      ],
+      [
+       -8463.28,
+       -2564.32
+      ],
+      [
+       -8465.25,
+       -2562.87
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -8469.77,
+    -2567.89
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@502773231+>30003252",
+   "class": "car/edge/main",
+   "title": "car head into j25697634 (car/edge/main)",
+   "x": -3236.03,
+   "y": -9908.5,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3236.03,
+     "y": -9908.5,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -3221.43,
+     "y": -9901.96,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -3229.65,
+     "y": -9911.5,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3261.83,
+       -9921.83
+      ],
+      [
+       -3220.76,
+       -9903.44
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -3257.61,
+       -9921.48
+      ],
+      [
+       -3256.36,
+       -9919.38
+      ],
+      [
+       -3258.76,
+       -9918.92
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3248.49,
+       -9917.39
+      ],
+      [
+       -3247.23,
+       -9915.29
+      ],
+      [
+       -3249.63,
+       -9914.83
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3239.36,
+       -9913.3
+      ],
+      [
+       -3238.1,
+       -9911.21
+      ],
+      [
+       -3240.5,
+       -9910.75
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -3230.23,
+       -9909.22
+      ],
+      [
+       -3228.98,
+       -9907.12
+      ],
+      [
+       -3231.38,
+       -9906.66
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -3229.65,
+    -9911.5
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@567020091->21299217",
+   "class": "car/edge/link",
+   "title": "car head into j21299217 (car/edge/link)",
+   "x": 5206.8,
+   "y": 3778.34,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5206.8,
+     "y": 3778.34,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 5226.38,
+     "y": 3781.96,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 5211.82,
+     "y": 3769.97,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5181.68,
+       3781.15
+      ],
+      [
+       5182.07,
+       3780.97
+      ],
+      [
+       5182.25,
+       3780.9
+      ],
+      [
+       5189.33,
+       3778.62
+      ],
+      [
+       5189.51,
+       3778.57
+      ],
+      [
+       5196.8,
+       3777.16
+      ],
+      [
+       5197.0,
+       3777.13
+      ],
+      [
+       5204.41,
+       3776.6
+      ],
+      [
+       5204.61,
+       3776.6
+      ],
+      [
+       5212.02,
+       3776.97
+      ],
+      [
+       5212.22,
+       3776.99
+      ],
+      [
+       5219.54,
+       3778.24
+      ],
+      [
+       5219.73,
+       3778.29
+      ],
+      [
+       5226.84,
+       3780.4
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       5185.03,
+       3778.53
+      ],
+      [
+       5187.36,
+       3779.25
+      ],
+      [
+       5185.89,
+       3781.2
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5194.91,
+       3776.1
+      ],
+      [
+       5197.12,
+       3777.13
+      ],
+      [
+       5195.4,
+       3778.86
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5205.17,
+       3775.23
+      ],
+      [
+       5207.1,
+       3776.72
+      ],
+      [
+       5205.03,
+       3778.02
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5215.29,
+       3776.09
+      ],
+      [
+       5217.02,
+       3777.81
+      ],
+      [
+       5214.81,
+       3778.85
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5225.16,
+       3778.44
+      ],
+      [
+       5226.68,
+       3780.35
+      ],
+      [
+       5224.36,
+       3781.13
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5180.32,
+       3778.2
+      ],
+      [
+       5180.71,
+       3778.02
+      ],
+      [
+       5181.26,
+       3777.81
+      ],
+      [
+       5188.33,
+       3775.53
+      ],
+      [
+       5188.9,
+       3775.38
+      ],
+      [
+       5196.19,
+       3773.97
+      ],
+      [
+       5196.77,
+       3773.89
+      ],
+      [
+       5204.18,
+       3773.36
+      ],
+      [
+       5204.77,
+       3773.35
+      ],
+      [
+       5212.18,
+       3773.72
+      ],
+      [
+       5212.77,
+       3773.79
+      ],
+      [
+       5220.09,
+       3775.04
+      ],
+      [
+       5220.66,
+       3775.17
+      ],
+      [
+       5227.77,
+       3777.29
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5183.66,
+       3775.56
+      ],
+      [
+       5186.0,
+       3776.28
+      ],
+      [
+       5184.52,
+       3778.23
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5193.5,
+       3773.06
+      ],
+      [
+       5195.73,
+       3774.06
+      ],
+      [
+       5194.03,
+       3775.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5203.7,
+       3772.0
+      ],
+      [
+       5205.7,
+       3773.4
+      ],
+      [
+       5203.69,
+       3774.8
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5213.91,
+       3772.56
+      ],
+      [
+       5215.64,
+       3774.28
+      ],
+      [
+       5213.44,
+       3775.32
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5223.84,
+       3774.66
+      ],
+      [
+       5225.36,
+       3776.57
+      ],
+      [
+       5223.04,
+       3777.34
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    5211.82,
+    3769.97
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@567020093->370402774",
+   "class": "car/edge/link",
+   "title": "car head into j370402774 (car/edge/link)",
+   "x": 5148.98,
+   "y": 3993.14,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5148.98,
+     "y": 3993.14,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 5133.15,
+     "y": 3980.92,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 5140.08,
+     "y": 3997.14,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5167.78,
+       4009.71
+      ],
+      [
+       5132.16,
+       3982.2
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       5163.75,
+       4008.37
+      ],
+      [
+       5163.03,
+       4006.04
+      ],
+      [
+       5165.47,
+       4006.16
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5155.84,
+       4002.26
+      ],
+      [
+       5155.11,
+       3999.93
+      ],
+      [
+       5157.55,
+       4000.04
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5147.92,
+       3996.15
+      ],
+      [
+       5147.2,
+       3993.82
+      ],
+      [
+       5149.64,
+       3993.93
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5140.01,
+       3990.04
+      ],
+      [
+       5139.28,
+       3987.71
+      ],
+      [
+       5141.72,
+       3987.82
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5165.79,
+       4012.28
+      ],
+      [
+       5130.17,
+       3984.78
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5161.77,
+       4010.94
+      ],
+      [
+       5161.04,
+       4008.61
+      ],
+      [
+       5163.48,
+       4008.73
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5153.85,
+       4004.83
+      ],
+      [
+       5153.13,
+       4002.5
+      ],
+      [
+       5155.56,
+       4002.62
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5145.94,
+       3998.72
+      ],
+      [
+       5145.21,
+       3996.39
+      ],
+      [
+       5147.65,
+       3996.5
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       5138.02,
+       3992.61
+      ],
+      [
+       5137.3,
+       3990.28
+      ],
+      [
+       5139.74,
+       3990.39
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    5140.08,
+    3997.14
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@578724727+>215986699",
+   "class": "car/edge/minor",
+   "title": "car head into j215986699 (car/edge/minor)",
+   "x": 4433.89,
+   "y": 2237.11,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4433.89,
+     "y": 2237.11,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 4434.06,
+     "y": 2224.11,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 4425.35,
+     "y": 2232.4,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4432.11,
+       2248.56
+      ],
+      [
+       4432.44,
+       2224.09
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       4430.76,
+       2244.55
+      ],
+      [
+       4432.19,
+       2242.57
+      ],
+      [
+       4433.56,
+       2244.58
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4430.9,
+       2234.55
+      ],
+      [
+       4432.32,
+       2232.57
+      ],
+      [
+       4433.7,
+       2234.59
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4428.86,
+       2248.52
+      ],
+      [
+       4429.19,
+       2224.05
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4427.51,
+       2244.5
+      ],
+      [
+       4428.94,
+       2242.52
+      ],
+      [
+       4430.31,
+       2244.54
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4427.65,
+       2234.5
+      ],
+      [
+       4429.07,
+       2232.52
+      ],
+      [
+       4430.45,
+       2234.54
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    4425.35,
+    2232.4
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@686401730->344333048",
+   "class": "car/edge/main",
+   "title": "car head into j344333048 (car/edge/main)",
+   "x": 9124.02,
+   "y": 1140.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 9124.02,
+     "y": 1140.24,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 9108.33,
+     "y": 1143.36,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 9124.04,
+     "y": 1151.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       9152.8,
+       1135.66
+      ],
+      [
+       9145.58,
+       1137.86
+      ],
+      [
+       9145.4,
+       1137.9
+      ],
+      [
+       9126.94,
+       1141.32
+      ],
+      [
+       9108.65,
+       1144.95
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       9149.38,
+       1138.16
+      ],
+      [
+       9147.06,
+       1137.4
+      ],
+      [
+       9148.57,
+       1135.48
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9139.5,
+       1140.42
+      ],
+      [
+       9137.27,
+       1139.4
+      ],
+      [
+       9138.99,
+       1137.66
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9129.66,
+       1142.24
+      ],
+      [
+       9127.44,
+       1141.22
+      ],
+      [
+       9129.15,
+       1139.48
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9119.87,
+       1144.15
+      ],
+      [
+       9117.63,
+       1143.17
+      ],
+      [
+       9119.32,
+       1141.4
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9153.75,
+       1138.77
+      ],
+      [
+       9146.52,
+       1140.97
+      ],
+      [
+       9145.99,
+       1141.1
+      ],
+      [
+       9127.55,
+       1144.51
+      ],
+      [
+       9109.28,
+       1148.14
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9150.33,
+       1141.27
+      ],
+      [
+       9148.01,
+       1140.51
+      ],
+      [
+       9149.52,
+       1138.59
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9140.45,
+       1143.55
+      ],
+      [
+       9138.22,
+       1142.53
+      ],
+      [
+       9139.94,
+       1140.79
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9130.61,
+       1145.37
+      ],
+      [
+       9128.39,
+       1144.35
+      ],
+      [
+       9130.1,
+       1142.61
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       9120.82,
+       1147.27
+      ],
+      [
+       9118.58,
+       1146.29
+      ],
+      [
+       9120.27,
+       1144.53
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    9124.04,
+    1151.31
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@827587633+>21631633",
+   "class": "car/edge/main",
+   "title": "car head into j21631633 (car/edge/main)",
+   "x": -816.79,
+   "y": 1270.09,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -816.79,
+     "y": 1270.09,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -820.28,
+     "y": 1285.7,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -814.24,
+     "y": 1275.43,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -815.16,
+       1263.06
+      ],
+      [
+       -815.67,
+       1265.37
+      ],
+      [
+       -817.72,
+       1273.97
+      ],
+      [
+       -818.58,
+       1277.67
+      ],
+      [
+       -820.28,
+       1285.7
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -814.69,
+       1267.29
+      ],
+      [
+       -816.51,
+       1268.91
+      ],
+      [
+       -817.41,
+       1266.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -816.99,
+       1277.0
+      ],
+      [
+       -818.79,
+       1278.65
+      ],
+      [
+       -819.72,
+       1276.39
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -814.24,
+    1275.43
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@893060954+>65490428",
+   "class": "car/edge/link",
+   "title": "car head into j65490428 (car/edge/link)",
+   "x": 4836.75,
+   "y": -3543.51,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4836.75,
+     "y": -3543.51,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 4816.9,
+     "y": -3545.99,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 4831.52,
+     "y": -3538.77,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4861.76,
+       -3542.02
+      ],
+      [
+       4817.1,
+       -3547.6
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       4857.61,
+       -3541.13
+      ],
+      [
+       4855.8,
+       -3542.77
+      ],
+      [
+       4857.96,
+       -3543.91
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4847.69,
+       -3542.37
+      ],
+      [
+       4845.88,
+       -3544.01
+      ],
+      [
+       4848.04,
+       -3545.15
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4837.77,
+       -3543.61
+      ],
+      [
+       4835.96,
+       -3545.25
+      ],
+      [
+       4838.12,
+       -3546.39
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4827.85,
+       -3544.85
+      ],
+      [
+       4826.04,
+       -3546.49
+      ],
+      [
+       4828.19,
+       -3547.63
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4861.35,
+       -3538.8
+      ],
+      [
+       4816.7,
+       -3544.38
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4857.21,
+       -3537.9
+      ],
+      [
+       4855.4,
+       -3539.54
+      ],
+      [
+       4857.56,
+       -3540.68
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4847.29,
+       -3539.14
+      ],
+      [
+       4845.48,
+       -3540.78
+      ],
+      [
+       4847.64,
+       -3541.92
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4837.37,
+       -3540.38
+      ],
+      [
+       4835.55,
+       -3542.02
+      ],
+      [
+       4837.71,
+       -3543.16
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       4827.44,
+       -3541.63
+      ],
+      [
+       4825.63,
+       -3543.26
+      ],
+      [
+       4827.79,
+       -3544.4
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    4831.52,
+    -3538.77
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@904266285->8398062857",
+   "class": "car/edge/main",
+   "title": "car head into j8398062857 (car/edge/main)",
+   "x": -190.77,
+   "y": 561.43,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -190.77,
+     "y": 561.43,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -183.79,
+     "y": 563.72,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -184.73,
+     "y": 557.78,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -191.69,
+       559.42
+      ],
+      [
+       -190.17,
+       559.92
+      ],
+      [
+       -190.17,
+       559.92
+      ],
+      [
+       -187.24,
+       560.88
+      ],
+      [
+       -183.29,
+       562.18
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -187.45,
+       559.34
+      ],
+      [
+       -185.99,
+       561.29
+      ],
+      [
+       -188.33,
+       562.0
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -184.73,
+    557.78
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@917404435+>3199377585",
+   "class": "car/edge/link",
+   "title": "car head into j3199377585 (car/edge/link)",
+   "x": -294.92,
+   "y": -2199.68,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -294.92,
+     "y": -2199.68,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -303.51,
+     "y": -2186.28,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -294.05,
+     "y": -2193.82,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -294.16,
+       -2200.97
+      ],
+      [
+       -296.2,
+       -2197.51
+      ],
+      [
+       -300.47,
+       -2190.94
+      ],
+      [
+       -303.51,
+       -2186.28
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -295.02,
+       -2196.76
+      ],
+      [
+       -297.28,
+       -2195.85
+      ],
+      [
+       -297.37,
+       -2198.29
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -300.47,
+       -2188.38
+      ],
+      [
+       -302.73,
+       -2187.47
+      ],
+      [
+       -302.82,
+       -2189.91
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -294.05,
+    -2193.82
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@941976338+>1040160358",
+   "class": "car/edge/main",
+   "title": "car head into j1040160358 (car/edge/main)",
+   "x": -6242.07,
+   "y": -1333.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6242.07,
+     "y": -1333.64,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -6258.0,
+     "y": -1332.14,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -6246.15,
+     "y": -1327.88,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -6213.32,
+       -1337.79
+      ],
+      [
+       -6228.85,
+       -1336.53
+      ],
+      [
+       -6228.87,
+       -1336.53
+      ],
+      [
+       -6258.16,
+       -1333.75
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -6217.19,
+       -1336.07
+      ],
+      [
+       -6219.3,
+       -1337.3
+      ],
+      [
+       -6217.42,
+       -1338.86
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6227.15,
+       -1335.26
+      ],
+      [
+       -6229.26,
+       -1336.49
+      ],
+      [
+       -6227.39,
+       -1338.05
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6237.1,
+       -1334.34
+      ],
+      [
+       -6239.22,
+       -1335.55
+      ],
+      [
+       -6237.36,
+       -1337.13
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6247.05,
+       -1333.4
+      ],
+      [
+       -6249.17,
+       -1334.6
+      ],
+      [
+       -6247.31,
+       -1336.19
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6213.05,
+       -1334.55
+      ],
+      [
+       -6228.58,
+       -1333.29
+      ],
+      [
+       -6257.85,
+       -1330.52
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6216.93,
+       -1332.83
+      ],
+      [
+       -6219.03,
+       -1334.06
+      ],
+      [
+       -6217.15,
+       -1335.62
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6226.89,
+       -1332.02
+      ],
+      [
+       -6229.0,
+       -1333.25
+      ],
+      [
+       -6227.12,
+       -1334.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6236.83,
+       -1331.1
+      ],
+      [
+       -6238.96,
+       -1332.31
+      ],
+      [
+       -6237.1,
+       -1333.89
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -6246.79,
+       -1330.16
+      ],
+      [
+       -6248.91,
+       -1331.36
+      ],
+      [
+       -6247.05,
+       -1332.95
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -6246.15,
+    -1327.88
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@985620539+>105018792",
+   "class": "car/edge/link",
+   "title": "car head into j105018792 (car/edge/link)",
+   "x": -8862.69,
+   "y": 1971.42,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -8862.69,
+     "y": 1971.42,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -8846.25,
+     "y": 1982.81,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -8854.01,
+     "y": 1966.97,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -8885.35,
+       1959.27
+      ],
+      [
+       -8882.38,
+       1961.98
+      ],
+      [
+       -8882.29,
+       1962.05
+      ],
+      [
+       -8876.58,
+       1967.01
+      ],
+      [
+       -8876.36,
+       1967.19
+      ],
+      [
+       -8867.32,
+       1974.14
+      ],
+      [
+       -8867.12,
+       1974.28
+      ],
+      [
+       -8849.02,
+       1986.82
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -8881.47,
+       1960.91
+      ],
+      [
+       -8880.88,
+       1963.27
+      ],
+      [
+       -8883.31,
+       1963.02
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8873.91,
+       1967.31
+      ],
+      [
+       -8873.17,
+       1969.64
+      ],
+      [
+       -8875.61,
+       1969.53
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8866.02,
+       1973.34
+      ],
+      [
+       -8865.17,
+       1975.63
+      ],
+      [
+       -8867.61,
+       1975.64
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8857.8,
+       1979.04
+      ],
+      [
+       -8856.95,
+       1981.33
+      ],
+      [
+       -8859.39,
+       1981.34
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8883.16,
+       1956.87
+      ],
+      [
+       -8880.19,
+       1959.57
+      ],
+      [
+       -8880.16,
+       1959.6
+      ],
+      [
+       -8874.45,
+       1964.55
+      ],
+      [
+       -8874.38,
+       1964.61
+      ],
+      [
+       -8865.34,
+       1971.56
+      ],
+      [
+       -8865.27,
+       1971.61
+      ],
+      [
+       -8847.17,
+       1984.14
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8879.29,
+       1958.5
+      ],
+      [
+       -8878.7,
+       1960.87
+      ],
+      [
+       -8881.12,
+       1960.62
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8871.71,
+       1964.89
+      ],
+      [
+       -8870.98,
+       1967.22
+      ],
+      [
+       -8873.42,
+       1967.11
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8863.82,
+       1970.92
+      ],
+      [
+       -8862.97,
+       1973.21
+      ],
+      [
+       -8865.41,
+       1973.22
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8855.6,
+       1976.61
+      ],
+      [
+       -8854.75,
+       1978.9
+      ],
+      [
+       -8857.19,
+       1978.91
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8880.98,
+       1954.46
+      ],
+      [
+       -8878.02,
+       1957.15
+      ],
+      [
+       -8872.36,
+       1962.06
+      ],
+      [
+       -8863.39,
+       1968.96
+      ],
+      [
+       -8845.32,
+       1981.47
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8877.1,
+       1956.1
+      ],
+      [
+       -8876.51,
+       1958.46
+      ],
+      [
+       -8878.94,
+       1958.21
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8869.52,
+       1962.48
+      ],
+      [
+       -8868.79,
+       1964.81
+      ],
+      [
+       -8871.22,
+       1964.7
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8861.61,
+       1968.49
+      ],
+      [
+       -8860.77,
+       1970.78
+      ],
+      [
+       -8863.21,
+       1970.79
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8853.39,
+       1974.18
+      ],
+      [
+       -8852.54,
+       1976.47
+      ],
+      [
+       -8854.99,
+       1976.48
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8878.79,
+       1952.06
+      ],
+      [
+       -8875.86,
+       1954.72
+      ],
+      [
+       -8870.3,
+       1959.55
+      ],
+      [
+       -8861.47,
+       1966.33
+      ],
+      [
+       -8843.47,
+       1978.8
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8874.91,
+       1953.69
+      ],
+      [
+       -8874.32,
+       1956.06
+      ],
+      [
+       -8876.75,
+       1955.81
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8867.32,
+       1960.07
+      ],
+      [
+       -8866.59,
+       1962.4
+      ],
+      [
+       -8869.03,
+       1962.29
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8859.41,
+       1966.06
+      ],
+      [
+       -8858.56,
+       1968.35
+      ],
+      [
+       -8861.0,
+       1968.36
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -8851.19,
+       1971.76
+      ],
+      [
+       -8850.34,
+       1974.04
+      ],
+      [
+       -8852.78,
+       1974.06
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -8854.01,
+    1966.97
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1133471876->25973094",
+   "class": "car/edge/main",
+   "title": "car head into j25973094 (car/edge/main)",
+   "x": 3481.63,
+   "y": -507.05,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3481.63,
+     "y": -507.05,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 3465.74,
+     "y": -508.91,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 3476.44,
+     "y": -502.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3510.24,
+       -502.08
+      ],
+      [
+       3502.81,
+       -502.93
+      ],
+      [
+       3502.81,
+       -502.94
+      ],
+      [
+       3465.55,
+       -507.3
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       3506.11,
+       -501.14
+      ],
+      [
+       3504.28,
+       -502.76
+      ],
+      [
+       3506.43,
+       -503.93
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3496.18,
+       -502.3
+      ],
+      [
+       3494.35,
+       -503.92
+      ],
+      [
+       3496.5,
+       -505.08
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3486.24,
+       -503.46
+      ],
+      [
+       3484.42,
+       -505.09
+      ],
+      [
+       3486.57,
+       -506.24
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       3476.31,
+       -504.63
+      ],
+      [
+       3474.49,
+       -506.25
+      ],
+      [
+       3476.64,
+       -507.41
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    3476.44,
+    -502.27
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1246107792+>3668083222",
+   "class": "car/edge/link",
+   "title": "car head into j3668083222 (car/edge/link)",
+   "x": 832.36,
+   "y": -3986.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 832.36,
+     "y": -3986.6,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": 834.07,
+     "y": -4006.52,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": 827.42,
+     "y": -3991.64,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       832.83,
+       -3961.51
+      ],
+      [
+       832.88,
+       -3962.17
+      ],
+      [
+       832.89,
+       -3962.27
+      ],
+      [
+       833.18,
+       -3977.2
+      ],
+      [
+       835.69,
+       -4006.38
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       831.55,
+       -3965.53
+      ],
+      [
+       832.99,
+       -3967.5
+      ],
+      [
+       834.35,
+       -3965.48
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       831.75,
+       -3975.54
+      ],
+      [
+       833.21,
+       -3977.5
+      ],
+      [
+       834.55,
+       -3975.46
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       832.5,
+       -3985.59
+      ],
+      [
+       834.07,
+       -3987.46
+      ],
+      [
+       835.29,
+       -3985.35
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       833.35,
+       -3995.55
+      ],
+      [
+       834.92,
+       -3997.43
+      ],
+      [
+       836.14,
+       -3995.32
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       829.59,
+       -3961.77
+      ],
+      [
+       829.64,
+       -3962.38
+      ],
+      [
+       829.94,
+       -3977.32
+      ],
+      [
+       829.94,
+       -3977.42
+      ],
+      [
+       832.45,
+       -4006.66
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       828.31,
+       -3965.79
+      ],
+      [
+       829.75,
+       -3967.76
+      ],
+      [
+       831.11,
+       -3965.74
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       828.51,
+       -3975.81
+      ],
+      [
+       829.97,
+       -3977.76
+      ],
+      [
+       831.3,
+       -3975.72
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       829.26,
+       -3985.85
+      ],
+      [
+       830.83,
+       -3987.72
+      ],
+      [
+       832.05,
+       -3985.61
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       830.12,
+       -3995.81
+      ],
+      [
+       831.68,
+       -3997.69
+      ],
+      [
+       832.9,
+       -3995.57
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    827.42,
+    -3991.64
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1554599348+>3739807343",
+   "class": "car/edge/minor",
+   "title": "car head into j3739807343 (car/edge/minor)",
+   "x": -532.98,
+   "y": 1288.59,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -532.98,
+     "y": 1288.59,
+     "color": "#ff9e31",
+     "label": "the car's stop line (edge)"
+    },
+    {
+     "x": -521.0,
+     "y": 1284.46,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -528.39,
+     "y": 1284.85,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -564.89,
+       1286.51
+      ],
+      [
+       -559.41,
+       1286.93
+      ],
+      [
+       -539.8,
+       1288.62
+      ],
+      [
+       -531.38,
+       1288.59
+      ],
+      [
+       -527.2,
+       1287.95
+      ],
+      [
+       -523.45,
+       1286.38
+      ],
+      [
+       -521.0,
+       1284.46
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lane this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -560.79,
+       1285.42
+      ],
+      [
+       -558.91,
+       1286.98
+      ],
+      [
+       -561.01,
+       1288.21
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -550.82,
+       1286.27
+      ],
+      [
+       -548.94,
+       1287.84
+      ],
+      [
+       -551.06,
+       1289.06
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -540.91,
+       1287.12
+      ],
+      [
+       -538.98,
+       1288.62
+      ],
+      [
+       -541.04,
+       1289.92
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -531.19,
+       1287.14
+      ],
+      [
+       -529.0,
+       1288.23
+      ],
+      [
+       -530.77,
+       1289.91
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -528.39,
+    1284.85
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r10034274918~0",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r10034274918 (walk/end/c)",
+   "x": 1447.52,
+   "y": 1024.61,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1448.23,
+     "y": 1020.64,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1446.81,
+     "y": 1028.58,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1448.41,
+     "y": 1019.66,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1446.63,
+     "y": 1029.57,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1448.23,
+       1020.64
+      ],
+      [
+       1443.97,
+       1044.39
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1445.5,
+       1035.88
+      ],
+      [
+       1443.97,
+       1044.39
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       1448.23,
+       1020.64
+      ],
+      [
+       1446.81,
+       1028.58
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 8.1 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r10034274918~0>0",
+    "walk@r10034274918~0>1"
+   ],
+   "poles": [
+    [
+     1448.41,
+     1019.66
+    ],
+    [
+     1446.63,
+     1029.57
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1018233923 + t1018232304 + t4755903948 + t4755903949 + t4096977766 (walk/end/c)",
+   "x": 3119.32,
+   "y": 3858.05,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3122.67,
+     "y": 3849.0,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3115.97,
+     "y": 3867.09,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3123.19,
+     "y": 3849.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3115.62,
+     "y": 3868.03,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3131.69,
+       3824.65
+      ],
+      [
+       3115.97,
+       3867.09
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3131.69,
+       3824.65
+      ],
+      [
+       3123.43,
+       3846.94
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3122.67,
+       3849.0
+      ],
+      [
+       3115.97,
+       3867.09
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 19.3 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766>0",
+    "walk@r1018233923+t1018232304+t4755903948+t4755903949+t4096977766>1"
+   ],
+   "poles": [
+    [
+     3123.19,
+     3849.31
+    ],
+    [
+     3115.62,
+     3868.03
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r10567876924~1",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r10567876924 (walk/end/c)",
+   "x": 3420.32,
+   "y": -504.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3421.71,
+     "y": -504.35,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3418.93,
+     "y": -504.94,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3422.55,
+     "y": -504.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3417.95,
+     "y": -505.15,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3434.27,
+       -501.69
+      ],
+      [
+       3418.93,
+       -504.94
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3434.27,
+       -501.69
+      ],
+      [
+       3426.5,
+       -503.33
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3421.71,
+       -504.35
+      ],
+      [
+       3418.93,
+       -504.94
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 2.8 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r10567876924~1>0",
+    "walk@r10567876924~1>1"
+   ],
+   "poles": [
+    [
+     3422.55,
+     -504.27
+    ],
+    [
+     3417.95,
+     -505.15
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1134638657",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1134638657 (walk/end/j)",
+   "x": 5437.85,
+   "y": 1013.78,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5432.54,
+     "y": 1015.55,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 5443.17,
+     "y": 1012.02,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 5431.59,
+     "y": 1015.86,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 5444.12,
+     "y": 1011.71,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5417.48,
+       1020.54
+      ],
+      [
+       5443.17,
+       1012.02
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       5417.48,
+       1020.54
+      ],
+      [
+       5429.64,
+       1016.51
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       5432.54,
+       1015.55
+      ],
+      [
+       5443.17,
+       1012.02
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 11.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1134638657>0",
+    "walk@r1134638657>1"
+   ],
+   "poles": [
+    [
+     5431.59,
+     1015.86
+    ],
+    [
+     5444.12,
+     1011.71
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1144972792",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1144972792 (walk/end/j)",
+   "x": 1488.62,
+   "y": -4672.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1485.52,
+     "y": -4672.35,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1491.72,
+     "y": -4672.84,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1484.52,
+     "y": -4672.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1492.72,
+     "y": -4672.92,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1485.52,
+       -4672.35
+      ],
+      [
+       1491.72,
+       -4672.84
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1485.52,
+       -4672.35
+      ],
+      [
+       1491.72,
+       -4672.84
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1144972792>0",
+    "walk@r1144972792>1"
+   ],
+   "poles": [
+    [
+     1484.52,
+     -4672.27
+    ],
+    [
+     1492.72,
+     -4672.92
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1165898911",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1165898911 (walk/end/c)",
+   "x": -719.72,
+   "y": -3596.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -716.98,
+     "y": -3598.32,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -722.45,
+     "y": -3595.38,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -716.1,
+     "y": -3598.8,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -723.33,
+     "y": -3594.9,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -716.98,
+       -3598.32
+      ],
+      [
+       -737.82,
+       -3587.09
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -724.3,
+       -3594.38
+      ],
+      [
+       -730.33,
+       -3591.13
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       -732.28,
+       -3590.08
+      ],
+      [
+       -737.82,
+       -3587.09
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       -716.98,
+       -3598.32
+      ],
+      [
+       -722.45,
+       -3595.38
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1165898911>0",
+    "walk@r1165898911>1"
+   ],
+   "poles": [
+    [
+     -716.1,
+     -3598.8
+    ],
+    [
+     -723.33,
+     -3594.9
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1286582587",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1286582587 (walk/end/c)",
+   "x": 2823.57,
+   "y": 4362.95,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2826.95,
+     "y": 4361.74,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2820.19,
+     "y": 4364.17,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2827.89,
+     "y": 4361.4,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2819.25,
+     "y": 4364.51,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2826.95,
+       4361.74
+      ],
+      [
+       2807.99,
+       4368.57
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2814.65,
+       4366.17
+      ],
+      [
+       2807.99,
+       4368.57
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       2826.95,
+       4361.74
+      ],
+      [
+       2820.19,
+       4364.17
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 7.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1286582587>0",
+    "walk@r1286582587>1"
+   ],
+   "poles": [
+    [
+     2827.89,
+     4361.4
+    ],
+    [
+     2819.25,
+     4364.51
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1286583028",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r1286583028 (walk/end/c)",
+   "x": 2811.32,
+   "y": 4367.37,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2814.65,
+     "y": 4366.17,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2807.99,
+     "y": 4368.57,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2815.59,
+     "y": 4365.83,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2807.05,
+     "y": 4368.91,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2826.95,
+       4361.74
+      ],
+      [
+       2807.99,
+       4368.57
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2826.95,
+       4361.74
+      ],
+      [
+       2820.19,
+       4364.17
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       2814.65,
+       4366.17
+      ],
+      [
+       2807.99,
+       4368.57
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 7.1 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1286583028>0",
+    "walk@r1286583028>1"
+   ],
+   "poles": [
+    [
+     2815.59,
+     4365.83
+    ],
+    [
+     2807.05,
+     4368.91
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1399777163",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1399777163 (walk/end/j)",
+   "x": 1107.21,
+   "y": -4644.48,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1110.08,
+     "y": -4642.24,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1104.35,
+     "y": -4646.71,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1110.86,
+     "y": -4641.62,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1103.56,
+     "y": -4647.33,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1110.08,
+       -4642.24
+      ],
+      [
+       1104.35,
+       -4646.71
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1110.08,
+       -4642.24
+      ],
+      [
+       1104.35,
+       -4646.71
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 7.3 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1399777163>0",
+    "walk@r1399777163>1"
+   ],
+   "poles": [
+    [
+     1110.86,
+     -4641.62
+    ],
+    [
+     1103.56,
+     -4647.33
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1421082233",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1421082233 (walk/end/j)",
+   "x": -4007.4,
+   "y": -6106.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -4005.81,
+     "y": -6110.64,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -4009.0,
+     "y": -6103.07,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -4005.42,
+     "y": -6111.56,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -4009.39,
+     "y": -6102.15,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -4005.81,
+       -6110.64
+      ],
+      [
+       -4009.0,
+       -6103.07
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -4005.81,
+       -6110.64
+      ],
+      [
+       -4009.0,
+       -6103.07
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 8.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1421082233>0",
+    "walk@r1421082233>1"
+   ],
+   "poles": [
+    [
+     -4005.42,
+     -6111.56
+    ],
+    [
+     -4009.39,
+     -6102.15
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1544913133",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r1544913133 (walk/end/j)",
+   "x": 434.38,
+   "y": -1602.05,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 427.31,
+     "y": -1602.06,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 441.46,
+     "y": -1602.04,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 426.31,
+     "y": -1602.06,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 442.46,
+     "y": -1602.04,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       427.31,
+       -1602.06
+      ],
+      [
+       441.46,
+       -1602.04
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       427.31,
+       -1602.06
+      ],
+      [
+       441.46,
+       -1602.04
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 14.1 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1544913133>0",
+    "walk@r1544913133>1"
+   ],
+   "poles": [
+    [
+     426.31,
+     -1602.06
+    ],
+    [
+     442.46,
+     -1602.04
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r242768868~0",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r242768868 (walk/end/c)",
+   "x": 6344.36,
+   "y": -4559.82,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 6343.45,
+     "y": -4560.7,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 6345.28,
+     "y": -4558.93,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 6342.73,
+     "y": -4561.39,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 6346.36,
+     "y": -4557.8,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       6343.45,
+       -4560.7
+      ],
+      [
+       6353.51,
+       -4551.0
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       6347.01,
+       -4557.26
+      ],
+      [
+       6353.51,
+       -4551.0
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       6343.45,
+       -4560.7
+      ],
+      [
+       6345.28,
+       -4558.93
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 2.5 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r242768868~0>0",
+    "walk@r242768868~0>1"
+   ],
+   "poles": [
+    [
+     6342.73,
+     -4561.39
+    ],
+    [
+     6346.36,
+     -4557.8
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r26230958",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r26230958 (walk/end/c)",
+   "x": -311.0,
+   "y": -2305.0,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -318.26,
+     "y": -2308.08,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -303.75,
+     "y": -2301.92,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -319.18,
+     "y": -2308.47,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -302.83,
+     "y": -2301.52,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -318.26,
+       -2308.08
+      ],
+      [
+       -303.75,
+       -2301.92
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -318.26,
+       -2308.08
+      ],
+      [
+       -303.75,
+       -2301.92
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 15.8 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r26230958>0",
+    "walk@r26230958>1"
+   ],
+   "poles": [
+    [
+     -319.18,
+     -2308.47
+    ],
+    [
+     -302.83,
+     -2301.52
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r3124286900",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r3124286900 (walk/end/j)",
+   "x": -514.01,
+   "y": 1308.86,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -517.2,
+     "y": 1308.6,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -510.83,
+     "y": 1309.12,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -518.2,
+     "y": 1308.52,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -509.8,
+     "y": 1309.24,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -517.2,
+       1308.6
+      ],
+      [
+       -510.83,
+       1309.12
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -517.2,
+       1308.6
+      ],
+      [
+       -510.83,
+       1309.12
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.4 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r3124286900>0",
+    "walk@r3124286900>1"
+   ],
+   "poles": [
+    [
+     -518.2,
+     1308.52
+    ],
+    [
+     -509.8,
+     1309.24
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r3686657781~1",
+   "class": "walk/end/c",
+   "title": "walkers' heads of r3686657781 (walk/end/c)",
+   "x": 3110.87,
+   "y": -4008.23,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3113.46,
+     "y": -4007.87,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3108.28,
+     "y": -4008.6,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3114.45,
+     "y": -4007.74,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3106.78,
+     "y": -4009.12,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3123.29,
+       -4006.5
+      ],
+      [
+       3108.28,
+       -4008.6
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3123.29,
+       -4006.5
+      ],
+      [
+       3116.71,
+       -4007.42
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3113.46,
+       -4007.87
+      ],
+      [
+       3108.28,
+       -4008.6
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 5.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r3686657781~1>0",
+    "walk@r3686657781~1>1"
+   ],
+   "poles": [
+    [
+     3114.45,
+     -4007.74
+    ],
+    [
+     3106.78,
+     -4009.12
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r645861313",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r645861313 (walk/end/j)",
+   "x": -6283.46,
+   "y": 1520.7,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -6283.08,
+     "y": 1515.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -6283.84,
+     "y": 1526.31,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -6283.01,
+     "y": 1514.1,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -6284.46,
+     "y": 1527.11,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -6283.08,
+       1515.09
+      ],
+      [
+       -6283.84,
+       1526.31
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -6283.08,
+       1515.09
+      ],
+      [
+       -6283.84,
+       1526.31
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 11.2 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r645861313>0",
+    "walk@r645861313>1"
+   ],
+   "poles": [
+    [
+     -6283.01,
+     1514.1
+    ],
+    [
+     -6284.46,
+     1527.11
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r922782905",
+   "class": "walk/end/j",
+   "title": "walkers' heads of r922782905 (walk/end/j)",
+   "x": 1104.44,
+   "y": -4628.75,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1107.31,
+     "y": -4632.27,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1101.57,
+     "y": -4625.22,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1107.94,
+     "y": -4633.05,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1100.94,
+     "y": -4624.44,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1107.31,
+       -4632.27
+      ],
+      [
+       1101.57,
+       -4625.22
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1107.31,
+       -4632.27
+      ],
+      [
+       1101.57,
+       -4625.22
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.1 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r922782905>0",
+    "walk@r922782905>1"
+   ],
+   "poles": [
+    [
+     1107.94,
+     -4633.05
+    ],
+    [
+     1100.94,
+     -4624.44
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t1814848278+t3791255841",
+   "class": "walk/end/j",
+   "title": "walkers' heads of t1814848278 + t3791255841 (walk/end/j)",
+   "x": -1547.45,
+   "y": 880.63,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1548.22,
+     "y": 877.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -1546.69,
+     "y": 884.18,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -1548.43,
+     "y": 876.11,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -1546.48,
+     "y": 885.16,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1548.22,
+       877.09
+      ],
+      [
+       -1546.69,
+       884.18
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -1548.22,
+       877.09
+      ],
+      [
+       -1546.69,
+       884.18
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 7.3 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t1814848278+t3791255841>0",
+    "walk@t1814848278+t3791255841>1"
+   ],
+   "poles": [
+    [
+     -1548.43,
+     876.11
+    ],
+    [
+     -1546.48,
+     885.16
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t5213952127+t5213952128",
+   "class": "walk/end/c",
+   "title": "walkers' heads of t5213952127 + t5213952128 (walk/end/c)",
+   "x": -4548.6,
+   "y": 148.06,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -4548.42,
+     "y": 144.73,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -4548.77,
+     "y": 151.38,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -4548.37,
+     "y": 143.73,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -4548.82,
+     "y": 152.38,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -4548.42,
+       144.73
+      ],
+      [
+       -4548.77,
+       151.38
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -4548.42,
+       144.73
+      ],
+      [
+       -4548.77,
+       151.38
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.7 m (the survey)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t5213952127+t5213952128>0",
+    "walk@t5213952127+t5213952128>1"
+   ],
+   "poles": [
+    [
+     -4548.37,
+     143.73
+    ],
+    [
+     -4548.82,
+     152.38
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1131753530",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1131753530 (walk/lanes/c)",
+   "x": 2133.3,
+   "y": -315.87,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2133.74,
+     "y": -319.09,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2132.86,
+     "y": -312.65,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2134.01,
+     "y": -321.07,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2132.59,
+     "y": -310.67,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2133.74,
+       -319.09
+      ],
+      [
+       2132.86,
+       -312.65
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2133.74,
+       -319.09
+      ],
+      [
+       2132.86,
+       -312.65
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1131753530>0",
+    "walk@r1131753530>1"
+   ],
+   "poles": [
+    [
+     2134.01,
+     -321.07
+    ],
+    [
+     2132.59,
+     -310.67
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1138616549",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1138616549 (walk/lanes/j)",
+   "x": 1795.13,
+   "y": -1183.92,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1793.49,
+     "y": -1179.33,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1796.78,
+     "y": -1188.51,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1792.82,
+     "y": -1177.44,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1797.45,
+     "y": -1190.39,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1793.49,
+       -1179.33
+      ],
+      [
+       1796.78,
+       -1188.51
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1793.49,
+       -1179.33
+      ],
+      [
+       1796.78,
+       -1188.51
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1138616549>0",
+    "walk@r1138616549>1"
+   ],
+   "poles": [
+    [
+     1792.82,
+     -1177.44
+    ],
+    [
+     1797.45,
+     -1190.39
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1139437759",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1139437759 (walk/lanes/c)",
+   "x": -3956.11,
+   "y": -3080.85,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3957.69,
+     "y": -3081.21,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -3954.52,
+     "y": -3080.48,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -3959.64,
+     "y": -3081.67,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -3952.57,
+     "y": -3080.03,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3957.69,
+       -3081.21
+      ],
+      [
+       -3954.52,
+       -3080.48
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -3957.69,
+       -3081.21
+      ],
+      [
+       -3954.52,
+       -3080.48
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 3.2 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1139437759>0",
+    "walk@r1139437759>1"
+   ],
+   "poles": [
+    [
+     -3959.64,
+     -3081.67
+    ],
+    [
+     -3952.57,
+     -3080.03
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1140111698",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1140111698 (walk/lanes/j)",
+   "x": 3266.89,
+   "y": -2151.76,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3270.13,
+     "y": -2151.46,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3263.66,
+     "y": -2152.06,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3272.12,
+     "y": -2151.27,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3261.67,
+     "y": -2152.25,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3288.28,
+       -2149.75
+      ],
+      [
+       3263.66,
+       -2152.06
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3288.28,
+       -2149.75
+      ],
+      [
+       3281.81,
+       -2150.36
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3270.13,
+       -2151.46
+      ],
+      [
+       3263.66,
+       -2152.06
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1140111698>0",
+    "walk@r1140111698>1"
+   ],
+   "poles": [
+    [
+     3272.12,
+     -2151.27
+    ],
+    [
+     3261.67,
+     -2152.25
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1140817568",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1140817568 (walk/lanes/j)",
+   "x": 8031.16,
+   "y": -2640.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 8034.24,
+     "y": -2641.65,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 8028.09,
+     "y": -2639.55,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 8036.14,
+     "y": -2642.29,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 8026.21,
+     "y": -2639.65,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       8058.7,
+       -2649.99
+      ],
+      [
+       8028.09,
+       -2639.55
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       8058.7,
+       -2649.99
+      ],
+      [
+       8051.15,
+       -2647.41
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       8046.17,
+       -2645.71
+      ],
+      [
+       8040.01,
+       -2643.61
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       8034.24,
+       -2641.65
+      ],
+      [
+       8028.09,
+       -2639.55
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1140817568>0",
+    "walk@r1140817568>1"
+   ],
+   "poles": [
+    [
+     8036.14,
+     -2642.29
+    ],
+    [
+     8026.21,
+     -2639.65
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1144981722",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1144981722 (walk/lanes/j)",
+   "x": 2168.52,
+   "y": -4900.86,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2165.47,
+     "y": -4901.97,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2171.58,
+     "y": -4899.76,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2163.59,
+     "y": -4902.65,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2173.23,
+     "y": -4899.17,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2156.37,
+       -4905.25
+      ],
+      [
+       2180.98,
+       -4896.37
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2156.37,
+       -4905.25
+      ],
+      [
+       2161.15,
+       -4903.53
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       2174.87,
+       -4898.57
+      ],
+      [
+       2180.98,
+       -4896.37
+      ]
+     ],
+     "color": "#9b9b9b"
+    },
+    {
+     "pts": [
+      [
+       2165.47,
+       -4901.97
+      ],
+      [
+       2171.58,
+       -4899.76
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1144981722>0",
+    "walk@r1144981722>1"
+   ],
+   "poles": [
+    [
+     2163.59,
+     -4902.65
+    ],
+    [
+     2173.23,
+     -4899.17
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@t12492172766+t12492172765",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of t12492172766 + t12492172765 (walk/lanes/c)",
+   "x": 788.35,
+   "y": -4188.83,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 791.38,
+     "y": -4187.66,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 785.32,
+     "y": -4190.0,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 793.24,
+     "y": -4186.95,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 783.77,
+     "y": -4190.59,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       791.38,
+       -4187.66
+      ],
+      [
+       775.77,
+       -4193.68
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       782.22,
+       -4191.19
+      ],
+      [
+       775.77,
+       -4193.68
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       791.38,
+       -4187.66
+      ],
+      [
+       785.32,
+       -4190.0
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@t12492172766+t12492172765>0",
+    "walk@t12492172766+t12492172765>1"
+   ],
+   "poles": [
+    [
+     793.24,
+     -4186.95
+    ],
+    [
+     783.77,
+     -4190.59
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1295535143",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1295535143 (walk/lanes/j)",
+   "x": 3243.47,
+   "y": -5026.26,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3246.39,
+     "y": -5024.83,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3240.55,
+     "y": -5027.7,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3247.46,
+     "y": -5024.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3238.76,
+     "y": -5028.58,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3255.05,
+       -5020.59
+      ],
+      [
+       3240.55,
+       -5027.7
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3255.05,
+       -5020.59
+      ],
+      [
+       3248.54,
+       -5023.78
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       3246.39,
+       -5024.83
+      ],
+      [
+       3240.55,
+       -5027.7
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1295535143>0",
+    "walk@r1295535143>1"
+   ],
+   "poles": [
+    [
+     3247.46,
+     -5024.31
+    ],
+    [
+     3238.76,
+     -5028.58
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1297848029",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1297848029 (walk/lanes/j)",
+   "x": 4452.52,
+   "y": 2197.39,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4453.37,
+     "y": 2192.59,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4451.68,
+     "y": 2202.19,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4453.55,
+     "y": 2191.53,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4451.18,
+     "y": 2203.19,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4454.86,
+       2184.06
+      ],
+      [
+       4451.68,
+       2202.19
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4454.86,
+       2184.06
+      ],
+      [
+       4453.74,
+       2190.47
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       4453.37,
+       2192.59
+      ],
+      [
+       4451.68,
+       2202.19
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1297848029>0",
+    "walk@r1297848029>1"
+   ],
+   "poles": [
+    [
+     4453.55,
+     2191.53
+    ],
+    [
+     4451.18,
+     2203.19
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1551150112",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r1551150112 (walk/lanes/c)",
+   "x": -1520.13,
+   "y": -2969.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1523.37,
+     "y": -2968.94,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -1516.9,
+     "y": -2969.53,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -1525.36,
+     "y": -2968.76,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -1514.91,
+     "y": -2969.71,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1523.37,
+       -2968.94
+      ],
+      [
+       -1516.9,
+       -2969.53
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -1523.37,
+       -2968.94
+      ],
+      [
+       -1516.9,
+       -2969.53
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1551150112>0",
+    "walk@r1551150112>1"
+   ],
+   "poles": [
+    [
+     -1525.36,
+     -2968.76
+    ],
+    [
+     -1514.91,
+     -2969.71
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1573170647",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1573170647 (walk/lanes/j)",
+   "x": 4713.74,
+   "y": -3742.82,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4718.03,
+     "y": -3745.15,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4709.46,
+     "y": -3740.5,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4719.79,
+     "y": -3746.1,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4707.7,
+     "y": -3739.55,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4718.03,
+       -3745.15
+      ],
+      [
+       4709.46,
+       -3740.5
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4718.03,
+       -3745.15
+      ],
+      [
+       4709.46,
+       -3740.5
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1573170647>0",
+    "walk@r1573170647>1"
+   ],
+   "poles": [
+    [
+     4719.79,
+     -3746.1
+    ],
+    [
+     4707.7,
+     -3739.55
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r1573170653",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r1573170653 (walk/lanes/j)",
+   "x": 4742.84,
+   "y": -3717.08,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 4741.45,
+     "y": -3717.92,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 4744.24,
+     "y": -3716.24,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 4739.74,
+     "y": -3718.96,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 4745.95,
+     "y": -3715.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4741.45,
+       -3717.92
+      ],
+      [
+       4744.24,
+       -3716.24
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       4741.45,
+       -3717.92
+      ],
+      [
+       4744.24,
+       -3716.24
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 3.2 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r1573170653>0",
+    "walk@r1573170653>1"
+   ],
+   "poles": [
+    [
+     4739.74,
+     -3718.96
+    ],
+    [
+     4745.95,
+     -3715.2
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r282777488",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r282777488 (walk/lanes/c)",
+   "x": 346.47,
+   "y": -7302.64,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 343.91,
+     "y": -7300.63,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 349.02,
+     "y": -7304.65,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 342.57,
+     "y": -7299.57,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 350.59,
+     "y": -7305.89,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       336.12,
+       -7294.49
+      ],
+      [
+       349.02,
+       -7304.65
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       336.12,
+       -7294.49
+      ],
+      [
+       341.23,
+       -7298.51
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       343.91,
+       -7300.63
+      ],
+      [
+       349.02,
+       -7304.65
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r282777488>0",
+    "walk@r282777488>1"
+   ],
+   "poles": [
+    [
+     342.57,
+     -7299.57
+    ],
+    [
+     350.59,
+     -7305.89
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r302672908",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r302672908 (walk/lanes/c)",
+   "x": 3334.83,
+   "y": -5970.7,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 3336.92,
+     "y": -5966.3,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 3332.74,
+     "y": -5975.11,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 3337.78,
+     "y": -5964.49,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 3331.89,
+     "y": -5976.92,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       3336.92,
+       -5966.3
+      ],
+      [
+       3332.74,
+       -5975.11
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       3336.92,
+       -5966.3
+      ],
+      [
+       3332.74,
+       -5975.11
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 9.8 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r302672908>0",
+    "walk@r302672908>1"
+   ],
+   "poles": [
+    [
+     3337.78,
+     -5964.49
+    ],
+    [
+     3331.89,
+     -5976.92
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r360015761",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r360015761 (walk/lanes/j)",
+   "x": 5921.24,
+   "y": -2722.41,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5924.45,
+     "y": -2722.95,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 5918.04,
+     "y": -2721.88,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 5926.42,
+     "y": -2723.28,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 5916.06,
+     "y": -2721.55,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5924.45,
+       -2722.95
+      ],
+      [
+       5918.04,
+       -2721.88
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       5924.45,
+       -2722.95
+      ],
+      [
+       5918.04,
+       -2721.88
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r360015761>0",
+    "walk@r360015761>1"
+   ],
+   "poles": [
+    [
+     5926.42,
+     -2723.28
+    ],
+    [
+     5916.06,
+     -2721.55
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r426177018",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r426177018 (walk/lanes/c)",
+   "x": 2110.43,
+   "y": -310.6,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 2107.2,
+     "y": -310.97,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 2113.66,
+     "y": -310.23,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 2105.22,
+     "y": -311.2,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 2115.65,
+     "y": -310.0,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       2107.2,
+       -310.97
+      ],
+      [
+       2113.66,
+       -310.23
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       2107.2,
+       -310.97
+      ],
+      [
+       2113.66,
+       -310.23
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r426177018>0",
+    "walk@r426177018>1"
+   ],
+   "poles": [
+    [
+     2105.22,
+     -311.2
+    ],
+    [
+     2115.65,
+     -310.0
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r696828064",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r696828064 (walk/lanes/c)",
+   "x": 5673.09,
+   "y": 3165.65,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 5670.41,
+     "y": 3163.82,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 5675.78,
+     "y": 3167.48,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 5668.96,
+     "y": 3162.83,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 5677.43,
+     "y": 3168.6,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       5662.14,
+       3158.18
+      ],
+      [
+       5675.78,
+       3167.48
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       5662.14,
+       3158.18
+      ],
+      [
+       5667.51,
+       3161.84
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       5670.41,
+       3163.82
+      ],
+      [
+       5675.78,
+       3167.48
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r696828064>0",
+    "walk@r696828064>1"
+   ],
+   "poles": [
+    [
+     5668.96,
+     3162.83
+    ],
+    [
+     5677.43,
+     3168.6
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r701270432",
+   "class": "walk/lanes/j",
+   "title": "walkers' heads of r701270432 (walk/lanes/j)",
+   "x": -3302.23,
+   "y": -1175.24,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -3301.6,
+     "y": -1178.42,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": -3302.87,
+     "y": -1172.05,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": -3301.2,
+     "y": -1180.38,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": -3303.26,
+     "y": -1170.08,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -3301.6,
+       -1178.42
+      ],
+      [
+       -3302.87,
+       -1172.05
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       -3301.6,
+       -1178.42
+      ],
+      [
+       -3302.87,
+       -1172.05
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r701270432>0",
+    "walk@r701270432>1"
+   ],
+   "poles": [
+    [
+     -3301.2,
+     -1180.38
+    ],
+    [
+     -3303.26,
+     -1170.08
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "walk@r7375492285",
+   "class": "walk/lanes/c",
+   "title": "walkers' heads of r7375492285 (walk/lanes/c)",
+   "x": 1789.26,
+   "y": -4670.06,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": 1789.13,
+     "y": -4666.81,
+     "color": "#ff9e31",
+     "label": "end A"
+    },
+    {
+     "x": 1789.38,
+     "y": -4673.31,
+     "color": "#3e9dff",
+     "label": "end B"
+    },
+    {
+     "x": 1789.06,
+     "y": -4665.14,
+     "color": "#ffd60a",
+     "label": "where the rule stands head A"
+    },
+    {
+     "x": 1789.46,
+     "y": -4675.31,
+     "color": "#ffd60a",
+     "label": "where the rule stands head B"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       1788.74,
+       -4656.97
+      ],
+      [
+       1789.38,
+       -4673.31
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "the walk across the street, as the crossings map it"
+    },
+    {
+     "pts": [
+      [
+       1788.74,
+       -4656.97
+      ],
+      [
+       1789.0,
+       -4663.47
+      ]
+     ],
+     "color": "#9b9b9b",
+     "label": "another segment of it (its own card)"
+    },
+    {
+     "pts": [
+      [
+       1789.13,
+       -4666.81
+      ],
+      [
+       1789.38,
+       -4673.31
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the segment asked about, 6.5 m (the lanes)"
+    }
+   ],
+   "options": [
+    "right: both heads at the yellow marks",
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "no heads: this segment has no signals of its own",
+    "the segment is drawn wrong: say in the note where it should end",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click the head at end A (orange), then the one at end B (blue)": 2
+   },
+   "heads": [
+    "walk@r7375492285>0",
+    "walk@r7375492285>1"
+   ],
+   "poles": [
+    [
+     1789.06,
+     -4665.14
+    ],
+    [
+     1789.46,
+     -4675.31
+    ]
+   ],
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (where the survey has no areas, a segment spans its road's lanes (3.25 m each) or 1.6 m either side of its track, its heads 2 m past those ends) decides 923 heads like them.",
+   "head_kind": "walk"
+  },
+  {
+   "kind": "street head pole",
+   "id": "car@1561753911+>8024971825",
+   "class": "car/survey",
+   "title": "car head into j21453518 (car/survey)",
+   "x": -1325.98,
+   "y": -3983.4,
+   "mag": 1,
+   "status": "review",
+   "pick": true,
+   "marks": [
+    {
+     "x": -1325.98,
+     "y": -3983.4,
+     "color": "#ff9e31",
+     "label": "the car's stop line (zebra)"
+    },
+    {
+     "x": -1330.47,
+     "y": -4004.07,
+     "color": "#ffffff",
+     "label": "the junction's node (OSM)"
+    },
+    {
+     "x": -1330.92,
+     "y": -3985.91,
+     "color": "#ffd60a",
+     "label": "where the rule stands it"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -1320.11,
+       -3960.2
+      ],
+      [
+       -1321.56,
+       -3969.39
+      ],
+      [
+       -1321.57,
+       -3969.47
+      ],
+      [
+       -1323.77,
+       -3980.17
+      ],
+      [
+       -1324.23,
+       -3982.79
+      ],
+      [
+       -1324.27,
+       -3983.03
+      ],
+      [
+       -1324.81,
+       -3986.24
+      ],
+      [
+       -1324.96,
+       -3987.1
+      ],
+      [
+       -1324.97,
+       -3987.15
+      ],
+      [
+       -1325.33,
+       -3988.93
+      ],
+      [
+       -1325.34,
+       -3988.98
+      ],
+      [
+       -1328.89,
+       -4004.43
+      ]
+     ],
+     "color": "#30d158",
+     "label": "the lanes this head is for, the way the cars run"
+    },
+    {
+     "pts": [
+      [
+       -1322.12,
+       -3963.93
+      ],
+      [
+       -1321.05,
+       -3966.12
+      ],
+      [
+       -1319.35,
+       -3964.36
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1323.87,
+       -3973.7
+      ],
+      [
+       -1322.9,
+       -3975.95
+      ],
+      [
+       -1321.13,
+       -3974.27
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1325.78,
+       -3983.57
+      ],
+      [
+       -1324.73,
+       -3985.78
+      ],
+      [
+       -1323.02,
+       -3984.04
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1327.76,
+       -3993.28
+      ],
+      [
+       -1326.85,
+       -3995.55
+      ],
+      [
+       -1325.04,
+       -3993.91
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1323.32,
+       -3959.69
+      ],
+      [
+       -1324.76,
+       -3968.85
+      ],
+      [
+       -1326.96,
+       -3979.54
+      ],
+      [
+       -1326.97,
+       -3979.59
+      ],
+      [
+       -1327.43,
+       -3982.23
+      ],
+      [
+       -1327.43,
+       -3982.24
+      ],
+      [
+       -1327.48,
+       -3982.48
+      ],
+      [
+       -1327.48,
+       -3982.49
+      ],
+      [
+       -1328.02,
+       -3985.71
+      ],
+      [
+       -1328.16,
+       -3986.54
+      ],
+      [
+       -1328.51,
+       -3988.27
+      ],
+      [
+       -1332.06,
+       -4003.7
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1325.33,
+       -3963.42
+      ],
+      [
+       -1324.26,
+       -3965.62
+      ],
+      [
+       -1322.56,
+       -3963.86
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1327.09,
+       -3973.2
+      ],
+      [
+       -1326.12,
+       -3975.44
+      ],
+      [
+       -1324.34,
+       -3973.76
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1328.99,
+       -3983.07
+      ],
+      [
+       -1327.95,
+       -3985.27
+      ],
+      [
+       -1326.23,
+       -3983.53
+      ]
+     ],
+     "color": "#30d158"
+    },
+    {
+     "pts": [
+      [
+       -1330.98,
+       -3992.78
+      ],
+      [
+       -1330.07,
+       -3995.04
+      ],
+      [
+       -1328.25,
+       -3993.4
+      ]
+     ],
+     "color": "#30d158"
+    }
+   ],
+   "options": [
+    "right: the head stands at the yellow mark",
+    "elsewhere: click where the head stands",
+    "the stop line elsewhere: click its stop line, then the head",
+    "no head here",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    -1330.92,
+    -3985.91
+   ],
+   "info": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be seen on the orthophoto; a street view check (maintainer, 2026-12-07). Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 946 heads like it.",
+   "head_kind": "car",
+   "named": true
+  }
+ ]
+}

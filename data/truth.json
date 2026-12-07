@@ -42,6 +42,8 @@
   "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
   "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
   "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it",
+  "streetJunctions": "tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; tools/junction_review.py --import writes it (#16)",
+  "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
  },
  "t3PhotoModel": [
@@ -15112,6 +15114,2803 @@
     "landmark": true,
     "name": "power pylon",
     "source": "maintainer, review reports/review/city-landmarks.json, 2026-12-06 (#715): a tower, a mast or a chimney: a landmark; note: power pylon"
+   }
+  ]
+ },
+ "streetJunctions": {
+  "note": "The maintainer's word on which of OSM's road nodes are one junction (tools/junction_review.py, #16): `nodes` the two OSM nodes an edge of the road graph links, `join` whether they are one junction (one controller: a car drives on between them), `stop` where cars still wait on the edge inside it (the OSM node they wait before, or true each way the edge is driven); tools/street_graph.py junction_facts joins or parts them whatever its rule says, junction_stops makes the edge an approach of its own junction.",
+  "facts": [
+   {
+    "id": "junction@1286582527-1286583003",
+    "nodes": [
+     1286582527,
+     1286583003
+    ],
+    "join": true,
+    "length": 13.6,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": 2559.71,
+    "y": 3803.04,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@1295960218-2100489294",
+    "nodes": [
+     1295960218,
+     2100489294
+    ],
+    "join": true,
+    "length": 22.1,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "x": 1327.04,
+    "y": 1817.32,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@1315553376-1899425708",
+    "nodes": [
+     1315553376,
+     1899425708
+    ],
+    "join": true,
+    "length": 24.9,
+    "cls": "trunk_link",
+    "oneway": 1,
+    "x": 2444.07,
+    "y": -5780.04,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@1335798-2374218245",
+    "nodes": [
+     1335798,
+     2374218245
+    ],
+    "join": true,
+    "length": 21.9,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 4800.84,
+    "y": -3547.33,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@21262875-30727076",
+    "nodes": [
+     21262875,
+     30727076
+    ],
+    "join": true,
+    "stop": true,
+    "length": 43.2,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5500.53,
+    "y": -226.34,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: there is stop line but part of larger junction; read as one junction, a stop line between: a stop line, part of the larger junction"
+   },
+   {
+    "id": "junction@21262925-3178583288",
+    "nodes": [
+     21262925,
+     3178583288
+    ],
+    "join": false,
+    "length": 16.2,
+    "cls": "secondary",
+    "oneway": 0,
+    "x": 1367.15,
+    "y": 2035.71,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@21303777-4096977760",
+    "nodes": [
+     21303777,
+     4096977760
+    ],
+    "join": true,
+    "length": 27.7,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": 3088.7,
+    "y": 3822.16,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@21303849-21383546",
+    "nodes": [
+     21303849,
+     21383546
+    ],
+    "join": true,
+    "length": 18.5,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8057.67,
+    "y": 855.1,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@21303849-8705246417",
+    "nodes": [
+     21303849,
+     8705246417
+    ],
+    "join": true,
+    "stop": true,
+    "length": 36.7,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8030.84,
+    "y": 848.63,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: there is stop line but the arm is part of biger junction; read as one junction, a stop line between: a stop line, the arm part of the larger junction"
+   },
+   {
+    "id": "junction@21311255-1464415432",
+    "nodes": [
+     21311255,
+     1464415432
+    ],
+    "join": false,
+    "length": 30.4,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4395.84,
+    "y": 1223.09,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: unrelated side street, not signalled; read as two junctions: an unrelated side street, not signalled"
+   },
+   {
+    "id": "junction@21311927-25972514",
+    "nodes": [
+     21311927,
+     25972514
+    ],
+    "join": true,
+    "length": 18.3,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 3277.41,
+    "y": -2167.33,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@21383547-26164749",
+    "nodes": [
+     21383547,
+     26164749
+    ],
+    "join": false,
+    "length": 45.7,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8074.5,
+    "y": 903.28,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@21598289-892911927",
+    "nodes": [
+     21598289,
+     892911927
+    ],
+    "join": true,
+    "length": 15.4,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": -1978.71,
+    "y": 1076.69,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: edge between two directions of the same junction"
+   },
+   {
+    "id": "junction@21598298-21598305",
+    "nodes": [
+     21598298,
+     21598305
+    ],
+    "join": true,
+    "length": 21.9,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": -4548.04,
+    "y": 169.11,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@21678206-21678216",
+    "nodes": [
+     21678206,
+     21678216
+    ],
+    "join": true,
+    "length": 18.7,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": -9433.76,
+    "y": -2473.07,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@2327395116-8533550681",
+    "nodes": [
+     2327395116,
+     8533550681
+    ],
+    "join": true,
+    "length": 20.7,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5525.21,
+    "y": -266.97,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@25670170-387518311",
+    "nodes": [
+     25670170,
+     387518311
+    ],
+    "join": false,
+    "length": 34.9,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4738.1,
+    "y": 1217.4,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@25670170-475086063",
+    "nodes": [
+     25670170,
+     475086063
+    ],
+    "join": false,
+    "length": 46.2,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4776.53,
+    "y": 1204.49,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: no signals, we can treat those as independent arms but there's no stop line; read as two junctions: independent arms, no signals, no stop line"
+   },
+   {
+    "id": "junction@25696826-345343248",
+    "nodes": [
+     25696826,
+     345343248
+    ],
+    "join": false,
+    "length": 16.1,
+    "cls": "secondary",
+    "oneway": 0,
+    "x": -8127.47,
+    "y": 205.86,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@25916996-307408423",
+    "nodes": [
+     25916996,
+     307408423
+    ],
+    "join": true,
+    "length": 14.9,
+    "cls": "secondary",
+    "oneway": 0,
+    "x": 5130.47,
+    "y": 786.13,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: two directions of the same junction"
+   },
+   {
+    "id": "junction@25917884-25917886",
+    "nodes": [
+     25917884,
+     25917886
+    ],
+    "join": true,
+    "length": 25.8,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": 4292.77,
+    "y": -2382.97,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@25936259-421940785",
+    "nodes": [
+     25936259,
+     421940785
+    ],
+    "join": false,
+    "length": 16.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -365.8,
+    "y": -1931.56,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: T junction with possible independent turn to private property, it's not clear; read as two junctions: a T junction and a private property's gate across the street, unsignalled (orthophoto)"
+   },
+   {
+    "id": "junction@25950209-3109887787",
+    "nodes": [
+     25950209,
+     3109887787
+    ],
+    "join": false,
+    "length": 29.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -700.28,
+    "y": 1951.78,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@25950538-14142846461",
+    "nodes": [
+     25950538,
+     14142846461
+    ],
+    "join": false,
+    "length": 24.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -941.89,
+    "y": 2486.89,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@25952587-10665160521",
+    "nodes": [
+     25952587,
+     10665160521
+    ],
+    "join": true,
+    "length": 25.5,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": -1565.93,
+    "y": -9174.15,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@25973226-11267251947",
+    "nodes": [
+     25973226,
+     11267251947
+    ],
+    "join": true,
+    "length": 22.2,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": 3373.93,
+    "y": -227.18,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@25973399-371174513",
+    "nodes": [
+     25973399,
+     371174513
+    ],
+    "join": false,
+    "length": 29.2,
+    "cls": "residential",
+    "oneway": 0,
+    "place": "Vozovna Žižkov",
+    "x": 3878.68,
+    "y": -24.83,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: stop line at the south node; read as two junctions: the stop line at the south node, the main street's junction; the north node a parking lot's T (orthophoto)"
+   },
+   {
+    "id": "junction@25973399-384024286",
+    "nodes": [
+     25973399,
+     384024286
+    ],
+    "join": false,
+    "length": 10.9,
+    "cls": "residential",
+    "oneway": 0,
+    "place": "Vozovna Žižkov",
+    "x": 3881.81,
+    "y": -9.81,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): two junctions: a stop line between them, or a place a car waits; note: stop lines visible in ortophoto, independent side streets"
+   },
+   {
+    "id": "junction@26051576-14208911895",
+    "nodes": [
+     26051576,
+     14208911895
+    ],
+    "join": false,
+    "length": 25.1,
+    "cls": "primary",
+    "oneway": 0,
+    "x": -7519.14,
+    "y": -282.18,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@26164749-26164750",
+    "nodes": [
+     26164749,
+     26164750
+    ],
+    "join": true,
+    "length": 19.1,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8061.38,
+    "y": 878.34,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@26164846-135583623",
+    "nodes": [
+     26164846,
+     135583623
+    ],
+    "join": false,
+    "length": 40.7,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4601.66,
+    "y": 1315.35,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@26164846-26164847",
+    "nodes": [
+     26164846,
+     26164847
+    ],
+    "join": true,
+    "length": 15.7,
+    "cls": "primary_link",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4576.25,
+    "y": 1303.11,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@2635699033-7299195782",
+    "nodes": [
+     2635699033,
+     7299195782
+    ],
+    "join": false,
+    "length": 26.0,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -2248.5,
+    "y": -9531.8,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): two junctions: a stop line between them, or a place a car waits; note: separate T junctions: parking exit and side street"
+   },
+   {
+    "id": "junction@26396761-1140115691",
+    "nodes": [
+     26396761,
+     1140115691
+    ],
+    "join": false,
+    "length": 24.9,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 4040.58,
+    "y": -2172.7,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@26424973-7976320253",
+    "nodes": [
+     26424973,
+     7976320253
+    ],
+    "join": false,
+    "length": 21.9,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 4728.56,
+    "y": -3120.56,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@267221325-306269294",
+    "nodes": [
+     267221325,
+     306269294
+    ],
+    "join": false,
+    "length": 29.9,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3479.29,
+    "y": -101.57,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@29527230-306266916",
+    "nodes": [
+     29527230,
+     306266916
+    ],
+    "join": true,
+    "length": 20.1,
+    "cls": "secondary",
+    "oneway": 0,
+    "place": "Ohrada",
+    "x": 3327.69,
+    "y": -130.58,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: side entry, former parking, can be entered only from the lane close to it, technically under umbrella of the large junction; read as one junction: a side entry under the large junction, entered from the lane by it"
+   },
+   {
+    "id": "junction@29527230-344481246",
+    "nodes": [
+     29527230,
+     344481246
+    ],
+    "join": true,
+    "length": 37.5,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3342.52,
+    "y": -147.33,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@29527237-306269298",
+    "nodes": [
+     29527237,
+     306269298
+    ],
+    "join": false,
+    "length": 10.9,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3538.98,
+    "y": -92.77,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@296437537-924204692",
+    "nodes": [
+     296437537,
+     924204692
+    ],
+    "join": true,
+    "length": 28.3,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": -8907.51,
+    "y": 2108.47,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: side turn lane in a T junction"
+   },
+   {
+    "id": "junction@29900169-29939800",
+    "nodes": [
+     29900169,
+     29939800
+    ],
+    "join": true,
+    "length": 16.2,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -446.87,
+    "y": -6650.23,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@30081998-31203759",
+    "nodes": [
+     30081998,
+     31203759
+    ],
+    "join": false,
+    "length": 26.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -948.75,
+    "y": -6820.59,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): two junctions: a stop line between them, or a place a car waits; note: two side street T junctions"
+   },
+   {
+    "id": "junction@30580655-354969526",
+    "nodes": [
+     30580655,
+     354969526
+    ],
+    "join": false,
+    "length": 12.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 6378.21,
+    "y": -3414.82,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@306266916-344481243",
+    "nodes": [
+     306266916,
+     344481243
+    ],
+    "join": true,
+    "stop": 306266916,
+    "length": 19.9,
+    "cls": "secondary",
+    "oneway": 0,
+    "place": "Ohrada",
+    "x": 3308.06,
+    "y": -134.3,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: stop line at the end of the node; read as one junction, a stop line between: the stop line at the node's end: before the side entry's node, eastward (orthophoto)"
+   },
+   {
+    "id": "junction@306268240-306268750",
+    "nodes": [
+     306268240,
+     306268750
+    ],
+    "join": true,
+    "stop": true,
+    "length": 56.2,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3374.57,
+    "y": -105.93,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line; note: part of one junction, stop line in between, needs fine lanes to see; read as one junction, a stop line between: one junction, a stop line between"
+   },
+   {
+    "id": "junction@30727076-257822135",
+    "nodes": [
+     30727076,
+     257822135
+    ],
+    "join": true,
+    "length": 11.2,
+    "cls": "secondary",
+    "oneway": 0,
+    "place": "Spojovací",
+    "x": 5513.73,
+    "y": -247.71,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@30727076-307405560",
+    "nodes": [
+     30727076,
+     307405560
+    ],
+    "join": true,
+    "length": 35.6,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5490.91,
+    "y": -242.54,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@317122117-1551854271",
+    "nodes": [
+     317122117,
+     1551854271
+    ],
+    "join": true,
+    "length": 10.2,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": 1273.64,
+    "y": -5197.75,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@320309770-1935347274",
+    "nodes": [
+     320309770,
+     1935347274
+    ],
+    "join": false,
+    "length": 16.9,
+    "cls": "primary",
+    "oneway": 1,
+    "x": 465.09,
+    "y": -1030.95,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@320982288-320982301",
+    "nodes": [
+     320982288,
+     320982301
+    ],
+    "join": false,
+    "length": 39.5,
+    "cls": "residential",
+    "oneway": 0,
+    "place": "Kbelská",
+    "x": 8299.16,
+    "y": 780.95,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@320982288-3667174247",
+    "nodes": [
+     320982288,
+     3667174247
+    ],
+    "join": false,
+    "length": 56.0,
+    "cls": "residential",
+    "oneway": 0,
+    "place": "Kbelská",
+    "x": 8316.31,
+    "y": 825.34,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@344481243-344481246",
+    "nodes": [
+     344481243,
+     344481246
+    ],
+    "join": true,
+    "stop": true,
+    "length": 59.1,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3326.38,
+    "y": -145.21,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line; note: part of one junction, stop line in between, needs fine lanes to see; read as one junction, a stop line between: one junction, a stop line between"
+   },
+   {
+    "id": "junction@344481246-12416194914",
+    "nodes": [
+     344481246,
+     12416194914
+    ],
+    "join": false,
+    "length": 49.6,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Ohrada",
+    "x": 3351.59,
+    "y": -189.88,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@352778633-352778634",
+    "nodes": [
+     352778633,
+     352778634
+    ],
+    "join": true,
+    "length": 18.8,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": 8894.58,
+    "y": -5655.33,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: one roundabout junction"
+   },
+   {
+    "id": "junction@387518311-1563846104",
+    "nodes": [
+     387518311,
+     1563846104
+    ],
+    "join": false,
+    "length": 39.1,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4703.37,
+    "y": 1230.21,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits; note: looks like separate exit and entry nodes for parking garage"
+   },
+   {
+    "id": "junction@473232769-6236701327",
+    "nodes": [
+     473232769,
+     6236701327
+    ],
+    "join": false,
+    "length": 42.3,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4549.88,
+    "y": 1370.83,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits; note: independent junctions"
+   },
+   {
+    "id": "junction@473232769-6269777213",
+    "nodes": [
+     473232769,
+     6269777213
+    ],
+    "join": false,
+    "length": 48.3,
+    "cls": "primary",
+    "oneway": 1,
+    "place": "Balabenka",
+    "x": 4549.75,
+    "y": 1416.14,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): unsure; note: somewhat independent side arm; read as two junctions: an independent side arm: the far node a merge, the stop line at the near one (orthophoto)"
+   },
+   {
+    "id": "junction@483434-1628479851",
+    "nodes": [
+     483434,
+     1628479851
+    ],
+    "join": true,
+    "length": 16.0,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": 7985.58,
+    "y": -2903.07,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@60001617-8699251506",
+    "nodes": [
+     60001617,
+     8699251506
+    ],
+    "join": false,
+    "length": 37.5,
+    "cls": "residential",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8318.66,
+    "y": 944.75,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits; note: T junction, then main street junction, there is stop line in between"
+   },
+   {
+    "id": "junction@633042702-1042039630",
+    "nodes": [
+     633042702,
+     1042039630
+    ],
+    "join": false,
+    "length": 21.4,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": -9946.39,
+    "y": -2136.92,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@6436144743-8533575617",
+    "nodes": [
+     6436144743,
+     8533575617
+    ],
+    "join": true,
+    "length": 25.9,
+    "cls": "secondary",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5502.11,
+    "y": -259.47,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@6932497-539036450",
+    "nodes": [
+     6932497,
+     539036450
+    ],
+    "join": false,
+    "length": 22.0,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 6035.47,
+    "y": -1797.4,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@6932619-1628096476",
+    "nodes": [
+     6932619,
+     1628096476
+    ],
+    "join": false,
+    "length": 28.3,
+    "cls": "secondary",
+    "oneway": 0,
+    "x": 6446.22,
+    "y": -1050.69,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@694254-704076",
+    "nodes": [
+     694254,
+     704076
+    ],
+    "join": true,
+    "length": 14.5,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": 2948.41,
+    "y": -5476.37,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-06 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@768196907-4752562590",
+    "nodes": [
+     768196907,
+     4752562590
+    ],
+    "join": false,
+    "length": 13.7,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": 3676.38,
+    "y": -4914.83,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   },
+   {
+    "id": "junction@8378773570-8378773575",
+    "nodes": [
+     8378773570,
+     8378773575
+    ],
+    "join": true,
+    "length": 13.7,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "x": -2711.36,
+    "y": 136.58,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8398007318-8408926651",
+    "nodes": [
+     8398007318,
+     8408926651
+    ],
+    "join": true,
+    "length": 10.7,
+    "cls": "secondary",
+    "oneway": 1,
+    "x": 502.61,
+    "y": 843.32,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8533478850-8533478855",
+    "nodes": [
+     8533478850,
+     8533478855
+    ],
+    "join": true,
+    "length": 14.2,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5516.38,
+    "y": -268.6,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8533478850-8533575617",
+    "nodes": [
+     8533478850,
+     8533575617
+    ],
+    "join": true,
+    "length": 22.0,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5499.37,
+    "y": -262.57,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8533478855-8533550681",
+    "nodes": [
+     8533478855,
+     8533550681
+    ],
+    "join": true,
+    "length": 10.4,
+    "cls": "secondary_link",
+    "oneway": 1,
+    "place": "Spojovací",
+    "x": 5528.23,
+    "y": -271.81,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8595405124-8595405125",
+    "nodes": [
+     8595405124,
+     8595405125
+    ],
+    "join": true,
+    "length": 11.8,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -4016.84,
+    "y": -6105.0,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line"
+   },
+   {
+    "id": "junction@8595405195-8595405196",
+    "nodes": [
+     8595405195,
+     8595405196
+    ],
+    "join": true,
+    "length": 12.0,
+    "cls": "tertiary",
+    "oneway": 0,
+    "x": -3533.59,
+    "y": -5521.24,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: two directions in the same junction"
+   },
+   {
+    "id": "junction@8705190881-8705246417",
+    "nodes": [
+     8705190881,
+     8705246417
+    ],
+    "join": true,
+    "stop": true,
+    "length": 51.1,
+    "cls": "primary_link",
+    "oneway": 1,
+    "place": "Kbelská",
+    "x": 8036.67,
+    "y": 836.18,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): one junction: a car drives on between them, no stop line; note: there is stop line but the arm is part of biger junction; read as one junction, a stop line between: a stop line, the arm part of the larger junction"
+   },
+   {
+    "id": "junction@8880470751-10792962019",
+    "nodes": [
+     8880470751,
+     10792962019
+    ],
+    "join": false,
+    "length": 29.1,
+    "cls": "tertiary",
+    "oneway": 1,
+    "x": 543.16,
+    "y": -3700.27,
+    "source": "maintainer, review reports/review/street-junctions.json, 2026-12-07 (#16): two junctions: a stop line between them, or a place a car waits"
+   }
+  ]
+ },
+ "streetHeads": {
+  "note": "The maintainer's word on the car and walkers' heads (tools/city_heads.py --street-import, #1035): by the head's id (`car@{way}{+|-}>{node}`, `walk@{crossing}>{0|1}`), `head` whether it stands there, `pole` where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the right); tools/city_heads.py places them there.",
+  "facts": [
+   {
+    "id": "car@1038337205->7369318230",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -1371.84,
+     -3973.36
+    ],
+    "arm": [
+     -1373.85,
+     -3973.83
+    ],
+    "stop": [
+     -1366.35,
+     -3978.15
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": -1367.78,
+    "y": -3979.13,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@11096207+>7874717803",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -1808.57,
+    "y": -5617.5,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@116999346+>6269777241",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": 4533.28,
+    "y": 1464.88,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@118322545+>12877807686",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -520.24,
+    "y": -1976.8,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1188458106+>28976779",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     1925.99,
+     -7684.88
+    ],
+    "arm": [
+     1925.23,
+     -7681.96
+    ],
+    "stop": [
+     1923.32,
+     -7679.41
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 1927.75,
+    "y": -7678.05,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1250921951+>21598269",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -2212.7,
+     1755.92
+    ],
+    "arm": [
+     -2212.83,
+     1751.43
+    ],
+    "stop": [
+     -2206.99,
+     1750.84
+    ],
+    "stopKept": true,
+    "class": "car/survey",
+    "kept": true,
+    "x": -2206.89,
+    "y": 1750.83,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@131693597+>7706715380",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     787.53,
+     -1455.79
+    ],
+    "class": "car/spot",
+    "kept": true,
+    "x": 783.7,
+    "y": -1449.86,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1377255493+>8574354931",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     1053.67,
+     -1612.17
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": 1058.99,
+    "y": -1610.04,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1481568548+>12069751544",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     7454.18,
+     793.8
+    ],
+    "arm": [
+     7454.01,
+     793.95
+    ],
+    "stop": [
+     7451.09,
+     787.62
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 7449.31,
+    "y": 792.73,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1530947397+>8425345099",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     3431.66,
+     -828.36
+    ],
+    "arm": [
+     3431.12,
+     -823.75
+    ],
+    "stop": [
+     3425.13,
+     -824.6
+    ],
+    "stopKept": false,
+    "class": "car/survey",
+    "kept": false,
+    "x": 3428.81,
+    "y": -824.47,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1530947437->25917671",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": 5054.27,
+    "y": -1416.34,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@1561753911+>8024971825",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -1330.92,
+     -3985.91
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": -1325.98,
+    "y": -3983.4,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@217476447+>25936111",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     509.23,
+     -1592.95
+    ],
+    "arm": [
+     507.82,
+     -1586.72
+    ],
+    "stop": [
+     503.99,
+     -1586.82
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": 504.01,
+    "y": -1586.43,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@218781051+>25936035",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     669.0,
+     -1035.44
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": 658.22,
+    "y": -1032.75,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@279846360+>245578451",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     2189.56,
+     -4943.27
+    ],
+    "arm": [
+     2184.38,
+     -4943.81
+    ],
+    "stop": [
+     2185.27,
+     -4948.57
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": 2184.91,
+    "y": -4948.58,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@325516796+>10703830",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     365.51,
+     -1369.08
+    ],
+    "arm": [
+     372.68,
+     -1370.22
+    ],
+    "stop": [
+     373.63,
+     -1365.49
+    ],
+    "stopKept": true,
+    "class": "car/survey",
+    "kept": true,
+    "x": 373.77,
+    "y": -1365.64,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@377105229+>13915263790",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -3957.42,
+    "y": -1397.4,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@408566399+>2374218242",
+    "kind": "car",
+    "head": true,
+    "arm": [
+     4800.94,
+     -3560.86
+    ],
+    "stop": [
+     4795.88,
+     -3575.45
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 4793.12,
+    "y": -3591.11,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@420172676+>1616805058",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -3355.24,
+    "y": -1517.88,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035); note: junction exit"
+   },
+   {
+    "id": "car@4704709->21312340",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -8454.93,
+     -2814.08
+    ],
+    "arm": [
+     -8454.52,
+     -2816.89
+    ],
+    "stop": [
+     -8450.07,
+     -2817.73
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": -8450.04,
+    "y": -2819.16,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@4705409+>330442443",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     1177.0,
+     -7865.26
+    ],
+    "arm": [
+     1176.21,
+     -7859.62
+    ],
+    "stop": [
+     1172.38,
+     -7861.03
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": 1171.27,
+    "y": -7861.15,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@474039588+>32439418",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     3744.62,
+     2689.2
+    ],
+    "arm": [
+     3749.51,
+     2692.3
+    ],
+    "stop": [
+     3747.82,
+     2696.1
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": 3748.52,
+    "y": 2696.59,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@476039110+>4700724660",
+    "kind": "car",
+    "head": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": -704.74,
+    "y": -1214.4,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@48145180->250821",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -3450.29,
+     1770.81
+    ],
+    "arm": [
+     -3456.13,
+     1770.66
+    ],
+    "stop": [
+     -3458.82,
+     1764.45
+    ],
+    "stopKept": false,
+    "class": "car/survey",
+    "kept": false,
+    "x": -3461.67,
+    "y": 1766.84,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@4816668+>121005894",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     5250.82,
+     3809.52
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": 5251.41,
+    "y": 3816.83,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@483508430+>8778889313",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -751.26,
+    "y": -2267.3,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@490744346+>308912945",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -8099.02,
+     -359.85
+    ],
+    "arm": [
+     -8100.37,
+     -356.74
+    ],
+    "stop": [
+     -8104.24,
+     -356.64
+    ],
+    "stopKept": false,
+    "class": "car/spot",
+    "kept": false,
+    "x": -8102.89,
+    "y": -353.94,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@503977295+>25917793",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": 4656.16,
+    "y": -1816.05,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@591018919+>1119886725",
+    "kind": "car",
+    "head": true,
+    "arm": [
+     -6283,
+     -2324.63
+    ],
+    "stop": [
+     -6284.33,
+     -2322.07
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": -6289.49,
+    "y": -2312.77,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@593104451+>25972832",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     2955.54,
+     -2479.31
+    ],
+    "arm": [
+     2958.7,
+     -2479.04
+    ],
+    "stop": [
+     2957.6,
+     -2475.72
+    ],
+    "stopKept": false,
+    "class": "car/survey",
+    "kept": false,
+    "x": 2960.85,
+    "y": -2475.8,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@597518514+>12703128893",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     -6548.97,
+     -2892.12
+    ],
+    "arm": [
+     -6549.46,
+     -2888.11
+    ],
+    "stop": [
+     -6553.49,
+     -2887.72
+    ],
+    "stopKept": false,
+    "class": "car/spot",
+    "kept": false,
+    "x": -6553.43,
+    "y": -2883.45,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@712647240+>55458861",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     3505.51,
+     -1498.04
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": 3499.56,
+    "y": -1494.26,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@77809375+>2110450762",
+    "kind": "car",
+    "head": true,
+    "arm": [
+     -639.91,
+     1270.67
+    ],
+    "stop": [
+     -646.38,
+     1271.7
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": -662.43,
+    "y": 1271.39,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@784834875->9571012662",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": 4762.86,
+    "y": -3181.16,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@79271206+>21311927",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     3291.7,
+     -2178.23
+    ],
+    "arm": [
+     3286.16,
+     -2181.86
+    ],
+    "stop": [
+     3285.28,
+     -2187.9
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 3285.91,
+    "y": -2182.27,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@807556436+>33126416",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     6377.16,
+     -4579.34
+    ],
+    "arm": [
+     6375.21,
+     -4584.23
+    ],
+    "stop": [
+     6378.32,
+     -4587.31
+    ],
+    "stopKept": true,
+    "class": "car/spot",
+    "kept": true,
+    "x": 6379.37,
+    "y": -4584.83,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@8590651+>21516897",
+    "kind": "car",
+    "head": false,
+    "class": "car/inner",
+    "kept": false,
+    "x": -6386.14,
+    "y": -1337.21,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@870822738+>694258",
+    "kind": "car",
+    "head": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 2226.38,
+    "y": -5193.22,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@898335738+>178304558",
+    "kind": "car",
+    "head": true,
+    "pole": [
+     4687.47,
+     -1819.61
+    ],
+    "class": "car/survey",
+    "kept": true,
+    "x": 4691.28,
+    "y": -1824.99,
+    "answer": "right: the head stands at the yellow mark",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@927174775->330442443",
+    "kind": "car",
+    "head": true,
+    "arm": [
+     1200.75,
+     -7853.9
+    ],
+    "stop": [
+     1202.56,
+     -7859.24
+    ],
+    "stopKept": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 1201.89,
+    "y": -7870.12,
+    "answer": "the stop line elsewhere: click its stop line, then the head",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "car@947741010+>1792004644",
+    "kind": "car",
+    "head": false,
+    "class": "car/edge",
+    "kept": false,
+    "x": 2358.54,
+    "y": -653.92,
+    "answer": "no head here",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1042071143>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -5626.92,
+     -6253.22
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r1042071143",
+    "x": -5619.03,
+    "y": -6256.02,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1042071143>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -5620.26,
+     -6264.16
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r1042071143",
+    "x": -5619.03,
+    "y": -6256.02,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1139449956>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -2995.91,
+     -2910.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1139449956",
+    "x": -3000.86,
+    "y": -2914.34,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1139449956>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3007.02,
+     -2916.15
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1139449956",
+    "x": -3000.86,
+    "y": -2914.34,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262223959>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7983.59,
+     -2911.83
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262223959",
+    "x": 7991.22,
+    "y": -2913.11,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262223959>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7997.66,
+     -2914.41
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262223959",
+    "x": 7991.22,
+    "y": -2913.11,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262229650>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     8350.2,
+     -3158.24
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1262229650",
+    "x": 8355.63,
+    "y": -3152.23,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1262229650>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     8358.87,
+     -3148.28
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1262229650",
+    "x": 8355.63,
+    "y": -3152.23,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1270050215>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1764.61,
+     -4191.97
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1270050215",
+    "x": 1760.69,
+    "y": -4194.46,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1270050215>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1756.68,
+     -4195.24
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1270050215",
+    "x": 1760.69,
+    "y": -4194.46,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1359421605>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6242.56,
+     -6781.04
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1359421605",
+    "x": -6238.81,
+    "y": -6781.44,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1359421605>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6234.86,
+     -6782.1
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1359421605",
+    "x": -6238.81,
+    "y": -6781.44,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1420414524>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3463.94,
+     -1017.22
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1420414524",
+    "x": 3463.4,
+    "y": -1012.48,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1420414524>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3462.58,
+     -1008.04
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1420414524",
+    "x": 3463.4,
+    "y": -1012.48,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1458505559>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -8376.43,
+     -2461.79
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1458505559",
+    "x": -8378.47,
+    "y": -2469.82,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1458505559>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -8381.13,
+     -2479.5
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1458505559",
+    "x": -8378.47,
+    "y": -2469.82,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169731>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3978.04,
+     -5114.24
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169731",
+    "x": 3974.52,
+    "y": -5117.32,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169731>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3971.74,
+     -5120.54
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169731",
+    "x": 3974.52,
+    "y": -5117.32,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169741>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3990.67,
+     -5112.57
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169741",
+    "x": 3986.93,
+    "y": -5112.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169741>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3983.99,
+     -5111.21
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1573169741",
+    "x": 3986.93,
+    "y": -5112.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169759>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3967.57,
+     -5096.2
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1573169759",
+    "x": 3964.05,
+    "y": -5092.61,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1573169759>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3959.89,
+     -5088.72
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r1573169759",
+    "x": 3964.05,
+    "y": -5092.61,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1616804732>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6392.36,
+     -1312.24
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1616804732",
+    "x": -6395.04,
+    "y": -1309.7,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1616804732>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6397.47,
+     -1307.33
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r1616804732",
+    "x": -6395.04,
+    "y": -1309.7,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1796987356>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -288.5,
+     -6751.95
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1796987356",
+    "x": -293.56,
+    "y": -6748.8,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1796987356>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -296.69,
+     -6745.35
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r1796987356",
+    "x": -293.56,
+    "y": -6748.8,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826208698~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2405.04,
+     -871.89
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826208698~0",
+    "x": 2403.39,
+    "y": -877.36,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826208698~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2401.8,
+     -883.04
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826208698~0",
+    "x": 2403.39,
+    "y": -877.36,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826281367>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2469.27,
+     -1417.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826281367",
+    "x": 2469.45,
+    "y": -1420.58,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r1826281367>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2469.02,
+     -1423.99
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r1826281367",
+    "x": 2469.45,
+    "y": -1420.58,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r208480517>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1873.02,
+     -4651.63
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r208480517",
+    "x": 1872.99,
+    "y": -4657.21,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r208480517>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     1873.24,
+     -4661.75
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r208480517",
+    "x": 1872.99,
+    "y": -4657.21,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r21312471>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1980.2,
+     -1496.65
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r21312471",
+    "x": -1982.34,
+    "y": -1503.99,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r21312471>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1982.96,
+     -1511.4
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r21312471",
+    "x": -1982.34,
+    "y": -1503.99,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r249525975>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -4751.92,
+     1698.85
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r249525975",
+    "x": -4753.39,
+    "y": 1705.45,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r249525975>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -4753.21,
+     1707.29
+    ],
+    "class": "walk/survey",
+    "kept": false,
+    "segment": "walk@r249525975",
+    "x": -4753.39,
+    "y": 1705.45,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r2681331702>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1553.51,
+     2708.88
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r2681331702",
+    "x": -1548.62,
+    "y": 2709.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r2681331702>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -1543.77,
+     2710.92
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r2681331702",
+    "x": -1548.62,
+    "y": 2709.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r344315331>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7797.19,
+     797.09
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r344315331",
+    "x": 7795.59,
+    "y": 803.67,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r344315331>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7795.44,
+     805.07
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@r344315331",
+    "x": 7795.59,
+    "y": 803.67,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r4977200177>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2454.94,
+     592.14
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r4977200177",
+    "x": 2462.73,
+    "y": 593.44,
+    "answer": "right: both heads at the yellow marks",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r4977200177>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     2470.34,
+     595.16
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r4977200177",
+    "x": 2462.73,
+    "y": 593.44,
+    "answer": "right: both heads at the yellow marks",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r6236701333>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4587.64,
+     1262.89
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r6236701333",
+    "x": 4591.73,
+    "y": 1266.91,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r6236701333>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4593.92,
+     1269.87
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r6236701333",
+    "x": 4591.73,
+    "y": 1266.91,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r645856143~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6833.93,
+     1541.45
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r645856143~0",
+    "x": -6835.12,
+    "y": 1536.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r645856143~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -6835.48,
+     1532.2
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r645856143~0",
+    "x": -6835.12,
+    "y": 1536.81,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r7126143160>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7653.73,
+     -4800.44
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r7126143160",
+    "x": 7659.38,
+    "y": -4803.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r7126143160>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7665.09,
+     -4805.69
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@r7126143160",
+    "x": 7659.38,
+    "y": -4803.31,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r734827509>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     5993.59,
+     2648.28
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r734827509",
+    "x": 5988.4,
+    "y": 2644.57,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r734827509>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     5984.72,
+     2642.78
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r734827509",
+    "x": 5988.4,
+    "y": 2644.57,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r775785107>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4778.56,
+     -3178.92
+    ],
+    "class": "walk/lanes",
+    "kept": true,
+    "segment": "walk@r775785107",
+    "x": 4779.82,
+    "y": -3184.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r775785107>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     4780.87,
+     -3191.47
+    ],
+    "class": "walk/lanes",
+    "kept": false,
+    "segment": "walk@r775785107",
+    "x": 4779.82,
+    "y": -3184.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8536619935>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3709.28,
+     -2362.3
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8536619935",
+    "x": 3708.55,
+    "y": -2369.47,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8536619935>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     3708.06,
+     -2376.67
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8536619935",
+    "x": 3708.55,
+    "y": -2369.47,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8595405203>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3525.91,
+     -5535.85
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8595405203",
+    "x": -3524.98,
+    "y": -5539.26,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r8595405203>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -3524.32,
+     -5542.48
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r8595405203",
+    "x": -3524.98,
+    "y": -5539.26,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r9802346338~0>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7074.84,
+     1634.39
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r9802346338~0",
+    "x": 7075.52,
+    "y": 1638.9,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@r9802346338~0>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     7075.99,
+     1643.36
+    ],
+    "class": "walk/survey",
+    "kept": true,
+    "segment": "walk@r9802346338~0",
+    "x": 7075.52,
+    "y": 1638.9,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@t3497817751>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     -731.5,
+     -3590.58
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "x": -735.23,
+    "y": -3588.49,
+    "answer": "elsewhere: click where the head stands",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@t8532701219>0",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     6189.51,
+     1847.52
+    ],
+    "class": "walk/end",
+    "kept": false,
+    "segment": "walk@t8532701219",
+    "x": 6200.12,
+    "y": 1844.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
+   },
+   {
+    "id": "walk@t8532701219>1",
+    "kind": "walk",
+    "head": true,
+    "pole": [
+     6204.83,
+     1843.67
+    ],
+    "class": "walk/end",
+    "kept": true,
+    "segment": "walk@t8532701219",
+    "x": 6200.12,
+    "y": 1844.2,
+    "answer": "elsewhere: click the head at end A (orange), then the one at end B (blue)",
+    "source": "the maintainer's answer, reports/review/street-heads.json (2026-12-07, #1035)"
    }
   ]
  },
