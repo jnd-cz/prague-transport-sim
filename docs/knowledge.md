@@ -839,10 +839,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   batch L's city file: 32 pieces, 2,972 m² (carriageway 1,582, sidewalk 1,295, track bed 95), 2,235 of them
   Libeňský most's east part, where the seams read as the page reads them are 273 m of carriageway to band at 1.8 cm
   at worst and 269 m of carriageway to sidewalk at 2.1 cm; the city's drive 398 -> 397 events at its 36 places (one
-  car's edge more by Nový Hloubětín, two samples of track off its deck fewer). Not yet:
-  a made road's own band keeps its way's profile where the lines say otherwise (Nový Hloubětín: the road's band
-  0.5-0.7 m off the tram's and off the kerb lines, 64 m of seam before and after, and 41 m of the new sidewalk's
-  seam 0.58 m over it); a sidewalk slopes from the kerb line to the edge with no kerb step; the page draws a made
+  car's edge more by Nový Hloubětín, two samples of track off its deck fewer). **A road with
+  no deck of its own takes its kerb lines' height** (`_lined`, before the rails' pull on a road beside a track, which
+  leaves such samples alone): by Nový Hloubětín one carriageway's own profile lay within 7 cm of its kerb lines and
+  was laid to the rails as flush, 0.26-0.38 m over them; the other's lay 0.53 m under its lines; the seam of road and
+  track read 0.75 m, now 0.21 m at the median and 0.33 m at worst (the lines draw a raised bed there), and the new
+  sidewalk's seam with the road 1 cm (41 m at 0.58 m before). The kerb is the first road line from the axis each
+  side (OSM's width there is 10 m for a carriageway of 6.1 m: the line nearest the band's edge is the sidewalk's far
+  edge, 1.1 m down). Only along the run's own length: past its ends the lines are the street's, and laid to them 60
+  runs' ends moved by up to 1 m (the city's drive 397 -> 418 events; kept to the run, 5 runs are laid and the drive
+  is 397 again). Not yet: a sidewalk slopes from the kerb line to the edge with no kerb step; the page draws a made
   sidewalk as any deck of its class.
 - **Four rules of the fit found on the places left** (#1018, `zps_decks.align`; the city's drive after them: 590 →
   398 events at 44 → 36 places, track with its deck over 10 cm off its rails 267 → 88 m, no kind worse):

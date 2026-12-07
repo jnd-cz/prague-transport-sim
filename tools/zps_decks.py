@@ -120,6 +120,9 @@ LINE_GAP = 8.0      # m between two neighbours of a section at most: bands, line
 LINE_KERB = 1.0     # m past the last way's axis: the first line there is the carriageway's kerb, not a rail's edge
 LINE_RISE = 0.3     # m: a sidewalk's lines lie this near its kerb's height (the kerb, a crossfall)
 LINE_PAIR = 0.6     # m past an edge line: its other face (a parapet's two sides)
+LINE_SIDE = 2.0     # m past a road's band edge its kerb line is looked for (OSM's width is a guess)
+LINE_ROAD = 1.0     # m: a kerb line this near a road's profile is its carriageway's (TRAM_JOIN)
+LINE_MIN = 5        # samples with a kerb line at least: a stretch, not a line the road crosses
 LINE_THIN = 0.25    # m: a piece narrower than twice this is no deck
 LINE_BRIDGE = 30.0  # m of a sidewalk's gap along the way at most that the sections either side carry it over
 LINE_LANE = 2.5     # m wide: a strip beside a track that no car road is mapped on is a carriageway from this
@@ -1264,6 +1267,87 @@ def unfit(areas):
     return areas
 
 
+def _cutter(lines, kinds):
+    """The archive's street lines of these kinds as a function: (c, n, reach) -> [(offset along n, height, kind)] of
+    the lines a section through c, reach m either side, crosses; None with no such line."""
+    keep = [ln for ln in lines if ln["kind"] in kinds and len(ln["coords"]) > 1]
+    if not keep:
+        return None
+    lxyz = [np.asarray(ln["coords"], float) for ln in keep]
+    lgeom = [shapely.LineString(c[:, :2]) for c in lxyz]
+    lcum = [np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))] for c in lxyz]
+    ltree = shapely.STRtree(lgeom)
+
+    def cut(c, n, reach):
+        ray = shapely.LineString([c - reach * n, c + reach * n])
+        got = []
+        for j in ltree.query(ray, predicate="intersects"):
+            g = ray.intersection(lgeom[j])
+            for q in [g] if g.geom_type == "Point" else [v for v in getattr(g, "geoms", []) if v.geom_type == "Point"]:
+                got.append((float(np.dot([q.x - c[0], q.y - c[1]], n)),
+                            float(np.interp(lgeom[j].project(q), lcum[j], lxyz[j][:, 2])), keep[j]["kind"]))
+        return got
+    return cut
+
+
+def _lined(runs_all, pd, lines, out, trace=None):
+    """A car road with no deck of its own takes the archive's kerbs' height (#1018): where a run's sample reads no
+    deck of its storey, the first road line from the axis either side, LINE_KERB m or more from it, within LINE_SIDE m
+    past the band's edge and LINE_ROAD m of the profile, give the carriageway's height (their mean); the profile takes
+    it, smoothed over 5 m and eased over RAIL_EASE m past the stretch. Such a sample is not laid to a track's rails
+    after (align): the lines are the survey's word on whether the carriageway is flush with them. By Nový Hloubětín
+    one carriageway's own profile lay within 7 cm of its kerb lines, 0.2-0.33 m under the rails (a raised bed), and
+    stood 0.26-0.38 m over them laid to the rails as flush; the other's lay 0.53 m under its lines; the seam of road
+    and track read 0.75 m. trace: each laid run's samples, its profile before and what the lines said (`lined`)."""
+    cut = _cutter(lines, {"road"})
+    if cut is None:
+        return
+    for r in runs_all:
+        if r["kind"] != "car":
+            continue
+        ss, zp, line, hw = r["ss"], r["zp"], r["line"], r["hw"]
+        d = np.full(len(ss), np.nan)
+        for i, v in enumerate(ss):
+            # (not past the run's ends, where the profile only goes on: the lines there are the street's, and laid to
+            # them 60 runs' ends moved by up to 1 m, 21 events more in the city's drive)
+            if not r["core"][0] <= v <= r["core"][1]:
+                continue
+            u = v - ss[0]
+            p0 = line.interpolate(u)
+            if any(abs(zz - zp[i]) <= ALIGN_STOREY for _, zz in pd.candidates(np.array([p0.x]), np.array([p0.y]))[0]):
+                continue
+            a, b = line.interpolate(max(0.0, u - 0.5)), line.interpolate(min(line.length, u + 0.5))
+            w = math.hypot(b.x - a.x, b.y - a.y)
+            if w <= 0:
+                continue
+            n, c = np.array([-(b.y - a.y) / w, (b.x - a.x) / w]), np.array([p0.x, p0.y])
+            near = {}
+            for o, z, _ in cut(c, n, hw + LINE_SIDE):
+                if abs(o) < LINE_KERB or abs(z - zp[i]) > LINE_ROAD:
+                    continue
+                # (each side's first line from the axis: the kerb. The band's edge is OSM's guess of the width: by Nový
+                # Hloubětín 10 m for a carriageway of 6.1 m, and the line nearest it the sidewalk's far edge, 1.1 m down)
+                if (o > 0) not in near or abs(o) < abs(near[o > 0][0]):
+                    near[o > 0] = (o, z)
+            if near:
+                d[i] = float(np.mean([z for _, z in near.values()])) - zp[i]
+        k = np.isfinite(d)
+        if k.sum() < LINE_MIN:
+            continue
+        far = np.abs(ss[:, None] - ss[k][None, :]).min(axis=1)
+        dd = _rolling(np.interp(ss, ss[k], d[k]), int(INVENT_SMOOTH / ALIGN_STEP), np.mean)
+        if trace is not None:
+            trace.setdefault("lined", []).append({"from": [round(v, 1) for v in line.coords[0]], "to": [round(v, 1) for v in line.coords[-1]],
+                                                  "s": ss.round(1).tolist(), "was": zp.round(2).tolist(),
+                                                  "d": [None if not np.isfinite(v) else round(float(v), 2) for v in d]})
+        zp += dd * np.clip(1 - far / RAIL_EASE, 0, 1)
+        # (past an end the profile goes on as its last sample's: lined where that one is)
+        core = np.flatnonzero((ss >= r["core"][0]) & (ss <= r["core"][1]))
+        k[:core[0]], k[core[-1] + 1:] = k[core[0]], k[core[-1]]
+        r["lined"] = k
+        out["lined"] = out.get("lined", 0) + 1
+
+
 def _across(runs_all, filled, pd, lines, ground, out):
     """A made deck's structure across, from the archive's street lines (tools/dtmp_lines.py; #1018). Where a run's own
     band was made (the survey has no deck under the way), every ALIGN_DENSE m along it a section is cut LINE_REACH m
@@ -1275,13 +1359,9 @@ def _across(runs_all, filled, pd, lines, ground, out):
     under LINE_LANE wide beside a track with no car road, and sidewalk), their corners at the section's heights: the bands' profiles at
     their edges, each line's own height, straight between. A piece under LINE_THIN wide (two sources' edges of one
     kerb) or less than INVENT_CLEAR over the ground is not made."""
-    keep = [ln for ln in lines if ln["kind"] in LINE_KINDS and len(ln["coords"]) > 1]
-    if not keep or not filled:
+    cut_at = _cutter(lines, LINE_KINDS)
+    if cut_at is None or not filled:
         return
-    lxyz = [np.asarray(ln["coords"], float) for ln in keep]
-    lgeom = [shapely.LineString(c[:, :2]) for c in lxyz]
-    lcum = [np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))] for c in lxyz]
-    ltree = shapely.STRtree(lgeom)
     rtree = shapely.STRtree([r["line"] for r in runs_all])
 
     def points(g):
@@ -1310,12 +1390,7 @@ def _across(runs_all, filled, pd, lines, ground, out):
             n, c = np.array([-(b.y - a.y) / d, (b.x - a.x) / d]), np.array([p0.x, p0.y])
             zc = prof(*c)
             ray = shapely.LineString([c - LINE_REACH * n, c + LINE_REACH * n])
-            cut, bands = [], []
-            for j in ltree.query(ray, predicate="intersects"):
-                for p in points(ray.intersection(lgeom[j])):
-                    z = float(np.interp(lgeom[j].project(p), lcum[j], lxyz[j][:, 2]))
-                    if abs(z - zc) <= LINE_ON:
-                        cut.append((float(np.dot([p.x - c[0], p.y - c[1]], n)), z, keep[j]["kind"]))
+            cut, bands = [v for v in cut_at(c, n, LINE_REACH) if abs(v[1] - zc) <= LINE_ON], []
             for k in rtree.query(ray, predicate="intersects"):
                 if k != ri:
                     for p in points(ray.intersection(runs_all[k]["line"])):
@@ -1490,7 +1565,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     move. within (a polygon): where the survey file reaches; a track or road with no deck gets one only inside it (a
     line's file holds its corridor alone: given every track of the city, line 9's took 104 decks on other lines'
     bridges). lines (the archive's street lines, tools/dtmp_lines.py `lines`): a made deck's structure across comes
-    from them (_across), counted as `across`. Returns counts."""
+    from them (_across), counted as `across`, and a car road with no deck of its own lies at its kerb lines'
+    height (_lined, `lined`). Returns counts."""
     out = {"ways": 0, "runs": 0, "railed": 0, "moved": 0, "added": 0, "filled": 0, "m2": 0.0}
     rx, ry, rz = (np.asarray(v, float) for v in rails) if rails is not None else (np.zeros(0),) * 3
     rtree = shapely.STRtree(shapely.points(rx, ry)) if len(rx) else None
@@ -1668,6 +1744,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                                                      "z": [round(float(zp[0]), 2), round(float(zp[-1]), 2)],
                                                      "drives": sorted(pd.ids[jj] for jj, c in cnt.items() if c >= 3)})
             runs_all.append({"line": line, "ss": ss, "zp": zp, "hw": hw, "kind": kind, "reach": reach, "band": band,
+                             "core": (float(s[a]), float(s[b])),
                              "prof": prof, "drives": {jj: c for jj, c in cnt.items() if c >= 3},
                              "drive_s": {jj: np.asarray(v) for jj, v in at_s.items()}})
     # (each corner within a run's reach takes the profile of the run nearest it across, of those whose storey it is
@@ -1680,6 +1757,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     # and RAIL_FLUSH m of its rails (flush with them, not a carriageway beside a raised bed), takes the rails' height
     # there, eased to its own over RAIL_EASE m past where the track leaves it. With each way on its own profile the
     # road's corners stood 0.2-0.6 m off the rails on Štefánikův and Palackého most, 1,810 m of track off its deck)
+    if lines:
+        _lined(runs_all, pd, lines, out, trace)
     trams = [r for r in runs_all if r["kind"] == "tram"]
     if trams:
         ttree = shapely.STRtree([r["line"] for r in trams])
@@ -1689,6 +1768,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             ss, zp = r["ss"], r["zp"]
             d = np.full(len(ss), np.nan)
             for i, v in enumerate(ss):
+                if "lined" in r and r["lined"][i]:  # (the archive's kerbs say where the carriageway lies: _lined)
+                    continue
                 pt = r["line"].interpolate(v - ss[0])
                 best = None
                 for ti in ttree.query(pt, predicate="dwithin", distance=RAIL_SIDE):
@@ -1706,7 +1787,10 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             if not k.any():
                 continue
             far = np.abs(ss[:, None] - ss[k][None, :]).min(axis=1)
-            zp += np.interp(ss, ss[k], d[k]) * np.clip(1 - far / RAIL_EASE, 0, 1)
+            inc = np.interp(ss, ss[k], d[k]) * np.clip(1 - far / RAIL_EASE, 0, 1)
+            if "lined" in r:
+                inc[r["lined"]] = 0.0
+            zp += inc
             out["railed"] += 1
     rtree2 = shapely.STRtree([r["reach"] for r in runs_all])
     far_of = [ri for ri, r in enumerate(runs_all) if r["kind"] == "tram"]

@@ -720,6 +720,21 @@ class Align(unittest.TestCase):
         out, by = self.across([self.span(-5.8, 199.0), self.span(8.6, 207.0)])
         self.assertEqual((sorted(by), out.get("across", 0)), (["tram"], 0))
 
+    def test_a_road_with_no_deck_takes_its_kerb_lines_height_not_the_rails(self):
+        """By Nový Hloubětín: OSM's bridge road 6 m beside a track on a structure with no deck, its kerb lines 0.25 m
+        under the rails (a raised bed). With the lines the road's band lies at its kerbs; without them, at the rails.
+        A kerb line of the sidewalk's far edge, 1.1 m down just past the band's edge, is not the road's."""
+        track = {"p": [[0, 0], [60, 0]], "z": [205.0] * 31, "step": 2.0}
+        cut = lambda x, y: np.where((np.asarray(x) > 10) & (np.asarray(x) < 50), 197.0, 205.0)  # noqa: E731
+        road = {"p": [[0, 6], [60, 6]], "w": 6, "c": 1, "b": 1}
+        lines = [self.span(3.2, 204.75), self.span(7.9, 204.75), self.span(9.2, 203.9)]
+        for given, z in ((None, 205.0), (lines, 204.75)):
+            areas = []
+            out = zd.align(areas, [road], [track], self.surface(cut), self.NO, cut, lines=given)
+            band = max((np.asarray(a["r"], float) for a in areas if a["c"] == "road"), key=len)
+            self.assertTrue(np.allclose(band[:, 2], z, atol=0.03), (given is not None, band[:, 2].min(), band[:, 2].max()))
+            self.assertEqual(out.get("lined", 0), int(given is not None))
+
     def test_a_line_crossing_the_structure_is_no_kerb(self):
         """By Nový Hloubětín: a line at the deck's level that one section alone meets, 4 m out, the sections beside it
         nothing: no spike out to it. The same line along the bridge is its kerb."""
