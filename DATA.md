@@ -361,6 +361,18 @@ East North + Baltic 1977 height", and its cells' edges lie on whole metres (the 
 -1034000.5)). Its lineage names the 2026 spring flight (`DSM2026`, `Jaro_DSM`), copied on 2026-11-25.
 `python -P -E tools/ipr_dsm.py` checks the file's layout and prints a few heights.
 
+### The track surfaces by IPR's network scheme
+
+`python -P -E tools/ipr_track_scheme.py` reads what every track is laid in off the network scheme in IPR's track
+standards (*Standardy tramvajových tratí*, pp. 18-19, the network at 2025-12-31; https://iprpraha.cz/page/4141) onto
+the track graph and writes `data/city.scheme.json`: per edge, runs of the scheme's eleven classes with whether the rails
+are 49E1 (#1112; the maintainer, 2026-12-07: the baseline of the track styles where no fact says). The drawing's
+strokes were dumped once with pdf.js into `raw/reference/ipr-katalog/derived/` (`raw/reference/SOURCES.md`); the PDF
+and the strokes stay in the private store, with no licence stated by IPR, and the built data carries only the class
+per stretch of track. A new edition of the standards is a new dump by hand and a look at the fit the tool prints
+(`--calibrate`: against the styles, the maintainer's answers, OSM and the lidar;
+[what was measured](docs/research/track-surface-sources.md)).
+
 ### IPR's planning layers
 
 `python -I tools/ipr_layers.py --fetch` asks IPR's portal for six hosted layers of its planning data, each whole

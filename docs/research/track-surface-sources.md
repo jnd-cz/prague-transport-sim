@@ -124,6 +124,13 @@ A rule order that the numbers support, to be tried on the styles' own checks:
 Open against paved moves the bed's height (`railAboveDeck`), so the change is a rebuild of every line; asphalt,
 setts and panels stand the same height over the bed. A style for concrete pavers (5.6 km) does not exist yet.
 
+**Applied in #1112** (the maintainer's word, 2026-12-07), with what the rule's own run showed: the default falls
+from 190.1 to 33.5 km; the scheme's open track is laid on 12.0 km, not 17.9 (none on a bridge or in a tunnel: a bare
+slab on Trojský most; none in a piece under 60 m beside the lidar's own border), its grass on 1.1 km, not 6.5 (most
+of the rest lies in the platforms' holes of the list's grass, where the scheme draws grass through the stop); rule 3's
+"the scheme's paving cuts the list's stretch on a bridge and round a loop" was not taken: the list wins everywhere,
+and those places are cards (#1114).
+
 ## Not done
 
 - No rule was changed and nothing was rebuilt.
