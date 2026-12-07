@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The buildings, walls and trees per tile (tools/tile_objects.py, #715 stage D step 5): python -P -E tools/test_tile_objects.py.
+
+Made-up models in metres on a flat ground at 200 m: a flat-roofed block over a track (a passage, lifted), a tall flat
+block on OSM's apartments (a panel house, its foundation sunk), a church, a bridge model left as it is, one block over a
+tile's edge; trees and a wall; their files and the index's entries in a temporary data folder."""
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_file  # noqa: E402
+import tile_objects as to  # noqa: E402
+
+T, E0, N0 = 500.0, 0.0, 0.0    # (tiles of 500 m from the frame's origin, for the test)
+
+
+def box(x0, y0, x1, y1, z0, z1):
+    """A block's triangles: its four walls and its flat roof (corners in turn, as data/city.bld.bin's)."""
+    c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    tri = []
+    for i in range(4):
+        (ax, ay), (bx, by) = c[i], c[(i + 1) % 4]
+        tri += [(ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z0), (bx, by, z1), (ax, ay, z1)]
+    tri += [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    return np.array(tri, float)
+
+
+def bld(models, q=0.05):
+    """data/city.geo.json's `buildings` and data/city.bld.bin of `models` [(points, kind)], one chunk each."""
+    blob, chunks, v = bytearray(), [], 0
+    for P, k in models:
+        o = [round(float(P[:, 0].mean()), 1), round(float(P[:, 1].mean()), 1), round(float(P[:, 2].mean()), 1)]
+        blob += np.rint((P - o) / q).astype("<i2").tobytes()
+        chunks.append({"o": o, "v": v, "n": len(P), "b": [len(P)], **({"k": [k]} if k else {})})
+        v += len(P)
+    return {"file": "city.bld.bin", "q": q, "chunks": chunks}, bytes(blob)
+
+
+class Rules(unittest.TestCase):
+    def test_the_classes_are_the_pages(self):
+        # (the sets and buildingClass in src/buildings.js, read from it: the two must not part)
+        with open(os.path.join(to.ROOT, "src", "buildings.js"), encoding="utf-8") as f:
+            js = f.read()
+        for name in ("CHURCH", "INDUSTRIAL", "OFFICE", "RESID"):
+            body = re.search(rf"const {name} = new Set\(\[(.*?)\]\);", js, re.S).group(1)
+            self.assertEqual(set(re.findall(r"'([^']+)'", body)), getattr(to, name), name)
+        self.assertEqual(to.building_class("apartments", 0.9, 20, 300), "panel")
+        self.assertEqual(to.building_class("yes", 0.95, 5, 700), "industrial")
+        self.assertEqual(to.building_class("chapel", 0, 5, 10), "church")
+        self.assertEqual(to.building_class("yes", 0.2, 30, 900), "old")
+        self.assertAlmostEqual(to.flat_share(box(0, 0, 10, 10, 0, 5)), 1.0)
+
+
+class Cut(unittest.TestCase):
+    def setUp(self):
+        self.models = [(box(100, 103, 120, 107, 201.0, 215.0), 0),    # (over the track along y = 105, its corners within 2.5 m)
+                       (box(300, 300, 330, 330, 200.0, 230.0), 0),    # (on OSM's apartments: a panel house, 30 x 30 m)
+                       (box(350, 100, 360, 110, 200.0, 220.0), 0),    # (on OSM's chapel)
+                       (box(200, 400, 260, 410, 205.0, 209.0), 1),    # (a bridge model)
+                       (box(495, 50, 515, 60, 200.0, 210.0), 0)]      # (over the edge of tiles 0 and 1, more in 1)
+        bgeo, blob = bld(self.models)
+        self.geo = {"buildings": bgeo, "trees": [[50.0, 60.0, 1], [700.0, 60.0, 4]],
+                    "walls": [{"p": [[10.0, 10.0], [20.0, 10.0]], "h": 3}]}
+        self.blob = blob
+        ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
+        near = lambda xs, ys: np.abs(np.asarray(ys) - 105.0) < to.PASSAGE_NEAR  # noqa: E731
+
+        def kind_at(x, y):
+            return "apartments" if 300 <= x <= 330 else "chapel" if 350 <= x <= 360 else "yes"
+        self.out, self.counts = to.cut(self.geo, blob, ground, near, kind_at, T, E0, N0, log=lambda *a: None)
+
+    def test_each_object_to_its_tile_with_the_builds_heights(self):
+        b0 = {round(float(P[:, 0].min())): (P, c, k, lift) for P, c, k, lift in self.out[(0, 0)]["buildings"]}
+        # (the passage: its points under the ground plus PASSAGE_CLEAR come up to 206.3; not sunk)
+        P, c, k, lift = b0[100]
+        self.assertEqual((lift, round(float(P[:, 2].min()), 2)), (206.3, 206.3))
+        # (the panel house: its foundation sunk SINK m; the chapel a church; the bridge as it was)
+        P, c, k, lift = b0[300]
+        self.assertEqual((c, lift, round(float(P[:, 2].min()), 2)), ("panel", 0.0, 197.5))
+        self.assertEqual(b0[350][1], "church")
+        P, c, k, lift = b0[200]
+        self.assertEqual((c, k, round(float(P[:, 2].min()), 2)), ("bridge", 1, 205.0))
+        # (the block over the tiles' edge, its middle at x 505: whole in tile 1, its box reaching both)
+        self.assertEqual(len(self.out[(1, 0)]["buildings"]), 1)
+        self.assertEqual(self.counts["span"], {1: 4, 2: 1})
+        self.assertEqual(self.out[(0, 0)]["trees"], [[50.0, 60.0, 1, 200.0]])
+        self.assertEqual(self.out[(1, 0)]["trees"], [[700.0, 60.0, 4, 200.0]])
+        self.assertEqual(self.out[(0, 0)]["walls"], [{"p": [[10.0, 10.0, 200.0], [20.0, 10.0, 200.0]], "h": 3}])
+
+    def test_the_files_and_the_index(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data", "tiles"))
+            # (an index with a ground entry of tile 0, and an earlier walls file of tile 1 that now has none)
+            index = {"tile": T, "origin": [E0, N0], "graph": "g1",
+                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
+            with open(os.path.join(root, "data", "tiles", "e1_n0.walls.bin"), "wb") as f:
+                f.write(b"old")
+            sizes = to.write(self.out, "g1", 0.05, index, root)
+            with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
+                idx = json.load(f)
+            t = {e["name"]: e for e in idx["tiles"]}
+            self.assertEqual(t["e0_n0"]["ground"], {"bytes": 9, "digest": "x"})    # (the ground's entry kept)
+            self.assertEqual((t["e0_n0"]["buildings"]["count"], t["e1_n0"]["buildings"]["count"]), (4, 1))
+            self.assertNotIn("walls", t["e1_n0"])
+            self.assertFalse(os.path.exists(os.path.join(root, "data", "tiles", "e1_n0.walls.bin")))
+            self.assertEqual(idx["layers"]["buildings"]["classes"], list(to.CLASSES))
+            self.assertEqual(sorted(sizes), ["buildings", "trees", "walls"])
+            # (the buildings file read back: its vertices within q of the placed points, in order)
+            h, payload = tile_file.read("e0_n0", "buildings", root)
+            V = np.frombuffer(payload, "<i2").reshape(-1, 3) * h["q"] + np.asarray(h["o"])
+            P = np.concatenate([P for P, *_ in self.out[(0, 0)]["buildings"]])
+            self.assertLess(float(np.abs(V - P).max()), 0.026)
+            self.assertEqual(h["b"], [len(P) for P, *_ in self.out[(0, 0)]["buildings"]])
+            self.assertEqual([to.CLASSES[c] for c in h["c"]], [c for _, c, _, _ in self.out[(0, 0)]["buildings"]])
+            self.assertEqual(h["k"], [0, 0, 0, 1])
+            with open(tile_file.path("e0_n0", "buildings", root), "rb") as f:
+                self.assertEqual(tile_file.digest(f.read()), t["e0_n0"]["buildings"]["digest"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
