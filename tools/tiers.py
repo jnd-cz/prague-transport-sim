@@ -75,7 +75,7 @@ KINDS = [
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "tools/frametime.py", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
      "with main's", "seeded checks"),
-    ("loading", ("src/groundFile.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",
+    ("loading", ("src/groundFile.js", "src/cityTracks.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",
                  "src/world.js",
                  "src/loading.js", "src/localFiles.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
