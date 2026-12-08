@@ -13,7 +13,8 @@ python -P -E tools/test_free_menu.py
   chip and the ride's line and whether the switch lies so; the switches set as the way needs, the tram arrives.
 - A wrong turn: the switch thrown against the way, the tram past it on the other leg, a new way from there.
 - Tab at a junction's corner (two switches within src/freeRide.js GROUP m on the timetable's tracks): each press the
-  corner's next way out, left, straight, right, every switch of it set together; in a depot one switch at a time.
+  corner's next way out, left, straight, right, every switch of it set together; so too at a loop no timetable route
+  runs on (Spojovací); in a depot one switch at a time.
 - The ride's "Back to menu": the menu with the free ride and its stops picked.
 """
 import faulthandler
@@ -36,6 +37,7 @@ WRONG = ("U1040Z1P", "Karlovo náměstí")  # 1.27 km over 4
 NO_WAY = ("Libuš", "U533Z4P", "Anděl")    # the stub terminus beyond it: no way without reversing
 CORNER = "U1040Z1P"                      # Anděl A: a corner of two switches 1 m ahead, left / straight / right
 DEPOT = ((-5944.37, -1423.54), -1)       # Vozovna Motol's yard, 40 m before a switch with another 25 m behind its leg
+LOOP = ((5572.48, -277.64), 1)           # Spojovací, 40 m before the loop's switch, its second 16.4 m on (no timetable route)
 SHOTS = os.path.join(serve.ROOT, "reports", "free-menu")
 SETTLED = "() => window.ride && (!window.tileObjects || window.tileObjects.settled)"
 # the ride's line: within the screen, and over no touch button and not under the mirror
@@ -303,6 +305,13 @@ def main():
         t = page.evaluate(TABS)
         check(t["corner"] == 1 and len(t["ways"]) == t["legs"] and t["near"] >= 1, f"Vozovna Motol: a switch with another {t['near']} within 30 m stands by itself: {t}")
         check(all(p["set"] and p["steps"] == 1 and p["nearMoved"] == 0 for p in t["presses"]), f"Tab in the depot: one switch at a time, the one behind it untouched: {t['presses']}")
+        page.goto(f"{base}/?line=city&at={LOOP[0][0]},{LOOP[0][1]}&dir={LOOP[1]}&trams=0", timeout=180000)
+        ride_opened(page, "the loop")
+        t = page.evaluate(TABS)
+        check(t["corner"] == 2 and t["ways"] == ["farLeft", "left", "straight"] and t["near"] == 1,
+              f"Spojovací's loop, off the timetable: its two switches one corner, its two tracks off to the left named apart, ways {t['ways']} ({t['dist']:.1f} m ahead)")
+        check(all(p["set"] and p["follows"] and p["chip"] == p["name"] for p in t["presses"]) and any(p["steps"] == 2 for p in t["presses"]),
+              f"Tab at the loop: both switches set together, the route by them: {t['presses']}")
         check(w and w["way"] and w["way"]["first"] == w["edge"], f"the new way starts where the tram is: {w}")
         check(any("Off the way" in m for m in r["msgs"]), f"the new way said: {r['msgs']}")
         ctx.close()

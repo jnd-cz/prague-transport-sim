@@ -32,7 +32,7 @@ import { makeT3, placeConsist, poseT3, makeStopSign, makeTramSignal, CONTACT_WIR
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
-import { FreeRide, nearestEdge, pickRoute } from './freeRide.js';
+import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet } from './cityRuns.js';
 import { CityTrams } from './cityTrams.js';
 import { readRuns } from './runCards.js';
@@ -127,12 +127,12 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   }
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
-  // (the edges the timetable's routes run on: a junction's corner there is set as one by Tab, a depot's switches one
-  // by one, src/freeRide.js GROUP)
+  // (the depots' and sidings' track, off the edges the timetable's routes run on: there Tab throws one switch at a
+  // time; elsewhere a junction's corner is set as one, src/freeRide.js GROUP, depotEdges)
   try {
     const on = new Set();
     for (const r of await readRoutes()) if (r.status === 'covered') for (const e of r.edges) on.add(e[0]);
-    ride.routed = on;
+    ride.yard = depotEdges(graph, on);
   } catch (e) { console.warn('free ride: the timetable\'s routes not read, every switch is thrown by itself', e); }
   // the controls and the helpers as the menu kept them on this device, or as the address says
   const params = new URLSearchParams(location.search);
