@@ -1583,7 +1583,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     (`ground_mesh.off_the_hill`) laid the survey's corners 8.5 m either side of that 94 m at the rails' level, a
     trench where the roundabout is (4,573 corners of tile e-1493_n-2097), and the ground sloped into the mouths. With
     `ground_mesh.tube_ground` (square tubes; Vyšehrad keeps the rock tunnel's rules) the metres of track with ground
-    inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0.
+    inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
+    Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
   - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
     stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. The wire's own height
     in a tube is not set yet: 5.34 m, over Třebenická's roof where the street leaves 4.6 m.
