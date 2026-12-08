@@ -93,6 +93,31 @@ class Cut(unittest.TestCase):
         self.assertEqual(self.out[(1, 0)]["trees"], [[700.0, 60.0, 4, 200.0]])
         self.assertEqual(self.out[(0, 0)]["walls"], [{"p": [[10.0, 10.0, 200.0], [20.0, 10.0, 200.0]], "h": 3}])
 
+    def test_a_solid_that_is_a_stops_shelter_is_left_out(self):
+        # (a 4 x 1.9 m shelter along x at (52, 300); a solid 3.6 x 1.8 m and 2.6 m high on it is the shelter; the house
+        # 3 m beside it covers none of it; a 12 m tower on the footprint is too tall to be one; a metre-wide record is
+        # no shelter)
+        recs = [{"kind": "shelter", "x": 52.0, "y": 300.0, "heading": 0.0, "length": 4.0, "width": 1.9},
+                {"kind": "shelter", "x": 80.0, "y": 300.0, "heading": 30.0, "length": 4.0, "width": 1.9},
+                {"kind": "shelter", "x": 400.0, "y": 400.0, "heading": 0.0, "length": 4.0, "width": 1.0},
+                {"kind": "bench", "x": 52.0, "y": 300.0}]
+        boxes = to.shelter_boxes(recs)
+        self.assertEqual(len(boxes), 2)
+        self.assertEqual(len(boxes[0][0]), 8 * 4)                                 # (a sample every 0.5 m)
+        solid, house = box(50.2, 299.1, 53.8, 300.9, 200.0, 202.6), box(57, 296, 67, 306, 200.0, 208.0)
+        tower = box(50.2, 299.1, 53.8, 300.9, 200.0, 212.0)
+        self.assertTrue(to.surrogate(solid, boxes))
+        self.assertFalse(to.surrogate(house, boxes))
+        self.assertFalse(to.surrogate(tower, boxes))
+        self.assertFalse(to.surrogate(box(48, 296, 58, 304, 200.0, 203.0), boxes))   # (a kiosk over it: 10 times its area)
+        bgeo, blob = bld([(solid, 0), (house, 0), (solid, 1)])
+        ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
+        out, counts = to.cut({"buildings": bgeo}, blob, ground, lambda xs, ys: np.zeros(len(np.asarray(xs)), bool),
+                             lambda x, y: "yes", T, E0, N0, log=lambda *a: None, shelters=boxes)
+        self.assertEqual(counts["surrogates"], 1)
+        self.assertEqual(sorted(k for _, _, k, _ in out[(0, 0)]["buildings"]), [0, 1])   # (the house, and a bridge model stays)
+        self.assertEqual(self.counts["surrogates"], 0)
+
     def test_a_bridge_model_goes_through_the_cutter_and_stays_in_its_own_tile(self):
         class Half:      # (a cutter that leaves the model's first triangle, moved far east: what it returns is written)
             def cut(self, P):
