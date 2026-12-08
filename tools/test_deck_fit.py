@@ -58,6 +58,26 @@ class Fit(unittest.TestCase):
         deck_fit.fit(areas, [], [TRACK], None, ground)
         self.assertEqual(zd.unfit(areas), was)
 
+    def test_a_made_deck_takes_the_archives_lines_and_a_snapshot_without_them_leaves_its_band(self):
+        """A gap in the bed over a drop, the archive's kerb 4 m beside the band: the made deck's carriageway reaches
+        it; with no lines (a snapshot without raw/dtmp-lines: street_lines gives None) the band alone is made."""
+        def gap():
+            return [area([(0, -2, 200.0), (25, -2, 200.25), (25, 2, 200.25), (0, 2, 200.0)], cls="tram"),
+                    area([(35, -2, 200.35), (60, -2, 200.6), (60, 2, 200.6), (35, 2, 200.35)], cls="tram")]
+        kerb = [{"kind": "road", "coords": [(0.0, 5.6, 200.0), (60.0, 5.6, 200.6)]}]
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(deck_fit.street_lines(root))
+        a, b = gap(), gap()
+        out = deck_fit.fit(a, [], [TRACK], None, ground)
+        self.assertEqual((out["lines"], out.get("across", 0), [x.get("inv") for x in a]), (0, 0, [None, None, 2]))
+        out = deck_fit.fit(b, [], [TRACK], None, ground, lines=kerb)
+        self.assertEqual((out["lines"], out["across"], [x.get("inv") for x in b]), (1, 1, [None, None, 2, 2]))
+        strip = np.asarray(b[3]["r"], float)
+        self.assertTrue(np.isclose(strip[:, 1].max(), 5.6, atol=0.05) and np.isclose(strip[:, 1].min(), 1.6, atol=0.05))
+        once = json.dumps(b)
+        deck_fit.fit(b, [], [TRACK], None, ground, lines=kerb)
+        self.assertEqual(json.dumps(b), once)
+
 
 class Tracks(unittest.TestCase):
     def root(self, graph, heights):

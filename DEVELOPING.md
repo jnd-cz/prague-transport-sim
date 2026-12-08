@@ -236,7 +236,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 
 | step | writes | what |
 |---|---|---|
-| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
+| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it; with OSM's depot tracks where DI has none, `tools/osm_tracks.py`, #1037), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
 | `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |

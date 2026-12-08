@@ -542,6 +542,7 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
     deck_checked = zps_decks.check(areas, _model, zps_decks.Rails(_rails, _city_ground), _surface)
     deck_checked["split"] = zps_decks.split(areas, _model, deck_checked["checked"])
     deck_checked["storeys"] = zps_decks.storeys(areas, _city_ground, deck_checked["checked"], _surface)
+    deck_checked["lifted"] = zps_decks.lift(areas, _surface, _city_ground)
     deck_checked["invented"] = zps_decks.invent(areas, line.get("roads") or [], _surface, _city_ground)
     # (the decks are laid to their ways after the rails are solved: tools/deck_fit.py, #1018)
     deck_opens = zps_decks.openings(_under_ways, areas, F)

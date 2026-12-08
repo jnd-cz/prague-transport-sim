@@ -105,7 +105,12 @@ class Surface:
         if not hits:
             return None
         _, a = max(hits, key=lambda h: RANK.get(h[1]["c"], 1))
+        # (a hole none of whose points has a height fills to nothing: left out, as GEOS 3.14 ends the process on an
+        # empty ring; batch M's rebuild, #1121)
         rings = [cut(fill(r)) for r in [a["r"], *[h for h in a.get("h", []) if len(h) >= 3]]]
+        rings = [r for i, r in enumerate(rings) if i == 0 or len(r) >= 3]
+        if len(rings[0]) < 3:
+            return None
         zs = {(round(q[0], 3), round(q[1], 3)): q[2] for r in rings for q in r}
         poly = Polygon([q[:2] for q in rings[0]], [[q[:2] for q in r] for r in rings[1:]])
         poly = poly if poly.is_valid else poly.buffer(0)
