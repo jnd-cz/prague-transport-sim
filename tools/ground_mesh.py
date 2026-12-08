@@ -1408,17 +1408,14 @@ def off_the_hill(z, rail):
     return np.where(high, rail, z), high
 
 
-def tubes_of(L, lidar):
-    """A slice's tunnels the ground agrees with (tools/tile_tunnels.py, #1152): those built in a cut and covered, a
-    `square` tube under the street. The ground over one is the street's, the lidar's, never its floor's; before each mouth
-    it lies at the rails'; and the mouth stands open in the step between the two (tube_ground, the mouths' faces left
-    out of the steps' walls). A `round` one, driven through a hill, keeps the rock tunnel's rules (rock_tunnels,
-    off_the_hill: the Vysehrad tunnel), which read a corridor and not a tube."""
-    import tile_tunnels
-    if not L.get("tubes"):
-        return []
-    facts = tile_tunnels.facts_of(ROOT)
-    return [p for p in (tile_tunnels.shaped(p, lidar, facts) for p in L["tubes"]) if p.shape == "square"]
+def tubes_of(L):
+    """A slice's tunnels the ground agrees with (its `tubes`: tools/city_tile.py tubes, tools/tile_tunnels.py, #1152):
+    those built in a cut and covered, a `square` tube under the street. The ground over one is the street's, the lidar's,
+    never its floor's nor a track's bed (ground_partition.bed_pieces); before each mouth it lies at the rails'; and the
+    mouth stands open in the step between the two (tube_ground, the mouths' faces left out of the steps' walls). A
+    `round` one, driven through a hill, keeps the rock tunnel's rules (rock_tunnels, off_the_hill: the Vysehrad tunnel),
+    which read a corridor and not a tube."""
+    return [p for p in L.get("tubes") or [] if p.shape == "square"]
 
 
 TUBE_NEAR = 3.0  # m: a tunnel run whose middle lies this near a tube's outline is that tube's
@@ -3021,6 +3018,12 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     tb = np.stack([tri_xy[kept, :, 0].min(1), tri_xy[kept, :, 1].min(1), tri_xy[kept, :, 0].max(1), tri_xy[kept, :, 1].max(1)], 1)
     ti, tj = tile_index(tb[:, [0, 2]], tb[:, [1, 3]])
     whole = (ti[:, 0] == ti[:, 1]) & (tj[:, 0] == tj[:, 1])  # (inside one square: no square's border crosses it)
+    # (the terrain's triangles in a tube's outline or before its mouths are faces like the rest, cut by those lines and
+    # with corners the tube's rule moves: kept whole, the city mesh's slope into a mouth stood in it as shards, #1152)
+    tubes = tubes_of(L)
+    if tubes and len(kept):
+        area = shapely.union_all([g for p in tubes for g in (p.outline(), *p.approaches())])
+        whole &= ~shapely.intersects(area, shapely.polygons(tri_xy[kept]))
     lines, owners = [], []  # (owners: what the face inside a line's polygon is: (class, id))
     streets = Streets(ln, within)
     under_at = city_sampler(G)
@@ -3035,7 +3038,6 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     cover = covers.Covers(D, lidar_raw, box.bounds, covers.tunnel_ways(box.bounds))
     lidar_w = cover.over(lidar_raw)
     log(f"  {len(cover.places)} covers over passages, the raster cut out under {sum(q['cut m2'] for q in cover.places):.0f} m2")
-    tubes = tubes_of(L, lidar_raw)
     abut = abutments([np.asarray(t["p"], float)[:, :2] for t in L.get("tracks") or [] if len(t.get("p") or []) > 1], outline,
                      lambda px, py: beds.surface_at(px, py, BED_REACH), lidar_w,
                      wall_lines.source_lines(ln, box=box.bounds), box.bounds, log, span_decks(L) or shapely.Polygon())

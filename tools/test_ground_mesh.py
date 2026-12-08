@@ -2006,11 +2006,11 @@ class Tubes(unittest.TestCase):
         self.assertEqual(gm.off_tubes(L, runs, []), runs)
 
     def test_the_ground_agrees_with_the_square_ones(self):
-        L = {"tubes": [self.plan]}
-        self.assertEqual(gm.tubes_of(L, lambda xs, ys: np.full(len(np.asarray(xs)), 207.0)), [self.plan])
         self.assertEqual(self.plan.shape, "square")
-        self.assertEqual(gm.tubes_of(L, lambda xs, ys: np.full(len(np.asarray(xs)), 220.0)), [])   # (round: the rock tunnel's rules)
-        self.assertEqual(gm.tubes_of({}, None), [])
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
+        self.tt.shaped(self.plan, lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [])          # (round: the rock tunnel's rules)
+        self.assertEqual(gm.tubes_of({}), [])
 
     def test_a_mouth_stands_open_in_the_steps_walls(self):
         # (a step along x = 0 from y = -10 to 10, the tube's mouth -2.2..2.2 of it: its wall's faces there are left out)

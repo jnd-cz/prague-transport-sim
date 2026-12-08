@@ -292,11 +292,14 @@ def cover(p, ground):
     return np.where(np.isfinite(out), out, np.nan)
 
 
-def shaped(p, ground, facts=()):
-    """A plan's shape and its tube's top over the rails at every ring, by the rule or a fact (data/truth.json `tunnels`)."""
+def shaped(p, ground, facts=(), by=None):
+    """A plan's shape and its tube's top over the rails at every ring, by the rule or a fact (data/truth.json `tunnels`).
+    by: the ground the rule reads where it is not `ground` (IPR's raster, as the tiles' ground and the streets' surface
+    read it, so that a tunnel has one shape for all three)."""
     import shapely
     c = cover(p, ground)
-    mid = c[len(c) // 4:max(len(c) // 4 + 1, len(c) - len(c) // 4)]
+    d = c if by is None else cover(p, by)
+    mid = d[len(d) // 4:max(len(d) // 4 + 1, len(d) - len(d) // 4)]
     with np.errstate(all="ignore"):
         over = float(np.nanmedian(mid)) if np.isfinite(mid).any() else math.nan
     p.shape, p.shape_from = ("round" if over >= ROCK_OVER else "square"), "rule"
@@ -500,17 +503,29 @@ def survey_levels(dtm):
     return under, [a for a in ok if (a.get("l") or 0) > 0]
 
 
-def city_plans(ground, root=ROOT, log=None):
+def city_plans(ground, root=ROOT, log=None, dtm=None, by=None):
     """([Plan] of the city's tunnels with their shapes, what was decided), from the city's files and the ground over them
-    (ground(xs, ys) -> heights: the tiles' ground here, the lidar in tools/ground_mesh.py)."""
+    (ground(xs, ys) -> heights: the tiles' ground, or IPR's raster; `by`: shaped's). dtm: data/city.dtm.json where the
+    caller holds it."""
     def read(name):
         with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
             return json.load(f)
     graph, heights, structures = (read(n) for n in ("graph", "heights", "structures"))
-    under, decks = survey_levels(read("dtm"))
+    if not structures.get("tunnel_kinds"):
+        return [], []
+    under, decks = survey_levels(dtm or read("dtm"))
     ps, said = plans(graph, heights, structures, under, decks, log)
     facts = facts_of(root)
-    return [shaped(p, ground, facts) for p in ps], said
+    return [shaped(p, ground, facts, by) for p in ps], said
+
+
+def lidar_or_none():
+    """IPR's raster as a ground (tools/wall_lines.py ipr_lidar), None where raw/ has none."""
+    try:
+        import wall_lines
+        return wall_lines.ipr_lidar()
+    except (SystemExit, OSError, ImportError):
+        return None
 
 
 def build(ps, ground, T, E0, N0):
@@ -584,7 +599,7 @@ def main():
     ground = tile_objects.CityGround(index)
     T, (E0, N0) = index["tile"], index["origin"]
     print("tunnels: every structure OSM has as a tunnel of its own, and what it is")
-    ps, said = city_plans(ground, log=print)
+    ps, said = city_plans(ground, log=print, by=lidar_or_none())
     out, found = build(ps, ground, T, E0, N0)
     sizes = [] if args.dry else write(out, graph["build"], index)
     print(f"tunnels: {len(said)} structures, {len(found)} tunnels built over {len(out)} tiles "
