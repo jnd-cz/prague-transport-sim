@@ -88,6 +88,28 @@ class File(unittest.TestCase):
         self.assertAlmostEqual(v[4], 0.06, places=6)
         self.assertEqual(len(payload) % 8, 0)   # (the page reads the floats in place)
 
+    def test_with_the_wires_height_a_point_has_it_as_its_sixth_value(self):
+        pieces = [(7, [(510.0, 20.0, 230.0, 0.01, 0.06, 12.5, 5.34), (520.0, 20.0, 230.5, 0.02, 0.06, 22.5, 4.17)])]
+        header, payload = tile_file.unpack(tt.tracks_file("e1_n0", "cafe", pieces, (500.0, 0.0, 1000.0, 500.0)))
+        v = struct.unpack(f"<{len(payload) // 4}f", payload)
+        self.assertEqual(len(v), 2 * 6)
+        self.assertAlmostEqual(v[5], 5.34, places=5)
+        self.assertAlmostEqual(v[11], 4.17, places=5)
+        self.assertAlmostEqual(v[9], 0.02, places=6)      # (the others where they were)
+
+    def test_a_point_takes_the_wires_height_at_its_metres_and_normal_on_an_edge_with_none(self):
+        g = graph([[(400, 100), (450, 100), (500, 100)], [(0, 0), (10, 0)]])
+        heights = {"step": 2.0, "z": [[230000] * 51, [230000] * 6]}
+        none = {"step": 2.0, "unit": 1e-5, "crossLevel": [None, None], "cant": [None, None]}
+        wire = {"normal": 5.34, "step": 2.0, "unit": 0.001, "h": {"0": [5340] * 25 + [4200] * 26}}
+        out, _, _ = tt.build(g, heights, none, none, {}, T, E0, N0, wire)
+        by = {}
+        for pcs in out.values():
+            for e, P in pcs:
+                by.setdefault(e, []).extend(P)
+        self.assertEqual(sorted({round(p[5]): round(p[6], 2) for p in by[0]}.items()), [(0, 5.34), (50, 4.2), (100, 4.2)])
+        self.assertEqual({p[6] for p in by[1]}, {5.34})
+
 
 if __name__ == "__main__":
     unittest.main()

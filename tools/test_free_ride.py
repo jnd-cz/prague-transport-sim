@@ -3,7 +3,8 @@
 python -P -E tools/test_free_ride.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles). The page opens with no line's file on
 the tiles round the tram, the tram stands on the city's rails, drives on over a switch by the leg it lies in, and
-takes the other leg once the switch is thrown."""
+takes the other leg once the switch is thrown. Round it the line game's cab (#1123): the cab's frame and the mirror
+drawn, the desk's numbers the tram's, the game's keys in both control modes, the frogs' and the bell's sound."""
 import faulthandler
 import json
 import os
@@ -18,6 +19,28 @@ import serve  # noqa: E402
 
 # (50.0768 N 14.4895 E: the junction by the Černokostelecká depot, 520 m from the nearest of the five lines' routes)
 AT = (4673.84, -1830.48)
+
+
+# (#1123) the pedals of the advanced controls, by the same keys: a tap of W is a step of the drive pedal
+PEDALS = """async () => {
+  const A = window.ride, eq = A.tram.eq;
+  const key = (type, k, code) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code, bubbles: true }));
+  A.paused = true;
+  const out = { mode: eq.mode, parked: eq.parked };
+  if (eq.parked) { key('keydown', 'r', 'KeyR'); key('keyup', 'r', 'KeyR'); }
+  out.released = !eq.parked;
+  key('keydown', 'w', 'KeyW'); key('keyup', 'w', 'KeyW');
+  out.drive = eq.pedal.drive;
+  A.step(0.05, 100);
+  out.v = A.tram.v; out.notch = A.tram.notch;
+  key('keydown', 's', 'KeyS'); key('keyup', 's', 'KeyS');
+  out.driveOff = eq.pedal.drive;
+  key('keydown', 's', 'KeyS'); key('keyup', 's', 'KeyS');
+  out.brake = eq.pedal.brake;
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  out.pedals = [...document.querySelectorAll('#dash .pedalcv')].filter((c) => c.offsetParent).length;
+  return out;
+}"""
 
 
 class Quiet(serve.NoCache):
@@ -35,10 +58,26 @@ DRIVE = """async () => {
   const O = window.tileObjects;
   const objects = () => ({ held: [...O.held.keys()].sort(), drawn: [...G.drawn.keys()].filter((k) => O.at.has(k)).sort(), fetched: { ...O.fetched },
     overhead: O.hasTracks && O.hasFeatures, wire: O.group.children.filter((m) => m.isLineSegments).reduce((n, m) => n + m.geometry.attributes.position.count / 2, 0),
+    zebraTiles: [...O.held.keys()].filter((k) => O.at.get(k)?.zebras).length,
     meshes: O.group.children.length, parts: [...new Set(O.group.children.map((m) => m.userData.part))].sort() });
   if (O) await wait(() => O.settled);
   const objects0 = O ? objects() : null;
   A.paused = true; // (the test steps the simulation itself; the tiles follow the camera with the frames)
+  const frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise((ok) => requestAnimationFrame(ok)); await new Promise((ok) => setTimeout(ok, 80)); };
+  const key = (type, k, code) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code, bubbles: true }));
+  const tap = (k, code) => { key('keydown', k, code); key('keyup', k, code); };
+  const Q = (sel) => document.querySelector(sel);
+  // the desk as it stands: the speed's figures, the ammeter's pointer back to amperes, the line voltage's lamp, the
+  // info screen's limit, the top bar's stop
+  const desk = () => {
+    const amp = Q('#dash .band [data-m="amp"]'), px = /translateY\\((-?[\\d.]+)px\\)/.exec(amp.style.transform);
+    return { spd: +Q('#dash .gm.desk .spd b').textContent, kmh: T.kmh, amps: px ? -px[1] / amp.dataset.r * 600 : null, current: Math.abs(T.current),
+      volts: Q('#dash [data-c="napeti"]').classList.contains('lit'), voltage: T.voltage, info: Q('#info').textContent,
+      limit: A.game.currentLimit, stop: Q('#nextstop .name').textContent, next: A.lists?.nextStop(R.s)?.name ?? null,
+      needle: Q('#dash .band .ndl').getAttribute('transform') };
+  };
+  A.audio.start();
+  A.audio.trace = [];
   const lookup = window.groundTiles.lookup;
   const here = () => { const p = R.at(R.s); return { s: R.s, edge: R.place.edge, x: p[0], y: p[1], z: p[2], ground: lookup.height(p[0], p[1]) }; };
   const out = { opened: A.opened, objects0, start: here(), car: A.model.userData.cars[0].position.y };
@@ -83,18 +122,42 @@ DRIVE = """async () => {
       next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
   }
   if (!n1) return out;
-  const leg1 = n1.legs[n1.set];
+  // (its overhead contact, where the build placed one, #1057: under it drawing current the switch goes to its diverging
+  // leg, coasting to its straight one; the leg it lies in otherwise)
+  const f1 = L ? L.switches.find((w) => Math.abs(w.s - n1.s) < 1) : null;
+  out.first.contact = f1?.contact ?? null;
+  let leg1 = n1.legs[n1.set];
   T.eq.setLever(5);
   A.step(0.05, 400); // (20 s on the last drive step)
   out.after20 = { v: T.v, s: R.s - out.start.s };
+  const w0 = A.worked ? A.worked.length : 0;
+  // (#1123) the cab view, on drive: the frame's canvas drawn on, the mirror's picture made, the desk's numbers the tram's
+  await frames(4);
+  const cv = Q('#cabFrame'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+  let inked = 0;
+  for (let i = 3; i < px.length; i += 4) if (px[i]) inked++;
+  out.cab = { chase: A.view.chase, hiddenCar: !A.model.visible, frame: inked / (px.length / 4), shown: getComputedStyle(Q('#cab')).display !== 'none' && getComputedStyle(cv).display !== 'none',
+    mirror: { ...A.mirror.stats }, mirrorBox: Q('#mirror').getBoundingClientRect().width, dash: Q('#dash').getBoundingClientRect().height,
+    panels: ['dash', 'top', 'minimap', 'mirror'].filter((id) => getComputedStyle(Q('#' + id)).display === 'none') };
+  out.desk = desk();
+  out.motor = { ...A.audio.params };
   past(n1);
-  out.took1 = { edge: R.route.pieces[n1.piece + 1].edge, leg: leg1 >> 1, at: here(), wrong: R.place.log.wrong };
+  const w1 = (A.worked || []).slice(w0).find((w) => Math.abs(w.s - n1.s) < 1);
+  if (w1 && n1.legs.length === 2 && !!f1.routeDiverging !== w1.current) leg1 = n1.legs[1 - n1.set];
+  out.took1 = { edge: R.route.pieces[n1.piece + 1].edge, leg: leg1 >> 1, at: here(), wrong: R.place.log.wrong, worked: w1 ?? null };
+  // (the frogs: every axle over the first switch's, heard with the frame after it)
+  await frames(2);
+  out.frogs = { points: A.audio.trace.filter((x) => x.e === 'points').length, events: [...new Set(A.audio.trace.map((x) => x.e))].sort(), listed: A.audio.frogs.length };
+  A.contacts = false; // (the next switch Tab's alone)
   // the next one thrown to its other leg
   const n2 = R.nextSwitch(4000);
   out.second = n2 && { dist: n2.dist, legs: n2.legs.length, set: n2.set };
   if (!n2) return out;
   const want = n2.legs[(n2.set + 1) % n2.legs.length];
-  out.thrown = R.throwNext(null, 4000);
+  // (thrown by the ride's key where it is within the key's reach, else asked of the ride)
+  const before = R.thrown;
+  if (n2.dist < 400) { tap('Tab', 'Tab'); out.byKey = true; }
+  out.thrown = R.thrown > before || R.throwNext(null, 4000);
   out.routed = R.route.pieces[n2.piece + 1].entry === want;
   past(n2);
   out.took2 = { edge: R.route.pieces[n2.piece + 1].edge, leg: want >> 1, lies: n2.sw.set === want, at: here(), wrong: R.place.log.wrong, passed: R.place.log.passed };
@@ -109,6 +172,70 @@ DRIVE = """async () => {
   if (O) { await wait(() => O.settled); out.objects1 = objects(); }
   await new Promise((ok) => setTimeout(ok, 300));
   out.panel = document.getElementById('rideBox').textContent;
+  // (#1123) the game's keys, the tram standing: the lever by W held and let go, a number key, the stop
+  const eq = T.eq, K = out.keys = { mode: eq.mode };
+  eq.setLever(0);
+  key('keydown', 'w', 'KeyW'); K.w = eq.lever; key('keyup', 'w', 'KeyW'); K.wUp = eq.lever;
+  tap('3', 'Digit3'); K.three = eq.lever;
+  key('keydown', ' ', 'Space'); K.stop = eq.lever; key('keyup', ' ', 'Space'); K.stopUp = eq.lever;
+  eq.setLever(-5);
+  // the doors: open standing, no drive step with them open, shut again
+  tap('d', 'KeyD'); K.opening = A.game.doorState;
+  A.step(0.05, 50); K.open = A.game.doorState;
+  await frames(2);
+  K.doorsLamp = Q('#dash [data-l="D"]').getAttribute('class');
+  tap('2', 'Digit2'); K.driveOpen = eq.lever; K.warned = A.game.messages.length;
+  tap('d', 'KeyD'); K.closing = A.game.doorState;
+  A.step(0.05, 70); K.closed = A.game.doorState;
+  // the bell, the indicators, the view, the mirror, the pause
+  const heard = A.audio.trace.length;
+  tap('b', 'KeyB'); K.bell = A.audio.trace.slice(heard).map((x) => x.e);
+  // the touch buttons switched on: shown in the ride, and their bell rings it
+  A.touch.set(true, false);
+  await frames(2);
+  const tb = Q('#touch [data-k="b"]'), heard2 = A.audio.trace.length;
+  K.touchShown = !!tb && getComputedStyle(Q('#touch')).display !== 'none';
+  if (tb) { tb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); tb.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); }
+  K.touchBell = A.audio.trace.slice(heard2).map((x) => x.e);
+  A.touch.set(false, false);
+  tap(',', 'Comma'); K.indicate = A.lamps.indicate; tap(',', 'Comma');
+  tap('v', 'KeyV'); K.chase = [A.view.chase, document.body.classList.contains('chase')];
+  await frames(2);
+  K.carShown = A.model.visible;
+  tap('v', 'KeyV');
+  tap('z', 'KeyZ'); K.mirrorOff = !A.view.mirrorOn; tap('z', 'KeyZ');
+  tap('p', 'KeyP'); await frames(2); K.paused = [A.game.paused, Q('#pausePanel').classList.contains('show')];
+  tap('p', 'KeyP'); K.resumed = !A.game.paused;
+  tap('o', 'KeyO'); K.pilot = [A.game.autopilot, A.game.messages.length]; // (no autopilot on the ride: its key does nothing)
+  // the switch iron: no switch within its reach, or the driver's walk begun
+  tap('x', 'KeyX'); K.iron = { action: !!A.game.action, waits: !!A.game.ironWait, msgs: A.game.messages.map((m) => m.text) };
+  await frames(2);
+  K.doorsShut = Q('#dash [data-l="D"]').getAttribute('class');
+  out.deskStanding = desk();
+  // the switch iron at a switch: driven up to it, standing within its reach; the front door opens for the driver, the
+  // tram is held for the walk, the switch lies in its other leg and the door shuts
+  const n3 = R.nextSwitch(4000);
+  if (n3) {
+    for (let i = 0; i < 12000; i++) {
+      const d = R.nextSwitch(4000)?.dist ?? 0, v = T.v;
+      if (v < 0.01 && d < 38) break;
+      eq.setLever(d > 22 + v * v / 1.6 ? (v < 9 ? 4 : 0) : -5);
+      A.step(0.05);
+    }
+    eq.setLever(-5);
+    A.step(0.05, 20);
+    const at = R.nextSwitch(4000), was = at.sw.set, thrown = R.thrown;
+    const I = out.iron = { dist: at.dist, v: T.v, same: at.sw === n3.sw };
+    tap('x', 'KeyX');
+    I.door = [A.game.doorState, A.game.frontOnly];
+    A.step(0.05, 50);
+    I.out = { action: !!A.game.action, held: T.forcedStop, total: A.game.action?.total };
+    A.step(0.05, Math.ceil((A.game.action?.total ?? 0) / 0.05) + 2);
+    I.done = { action: !!A.game.action, thrown: R.thrown - thrown, set: at.sw.set !== was, door: A.game.doorState };
+    A.step(0.05, 70);
+    I.shut = A.game.doorState;
+    I.heard = A.audio.trace.some((x) => x.e === 'switch.iron');
+  }
   return out;
 }"""
 
@@ -129,9 +256,12 @@ def main():
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("request", lambda q: asked.append(q.url))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&trams=0", timeout=120000)  # (the ride alone: tools/test_city_trams.py has the trams)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(DRIVE)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&controls=advanced", timeout=120000)
+            page.wait_for_function("() => window.ride", timeout=120000)
+            r["pedals"] = page.evaluate(PEDALS)
             browser.close()
         line_files = [u for u in asked if "/data/line" in u and "lines.json" not in u]
 
@@ -150,7 +280,8 @@ def main():
         check(r.get("first"), "no switch faced within 4 km of the start")
         if r.get("took1"):
             check(3 < r["after20"]["v"] < 20 and r["after20"]["s"] > 40, f"20 s on drive: {r['after20']}")
-            check(r["took1"]["edge"] == r["took1"]["leg"] and r["took1"]["wrong"] == 0, f"the first switch as it lay: {r['took1']}")
+            check(r["took1"]["edge"] == r["took1"]["leg"] and r["took1"]["wrong"] == 0, f"the first switch as it lay, or as its contact set it: {r['took1']}")
+            check(r["first"].get("contact") is None or r["took1"]["worked"], f"the first switch's contact at {r['first'].get('contact')} not passed: {r['took1']}")
             on_rail(r["took1"]["at"], "past the first switch")
         check(r.get("second"), "no second switch faced within 4 km")
         if r.get("took2"):
@@ -162,14 +293,14 @@ def main():
             on_rail(r["stopped"]["at"], "where it stands")
             check(r["start"]["ground"] is not None, "no ground under the start")
             check(abs(r["stopped"]["v"]) < 0.05, f"braked for 30 s: {r['stopped']['v']} m/s")
-            check("km/h" in r["panel"] and "edge" in r["panel"], f"the panel: {r['panel']!r}")
+            check("edge" in r["panel"], f"the ride's line: {r['panel']!r}")
         if r.get("objects0"):
             check(r["objects0"]["fetched"]["tiles"] <= 12, f"the objects of {r['objects0']['fetched']['tiles']} tiles fetched before the ride began (the window round the tram alone)")
         for name in ("objects0", "objects1"):
             o = r.get(name)
             if o:
                 check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
-                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "catenary"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "catenary", "zebras", "tunnels", "decks"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
         o0 = r.get("objects0")
         if o0 and o0["overhead"]:
             # (the overhead line over the tiles' tracks: the contact wire, the spans of the supports the build stood, their poles)
@@ -181,6 +312,10 @@ def main():
         check(abs(w["at6"] - 5.34) < 1e-5 and abs(w["at30"] - 4.2) < 1e-5 and abs(w["low"] - 204.2) < 1e-4 and abs(w["high"] - 205.34) < 1e-4,
               f"the tiles' wire by its points' height: {w}")
         check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4), f"the spans under a low wire: {w}")
+        if r.get("objects0") and r["objects0"].get("zebraTiles"):
+            # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)
+            check(r["objects0"]["fetched"].get("zebras", 0) > 0 and "zebras" in r["objects0"]["parts"],
+                  f"the zebras of {r['objects0']['zebraTiles']} held tiles: {r['objects0']['fetched']}, parts {r['objects0']['parts']}")
         if r.get("objects1"):
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:
@@ -195,9 +330,55 @@ def main():
             check(li["floor"] <= li["lo"] and li["hi"] <= li["general"] and li["floor"] <= li["start"] <= li["general"], f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{li['general']})")
             check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")
             check(li["made"][0] == li["made"][1], f"the lists of route {li['made'][0]}, the ride's {li['made'][1]}")
-            check("limit" in r.get("panel", "limit") and "next stop" in r.get("panel", "next stop"), f"the panel: {r.get('panel')!r}")
+            for d in (r.get("desk"), r.get("deskStanding")):
+                if d:
+                    check(d["stop"] == d["next"], f"the top bar's stop {d['stop']!r}, the route's next {d['next']!r}")
+                    check(f"max {d['limit']:g} km/h" in d["info"], f"the info screen without the limit {d['limit']}: {d['info']!r}")
         else:
             fails.append("the ride has no lists: data/city.placement.json or data/truth.json not read")
+        # (#1123) the game's cab round the ride
+        c = r.get("cab")
+        if c:
+            check(not c["chase"] and c["hiddenCar"] and c["shown"] and 0.01 < c["frame"] < 0.6, f"the cab view's frame: {c}")
+            check(c["mirror"]["updates"] >= 1 and c["mirror"]["presents"] >= 1 and c["mirrorBox"] > 50, f"the mirror: {c['mirror']}, {c['mirrorBox']} px wide")
+            check(not c["panels"] and c["dash"] > 60, f"panels not shown: {c['panels']}; the desk {c['dash']} px high")
+        else:
+            fails.append("the cab was not read (no switch faced: the ride did not drive)")
+        for name in ("desk", "deskStanding"):
+            d = r.get(name)
+            if d:
+                check(abs(d["spd"] - d["kmh"]) <= 0.51, f"{name}: the speed shown {d['spd']}, the tram's {d['kmh']:.2f} km/h")
+                check(d["amps"] is not None and abs(d["amps"] - min(618, d["current"])) < 4, f"{name}: the ammeter at {d['amps']} A, the tram's {d['current']:.1f} A")
+                check(d["volts"] == (d["voltage"] > 200), f"{name}: the line voltage's lamp {d['volts']} at {d['voltage']:.0f} V")
+        if r.get("desk"):
+            check(r["desk"]["kmh"] > 10 and r["desk"]["needle"] != r["deskStanding"]["needle"], f"the dial's needle on drive {r['desk']['needle']}, standing {r['deskStanding']['needle']}")
+            check(abs(r["motor"].get("speed", 0) - r["desk"]["kmh"] / 3.6) < 0.5, f"the motors' sound at {r['motor']} for {r['desk']['kmh']:.1f} km/h")
+        f = r.get("frogs")
+        if f:
+            check(f["listed"] >= 1 and f["points"] >= 4, f"the frogs' sound over the first switch: {f}")
+        k = r.get("keys")
+        if k:
+            check(k["mode"] == "arcade" and k["w"] == 1 and k["wUp"] == 0 and k["three"] == 3 and k["stop"] == -6 and k["stopUp"] == 0, f"the lever by the keys: {k}")
+            check(k["opening"] == "opening" and k["open"] == "open" and k["closing"] == "closing" and k["closed"] == "closed", f"the doors by D: {k}")
+            check(k["doorsLamp"] == "off" and k["doorsShut"].startswith("on") and k["driveOpen"] <= 0 and k["warned"] >= 1, f"the doors open: their lamp {k['doorsLamp']!r} (shut {k['doorsShut']!r}), the lever {k['driveOpen']}")
+            check("bell" in k["bell"], f"the bell: {k['bell']}")
+            check(k["touchShown"] and "bell" in k["touchBell"], f"the touch buttons: shown {k['touchShown']}, the bell's {k['touchBell']}")
+            check(k["indicate"] == "left" and k["chase"] == [True, True] and k["carShown"] and k["mirrorOff"], f"the indicators, the view, the mirror: {k}")
+            check(k["paused"] == [True, True] and k["resumed"], f"the pause: {k['paused']}, resumed {k['resumed']}")
+            check(k["pilot"][0] is False, f"the autopilot's key: {k['pilot']}")
+            check(k["iron"]["action"] or k["iron"]["waits"] or k["iron"]["msgs"], f"the switch iron did nothing: {k['iron']}")
+        elif r.get("took2"):
+            fails.append("the keys were not tried")
+        i = r.get("iron")
+        if i:
+            check(0 < i["dist"] < 40 and abs(i["v"]) < 0.05, f"the tram not standing by the next switch: {i}")
+            check(i["door"] == ["opening", True] and i["out"]["action"] and i["out"]["held"] and i["out"]["total"] >= 9, f"the switch iron's walk: {i}")
+            check(i["done"] == {"action": False, "thrown": 1, "set": True, "door": "closing"} and i["shut"] == "closed" and i["heard"], f"the switch iron's throw: {i}")
+        else:
+            print("(no third switch within 4 km: the switch iron not tried at one)")
+        p = r["pedals"]
+        check(p["mode"] == "advanced" and p["released"] and p["drive"] > 0 and p["v"] > 0.5 and p["notch"] >= 1, f"the advanced controls' drive pedal: {p}")
+        check(p["driveOff"] == 0 and p["brake"] > 0 and p["pedals"] >= 1, f"the advanced controls' brake pedal and the pedal bar: {p}")
         check(not errors, f"page errors: {errors[:3]}")
         print(json.dumps(r))
     finally:

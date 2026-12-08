@@ -80,6 +80,15 @@ class SurveySurface(unittest.TestCase):
         self.assertAlmostEqual(surf.at(50, 20), 190.0, places=6)
         self.assertIsNone(surf.at(100, 100))
 
+    def test_a_hole_with_no_heights_is_left_out_of_the_triangles(self):
+        # (an empty ring ends the process in GEOS 3.14's constrained triangulation: batch M's edge_structures, #1121)
+        ramp = {"c": "road", "l": 0, "r": [[0, 0, 200.0], [40, 0, 204.0], [40, 10, 204.0], [0, 10, 200.0]],
+                "h": [[[10, 2, None], [12, 2, None], [12, 4, None], [10, 4, None]]]}
+        surf = S.Surface({"areas": [ramp]})
+        self.assertAlmostEqual(surf.at(30, 5), 203.0, places=6)
+        none = {"c": "road", "l": 0, "r": [[0, 0, None], [40, 0, None], [40, 10, None], [0, 10, None]]}
+        self.assertIsNone(S.Surface({"areas": [none]}).at(30, 5))
+
 
 if __name__ == "__main__":
     unittest.main()

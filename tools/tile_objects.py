@@ -20,8 +20,10 @@ data/city.graph.json and OSM's building footprints round them (tools/city_osm.py
 - which **trees** stand and each one's crown (tools/tile_trees.py: the rows' samples, a tree under a roof or on a
   track, a crown narrowed at a facade or lifted over the wire; its size by its place, raised to IPR's surface model's
   height where that reads more).
-A bridge model (Mosty 3D, `k` 1) is written as it is: the page clips it against the trams' space and the survey's decks
-along the route (route-dependent, the next step's). The landmarks are one city-wide list (stage D step 4), not here.
+A bridge model (Mosty 3D, `k` 1) is cut as the tiles draw it (tools/tile_bridges.py, #1059): the trams' space of
+every track clipped out of it, its underside lifted to the clearance, its top brought under the tiles' ground; the
+index says so (`layers.buildings.bridges` 1) and the page draws the models of such data, of no other. The landmarks
+are one city-wide list (stage D step 4), not here.
 
 **Where an object goes:** a building to the tile its centroid lies in, a tree to its point's, a wall to its middle's;
 one that reaches into another tile stays whole in its own (the page draws a tile's objects with the tile, and a tile's
@@ -110,9 +112,12 @@ def decode_buildings(geo, blob):
     return out
 
 
-def place_building(P, kind, ground, near_track, kind_at):
+def place_building(P, kind, ground, near_track, kind_at, bridges=None):
     """A building's points with the passage lift and the sunk foundation applied, its class and lift: (P, class,
-    lift). `ground(xs, ys)`: heights (NaN off the tiles); `near_track(xs, ys)`: bools; `kind_at(x, y)`: OSM's kind."""
+    lift). `ground(xs, ys)`: heights (NaN off the tiles); `near_track(xs, ys)`: bools; `kind_at(x, y)`: OSM's kind;
+    `bridges`: the bridge models' cutter (tools/tile_bridges.py Cutter), without it a model stays as it is."""
+    if kind == 1 and bridges is not None:
+        return bridges.cut(P), "bridge", 0.0
     P = P.copy()
     zmin = float(P[:, 2].min())
     lift = 0.0
@@ -138,7 +143,7 @@ def place_building(P, kind, ground, near_track, kind_at):
     return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
 
 
-def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None):
+def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None):
     """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
     `plant(trees, placed buildings)`: the trees' records and what became of each (tools/tile_trees.py); without it a
     tree is its place and its ground alone."""
@@ -147,8 +152,11 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None
     t0 = time.time()
     B = decode_buildings(geo["buildings"], blob)
     for i, (P, kind) in enumerate(B):
-        P2, cls, lift = place_building(P, kind, ground, near_track, kind_at)
-        key = tile_of(float(P2[:, 0].mean()), float(P2[:, 1].mean()), T, E0, N0)
+        P2, cls, lift = place_building(P, kind, ground, near_track, kind_at, bridges)
+        if not len(P2):
+            continue     # (a model the cuts left nothing of)
+        # (a bridge model goes to the tile its uncut middle lies in: the cuts do not move it between tiles)
+        key = tile_of(float(P[:, 0].mean()), float(P[:, 1].mean()), T, E0, N0) if kind == 1 else tile_of(float(P2[:, 0].mean()), float(P2[:, 1].mean()), T, E0, N0)
         out[key]["buildings"].append((P2, cls, kind, lift))
         tiles = {tile_of(x, y, T, E0, N0) for x, y in ((P2[:, 0].min(), P2[:, 1].min()), (P2[:, 0].max(), P2[:, 1].max()),
                                                          (P2[:, 0].min(), P2[:, 1].max()), (P2[:, 0].max(), P2[:, 1].min()))}
@@ -194,7 +202,7 @@ def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
     return tile_file.pack(header, Q.tobytes()), len(recs)
 
 
-def write(out, graph, q, index, root=ROOT):
+def write(out, graph, q, index, root=ROOT, bridges_cut=False):
     """The tiles' files and their part of data/tiles.json (the other layers' entries kept): {layer: [bytes a tile]}."""
     from atomic import replacing
     from geo import tile_box
@@ -226,7 +234,7 @@ def write(out, graph, q, index, root=ROOT):
     for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with none of a layer now: its old file)
         if f.split(".")[-2:-1] and f.split(".")[-2] in LAYERS and f not in keep:
             os.remove(os.path.join(root, "data", "tiles", f))
-    index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q}
+    index.setdefault("layers", {})["buildings"] = {"classes": list(CLASSES), "q": q, **({"bridges": 1} if bridges_cut else {})}
     index["layers"]["trees"] = {}
     index["layers"]["walls"] = {}
     n = {layer: sum(e[layer]["count"] for e in entries.values() if layer in e) for layer in LAYERS}
@@ -281,6 +289,51 @@ class CityGround:
         cid, _, kk = s.hit(np.array([x]), np.array([y]))
         return s.names[int(cid[0])] if kk[0] >= 0 and s.kinds[int(kk[0])] == "survey" else ""
 
+    def levels(self, xs, ys):
+        """Every ground triangle under each point (the decks and what lies under them): (the point's index, the
+        triangle's height there, its kind ('survey', 'bed', 'terrain', ...), its survey class), arrays; a tile's own
+        lookup as network.Survey.hit reads it, without its choice of the highest."""
+        import network
+        xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+        keys = [tile_of(x, y, self.T, self.E0, self.N0) for x, y in zip(xs.tolist(), ys.tolist())]
+        by = defaultdict(list)
+        for i, k in enumerate(keys):
+            by[k].append(i)
+        P, Z, K, C = [], [], [], []
+        for k, idx in by.items():
+            if k not in self.names:
+                continue
+            s, m = self._survey(k), np.asarray(idx)
+            g = s._tile(k)
+            px, py = xs[m] - g["x0"], ys[m] - g["y0"]
+            gi, gj = np.floor(px / network.GRID).astype(np.int64), np.floor(py / network.GRID).astype(np.int64)
+            ok = (gi >= 0) & (gj >= 0) & (gi < g["side"]) & (gj < g["side"])
+            c = np.where(ok, gj * g["side"] + gi, 0)
+            a, b = g["start"][c], g["start"][c + 1]
+            cnt = np.where(ok, b - a, 0)
+            pt = np.repeat(np.arange(len(m)), cnt)
+            t = g["tris"][np.repeat(a, cnt) + np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)]
+            V = g["TV"][t]
+            lx, ly, lz = g["lx"], g["ly"], g["lz"]
+            ax, ay, bx, by_, cx, cy = lx[V[:, 0]], ly[V[:, 0]], lx[V[:, 1]], ly[V[:, 1]], lx[V[:, 2]], ly[V[:, 2]]
+            qx, qy = px[pt], py[pt]
+            d = (by_ - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                w0 = ((by_ - cy) * (qx - cx) + (cx - bx) * (qy - cy)) / d
+                w1 = ((cy - ay) * (qx - cx) + (ax - cx) * (qy - cy)) / d
+            w2 = 1 - w0 - w1
+            hit = (d != 0) & (w0 >= -1e-7) & (w1 >= -1e-7) & (w2 >= -1e-7)
+            z = w0 * lz[V[:, 0]] + w1 * lz[V[:, 1]] + w2 * lz[V[:, 2]]
+            kinds, names = np.array(s.kinds + [""], str), np.array(s.names, str)
+            P.append(m[pt[hit]])
+            Z.append(z[hit])
+            K.append(kinds[g["TK"][t[hit]]])
+            C.append(names[g["TA"][t[hit]]])
+        if not P:
+            e = np.zeros(0)
+            return e.astype(np.int64), e, e.astype(str), e.astype(str)
+        return np.concatenate(P), np.concatenate(Z), np.concatenate(K), np.concatenate(C)
+
     def __call__(self, xs, ys):
         xs, ys = np.asarray(xs, float), np.asarray(ys, float)
         z = np.full(len(xs), np.nan)
@@ -329,6 +382,61 @@ def city_inputs(root=ROOT, log=print):
             return fps[ok[j]].get("k") or "yes"
         return "yes"
     return geo, blob, CityGround(index, root), near_track, kind_at, index, g["build"]
+
+
+def bridge_cutter(ground, root=ROOT, log=print):
+    """The bridge models' cutter over the city's tracks, the wire's height over them and the tiles' ground; None, with
+    a line saying so, where the build has no data/city.wire.json yet (tools/edge_wire.py, a city step after the heights)."""
+    import tile_bridges
+    import tile_tracks
+    import track_graph
+
+    def read(name):
+        with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    if not os.path.exists(os.path.join(root, "data", "city.wire.json")):
+        log("no data/city.wire.json: the bridge models are written as they are, and the page leaves them out")
+        return None
+    graph, heights, W = read("graph"), read("heights"), read("wire")
+    if W.get("graph") != graph["build"] or heights.get("graph") != graph["build"]:
+        raise SystemExit(f"tile_objects: city.wire.json of graph {W.get('graph')}, city.heights.json of {heights.get('graph')}, the graph is {graph['build']}")
+    edges = []
+    for e in range(len(graph["edges"]["a"])):
+        z = tile_tracks.heights_of(heights["z"][e])
+        pts = track_graph.edge_points(graph, e)
+        if z is None or len(pts) < 2:
+            continue
+        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
+        h = W["h"].get(str(e))
+        wh = [tile_tracks.along(h, W["step"], W["unit"], p[5]) for p in P] if h else [W["normal"]] * len(P)
+        edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
+    # (the survey's decks' carriageways: its areas of level 1 or more, tools/zps_decks.py)
+    import shapely
+    polys, areas = [], read("dtm").get("areas", [])
+    for a in areas:
+        if (a.get("l") or 0) >= 1 and a.get("c") in tile_bridges.DECK_ROADS and len(a["r"]) >= 3:
+            g = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h", []) if len(h) >= 3])
+            g = g if g.is_valid else g.buffer(0)
+            if not g.is_empty:
+                polys.append(g)
+    tree = shapely.STRtree(polys) if polys else None
+
+    def on_deck(xy):
+        hit = np.zeros(len(xy), bool)
+        if tree is not None and len(xy):
+            hit[np.unique(tree.query(shapely.points(np.asarray(xy, float)), predicate="within")[0])] = True
+        return hit
+    log(f"the bridge models' cutter: {len(edges)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
+    # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
+    # tools/tile_decks.py)
+    import tile_decks
+    tracks = tile_bridges.Tracks(edges)
+    decks = tile_decks.Decks(areas, tracks)
+
+    def levels(xs, ys):
+        a, b = ground.levels(xs, ys), decks.levels(xs, ys)
+        return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
+    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
 
 
 def tree_planter(ground, root=ROOT, log=print):
@@ -403,8 +511,9 @@ def main():
     t0 = time.time()
     geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
     T, (E0, N0) = index["tile"], index["origin"]
-    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground))
-    sizes = write(out, graph, geo["buildings"]["q"], index)
+    bridges = bridge_cutter(ground)
+    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges)
+    sizes = write(out, graph, geo["buildings"]["q"], index, bridges_cut=bridges is not None)
     m = measure(sizes, counts, index)
     print(f"{counts['buildings']} buildings, {counts['trees']} trees, {counts['walls']} walls to {len(out)} tiles "
           f"({time.time() - t0:.0f} s)")
@@ -415,6 +524,8 @@ def main():
     cls = Counter(c for layers in out.values() for _, c, _, _ in layers.get("buildings", ()))
     lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
     print("classes:", dict(cls), "lifted over a track:", lifted)
+    if bridges is not None:
+        print("the bridge models, cut for the tiles:", bridges.counts)
     if counts.get("planted"):
         print("the trees, by what became of each:", dict(sorted(counts["planted"].items(), key=lambda kv: -kv[1])))
     return 0
