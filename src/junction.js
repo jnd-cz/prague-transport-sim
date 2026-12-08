@@ -29,10 +29,12 @@
 //   asked. A request while its stage runs starts the group in it, the stage lasting its minimum more; a stage of none
 //   but such groups is skipped while nobody asks. With nothing else wanted the program goes back to its first stage and
 //   rests there: a crossing with no car rests on the trams' go until a walker asks, as src/game.js's on-demand crossings.
-// - **Check-out** (option `checkout`, for a junction with a detector where the tram leaves it): a tram's call stays
-//   lit (called(), the head's call bar) until the tram checks out (leave()); a green that ended with no check-out is
-//   offered again, RETRIES times more, before the call is dropped (the maintainer on #33, 2026-12-07; how Prague's
-//   controllers count it is still to be found out).
+// - **Check-out** (by default; `checkout: false` for a junction with no detector where the tram leaves it): each
+//   tram's call is its own, kept in the order the trams checked in. It stays lit (called(), the head's call bar) until
+//   that tram checks out (leave() takes the oldest: trams on one track cannot overtake). A tram that checks in while
+//   the one before it is still in the junction keeps its call when the first checks out. A green that ended with a
+//   tram not checked out is offered again, RETRIES times more, before its call is dropped (the maintainer on #33,
+//   2026-12-07; how Prague's controllers count it is still to be found out). With no detector, one go per call.
 
 export const AMBER = 3;        // s of amber after a car's green; a tram head's warning (src/game.js 'warn') as long
 export const REDAMBER = 2;     // s of red and amber before a car's green (src/traffic.js lightAspect)
@@ -47,7 +49,7 @@ const WIDE = { tram: 2.6, car: 2, walk: 3 };        // m across: past the meetin
 
 
 export class Junction {
-  constructor(rec, { cycle = 75, clock = 0, checkout = false } = {}) {
+  constructor(rec, { cycle = 75, clock = 0, checkout = true } = {}) {
     this.ctl = rec.ctl;
     this.groups = rec.groups.map((g) => ({ ...g }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
@@ -65,11 +67,13 @@ export class Junction {
       if (st.groups.some((id) => this.byId.get(id).kind === 'car')) for (const id of st.trams) this.besideCars.add(id);
     }
     this.checkout = checkout;
-    this.offered = new Map();  // group id -> greens given to its call with no check-out yet (checkout only)
+    // (checkout: tram group id -> its trams' calls in the order they checked in, each { ready, who, offered, waiting }:
+    // asking for a green, or given one (offered greens so far) and not checked out yet)
+    this.calls = new Map();
     this.cycle = cycle;
     this.share = this._shares();
     this.clock = clock;
-    this.requests = new Map(); // group id -> the clock it is ready from
+    this.requests = new Map(); // group id -> the clock it is ready from (checkout: its first waiting tram's)
     this.holds = new Map();    // group id -> the clock it last asked to be held
     this.held = 0;             // s the running stage was held
     this.green = new Set(this.stages[0].groups.filter((id) => !this._onDemand(id)));
@@ -122,21 +126,57 @@ export class Junction {
     return !!g.button || (g.kind === 'tram' && this.hasCars && !this.besideCars.has(id));
   }
 
-  // a call served by a green: dropped, or (checkout) counted until the tram checks out
-  _served(id) {
-    if (!this.requests.delete(id)) return;
-    if (this.checkout && this.byId.get(id).kind === 'tram') this.offered.set(id, (this.offered.get(id) ?? 0) + 1);
+  _counted(id) {
+    return this.checkout && this.byId.get(id)?.kind === 'tram';
   }
 
-  // the tram passed the check-out detector: its call is done
+  // (checkout: the group's request from its first waiting tram; a group with no call left forgotten)
+  _sync(id) {
+    const cs = this.calls.get(id) ?? [];
+    let ready = Infinity;
+    for (const c of cs) if (c.waiting) ready = Math.min(ready, c.ready);
+    if (ready < Infinity) this.requests.set(id, ready); else this.requests.delete(id);
+    if (!cs.length) this.calls.delete(id);
+  }
+
+  // a green given to the group: its request dropped, or (checkout) each tram ready by now counted as offered it, its
+  // call kept until it checks out
+  _served(id, now = this.clock) {
+    if (!this._counted(id)) { this.requests.delete(id); return; }
+    const cs = this.calls.get(id);
+    if (!cs) return;
+    for (const c of cs) if (c.waiting && c.ready <= now + 1e-9) { c.waiting = false; c.offered++; }
+    this._sync(id);
+  }
+
+  // (checkout: the group's green ended; each tram given it and not checked out asks again, RETRIES times, then its
+  // call is dropped)
+  _missed(id, now) {
+    const cs = this.calls.get(id);
+    if (!cs) return;
+    for (let i = cs.length - 1; i >= 0; i--) {
+      const c = cs[i];
+      if (c.waiting) continue;
+      if (c.offered <= RETRIES) { c.waiting = true; c.ready = now; } else cs.splice(i, 1);
+    }
+    this._sync(id);
+  }
+
+  // a tram passed the group's check-out detector: the oldest call is done (trams on one track keep their order)
   leave(id) {
-    this.offered.delete(id);
-    this.requests.delete(id);
+    if (!this._counted(id)) { this.requests.delete(id); return; }
+    this.calls.get(id)?.shift();
+    this._sync(id);
   }
 
-  // whether a tram group's call is registered (its call bar lit): asked and not yet checked out or dropped
+  // whether a group's call is registered (a tram head's call bar lit): asked and not yet served, checked out or dropped
   called(id) {
-    return this.requests.has(id) || this.offered.has(id);
+    return this.requests.has(id) || this.calls.has(id);
+  }
+
+  // the trams whose calls the group holds (checkout), asking or not yet checked out
+  waiting(id) {
+    return this.calls.get(id)?.length ?? (this.requests.has(id) ? 1 : 0);
   }
 
   // whether group id asks to go now (a request ready by then)
@@ -150,9 +190,16 @@ export class Junction {
   }
 
   // a tram's call (ready: the clock it can go from, its departure at the stop before; now where omitted) or a walker's
-  // button: the group asks for its stage
-  request(id, ready = this.clock) {
-    if (this.byId.has(id)) this.requests.set(id, Math.min(this.requests.get(id) ?? Infinity, ready));
+  // button: the group asks for its stage. With checkout each call is one more tram, unless `who` names a tram that
+  // already called (its ready time moved: it reached the stop before after checking in)
+  request(id, ready = this.clock, who = null) {
+    if (!this.byId.has(id)) return;
+    if (!this._counted(id)) { this.requests.set(id, Math.min(this.requests.get(id) ?? Infinity, ready)); return; }
+    const cs = this.calls.get(id) ?? [];
+    const c = who !== null ? cs.find((x) => x.who === who) : null;
+    if (c) { if (c.waiting) c.ready = ready; } else cs.push({ ready, who, offered: 0, waiting: true });
+    this.calls.set(id, cs);
+    this._sync(id);
   }
 
   // a tram committed to the junction (too close to stop when its warning comes): its stage held, PHASE_HOLD s at most
@@ -230,11 +277,7 @@ export class Junction {
       this.green.delete(id);
       this.ending.set(id, now);
       this.endedAt.set(id, now);
-      // (a call whose green ended with no check-out: asked again, RETRIES times, then dropped)
-      const n = this.offered.get(id);
-      if (n !== undefined && !this.requests.has(id)) {
-        if (n <= RETRIES) this.requests.set(id, now); else this.offered.delete(id);
-      }
+      if (this._counted(id)) this._missed(id, now);
     }
     for (const id of [...this.starting.keys()]) if (!to.has(id)) this.starting.delete(id);
     for (const b of to) {

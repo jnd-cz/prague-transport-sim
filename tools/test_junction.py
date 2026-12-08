@@ -22,35 +22,42 @@ REAL = "j4696978825"    # Jiráskovo náměstí (lines 5 and 17), #33's note of 
 
 # A controller run for plan.t s at 0.1 s steps, the requests at their times: every step, each pair of conflicting groups
 # both open (`overlap`); each group's green that came sooner after a conflicting group's ended than their intergreen
-# (`ig`); each group's greens; each request and when its group went; with `checkout`, the trams' check-outs at their
-# times (`leaves`) and the seconds each group's call was lit (`called`).
+# (`ig`); each group's greens; each request and when its group went; the seconds each group's call was lit
+# (`called`). Check-out is on unless `checkout` is false: the trams check out at the given times (`leaves`), or where
+# none are given, each `pass` s (6 by default) after its group's go.
 SIM = """async ([rec, plan]) => {
   const { Junction } = await import('/src/junction.js');
-  const J = new Junction(rec, { cycle: plan.cycle ?? 75, checkout: !!plan.checkout });
-  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, served: [], aspects: {}, called: {} };
+  const J = new Junction(rec, { cycle: plan.cycle ?? 75, checkout: plan.checkout ?? true });
+  const auto = plan.checkout !== false && !plan.leaves, pass = plan.pass ?? 6;
+  const tram = new Set(rec.groups.filter((g) => g.kind === 'tram').map((g) => g.id));
+  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, goes: {}, served: [], aspects: {}, called: {} };
   const lastEnd = new Map(), was = new Map(rec.groups.map((g) => [g.id, J.green.has(g.id)]));
   const asks = [...(plan.asks || [])].sort((a, b) => a.t - b.t), pending = [];
-  const leaves = [...(plan.leaves || [])].sort((a, b) => a.t - b.t);
-  let ai = 0, li = 0;
+  let leaves = [...(plan.leaves || [])], ai = 0;
+  const went = (id, go) => { if (auto && tram.has(id)) leaves.push({ t: go + pass, id }); };
   for (let k = 0; k * dt < plan.t; k++) {
-    while (li < leaves.length && leaves[li].t <= J.clock + 1e-9) J.leave(leaves[li++].id);
+    for (const l of leaves.filter((l) => l.t <= J.clock + 1e-9).sort((a, b) => a.t - b.t)) J.leave(l.id);
+    leaves = leaves.filter((l) => l.t > J.clock + 1e-9);
     while (ai < asks.length && asks[ai].t <= J.clock + 1e-9) {
       const a = asks[ai++];
       J.request(a.id, a.ready ?? J.clock);
       const x = { id: a.id, asked: +J.clock.toFixed(2), ready: a.ready ?? +J.clock.toFixed(2) };
-      if (J.green.has(a.id)) out.served.push({ ...x, go: x.asked }); else pending.push(x); // (asked while it goes)
+      if (J.green.has(a.id)) { out.served.push({ ...x, go: x.asked }); went(a.id, x.asked); } // (asked while it goes)
+      else pending.push(x);
     }
     J.update(dt);
     for (const g of rec.groups) {
       const gr = J.green.has(g.id);
       if (gr && !was.get(g.id)) {
         out.greens[g.id] = (out.greens[g.id] || 0) + 1;
+        (out.goes[g.id] ||= []).push(+J.clock.toFixed(2));
         for (const [o, t] of lastEnd) {
           const ig = J.intergreen(o, g.id);
           if (ig !== null && J.clock - t < ig - 1e-6) out.ig.push([o, g.id, +(J.clock - t).toFixed(2), +ig.toFixed(2)]);
         }
         for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === g.id) {
           out.served.push({ ...pending[i], go: +J.clock.toFixed(2) });
+          went(g.id, J.clock);
           pending.splice(i, 1);
         }
       }
@@ -245,19 +252,42 @@ class Controller(unittest.TestCase):
         rec = crossroads()
         # (the tram checks out 8 s into its go: one green, its call lit from the call to the check-out)
         ask = [{"t": 60, "id": "tSW"}]
-        r = self.run_plan(rec, t=400, asks=ask, checkout=True, leaves=[])
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[])
         go = next(x for x in r["served"] if x["id"] == "tSW")["go"]
-        r = self.run_plan(rec, t=400, asks=ask, checkout=True, leaves=[{"t": go + 8, "id": "tSW"}])
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 8, "id": "tSW"}])
         self.safe(r)
         self.assertEqual(r["greens"]["tSW"], 1)
         self.assertAlmostEqual(r["called"]["tSW"], go + 8 - 60, delta=0.3)
         # (it never checks out: its go offered RETRIES times more, then the call dropped)
-        r = self.run_plan(rec, t=600, asks=ask, checkout=True)
+        r = self.run_plan(rec, t=600, asks=ask, leaves=[])
         self.safe(r)
         self.assertEqual(r["greens"]["tSW"], 3)
         self.assertLess(r["called"]["tSW"], 300)
         # (no check-out detector: one green to a call)
-        r = self.run_plan(rec, t=600, asks=ask)
+        r = self.run_plan(rec, t=600, asks=ask, checkout=False)
+        self.assertEqual(r["greens"]["tSW"], 1)
+
+    def test_two_trams_one_after_the_other(self):
+        rec = crossroads()
+        # (a second tram checks in 10 s after the first, before the first has checked out)
+        ask = [{"t": 60, "id": "tSW"}, {"t": 70, "id": "tSW"}]
+        go = self.run_plan(rec, t=400, asks=ask, leaves=[])["goes"]["tSW"][0]
+        # (both pass in one green, 6 s apart: one green, the call lit until the second checks out)
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 6, "id": "tSW"}, {"t": go + 12, "id": "tSW"}])
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], 1)
+        self.assertAlmostEqual(r["called"]["tSW"], go + 12 - 60, delta=0.3)
+        # (the second misses that green: the first's check-out leaves its call lit, and it is offered the next)
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 6, "id": "tSW"}])
+        self.safe(r)
+        go2 = r["goes"]["tSW"][1]
+        self.assertLess(go2 - go, 60)
+        r = self.run_plan(rec, t=400, asks=ask, leaves=[{"t": go + 6, "id": "tSW"}, {"t": go2 + 6, "id": "tSW"}])
+        self.safe(r)
+        self.assertEqual(r["greens"]["tSW"], 2)
+        self.assertAlmostEqual(r["called"]["tSW"], go2 + 6 - 60, delta=0.3)
+        # (with no check-out detector, the two calls are one: one green)
+        r = self.run_plan(rec, t=400, asks=ask, checkout=False)
         self.assertEqual(r["greens"]["tSW"], 1)
 
     def test_a_crossing_alone_rests_on_the_trams(self):
