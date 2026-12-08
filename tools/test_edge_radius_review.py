@@ -110,5 +110,36 @@ class Card(unittest.TestCase):
         self.assertLess(np.abs(er.held(z, 2.0) - np.array(z)).max(), 1e-6)
 
 
+
+class Import(unittest.TestCase):
+    LINES = [shapely.LineString([(0, 0), (200, 0)]), shapely.LineString([(0, 40), (200, 40)])]
+    LL = staticmethod(lambda x, y: (50 + y * 1e-5, 14 + x * 1e-5))
+
+    def item(self, v, note='', x=100.0, y=0.0, **more):
+        return {'kind': 'track radius', 'id': f'edge-radius-{v[:4]}-{x:.0f}', 'v': v, 'note': note, 'x': x, 'y': y, 't': 1796657763201, **more}
+
+    def test_hold_and_keep_are_the_solves_answers_at_the_place(self):
+        got = er.facts([self.item('hold 500 m', 'the other track too'), self.item('keep as built', x=50.0)], self.LINES, self.LL)
+        self.assertEqual([a['answer'] for a in got], ['hold the radius', 'follow the data'])
+        self.assertEqual(got[0]['place'], [50.0, 14.001])
+        self.assertEqual(got[0]['quote'], "page answer 'hold 500 m': the other track too")
+        self.assertEqual((got[0]['date'], got[0]['source'], got[0]['decision']), ('2026-12-07', er.SOURCE, 'edge-radius-hold-100'))
+        self.assertNotIn('area', got[0])
+
+    def test_follow_the_ground_is_an_area_along_the_cards_edge(self):
+        for it in (self.item('follow the ground', y=40.0), self.item('unsure', 'follow the lidar without the hump', y=40.0)):
+            a, = er.facts([it], self.LINES, self.LL)
+            self.assertEqual((a['answer'], a['radius_min']), ('follow the ground', 500))
+            area = shapely.Polygon([((lon - 14) * 1e5, (lat - 50) * 1e5) for lat, lon in a['area']])
+            self.assertAlmostEqual(area.area, 2 * er.REACH * 2 * er.AREA_HALF, delta=1.0)
+            self.assertTrue(area.covers(shapely.LineString([(51, 40), (149, 40)])))      # (its own edge's stretch)
+            self.assertFalse(area.intersects(self.LINES[0]))                               # (not the edge 40 m off)
+
+    def test_unsure_and_other_kinds_give_no_fact(self):
+        self.assertEqual(er.facts([self.item('unsure'), self.item('unsure', 'not sure what the hump is'),
+                                   {**self.item('hold 500 m'), 'kind': 'track piece'}, {**self.item('hold 500 m'), 'id': 'radius-1'}],
+                                  self.LINES, self.LL), [])
+
+
 if __name__ == '__main__':
     unittest.main()
