@@ -37,7 +37,7 @@ class Ground:
 
 
 def build(areas, tracks=None, ground=None):
-    return td.build(td.Decks(areas), tracks, ground or Ground(), 500.0, 250.0, 250.0, log=lambda *a: None)
+    return td.build(td.Decks(areas, tracks), tracks, ground or Ground(), 500.0, 250.0, 250.0, log=lambda *a: None)
 
 
 def corners(out, c):
@@ -127,6 +127,20 @@ class Over_a_track(unittest.TestCase):
         # (the deck the track runs on stays)
         out, n = build([area("tram", 0, 40, -4, 4, lambda x, y: 199.87)], track())
         self.assertEqual(n["in space"], 0)
+
+    def test_a_deck_lies_under_the_heads_of_the_rails_it_carries(self):
+        d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 200.0)], track())
+        T = d.top(0).reshape(-1, 3)
+        near, far = T[np.abs(T[:, 0] - 20.0) <= td.LAY_FULL], T[np.abs(T[:, 0] - 20.0) >= td.LAY_END]
+        self.assertTrue(np.allclose(near[:, 2], 200.0 - td.STREET_BELOW))
+        self.assertTrue(np.allclose(far[:, 2], 200.0))
+        between = T[(np.abs(T[:, 0] - 20.0) > td.LAY_FULL) & (np.abs(T[:, 0] - 20.0) < td.LAY_END)]
+        self.assertTrue(((between[:, 2] > 200.0 - td.STREET_BELOW) & (between[:, 2] < 200.0)).all())
+        pt, z, _, _ = d.levels(np.array([20.0, 50.0]), np.array([0.0, 0.0]))
+        self.assertEqual(np.round(z, 3).tolist(), [round(200.0 - td.STREET_BELOW, 3), 200.0])
+        # (a deck over the track, not the one it runs on, stays)
+        d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 206.0)], track())
+        self.assertTrue(np.allclose(d.top(0)[:, :, 2], 206.0))
 
 
 class Levels_and_file(unittest.TestCase):

@@ -430,12 +430,13 @@ def bridge_cutter(ground, root=ROOT, log=print):
     # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
     # tools/tile_decks.py)
     import tile_decks
-    decks = tile_decks.Decks(areas)
+    tracks = tile_bridges.Tracks(edges)
+    decks = tile_decks.Decks(areas, tracks)
 
     def levels(xs, ys):
         a, b = ground.levels(xs, ys), decks.levels(xs, ys)
         return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
-    return tile_bridges.Cutter(tile_bridges.Tracks(edges), tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
+    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
 
 
 def tree_planter(ground, root=ROOT, log=print):
