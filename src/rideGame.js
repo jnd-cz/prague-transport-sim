@@ -7,21 +7,26 @@
 //
 // The rules here are the game's, as far as the ride has what they act on: the doors' times and the switch iron's walk
 // (src/game.js DOOR_OPEN_TIME, crowbar), the limit under the whole tram and the limit ahead that needs braking soonest
-// (limitUnder, nextLimitChange). Not here: a timetable, passengers, points, signals' aspects, contacts in the wire, the
-// climate's temperatures (the switches turn and load the line, nothing warms), other trams, obstacles.
+// (limitUnder, nextLimitChange). Not here: a timetable, passengers, points, signals' aspects, the climate's
+// temperatures (the switches turn and load the line, nothing warms), other trams, obstacles.
+//
+// With an end stop (#1146, src/rideGuide.js `guide`) a facing switch's required leg is the way's, not the one it lies
+// in: the desk's chip says the side to take and whether the switch lies so, the minimap shows the way and each
+// switch's state, and the contact in the wire ahead says to draw current or coast for the way's leg (src/cityDrive.js
+// works the switch at it as the pantograph passes).
 import { t } from './i18n.js';
+import { PANTO_FROM_FRONT } from './tram.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
 const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
-const LEG_LOOK = 14;    // m along a switch's leg for the side it leads to (src/freeRide.js)
 const COARSE = 10;      // m between the points of our route on the minimap
 
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
   // tram: Tram; audio: TramAudio; lamps: the page's (src/input.js); tracks: the city's track records (the minimap's);
   // opts: { assist }
-  constructor({ ride, lists, tram, audio, lamps, tracks, opts = {} }) {
-    Object.assign(this, { ride, lists, tram, audio, lamps });
+  constructor({ ride, lists, tram, audio, lamps, tracks, guide = null, opts = {} }) {
+    Object.assign(this, { ride, lists, tram, audio, lamps, guide });
     this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
     this.data = { line: 'city', tracks };
     this.line = '';
@@ -52,19 +57,26 @@ export class RideGame {
     this.nextStop = 0;
     this.stopsMade = 0; // (the stops are another list after each remake of the route: the panel's timetable)
     this.made = -1;
+    this.guided = -1; // (the guide's way the switches' states were read for)
     this.sync();
   }
 
   // After the ride's route was made again (and its lists): the stops, the switches and the frogs along it, our route
   // for the minimap. True when it was.
   sync() {
-    const R = this.ride, L = this.lists;
-    if (this.made === R.made && (!L || L.made === R.made)) return false;
+    const R = this.ride, L = this.lists, G = this.guide;
+    if (this.made === R.made && (!L || L.made === R.made)) {
+      if (!G || this.guided === G.made) return false;
+      this.guided = G.made;
+      this._switches();
+      return true;
+    }
     this.made = R.made;
+    this.guided = G ? G.made : -1;
     this.stopsMade++;
     this.stops = L ? L.stops : [];
     this.stops.forEach((st, i) => { st.i = i; });
-    this.switches = (L ? L.switches : []).map((w) => ({ s: w.s, pos: 'set', required: 'set' }));
+    this._switches();
     const coarse = [];
     for (let s = 0; s <= R.route.length; s += COARSE) { const p = R.at(s); coarse.push([p[0], p[1]]); }
     this.route = {
@@ -74,6 +86,15 @@ export class RideGame {
     };
     this._next();
     return true;
+  }
+
+  // the facing switches along the route for the minimap: as they lie, or (guided) whether they lie in the way's leg
+  _switches() {
+    const P = this.ride.route.pieces;
+    this.switches = (this.lists ? this.lists.switches : []).map((w) => {
+      const p = P[w.pieces[0]], need = this.guide?.need(p.exit) ?? null;
+      return { s: w.s, pos: 'set', required: need === null || need === p.facing.set ? 'set' : 'other' };
+    });
   }
 
   _next() {
@@ -112,26 +133,42 @@ export class RideGame {
   }
 
   // The switch faced next, as the game's lists name one: `pos` 'straight' or 'diverging', `divSide` the side its other
-  // leg leads to. The ride asks for no leg, so the leg it lies in is the one required.
+  // leg leads to; at a junction's corner (src/freeRide.js) the corner's way out the switches lie in, `curSide` and
+  // `needSide` its name and the one required (the desk's chip reads them: a corner may lie left and need right). Free,
+  // the way it lies in is the one required; guided, the way's (`need`: its index in the corner's ways, `legs` of them).
   nextSwitch() {
     const n = this.ride.nextSwitch();
     if (!n) return null;
-    const name = this.legNames(n), pos = name[n.set] === 'straight' ? 'straight' : 'diverging';
-    return { s: n.s, pos, required: pos, divSide: pos === 'diverging' ? name[n.set] : name.find((x) => x !== 'straight') ?? 'left',
-      auto: false, passedContact: true, legs: n.legs.length, set: n.set };
+    const name = n.paths.map((q) => q.name), at = Math.max(0, n.at), pos = name[at] === 'straight' ? 'straight' : 'diverging';
+    // (the way out the guide's way takes: each of its switches in the way's leg)
+    const G = this.guide, need = G ? n.paths.findIndex((q) => q.steps.every(([w, leg]) => G.need(w.trunk) === leg)) : -1;
+    const required = need < 0 ? pos : name[need] === 'straight' ? 'straight' : 'diverging';
+    const divSide = pos === 'diverging' ? name[at] : required === 'diverging' ? name[need] : name.find((x) => x !== 'straight') ?? 'left';
+    // (its contact in the wire not passed yet: the chip offers no switch iron, the contact sets it)
+    const c = this._contactOf(n.s);
+    return { s: n.s, pos, required, divSide, curSide: name[at], needSide: need < 0 ? name[at] : name[need], auto: false, passedContact: !c,
+      legs: n.paths.length, set: at, need, sideNeed: need < 0 ? null : name[need], corner: n.corner };
   }
 
-  // a faced switch's legs by name, left to right as the ride lists them: the leg most in line with the track is
-  // 'straight', those left of it 'left', the others 'right'
-  legNames(n) {
-    const R = this.ride, g = R.graph, here = R.at(n.s), h = R.heading(n.s - 3);
-    const off = n.legs.map((leg) => { const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK); return Math.abs(h[0] * (p[1] - here[1]) - h[1] * (p[0] - here[0])); });
-    const k = off.indexOf(Math.min(...off));
-    return n.legs.map((_, i) => (i < k ? 'left' : i > k ? 'right' : 'straight'));
+  // the build's contact in the wire for the facing switch at route s, not yet passed by the pantograph, or null
+  _contactOf(s) {
+    const L = this.lists;
+    if (!L || L.made !== this.ride.made) return null;
+    return L.switches.find((w) => Math.abs(w.s - s) < 1 && w.contact != null && w.contact > this.ride.s - PANTO_FROM_FRONT - 0.01) || null;
   }
 
-  nextContact() { return null; }
-  contactCurrent() { return false; }
+  // The contact ahead of a facing switch the way takes (guided only): `required` 'diverging' where the pantograph must
+  // pass under it drawing current to set the way's leg, 'straight' where coasting (src/cityDrive.js work: drawing
+  // current sets the leg the route as it lies does not turn off by, coasting the other)
+  nextContact() {
+    if (!this.guide) return null;
+    const n = this.ride.nextSwitch(200), c = n && this._contactOf(n.s);
+    const leg = c ? this.guide.need(n.sw.trunk) : null;
+    if (leg === null || n.legs.length !== 2) return null;
+    const div = leg === n.sw.set ? !!c.routeDiverging : !c.routeDiverging;
+    return { s: n.s, contact: c.contact, required: div ? 'diverging' : 'straight' };
+  }
+  contactCurrent() { return this.tram.drawing; }
   heatingDraws() { return this.climate.saloon > 0 || this.climate.cab > 1; }
   tramAheadGap() { return null; }
   doorwayClear() { return false; }
@@ -184,7 +221,7 @@ export class RideGame {
   }
 
   // ------------------------------------------------------------------ the switch ahead
-  // thrown to its next leg (the ride's own key), or to leg `to`: at once, as by radio
+  // thrown to its next way out (the ride's own key), or to way `to`: at once, as by radio, the corner's switches together
   throwSwitch(to = null) {
     if (!this.ride.throwNext(to)) { this.audio.emit('warning'); this.msg(t('ride.noThrow'), 'warn', 2.5); return false; }
     this.audio.emit('switch.radio');
@@ -194,7 +231,7 @@ export class RideGame {
 
   _thrown() {
     const sw = this.nextSwitch();
-    if (sw) this.msg(t('msg.switchManual', { dir: t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`) }), 'info');
+    if (sw) this.msg(t('msg.switchManual', { dir: t(`dirShort.${sw.curSide}`) }), 'info');
   }
 
   // The switch iron (src/game.js crowbar): the tram standing within 40 m of the switch, the driver out by the front
@@ -218,7 +255,7 @@ export class RideGame {
     this.action = {
       label: t('msg.crowbar'), t: total, total,
       done: () => {
-        if (this.ride.throwNext(null, IRON_REACH + 20)) { this.audio.emit('switch.iron'); this._thrown(); }
+        if (this.ride.throwNext(null, IRON_REACH + 20, true)) { this.audio.emit('switch.iron'); this._thrown(); }
         if (auto && this.frontOnly && this.doorState === 'open') this._closeDoors();
       },
     };

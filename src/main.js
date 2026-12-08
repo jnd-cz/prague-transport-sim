@@ -51,6 +51,7 @@ import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
 import { initHelp } from './help.js';
 import { initMenu } from './menu.js';
+import { initFreeMenu, FREE } from './freeMenu.js';
 import { initPackages } from './packagesMenu.js';
 import { loadInstalled } from './packages.js';
 import { Mirror } from './mirror.js';
@@ -374,9 +375,13 @@ for (const l of lines.length ? lines : [{ line: data.line, from: data.stops[0].n
   selLine.add(new Option(label, l.line));
 }
 selLine.value = data.line;
+// "Free ride" first in the list (#1146, src/freeMenu.js): its own form in the Drive tab; Start opens the ride
+const freeMenu = initFreeMenu({ selLine, graph: data.trackGraph || null });
 selLine.addEventListener('change', () => {
+  freeMenu.toggle();
+  if (selLine.value === FREE) return;
   try { localStorage.setItem('tram.line', selLine.value); } catch { /* storage unavailable */ }
-  location.search = `?line=${selLine.value}`; // a different line loads a different world
+  if (selLine.value !== String(data.line)) location.search = `?line=${selLine.value}`; // a different line loads a different world
 });
 applyStatic();
 menuTexts();
@@ -607,7 +612,7 @@ function menuOpts() {
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
   };
 }
-$('btnStart').addEventListener('click', () => start());
+$('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
 // a bench's shift (#226): the menu's options with the bench's over them (seed, trip, startStop, weather, temp, obstacles,
 // autopilot, ...), started as Start starts it; the run returned
 window.startRun = async (opts = {}) => {
