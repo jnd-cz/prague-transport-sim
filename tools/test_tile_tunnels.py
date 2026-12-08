@@ -133,6 +133,13 @@ class Shape(unittest.TestCase):
         self.assertTrue(np.allclose(made(ground=hill(202.0)).top, tt.BOX))   # (ground that reads low: it is raised over the box)
         self.assertTrue(np.allclose(made(ground=lambda xs, ys: np.full(len(np.asarray(xs)), np.nan)).top, tt.BOX))
 
+    def test_the_roof_stays_under_the_ground_that_covers_it_whatever_reads_low_beside(self):
+        # (a mouth askew: the street's 5.7 m over the axis and one wall, the cutting's floor at the other wall)
+        def ground(xs, ys):
+            return np.where(np.asarray(ys, float) > 4.0, 200.0, 205.7)
+        p = made(ground=ground)
+        self.assertTrue(np.allclose(p.top, 5.7 - tt.ROOF_UNDER))
+
     def test_a_fact_overrules_the_rule(self):
         p = made(ground=hill(207.0), facts=[{"at": [20.0, 5.0], "shape": "round", "name": "the old one"}])
         self.assertEqual((p.shape, p.shape_from, p.name), ("round", "fact", "the old one"))

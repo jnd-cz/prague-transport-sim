@@ -72,6 +72,7 @@ CLEAR = 1.7         # m from the axis track's line to a wall, at the least
 SIDE = 2.2          # m past the outer track where the survey has no floor
 REACH = 10.0        # m either side of a round tube the rock's face is drawn, where the ground stands over the rails
 FACE_FROM = 1.0     # m over the rails: lower ground beside the portal is no rock face
+WALL_IN = 0.5       # m inside a wall: where the ground over the tube is read beside it
 INWARD = 0.75       # m into the tunnel from a portal: where the ground over it is read
 OUTSIDE, RAILS_UNDER = 30.0, 0.5  # m: the check's reach out of a portal; ground this far over the rails there buries them
 ENVELOPE = 1.6      # m either side of the axis's track: the tram's width, where the check reads the ground
@@ -281,15 +282,22 @@ def under_deck(A, deck_polys):
     return float(np.mean([len(tree.query(p, predicate="intersects")) > 0 for p in shapely.points(A.p)]))
 
 
+def covers(p, ground):
+    """The ground over the rails at every ring of a plan, on the axis and WALL_IN m inside each wall: (3, rings), NaN off
+    the ground."""
+    A, n = p.A, len(p.A.p)
+    rows = []
+    for lat in (None, p.lo + WALL_IN, p.hi - WALL_IN):
+        q = np.array([A.at(i, 0.0 if lat is None else lat[i], 0)[:2] for i in range(n)])
+        rows.append(np.asarray(ground(q[:, 0], q[:, 1]), float) - A.z)
+    return np.array(rows)
+
+
 def cover(p, ground):
     """The ground over the rails at every ring of a plan: the least of the axis's and the two walls' (NaN off it)."""
-    A, n = p.A, len(p.A.p)
-    out = np.full(n, np.inf)
-    for lat in (None, p.lo, p.hi):
-        q = np.array([A.at(i, 0.0 if lat is None else lat[i], 0)[:2] for i in range(n)])
-        g = np.asarray(ground(q[:, 0], q[:, 1]), float) - A.z
-        out = np.where(np.isfinite(g), np.minimum(out, g), out)
-    return np.where(np.isfinite(out), out, np.nan)
+    c = covers(p, ground)
+    with np.errstate(all="ignore"):
+        return np.where(np.isfinite(c).any(0), np.nanmin(np.where(np.isfinite(c), c, np.inf), axis=0), np.nan)
 
 
 def shaped(p, ground, facts=(), by=None):
@@ -313,8 +321,13 @@ def shaped(p, ground, facts=(), by=None):
     if p.shape == "round":
         p.top = SPRING + np.minimum(half, RISE)
     else:
-        # (under ground that reads low the roof is the box's: the ground is made to stand over it, tools/ground_mesh.py)
-        room = np.where(np.isfinite(c) & (c - ROOF_UNDER >= LOW), c - ROOF_UNDER, BOX)
+        # (the roof stays under the ground that covers the tube: the least of the readings that leave it LOW m. A reading
+        # lower is no cover: the slope into a mouth, or the open side of a mouth askew to the track (Trebenicka's south
+        # one: 13 m of its east wall stand in the cutting), and the ground there is made to stand over the tube,
+        # tools/ground_mesh.py. Taken as the ring's cover, it put the box's 5.8 m under 5.7 m of street.)
+        c3 = covers(p, ground)
+        ok = np.isfinite(c3) & (c3 - ROOF_UNDER >= LOW)
+        room = np.where(ok.any(0), np.where(ok, c3 - ROOF_UNDER, np.inf).min(0), BOX)
         p.top = _median(np.minimum(BOX, room))
     p.over = over
     return p
