@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The project's overview (#826): the heavy queue's estimated times (baseline_store.schedule) worked out by hand for
 alone, shared and mixed queues; the snapshot from a temp LOCKS with tickets and history and fake session logs of both
-agents, with no text of a log in it; the upload only on change against a fake FTP; a deploy keeps overview.json.
+agents, with no text of a log in it; a running rebuild's steps from a made-up reports/rebuild (#1142); the upload only on change against a fake FTP; a deploy keeps overview.json.
 python -P -E tools/test_overview.py"""
 import ftplib
 import json
@@ -295,6 +295,100 @@ class Upload(Fixture):
         with self.assertRaises(SystemExit):
             overview.once(self.log, NOW, self.connect, self.cfg, github=self.github, home=self.home, free=30.0)
         self.assertEqual(self.connects, 0)
+
+
+class RebuildProgress(unittest.TestCase):
+    """A running rebuild's steps from its checkout's reports/rebuild (#1142)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="overview-progress-")
+        self.d = os.path.join(self.tmp, "wt", "reports", "rebuild")
+        self.cache = os.path.join(self.tmp, "cache")
+        self.home = os.path.join(self.tmp, "home", "someone")
+        os.makedirs(self.d)
+        os.makedirs(os.path.join(self.cache, "steps"))
+        self.since = NOW - 3000
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def log(self, name, at, text=""):
+        p = os.path.join(self.d, name)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.utime(p, (at, at))
+
+    def timeline(self, rows, at=None):
+        self.log("timeline.jsonl", at or NOW, "".join(json.dumps(r) + "\n" for r in rows))
+
+    def record(self, name, secs):
+        with open(os.path.join(self.cache, "steps", name), "w", encoding="utf-8") as f:
+            json.dump([{"secs": secs}, {"secs": 1}], f)
+
+    def progress(self):
+        return overview.rebuild_progress(os.path.join(self.tmp, "wt"), self.since, self.cache, self.home)
+
+    def test_the_citys_steps_one_after_another(self):
+        s = self.since
+        self.timeline([{"where": "city", "step": "track_graph", "args": [], "start": s + 1, "secs": 0.2, "exit": "skip"},
+                       {"where": "city", "step": "osm_speeds", "args": ["--graph"], "start": s + 2, "secs": 100, "exit": 0},
+                       {"where": "city", "step": "zps_source", "args": ["--city"], "start": s + 102, "secs": 200, "exit": 0}])
+        self.log("track_graph.log", s + 1.1, "restored\n")
+        self.log("graph_speeds.log", s + 101, "done\n")
+        self.log("city_zps.log", s + 301.9, "wrote data\n")   # (its last line just before its row: not running)
+        self.log("city_features.log", NOW - 30, f"reading {self.home}\\x\n  400 of 900 shelters\n\n")
+        self.log("old_step.log", s - 4000, "an earlier run's\n")
+        self.log("city.summary.log", NOW, "x")
+        self.record("city.features.0123456789.json", 329.1)
+        p = self.progress()
+        self.assertEqual((p["ran"], p["skipped"], p["failed"]), (2, 1, []))
+        self.assertEqual([(r["step"], r["secs"], r["end"]) for r in p["last"]], [("osm_speeds", 100, s + 102), ("zps_source", 200, s + 302)])
+        self.assertEqual(p["running"], [{"step": "city_features", "out": NOW - 30, "tail": "400 of 900 shelters", "expect": 329.1,
+                                         "since": s + 302, "least": False}])
+
+    def test_the_lines_side_by_side_and_a_failed_step(self):
+        s = self.since
+        self.timeline([{"where": "city", "step": "junctions", "args": [], "start": s + 1, "secs": 9, "exit": 0},
+                       {"where": "line9", "step": "build_line", "args": ["--line", "9"], "start": s + 10, "secs": 50, "exit": 0},
+                       {"where": "line17", "step": "build_line", "args": ["--line", "17"], "start": s + 10, "secs": 70, "exit": 1}])
+        self.log("junctions.log", s + 9, "x\n")
+        self.log("line9.build_line.log", s + 59, "x\n")
+        self.log("line17.build_line.log", s + 79, "Traceback\n")
+        self.log("line9.platforms.log", s + 61, "")
+        self.log("line9.bed_surface.log", NOW - 700, f"C:/x\rtile 3 of 9 in {self.home.replace(os.sep, '/')}/cache\r")
+        self.log("line9.log", NOW, "a line's summary\n")
+        self.record("line9.bed_surface.aaaaaaaaaa.json", 40.0)
+        p = self.progress()
+        self.assertEqual((p["ran"], p["skipped"], p["failed"]), (2, 0, ["line17 build_line"]))
+        self.assertEqual([(e["step"], e["tail"], e["expect"], e["since"], e["least"]) for e in p["running"]],
+                         [("line9.bed_surface", "tile 3 of 9 in ~/cache", 40.0, s + 60, True), ("line9.platforms", "", None, s + 60, True)])
+        self.assertNotIn("someone", json.dumps(p))
+
+    def test_no_timeline_of_this_run(self):
+        self.assertIsNone(self.progress())
+        self.timeline([{"where": "city", "step": "track_graph", "start": self.since - 900, "secs": 5, "exit": 0}], at=self.since - 800)
+        self.assertIsNone(self.progress())   # (the run before's: this one has not opened its own)
+        self.timeline([])
+        self.assertEqual(self.progress(), {"ran": 0, "skipped": 0, "failed": [], "last": [], "running": []})
+
+    def test_every_city_step_names_its_log(self):
+        import rebuild
+        for st, log, _ in rebuild.CITY + rebuild.CITY_AFTER:
+            self.assertEqual(overview.log_names({"where": "city", "step": st[0][:-3]}), {log})
+        self.assertEqual(overview.log_names({"where": "city", "step": "edge_new"}), {"edge_new.log", "city_edge_new.log"})
+        self.assertEqual(overview.log_names({"where": "heights", "step": "line_heights"}), {"heights.log"})
+
+    def test_a_running_rebuilds_job_carries_it(self):
+        s = self.since
+        self.timeline([{"where": "city", "step": "track_graph", "start": s + 1, "secs": 5, "exit": 0}])
+        jobs = [dict(job(1, "running", s, kind="rebuild.py --parallel", expect=6000), root=os.path.join(self.tmp, "wt")),
+                dict(job(2, "waiting", kind="rebuild.py"), root=os.path.join(self.tmp, "wt")), job(3, "running", s, share={"gb": 1, "cores": 1})]
+        with mock.patch.object(baseline_store, "ticket_parents", lambda *a, **k: {}):
+            got = {j["pid"]: j for j in overview.heavy(NOW, [], jobs, 30.0)["jobs"]}
+        self.assertEqual(got[1]["progress"]["ran"], 1)
+        self.assertEqual(got[1]["root"], "wt")
+        self.assertNotIn("progress", got[2])
+        self.assertNotIn("progress", got[3])
 
 
 class Deploy(unittest.TestCase):

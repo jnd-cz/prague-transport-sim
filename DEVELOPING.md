@@ -913,13 +913,18 @@ set that needs a newer page works there after the merge.
 
 ### The project overview
 
-**The project overview** (`overview.html`, test site only; #826) is for the phone: what waits for the user (PRs ready
-to merge, the PRs' questions, issues labelled `needs-user`, the review sets' unanswered findings counted as the review
-directory counts them), the heavy queue with estimated starts and finishes, the agents' sessions of the last 48 h and
-the board. `tools/overview.py` writes `overview.json` from `board.py`'s functions, the heavy queue and the session logs
+**The project overview** (`overview.html`, test site only; #826) is for the phone: the heavy queue with estimated
+starts and finishes (first on the page: maintainer, #1142), what waits for the user (PRs ready to merge, the PRs'
+questions, issues labelled `needs-user`, the review sets' unanswered findings counted as the review directory counts
+them), the agents' sessions of the last 48 h and the board. A running job shows its share of its expected time and the
+steps in its turn; a running rebuild also its steps (#1142, `rebuild_progress`), read from its checkout's
+`reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the step logs written since the
+run began that no ended step names (the lines' steps side by side; of the city's and the heights', one after another,
+the newest), each with the time and the last line of its output and its last recorded seconds from the step cache. A
+log's line is cut to 160 characters and the home folder in it written `~`. `tools/overview.py` writes `overview.json` from `board.py`'s functions, the heavy queue and the session logs
 (Claude Code's and Codex's, `LOGS` there: only the folder a session works in and the PR its harness linked are read,
 from the log's end, never a message), and uploads it to the test site over `deploy.py`'s connection when it changed or
-9 min went by; the page turns red at 15 min. `python -I tools/overview.py --install` runs it every 5 min as a
+9 min went by; the page turns red at 15 min. `python -I tools/overview.py --install` runs it every 2 min as a
 scheduled task (pythonw, `--uninstall`), in the deploy checkout (`../tg-deploy`, which has `deploy.local.json`); a run
 takes ~3 s of CPU (the board's git answers cached by commit in `reports/overview-cache.json`). A deploy never deletes
 `overview.json` (`deploy.py` `KEPT`). `--print` prints the snapshot; locally `python -I tools/overview.py --print >

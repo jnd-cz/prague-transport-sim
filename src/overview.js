@@ -87,12 +87,37 @@ function waiting(sets) {
     h('h3', {}, 'Review findings'), setList);
 }
 
+// a bar of how much of its expected time something has run, with the share said; full and red past it
+function bar(since, expect, late) {
+  if (!since || !expect) return '';
+  const f = Math.max(0, (now() - since) / expect);
+  return h('div', { class: 'bar' }, h('progress', { max: '1', value: String(Math.min(1, f)), class: late || f > 1 ? 'late' : null }),
+    h('span', {}, `${Math.round(f * 100)} % of ${mins(expect)}`));
+}
+
+// a running rebuild's steps (tools/overview.py rebuild_progress): those ended, each one running with its last output
+function steps(p) {
+  if (!p) return '';
+  const one = (s) => h('div', { class: 'step' },
+    h('div', { class: 'facts' }, h('span', {}, h('b', {}, s.step)),
+      h('span', {}, `running ${s.least ? 'at least ' : ''}`, h('b', {}, ago(s.since))),
+      s.expect ? h('span', {}, 'its last run took ', h('b', {}, mins(s.expect))) : h('span', {}, 'no earlier run recorded'),
+      h('span', { class: now() - s.out > 600 ? 'wait' : '' }, 'last output ', h('b', {}, `${ago(s.out)} ago`))),
+    s.least ? '' : bar(s.since, s.expect),
+    s.tail ? h('div', { class: 'tail' }, s.tail) : '');
+  return [h('div', { class: 'facts steps' }, h('span', {}, 'steps ended: ', h('b', {}, `${p.ran} ran`), `, ${p.skipped} skipped (as their last run)`),
+    p.failed.length ? h('span', { class: 'bad' }, `failed: ${p.failed.join(', ')}`) : ''),
+  p.running.length ? p.running.map(one) : h('div', { class: 'dim' }, 'between steps'),
+  p.last.length ? h('details', {}, h('summary', {}, `the last ${p.last.length} steps that ran`),
+    h('ul', {}, p.last.slice().reverse().map((r) => h('li', {}, `${r.where} ${r.step}: ${mins(r.secs || 0)}, ended ${clock(r.end)}`)))) : ''];
+}
+
 function heavy() {
   const q = snap.heavy;
   const jobs = q.jobs.map((j) => {
     const run = j.state === 'running';
     const exp = j.expect ? `${mins(j.expect)}${j.expectFrom === 'history' ? ' (history)' : ''}` : 'not known';
-    return h('div', { class: 'card' },
+    return h('div', { class: 'card', 'data-job': String(j.pid) },
       h('div', { class: 'top' }, h('b', {}, j.what), chip(j.state, run ? 'done' : 'wait'), chip(j.share ? `shared ${Math.round(j.share.gb)} GB, ${j.share.cores} cores` : 'alone'),
         j.late ? chip('past its expected time', 'bad') : ''),
       h('div', { class: 'facts' }, h('span', {}, 'in ', h('b', {}, j.root)),
@@ -101,6 +126,9 @@ function heavy() {
         h('span', {}, 'expected ', h('b', {}, exp)),
         run ? '' : h('span', {}, 'starts ', h('b', {}, j.start ? `~${clock(j.start)}` : 'not known')),
         h('span', {}, 'ends ', h('b', {}, j.late ? 'any moment' : j.finish ? `~${clock(j.finish)}` : 'not known'))),
+      run ? bar(j.since, j.expect, j.late) : '',
+      run && j.steps?.length ? h('div', { class: 'facts' }, h('span', {}, 'in its turn: ', h('b', {}, j.steps.map((s) => s.what).join(', ')))) : '',
+      run ? steps(j.progress) : '',
       j.warn ? h('div', { class: 'bad' }, j.warn) : '');
   });
   const last = q.jobs.reduce((a, j) => (j.finish && j.finish > a ? j.finish : a), 0);

@@ -4,7 +4,7 @@ python -P -E tools/test_overview_page.py [--shots DIR]
 A real snapshot (tools/overview.py, without uploading) and the real review sets (tools/review_sets.py, without GitHub,
 no answers), served by the test on a free port (nothing written in the checkout): every section in its order, the
 review sets counted, no sideways scroll, no page error. Then a made-up snapshot: an old one shows red, and a title
-with markup stays text. --shots saves a full page at each width (the PR's pictures)."""
+with markup stays text; a made-up running rebuild shows its steps (#1142). --shots saves a full page at each width (the PR's pictures)."""
 import copy
 import faulthandler
 import json
@@ -72,7 +72,7 @@ def main():
             w = size["width"]
             page, errors = open_page(b, size, snap)
             heads = page.eval_on_selector_all("h2", "hs => hs.map(h => h.textContent)")
-            order = ["Waiting for you", "Heavy jobs", "Sessions", "The board"]
+            order = ["Heavy jobs", "Waiting for you", "Sessions", "The board"]
             check(f"{w}: the sections in order: {heads}", [next((i for i, o in enumerate(order) if h.startswith(o)), -1) for h in heads] == [0, 1, 2, 3])
             status = page.inner_text("#status")
             check(f"{w}: the snapshot's age and main's commit: {status!r}", status.startswith("updated") and snap["main"]["commit"][:7] in status)
@@ -108,6 +108,45 @@ def main():
         cards = page.eval_on_selector_all("#ov-waiting [data-cards]", "es => es.map((e) => +e.dataset.cards)")
         check(f"each needs-user issue says how many cards wait for it ({cards})", cards[:1] == [0] and (not asked or (len(cards) == 2 and cards[1] > 0)))
         check("no page errors", not errors)
+        page.close()
+        # a running rebuild with its steps (#1142), beside a job with steps in its turn and one waiting
+        now = time.time()
+        made = copy.deepcopy(snap)
+        base = {"root": "transport-game-9", "share": {"gb": 21.0, "cores": 12}, "gb": 4.2, "warn": "", "late": False, "steps": [],
+                "expectFrom": "ticket", "t": now - 4000}
+        made["heavy"]["jobs"] = [
+            {**base, "what": "rebuild", "pid": 11, "state": "running", "since": now - 3600, "expect": 7200, "start": now - 3600,
+             "finish": now + 3600, "kind": "rebuild.py --parallel",
+             "progress": {"ran": 14, "skipped": 3, "failed": ["line17 build_line"],
+                          "last": [{"where": "city", "step": "edge_cant", "secs": 41.6, "end": now - 900}],
+                          "running": [{"step": "line9.bed_surface", "out": now - 20, "tail": EVIL, "expect": None, "since": now - 300, "least": True},
+                                      {"step": "city_features", "out": now - 900, "tail": "400 of 900 shelters", "expect": 600.0,
+                                       "since": now - 900, "least": False}]}},
+            {**base, "what": "checks", "pid": 12, "state": "running", "since": now - 600, "expect": 300, "start": now - 600,
+             "finish": now, "late": True, "kind": "x.py", "steps": [{"pid": 13, "what": "u3 of line 9"}]},
+            {**base, "what": "later", "pid": 14, "state": "waiting", "since": now - 60, "expect": 300, "start": now + 3600,
+             "finish": now + 3900, "kind": "x.py", "progress": None}]
+        for size in ({"width": 390, "height": 844}, {"width": 1280, "height": 900}):
+            w = size["width"]
+            page, errors = open_page(b, size, made)
+            text = page.inner_text("[data-job='11']")
+            check(f"{w}: the rebuild's share of its expected time: 50 % of 2.0 h", "50 % of 2.0 h" in text)
+            check(f"{w}: its steps ended and the failed one", "14 ran" in text and "3 skipped" in text and "failed: line17 build_line" in text)
+            check(f"{w}: each running step with its last output and line", "line9.bed_surface" in text and "running at least 5 min" in text
+                  and "no earlier run recorded" in text and "400 of 900 shelters" in text and "its last run took 10 min" in text
+                  and "last output 15 min ago" in text)
+            check(f"{w}: a step's own bar only where its start is known (150 % of 10 min)", "150 % of 10 min" in text
+                  and page.locator("[data-job='11'] progress").count() == 2 and page.locator("[data-job='11'] progress.late").count() == 1)
+            check(f"{w}: a log's line stays text", page.locator("img").count() == 0 and EVIL in text and not page.evaluate("() => window.pwned"))
+            late = page.inner_text("[data-job='12']")
+            check(f"{w}: a late job's bar is red, its steps named", "200 % of 5 min" in late and "in its turn: u3 of line 9" in late
+                  and page.locator("[data-job='12'] progress.late").count() == 1)
+            check(f"{w}: a waiting job has no bar", page.locator("[data-job='14'] progress").count() == 0)
+            check(f"{w}: no sideways scroll", page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"))
+            check(f"{w}: no page errors: {errors}", not errors)
+            if shots:
+                page.locator("#ov-heavy").screenshot(path=os.path.join(shots, f"overview-heavy-{w}.png"))
+            page.close()
         b.close()
     server.shutdown()
     print(f"{len(fails)} failed" if fails else "all passed")
