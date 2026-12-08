@@ -12,6 +12,8 @@ python -P -E tools/test_free_menu.py
 - An end stop across a junction: its way on the minimap, before each facing switch the side to take on the desk's
   chip and the ride's line and whether the switch lies so; the switches set as the way needs, the tram arrives.
 - A wrong turn: the switch thrown against the way, the tram past it on the other leg, a new way from there.
+- Tab at a junction's corner (two switches within src/freeRide.js GROUP m on the timetable's tracks): each press the
+  corner's next way out, left, straight, right, every switch of it set together; in a depot one switch at a time.
 - The ride's "Back to menu": the menu with the free ride and its stops picked.
 """
 import faulthandler
@@ -32,6 +34,8 @@ STARTS = {"Anděl": ["U1040Z1P", "U1040Z2P"], "Malostranská": ["U360Z1P", "U360
 JUNCTION = ("U360Z2P", "Čechův most")     # 0.68 km over 2 facing switches, one lying against the way
 WRONG = ("U1040Z1P", "Karlovo náměstí")  # 1.27 km over 4
 NO_WAY = ("Libuš", "U533Z4P", "Anděl")    # the stub terminus beyond it: no way without reversing
+CORNER = "U1040Z1P"                      # Anděl A: a corner of two switches 1 m ahead, left / straight / right
+DEPOT = ((-5944.37, -1423.54), -1)       # Vozovna Motol's yard, 40 m before a switch with another 25 m behind its leg
 SHOTS = os.path.join(serve.ROOT, "reports", "free-menu")
 SETTLED = "() => window.ride && (!window.tileObjects || window.tileObjects.settled)"
 # the ride's line: within the screen, and over no touch button and not under the mirror
@@ -74,6 +78,25 @@ OPENED = """() => {
       return [(b[0] - a[0]) / l * A.platform.dir, (b[1] - a[1]) / l * A.platform.dir]; })() : null };
 }"""
 
+# Tab at the switch ahead, once per way out of its corner: the way the switches lie in, its name, every switch of it set
+TABS = """() => {
+  const A = window.ride, R = A.ride, g = R.graph;
+  A.paused = true;
+  const tab = () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab', code: 'Tab', bubbles: true })); };
+  const n0 = R.nextSwitch(80);
+  const others = (n) => [...g.switches.values()].filter((w) => w !== n.sw && n.sw.legs.some((y) => g.length[y >> 1] < 30 && g.switchAt(y ^ 1) === w));
+  const near = others(n0), sets0 = near.map((w) => w.set);
+  const out = { dist: n0.dist, corner: n0.corner, ways: n0.paths.map((q) => q.name), legs: n0.legs.length, at0: n0.at, near: near.length, presses: [] };
+  for (let i = 0; i < n0.paths.length; i++) {
+    tab();
+    const n = R.nextSwitch(80), q = n.paths[n.at];
+    out.presses.push({ at: n.at, name: q.name, steps: q.steps.length, set: q.steps.every(([w, leg]) => w.set === leg),
+      follows: q.steps.every(([w, leg]) => R.route.pieces.find((p, j) => j >= n.piece && p.facing === w)?.leg === leg),
+      chip: A.game.nextSwitch().curSide, nearMoved: near.filter((w, k) => w.set !== sets0[k]).length });
+  }
+  return out;
+}"""
+
 # drive the way: at each facing switch on it what the desk and the ride's line say, the switch set as the way needs
 # (as the player would by Tab), on to the end stop
 DRIVE = """async ({ wrong }) => {
@@ -94,11 +117,11 @@ DRIVE = """async ({ wrong }) => {
       await frames(2);
       const chip = [...document.querySelectorAll('#assist .chip')].map((c) => [c.textContent, c.className]).find((c) => /Switch|Výhybka/.test(c[0])) || null;
       const rec = { d: sw.s - R.s, side: sw.sideNeed, lies: sw.need === sw.set, legs: sw.legs, chip, box: document.getElementById('rideBox').textContent };
-      if (wrong && thrownWrong === null && sw.legs === 2) {
-        // (thrown against the way: the tram takes the other leg)
-        const n = R.nextSwitch(80), other = 1 - sw.need;
-        rec.thrown = n.set === other || R.throwNext(other);
-        thrownWrong = { s: sw.s, leg: n.legs[other] >> 1 };
+      if (wrong && thrownWrong === null) {
+        // (thrown against the way: a way out of the corner whose first leg is not the way's; the tram takes it)
+        const n = R.nextSwitch(80), other = n.paths.findIndex((q) => q.steps[0][1] !== n.paths[sw.need].steps[0][1]);
+        rec.thrown = n.at === other || R.throwNext(other);
+        thrownWrong = { s: sw.s, leg: n.paths[other].steps[0][1] >> 1, took: R.route.pieces[n.piece + 1].entry === n.paths[other].steps[0][1] };
       } else if (!rec.lies) {
         const before = R.nextSwitch(80).set;
         R.throwNext(sw.need);
@@ -113,7 +136,7 @@ DRIVE = """async ({ wrong }) => {
     A.step(0.05);
     for (const m of game.messages) if (!out.msgs.includes(m.text)) out.msgs.push(m.text);
     if (thrownWrong && R.s > thrownWrong.s + 30 && !out.wrong) {
-      out.wrong = { on: R.place.edge, leg: thrownWrong.leg, plans: G.plans, way: G.way && { length: G.way.length, first: G.way.pieces[0][0] }, why: G.why, edge: G.here().edge };
+      out.wrong = { on: R.place.edge, leg: thrownWrong.leg, took: thrownWrong.took, plans: G.plans, way: G.way && { length: G.way.length, first: G.way.pieces[0][0] }, why: G.why, edge: G.here().edge };
       break;
     }
   }
@@ -263,8 +286,23 @@ def main():
         ride_opened(page, "the wrong turn")
         r = page.evaluate(DRIVE, {"wrong": True})
         w = r.get("wrong")
-        check(w and w["on"] == w["leg"] and w["plans"] > r["plans0"] and (w["way"] or w["why"]) and w["edge"] == w["on"],
+        check(w and w["took"] and w["plans"] > r["plans0"] and (w["way"] or w["why"]) and w["edge"] == w["on"],
               f"the switch thrown against the way, the tram on its other leg, a new way from there: {w}")
+        # ---------------------------------------------------------------- Tab at a junction's corner, and in a depot
+        page.goto(f"{base}/?line=city&from={CORNER}&trams=0", timeout=180000)
+        ride_opened(page, "the corner")
+        t = page.evaluate(TABS)
+        check(t["corner"] == 2 and sorted(t["ways"]) == ["left", "right", "straight"], f"Anděl A: a corner of two switches, ways {t['ways']} ({t['dist']:.1f} m ahead)")
+        n = len(t["ways"])
+        check([p["at"] for p in t["presses"]] == [(t["at0"] + k + 1) % n for k in range(n)] and {p["name"] for p in t["presses"]} == {"left", "straight", "right"},
+              f"Tab: each press the corner's next way out: {[(p['at'], p['name']) for p in t['presses']]} from {t['at0']}")
+        check(all(p["set"] and p["follows"] and p["chip"] == p["name"] for p in t["presses"]), f"Tab: every switch of the way set together, the route by it, the chip naming it: {t['presses']}")
+        check(any(p["steps"] == 2 for p in t["presses"]), f"Tab: a way through both switches set at one press: {t['presses']}")
+        page.goto(f"{base}/?line=city&at={DEPOT[0][0]},{DEPOT[0][1]}&dir={DEPOT[1]}&trams=0", timeout=180000)
+        ride_opened(page, "the depot")
+        t = page.evaluate(TABS)
+        check(t["corner"] == 1 and len(t["ways"]) == t["legs"] and t["near"] >= 1, f"Vozovna Motol: a switch with another {t['near']} within 30 m stands by itself: {t}")
+        check(all(p["set"] and p["steps"] == 1 and p["nearMoved"] == 0 for p in t["presses"]), f"Tab in the depot: one switch at a time, the one behind it untouched: {t['presses']}")
         check(w and w["way"] and w["way"]["first"] == w["edge"], f"the new way starts where the tram is: {w}")
         check(any("Off the way" in m for m in r["msgs"]), f"the new way said: {r['msgs']}")
         ctx.close()

@@ -27,11 +27,13 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   zastávce staví; tramvaje těchto linek jedou před vámi.
 - **Volná jízda** (první v seznamu linek v menu): celá síť, bez jízdního řádu. Napište název výchozí zastávky (klidně
   bez diakritiky), vyberte nástupiště podle zastávek, které po něm následují, a Zahájit: tramvaj stojí u toho
-  nástupiště čelem tím směrem. Výhybky stavíte sami (Tab přestaví tu před vozem; funguje i stavěcí klíč a kontakty v
-  troleji). Zadáte-li i cílovou zastávku, menu ukáže cestu (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má
-  stanoviště jen na jednom konci, takže nikdy necouvá); za jízdy je cesta modře na mapě a před každou výhybkou proti
-  hrotu obrazovka řekne, kam jet a zda výhybka tak leží. Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot
-  volnou jízdu zatím neřídí. „Zpět do menu“ se vrátí k volbě volné jízdy, uložené v tomto zařízení.
+  nástupiště čelem tím směrem. Výhybky stavíte sami: Tab jako rádio postaví křižovatku před vozem do dalšího směru,
+  vlevo, rovně nebo vpravo, všechny výhybky toho rohu najednou; v depu přestaví jen výhybku před vozem, jednu po
+  druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce. Zadáte-li i cílovou zastávku, menu ukáže cestu
+  (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
+  jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
+  Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. „Zpět do menu“ se vrátí k
+  volbě volné jízdy, uložené v tomto zařízení.
 - Zastávky mají skutečné časy odjezdů. Otevřete dveře, počkejte na nástup a odjeďte včas; předčasný odjezd
   stojí nejvíc bodů. Zastávky na znamení (✋) můžete projet, když nikdo nečeká.
 - Zastávku obsloužíte, když tramvaj stojí v místě určeném podle čela vozu:

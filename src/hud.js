@@ -111,8 +111,9 @@ export class Hud {
     if (game.autopilot) chips.push(`<div class="chip ok">${t('chip.autopilot')}</div>`);
     if (opts.assist) {
       if (sw && sw.s - tram.s < 260) {
-        const need = sw.required === 'straight' ? 'straight' : sw.divSide;
-        const cur = sw.pos === 'straight' ? 'straight' : sw.divSide;
+        // (a free ride's junction corner names both: it may lie left and need right, src/rideGame.js)
+        const need = sw.needSide ?? (sw.required === 'straight' ? 'straight' : sw.divSide);
+        const cur = sw.curSide ?? (sw.pos === 'straight' ? 'straight' : sw.divSide);
         const ok = need === cur;
         const auto = sw.auto ? t(game.opts.autoIrc ? 'chip.ircAuto' : 'chip.ircKeys') : '';
         const fix = sw.auto || !sw.passedContact ? '' : t('chip.crowbar');

@@ -127,6 +127,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   }
   const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
+  // (the edges the timetable's routes run on: a junction's corner there is set as one by Tab, a depot's switches one
+  // by one, src/freeRide.js GROUP)
+  try {
+    const on = new Set();
+    for (const r of await readRoutes()) if (r.status === 'covered') for (const e of r.edges) on.add(e[0]);
+    ride.routed = on;
+  } catch (e) { console.warn('free ride: the timetable\'s routes not read, every switch is thrown by itself', e); }
   // the controls and the helpers as the menu kept them on this device, or as the address says
   const params = new URLSearchParams(location.search);
   const mode = (params.get('controls') || keptValue('optControls')) === 'advanced' ? 'advanced' : 'arcade';
@@ -199,7 +206,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const work = (w, current) => {
     const n = ride.nextSwitch(80);
     if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
-    ride.throwNext(1 - n.set);
+    ride.throwNext(1 - n.set, 400, true); // (the contact sets its own switch alone)
   };
   const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
   addEventListener('keydown', (e) => {
