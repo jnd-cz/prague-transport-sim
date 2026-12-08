@@ -73,12 +73,15 @@ export class PlacementAlong {
   }
 
   // The signals the route passes, by their s0, as the line file's `signals`: { id, s0, s (the stop line), cross, edge,
-  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule } at the route's s (tools/city_placement_check.py
-  // walk_signals: the record the route reads, its stop line passed the record's way).
+  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule, key } at the route's s
+  // (tools/city_placement_check.py walk_signals: the record the route reads, its stop line passed the record's way).
+  // `key`: its tram head's id in data/city.heads.json, `{node}@{edge}{+|-}` (tools/city_heads.py), by which its junction
+  // knows it (data/city.junctions.json, src/lineJunctions.js).
   signals(list) {
     const out = [];
     for (const { s0, at, r } of this.signalRecords(list)) {
-      const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule };
+      const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule,
+        key: `${String(r.id).split('/').pop()}@${r.at[0]}${r.dir > 0 ? '+' : '-'}` };
       if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
       for (const k of ['demand', 'drop', 'hang', 'head']) if (r[k] !== undefined) d[k] = r[k];
       out.push(d);

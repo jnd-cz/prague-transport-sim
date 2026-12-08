@@ -25,6 +25,7 @@ const STOP_TOL_BEHIND = 20, STOP_TOL_AHEAD = 12;
 const PHASE_HOLD = 10;        // s: the most a junction holds its phase for each tram committed to it (_runController)
 
 import { rng } from './random.js';
+import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
 import { Feeding } from './electric.js';
@@ -300,6 +301,15 @@ export class Game {
     }).sort((a, b) => a.s - b.s);
     this._initGauntlets();
     this._initDistantSignals();
+    // the junctions' controllers (#33, src/lineJunctions.js): a signal of one shows its group of the junction's program,
+    // from its own stream (the run's other draws as without them)
+    this.junctions = null;
+    if (this.data.junctions) {
+      const J = new LineJunctions(this.data.junctions, this.signals, this.route, this.backRoute, rng((this.opts.seed ?? 12345) ^ 0x3303), this.data.placementSignals);
+      this.junctions = J;
+      const lone = this.signals.filter((s) => !s.jn && !s.gauntlet).length, backs = J.bound.filter((s) => s.jn.back).length;
+      console.log(`junctions: ${J.bound.length} signals on ${J.ctl.size} controllers (${backs} with the oncoming trams' group), ${lone} on their own cycles${J.missing.length ? ` (${J.missing.length} heads of no junction: ${J.missing.slice(0, 4).join(', ')})` : ''}`);
+    }
   }
 
   // A signal never stands along a platform: it moves to the platform head, just past where the tram front stops; if the
@@ -1400,7 +1410,7 @@ export class Game {
     // last passengers of the old line are out: the route boxes and the HUD show the new line
     if (st.lineChange && st.arrived && st.alightSet && st.alight === 0 && this.line !== st.lineChange) this._changeLine(st.lineChange);
     // departure detection
-    if (st.served && st.departClock === null && tram.v > 0.3) st.departClock = this.clock;
+    if (st.served && st.departClock === null && tram.v > 0.3) { st.departClock = this.clock; this.junctions?.ready('us'); }
 
     // (past the zone it is passed: a tram standing in the metre after it was neither at the stop nor past
     // it, and stood for good, the autopilot aiming at a stop point behind it: #241's checks)
@@ -1560,6 +1570,15 @@ export class Game {
   _updateSignals(dt, prevS) {
     const tram = this.tram;
     this._updateGauntlets(dt);
+    if (this.junctions) {
+      this.junctions.step(dt);
+      // (our pantographs over the contacts; at the stop before a junction we are ready at our departure, or late, once
+      // the passengers are off and on)
+      this.junctions.pass('us', tram.s, false, (s) => {
+        const st = this.stops.find((x) => x.departClock === null && Math.abs(x.target - s) < 30);
+        return st ? Math.max((st.sched ?? 0) - this.clock, EXCHANGE) : 0;   // (s from now)
+      }, tram.cars);
+    }
     for (const sig of this.signals) {
       if (sig.gauntlet) {
         let call = 'off';
@@ -1570,7 +1589,8 @@ export class Game {
         }
         continue;
       }
-      this._runController(sig, dt);
+      if (sig.jn) this._runJunction(sig, dt);
+      else this._runController(sig, dt);
       const blink = sig.state === 'warn' && Math.floor(this.clock * 2) % 2 === 0;
       // call lamp: lit once the tram request is registered, blinking in the last 3 s before GO
       let call = 'off';
@@ -1633,6 +1653,26 @@ export class Game {
     sig.backState = back;
   }
 
+  // A signal on its junction's controller (src/lineJunctions.js): its aspects and the fields _runController sets, from
+  // the program; our tram committed to it (as there), an AI tram ahead (sig.aheadCommitted) or an oncoming one
+  // (sig.backCommitted) holds its group.
+  _runJunction(sig, dt) {
+    const J = this.junctions, tram = this.tram, dist = sig.s - tram.s;
+    const committed = dist > 0 && tram.v > 1 && dist - 3 < (tram.v * tram.v) / 1.8 + tram.v;
+    if (committed || sig.aheadCommitted) J.hold(sig);
+    if (dist > 0 && dist < STAND && tram.v < 0.1) J.stand(sig, 'us', dt);   // (by hand, when no call is lit)
+    if (sig.backCommitted) J.hold(sig, true);
+    const prev = sig.state;
+    sig.state = J.tram(sig);
+    if (sig.state === 'stop' && prev !== 'stop') sig.stopSince = this.clock;
+    sig.timer = sig.state === 'warn' ? J.warnLeft(sig) : sig.state === 'stop' ? J.toGo(sig) : Infinity;
+    sig.preferred = J.called(sig);
+    sig.aheadHoldLeft = J.holdLeft(sig);
+    const back = J.tram(sig, true);
+    if (back === 'stop' && sig.backState !== 'stop') sig.backStopSince = this.clock;
+    sig.backState = back;
+  }
+
   _crossTraffic(sig, dt) {
     const tram = this.tram;
     const X = sig.xroad;
@@ -1664,7 +1704,7 @@ export class Game {
       // the cross street has red while the tram has GO (and 3 s of clearance before it);
       // cars wait at their stop line, and always give way to a tram on the crossing
       // (the cross street has green only in its own phase of the cycle)
-      const red = sig.t < sig.cycle.cross || sig.t > sig.cycle.C - 3;
+      const red = sig.jn ? this.junctions.carAspect(sig, 'cross') !== 'green' : sig.t < sig.cycle.cross || sig.t > sig.cycle.C - 3;
       const waiting = toX > 3.5 && toX < 12 && (red || tramComing);
       // queue behind the car in front
       let gap = Infinity;
