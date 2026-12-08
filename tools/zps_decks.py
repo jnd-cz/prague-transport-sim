@@ -111,6 +111,7 @@ DRIVE_OWN = 0.6     # of a run's own samples on a deck: its deck too, however lo
 DRIVE_ON = 0.3      # m: a deck this near the one a way reads is driven too (the bridge's outline under its carriageway)
 CHAIN_TURN = 0.9    # cos of the turn two car roads joined end to end make at most (about 25 degrees)
 TRACK_HW = 1.6      # m either side of a track's axis its deck carries: the tram's body
+STRIP_HW = 1.8      # m either side of a track's axis its own strip of a deck reaches: the body and 0.2 m (_strips)
 RAIL_NEAR = 1.0     # m from a track's axis: the surveyed rails of that track (DI's axes, zps_ground.rail_points)
 RAIL_SIDE = 15.0    # m across from a track: a car road this near on its structure lies at its rails (a bridge's width)
 RAIL_FLUSH = 0.5    # m: a road's own profile this near the rails is flush with them (further: a raised bed beside it)
@@ -1348,6 +1349,8 @@ def unfit(areas):
             a["r"] = a.pop("r0")
             if "h0" in a:
                 a["h"] = a.pop("h0")
+            else:
+                a.pop("h", None)  # (a hole the cut along a track left in it: _strips)
     return areas
 
 
@@ -1623,6 +1626,147 @@ def _across(runs_all, filled, pd, lines, ground, out):
                 out["across"] = out.get("across", 0) + 1
                 out["m2"] += float(gp.area)
             taken = shapely.union_all([taken, part])
+
+
+def _strips(areas, runs_all, pd, out, trace=None):
+    """A track's strip is a deck of its own (in place): each deck a track drives flush with its rails (RAIL_FLUSH,
+    after its corners are laid) is cut along the track, STRIP_HW m either side; the strip becomes a deck of the
+    area's class and level (`inv` 2, `trk` 1) with a corner on the rails' profile every ALIGN_DENSE m, and what is
+    left of the area keeps its corners and takes the same corners along the cut (its other pieces, where the track
+    parts it, `inv` 2 too). Tracks whose strips meet share one, each edge on the track beside it. Not a deck the strip
+    is 0.9 of: a track's own body; and of two decks one over the other in plan (a carriageway on its bridge's outline)
+    the second is cut and gets no strip of its own. A deck's surface is read from its outline alone, so a slab's corners
+    on the rails do not put its inside on them: on Svatovítská's slab over the railway every corner lay within 6 cm
+    of the rails and the surface along the tracks 12-14 cm off them, the rails buried or standing out of it; over the
+    city 290 m of track lay more than 2 cm under its deck and 474 m over it by as much, of 10.5 km on decks."""
+    from shapely.ops import substring
+    trams = [(ri, r) for ri, r in enumerate(runs_all) if r["kind"] == "tram"]
+    by_deck = {}
+    for ri, r in trams:
+        for jj in r["drives"]:
+            by_deck.setdefault(jj, []).append(ri)
+    made, done = [], {}
+    for jj, rs in sorted(by_deck.items(), key=lambda v: (areas[pd.ids[v[0]]]["c"] in LIFT_CLASSES, v[0])):
+        area, poly = areas[pd.ids[jj]], pd.polys[jj]
+        bufs = []
+        for ri in rs:
+            r = runs_all[ri]
+            ds = np.asarray(r["drive_s"][jj], float)
+            xy = [r["line"].interpolate(v - r["ss"][0]) for v in ds]
+            off = [abs(pd.z_at(jj, q.x, q.y) - r["prof"](q.x, q.y)) for q in xy]
+            if np.median(off) > RAIL_FLUSH:
+                continue
+            cut = np.flatnonzero(np.diff(ds) > 2 * ALIGN_STEP + 1e-6) + 1
+            parts = []
+            for seg in np.split(ds, cut):
+                lo, hi = seg[0] - r["ss"][0] - ALIGN_STEP, seg[-1] - r["ss"][0] + ALIGN_STEP
+                ln = substring(r["line"], max(lo, 0.0), min(hi, r["line"].length))
+                if ln.geom_type == "LineString" and ln.length > 0:
+                    parts.append(ln.buffer(STRIP_HW, cap_style="flat", join_style="mitre").simplify(0.02))
+            if parts:
+                bufs.append((ri, shapely.union_all(parts)))
+        if not bufs:
+            continue
+        # (on a grid of a cm, as the corners are written: a ring rounded after the cut crossed itself, and the page lost it)
+        poly = shapely.set_precision(poly, 0.01)
+        strip = shapely.set_precision(shapely.union_all([b for _, b in bufs]).intersection(poly), 0.01)
+        if strip.area < 2 or strip.area > 0.9 * poly.area:
+            continue
+        left = shapely.set_precision(poly.difference(strip), 0.01)
+        rest = [g for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > 0]
+        # (a sliver between the strip and the deck's edge goes with the strip; the tracks of one stretch share a strip:
+        # cut apart where they close on each other at a switch, a track ran along the seam of the other's)
+        for g in [g for g in rest if g.buffer(-LINE_THIN).is_empty]:
+            u = strip.union(g.buffer(0.01, join_style="mitre")).buffer(-0.005, join_style="mitre")
+            if len(getattr(u, "geoms", [u])) <= len(getattr(strip, "geoms", [strip])):
+                strip, rest = u, [q for q in rest if q is not g]
+        if not rest:
+            continue
+        # (the strip 2 cm over what is left, at the same heights: no crack along the cut for a way along it to meet)
+        over = shapely.set_precision(strip.buffer(0.02, join_style="mitre").intersection(poly), 0.01)
+        pieces = [g for g in getattr(over, "geoms", [over]) if g.geom_type == "Polygon" and g.area > 0]
+        # (two decks one over the other in plan, a carriageway on its bridge's outline: one strip, the first's)
+        before = shapely.union_all([done[ri] for ri, _ in bufs if ri in done])
+        twice = strip.difference(before).area < 0.1 * strip.area
+        for ri, _ in bufs:
+            done[ri] = strip if ri not in done else done[ri].union(strip)
+        lines_k = [(runs_all[ri]["line"], runs_all[ri]["prof"]) for ri, _ in bufs]
+
+        def rail(px, py, lines_k=lines_k):
+            pt = shapely.Point(px, py)
+            d = [ln.distance(pt) for ln, _ in lines_k]
+            near = [k for k, v in enumerate(d) if v <= STRIP_HW + 0.05] or [int(np.argmin(d))]
+            return float(np.mean([lines_k[k][1](px, py) for k in near]))
+        was = {(round(q[0], 2), round(q[1], 2)): q[2] for ring in [area["r"]] + list(area.get("h") or []) for q in ring}
+        cut_edge, dense, own = strip.boundary, np.asarray(pd.dense[jj], float), np.asarray(list(was), float)
+
+        def ring_of(coords, keep, cut_edge=cut_edge, dense=dense, own=own):
+            c = np.round(np.asarray(coords, float)[:-1, :2], 2)
+            c = c[np.r_[True, np.hypot(*np.diff(c, axis=0).T) > 0.015]]  # (one corner where a cut leaves two a cm apart)
+            if len(c) > 1 and np.hypot(*(c[0] - c[-1])) <= 0.015:
+                c = c[:-1]
+            keys = [(round(float(q[0]), 2), round(float(q[1]), 2)) for q in c]
+            # (a corner of what is left: the area's own where it is one, the rails' on the cut, else the outline's there)
+            new = [keep is None or (k not in keep and cut_edge.distance(shapely.Point(k)) <= 0.03) for k in keys]
+            ring = []
+            for i, q in enumerate(c):
+                key = keys[i]
+                if new[i]:
+                    z = round(rail(*q), 2)
+                elif key in keep:
+                    z = keep[key]
+                else:
+                    z = round(float(dense[np.argmin(np.hypot(dense[:, 0] - q[0], dense[:, 1] - q[1])), 2]), 2)
+                ring.append([key[0], key[1], z])
+                q1 = c[(i + 1) % len(c)]
+                if keep is not None and not (new[i] and new[(i + 1) % len(c)]):
+                    # (the area's corners along its own edge, which the cut's geometry drops as lying on a line)
+                    e, w = q1 - q, own - q
+                    n2 = float(e @ e)
+                    if n2 > 0:
+                        u = (w @ e) / n2
+                        k = (u > 1e-6) & (u < 1 - 1e-6) & (np.abs(w[:, 0] * e[1] - w[:, 1] * e[0]) / math.sqrt(n2) <= 0.006)
+                        for m in np.flatnonzero(k)[np.argsort(u[k])]:
+                            ring.append([float(own[m, 0]), float(own[m, 1]), keep[(float(own[m, 0]), float(own[m, 1]))]])
+                if new[i] and new[(i + 1) % len(c)]:
+                    n = int(np.hypot(*(q1 - q)) // ALIGN_DENSE)
+                    for u in np.arange(1, n + 1) / (n + 1):
+                        m = q + (q1 - q) * u
+                        ring.append([round(float(m[0]), 2), round(float(m[1]), 2), round(rail(*m), 2)])
+            return ring
+
+        def deck(g, keep, trk, area=area):
+            d = {k: v for k, v in area.items() if k not in ("r", "h", "r0", "h0")}
+            d["r"] = ring_of(g.exterior.coords, keep)
+            holes = [ring_of(h.coords, keep) for h in g.interiors]
+            if holes:
+                d["h"] = holes
+            if trk:
+                d["inv"], d["trk"] = 2, 1
+            return d
+        rest.sort(key=lambda g: -g.area)
+        first = deck(rest[0], was, False)
+        area["r"] = first["r"]
+        if "h" in first:
+            area["h"] = first["h"]
+        else:
+            area.pop("h", None)
+        ids = []
+        for g in rest[1:]:
+            d = deck(g, was, False)
+            d["inv"] = 2
+            made.append(d)
+        for g in [] if twice else pieces:
+            ids.append(len(areas) + len(made))
+            made.append(deck(g, None, True))
+            out["m2_strips"] = out.get("m2_strips", 0.0) + float(g.area)
+        out["strips"] = out.get("strips", 0) + (0 if twice else len(pieces))
+        if trace is not None:
+            for ri, _ in bufs:
+                trace["runs"][ri]["drives"] = sorted(set(trace["runs"][ri]["drives"]) | set(ids))
+    areas.extend(made)
+    if "m2_strips" in out:
+        out["m2_strips"] = round(out["m2_strips"], 1)
 
 
 def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, lines=None):
@@ -2233,6 +2377,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
         f.pop("poly")
         f.pop("run", None)
     areas.extend(filled)
+    _strips(areas, runs_all, pd, out, trace)
     out["m2"] = round(out["m2"], 1)
     return out
 

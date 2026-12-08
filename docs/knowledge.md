@@ -1001,6 +1001,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   Svatovítská's road slab). At half the limits: page 466 at 46 (track off 171 m, tram tilt 75, car tilt 81); tram
   decks 331 at 44 (98, 17, 81); decks a track drives 289 at 37 (80, 8, 70). Triangles on every deck a track crosses
   in plan made the cars worse (267 events: the Magistrála over Bolzanova is crossed by the track under it).
+- **A track's strip of a deck is a deck of its own** (`zps_decks._strips`, `STRIP_HW` 1.8 m either side; #1018,
+  measured 2026-12-08, the maintainer's go-ahead in #1119's session): a deck's surface is read from its outline
+  alone, so corners on the rails do not put a slab's inside on them. Measured on every metre of track on a deck
+  (10.5 km, deck against top of rail at the axis; the drawn rail head stands 1.2 cm over it, `src/heights.js`):
+  290 m of deck more than 2 cm over the rails (51 m over 5 cm, 10 m over 10 cm, worst 14 cm) and 474 m as far under.
+  Each deck a track drives flush with its rails is cut along the track: the strip (`inv` 2, `trk` 1, the area's
+  class) has a corner on the rails every 3 m, what is left takes the same corners along the cut; tracks whose
+  strips meet share one; of two decks one over the other in plan the second gets none; a deck the strip is 0.9 of
+  (a track's own body) is left. 64 strips, 27,245 m2, the city file 0.2 MB more. After: 152 m over 2 cm (27 m over
+  5 cm, none over 10 cm) and 175 m under; the drive 85 events at 21 places -> 62 at 18, track off its deck 23 m ->
+  1 m (the rail solve's dip at (7694, -2713)), tram tilt 1 -> 0, the cars' counts unchanged. What is left is the
+  reading at a deck's end on a grade: within 2 m of an end the end's points outweigh the sides', off by the grade
+  times the distance (Libeňský most's track decks, 6.2 %: 7 cm either way at each joint, more than half of the 327 m).
+  Triangles on these decks and a draw-time limit under the rails are the page's part (#1134).
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck

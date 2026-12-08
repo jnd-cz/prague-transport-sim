@@ -953,6 +953,66 @@ class Align(unittest.TestCase):
         out = zd.align(areas, [street], [], self.surface(lambda x, y: np.full(np.shape(x), 207.0)), self.NO, ground)
         self.assertEqual((out["runs"], out["moved"], out["filled"]), (0, 0, 0))
 
+    def test_a_tracks_strip_of_a_wide_deck_is_a_deck_of_its_own_on_the_rails(self):
+        """A slab under a track, its far edge a kerb's 0.6 m over the rails (which stays): the page reads a deck from
+        its outline alone, so the surface along the track stood 0.23-0.35 m over the rails. Cut along the track, the
+        strip's corners lie on the rails every few metres and the surface with them; what is left keeps its far edge,
+        takes the rails' height along the cut."""
+        def fit(strips):
+            track = {"p": [[-10, 0], [50, 0]], "z": (199.7 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+            areas = [area([(0, -6, 200.0), (40, -6, 201.2), (40, 6, 201.8), (0, 6, 200.6)])]
+            cut, zd._strips = zd._strips, (zd._strips if strips else lambda *a, **k: None)
+            try:
+                out = zd.align(areas, [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+            finally:
+                zd._strips = cut
+            x = np.arange(3, 38.0)
+            z, _, _ = zd.PageDecks(areas).at_level(x, np.zeros(len(x)), 200.0 + 0.03 * x)
+            return areas, out, z - (200.0 + 0.03 * x)
+        _, _, off = fit(False)
+        self.assertGreater(off.min(), 0.2)
+        areas, out, off = fit(True)
+        self.assertEqual(out["strips"], 1)
+        self.assertLess(np.abs(off).max(), 0.01)
+        strip = [a for a in areas if a.get("trk")]
+        self.assertEqual([(a["c"], a["inv"]) for a in strip], [("road", 2)])
+        s = np.asarray(strip[0]["r"], float)
+        self.assertTrue(np.allclose(s[:, 2], 200.0 + 0.03 * s[:, 0], atol=0.011))
+        self.assertLess(np.abs(s[:, 1]).max(), zd.STRIP_HW + 0.03)
+        left = [np.asarray(a["r"], float) for a in areas if not a.get("trk") and a["c"] == "road"]
+        self.assertEqual(len(left), 2)
+        for r in left:
+            far, cut = np.abs(r[:, 1]) > 5.9, np.abs(r[:, 1]) < zd.STRIP_HW + 0.01
+            self.assertTrue(np.allclose(r[cut, 2], 200.0 + 0.03 * r[cut, 0], atol=0.011))
+            self.assertTrue(np.allclose(r[far & (r[:, 1] > 0), 2] - (200.0 + 0.03 * r[far & (r[:, 1] > 0), 0]), 0.6, atol=0.011))
+            self.assertGreater(cut.sum(), 10)  # (a corner every ALIGN_DENSE m along the cut)
+        # (a deck the track's strip is nearly all of, its own body, is not cut)
+        track = {"p": [[-10, 0], [50, 0]], "z": (199.7 + 0.03 * np.arange(0, 61, 2.0)).tolist(), "step": 2.0}
+        body = [area([(0, -1.9, 200.0), (40, -1.9, 201.2), (40, 1.9, 201.2), (0, 1.9, 200.0)], cls="tram")]
+        out = zd.align(body, [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertNotIn("strips", out)
+
+    def test_two_tracks_side_by_side_share_one_strip_and_stacked_decks_one(self):
+        """A double track 3 m apart on a slab: one strip under both, each edge on the track beside it. A bridge's
+        outline under the carriageway (two decks one over the other in plan) is cut too and gets no second strip."""
+        z = (200.0 + 0.0 * np.arange(0, 61, 2.0)).tolist()
+        tracks = [{"p": [[-10, 0], [50, 0]], "z": z, "step": 2.0},
+                  {"p": [[-10, 3], [50, 3]], "z": [v + 0.04 for v in z], "step": 2.0}]
+        road = area([(0, -10, 200.0), (40, -10, 200.0), (40, 13, 200.0), (0, 13, 200.0)])
+        outline = area([(0, -11, 200.0), (40, -11, 200.0), (40, 14, 200.0), (0, 14, 200.0)], cls="deck")
+        areas = [road, outline]
+        out = zd.align(areas, [], tracks, None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual(out["strips"], 1)
+        s = np.asarray(next(a["r"] for a in areas if a.get("trk")), float)
+        self.assertAlmostEqual(s[:, 1].min(), -zd.STRIP_HW, delta=0.03)
+        self.assertAlmostEqual(s[:, 1].max(), 3 + zd.STRIP_HW, delta=0.03)
+        self.assertTrue(np.allclose(s[s[:, 1] < -1, 2], 200.0, atol=0.011))
+        self.assertTrue(np.allclose(s[s[:, 1] > 4, 2], 200.04, atol=0.011))
+        import shapely
+        left = [shapely.Polygon([q[:2] for q in a["r"]]) for a in areas if a["c"] == "deck"]
+        self.assertEqual(len(left), 2)  # (the outline's two sides of the tracks)
+        self.assertFalse(any(g.contains(shapely.Point(20, 1.5)) for g in left))
+
 
 class Lift(unittest.TestCase):
     """A structure over a street that the survey draws at the street's height goes up to its own (#1018)."""
