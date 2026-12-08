@@ -85,8 +85,9 @@ STOREY_REACH = 30.0  # m: the corners of an area's own storey that give the plan
 RING_STEP = 2.0     # m between an outline's points the page reads a deck's inside from (src/terrain.js RING_STEP)
 ALIGN_STEP = 1.0    # m between a way's samples
 ALIGN_MIN = 6.0     # m of a way on its decks: a structure, not a deck's corner the way grazes
-TRAM_MIN = 3.0      # m of a track on a deck within TRAM_JOIN of its rails: its deck, however short (a culvert's slab under
-# the track by Modřany, 61 m2: 0.69 m off the rails, the worst left in the city, with no run to lay it)
+TRAM_MIN = 2.0      # m of a track on a deck within TRAM_JOIN of its rails: its deck, however short (a culvert's slab under
+# the track by Modřany, 61 m2: 0.69 m off the rails, the worst left in the city, with no run to lay it; the slab over
+# Motolský potok, 2.8 m along the tracks and so three samples, 2 m from first to last: 0.22 m under the rails)
 ALIGN_JOIN = 4.0    # m: a way reads the deck within this of the height it came at (src/terrain.js deckAt's tol)
 ALIGN_SIDE = 4.0    # m past a way's edge its structure's corners take its profile: the sidewalks, the edge strips
 ALIGN_STOREY = 2.5  # m: a corner further off the profile is another storey's, a deck over or under the way
@@ -106,6 +107,7 @@ STICK = 0.5         # m: a way stays on the deck it is on while that deck is wit
 # by Hlavní nádraží the Magistrála's bridge outline, sloping down to the link along its edge, took the Magistrála 5 m
 # down where it came 4 cm nearer than its carriageway)
 DRIVE_SHARE = 0.3   # of the samples of the run driving a deck most: another run driving it less is not its way
+DRIVE_OWN = 0.6     # of a run's own samples on a deck: its deck too, however long the others' runs on it (a fork's arm)
 DRIVE_ON = 0.3      # m: a deck this near the one a way reads is driven too (the bridge's outline under its carriageway)
 CHAIN_TURN = 0.9    # cos of the turn two car roads joined end to end make at most (about 25 degrees)
 TRACK_HW = 1.6      # m either side of a track's axis its deck carries: the tram's body
@@ -1837,7 +1839,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             # Trojský most the survey draws the bridge's outline at the rails and the tram's body in it 0.3-0.6 m under
             # them, 250 m; the track read the outline, the body stayed, and within 30 m of the bridge's end, where the
             # page's surface of a 36 m wide outline is drawn to the end's height, the track stood 0.1-0.3 m off both)
-            cnt, at_s = {}, {}
+            cnt, at_s, at_i, near_i = {}, {}, {}, {}
             for i in range(a, b + 1):
                 if np.isfinite(z[i]):
                     ref, tol = (zr[i], TRAM_JOIN) if zr is not None else (z[i], DRIVE_ON)
@@ -1845,13 +1847,28 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                         if abs(zz - ref) <= tol:
                             cnt[jj] = cnt.get(jj, 0) + 1
                             at_s.setdefault(jj, []).append(s[i])
+                            at_i.setdefault(jj, []).append(i)
+                        elif abs(zz - ref) <= ALIGN_JOIN:
+                            near_i.setdefault(jj, set()).add(i)
+            # (a deck the run drives before and after a stretch where it still lies under the run, within what a way
+            # reads on (ALIGN_JOIN), is driven along that stretch too: its reading there is off for its corners' sake,
+            # which are the ones to lay, each still only within a storey of the profile. The ramp by K Barrandovu's
+            # outline has four corners at the height of the bridge over it, 3.5 m up: the page's reading of the outline
+            # rose up to 2.5 m towards them, the ramp's way did not count as driving it along 89 m, and that stretch's
+            # corners kept the survey's heights, 28 car tilts of up to 46 %)
+            for jj, ii in at_i.items():
+                fill = [i for u, v in zip(ii[:-1], ii[1:]) if v - u > 1 and all(k in near_i.get(jj, ()) for k in range(u + 1, v))
+                        for i in range(u + 1, v)]
+                if fill:
+                    cnt[jj] += len(fill)
+                    at_s[jj] = sorted(at_s[jj] + [s[i] for i in fill])
             if trace is not None:
                 trace.setdefault("runs", []).append({"kind": kind, "from": [round(float(x[a]), 1), round(float(y[a]), 1)],
                                                      "to": [round(float(x[b]), 1), round(float(y[b]), 1)],
                                                      "z": [round(float(zp[0]), 2), round(float(zp[-1]), 2)],
                                                      "drives": sorted(pd.ids[jj] for jj, c in cnt.items() if c >= 3)})
             runs_all.append({"line": line, "ss": ss, "zp": zp, "hw": hw, "kind": kind, "reach": reach, "band": band,
-                             "core": (float(s[a]), float(s[b])),
+                             "core": (float(s[a]), float(s[b])), "n": b - a + 1,
                              "prof": prof, "drives": {jj: c for jj, c in cnt.items() if c >= 3},
                              "drive_s": {jj: np.asarray(v) for jj, v in at_s.items()}})
     # (each corner within a run's reach takes the profile of the run nearest it across, of those whose storey it is
@@ -1870,6 +1887,20 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     # carriageway's, a band of corners across the deck that much up; where the link leaves the Magistrála by Hlavní
     # nádraží, a step of 0.2 m)
     cars_r = [r for r in runs_all if r["kind"] == "car"]
+    # (a deck is the runs' that drive it at least DRIVE_SHARE as much as the one driving it most: by Hlavní nádraží the
+    # Magistrála's run touched its link's deck at the split, and took the link's corners on their shared edge)
+    driven = {}
+    for ri, r in enumerate(runs_all):
+        for jj, c in r["drives"].items():
+            driven.setdefault(jj, {})[ri] = c
+    # (and the runs' that lie on it along DRIVE_OWN of their own length: an arm of a forked outline is its own way's,
+    # however short beside the trunk's. The ramps by Kartouzská are one outline of 8,105 m2, a trunk and two arms: the
+    # south arm's way, 50 m against the trunk's 190, did not count, so the arm kept the survey's corners, one of them
+    # 1.5 m under the ramp at its seam with the next outline, a deck tilted up to 25 % across, 45 car tilts. Not a run
+    # of SHORT_RUN m or less: the 3 and 7 m of the next track edges past Dvorecký most's east end have no profile of
+    # their own to speak of, 0.38 m down along 3 m, and the end's corners laid to them put 7 m of track 0.16 m off)
+    own = lambda ri, c: c >= DRIVE_OWN * runs_all[ri]["n"] and runs_all[ri]["n"] * ALIGN_STEP > SHORT_RUN  # noqa: E731
+    driven = {jj: {ri for ri, c in d.items() if c >= DRIVE_SHARE * max(d.values()) or own(ri, c)} for jj, d in driven.items()}
     # (a short car run whose deck the survey draws even takes the survey's line: over SHORT_RUN m the surface model
     # gives a profile little to go on (a car, a kerb in its cells), and the survey's corners beside the way, where they
     # lie within SHORT_EVEN of one line along it, are the deck. The deck over Divadelní by the National Theatre, 9 m of
@@ -1914,6 +1945,41 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                 if best is not None and abs(best[1] - zp[i]) > 0.02:
                     zp += (best[1] - zp[i]) * np.clip(1 - np.abs(ss - se) / JOIN_EASE, 0, 1)
                     out["joined"] = out.get("joined", 0) + 1
+    # (two decks that touch, each its own car road's, meet at one height: the shorter road takes the longer's there,
+    # eased over JOIN_EASE m either way along itself. A link's deck beside the Magistrála's by Hlavní nádraží begins
+    # 5 m from the Magistrála's axis, past JOIN_NEAR, and the link the other way crosses its seam mid-run: the seams'
+    # shared corners stood 0.25 and 0.35 m apart in the two decks, a step, two kinks and a grade of 13-18 % each)
+    ri_of = {id(r): ri for ri, r in enumerate(runs_all)}
+    for r in sorted(cars_r, key=lambda r: r["core"][1] - r["core"][0]):
+        ri = ri_of[id(r)]
+        for ja in [j for j, m in driven.items() if ri in m]:
+            ring_a = np.asarray([q[:2] for q in areas[pd.ids[ja]]["r"]], float)
+            for jb in pd.tree.query(pd.polys[ja].buffer(0.05), predicate="intersects"):
+                jb = int(jb)
+                if jb == ja or jb not in driven or ri in driven[jb] or areas[pd.ids[jb]]["c"] in SIDE_CLASSES                         or areas[pd.ids[ja]]["c"] in SIDE_CLASSES:
+                    continue
+                k = shapely.distance(shapely.points(ring_a), pd.polys[jb].boundary) <= 0.05
+                if k.sum() < 2:
+                    continue
+                mid = shapely.Point(ring_a[k].mean(axis=0))
+                if not shapely.dwithin(r["reach"], mid, JOIN_NEAR):  # (the seam may lie just before the run's first sample)
+                    continue
+                best = None
+                for oi in driven[jb]:
+                    o = runs_all[oi]
+                    u = o["line"].project(mid)
+                    if o["kind"] != "car" or oi in driven[ja] or o["core"][1] - o["core"][0] <= r["core"][1] - r["core"][0]                             or u <= 0 or u >= o["line"].length:
+                        continue
+                    d = o["line"].distance(mid)
+                    if best is None or d < best[0]:
+                        best = (d, o["prof"](mid.x, mid.y))
+                if best is None:
+                    continue
+                se = r["line"].project(mid) + r["ss"][0]
+                dz = best[1] - r["prof"](mid.x, mid.y)
+                if 0.02 < abs(dz) <= ALIGN_JOIN / 4:
+                    r["zp"] += dz * np.clip(1 - np.abs(r["ss"] - se) / JOIN_EASE, 0, 1)
+                    out["seamed"] = out.get("seamed", 0) + 1
     if lines:
         _lined(runs_all, pd, lines, out, trace)
     trams = [r for r in runs_all if r["kind"] == "tram"]
@@ -1952,13 +2018,6 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     rtree2 = shapely.STRtree([r["reach"] for r in runs_all])
     far_of = [ri for ri, r in enumerate(runs_all) if r["kind"] == "tram"]
     ftree = shapely.STRtree([runs_all[ri]["line"].buffer(RAIL_SIDE, cap_style="flat") for ri in far_of]) if far_of else None
-    # (a deck is the runs' that drive it at least DRIVE_SHARE as much as the one driving it most: by Hlavní nádraží the
-    # Magistrála's run touched its link's deck at the split, and took the link's corners on their shared edge)
-    driven = {}
-    for ri, r in enumerate(runs_all):
-        for jj, c in r["drives"].items():
-            driven.setdefault(jj, {})[ri] = c
-    driven = {jj: {ri for ri, c in d.items() if c >= DRIVE_SHARE * max(d.values())} for jj, d in driven.items()}
     hit = rtree2.query(pd.polys, predicate="intersects")[0].tolist() if pd.polys else []
     # (a deck is level across its way (the maintainer, 2026-12-07, on the pictures of #1119: "there should be little to
     # no tilt (only to let the water drain)"; the outlying heights "come from lamps, parapets, side stairs", and a
@@ -2068,7 +2127,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                     m = 1
                     while off[(a + m) % n]:
                         m += 1
-                    if sum(seg[(a - 1 + v) % n] for v in range(m + 1)) > WHOLE_FEATURE:
+                    if sum(seg[(a + v) % n] for v in range(m - 1)) > WHOLE_FEATURE:
                         for v in range(m):
                             who[(a + v) % n] = None
                     k += m

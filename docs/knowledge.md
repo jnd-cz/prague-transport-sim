@@ -960,10 +960,47 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   events -> 15: every weighted point up or down the slope pulls the page's reading, 5-10 cm and 4-7 % across) and
   rougher under a car: flat facets meet in kinks and steps and show each corner's own error, which the weighting
   smooths. Neither reading is the better for both.
-- **A track lays a deck from 3 m along it** (`TRAM_MIN`; a road's run needs 6 m, `ALIGN_MIN`): a deck within 1 m of
+- **A track lays a deck from 2 m along it** (`TRAM_MIN`; a road's run needs 6 m, `ALIGN_MIN`): a deck within 1 m of
   a track's rails is its, however short. A culvert's slab by Modřany (-2488, -8570), 61 m², stood 0.69 m off the
   rails with no run to lay it, the worst offset left. 20 runs more; the drive 187 -> 179 events, 28 -> 26 places,
-  track off its deck 33 -> 25 m; 13 short made decks more (200 m²).
+  track off its deck 33 -> 25 m; 13 short made decks more (200 m²). At 3 m the slab over Motolský potok (-5203,
+  -1428), 2.8 m along the tracks (three samples, 2 m from first to last), stayed 0.22 m under the rails; at 2 m it is
+  laid and nothing else in the city moves (179 -> 177 events, 26 -> 25 places).
+- **A fork's arm is its own way's** (`DRIVE_OWN`, #1018, measured 2026-12-08): a deck was only the runs' that drive
+  it at least 0.3 as much as the one driving it most (`DRIVE_SHARE`). The ramps by Kartouzská (-1752, -1418) are one
+  outline of 8,105 m², a trunk and two arms; the south arm's way, 50 m against the trunk's 190, did not count, and
+  the arm kept the survey's corners, one of them 1.5 m under the ramp where the outline meets the next (a doubled
+  vertex): 25 % across, 45 car tilts. A run on a deck along 0.6 of its own length drives it too, if it is longer
+  than `SHORT_RUN`: the 3 and 7 m of track past Dvorecký most's east end fall 0.38 m in 3 m, and the end's corners
+  laid to them put 7 m of track 0.16 m off its deck. The drive 177 -> 133 events, car tilt 79 -> 29.
+- **Corners at the height of the bridge over a ramp** (#1018, measured 2026-12-08): the ramp by K Barrandovu
+  (-1879, -5066) has four corners of its bridge's outline, 9.5 m of it between edges of 6 and 31 m, at 208.3-208.5 m
+  where its carriageway lies at 204.9: the height of the bridge over it. The page's reading of the outline rose up
+  to 2.5 m towards them, so the way read the outline off (over `DRIVE_ON`) along 89 m, did not count as driving it
+  there, and that stretch's corners kept the survey's heights: 28 car tilts of up to 46 %. Two rules: a deck a run
+  drives before and after a stretch where it still lies under the run within `ALIGN_JOIN` is driven along the
+  stretch (each corner still laid only within a storey of the profile); and corners a storey off are another level
+  by their own length along the outline (`WHOLE_FEATURE`), not by the edges beside them, so a short group between
+  long edges is a feature and is laid. The drive 133 -> 98 events, 25 -> 23 places, car tilt 29 -> 1.
+- **Two decks that touch, each its own road's, meet at one height** (`seamed`, #1018, measured 2026-12-08): where
+  the links leave and join the Magistrála by Hlavní nádraží, (1157, -87) and (1187, -93), the seams' shared corners
+  stood 0.25 and 0.35 m apart in the two decks: a step, two kinks and a grade of 13-18 % each. One link's deck
+  begins 5 m from the Magistrála's axis, past `JOIN_NEAR`; the other link crosses its seam mid-run. The shorter road
+  takes the longer's height at the seam (the middle of the corners the two outlines share), eased over `JOIN_EASE`
+  either way along itself; not a sidewalk's seam (its kerb), not over 1 m. 3 seams in the city; the drive 98 -> 85
+  events, 23 -> 21 places (car kinks 5 -> 1, steps 6 -> 2, grades 16 -> 12, no car tilt left). What is left: 43 car
+  edges (a deck narrower than its way's width, Barrandov's ramps 30 of them), 12 grades (9 on the 19 m bridge over
+  the railway at (-1550, -4123), 12-14 % in the survey too), 23 m of track off its deck.
+- **The track's 23 m off its deck are the page's reading; triangles on the decks a track drives take 19 of them**
+  (#1018, measured 2026-12-08 on the same file). Svatovítská's slab over the railway (-1663, 1237), a road area of
+  30 x 15 m falling 4.2 % along the tracks: every corner within 6 cm of the rails, yet the reading 4 m from the upper
+  edge stands 12-14 cm over the slab's plane and 4 m from the lower as far under it (the near edge's points outweigh
+  the far ones), 13 m. Trojský most's south end, 9 m at the seam of two tram decks, the same. Read from triangles
+  only on the decks a track's run drives (the fit's trace), the page's reading elsewhere: 65 events at 20 places,
+  track off its deck 4 m, no tram tilt, the cars' counts the same; on tram-class decks only 75 at 19, 14 m (not
+  Svatovítská's road slab). At half the limits: page 466 at 46 (track off 171 m, tram tilt 75, car tilt 81); tram
+  decks 331 at 44 (98, 17, 81); decks a track drives 289 at 37 (80, 8, 70). Triangles on every deck a track crosses
+  in plan made the cars worse (267 events: the Magistrála over Bolzanova is crossed by the track under it).
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck

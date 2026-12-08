@@ -827,7 +827,8 @@ class Align(unittest.TestCase):
 
     def test_a_lane_that_ends_on_a_carriageway_takes_its_height_there(self):
         """Barrandovský most: a lane's own profile 0.3 m over the carriageway's where it joins it. Its end comes down
-        to the carriageway, eased back along the lane; 38 m on it is its own again. The carriageway does not move."""
+        to the carriageway, eased back along the lane, and so does its deck's seam with the carriageway's; 38 m on it
+        is its own again. The carriageway does not move."""
         f = lambda x, y: np.where(np.asarray(y) > 1.0, 210.3, 210.0)  # noqa: E731
         low = lambda x, y: np.full(np.shape(x), 200.0)  # noqa: E731
         lane = {"p": [[30, 2], [30, 40]], "w": 8, "c": 1, "b": 1}
@@ -836,8 +837,24 @@ class Align(unittest.TestCase):
         out = zd.align([main, ramp], [self.ROAD, lane], [], self.surface(f), self.NO, low)
         self.assertEqual(out["joined"], 1)
         r = np.asarray(ramp["r"], float)
-        self.assertTrue(np.allclose(r[r[:, 1] < 4.5, 2], 210.0 + 0.3 * 2 / zd.JOIN_EASE, atol=0.02))
+        self.assertTrue(np.allclose(r[r[:, 1] < 4.5, 2], 210.0, atol=0.02))
         self.assertTrue(np.allclose(r[r[:, 1] > 39.5, 2], 210.3, atol=0.02))
+        self.assertTrue(np.allclose(np.asarray(main["r"], float)[:, 2], 210.0, atol=0.02))
+
+    def test_two_decks_that_touch_each_its_own_roads_meet_at_one_height(self):
+        """A link's deck beside the Magistrála's by Hlavní nádraží begins 6 m from the Magistrála's axis, past
+        JOIN_NEAR: its own profile is 0.3 m over the carriageway's. The seam's corners take the longer road's height,
+        the link's deck eased to its own over JOIN_EASE m; the carriageway does not move."""
+        f = lambda x, y: np.where(np.asarray(y) > 6.0, 210.3, 210.0)  # noqa: E731
+        low = lambda x, y: np.full(np.shape(x), 200.0)  # noqa: E731
+        link = {"p": [[30, 7], [30, 47]], "w": 8, "c": 1, "b": 1}
+        main = area([(0, -6, 210.0), (60, -6, 210.0), (60, 6, 210.0), (34, 6, 210.0), (26, 6, 210.0), (0, 6, 210.0)])
+        ramp = area([(26, 6, 210.3), (34, 6, 210.3), (34, 47, 210.3), (26, 47, 210.3)])
+        out = zd.align([main, ramp], [dict(self.ROAD, w=12), link], [], self.surface(f), self.NO, low)
+        self.assertEqual((out.get("joined"), out.get("seamed")), (None, 1))
+        r = np.asarray(ramp["r"], float)
+        self.assertTrue(np.allclose(r[r[:, 1] < 6.5, 2], 210.0, atol=0.02))
+        self.assertTrue(np.allclose(r[r[:, 1] > 46.5, 2], 210.3, atol=0.02))
         self.assertTrue(np.allclose(np.asarray(main["r"], float)[:, 2], 210.0, atol=0.02))
 
     def test_a_short_road_on_a_deck_the_survey_draws_even_takes_the_surveys_line(self):
@@ -852,12 +869,46 @@ class Align(unittest.TestCase):
             z = np.asarray(deck["r"], float)[:, 2]
             self.assertEqual((out.get("surveyed", 0), bool(np.allclose(z, 193.25, atol=0.03))), (int(even), even), length)
 
+    def test_a_forks_arm_is_its_own_ways_however_short_beside_the_trunks(self):
+        """The ramps by Kartouzská: one outline, a trunk of 200 m and an arm of 46 m with its own way, less than
+        DRIVE_SHARE of the trunk's. The arm's way lies on the outline along all its length (DRIVE_OWN), so the arm's
+        corners are its: one the survey has 1.5 m under the ramp comes up to it."""
+        f = lambda x, y: np.full(np.shape(x), 200.0)  # noqa: E731
+        trunk = {"p": [[0, 0], [200, 0]], "w": 8, "c": 1, "b": 1}
+        arm = {"p": [[100, 0], [100, 50]], "w": 8, "c": 1, "b": 1}
+        fork = area([(0, -4, 200.0), (200, -4, 200.0), (200, 4, 200.0), (104, 4, 200.0), (104, 30, 198.5), (104, 50, 200.0),
+                     (96, 50, 200.0), (96, 30, 200.0), (96, 4, 200.0), (0, 4, 200.0)])
+        zd.align([fork], [trunk, arm], [], self.surface(f), self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        o = {(q[0], q[1]): q[2] for q in fork["r"]}
+        self.assertAlmostEqual(o[(104, 30)], 200.0, delta=0.05)
+        # (an arm of SHORT_RUN m or less has no profile of its own to speak of: its corners stay)
+        stub = dict(arm, p=[[100, 0], [100, 24]])
+        fork = area([(0, -4, 200.0), (200, -4, 200.0), (200, 4, 200.0), (104, 4, 200.0), (104, 14, 198.5), (104, 24, 200.0),
+                     (96, 24, 200.0), (96, 14, 200.0), (96, 4, 200.0), (0, 4, 200.0)])
+        zd.align([fork], [trunk, stub], [], self.surface(f), self.NO, lambda x, y: np.full(np.shape(x), 190.0))
+        self.assertEqual({(q[0], q[1]): q[2] for q in fork["r"]}[(104, 14)], 198.5)
+
+    def test_corners_at_the_height_of_the_bridge_over_a_ramp_do_not_keep_the_ramp_from_its_way(self):
+        """The ramp by K Barrandovu, a carriageway on its bridge's outline: two corners of the outline, 5 m apart between edges of 40 and 45 m, carry the
+        height of the bridge over it, 3.5 m up. The page's reading of the outline rises towards them, so the way reads
+        it off along the middle; the way drives it before and after, so along the middle too, and the corners there
+        are laid. The two high corners are a feature by their own length, not by the long edges beside them."""
+        f = lambda x, y: np.full(np.shape(x), 200.0)  # noqa: E731
+        road = area([(0, -3, 200.0), (90, -3, 200.0), (90, 3, 200.0), (0, 3, 200.0)])
+        ramp = area([(0, -4, 200.0), (30, -4, 200.3), (45, -4, 200.3), (60, -4, 200.3), (90, -4, 200.0), (90, 4, 200.0),
+                     (50, 4, 203.5), (45, 4, 203.5), (0, 4, 200.0)], cls="deck")
+        zd.align([road, ramp], [dict(self.ROAD, p=[[0, 0], [90, 0]])], [], self.surface(f), self.NO,
+                 lambda x, y: np.full(np.shape(x), 190.0))
+        o = {(q[0], q[1]): q[2] for q in ramp["r"]}
+        self.assertEqual((o[(30, -4)], o[(45, -4)], o[(60, -4)]), (200.0, 200.0, 200.0))
+        self.assertEqual((o[(45, 4)], o[(50, 4)]), (200.0, 200.0))
+
     def test_a_track_lays_a_deck_shorter_than_a_roads_shortest(self):
-        """A culvert's slab under the track by Modřany: 4 m along the track, 0.6 m off its rails. A track's deck
-        within TRAM_JOIN of its rails is its, from TRAM_MIN m; a road's run needs ALIGN_MIN m."""
+        """A culvert's slab under the track over Motolský potok: 2.8 m along the track, 0.6 m off its rails. A track's
+        deck within TRAM_JOIN of its rails is its, from TRAM_MIN m; a road's run needs ALIGN_MIN m."""
         track = {"p": [[0, 0], [40, 0]], "z": [200.0] * 21, "step": 2.0}
-        slab = area([(18, -3, 199.4), (22, -3, 199.4), (22, 3, 199.4), (18, 3, 199.4)], cls="tram")
-        zd.align([slab], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 195.0))
+        slab = area([(18.6, -3, 199.4), (21.4, -3, 199.4), (21.4, 3, 199.4), (18.6, 3, 199.4)], cls="tram")
+        zd.align([slab], [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 199.8))
         self.assertTrue(np.allclose(np.asarray(slab["r"], float)[:, 2], 200.0, atol=0.03))
         road = area([(18, -4, 199.4), (22, -4, 199.4), (22, 4, 199.4), (18, 4, 199.4)])
         out = zd.align([road], [dict(self.ROAD, p=[[0, 0], [40, 0]])], [], self.surface(lambda x, y: np.full(np.shape(x), 200.0)),
