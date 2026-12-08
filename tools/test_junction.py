@@ -34,6 +34,10 @@ SIM = """async ([rec, plan]) => {
   const lastEnd = new Map(), was = new Map(rec.groups.map((g) => [g.id, J.green.has(g.id)]));
   const asks = [...(plan.asks || [])].sort((a, b) => a.t - b.t), pending = [];
   let leaves = [...(plan.leaves || [])], ai = 0;
+  const pulses = [...(plan.pulses || [])].sort((a, b) => a.t - b.t), probes = [...(plan.probes || [])].sort((a, b) => a - b);
+  let pi = 0, qi = 0;
+  out.probes = [];
+  out.pulsed = [];
   const went = (id, go) => { if (auto && tram.has(id)) leaves.push({ t: go + pass, id }); };
   for (let k = 0; k * dt < plan.t; k++) {
     for (const l of leaves.filter((l) => l.t <= J.clock + 1e-9).sort((a, b) => a.t - b.t)) J.leave(l.id);
@@ -44,6 +48,14 @@ SIM = """async ([rec, plan]) => {
       const x = { id: a.id, asked: +J.clock.toFixed(2), ready: a.ready ?? +J.clock.toFixed(2) };
       if (J.green.has(a.id)) { out.served.push({ ...x, go: x.asked }); went(a.id, x.asked); } // (asked while it goes)
       else pending.push(x);
+    }
+    while (pi < pulses.length && pulses[pi].t <= J.clock + 1e-9) {
+      const x = pulses[pi++];
+      out.pulsed.push([x.c, J.pulse(x.c, x.ready ?? J.clock)]);
+    }
+    while (qi < probes.length && probes[qi] <= J.clock + 1e-9) {
+      qi++;
+      out.probes.push(Object.fromEntries([...tram].map((id) => [id, J.waiting(id)])));
     }
     J.update(dt);
     for (const g of rec.groups) {
@@ -135,6 +147,16 @@ def crossing_alone():
     return scene(heads, track, straight())
 
 
+def merge(routes=True):
+    """Two tracks merging at (0, 0) into one going west: one from the south (its head tS 10 m before the switch, a stop
+    40 m before the head on its route), one from the east (tE, 10 m before it, a free track on its route)."""
+    track = straight((0, 1, [(0, -200), (0, 0)]), (1, 2, [(0, 0), (-200, 0)]), (3, 1, [(200, 0), (0, 0)]))
+    heads = [head("tram", "tS", [0, 190000, 1], [[1, 1]]), head("tram", "tE", [2, 190000, 1], [[1, 1]])]
+    rs = [{"edges": [[0, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": [["U1Z1P", 150.0, 0]]},
+          {"edges": [[2, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": []}]
+    return scene(heads, track, straight(), rs if routes else ())
+
+
 def pairs(rec):
     return {frozenset(c[:2]) for c in rec["conflicts"]}
 
@@ -179,6 +201,21 @@ class Paths(unittest.TestCase):
         routes = [{"edges": [[0, 1, 0.0, 400.0]], "stops": [["U1Z1P", 120.0, 0], ["U2Z1P", 300.0, 0]]}]
         h = head("tram", "t", [0, 200000, 1], [[0, 1]])
         self.assertEqual(jn.stops_before(h, routes, track), [["U1Z1P", 80.0]])
+
+
+    def test_the_wire_contacts(self):
+        rec = merge()
+        self.assertIn(frozenset(("tS", "tE")), pairs(rec))
+        cs = {(c["kind"], tuple(c["groups"])): c for c in rec["contacts"]}
+        # (check-in at the stop sign 40 m before tS's head; on tE's free track FREE_IN m out)
+        self.assertEqual(cs[("in", ("tS",))]["at"], [0, 150000, 1])
+        self.assertEqual(cs[("in", ("tE",))]["at"], [2, round((190 - jn.FREE_IN) * 1000), 1])
+        # (past the merging switch one check-out for both ways in, OUT_PAST m past where they meet at least)
+        out = cs[("out", ("tE", "tS"))]
+        self.assertEqual(out["at"][0], 1)
+        self.assertGreaterEqual(out["at"][1] / 1000 + 10, jn.OUT_MIN)
+        self.assertEqual(len(rec["contacts"]), 3)
+        self.assertNotIn("contacts", merge(routes=False))
 
 
 class Controller(unittest.TestCase):
@@ -289,6 +326,39 @@ class Controller(unittest.TestCase):
         # (with no check-out detector, the two calls are one: one green)
         r = self.run_plan(rec, t=400, asks=ask, checkout=False)
         self.assertEqual(r["greens"]["tSW"], 1)
+
+    def test_wire_contacts(self):
+        rec = merge()
+        cid = {(c["kind"], tuple(c["groups"])): c["id"] for c in rec["contacts"]}
+        inS, inE, out = cid[("in", ("tS",))], cid[("in", ("tE",))], cid[("out", ("tE", "tS"))]
+        # (a 2×T3 stops at tS's stop at 50 s, its first collector past the check-in, leaves at 70 s, its second
+        # passing it then; a single T3 reaches the stop sign behind it at 72 s; tE's tram at 60 s)
+        ins = [{"t": 50, "c": inS, "ready": 70}, {"t": 70, "c": inS}, {"t": 72, "c": inS}, {"t": 60, "c": inE}]
+        r = self.run_plan(rec, t=400, pulses=ins, leaves=[])
+        self.safe(r)
+        g1 = next(t for t in r["goes"]["tS"] if t >= 70)
+        # (the 2×T3's collectors check out 1 s apart in its go: the single T3 behind still called, tE's untouched;
+        # the shared check-out is tS's, which goes)
+        two = [{"t": g1 + 6, "c": out}, {"t": g1 + 7, "c": out}]
+        r = self.run_plan(rec, t=400, pulses=ins + two, leaves=[], probes=[g1 + 5, g1 + 8])
+        self.safe(r)
+        self.assertEqual([x for x in r["pulsed"] if x[0] == out], [[out, "tS"], [out, "tS"]])
+        self.assertEqual(r["probes"][0], {"tS": 3, "tE": 1})
+        self.assertEqual(r["probes"][1], {"tS": 1, "tE": 1})
+        # (tE's tram checks out in its go, after tS's ended: the shared check-out is tE's now)
+        gE = next(t for t in r["goes"]["tE"] if t > g1)
+        r = self.run_plan(rec, t=400, pulses=ins + two + [{"t": gE + 6, "c": out}], leaves=[], probes=[gE + 7])
+        self.assertEqual(r["pulsed"][-1], [out, "tE"])
+        self.assertEqual(r["probes"][0]["tE"], 0)
+        # (a check-in of both heads: a call to each, the other's withdrawn when the tram checks out)
+        rec["contacts"].append({"id": "inBoth", "kind": "in", "at": [1, 0, 1], "groups": ["tE", "tS"]})
+        r = self.run_plan(rec, t=400, pulses=[{"t": 100, "c": "inBoth"}], leaves=[], probes=[101])
+        g = min((t, k) for k in ("tE", "tS") for t in r["goes"].get(k, []) if t >= 100)
+        r = self.run_plan(rec, t=400, pulses=[{"t": 100, "c": "inBoth"}, {"t": g[0] + 6, "c": out}], leaves=[],
+                          probes=[101, g[0] + 7])
+        self.assertEqual(r["probes"][0], {"tS": 1, "tE": 1})
+        self.assertEqual(r["pulsed"][-1], [out, g[1]])
+        self.assertEqual(r["probes"][1], {"tS": 0, "tE": 0})
 
     def test_a_crossing_alone_rests_on_the_trams(self):
         rec = crossing_alone()

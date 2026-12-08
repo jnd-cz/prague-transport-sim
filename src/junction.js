@@ -35,6 +35,11 @@
 //   the one before it is still in the junction keeps its call when the first checks out. A green that ended with a
 //   tram not checked out is offered again, RETRIES times more, before its call is dropped (the maintainer on #33,
 //   2026-12-07; how Prague's controllers count it is still to be found out). With no detector, one go per call.
+// - **Trolley wire contacts** (the record's `contacts`, tools/junctions.py; the maintainer on #33, 2026-12-08): pulse()
+//   is one current collector passing one, anonymous, so a 2×T3 checks in and out twice (its second collector checks in
+//   only as it leaves the stop) and its two calls are two. A check-in of several groups (heads at one stop line) is one
+//   call to each: the tram's way is known only when it checks out, and its calls to the others are withdrawn then. A check-out of several groups (past a merging switch) is the
+//   group's that goes now, else the one whose go ended last.
 
 export const AMBER = 3;        // s of amber after a car's green; a tram head's warning (src/game.js 'warn') as long
 export const REDAMBER = 2;     // s of red and amber before a car's green (src/traffic.js lightAspect)
@@ -70,6 +75,8 @@ export class Junction {
     // (checkout: tram group id -> its trams' calls in the order they checked in, each { ready, who, offered, waiting }:
     // asking for a green, or given one (offered greens so far) and not checked out yet)
     this.calls = new Map();
+    this.contacts = new Map((rec.contacts ?? []).map((c) => [c.id, c]));
+    this.pulses = 0;           // (a tag for each check-in of several groups)
     this.cycle = cycle;
     this.share = this._shares();
     this.clock = clock;
@@ -165,8 +172,13 @@ export class Junction {
   // a tram passed the group's check-out detector: the oldest call is done (trams on one track keep their order)
   leave(id) {
     if (!this._counted(id)) { this.requests.delete(id); return; }
-    this.calls.get(id)?.shift();
+    const c = this.calls.get(id)?.shift();
     this._sync(id);
+    // (a check-in of several groups: the tram went this way, the others' calls of it withdrawn)
+    if (c?.tag != null) for (const [other, xs] of [...this.calls]) {
+      const keep = xs.filter((x) => x.tag !== c.tag);
+      if (keep.length !== xs.length) { this.calls.set(other, keep); this._sync(other); }
+    }
   }
 
   // whether a group's call is registered (a tram head's call bar lit): asked and not yet served, checked out or dropped
@@ -192,14 +204,43 @@ export class Junction {
   // a tram's call (ready: the clock it can go from, its departure at the stop before; now where omitted) or a walker's
   // button: the group asks for its stage. With checkout each call is one more tram, unless `who` names a tram that
   // already called (its ready time moved: it reached the stop before after checking in)
-  request(id, ready = this.clock, who = null) {
+  request(id, ready = this.clock, who = null, tag = null) {
     if (!this.byId.has(id)) return;
     if (!this._counted(id)) { this.requests.set(id, Math.min(this.requests.get(id) ?? Infinity, ready)); return; }
     const cs = this.calls.get(id) ?? [];
     const c = who !== null ? cs.find((x) => x.who === who) : null;
-    if (c) { if (c.waiting) c.ready = ready; } else cs.push({ ready, who, offered: 0, waiting: true });
+    if (c) { if (c.waiting) c.ready = ready; } else cs.push({ ready, who, tag, offered: 0, waiting: true });
     this.calls.set(id, cs);
     this._sync(id);
+  }
+
+  // a current collector passed trolley wire contact `cid` (ready: for a check-in, the clock the tram can go from):
+  // the groups it called, or the group it checked out of
+  pulse(cid, ready = this.clock) {
+    const c = this.contacts.get(cid);
+    if (!c) return null;
+    const gs = c.groups.filter((id) => this.byId.has(id));
+    if (c.kind === 'in') {
+      const tag = gs.length > 1 ? ++this.pulses : null;
+      for (const id of gs) this.request(id, ready, null, tag);
+      return gs;
+    }
+    if (!this.checkout) return null;
+    const id = this._checkedOut(gs);
+    if (id !== null) this.leave(id);
+    return id;
+  }
+
+  // (which of a check-out's groups, with a call, a collector came from: the one that goes now, else the one whose go
+  // ended last; a tram clears the junction after its warning, when its call already asks again)
+  _checkedOut(gs) {
+    let best = null, score = -Infinity;
+    for (const id of gs) {
+      if (!this.calls.get(id)?.length) continue;
+      const s = this.open(id) ? Infinity : this.endedAt.get(id) ?? -1e9;
+      if (s > score) { best = id; score = s; }
+    }
+    return best;
   }
 
   // a tram committed to the junction (too close to stop when its warning comes): its stage held, PHASE_HOLD s at most
