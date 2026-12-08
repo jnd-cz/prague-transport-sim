@@ -405,6 +405,42 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     Ústřední dílny's dual-gauge test track (three axes of one track, 0.14-0.45 m apart; one kept), a 2 m leftover at
     Hloubětín's hall door; Smíchov's disconnected link (the maintainer, #934).
   - OSM has 17.8 km of depot and yard track DI lacks (Hloubětín 3.2 km, Motol 2.8, Pankrác 2.7): #1037.
+- **OSM's depot tracks where DI has none** (#1037, `tools/osm_tracks.py`, in the network since graph 5aebb959;
+  maintainer, #1037: OSM-only tracks are kept, fitted exactly where they meet, and where the two disagree DI wins
+  unless OSM's way is the newer). OSM draws 17.9 km of `railway=tram` farther than 3 m from every edge of the network,
+  17.8 km of it `service=yard`.
+  - **How far OSM is off where both have a track** (`osm_tracks.py --calibrate`, every way sampled each 2 m, a sample
+    within 3 m of the network; the 2026-12 extract against the network without OSM's edges):
+
+    | OSM's kind | km of ways | samples | median | 90 % | 95 % | 99 % |
+    |---|---|---|---|---|---|---|
+    | street (no `service`) | 311.9 | 158,866 | 0.12 m | 0.42 m | 0.60 m | 1.26 m |
+    | yard | 41.5 | 12,567 | 0.16 m | 0.56 m | 0.80 m | 1.98 m |
+    | siding | 1.9 | 967 | 0.10 m | 0.31 m | 0.38 m | 0.51 m |
+
+    So a yard track of OSM's is within a rail's gauge of DI's nearly everywhere, and a track 3 m off is another track.
+  - **Joined where they meet** (`extend`, 183 edges, 18.26 km, all yard): OSM's ways are cut at the nodes two of them
+    share. A segment under 60 % of whose samples lie within 1.5 m of the network, and 6 m of it farther than 3 m, is
+    OSM's alone. Its end is put on the network three ways: where it leaves an edge near the edge's dead end it goes on
+    from that end (33: DI draws the first metres into a hall, OSM's hall track starts at the door 4 m before DI's
+    end; joined at OSM's own node this left 22 stubs of 3.9 m beside the hall tracks); at a node OSM shares with
+    track the network has, on the nearest point of the edge within 3 m, the edge split there (6); else at one of
+    OSM's own nodes. The end's move onto the network (2.61 m at most) is taken out of the run over 15 m.
+  - **A connector that leaves DI's track at a flat angle** is never 3 m from it for 6 m: a segment left out that
+    leads to a node of OSM's own track off the network is taken in (33 m: Hloubětín's west hall tracks hung on one of
+    13 m, the fan behind the hall on one of 20 m, each leaving a switch nobody passed).
+  - **Street track OSM alone has is a disagreement, not a gap** (3 ways, 331 m, listed in the network's report, not
+    added): way 30747782 at Geologická runs up to 5.2 m off DI's two tracks for 218 m, way 476039096 in Křižovnická
+    3.4 m off for 107 m (each joined as a second edge it cut a DI edge of 214 m out of the drivable network and left a
+    107 m dead end), and a 5.5 m way 275 m from any track.
+  - **A group OSM joins to nothing stays out** (1: 235 m at Ústřední dílny, way 462566288; no tram gets there).
+  - **A switch's branch as OSM draws it** leaves its track at up to 35° over 6 m where DI's leaves within 16° over
+    its look: a pass at one of OSM's nodes takes that (`di_network.OSM_TURN`, `OSM_LOOK`), only where one of the two
+    edges is OSM's.
+  - **The drivable-network check on it** (`tools/graph_drive.py`, graph 5aebb959: 2,582 edges, 364.4 km, 3,001
+    passes): 0 edges outside the drivable network, all 358 depot runs with a way to or from a hall, every switch
+    connected (the three "OSM switch, no node" findings of the network without OSM's tracks, at Žižkov and Hloubětín,
+    are gone); all 574 of the timetable's shapes covered.
 - **DI's scatter and joints** (#237): a curve through DI's points within 2 cm reads a 25 m radius over 2 m from scatter
   alone, so a radius is read over 5 m and only a kink over 2 m. Record ends meeting at a fork lie up to 0.5 m apart
   (their mean up to 12 cm off the straight track), some record joints step sideways by up to 26 cm (Čechův most's
