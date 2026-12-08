@@ -8,7 +8,8 @@ reading and against the line files:
 data/city.placement.json (tools/city_placement.py, #1025) is read along each line's route and opposite route
 (data/lineN.json `route.path`, `.pathBack`):
 - **the same as the tools:** the signal records the page reads (each with the way out or in its route takes) are
-  tools/city_placement_check.py `walk_signals`'s on the same pieces, in the same order: id, rule and stop line;
+  tools/city_placement_check.py `walk_signals`'s on the same pieces, in the same order: id, rule and stop line; the
+  facing switches' records (#1057) `walk_switches`'s: id and contact;
 - **against the line file** (its own direction, printed, as #1026's check): the signals by their stop line within
   3 m and rule, the stops by name and stop point within 3 m (the line's beside its sign, else 6 m past its timetable point), the crossings within 1 m; the second direction's counts.
 
@@ -39,6 +40,7 @@ RUN = """async ([line, key]) => {
   const along = new PlacementAlong(new GraphRoute(graph, data.route[key]));
   return {
     records: along.signalRecords(pl.signals).map(({ r }) => [r.id, r.rule, r.at]),
+    switches: along.switches(pl.switches || []).map((w) => [w.id, w.s, w.contact]),
     signals: along.signals(pl.signals), stops: along.stops(pl.stops), crossings: along.crossings(pl.crossings),
     roads: along.roads(pl.roads).length,
   };
@@ -65,6 +67,43 @@ def tool_records(pieces, signals):
     for k, p in enumerate(w.pieces):
         w.on[(p[0], p[1])].append(k)
     return [[r["id"], r["rule"], list(r["at"])] for _, _, r in cpc.walk_signals(w, signals)]
+
+
+def tool_switches(pieces, switches):
+    """tools/city_placement_check.py walk_switches on the route's pieces: [id, s, contact's s] (s in the graph's metres,
+    as the page's GraphRoute measures them)."""
+    import city_placement_check as cpc
+    w = walk_of(pieces)
+    return [[r["id"], scaled(w, s), scaled(w, cpc.on_walk(w, r["contact"]))] for s, r in cpc.walk_switches(w, switches)]
+
+
+def scaled(w, s):
+    """A walk's s (its piece's s0 plus the edge metres in) as the page's GraphRoute gives it: the metres in scaled by
+    the piece's (s1 - s0) / |to - from|, which the file's rounding leaves off 1 (0.04 m on a long piece of line 23)."""
+    if s is None:
+        return None
+    for _, _, f, t, s0, s1 in w.pieces:
+        if s0 - 1e-6 <= s <= s0 + abs(t - f) + 1e-6:
+            return s0 + (s - s0) * ((s1 - s0) / abs(t - f) if abs(t - f) > 1e-9 else 1.0)
+    return s
+
+
+def walk_of(pieces):
+    """The route's pieces as a walk, measured as the page's GraphRoute measures them: by the line file's s0/s1 where
+    it has them (|to - from| summed drifts from those by the file's rounding, 0.1 m over line 9's 20 km)."""
+    import city_placement as cp
+    w = cp.Walk.__new__(cp.Walk)
+    w.pieces, s = [], 0.0
+    for e, d, f, t, s0, s1 in pieces:
+        if s0 is None:
+            s0, s1 = s, s + abs(t - f)
+        w.pieces.append((e, d, f, t, s0, s1))
+        s = s1
+    w.starts = [p[4] for p in w.pieces]
+    w.on = defaultdict(list)
+    for k, p in enumerate(w.pieces):
+        w.on[(p[0], p[1])].append(k)
+    return w
 
 
 def pairs(a, b, tol):
@@ -101,6 +140,15 @@ class Along(unittest.TestCase):
                     d = read(f"line{line}.json")
                     got = {k: page.evaluate(RUN, [line, k]) for k in ("path", "pathBack") if d["route"].get(k)}
                     for k, g in got.items():
+                        want_sw = tool_switches(d["route"][k], pl.get("switches") or [])
+                        got_sw = g["switches"]
+                        def off(x, y):
+                            return x is None or y is None or x[0] != y[0] or abs(x[1] - y[1]) > 0.01 or (
+                                (x[2] is None) != (y[2] is None)) or (x[2] is not None and abs(x[2] - y[2]) > 0.01)
+                        bad = [(x, y) for x, y in zip(got_sw + [None], want_sw + [None]) if (x or y) and off(x, y)]
+                        if bad:
+                            fails.append(f"line {line} {k}: the page's switches differ from the tool's: {len(got_sw)} / "
+                                         f"{len(want_sw)}, {len(bad)} apart, first {bad[0]}")
                         want = tool_records(d["route"][k], pl["signals"])
                         if g["records"] != want:
                             i = next((i for i, (x, y) in enumerate(zip(g["records"], want)) if x != y), min(len(want), len(g["records"])))

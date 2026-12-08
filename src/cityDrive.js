@@ -21,7 +21,7 @@
 // and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
-import { Tram } from './tram.js';
+import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
@@ -149,9 +149,18 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     reporter: { isOpen: false, open() {} }, inspect: { active: false, key() { return false; }, toggle() {} },
   };
   // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
-  // its contacts in the wire and the radio the ride has none of)
+  // the radio the ride has none of; a contact in the wire works as the pantograph passes under it, below)
   // (set before the game's controls, and heard before them: the ride has no autopilot yet, so its key is not theirs
   // to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners were set)
+  // A facing switch's overhead contact (the build's, src/rideLists.js; #1057): the pantograph passing under it with
+  // current throws a two-way switch to its diverging leg, coasting to its straight one (src/game.js, D 1/2 § 25)
+  const contactAhead = () => (lists && lists.made === ride.made ? lists.switches.find((w) => w.contact != null && w.contact > ride.s - PANTO_FROM_FRONT - 0.01) : null);
+  const work = (w, current) => {
+    const n = ride.nextSwitch(80);
+    if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
+    ride.throwNext(1 - n.set);
+  };
+  const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
   addEventListener('keydown', (e) => {
     if (actionOf(e.key) === 'autopilot') { e.stopImmediatePropagation(); return; }
     if (e.code !== 'Tab' && e.key !== 'Tab') return;
@@ -194,7 +203,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
   const stepOnce = (h) => {
     controls.hold(h);
+    // (a contact the pantograph passes under in this step works its switch, by the current the tram draws there)
+    lists?.refresh();
+    const w = contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
     game.update(h, controls.input);
+    if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { worked.push({ s: w.s, current: tram.drawing }); work(w, tram.drawing); }
     remade();
     time += h;
     if (trams) { const q = ride.at(ride.s); trams.step(time, q[0], q[1]); }
@@ -235,8 +248,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       const st = ride.following ? ride.lineStops(lists, ride.s)[0] : null;
       if (st) head += `next stop ${st.name}: ${Math.max(0, st.target - ride.s).toFixed(0)} m\n`;
     } else if (asked) head = `no route ${asked} in the timetable's routes: the ride is free\n`;
+    // (a facing switch's contact in the wire ahead: what the pantograph under it does, #1057)
+    const n = ride.nextSwitch(), c = contactAhead();
+    const under = c && n && Math.abs(c.s - n.s) < 1 ? `switch in ${n.dist.toFixed(0)} m, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)\n` : '';
     const clockText = `${clockOf(time)}${trams ? `   ${trams.count} trams on the way, ${trams.near.size} near` : ''}\n`;
-    return `${head}${clockText}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
+    return `${head}${clockText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   const frame = (now) => {
     requestAnimationFrame(frame);
@@ -269,7 +285,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, game, hud, audio, controls, lamps, mirror, pad, touch, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, paused: false,
     get time() { return time; }, set time(v) { time = v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
   window.ride = api;

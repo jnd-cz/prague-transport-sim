@@ -64,13 +64,14 @@ class LineMap:
 
 
 def resolve(rec, w):
-    """The record as the route of walk w reads it: the way out its route takes, if listed; None where it has none."""
+    """The record as the route of walk w reads it: the way out its route takes, if listed; None where it has none. A
+    signal is looked for by its s0 either way, a switch (`trunk`) by its fork the way it is faced."""
     ways = rec.get("ways")
     if not ways:
         return rec
-    e, m = rec["s0"]
+    e, m = rec["s0"] if "s0" in rec else rec["at"]
     seq = back = None
-    for dd in (1, -1):
+    for dd in ((rec["dir"], -rec["dir"]) if "trunk" in rec else (1, -1)):
         if any(min(w.pieces[k][2:4]) - 1e-6 <= m <= max(w.pieces[k][2:4]) + 1e-6 for k in w.on.get((e, dd), ())):
             seq, back = set(cp.ahead(w, e, dd, m)), set(cp.behind(w, e, dd, m))
             break
@@ -91,6 +92,25 @@ def on_walk(w, place, dirs=(1, -1)):
         if s is not None:
             return s
     return None
+
+
+def walk_switches(w, switches):
+    """The facing switches' records on the walk, read as its route reads them (src/placementAlong.js switches):
+    [(s, record)] by s, where the walk leaves the fork's node by the record's trunk."""
+    out = []
+    for rec in switches:
+        e, m = rec["at"]
+        for k in w.on.get((e, rec["dir"]), ()):
+            pe, pd, f, t = w.pieces[k][:4]
+            if not (min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6) or k == len(w.pieces) - 1:
+                continue
+            if pe * 2 + (1 if pd > 0 else 0) != rec["trunk"]:
+                continue
+            r = resolve(rec, w)
+            if r is not None:
+                out.append((w.pieces[k][4] + abs(m - f), r))
+            break
+    return sorted(out, key=lambda q: q[0])
 
 
 def walk_signals(w, signals):

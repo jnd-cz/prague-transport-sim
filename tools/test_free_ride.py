@@ -96,10 +96,15 @@ DRIVE = """async () => {
       next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
   }
   if (!n1) return out;
-  const leg1 = n1.legs[n1.set];
+  // (its overhead contact, where the build placed one, #1057: under it drawing current the switch goes to its diverging
+  // leg, coasting to its straight one; the leg it lies in otherwise)
+  const f1 = L ? L.switches.find((w) => Math.abs(w.s - n1.s) < 1) : null;
+  out.first.contact = f1?.contact ?? null;
+  let leg1 = n1.legs[n1.set];
   T.eq.setLever(5);
   A.step(0.05, 400); // (20 s on the last drive step)
   out.after20 = { v: T.v, s: R.s - out.start.s };
+  const w0 = A.worked ? A.worked.length : 0;
   // (#1123) the cab view, on drive: the frame's canvas drawn on, the mirror's picture made, the desk's numbers the tram's
   await frames(4);
   const cv = Q('#cabFrame'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
@@ -111,10 +116,13 @@ DRIVE = """async () => {
   out.desk = desk();
   out.motor = { ...A.audio.params };
   past(n1);
-  out.took1 = { edge: R.route.pieces[n1.piece + 1].edge, leg: leg1 >> 1, at: here(), wrong: R.place.log.wrong };
+  const w1 = (A.worked || []).slice(w0).find((w) => Math.abs(w.s - n1.s) < 1);
+  if (w1 && n1.legs.length === 2 && !!f1.routeDiverging !== w1.current) leg1 = n1.legs[1 - n1.set];
+  out.took1 = { edge: R.route.pieces[n1.piece + 1].edge, leg: leg1 >> 1, at: here(), wrong: R.place.log.wrong, worked: w1 ?? null };
   // (the frogs: every axle over the first switch's, heard with the frame after it)
   await frames(2);
   out.frogs = { points: A.audio.trace.filter((x) => x.e === 'points').length, events: [...new Set(A.audio.trace.map((x) => x.e))].sort(), listed: A.audio.frogs.length };
+  A.contacts = false; // (the next switch Tab's alone)
   // the next one thrown to its other leg
   const n2 = R.nextSwitch(4000);
   out.second = n2 && { dist: n2.dist, legs: n2.legs.length, set: n2.set };
@@ -246,7 +254,8 @@ def main():
         check(r.get("first"), "no switch faced within 4 km of the start")
         if r.get("took1"):
             check(3 < r["after20"]["v"] < 20 and r["after20"]["s"] > 40, f"20 s on drive: {r['after20']}")
-            check(r["took1"]["edge"] == r["took1"]["leg"] and r["took1"]["wrong"] == 0, f"the first switch as it lay: {r['took1']}")
+            check(r["took1"]["edge"] == r["took1"]["leg"] and r["took1"]["wrong"] == 0, f"the first switch as it lay, or as its contact set it: {r['took1']}")
+            check(r["first"].get("contact") is None or r["took1"]["worked"], f"the first switch's contact at {r['first'].get('contact')} not passed: {r['took1']}")
             on_rail(r["took1"]["at"], "past the first switch")
         check(r.get("second"), "no second switch faced within 4 km")
         if r.get("took2"):
