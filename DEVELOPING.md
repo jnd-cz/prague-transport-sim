@@ -128,8 +128,13 @@ All lines share one frame: S-JTSK metres from the Marian column (`tools/geo.py`)
 
 The whole chain for a line (logs in `reports/rebuild/`): `build_line` first, then its independent steps
 side by side; `--parallel` also builds the lines side by side, as many as free memory holds (~2.5 GB each).
-A line takes ~2-4 min to its street surfaces; then its ground (4-10 min a line, up to 21 GB), the network on it and
-the build ID, one line after another (#702):
+A line takes ~2-4 min to its street surfaces; then its ground (5-15 min a line, 5 to 12 GB), the network on it and
+the build ID (#702), the lines side by side as free memory holds them (`rebuild.GROUND_GB`). The city's steps run
+each when the steps whose files it reads have ended (`rebuild.WAITS`, `WAITS_AFTER`; `test_rebuild.py` holds the
+table against what each step read in its last recorded run), the city mesh is built beside the heights, and the
+city's steps after the heights run beside the lines' ground, but for the street surface, which sizes its pool by
+the memory free at its start and so runs after both (#1157: batch N's 4 h 10 min were mostly one core; the
+step cache's last runs give 2 h 24 min for the same steps so ordered, the tiles as before):
 
 ```bash
 python -P -E tools/rebuild.py 17 22          # or all lines: python -P -E tools/rebuild.py --parallel
@@ -919,9 +924,9 @@ starts and finishes (first on the page: maintainer, #1142), what waits for the u
 questions, issues labelled `needs-user`, the review sets' unanswered findings counted as the review directory counts
 them), the agents' sessions of the last 48 h and the board. A running job shows its share of its expected time and the
 steps in its turn; a running rebuild also its steps (#1142, `rebuild_progress`), read from its checkout's
-`reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the step logs written since the
-run began that no ended step names (the lines' steps side by side; of the city's and the heights', one after another,
-the newest), each with the time and the last line of its output and its last recorded seconds from the step cache. A
+`reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the starts in it that no end
+answers (`rebuild.py` writes a line as a step starts, #1157; for a timeline without them, an older checkout's, the
+step logs written since the run began that no ended step names), each with the time and the last line of its output and its last recorded seconds from the step cache. A
 log's line is cut to 160 characters and the home folder in it written `~`. Then the sites and the data (#1142): each
 deploy target's last deploy (its version, when, the data snapshot, the site's files and bytes as served, what that
 deploy sent, a failed one since), and the built data's and the sources' current snapshots with their dates and sizes
@@ -1324,7 +1329,8 @@ the pinned #291 and only proposes.
   `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
   runs (a command's script and its option names) in `history.jsonl` beside the tickets. `rebuild.py` states what a
   full run of its lines takes, from each step's last recorded run in the step cache (`rebuild.full_time`: the
-  city's steps, the lines one after another or side by side, the heights, the ground), at least the history's median
+  city's steps by their longest chain, the lines one after another or side by side, the heights, the longer of the
+  ground and the city's steps beside it, the city's street surface), at least the history's median
   where steps have no record: a rebuild whose cache skips steps runs under it, a full one is measured against a
   full one (the median of `rebuild.py` mixed both, 50 min against 141 for a full run; the estimate before each full
   run this week: 111 min for one of 110, 162 for one of 141, 160 for 2026-12-02's evening run). `--no-limit`
