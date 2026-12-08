@@ -18,8 +18,8 @@
 // - **Holds:** a tram committed to the junction (too close to stop when its go ends) holds its group (`hold`).
 // - **Cars and walkers:** the line's car lanes and walkers' crossings (data/lineN.network.json) are bound to a signal,
 //   'along' the tram street or 'cross' it; they show the junction's car (walkers') groups that do not meet the signal's
-//   tram group (along) or that do (cross). Where the junction has no such group: along with the oncoming trams' go,
-//   across while no tram group of the junction goes or is about to.
+//   tram group (along) or that do (cross). Where the junction has no such group: along while no car group across goes,
+//   across while neither the signal's tram group nor the oncoming trams' goes or is about to (amber first).
 // - **Buttons:** a walkers' group with a button is pressed about every BUTTON s (the old on-demand crossing's two
 //   minutes), from the run's random stream.
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
@@ -34,6 +34,7 @@ export const LOCK = 10;       // s a tram stands at its red stop line with no ca
 export const STAND = 15;      // m before its stop line a tram standing counts as standing at it
 export const EXCHANGE = 15;   // s: a late tram at the stop before is ready this long after it checks in (its passengers
                               // off and on, a fixed delay: the maintainer on #33, 2026-12-08)
+const SOON = 5;               // s: a car light the controller does not know turns for a tram call due this soon
 const BACK = 60;              // m before the oncoming track's crossing its head's stop line is looked for
 const WARM = 75;              // s a controller runs before the game, a random share of it (its phase at the start)
 
@@ -228,7 +229,14 @@ export class LineJunctions {
   // a car lane's light bound to the signal: 'green' | 'amber' | 'red' | 'redamber'
   carAspect(sig, kind) {
     const J = sig.jn.J, gs = this._groups(sig, 'car', kind === 'cross');
-    if (!gs.length) return this._without(sig, kind === 'cross') ? 'green' : 'red';
+    if (!gs.length) {
+      // (no such group: green while _without says so; turned red, AMBER s of amber first)
+      const go = this._without(sig, kind === 'cross'), m = (this.fall ||= new Map()), k = `${sig.key}|${kind}`;
+      const was = m.get(k);
+      if (go) { m.set(k, null); return 'green'; }
+      if (was === null || was === undefined) m.set(k, was === null ? J.clock : -Infinity);
+      return J.clock - m.get(k) < AMBER ? 'amber' : 'red';
+    }
     const as = gs.map((id) => J.aspect(id));
     for (const a of ['green', 'amber', 'redamber']) if (as.includes(a)) return a;
     return 'red';
@@ -241,10 +249,18 @@ export class LineJunctions {
     return gs.some((id) => J.aspect(id) === 'green') ? 'green' : 'red';
   }
 
-  // (no group of the kind: along with the oncoming trams' go; across while no tram group goes or is about to)
+  // (no group of the kind: along while the cross street's cars stand; across while neither the signal's tram group nor the
+  // oncoming trams' goes, is about to, or has a call due within SOON s: the controller knows no such cars, so they stop
+  // before a tram's go comes. Not every tram group of the junction: one going to an empty track beside other cars kept
+  // these red nearly always, their queues on the track, line 17 seed 3 late 148 s against 24)
   _without(sig, cross) {
-    const J = sig.jn.J;
-    if (!cross) return this.tram(sig, true) === 'go';
-    return !J.groups.some((x) => x.kind === 'tram' && (J.open(x.id) || J.starting.has(x.id)));
+    if (!cross) {
+      // (along: while no car group across the tram's way goes or is about to; with the oncoming trams' go alone, a
+      // junction whose trams go on demand kept them red nearly always)
+      const J = sig.jn.J;
+      return !this._groups(sig, 'car', true).some((id) => J.open(id) || J.starting.has(id));
+    }
+    const busy = (J, g) => g && (J.open(g) || J.starting.has(g) || (J.requests.get(g) ?? Infinity) <= J.clock + SOON);
+    return !busy(sig.jn.J, sig.jn.g) && !busy(sig.jn.bJ, sig.jn.back);
   }
 }
