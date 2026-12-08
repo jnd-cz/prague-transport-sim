@@ -248,9 +248,13 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 async function buildCity() {
   await load.parts(WORLD_PARTS);
   if (data.features) loadFurniturePack();
-  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects });
+  // (what the tiles of this build hold in the line's place: the bridge models where the build cut them for the tiles,
+  // the zebras' paint and the survey's decks where the index names their layers; the tunnels stay the line's, #1152)
+  const L = tileObjects ? groundFile.index.layers : {};
+  const fromTiles = tileObjects && new Set(['buildings', ...(L.buildings?.bridges === 1 ? ['bridges'] : []), ...['zebras', 'decks'].filter((l) => l in L)]);
+  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
   if (tileObjects) {
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees'], lookup: groundTiles.lookup });
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l))], lookup: groundTiles.lookup });
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   }

@@ -103,13 +103,27 @@ def main():
             fails.append(what)
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
-    check(r["settled"] and r["layers"] == ["buildings", "trees"], f"the tiles' buildings and trees alone, settled ({r['layers']})")
+    # (the zebras' paint and the survey's decks too where the build's index names their layers, batch N on; no tunnels,
+    # no rails, no placed objects: those stay the line's)
+    more = [x for x in ("zebras", "decks") if x in index["layers"]]
+    check(r["settled"] and r["layers"] == ["buildings", "trees", *more], f"the tiles' buildings, trees and {more or 'no more'}, settled ({r['layers']})")
+    t = r["times"]
+    for layer, part in (("zebras", "zebras"), ("decks", "DTM streets")):
+        if layer in more:
+            # (the decks' part still holds the wire's scan under the bridge models, 107 ms on line 23, until the wire
+            # is the city's file's: with the decks built here the part took 614 ms, batch N's data, 2026-12-08)
+            check(t[part] < (250 if layer == "decks" else 20), f"the page builds no {layer} of its own: '{part}' {t[part]:.0f} ms")
+    if index["layers"].get("buildings", {}).get("bridges") == 1:
+        check(t["buildings"] < 50 and r["lineBuildings"] == 0, f"nor a bridge model: 'buildings' {t['buildings']:.0f} ms, {r['lineBuildings']} meshes")
     check(r["times"]["trees"] == 0 and not r["treeLog"] and r["lineTrees"] == 0, f"the page builds no tree ({r['times']['trees']} ms, {r['lineTrees']} of its own meshes)")
     check((drawn & has) <= held, f"every tile the ground draws has its objects: missing {sorted((drawn & has) - held)[:4]}")
     check(want <= held and len(held) > len(drawn & has), f"and every tile to the fog's end round the camera: {len(held)} held, {len(drawn & has)} of them drawn in detail")
+    print("     the world's parts, ms: " + ", ".join(f"{k} {v:.0f}" for k, v in r["times"].items() if isinstance(v, (int, float))), flush=True)
     f = r["fetched"]
-    check(f["buildings"] > 0 and f["trees"] > 0 and not (f["pieces"] or f["features"] or f["zebras"] or f["tunnels"] or f["decks"]),
-          f"buildings and trees fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants in {f['tiles']} tiles")
+    check(f["buildings"] > 0 and f["trees"] > 0 and not (f["pieces"] or f["features"] or f["tunnels"])
+          and all(f[x] > 0 for x in more) and not any(f[x] for x in ("zebras", "decks") if x not in more),
+          f"buildings, trees and {more or 'no more'} fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants, "
+          f"{f['zebras']} zebra bars, {f['decks']} deck triangles in {f['tiles']} tiles")
     recs = tile_trees(serve.ROOT, index, held)
     # (a crown's place is a 32-bit float's: each within 5 cm of a record no other crown took)
     cells = {}

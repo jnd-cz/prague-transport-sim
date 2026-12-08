@@ -119,9 +119,11 @@ function styleOn(route, ground, n, x, y) {
   return ground.profile.onBack(n.s, lateralOf(route, n, x, y)) ? ground.styles.atBack(n.s) : ground.styles.at(n.s);
 }
 
-// `tileObjects`: the buildings and the trees are the city's tiles' (src/tileObjects.js, #1145): of the buildings only
-// the bridge models are built here, and no tree.
+// `tileObjects`: what the city's tiles draw in this world's place (src/tileObjects.js, #1145), a set of 'buildings'
+// (with the trees), 'bridges' (the bridge models as the build cut them for the tiles), 'zebras' and 'decks' (the
+// survey's decks and roofs); false: the line's own, built here.
 export async function buildWorld(scene, data, route, ground, onPart = null, { tileObjects = false } = {}) {
+  const tiled = (part) => !!tileObjects && tileObjects.has(part);
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
   group.userData.near = new NearBatches(); // the small things drawn near the camera only (src/nearbatch.js, #610)
@@ -349,7 +351,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null, { ti
   ground.dtm?.seal(); // (the survey's heights are final from here: its lookups from typed arrays, #244, #245)
   // (the contact wire's height under the bridge models first: the survey's slabs over a track hang no lower, #71)
   if (data.geo?.buildings?.arr) bridgeWire(data, ground);
-  if (ground.dtm) buildDtm(group, ground);
+  if (ground.dtm && !tiled('decks')) buildDtm(group, ground);
   await mark('DTM streets');
 
   buildRoads(group, data, ground, trackDist, pedestrianCrossings, tunnelRoads);
@@ -412,7 +414,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null, { ti
   buildTrackSupport(group, route, ground);
   await mark('track support');
 
-  buildZebras(group, data, ground, trackDist);
+  if (!tiled('zebras')) buildZebras(group, data, ground, trackDist);
   await mark('zebras');
 
   buildBridges(group, data, route, ground);
@@ -420,11 +422,12 @@ export async function buildWorld(scene, data, route, ground, onPart = null, { ti
   buildRoadPortals(group, mouths, ground.terrain);
   await mark('bridges + tunnels');
 
-  if (data.geo?.buildings?.arr) buildLod2(group, data, route, ground, tileObjects);
-  else if (!tileObjects) buildOsmBuildings(group, data, route, ground);
+  // (the tiles' buildings without their bridges, a build before batch N: the bridge models alone are built here)
+  if (data.geo?.buildings?.arr) { if (!tiled('bridges')) buildLod2(group, data, route, ground, tiled('buildings')); }
+  else if (!tiled('buildings')) buildOsmBuildings(group, data, route, ground);
   await mark('buildings');
 
-  const trees = tileObjects ? { setWeather() {} } : buildTrees(group, data, ground, trackDist);
+  const trees = tiled('buildings') ? { setWeather() {} } : buildTrees(group, data, ground, trackDist);
   await mark('trees');
   buildCatenary(group, data, route, ground, trackDist);
   await mark('catenary');
