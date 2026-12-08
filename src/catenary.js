@@ -123,7 +123,18 @@ export function buildCatenary(group, data, route, ground, trackDist) {
       const e = route.offset(s, far);
       span.push([a, { wall: true, sl: far, x: e.x, y: e.y, end: true }]);
     }
-    const cat = { s, z, L, R: Rt, span: !!(L && Rt) || tracksLat.length > 0, tracksLat, attach: [], under: roof === null ? null : roof - z };
+    // (a centre pole, between the tracks: an arm outwards too, to as far past the farthest track on its outer side. The
+    // span or the one arm ran inwards only, and the outer track's hanger hung from nothing: Trojský most's poles 147 05
+    // to 07, alone, and line 17's 11 centre poles with a support across our track, #1138)
+    for (const [a, side] of [[L, 1], [Rt, -1]]) {
+      const back = side > 0 ? Math.max(...tracksLat) : Math.min(...tracksLat);
+      if (!a || a.wall || (back - a.sl) * side <= 0) continue;
+      const eb = route.offset(s, back + side * 0.8);
+      span.push([a, { wall: true, sl: back + side * 0.8, x: eb.x, y: eb.y, end: true }]);
+    }
+    // (loose: the tracks no span or arm passes over, whose hangers would hang from nothing; the lint counts them)
+    const over = (lat) => span.some(([a, b]) => (lat - a.sl) * (lat - b.sl) <= 0);
+    const cat = { s, z, L, R: Rt, span: !!(L && Rt) || tracksLat.length > 0, tracksLat, attach: [], loose: tracksLat.filter((lat) => !over(lat)).length, under: roof === null ? null : roof - z };
     route.catenary.push(cat);
     if (roof !== null) continue;
     for (const a of [L, Rt]) {
@@ -144,6 +155,7 @@ export function buildCatenary(group, data, route, ground, trackDist) {
       // to 5.6 m over our rails: 0.26 m short of the wire, and more or less over a track standing at another height;
       // the maintainer, #71: "The top holding wire ends short of the power wire", and a delta in its place.)
       for (const lat of tracksLat) {
+        if (span.length > 1 && (lat - a.sl) * (lat - b.sl) > 0) continue; // (the pole's outward arm carries it)
         const c = route.offset(s, lat);
         const t = (lat - a.sl) / (b.sl - a.sl || 1);
         const zs = za - 0.4 + (zb - za) * Math.max(0, Math.min(1, t));

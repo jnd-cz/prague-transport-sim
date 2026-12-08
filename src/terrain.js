@@ -764,5 +764,14 @@ export function useGroundLookup(ground, lk) {
     return zb !== null ? zb + BED_BELOW - ROAD_BELOW : at(x, y, deck);
   };
   ground.surface = (x, y) => { const t = ground.dtm?.surfaceAt(x, y); return t ? t.z : ground.at(x, y) + 0.12; };
+  // (the surveyed deck as drawn over (x, y) where the ground under it is no place for a cover or a hydrant, the water or
+  // ground the survey has no surface of; null elsewhere: under a viaduct over a street the point stays on the street,
+  // the survey's points have no height to tell by, #1138)
+  ground.deckOver = (x, y) => {
+    const d = ground.dtm, t = d?.surfaceAt(x, y);
+    if (!d || (t && t.c !== 'water')) return null;
+    const z = d.deckAt(x, y);
+    return z === null ? null : z + 0.02;
+  };
   ground.later = (x, y, fn) => lk.g.later(x, y, fn); // (once (x, y)'s tile holds its lookup: src/groundFile.js)
 }
