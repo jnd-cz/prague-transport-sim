@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Route geometry along the line: arc-length parameterised polyline in local metres
 // (x = east, y = north). Three.js world uses (x, height, -y).
-import { SMALL_RADIUS } from './speedSigns.js';
 
 // Resample a polyline every `step` metres of its arc length and smooth it with a Gaussian
 // window (the window shrinks symmetrically at the ends, so end points stay put). OSM draws
@@ -52,11 +51,6 @@ export function checkBuiltRoute(data) {
   if (missing.length) throw new Error(`line ${data.line} data lacks ${missing.join(', ')}: built before #480, rebuild it (tools/rebuild.py)`);
 }
 
-// the unbalanced lateral acceleration (m/s2) a curve's limit takes where the route has no `curveAccel` (_designSpeed)
-const A_LAT = 0.8;
-// m a curve's limit starts before the radius asks for it: the 16 m estimate reads a curve's start late (its full radius
-// about 12 m in, where the transition is short), and the limit is for the front going in
-const CURVE_AHEAD = 5;
 // (distance's own nearest point, read and let go)
 const NEAR = { d: 0, s: 0 };
 
@@ -229,7 +223,8 @@ export class Route {
   }
 
   // Posted speed and dedicated track at s from `speedInfo` (data.speed, tools/osm_speeds.py: the
-  // OSM maxspeed of the tram way, as OpenRailwayMap shows it, and "no vehicle road along it").
+  // OSM maxspeed of the tram way, as OpenRailwayMap shows it, and "no vehicle road along it"). The limits themselves are
+  // the build's (data/city.limits.json, src/edgeLimits.js, #1056).
   _speedInfo(s) {
     const I = this.speedInfo;
     if (!I) return { osm: 0, dedicated: false };
@@ -261,52 +256,4 @@ export class Route {
   // signed lean of a tram at s (rad, + = towards the left): the curve's cant and the road's cross level (at most the
   // cant's 100 mm together, tools/cant.py CANT_MAX)
   rollAt(s) { return Math.atan2(Math.max(-0.1, Math.min(0.1, this._cantSigned(s) + this.crossAt(s))), 1.5); }
-
-  // Speed a curve of radius r allows (km/h) with the given cant credit (the cant's own design speed is the build's,
-  // tools/cant.py): the limit, in whole km/h, as no sign stands at such a curve: unbalanced `curveAccel`
-  // (`curve-lateral-acceleration`) plus what the cant takes. The drivers of two line 23 rides took the unsigned curves of
-  // R 30-60 m at 1.2-1.6 m/s², where 0.8 and the 5 km/h steps held the autopilot 6-14 km/h under them (#451). Never above
-  // the posted speed, which stands for the sign, nor the car's top speed (`speedTop`), and 50 without a posted speed
-  // (`max-speed`: more needs a Rychlostník, also off the road). A curve under SMALL_RADIUS has its sign: `curveFloor`,
-  // 15 km/h over the whole of it (`small-radius-speed`).
-  _designSpeed(s, r, cant = 0, accel = this.curveAccel) {
-    const { osm } = this._speedInfo(s);
-    const floor = this.curveFloor ?? 10;
-    const v = r < SMALL_RADIUS ? floor : Math.max(floor, Math.floor(Math.sqrt(((accel ?? A_LAT) + cant * 9.81 / 1.5) * r) * 3.6));
-    const cap = osm ? Math.min(osm, this.speedTop ?? osm) : 50;
-    return Math.min(cap, v);
-  }
-
-  // speed the curve at s allows (km/h), with the cant actually built there
-  curveSpeed(s, accel = this.curveAccel) { return this._designSpeed(s, this._radius(s), this.cantAt(s), accel); }
-
-  // Speed limits (km/h) to the metre: the curve and the posted speed (curveSpeed), `past` metres on from where they ask
-  // for it (`restriction-past`: 15 m on until #211, from 5 m bins) and CURVE_AHEAD before, plus the extra restrictions,
-  // which bring their own ends. `values` is the same every 5 m, each bin its lowest (the signs). `accel`: the curves' unbalanced
-  // lateral acceleration, the route's own unless the autopilot asks for its milder curves (#242).
-  speedLimits(extra = [], past = 0, accel = this.curveAccel) {
-    const step = 5, metres = Math.ceil(this.length) + 1;
-    const curve = new Float32Array(metres);
-    for (let m = 0; m < metres; m++) curve[m] = this.curveSpeed(m, accel);
-    const base = new Float32Array(metres);
-    for (let m = 0; m < metres; m++) {
-      let v = 99;
-      for (let j = Math.max(0, m - past); j <= Math.min(metres - 1, m + CURVE_AHEAD); j++) v = Math.min(v, curve[j]);
-      base[m] = v;
-    }
-    const fine = new Float32Array(metres).fill(99);
-    for (const e of extra) {
-      const last = Math.min(metres - 1, Math.floor(e.to));
-      for (let m = Math.max(0, Math.floor(e.from)); m <= last; m++) fine[m] = Math.min(fine[m], e.v);
-    }
-    const values = new Float32Array(Math.ceil(this.length / step) + 1).fill(99);
-    for (let m = 0; m < metres; m++) {
-      const i = Math.floor(m / step);
-      values[i] = Math.min(values[i], base[m], fine[m]);
-    }
-    if (values[values.length - 1] === 99) values[values.length - 1] = values[values.length - 2];
-    const metre = (s) => Math.max(0, Math.min(metres - 1, Math.floor(s)));
-    const restriction = (s) => fine[metre(s)];
-    return { step, values, restriction, at: (s) => { const m = metre(s); return Math.min(base[m], fine[m]); } };
-  }
 }
