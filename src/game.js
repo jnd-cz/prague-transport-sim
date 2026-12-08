@@ -11,6 +11,7 @@ import { TrackPlace } from './trackPlace.js';
 import { DERAIL, FROG, derailRisk, placeStretches, stopPassPoints, trackworkStretches, withoutOwnPieces } from './speedRules.js';
 import { locateGradients, planSigns, smallRadiusCurves, withArrows } from './speedSigns.js';
 import { toLatLon } from './geo.js';
+import { junctionTurns } from './indicators.js';
 import { t } from './i18n.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0;
@@ -279,11 +280,18 @@ export class Game {
     }
     if (this.signalsBeforeSign.length) console.log(`signals hung before their stop's sign (not used to move it, #694): ${this.signalsBeforeSign.map((b) => b.info).join('; ')}`);
     // (each signal's head drawn where src/gameView.js mounts it; sig.show: what it shows)
+    // A signal the city's lists give (`goDir` set: data/city.placement.json, tools/city_placement.py, #1057) takes the
+    // build's way out, distant signal and opposite track's crossing; the rules here run beside them, and every place
+    // where they differ is logged (wayDiffs).
+    this.wayDiffs = [];
+    const wayDiff = (d, what, build, rule) => this.wayDiffs.push(`s ${d.s.toFixed(0)}: ${what} ${build} (build), ${rule} (rule)`);
     this.signals = placed.map((d, i) => {
       // the GO aspect shows the direction the route takes through the junction
       const h0 = this.route.heading(d.cross - 5, 5), h1 = this.route.heading(d.cross + 30, 8);
       const turn = Math.atan2(h0.hx * h1.hy - h0.hy * h1.hx, h0.hx * h1.hx + h0.hy * h1.hy);
-      const goDir = turn > 0.45 ? 'left' : turn < -0.45 ? 'right' : 'straight';
+      const ruleDir = turn > 0.45 ? 'left' : turn < -0.45 ? 'right' : 'straight';
+      if (d.goDir !== undefined && d.goDir !== ruleDir) wayDiff(d, 'goDir', d.goDir, ruleDir);
+      const goDir = d.goDir ?? ruleDir;
       const sig = { ...d, goDir, state: 'stop', timer: 0, preferred: false, show: { aspect: 'stop', goDir }, cars: [], spawn: 0, seed: i * 31 };
       // the junction's controller: one fixed cycle (60-90 s): trams going straight in both
       // directions together, then a short turning phase if our route turns here, then the cross
@@ -295,7 +303,11 @@ export class Game {
       // where the opposite track passes the junction: oncoming trams stop there on red
       if (this.backRoute) {
         const x = this.route.at(d.cross), n = this.backRoute.nearestOnHeading(x.x, x.y, -x.hx, -x.hy);
-        if (n && n.d < 15) sig.backCross = n.s;
+        const rule = n && n.d < 15 ? n.s : undefined;
+        if (d.goDir !== undefined) {
+          if ((d.backCross === undefined) !== (rule === undefined) || (rule !== undefined && Math.abs(d.backCross - rule) > 1)) wayDiff(d, 'backCross', d.backCross?.toFixed(1) ?? 'none', rule?.toFixed(1) ?? 'none');
+        } else sig.backCross = rule;
+        if (sig.backCross === undefined) delete sig.backCross;
       }
       return sig;
     }).sort((a, b) => a.s - b.s);
@@ -658,19 +670,33 @@ export class Game {
     }
   }
 
-  // Distant signals (předvěst, yellow P plate) before main signals hidden behind a curve.
+  // Distant signals (předvěst, yellow P plate) before main signals hidden behind a curve. A signal of the city's lists
+  // has the build's (sig.distant: its s, or null; tools/city_placement.py signal_ways, #1057); the rule here places the
+  // others' and runs beside the build's (wayDiffs).
   _initDistantSignals() {
     this.distants = [];
+    const rule = new Map();
     let lastS = -1e9;
     for (const sig of this.signals) {
       let minR = Infinity;
-      for (let s = sig.s - 140; s < sig.s - 20; s += 10) minR = Math.min(minR, this.route.radiusAt(s));
+      // (at the nearest metre, not radiusAt's 5 m grid: a grid from the route's start samples a curve ending at the
+      // look's edge apart from the build's, which reads from its walk's start; tools/city_placement.py radius_on)
+      for (let s = sig.s - 140; s < sig.s - 20; s += 10) minR = Math.min(minR, this.route._radius(s));
       const ds = sig.s - 120;
       if (minR > 110 || ds < 30 || ds - lastS < 60) continue;
       if (this.signals.some((o) => o !== sig && o.s > ds - 20 && o.s < sig.s)) continue;
-      this.distants.push({ s: ds, main: sig }); // (it shows its main signal's GO or STOP)
+      rule.set(sig, ds);
       lastS = sig.s;
     }
+    for (const sig of this.signals) {
+      const r = rule.get(sig) ?? null, built = sig.goDir !== undefined && sig.distant !== undefined;
+      if (built && ((sig.distant === null) !== (r === null) || (r !== null && Math.abs(sig.distant - r) > 1))) {
+        this.wayDiffs.push(`s ${sig.s.toFixed(0)}: distant ${sig.distant?.toFixed(1) ?? 'none'} (build), ${r?.toFixed(1) ?? 'none'} (rule)`);
+      }
+      const ds = built ? sig.distant : r;
+      if (ds !== null) this.distants.push({ s: ds, main: sig }); // (it shows its main signal's GO or STOP)
+    }
+    if (this.wayDiffs.length) console.log(`signals' ways: the build and the game differ at ${this.wayDiffs.join('; ')}`);
   }
 
   // The speed switch (truth.json `speed-switches`, by its OSM node's lat, lon) whose node lies within 15 m of the facing
@@ -685,7 +711,10 @@ export class Game {
 
   // the facing switches: where each one's overhead contact is, its position (sw.pos; sw.shown, what its indicator
   // shows) and whether it is worked by radio. A speed switch's (truth.json `speed-switches`) elements are drawn by
-  // src/gameView.js at R01's distances.
+  // src/gameView.js at R01's distances. Where the city's lists give them (data.citySwitches: data/city.placement.json
+  // `switches`, tools/city_placement.py, #1057; src/cityLists.js), each switch the build has at its fork (within 1 m)
+  // takes its contact, indicator and speed switch with its elements' places (sw.at); the rules here place the others,
+  // and run beside the build's: every place where they differ by more than 1 m is logged (switchDiffs).
   _initSwitches() {
     // contacts of closely following switches keep their order and at least 4 m between them
     const contacts = [];
@@ -696,16 +725,37 @@ export class Game {
       if (k > 0 && c < prev + 4 && d.s - list[k - 1].s < 40) c = Math.min(prev + 4, d.s - PANTO_FROM_FRONT - 1);
       contacts.push(c);
     });
+    const city = this.data.citySwitches;
+    const built = list.map((d) => (city ? city.find((b) => Math.abs(b.s - d.s) < 1) ?? null : null));
+    this.switchDiffs = [];
+    if (city) {
+      list.forEach((d, k) => {
+        const b = built[k], own = this._speedSwitchAt(d.s);
+        if (!b) { this.switchDiffs.push(`s ${d.s.toFixed(0)}: no switch of the city's`); return; }
+        if (b.contact !== null && Math.abs(b.contact - contacts[k]) > 1) this.switchDiffs.push(`s ${d.s.toFixed(0)}: contact ${b.contact.toFixed(1)} (build), ${contacts[k].toFixed(1)} (rule)`);
+        if ((b.speed?.number ?? null) !== (own?.number ?? null)) this.switchDiffs.push(`s ${d.s.toFixed(0)}: speed switch ${b.speed?.number ?? 'none'} (build), ${own?.number ?? 'none'} (rule)`);
+        const [rt] = junctionTurns(this.route, [{ s: d.s }]), bt = b.turn ?? null;
+        if ((bt === null) !== (rt === undefined) || (bt && (bt.side !== rt.side || bt.to === null || Math.abs(bt.to - rt.s1) > 1))) {
+          this.switchDiffs.push(`s ${d.s.toFixed(0)}: turn ${bt ? `${bt.side} to ${bt.to?.toFixed(0)}` : 'none'} (build), ${rt ? `${rt.side} to ${rt.s1.toFixed(0)}` : 'none'} (rule)`);
+        }
+      });
+      if (this.switchDiffs.length) console.log(`switches: the build and the game differ at ${this.switchDiffs.join('; ')}`);
+    }
     const gr = this.route.graphRoute;
     this.switches = list.map((d, k) => {
       const required = d.routeDiverging ? 'diverging' : 'straight';
       const divSide = d.routeDiverging ? d.routeSide : (d.routeSide === 'left' ? 'right' : 'left');
-      const speedSwitch = this._speedSwitchAt(d.s);
+      const b = built[k];
+      const speedSwitch = b ? (b.speed ? { number: b.speed.number, straight: b.speed.straight, diverging: b.speed.diverging } : null) : this._speedSwitchAt(d.s);
       const pos = this.rand() < 0.5 ? 'straight' : 'diverging';
       const sw = {
         ...d, required, divSide, speedSwitch, pos,
-        contact: contacts[k], passedContact: false, passed: false,
+        contact: b?.contact ?? contacts[k], passedContact: false, passed: false,
       };
+      // (the build's places of its signs: src/gameView.js; null where the build has none, the rule's there)
+      if (b) Object.defineProperty(sw, 'at', { value: { indicator: b.indicator, plate: b.speed?.plate ?? null, call: b.speed?.call ?? null, entry: b.speed?.entry ?? null } });
+      // (the build's turn at it, src/indicators.js junctionTurns; not enumerable: the switches are logged)
+      if (b && b.turn !== undefined) Object.defineProperty(sw, 'turn', { value: b.turn, enumerable: false });
       // on the graph (#32): its position is the graph's switch's, which a route request sets (`pos` = asks for that
       // leg: refused while a tram stands over it). The pieces after the first are the other forks of one crossover
       // (within 3 m): the route's legs asked of them with it.
@@ -739,7 +789,9 @@ export class Game {
   // there it is moved back before the standing area, as on the real network.
   _contactPos(sSwitch) {
     const P = PANTO_FROM_FRONT, zones = [];
-    for (const st of this.stops) zones.push([st.target - 20 - P - 3, st.target + 12 - P + 2]);
+    // (the line's stops, and on the city's lists every stop point the route passes, served or not: the contact hangs
+    // in the wire for every tram stopping there; tools/city_placement.py passed_points)
+    for (const t of [...this.stops.map((st) => st.target), ...(this.data.cityStopPoints || [])]) zones.push([t - 20 - P - 3, t + 12 - P + 2]);
     for (const g of this.signals) zones.push([g.s - 3 - 18 - P, g.s - P + 1]);
     let c = sSwitch - 22;
     for (let k = 0; k < 3; k++) {

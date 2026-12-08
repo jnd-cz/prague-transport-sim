@@ -135,6 +135,126 @@ class Placement(unittest.TestCase):
         self.assertEqual(cp.direction_speeds(net, [1, 1, 1, 0, 0], [{"tags": {"maxspeed": "30"}, "geometry": []}], None), {})
 
 
+class Switches(unittest.TestCase):
+    """The facing switches' contacts and signs (#1057; src/game.js _initSwitches, _contactPos)."""
+
+    def test_a_contact_before_a_switch_by_the_way_out_its_signal_stands_by(self):
+        res = cp.build(data(), ins(), [], {"S1"}, log=lambda *a: None)
+        (sw,) = res["switches"]
+        self.assertEqual((sw["id"], sw["trunk"], sw["dir"], sw["at"]), ("switch:1", 1, 1, [0, 500.0]))
+        # (straight on, the most trips: its signal 12 m past the switch, no standing zone at 22 m before it)
+        self.assertEqual((sw["contact"], sw["indicator"]), ([0, 478.0], [0, 492.0]))
+        # (the turn: its signal at 489, the pantograph's zone 463.5-485.5: the contact past it, 10.5 m before the switch)
+        self.assertEqual(sw["ways"], [{"leg": 4, "contact": [0, 489.5]}])
+        walks = {w.name: w for w in res["walks"]}
+        self.assertEqual(cc.resolve(sw, walks["B"])["contact"], [0, 489.5])
+        self.assertEqual(cc.resolve(sw, walks["A"])["contact"], [0, 478.0])
+
+    def test_the_contact_rule_as_the_page_has_it(self):
+        self.assertEqual(cp.contact_at(100, [], []), 78)
+        # (a stop's zone 47.5-84.5 round its stop point at 75: 11.5 m left after it, the contact there)
+        self.assertEqual(cp.contact_at(100, [75], []), 84.5 + 4)
+        # (a stop point at 95: its zone 67.5-104.5 leaves no 10 m, the contact before it)
+        self.assertEqual(cp.contact_at(100, [95], []), 67.5 - 2)
+        # (a signal's stop line at 90: the zone 64.5-86.5, 9.5 m after it: before it)
+        self.assertEqual(cp.contact_at(100, [], [90]), 64.5 - 2)
+
+    def test_following_switches_keep_their_contacts_apart(self):
+        def two(far):
+            # (straight on along edge 1 to a second switch `far` m past the first: on to edge 5 or edge 6)
+            g = graph()
+            g["edges"]["xy"][1] = enc([(500, 0), (500 + far, 0)])
+            g["edges"]["a"] += [2, 2]
+            g["edges"]["b"] += [7, 8]
+            g["edges"]["xy"] += [enc([(500 + far, 0), (600 + far, 0)]), enc([(500 + far, 0), (600 + far, 50)])]
+            g["passes"] += [1, 1, 5, 0, 1, 1, 6, 0]
+            net = cp.Net(g)
+            w = cp.Walk(net, [(0, 1, 0, 500), (1, 1, 0, far), (5, 1, 0, 100)], 10, "W")
+            return dict(cp.walk_switches(w, net, cp.passes_of(g), [], []))
+        recs = two(500)
+        self.assertEqual(sorted(recs), [(1, 1), (3, 1)])
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [1, 478.0]))
+        # (30 m on: its own 22 m before it, after the first's)
+        recs = two(30)
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [1, 8.0]))
+        # (3.5 m on, past SWITCH_GAP: its own would lie 0.5 m before the first's 4 m, so 4 m after it)
+        recs = two(3.5)
+        self.assertEqual((recs[(1, 1)]["contact"], recs[(3, 1)]["contact"]), ([0, 478.0], [0, 482.0]))
+
+    def test_a_speed_switch_gets_its_plate_call_and_entry_signals(self):
+        net = cp.Net(graph())
+        w = cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, net.length[2])], 10, "B")
+        sp = [{"number": "R07", "straight": 50, "diverging": 35, "x": 509.0, "y": 0.0}]
+        ((key, rec),) = cp.walk_switches(w, net, cp.passes_of(graph()), [], [], sp)
+        self.assertEqual(rec["speed"]["number"], "R07")
+        self.assertEqual([rec["speed"][k] for k in ("plate", "call", "entry")], [[0, 310.0], [0, 340.0], [0, 473.0]])
+        self.assertIsNone(rec["speed"]["frog"])    # (a 45° turn: a gauge off within 2 m, the page takes its median)
+        far = [{"number": "R09", "x": 520.0, "y": 0.0}]   # (20 m off the fork: another switch's)
+        self.assertNotIn("speed", cp.walk_switches(w, net, cp.passes_of(graph()), [], [], far)[0][1])
+
+
+class SignalWays(unittest.TestCase):
+    """A signal's way out, the opposite track's crossing and the distant signals (#1057; src/game.js _initSignals,
+    _initDistantSignals)."""
+
+    @staticmethod
+    def bend(r, turn, before=300.0, after=300.0, left=True):
+        """A track: `before` m straight east, an arc of radius r turning `turn` rad (left or right), `after` m straight."""
+        import math
+        pts = [(-before, 0.0), (0.0, 0.0)]
+        sg = 1 if left else -1
+        n = max(2, int(r * turn / 2))
+        for k in range(1, n + 1):
+            a = turn * k / n
+            pts.append((r * math.sin(a), sg * r * (1 - math.cos(a))))
+        x, y = pts[-1]
+        pts.append((x + after * math.cos(turn), y + sg * after * math.sin(turn)))
+        g = {"build": BUILD, "edges": {"a": [0], "b": [1], "xy": [enc(pts)]}, "passes": [], "nodes": {"xy": [], "kind": []}}
+        net = cp.Net(g)
+        return net, cp.Walk(net, [(0, 1, 0, net.length[0])], 10, "bend")
+
+    def test_a_distant_signal_before_a_signal_past_a_tight_curve(self):
+        import math
+        net, w = self.bend(80, math.pi / 2)
+        end = 300 + 80 * math.pi / 2           # (the curve ends here)
+        placed = [{"s": end + 50, "cross": end + 54}]
+        (m,) = cp.signal_ways(w, net, placed, [1]).values()
+        self.assertAlmostEqual(m["distant"], end + 50 - 120, places=6)
+        # (a gentle curve, 200 m: none)
+        net, w = self.bend(200, 0.5)
+        (m,) = cp.signal_ways(w, net, [{"s": 300 + 100 + 50, "cross": 300 + 100 + 54}], [1]).values()
+        self.assertIsNone(m["distant"])
+
+    def test_the_go_aspect_shows_the_way_the_route_turns(self):
+        import math
+        for left, want in ((True, "left"), (False, "right")):
+            net, w = self.bend(25, math.pi / 2, left=left)
+            (m,) = cp.signal_ways(w, net, [{"s": 290, "cross": 296}], [1]).values()
+            self.assertEqual(m["goDir"], want)
+        (m,) = cp.signal_ways(w, net, [{"s": 100, "cross": 104}], [1]).values()
+        self.assertEqual(m["goDir"], "straight")
+
+    def test_the_indicators_blink_for_a_turn_past_a_switch(self):
+        import math
+        net, w = self.bend(25, math.pi / 2, left=False)
+        side, to = cp.turn_at(w, 295)
+        self.assertEqual(side, "right")
+        self.assertTrue(295 + 25 < to < 295 + 50)    # (80 % of the turn: past the arc's middle, before its end and on)
+        self.assertIsNone(cp.turn_at(w, 100))        # (straight on)
+
+    def test_the_opposite_track_is_the_one_trams_run_the_other_way(self):
+        g = {"build": BUILD, "edges": {"a": [0, 2], "b": [1, 3], "xy": [enc([(0, 0), (200, 0)]), enc([(200, 3), (0, 3)])]},
+             "passes": [], "nodes": {"xy": [], "kind": []}}
+        net = cp.Net(g)
+        # (double track, each run one way: east on edge 0, west on edge 1 drawn westward; not our own)
+        self.assertEqual(cp.back_cross(net, [1, 1], 100, 0, 1, 0), [[1, 100.0]])
+        # (edge 1 run against its drawing, east: no opposite track)
+        self.assertIsNone(cp.back_cross(net, [1, -1], 100, 0, 1, 0))
+        # (edge 0 run both ways: itself as well, nearest first; a route takes the first its back route passes)
+        self.assertEqual(cp.back_cross(net, [0, 1], 100, 0, 1, 0), [[0, 100.0], [1, 100.0]])
+        self.assertEqual(cp.back_cross(net, [0, 1], 100, 2.5, 1, 0), [[1, 100.0], [0, 100.0]])
+
+
 class Check(unittest.TestCase):
     def test_match_pairs_nearest_first(self):
         self.assertEqual(cc.match([10, 20], [19.5, 11, 40], 2), ([(1, 0), (0, 1)], [], [2]))

@@ -3,7 +3,8 @@
 // design: docs/decisions/2026-11-28-feature-layer.md). A record has the source's `id`, its `kind`, `x`, `y` (the city
 // frame, m; the world's z is -y), `mount` (ground, wall) and `source`; where known a `heading` (compass degrees,
 // clockwise from north, the way the object's front, its model's +Z, faces) with `headingFrom`, and what its source
-// knows beside (a shelter's `length`, `width`, `z` and `stop`, a bicycle parking's `capacity`), and `fixed`: what a fact of
+// knows beside (a shelter's `length`, `width`, `z` and `stop`, on a city tile its stop's `name`, a bicycle parking's
+// `capacity`), and `fixed`: what a fact of
 // data/truth.json set over the source (`place`, `heading`, `drop`, `variant`, `bench`; `added` for an object the
 // sources lack). A shelter's `bench` is the seat its model takes (`compact`: src/shelters.js compactBench).
 // The file holds them in groups (kind, source, mount), column by column.
@@ -12,7 +13,7 @@
 // placeholder, a post or a box of its usual size, which the dev overlay shows (src/debugOverlay.js).
 
 export const VERSION = 1; // (the file's; tools/features.py)
-const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz'];
+const COLUMNS = ['heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'span', 'side', 'lat', 'also', 'label', 'on', 'gz', 'edge', 'name'];
 // kinds a module of their own draws from the layer (no placeholder): the catenary's supports, with the span each carries
 // (`span` its route position, `side` +1 left of the line's direction, `lat` m off the route)
 export const MODELLED = { catenary_pole: 'src/catenary.js', wall_rosette: 'src/catenary.js' };

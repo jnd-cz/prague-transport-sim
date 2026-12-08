@@ -32,7 +32,8 @@ signal groups, their conflicts and the trolley wire contacts (junctions: data/ci
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
-stage C). Then per line:
+stage C), and the contact wire's height over every edge, lower under a structure (edge_wire: data/city.wire.json,
+#1059). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -59,7 +60,9 @@ mesh of the current inputs is not there, city_terrain.py builds it first (13 min
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
 --city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
 the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
-tile_tracks.py the tracks per tile, TILE.tracks.bin, and tile_features.py the placed objects per tile,
+tile_tracks.py the tracks per tile, TILE.tracks.bin, tile_zebras.py the crossings' paint per tile, TILE.zebras.bin, tile_tunnels.py the tunnels through rock,
+TILE.tunnels.bin, tile_decks.py the survey's decks over the ground, TILE.decks.bin,
+and tile_features.py the placed objects per tile,
 TILE.features.bin, #31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
@@ -320,7 +323,9 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
-              (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface")]  # (the heights, decks)
+              (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
+              # (the built top of rail, the bridge models, the posted clearances; #1059)
+              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge")]
 
 
 def city():
@@ -440,6 +445,9 @@ CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --histo
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
 TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its top of rail and lean: the page's rails, #31)
 TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31)
+TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile, each bar on the tiles' ground, #1059)
+TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
+TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 
 
 def city_tiles():
@@ -477,6 +485,27 @@ def city_tiles():
     timeline("city", TILE_FEATURES, t4, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the placed objects FAILED, see reports/rebuild/tile_features.log"
+    t5 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_zebras.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_ZEBRAS[0]), *TILE_ZEBRAS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_ZEBRAS, t5, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the zebras FAILED, see reports/rebuild/tile_zebras.log"
+    t6 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tunnels.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TUNNELS[0]), *TILE_TUNNELS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_TUNNELS, t6, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the tunnels FAILED, see reports/rebuild/tile_tunnels.log"
+    t7 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_decks.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_DECKS[0]), *TILE_DECKS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_DECKS, t7, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the decks FAILED, see reports/rebuild/tile_decks.log"
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 

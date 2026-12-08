@@ -14,6 +14,9 @@ cover between the rails): `gz`, the height of the tiles' ground under the record
 of a paved track among them (so a cover between the rails lies on the bed with no rule of its own); null off the
 tiles' ground.
 
+**A shelter's stop by name** (#1058): `name`, the timetable's name of its `stop` (data/city.stops.json), beside it,
+for the name on its fascia (src/platforms.js buildShelters): a tile has no line's platforms to look it up in.
+
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
 
@@ -44,8 +47,18 @@ def columns(group):
     return [k for k, v in group.items() if k != "xy" and isinstance(v, list) and len(v) == n]
 
 
-def cut(features, ground, T, E0, N0):
-    """{(e, n): [groups]}: each group's records by the tile of their point, in the group's order, with `gz`."""
+def stop_names(root=ROOT):
+    """{GTFS stop id: its name} of data/city.stops.json; {} without it."""
+    path = os.path.join(root, "data", "city.stops.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return {s["id"]: s["name"] for s in json.load(f)["stops"] if s.get("id") and s.get("name")}
+
+
+def cut(features, ground, T, E0, N0, names=None):
+    """{(e, n): [groups]}: each group's records by the tile of their point, in the group's order, with `gz`, and a
+    group with a `stop` column its stops' `name` from `names` ({id: name})."""
     out = defaultdict(list)
     # (the ground under every record asked once, tile by tile: a group at a time it read each tile's ground again for
     # each of the 35 groups, 407 s for the city)
@@ -70,6 +83,8 @@ def cut(features, ground, T, E0, N0):
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
+            if "stop" in cols and names is not None:
+                part["name"] = [names.get(s) if s else None for s in part["stop"]]
             out[key].append(part)
     return out
 
@@ -123,7 +138,8 @@ def main():
         sys.exit(f"data/city.features.json is of graph {features.get('graph')}, data/tiles.json of {index.get('graph')}: python -P -E tools/rebuild.py")
     from tile_objects import CityGround
     T, (E0, N0) = index["tile"], index["origin"]
-    out = cut(features, CityGround(index), T, E0, N0)
+    names = stop_names()
+    out = cut(features, CityGround(index), T, E0, N0, names)
     sizes = write(out, index.get("graph"), features["version"], index)
     kinds = Counter()
     off = Counter()
@@ -135,6 +151,9 @@ def main():
     s = sorted(sizes)
     print(f"features: {n} records of {len(kinds)} kinds over {len(out)} tiles; {sum(off.values())} off the tiles' ground "
           f"({', '.join(f'{k} {v}' for k, v in off.most_common(4))})")
+    stops = [v for gs in out.values() for g in gs if "name" in g for v in zip(g["stop"], g["name"])]
+    print(f"  stops named: {sum(1 for s, n in stops if n)} of the {sum(1 for s, _ in stops if s)} records with a stop "
+          f"({len(names)} stops in data/city.stops.json)")
     print(f"  files: {sum(s) / 1e6:.1f} MB in all, a tile {s[len(s) // 2] / 1000:.1f} kB median, {s[int(len(s) * 0.9)] / 1000:.1f} kB "
           f"at the 90th percentile, {s[-1] / 1000:.1f} kB at most; {time.time() - t0:.0f} s")
 
