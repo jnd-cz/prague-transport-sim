@@ -6,7 +6,7 @@ things are done, and why a rule exists, is in the files it points to:
 
 | file | holds |
 |---|---|
-| [ROADMAP.md](ROADMAP.md) | the order of work (the current order: #731) |
+| [ROADMAP.md](ROADMAP.md) | the order of work (the current order: #1147) |
 | [DEVELOPING.md](DEVELOPING.md) | build, checks, baselines, heavy jobs, deploy, dev tools; *Working rules in detail* at its end; its contents list every section, each readable alone |
 | [tools/INDEX.md](tools/INDEX.md) | every tool in a line: how it runs, what it does, the section that tells more (generated: `python -I tools/tools_index.py` after adding a tool or a heading; `test_tools_index.py` holds it) |
 | [DATA.md](DATA.md) | snapshots, the data store, refreshing sources |
@@ -25,9 +25,14 @@ things are done, and why a rule exists, is in the files it points to:
 
 ## What to work on
 
-- **The order:** ROADMAP.md. Until the city's tram world runs (#731): the fused ground stable on its places (#757),
-  the small fixes, the city data model, one tram world per tile, driving on the track graph, the simulation's core
-  apart from drawing. Scenery (W4) and Backlog wait for it.
+- **The order:** ROADMAP.md (#1147). Until the game runs on the city's files alone: what the page builds at each
+  start into the build, then what a line file holds from the city's files, the game's rules on a graph route last or
+  in a free lane. **No new per-line file or per-line build step**; a change that would add one writes the city's
+  file. Ground fixes stay on their places (#757). Scenery (W4) and Backlog wait for it.
+- **Where built data goes** (maintainer, 2026-12-08; ROADMAP.md): a city-wide file holds only what the city-wide
+  simulation reads or what says where something may travel (a browser loads it whole; a server could run on it);
+  what is drawn goes into its tile, which has two files, the ground and the objects and markers (#1149); what stands
+  where is the placement record's (#1150).
 - **Tasks are GitHub issues** (`jnd-cz/prague-transport-sim`). A new one says what is now (with numbers), where
   in the code, what done means and which checks prove it: a fresh session should need nothing else.
 - **Findings** not fixed now go on the lane's list as one line (#732 world, #733 sim, #734 assets, #735 tooling).

@@ -4,7 +4,7 @@ the agents' sessions and the board, as overview.json, which overview.html shows 
 
     python -I tools/overview.py --print          # the snapshot to stdout, nothing written or uploaded
     python -P -E tools/overview.py               # writes overview.json in the checkout, uploads it when it changed
-    python -I tools/overview.py --install [MIN]  # a scheduled task: every MIN minutes (default 5), with pythonw
+    python -I tools/overview.py --install [MIN]  # a scheduled task: every MIN minutes (default 2), with pythonw
     python -I tools/overview.py --uninstall
 
 The snapshot:
@@ -12,15 +12,18 @@ The snapshot:
 - sessions: every agent's session log changed in the last 48 h (LOGS), with its last activity and the folder it works
   in, mapped to its worktree, issue and PR. Only the `cwd` field is read from a log, from its end (the logs reach
   hundreds of MB); no message text, title or prompt;
-- waiting for the maintainer: the open PRs' questions, the issues labelled `needs-user`, the PRs ready for a merge window
+- waiting for the maintainer: the open PRs (drafts and ready), their questions, the issues labelled `needs-user`
   (the review sets with their unanswered counts the page reads live, as reviews.html does);
 - the heavy queue: each job with its expected time and estimated start and finish (baseline_store.schedule), the
-  machine's free memory and cores, and the jobs a watch ended in the last day.
+  machine's free memory and cores, and the jobs a watch ended in the last day; a running rebuild's steps from its
+  checkout's reports/rebuild (rebuild_progress, #1142): those ended, those running with their last line of output;
+- the sites and the data (#1142): each deploy target's last deploy (sites: its record, tools/deploy.py's), the built
+  data's and the sources' current snapshots with their sizes (stores).
 
 The upload goes to the test target of deploy.local.json only (never a public one), over tools/deploy.py's FTPS
 connection, when the snapshot changed or HEARTBEAT s after the last one (the page turns red after 15 min without
 one). tools/deploy.py never deletes overview.json (KEPT). A failed login is not tried again for RETRY s: the host bans
-repeated failed logins. Its own task, every 5 min (maintainer, 2026-11-23), not a step
+repeated failed logins. Its own task, every 2 min (maintainer, #1142; 5 min before), not a step
 of tools/autodeploy.py's: that one runs every 10 min and waits for a deploy or a data fetch. It never waits for the heavy queue (it is no heavy job). Log and state:
 reports/overview.log, reports/overview-state.json, reports/overview-cache.json (git-ignored).
 """
@@ -50,12 +53,15 @@ TASK = "tram-overview"
 REPO = "jnd-cz/prague-transport-sim"
 RECENT = 48 * 3600  # (sessions whose log changed within this)
 ENDS = 24 * 3600  # (jobs a watch ended within this)
-# (s: an unchanged snapshot goes up again after this, so the page's age says the PC is on: every second run of 5 min,
-# also when the task fires a little early; the page stays under ~11 min old, red past 15)
+# (s: an unchanged snapshot goes up again after this, so the page's age says the PC is on: while nothing changes;
+# the page stays under ~11 min old, red past 15. A running rebuild's steps change it at every run, every 2 min)
 HEARTBEAT = 540
 RETRY = 3600  # (s after a failed login)
 FETCH = 600  # (s between git fetches: the remote branches' diffs)
 READY = 10  # (ready issues listed per lane)
+TAIL = 160  # (characters of a running step's last line of output)
+LAST = 6  # (a running rebuild's last steps ended, listed)
+VERSION_EVERY = 3600  # (s between asking a public site for its version.json, while its deploy left no record)
 # where each agent keeps its session logs, under the home folder; one JSON object a line, the folder it works in as
 # "cwd" (Claude Code: on most entries; Codex: in the first line's and each turn's "payload")
 LOGS = [("claude", (".claude", "projects", "*", "*.jsonl")),
@@ -188,6 +194,203 @@ def row_out(r):
             "files": board.summary(r["files"]), "flags": r["flags"], "dirty": len(r["dirty"]), "label": r["label"]}
 
 
+def tail_line(path, home=None, most=4096):
+    """A build log's last line with text, at most TAIL characters, the home folder in it as "~" (no user name on the
+    page); "" for an empty log. A line a tool rewrites in place (its "\\r") counts as its last state."""
+    try:
+        with open(path, "rb") as f:
+            size = f.seek(0, 2)
+            f.seek(max(0, size - most))
+            text = f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    line = next((s.strip() for s in reversed(text.replace("\r", "\n").split("\n")) if s.strip()), "")
+    home = home or os.path.expanduser("~")
+    for h in {home, home.replace("\\", "/"), home.replace("\\", "\\\\")}:
+        i = line.lower().find(h.lower())
+        while h and i >= 0:
+            line = line[:i] + "~" + line[i + len(h):]
+            i = line.lower().find(h.lower())
+    return line[:TAIL]
+
+
+def log_names(row, table=None):
+    """The log names in reports/rebuild a timeline row's step may have written: a line's step line9.STEP.log, the
+    heights heights.log, a city step by tools/rebuild.py's tables (this checkout's; `table`: {step: log}), and for a
+    step they do not know (a branch's new one) the names its step gives: STEP.log, city_STEP.log."""
+    w, s = row.get("where") or "", row.get("step") or ""
+    if w.startswith("line"):
+        return {f"{w}.{s}.log"}
+    if w == "heights":
+        return {"heights.log"}
+    if table is None:
+        import rebuild  # (stdlib and the step cache; inside: the snapshot of an idle machine does without)
+        table = {st[0][:-3]: log for st, log, _ in rebuild.CITY + rebuild.CITY_AFTER}
+        table.update(ipr_pits="ipr_pits.log", city_terrain="city_terrain.log", city_ground="city_tiles.log")
+    return {table[s]} if s in table else {f"{s}.log", f"city_{s}.log"}
+
+
+def step_secs(log, cache):
+    """The seconds of the last recorded run of the step that writes this log (the step cache's records, `cache` its
+    folder: steps/LABEL.TOOL.HASH.json, the newest first), None where none is found: a line's step by its log's name,
+    a city step by the names its log may stand for (city_zps.log: zps_source)."""
+    if not cache:
+        return None
+    stem = log[:-4]
+    if stem.startswith("line"):
+        pats = [f"{stem}.*.json"]
+    elif stem == "heights":
+        pats = ["heights.line_heights.*.json"]
+    else:
+        s = stem[5:] if stem.startswith("city_") else stem
+        pats = [f"city.{stem}.*.json", f"city.{s}.*.json", f"city.{s}_*.json"]
+    for pat in pats:
+        found = glob.glob(os.path.join(cache, "steps", pat))
+        if found:
+            try:
+                with open(max(found, key=os.path.getmtime), encoding="utf-8") as f:
+                    return float(json.load(f)[0]["secs"])
+            except (OSError, ValueError, LookupError, TypeError):
+                return None
+    return None
+
+
+def rebuild_progress(root, since, cache=None, home=None, table=None):
+    """How far a running rebuild is, from its checkout's reports/rebuild (None without a timeline of this run): the
+    steps ended by reports/rebuild/timeline.jsonl (ran, skipped, the failed ones' names, the last LAST that ran with
+    their seconds) and the steps running now: the step logs written since the run began that no ended step names. The
+    lines' steps run side by side, so each such log is one; the city's and the heights' run one after another, so only
+    the newest log written after the last of them ended is. Each with the time of its last output, that output's last
+    line (tail_line), its start (the end of the step before it; for a line's step beside other lines' the latest end of
+    its line's steps, which may be later than its start, `least`; after the heights' solve every step runs alone) and its last recorded seconds (step_secs)."""
+    d = os.path.join(root, "reports", "rebuild")
+    rows = []
+    try:
+        if os.path.getmtime(os.path.join(d, "timeline.jsonl")) < since - 5:
+            return None  # (an earlier run's: this one has not opened its own yet)
+        with open(os.path.join(d, "timeline.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue  # (a line being written)
+                if isinstance(r, dict) and isinstance(r.get("start"), (int, float)):
+                    rows.append(r)
+        logs = [n for n in os.listdir(d) if n.endswith(".log") and not n.endswith(".summary.log")]
+    except OSError:
+        return None
+    end = lambda r: r["start"] + (r.get("secs") or 0)  # noqa: E731
+    named = set().union(*(log_names(r, table) for r in rows)) if rows else set()
+    ran = [r for r in rows if r.get("exit") == 0]
+    # (a city or heights step runs alone, after every step before it, a line's too: the heights phase runs the lines'
+    # steps between the city's. Once the heights are solved every step runs alone, the lines' too: its start is known)
+    one = max([end(r) for r in rows] or [since])
+    alone = any(r.get("where") == "heights" for r in rows)
+    running, single = [], None
+    for n in logs:
+        try:
+            m = os.path.getmtime(os.path.join(d, n))
+        except OSError:
+            continue
+        lined = n.startswith("line")
+        if m < since - 5 or n in named or lined and n.count(".") < 2 or not lined and m <= one - 0.2:
+            continue  # (line9.log: a line's summary)
+        e = {"step": n[:-4], "out": m, "tail": tail_line(os.path.join(d, n), home), "expect": step_secs(n, cache)}
+        if lined:
+            w = n.split(".")[0]
+            running.append(dict(e, since=one, least=False) if alone else
+                           dict(e, since=max([end(r) for r in rows if r.get("where") == w] or [since]), least=True))
+        elif single is None or m > single["out"]:
+            single = dict(e, since=max(one, since), least=False)
+    return {"ran": len(ran), "skipped": sum(r.get("exit") == "skip" for r in rows),
+            "failed": [f"{r.get('where')} {r.get('step')}" for r in rows if r.get("exit") not in (0, "skip")],
+            "last": [{"where": r.get("where"), "step": r.get("step"), "secs": r.get("secs"), "end": end(r)} for r in ran[-LAST:]],
+            "running": sorted(running, key=lambda e: e["step"]) + ([single] if single else [])}
+
+
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def site_version(url, timeout=10):
+    """A public site's version.json (tools/deploy.py writes it: commit, tag, data, deployed), None when it does not
+    answer."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/version.json", timeout=timeout) as r:
+            v = json.loads(r.read(1 << 16))
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def sites(now, config=None, records=None, auto=None, state=None, get=site_version):
+    """Each deploy target's last deploy (#1142): the test site and every named target of deploy.local.json (this
+    checkout's, else the deploy checkout's; [] without one), from the record its last deploy left
+    (deploy.record_deploy: commit, tag, data snapshot, when, the site's files and bytes, what went up). Where a target
+    has no record yet: the test site's commit and time from tools/autodeploy.py's state, a public site's from its own
+    version.json (asked once in VERSION_EVERY s, kept in `state`), its size then not known. The test site also says a
+    deploy that failed since (autodeploy's state). No host or user name."""
+    deploy_root = os.path.join(os.path.dirname(ROOT), "tg-deploy")
+    conf = None
+    for p in [config] if config else [os.path.join(ROOT, "deploy.local.json"), os.path.join(deploy_root, "deploy.local.json")]:
+        conf = conf or load_json(p)
+    if not isinstance(conf, dict):
+        return []
+    records = records or sysinfo.deploys_dir(ROOT)
+    if auto is None:
+        auto = load_json(os.path.join(ROOT, "reports", "autodeploy.json")) or load_json(os.path.join(deploy_root, "reports", "autodeploy.json"))
+    keys = ("commit", "tag", "subject", "data", "at", "files", "bytes", "uploaded", "uploadedBytes", "deleted", "check")
+    out = []
+    for name in ["test", *(conf.get("targets") or {})]:
+        cfg = {**{k: v for k, v in conf.items() if k != "targets"}, **(conf["targets"][name] if name != "test" else {})}
+        rec = load_json(os.path.join(records, f"{name}.json")) or {}
+        e = {"name": name, "public": bool(cfg.get("public")) and name != "test", "url": cfg.get("url"),
+             **{k: rec.get(k) for k in keys}, "from": "record" if rec else None}
+        if name == "test" and auto:
+            if not rec and auto.get("deployed"):
+                e.update(commit=auto["deployed"], at=auto.get("at"), **{"from": "autodeploy"})
+            if auto.get("failed"):
+                e["failed"] = {"commit": auto["failed"], "at": auto.get("failed_at")}
+        elif not rec and e["public"] and e["url"]:
+            kept = ((state or {}).get("versions") or {}).get(name) or {}
+            if now - kept.get("asked", 0) >= VERSION_EVERY:
+                kept = {"asked": now, "v": get(e["url"]) or kept.get("v")}
+                if state is not None:
+                    state.setdefault("versions", {})[name] = kept
+            v = kept.get("v")
+            if v:
+                try:
+                    at = datetime.datetime.fromisoformat(v.get("deployed")).timestamp()
+                except (TypeError, ValueError):
+                    at = None
+                e.update(commit=v.get("commit"), tag=v.get("tag"), subject=v.get("subject"),
+                         data=(v.get("data") or {}).get("snapshot"), at=at, **{"from": "version.json"})
+        out.append(e)
+    return out
+
+
+def stores(root=ROOT):
+    """The built data main names (data/MANIFEST.json: its snapshot, when it was published, files and bytes) and the
+    sources' current snapshot (snapshots/CURRENT and its record), of this checkout; None for one it does not have."""
+    man = load_json(os.path.join(root, "data", "MANIFEST.json"))
+    data = man and {"id": man.get("snapshot"), "when": man.get("published"), "note": man.get("note"),
+                    "builtAt": man.get("built_at_commit"), "files": len(man.get("files") or {}),
+                    "bytes": sum(f.get("size") or 0 for f in (man.get("files") or {}).values() if isinstance(f, dict))}
+    try:
+        with open(os.path.join(root, "snapshots", "CURRENT"), encoding="utf-8") as f:
+            cur = f.read().strip()
+    except OSError:
+        cur = None
+    rec = cur and load_json(os.path.join(root, "snapshots", f"{cur}.json"))
+    raw = rec and {"id": cur, "when": rec.get("created"), "note": rec.get("note"), "files": rec.get("files"), "bytes": rec.get("bytes")}
+    return {"data": data or None, "sources": raw or None}
+
+
 def heavy(now, records=None, jobs=None, free=None):
     # (the machine's queue: an older checkout's steps are found in its process table, #844)
     parents = baseline_store.ticket_parents(jobs := baseline_store.queue()) if jobs is None else None
@@ -196,7 +399,11 @@ def heavy(now, records=None, jobs=None, free=None):
             "start", "finish", "late", "steps")
     out = []
     for j in baseline_store.schedule(jobs, now, records, free=free, parents=parents):
+        root = j.get("root")
         j = {k: j.get(k) for k in keep}
+        if root and j["state"] == "running" and str(j.get("kind") or j.get("what")).startswith("rebuild"):
+            import stepcache
+            j["progress"] = rebuild_progress(root, j.get("since") or j.get("t") or now, stepcache.machine_dir())
         j["root"] = os.path.basename(os.path.normpath(j["root"] or ""))
         out.append(j)
     ends = [{"what": r.get("what"), "root": os.path.basename(os.path.normpath(r.get("root") or "")),
@@ -206,7 +413,8 @@ def heavy(now, records=None, jobs=None, free=None):
             "ended": ends}
 
 
-def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=None, free=None, cache=None):
+def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=None, free=None, cache=None, state=None,
+             sites_of=sites):
     """The overview as a dict. github: (open PRs, all PRs, open issues) as board.fetch_github() gives them; cache:
     board.rows'."""
     now = time.time() if now is None else now
@@ -223,10 +431,13 @@ def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=N
             "questions": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"],
                            "sections": [{"title": t, "items": items} for t, items in r["asks"]]} for r in rs if r["asks"]],
             "needsUser": [{"number": i["number"], "title": i["title"]} for i in issues or [] if "needs-user" in lab(i)],
-            "readyPrs": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"]}
-                         for r in rs if "ready" in r["flags"] and r["pr"]],
+            # (every open PR, drafts too: most wait for their merge as drafts; maintainer, #1142)
+            "openPrs": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"], "draft": bool(r["pr"].get("draft"))}
+                        for r in sorted(rs, key=lambda r: -(r["pr"] or {}).get("number", 0)) if r["pr"] and r["pr"].get("state") == "OPEN"],
         },
         "heavy": heavy(now, records, jobs, free),
+        "sites": sites_of(now, state=state),
+        "store": stores(),
         "sessions": sessions(rs, home, now, places, prs_all),
         "board": {
             "rows": [row_out(r) for r in sorted(rs, key=lambda r: ("gone" in r["flags"] or "missing" in r["flags"], -r["touched"]))],
@@ -310,7 +521,7 @@ def once(log, now=None, connect=None, config=None, **snap_args):
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    snap = snapshot(now, cache=cache, **snap_args)
+    snap = snapshot(now, cache=cache, state=st, **snap_args)
     with open(CACHE + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         json.dump(cache, f)
     os.replace(CACHE + ".tmp", CACHE)
@@ -339,8 +550,8 @@ def install(minutes):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--print", action="store_true", help="the snapshot to stdout; nothing written or uploaded")
-    ap.add_argument("--install", nargs="?", type=int, const=5, metavar="MIN",
-                    help="register the scheduled task (every MIN minutes, default 5)")
+    ap.add_argument("--install", nargs="?", type=int, const=2, metavar="MIN",
+                    help="register the scheduled task (every MIN minutes, default 2)")
     ap.add_argument("--uninstall", action="store_true", help="remove the scheduled task")
     a = ap.parse_args(argv)
     if a.install:

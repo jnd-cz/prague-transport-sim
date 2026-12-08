@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overview · Tatra T3 Prague</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
-<!-- The project's overview (#826): what waits for the user, the heavy queue, the agents' sessions and the board, from
+<!-- The project's overview (#826): the heavy queue with a running job's steps (#1142), what waits for the user, the agents' sessions and the board, from
      overview.json, which tools/overview.py uploads every few minutes from the build PC (src/overview.js) -->
 <style>
   :root { --bg: #1d2520; --panel: #2f3a33; --edge: #435146; --ink: #e9e4d4; --dim: #a9b2a3; --wait: #ffb02e;
@@ -35,15 +35,23 @@
   #status.old { color: var(--bad); font-weight: 600; }
   details summary { cursor: pointer; color: var(--dim); margin: 6px 0; }
   .none { color: var(--dim); font-style: italic; }
+  .bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; font-size: .82rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .bar progress { flex: 1; min-width: 0; height: 8px; accent-color: var(--done); }
+  .bar progress.late { accent-color: var(--bad); }
+  .bar span { white-space: nowrap; }
+  .steps { margin-top: 6px; }
+  .step { border-top: 1px solid var(--edge); margin-top: 6px; padding-top: 6px; }
+  .tail { font: .8rem/1.4 ui-monospace, Consolas, monospace; color: var(--dim); background: var(--bg); border-radius: 4px; padding: 3px 6px; margin-top: 4px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Project overview</h1>
-  <div class="dim">What waits for you, the heavy jobs on the build PC, the agents' sessions and the work in flight. Refreshed from the build PC every few minutes. <a href="reviews.html">Review sets</a> · <a href="index.html">The game</a></div>
+  <div class="dim">The heavy jobs on the build PC, the sites and the data, what waits for you, the agents' sessions and the work in flight. Refreshed from the build PC every few minutes. <a href="reviews.html">Review sets</a> · <a href="index.html">The game</a></div>
   <div id="status" class="dim">loading…</div>
-  <section id="ov-waiting"></section>
   <section id="ov-heavy"></section>
+  <section id="ov-sites"></section>
+  <section id="ov-waiting"></section>
   <section id="ov-sessions"></section>
   <section id="ov-board"></section>
 </main>

@@ -86,7 +86,8 @@ class DeployTest(unittest.TestCase):
         # test_data_that_differs_from_its_manifest_stops_a_deploy holds the refusal)
         self.patches = [mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "files", lambda: iter(SOME)),
                         mock.patch.object(deploy, "data_matches", lambda: True),
-                        mock.patch.dict(os.environ, {"TRAM_DEPLOY_PASSWORD": "x"})]
+                        # (each target's last deploy is recorded for the overview, #1142: not in the machine's folder)
+                        mock.patch.dict(os.environ, {"TRAM_DEPLOY_PASSWORD": "x", "TRAM_DEPLOYS": os.path.join(self.tmp, "deploys")})]
         for p in self.patches:
             p.start()
 
@@ -94,6 +95,23 @@ class DeployTest(unittest.TestCase):
         for p in self.patches:
             p.stop()
         shutil.rmtree(self.tmp)
+
+    def test_a_deploy_records_itself_for_the_overview(self):
+        self.run_deploy("--dry-run")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "deploys")))
+        self.run_deploy()
+        rec = json.load(open(os.path.join(self.tmp, "deploys", "test.json"), encoding="utf-8"))
+        on = [os.path.join(b, f) for b, _, fs in os.walk(self.server) for f in fs if f != deploy.MANIFEST]
+        self.assertEqual((rec["target"], rec["public"], rec["tag"], rec["deleted"]), ("test", False, None, 0))
+        self.assertEqual((rec["files"], rec["bytes"]), (len(on), sum(os.path.getsize(p) for p in on)))
+        self.assertEqual((rec["uploaded"], len(rec["commit"])), (rec["files"], 40))   # (a first deploy sends every file)
+        self.assertEqual(rec["data"], json.load(open(os.path.join(self.server, "version.json"), encoding="utf-8"))["data"]["snapshot"])
+        self.assertNotIn("ftp.example", json.dumps(rec))
+        first = rec["bytes"]
+        self.run_deploy()   # (nothing changed: version.json alone goes up, the site's size stays)
+        rec = json.load(open(os.path.join(self.tmp, "deploys", "test.json"), encoding="utf-8"))
+        self.assertEqual((rec["uploaded"], rec["uploadedBytes"]), (1, 0))
+        self.assertLess(abs(rec["bytes"] - first), 8)
 
     def run_deploy(self, *args):
         self.ftp = FakeFtp(self.server)
