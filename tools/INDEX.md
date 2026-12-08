@@ -104,6 +104,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
+- `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps

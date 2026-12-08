@@ -202,6 +202,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   an approach `inner` of its own junction). One-way or link edges: one junction 14 of 16 up to 20 m, 11 of 12 at
   20-28 m, 0 of 2 at 28-30 m (`JOIN_ONE` 28 m); two-way over 15 m 3 of the sample's 14 (`JOIN` stays 15 m). Of the
   named places Balabenka's edges were two junctions 7 of 8: its side arms are a merge and independent T junctions.
+- **How Prague's controllers detect trams** (Pražské tramvaje, "Technika",
+  https://preference.prazsketramvaje.cz/showpage.php?name=technika, read 2026-12-08; the maintainer on #33,
+  2026-12-08): mostly anonymous contacts on the trolley wire, one pulse per collector: rubber PTK1 (the most common,
+  99.5-99.9 % reliable), older spring ones (from the switches' blocking contacts, built for 15 km/h, they bend and
+  break), a few double springs, infrared (STOD 1) or inductive sensors. A 2×T3 checks in and out twice; at a stop the
+  check-in is at the stop sign, so its second collector checks in only as it leaves (Kobylisy, the maintainer). The
+  tram's way is told by the electric switch's setting (EOV outputs: the call goes to the direction the switch is
+  locked for, or the lock itself is the check-in) or by a remote radio in the track that hears the tram's switch
+  signal earlier (Národní divadlo, 200 m out, since 2011). Track circuits at three junctions of the Barrandov line;
+  a contact lock on the pole where the driver turns a square key to call by hand (#1099); car loops, infrared and
+  video for cars; walkers' buttons with a "Čekej" lamp lit from the press to their green. Controllers: SBH/Swarco
+  on about two thirds (the right bank and Holešovice) in 0.5 s steps, Siemens/Yunex on the rest in 1.0 s steps.
+  src/junction.js has the wire contacts (tools/junctions.py places them by default) and the buttons; the switch's
+  setting, the radio and car loops are later steps.
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
   2-9 (a carriageway each way, the tracks), and 792 of their ends were the next crossing's node, mid-road. The
   maintainer wants each segment's two heads (a part each way and the tracks, lit apart). The survey's areas
