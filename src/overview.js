@@ -79,9 +79,9 @@ function waiting(sets) {
         s.lines.map((l) => [' · ', h('a', { href: `index.html?line=${encodeURIComponent(l)}&review${s.ids ? '' : `=${encodeURIComponent(s.file)}`}&todo` }, `line ${l}`)])))))
       : none('no findings wait'))
     : none(sets ? `the review index did not load (${sets.error})` : 'counting…');
-  const n = w.questions.length + w.needsUser.length + w.readyPrs.length + total;
+  const n = w.questions.length + w.needsUser.length + w.openPrs.length + total;
   fill('ov-waiting', h('h2', {}, `Waiting for you${n ? ` (${n})` : ''}`),
-    h('h3', {}, 'PRs ready to merge'), w.readyPrs.length ? h('ul', {}, w.readyPrs.map((p) => h('li', {}, gh('pull', p.pr), ' ', p.title))) : none('none'),
+    h('h3', {}, 'Open PRs'), w.openPrs.length ? h('ul', { id: 'ov-prs' }, w.openPrs.map((p) => h('li', {}, gh('pull', p.pr), ' ', chip(p.draft ? 'draft' : 'ready', p.draft ? '' : 'done'), p.title))) : none('none'),
     h('h3', {}, 'Questions in PRs'), q.length ? q : none('none'),
     h('h3', {}, 'Issues labelled needs-user'), w.needsUser.length ? h('ul', {}, w.needsUser.map((i) => h('li', {}, gh('issues', i.number), ' ', i.title, cardsOf(sets, i.number)))) : none('none'),
     h('h3', {}, 'Review findings'), setList);

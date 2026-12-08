@@ -191,7 +191,9 @@ class Snapshot(Fixture):
         self.assertEqual(s["waiting"]["questions"], [{"pr": 810, "title": "A thing (#801)", "issue": 801,
                                                      "sections": [{"title": "Questions for the user", "items": ["Which way?"]}]}])
         self.assertEqual(s["waiting"]["needsUser"], [{"number": 802, "title": "Asks"}])
-        self.assertEqual(s["waiting"]["readyPrs"], [{"pr": 810, "title": "A thing (#801)", "issue": 801}])
+        self.assertEqual(s["waiting"]["openPrs"], [{"pr": 810, "title": "A thing (#801)", "issue": 801, "draft": False}])
+        self.rows[-1]["pr"]["draft"], self.rows[-1]["flags"] = True, ["asks"]   # (a draft is listed too, #1142)
+        self.assertEqual(self.snap()["waiting"]["openPrs"], [{"pr": 810, "title": "A thing (#801)", "issue": 801, "draft": True}])
         rows = {r["name"]: r for r in s["board"]["rows"]}
         self.assertEqual((rows["#801"]["worktree"], rows["#801"]["files"], rows["#801"]["dirty"]), ("transport-game-801", "tools 1", 1))
         self.assertEqual([i["number"] for i in s["board"]["ready"]["sim"]["issues"]], [803])

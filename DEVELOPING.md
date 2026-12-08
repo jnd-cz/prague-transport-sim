@@ -914,7 +914,7 @@ set that needs a newer page works there after the merge.
 ### The project overview
 
 **The project overview** (`overview.html`, test site only; #826) is for the phone: the heavy queue with estimated
-starts and finishes (first on the page: maintainer, #1142), what waits for the user (PRs ready to merge, the PRs'
+starts and finishes (first on the page: maintainer, #1142), what waits for the user (the open PRs, drafts and ready, the PRs'
 questions, issues labelled `needs-user`, the review sets' unanswered findings counted as the review directory counts
 them), the agents' sessions of the last 48 h and the board. A running job shows its share of its expected time and the
 steps in its turn; a running rebuild also its steps (#1142, `rebuild_progress`), read from its checkout's

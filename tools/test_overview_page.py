@@ -84,6 +84,9 @@ def main():
             rows = page.locator("#ov-board .card").count()
             check(f"{w}: a card per board row ({rows})", rows == len(snap["board"]["rows"]))
             waiting = page.inner_text("#ov-waiting")
+            prs = page.locator("#ov-prs li").count()
+            check(f"{w}: every open PR listed, drafts too ({prs})", prs == len(snap["waiting"]["openPrs"])
+                  and all(f"PR #{q['pr']}" in waiting and q["title"] in waiting for q in snap["waiting"]["openPrs"]))
             check(f"{w}: the review sets counted", "did not load" not in waiting and ("findings in" in waiting or "no findings wait" in waiting))
             for q in snap["waiting"]["questions"]:
                 check(f"{w}: PR #{q['pr']}'s questions listed", f"PR #{q['pr']}" in waiting)

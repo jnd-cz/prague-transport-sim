@@ -12,7 +12,7 @@ The snapshot:
 - sessions: every agent's session log changed in the last 48 h (LOGS), with its last activity and the folder it works
   in, mapped to its worktree, issue and PR. Only the `cwd` field is read from a log, from its end (the logs reach
   hundreds of MB); no message text, title or prompt;
-- waiting for the maintainer: the open PRs' questions, the issues labelled `needs-user`, the PRs ready for a merge window
+- waiting for the maintainer: the open PRs (drafts and ready), their questions, the issues labelled `needs-user`
   (the review sets with their unanswered counts the page reads live, as reviews.html does);
 - the heavy queue: each job with its expected time and estimated start and finish (baseline_store.schedule), the
   machine's free memory and cores, and the jobs a watch ended in the last day; a running rebuild's steps from its
@@ -427,8 +427,9 @@ def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=N
             "questions": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"],
                            "sections": [{"title": t, "items": items} for t, items in r["asks"]]} for r in rs if r["asks"]],
             "needsUser": [{"number": i["number"], "title": i["title"]} for i in issues or [] if "needs-user" in lab(i)],
-            "readyPrs": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"]}
-                         for r in rs if "ready" in r["flags"] and r["pr"]],
+            # (every open PR, drafts too: most wait for their merge as drafts; maintainer, #1142)
+            "openPrs": [{"pr": r["pr"]["number"], "title": r["pr"]["title"], "issue": r["issue"], "draft": bool(r["pr"].get("draft"))}
+                        for r in sorted(rs, key=lambda r: -(r["pr"] or {}).get("number", 0)) if r["pr"] and r["pr"].get("state") == "OPEN"],
         },
         "heavy": heavy(now, records, jobs, free),
         "sites": sites_of(now, state=state),
