@@ -85,8 +85,18 @@ export async function loadLine(load, lineId, params) {
     }
   }
   setLine(data.line);
+  // (`?ground=tiles&objects=tiles`, #1145: the buildings, the trees and the bridge models are the tiles', and the wire
+  // under the bridges the build's, data/city.wire.json with its low points; the line's Geoportál files are then not
+  // read. A build before the file held them reads the line's as before.)
+  if (params?.get('ground') === 'tiles' && params.get('objects') === 'tiles') {
+    try {
+      const w = await load.get('data/city.wire.json');
+      const file = w.ok ? await w.json() : null;
+      if (file?.low && file.roofs) data.wire = file;
+    } catch (e) { console.warn('the city\'s wire not read', e); }
+  }
   // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees
-  try {
+  if (!data.wire) try {
     const geoRes = await load.get(`data/line${lineId}.geo.json`);
     if (geoRes.ok) {
       data.geo = await geoRes.json();

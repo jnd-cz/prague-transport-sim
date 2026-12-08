@@ -54,6 +54,7 @@ STATE = """async () => {
   const litHidden = [];
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
+    wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo,
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
     dry, leaves, snow, again, lit, litHidden, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
 }"""
@@ -84,12 +85,13 @@ def main():
     server = serve.Server(('127.0.0.1', 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    fails, errors = [], []
+    fails, errors, fetched = [], [], []
     try:
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]
             page = browser.new_context(viewport={"width": 900, "height": 600}).new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("request", lambda q: fetched.append(q.url))
             page.goto(f"http://127.0.0.1:{server.server_port}/?line={line}&seed=1&ground=tiles&objects=tiles", timeout=120000)
             page.wait_for_function("() => window.world && window.worldTimes && window.tileObjects", timeout=240000)
             r = page.evaluate(STATE)
@@ -110,9 +112,16 @@ def main():
     t = r["times"]
     for layer, part in (("zebras", "zebras"), ("decks", "DTM streets")):
         if layer in more:
-            # (the decks' part still holds the wire's scan under the bridge models, 107 ms on line 23, until the wire
-            # is the city's file's: with the decks built here the part took 614 ms, batch N's data, 2026-12-08)
-            check(t[part] < (250 if layer == "decks" else 20), f"the page builds no {layer} of its own: '{part}' {t[part]:.0f} ms")
+            # (the decks' part held the wire's scan under the bridge models too, 107 ms on line 23, until the wire was
+            # the city's file's: with the decks built here the part took 614 ms, batch N's data, 2026-12-08)
+            wired = r["wireFromFile"]
+            check(t[part] < (250 if layer == "decks" and not wired else 80 if layer == "decks" else 20),
+                  f"the page builds no {layer} of its own: '{part}' {t[part]:.0f} ms")
+    with open(os.path.join(serve.ROOT, "data", "city.wire.json"), encoding="utf-8") as fh:
+        wire_file = json.load(fh)
+    if "low" in wire_file:   # (a build with the wire's low points, #1145: the line's Geoportál files are not read)
+        check(r["wireFromFile"] and not r["geo"], f"the wire is the build's file's and the line's geo.json is not read: {r['wireFromFile']}, {r['geo']}")
+        check(not [u for u in fetched if u.endswith((".geo.json", ".bld.bin"))], f"nor fetched: {[u for u in fetched if u.endswith(('.geo.json', '.bld.bin'))]}")
     if index["layers"].get("buildings", {}).get("bridges") == 1:
         check(t["buildings"] < 50 and r["lineBuildings"] == 0, f"nor a bridge model: 'buildings' {t['buildings']:.0f} ms, {r['lineBuildings']} meshes")
     check(r["times"]["trees"] == 0 and not r["treeLog"] and r["lineTrees"] == 0, f"the page builds no tree ({r['times']['trees']} ms, {r['lineTrees']} of its own meshes)")

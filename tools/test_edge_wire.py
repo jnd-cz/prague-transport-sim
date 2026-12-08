@@ -89,5 +89,33 @@ class Tracks(unittest.TestCase):
         self.assertTrue(all(math.isfinite(v) for v in got.ravel().tolist()))
 
 
+class TheFile(unittest.TestCase):
+    """data/city.wire.json as built (skipped where the build is not there or is one before #1145's fields)."""
+    def test_the_low_points_and_the_roofs_a_lines_page_makes_its_wire_from(self):
+        import json
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "city.wire.json")
+        if not os.path.exists(path):
+            self.skipTest("no data/city.wire.json")
+        with open(path, encoding="utf-8") as f:
+            w = json.load(f)
+        if "low" not in w:
+            self.skipTest("a build before the low points (#1145)")
+        u, normal = w["unit"], w["normal"]
+        self.assertTrue(w["low"] and w["roofs"])
+        lows = [p[3] * u for p in w["low"]]
+        # (a low point is where the rule lowered the wire: under the normal height, never under what a collector reaches)
+        self.assertTrue(all(wire.WIRE_MIN - 1e-6 <= h < normal for h in lows), (min(lows), max(lows)))
+        self.assertEqual(w["low"], sorted(w["low"]))
+        # (the edges' heights are the same wire's: none lower than a collector reaches, the lowest no higher than the
+        # lowest low point; it may be lower, beside a structure where the rails stand higher than under it: 4.03 m
+        # against 4.10 in batch N's build)
+        lowest = min(min(v) for v in w["h"].values()) * u
+        self.assertTrue(wire.WIRE_MIN - 1e-6 <= lowest <= min(lows) + 0.005, (lowest, min(lows)))
+        # (every place the wire drops at has low points within the 60 m that make a place)
+        for d in w["drops"]:
+            self.assertTrue(any(abs(p[0] - d["x"]) < 61 and abs(p[1] - d["y"]) < 61 for p in w["low"]), d)
+        self.assertTrue(all(len(p) == 2 for p in w["roofs"]))
+
+
 if __name__ == "__main__":
     unittest.main()

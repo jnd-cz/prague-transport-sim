@@ -9,6 +9,7 @@ import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
 import { TileObjects } from './tileObjects.js';
+import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
@@ -87,7 +88,9 @@ const tiled = params.get('ground') === 'tiles'; // (the ground from the city's t
 // (`?objects=tiles`, with the tiles' ground: the buildings and the trees drawn from the city's tiles as the window
 // holds them, not built from the line's files at the start, #1145)
 const tileObjects = tiled && params.get('objects') === 'tiles';
-for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+// (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
+for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin']), 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+if (tileObjects) load.prefetch('data/city.wire.json');
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
@@ -166,6 +169,8 @@ useGroundLookup(ground, groundLookup); // (src/terrain.js)
 ground.tiles = groundTiles;
 ground.styles = styles;
 ground.model = bridgeModel(data.geo); // the Mosty 3D decks anywhere (bridge ways off the route)
+if (data.wire) ground.wire = wireFromFile(data.wire); // (the build's wire: no bridge model read for it, #1145)
+window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
 route.ground = ground;
 

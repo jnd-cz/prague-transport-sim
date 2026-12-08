@@ -350,7 +350,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null, { ti
   if (ground.dtm) fitDtmToMouths(ground.dtm, mouths);
   ground.dtm?.seal(); // (the survey's heights are final from here: its lookups from typed arrays, #244, #245)
   // (the contact wire's height under the bridge models first: the survey's slabs over a track hang no lower, #71)
-  if (data.geo?.buildings?.arr) bridgeWire(data, ground);
+  if (!ground.wire && data.geo?.buildings?.arr) bridgeWire(data, ground);
   if (ground.dtm && !tiled('decks')) buildDtm(group, ground);
   await mark('DTM streets');
 

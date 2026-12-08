@@ -152,9 +152,10 @@ export class Ceilings {
 // ceilings' as lifted (Ceilings.lift): `lifts` lists those places (the underside over the rails from, to; the clearance),
 // and `liftAt(x, y)` is the nearest lifted point (of one a square metre) within LIFT_REACH m in plan, for the models'
 // corners (src/buildings.js); `liftNear(x0, y0, x1, y1)`: whether a box comes that near a lifted place at all.
-export function makeWire(tracks, ceilings, normal) {
-  let low = [];
-  if (ceilings.count) {
+// `given`: the low points as a build found them (wireFromFile), in place of the search along the tracks.
+export function makeWire(tracks, ceilings, normal, given = null) {
+  let low = given ? given.slice() : [];
+  if (!given && ceilings.count) {
     // (every LOW_STEP m along each track, not at its vertices alone: a structure's edge is met within half a metre)
     for (const t of tracks) {
       for (let i = 0; i < t.smooth.length; i++) {
@@ -238,4 +239,31 @@ export function makeWire(tracks, ceilings, normal) {
   const r2 = (v) => Math.round(v * 100) / 100;
   return { over, low, drops: places.filter((d) => !impossible.includes(d)).map(round), impossible: impossible.map(round), ceilings, normal,
     lifts: lifts.map((d) => ({ x: Math.round(d.x), y: Math.round(d.y), from: r2(d.from), to: r2(d.to), mh: d.mh, points: d.points })), liftAt, liftNear };
+}
+
+// The same wire from the build's file (data/city.wire.json, tools/edge_wire.py, #1145): its low points along every
+// track of the city, found there by this rule from the bridge models, so that a line's page reads no model for it. The
+// places are the file's; `ceilings.lowest` answers the catenary's one question (a structure in a span's or a pole's
+// way over the track at (x, y): the file's `roofs`, the tracks' points every 2 m where one stands), with the lower bound
+// it was asked with, not a height.
+export function wireFromFile(file) {
+  const u = file.unit;
+  const low = file.low.map(([x, y, zr, h]) => ({ x, y, zr: zr * u, h: h * u, under: h * u + WIRE_UNDER }));
+  const W = makeWire([], { count: 0, lifted: [] }, file.normal, low);
+  const RC = 4, roofs = new Map();
+  for (const [x, y] of file.roofs) {
+    const k = Math.floor(x / RC) * 2000003 + Math.floor(y / RC);
+    if (!roofs.has(k)) roofs.set(k, []);
+    roofs.get(k).push([x, y]);
+  }
+  const ROOF_NEAR = 1.5; // m: the file's points lie every 2 m along a track, the page asks on the track
+  const lowest = (x, y, z0) => {
+    for (let ix = Math.floor((x - ROOF_NEAR) / RC); ix <= Math.floor((x + ROOF_NEAR) / RC); ix++) {
+      for (let iy = Math.floor((y - ROOF_NEAR) / RC); iy <= Math.floor((y + ROOF_NEAR) / RC); iy++) {
+        for (const p of roofs.get(ix * 2000003 + iy) || []) if (Math.hypot(p[0] - x, p[1] - y) <= ROOF_NEAR) return z0;
+      }
+    }
+    return null;
+  };
+  return { ...W, drops: file.drops, impossible: file.impossible, lifts: file.lifts, ceilings: { count: 0, lifted: [], lowest }, fromFile: true };
 }

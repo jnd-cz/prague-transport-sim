@@ -17,7 +17,11 @@ of rail (data/city.graph.json, data/city.heights.json) and the clearances posted
 `h`, by edge number, the wire's height over the rail head every `step` m from the edge's first node, for the edges
 where it is anywhere lower than normal (the others have none: normal all along); `drops`, `lifts` and `impossible`,
 the places as the page logs them ({x, y, under or from/to, wire, reach}); `lifted`, the models' lifted points [x, y, the
-rail under it, the height asked for] in `unit`, one a square metre, for the tools that lift the models' corners.
+rail under it, the height asked for] in `unit`, one a square metre, for the tools that lift the models' corners;
+`low`, the low points the rule found along the tracks [x, y, the rail, the wire over it] in `unit`, and `roofs`, the
+tracks' points [x, y] every `step` m where a structure stands in a span's or a pole's way (ROOF): a line's page makes
+the same wire from these two and reads no bridge model for it (src/wire.js wireFromFile, #1145: on line 17 the same
+within 1 mm at 20,060 points along the route and beside it, on line 9 at all but one of 28,540).
 """
 import json
 import math
@@ -26,6 +30,8 @@ import sys
 import time
 
 import numpy as np
+
+ROOF = (3.6, 7.2, 3.0)   # m over the rails from, to, and round a track's point: src/catenary.js's test for a span or a pole's top
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import wire  # noqa: E402
@@ -133,8 +139,24 @@ def build(root=ROOT, log=print):
     prov = sources.stamp("edge_wire.py", {"h": sources.single("structures", "mosty3d", len(h), "edges")})
     one = [[round(p["x"], 2), round(p["y"], 2), int(round(p["zr"] * 1000)), int(round(p["to"] * 1000)), int(round(p["z"] * 1000))]
            for cellp in W._near.values() for p in cellp]
+    # (what a line's page makes the same wire from without the bridge models, #1145: the low points the rule found
+    # along the tracks, and where a structure stands in a span's or a pole's way over a track, src/catenary.js)
+    low = sorted([round(p["x"], 2), round(p["y"], 2), int(round(p["zr"] * 1000)), int(round(p["h"] * 1000))] for p in W.low)
+    roofs = set()
+    for e, _ in tracks:
+        z = tile_tracks.heights_of(heights["z"][e])
+        pts = track_graph.edge_points(graph, e)
+        acc = [0.0]
+        for i in range(1, len(pts)):
+            acc.append(acc[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+        s = np.minimum(np.arange(len(z)) * step, acc[-1])
+        xs, ys = np.interp(s, acc, [p[0] for p in pts]), np.interp(s, acc, [p[1] for p in pts])
+        for x, y, zr in zip(xs.tolist(), ys.tolist(), np.asarray(z, float).tolist()):
+            if C.lowest(x, y, zr + ROOF[0], zr + ROOF[1], ROOF[2]) is not None:
+                roofs.add((round(x, 1), round(y, 1)))
     out = {"format": 1, "graph": graph["build"], "normal": NORMAL, "step": step, "unit": 0.001, "h": h,
            "drops": W.drops, "lifts": W.lifts, "impossible": W.impossible, "lifted": sorted(one),
+           "low": low, "roofs": sorted(map(list, roofs)),
            "provenance": prov, "attribution": sources.attribution(prov)}
     log(f"the wire lower than {NORMAL} m on {len(h)} edges, {lowered:.0f} m of track, at {len(W.drops)} places; "
         f"{len(W.lifts)} places with a model's underside lifted; {len(W.impossible)} lower than a collector reaches ({time.time() - t0:.0f} s)")
