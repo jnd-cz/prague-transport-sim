@@ -113,8 +113,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
   let lists = null;
   try {
-    const [pl, tr] = await Promise.all([load.get('data/city.placement.json'), load.get('data/truth.json')]);
-    if (pl.ok && tr.ok) lists = new RideLists(ride, await pl.json(), speedFacts(await tr.json()));
+    const [pl, tr, lm] = await Promise.all(['city.placement.json', 'truth.json', 'city.limits.json'].map((f) => load.get(`data/${f}`)));
+    if (pl.ok && tr.ok && lm.ok) lists = new RideLists(ride, await pl.json(), speedFacts(await tr.json()), await lm.json());
   } catch (e) { console.warn('free ride: the stops, signals and limits not read', e); }
   const posts = new THREE.Group();
   world.add(posts);

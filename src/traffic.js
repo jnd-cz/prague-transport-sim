@@ -2142,7 +2142,8 @@ export class Traffic {
         this.oncoming.push(t);
       }
     }
-    if (!this.backLimits) this.backLimits = br.speedLimits([], this.game.opts.speedFacts.past);
+    // (the build's limits along the opposite route, src/game.js; the general speed where it has no route over the graph)
+    if (!this.backLimits) this.backLimits = this.game.backLimits || { at: () => this.game.opts.speedFacts.general, restriction: () => 99 };
     const ground = this.ground;
     const gauntlets = this.game.gauntlets || [];
     for (const G of gauntlets) G.theirs = { requested: false, occupied: false };
