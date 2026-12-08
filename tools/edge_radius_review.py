@@ -3,6 +3,7 @@
 
     python -P -E tools/edge_radius_review.py            # writes reports/review/city-track-radius.json
     python -P -E tools/edge_radius_review.py --list     # the places, one a line, nothing written
+    python -P -E tools/edge_radius_review.py --import [reports/reviews/city.json]   # the answers into data/truth.json
 
 The heights' solve (tools/line_heights.py) holds a design radius and a floor of 500 m, and its own radius review
 (reports/review/track-radius.json) lists only places on the five lines' routes. This reads the built heights of every
@@ -11,6 +12,13 @@ the maintainer's radius answers (data/truth.json trackHeights.radiusAnswers) do 
 fill: the built profile, the profile held to the floor, the other track, and the lidar ground and IPR's surface model
 along the edge where the snapshot has them. The card's id is its place (lat, lon to 4 decimals), its `chart` what the
 page draws (src/cardChart.js). Opened with `?line=city&review=reports/review/city-track-radius.json` (src/cityMain.js).
+
+`--import` takes the cards' answers from the city's store into data/truth.json trackHeights.radiusAnswers, which the
+heights' solve reads (tools/height_answers.py): `hold 500 m` as 'hold the radius' at the place (the floor held where
+the rails meet, tools/line_heights.py); `keep as built` as 'follow the data'; `follow the ground`, or a note that says
+to follow the ground or the lidar, as a 'follow the ground' area: the card's stretch of its edge, AREA_HALF m either
+side (the other track with it). An answer `unsure` with no such note gives none. An answer already there (by its
+card's id) stays as it is.
 """
 import argparse
 import json
@@ -20,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+import shapely.ops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import track_graph  # noqa: E402
@@ -34,6 +43,8 @@ REACH = 50.0    # m of the edge each side of the place on its card
 SAME = 25.0     # m: places this near each other are one (both tracks, a junction's legs)
 ANSWERED = 15.0  # m: an answer covers the places this near it (as line_heights' answers do)
 OPTIONS = ['hold 500 m', 'keep as built', 'follow the ground', 'unsure']
+AREA_HALF = 4.0  # m either side of the card's stretch of its edge: a 'follow the ground' answer's area (both tracks)
+SOURCE = "radius review on the city's tiles (reports/reviews/city.json, #1107)"
 
 
 def radius_along(z, step):
@@ -189,10 +200,77 @@ def build(root=ROOT, with_raw=True):
             'findings': [card(graph, heights, lines, tree, pl, ll_of, lidar, dsm) for pl in found]}
 
 
+def facts(items, lines, ll_of):
+    """The store's answers as data/truth.json radiusAnswers: `items` the store's records, `lines` the edges' lines in
+    the city's frame, `ll_of(x, y)` -> (lat, lon)."""
+    import datetime
+    out = []
+    tree = shapely.STRtree(lines)
+    for it in items:
+        if it.get('kind') != 'track radius' or not str(it.get('id', '')).startswith('edge-radius-'):
+            continue
+        v, note = it.get('v'), (it.get('note') or '').strip()
+        said = note.lower()
+        ground = v == 'follow the ground' or (v == 'unsure' and ('follow the ground' in said or 'follow the lidar' in said))
+        if not ground and v not in ('hold 500 m', 'keep as built'):
+            continue
+        day = datetime.datetime.fromtimestamp(it['t'] / 1000, datetime.timezone.utc).strftime('%Y-%m-%d') if it.get('t') else None
+        a = {'decision': it['id'], 'place': [round(q, 5) for q in ll_of(it['x'], it['y'])],
+             'answer': 'follow the ground' if ground else 'hold the radius' if v == 'hold 500 m' else 'follow the data',
+             'quote': f"page answer '{v}'" + (f': {note}' if note else ''), 'source': SOURCE}
+        if day:
+            a['date'] = day
+        if ground:
+            pt = shapely.Point(it['x'], it['y'])
+            line = lines[int(tree.nearest(pt))]
+            at = line.project(pt)
+            piece = shapely.ops.substring(line, max(0.0, at - REACH), min(line.length, at + REACH))
+            ring = piece.buffer(AREA_HALF, cap_style='flat').simplify(0.5).exterior.coords[:-1]
+            a.update(radius_min=250, area=[[round(q, 6) for q in ll_of(x, y)] for x, y in ring],
+                     note=f"the area: the card's {2 * REACH:.0f} m of its edge, {AREA_HALF:.0f} m either side (the importer's, not drawn by the maintainer)")
+        out.append(a)
+    return out
+
+
+def do_import(store, root=ROOT):
+    import geo
+    graph = json.loads((root / 'data' / 'city.graph.json').read_text(encoding='utf-8'))
+    truth_p = root / 'data' / 'truth.json'
+    truth = json.loads(truth_p.read_text(encoding='utf-8'))
+    F = geo.Frame()
+    lines = [shapely.LineString(track_graph.edge_points(graph, e)) for e in range(len(graph['edges']['a']))]
+    items = list(json.loads(Path(store).read_text(encoding='utf-8')).get('items', {}).values())
+    got = facts(items, lines, lambda x, y: tuple(float(q) for q in F.ll(x, y)))
+    th = truth['trackHeights']
+    have = {a.get('decision') for a in th['radiusAnswers']}
+    new = [a for a in got if a['decision'] not in have]
+    for a in new:
+        print(f"  {a['decision']}: {a['answer']}" + (f" (an area of {len(a['area'])} corners)" if a.get('area') else '') + f"  {a['quote']}")
+    if new:
+        # (an answer a line at the list's end, the file's other lines as they are)
+        text = truth_p.read_text(encoding='utf-8')
+        key = '\n  "radiusAnswers": '
+        end = json.JSONDecoder().raw_decode(text, text.index(key) + len(key))[1]
+        close = text.rindex(']', 0, end)
+        head = text[:close].rstrip()
+        text = head + ''.join(',\n   ' + json.dumps(a, ensure_ascii=False) for a in new) + '\n  ' + text[close:]
+        after = json.loads(text)
+        want = {**truth, 'trackHeights': {**th, 'radiusAnswers': th['radiusAnswers'] + new}}
+        assert after == want
+        from atomic import replacing
+        with replacing(truth_p, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+    print(f"data/truth.json trackHeights.radiusAnswers: {len(new)} new of {len(got)} answers in {store} ({len(items)} records)")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--list', action='store_true', help='print the places, write nothing')
+    ap.add_argument('--import', dest='imp', nargs='?', const=str(ROOT / 'reports' / 'reviews' / 'city.json'),
+                    help="the answers of the city's store into data/truth.json trackHeights.radiusAnswers")
     args = ap.parse_args()
+    if args.imp:
+        return do_import(args.imp)
     out = build(with_raw=not args.list)
     for f in out['findings']:
         print(f"{f['radius']:4d} m  edge {f['edge']:4d}  ({f['x']:.0f}, {f['y']:.0f})  {f['id']}")

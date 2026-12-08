@@ -940,7 +940,11 @@ files (866 tiles), every edge of the track graph is drawn as rails and a ribbon 
 and a line's review mode read with the lines'. A card may carry its own chart (`chart`: `x`, `xy` and `series` of
 heights along a line, `src/cardChart.js`): `tools/edge_radius_review.py` writes such a set,
 `reports/review/city-track-radius.json`, the edges whose built heights curve under 400 m. `tools/test_review_city.py`
-holds it.
+holds it. `--import` takes its answers from the city's store into `data/truth.json` `trackHeights.radiusAnswers`, which the
+heights' solve reads at the next rebuild: `hold 500 m` as `hold the radius` at the place, `keep as built` as `follow
+the data`, `follow the ground` (or a note saying so) as a `follow the ground` area along the card's 100 m of its edge,
+4 m either side; an answered place leaves the set when it is written again (an answer covers 15 m: the other track
+of a wide place needs its own). The first seven, of 2026-12-07, are in.
 
 **What stands on a tile** (#31): on the city's tiles (the review and the ride) the buildings and trees are the
 tiles' own files (`data/tiles/TILE.buildings.bin`, `.trees.bin`, `tools/tile_objects.py`), and the rails are made
