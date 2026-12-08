@@ -67,7 +67,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps
 - `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29… · DEVELOPING.md › The city's steps
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city… · DEVELOPING.md › The city's steps
-- `edge_wire.py` (-P -E): The contact wire's height over every edge of the city's track graph, from the build (#1059, #71): lower under a
+- `edge_wire.py` (-P -E): The contact wire's height over every edge of the city's track graph, from the build (#1059, #71): lowe… · DEVELOPING.md › Review mode
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
 - `fact_review.py` (-P -E): The facts a source now matches, for the maintainer's review before they retire (#670): · DATA.md › Publishing
@@ -179,6 +179,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
+- `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out… · DEVELOPING.md › Review mode
 - `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
 - `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps

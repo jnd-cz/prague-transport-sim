@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A bridge model cut for the tiles (tools/tile_bridges.py, #1059): python -P -E tools/test_tile_bridges.py.
+No data needed: a straight track, blocks and slabs over it, a made-up ground."""
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_bridges as tb  # noqa: E402
+import wire  # noqa: E402
+
+N = 5.34
+STRAIGHT = tb.half_width(float("inf"))
+
+
+def tracks(wire_h=N):
+    xs = [float(x) for x in range(-100, 101, 2)]
+    return tb.Tracks([(7, [(x, 0.0) for x in xs], [200.0] * len(xs), [wire_h] * len(xs))])
+
+
+def slab(x0, x1, y0, y1, z):
+    a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+    return [a, b, c, a, c, d]
+
+
+def area(T):
+    T = np.asarray(T, float).reshape(-1, 3, 3)
+    return float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2)
+
+
+def no_ground(xs, ys):
+    e = np.zeros(0)
+    return e.astype(int), e, e.astype(str), e.astype(str)
+
+
+def ground(*surfaces):
+    """`levels` of level surfaces [(x0, x1, y0, y1, z, kind, class)]."""
+    def levels(xs, ys):
+        pt, z, kind, cls = [], [], [], []
+        for i, (x, y) in enumerate(zip(np.asarray(xs).tolist(), np.asarray(ys).tolist())):
+            for x0, x1, y0, y1, zs, k, c in surfaces:
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    pt.append(i), z.append(zs), kind.append(k), cls.append(c)
+        return np.array(pt, int), np.array(z, float), np.array(kind, str), np.array(cls, str)
+    return levels
+
+
+def cutter(levels=no_ground, lifted=(), wire_h=N, on_deck=None):
+    return tb.Cutter(tracks(wire_h), tb.Lifts(list(lifted)), levels, on_deck)
+
+
+class TramsSpace(unittest.TestCase):
+    def test_the_half_width_is_the_cars_sweep_and_the_side(self):
+        self.assertAlmostEqual(STRAIGHT, 1.25 + tb.MODEL_SIDE)
+        self.assertAlmostEqual(tb.half_width(20.0), 1.25 + tb.SWING / 20 + tb.MODEL_SIDE)
+        self.assertEqual(tb.half_width(5.0), tb.half_width(15.0))            # (no tighter than 15 m)
+
+    def test_a_slab_across_the_track_in_the_cars_body_is_cut_at_the_space_s_sides(self):
+        C = cutter()
+        out = C.cut(slab(0, 4, -6, 6, 202.0)).reshape(-1, 3, 3)
+        self.assertAlmostEqual(area(out), 4 * (12 - 2 * STRAIGHT), places=6)   # (a clean cut: all of it but the space's width)
+        self.assertTrue((np.abs(out[:, :, 1]) >= STRAIGHT - 1e-9).all())
+        self.assertGreater(C.counts["clipped"], 0)
+
+    def test_a_slab_over_the_wire_stays_whole_and_one_at_the_collector_is_cut_a_metre_a_side(self):
+        self.assertAlmostEqual(area(cutter().cut(slab(0, 4, -6, 6, 206.0))), 48.0, places=6)
+        out = cutter().cut(slab(0, 4, -6, 6, 204.5)).reshape(-1, 3, 3)
+        self.assertAlmostEqual(area(out), 4 * (12 - 2 * wire.COLLECTOR), places=6)
+        self.assertTrue((np.abs(out[:, :, 1]) >= wire.COLLECTOR - 1e-9).all())
+
+    def test_where_the_wire_is_lower_the_slab_over_it_is_not_cut(self):
+        # (the wire rule brought the wire under this slab: 4.5 m under, the wire 4.35 m; the collector ends 0.1 m over it)
+        self.assertAlmostEqual(area(cutter(wire_h=4.35).cut(slab(0, 4, -6, 6, 204.5))), 48.0, places=6)
+
+    def test_a_block_s_sides_are_cut_along_their_faces_and_nothing_is_left_in_the_space(self):
+        # a wall across the track from the ground to 3 m over the rails
+        wall = [(2.0, -6.0, 199.0), (2.0, 6.0, 199.0), (2.0, 6.0, 203.0), (2.0, -6.0, 199.0), (2.0, 6.0, 203.0), (2.0, -6.0, 203.0)]
+        C = cutter()
+        out = C.cut(wall).reshape(-1, 3, 3)
+        hole = 2 * STRAIGHT * (203.0 - 200.02)
+        self.assertAlmostEqual(area(out), 12 * 4 - hole, places=6)
+        mid = out.mean(axis=1)
+        self.assertFalse(any(C.tracks.inside(x, y, z) for x, y, z in mid.tolist()))
+
+    def test_far_from_every_track_a_model_is_as_it_was(self):
+        P = slab(0, 30, 80, 110, 202.0)
+        C = cutter()
+        out = C.cut(P)
+        self.assertEqual(out.tolist(), np.asarray(P, float).tolist())
+        self.assertEqual(C.counts["pieces asked"], 0)
+
+    def test_a_piece_no_rule_changes_is_written_unsplit(self):
+        # a long slab over the wire, across the track: asked piece by piece, changed nowhere
+        C = cutter()
+        out = C.cut(slab(-30, 30, -20, 20, 207.0)).reshape(-1, 3, 3)
+        self.assertGreater(C.counts["pieces asked"], 0)
+        self.assertEqual(C.counts["pieces changed"], 0)
+        self.assertAlmostEqual(area(out), 60 * 40, places=6)
+        self.assertGreater(float(np.linalg.norm(out[:, 1] - out[:, 0], axis=1).max()), tb.SPLIT)   # (no piece of 1.5 m)
+
+
+class Ground(unittest.TestCase):
+    def test_a_top_lying_in_a_street_goes_under_it_and_what_stands_higher_stays(self):
+        street = ground((-50, 50, 20, 60, 201.0, "survey", "road"))
+        C = cutter(street)
+        self.assertEqual(len(C.cut(slab(0, 6, 30, 40, 201.3))), 0)                    # (wholly in the street: under it, gone)
+        self.assertGreater(C.counts["wholly under the ground"], 0)
+        high = cutter(street).cut(slab(0, 6, 30, 40, 201.0 + tb.REACH + 0.1)).reshape(-1, 3)
+        self.assertTrue(np.allclose(high[:, 2], 201.0 + tb.REACH + 0.1))
+
+    def test_a_block_s_side_standing_in_a_street_keeps_its_upper_part_and_ends_under_the_surface(self):
+        street = ground((-50, 50, 20, 60, 201.0, "survey", "road"))
+        side = [(0.0, 30.0, 201.2), (6.0, 30.0, 201.2), (6.0, 30.0, 205.0), (0.0, 30.0, 201.2), (6.0, 30.0, 205.0), (0.0, 30.0, 205.0)]
+        out = cutter(street).cut(side).reshape(-1, 3)
+        self.assertAlmostEqual(float(out[:, 2].min()), 201.0 - tb.MODEL_UNDER)
+        self.assertAlmostEqual(float(out[:, 2].max()), 205.0)
+
+    def test_grass_and_water_are_no_street(self):
+        out = cutter(ground((-50, 50, 20, 60, 201.0, "survey", "green"), (-50, 50, 20, 60, 195.0, "terrain", "water"))).cut(slab(0, 6, 30, 40, 201.3))
+        self.assertTrue(np.allclose(out[:, 2], 201.3))
+        self.assertAlmostEqual(area(out), 60.0, places=6)
+
+    def test_the_corner_takes_the_highest_surface_it_lies_in(self):
+        two = ground((-50, 50, 20, 60, 201.0, "survey", "road"), (-50, 50, 20, 60, 201.2, "bed", ""))
+        T, _, some, whole = tb.under_ground(np.asarray(slab(0, 6, 30, 40, 201.3), float).reshape(-1, 3, 3), two)
+        self.assertTrue(np.allclose(T[:, :, 2], 201.2 - tb.MODEL_UNDER))
+        self.assertTrue(some.all() and whole.all())
+
+    def test_nothing_of_a_model_in_the_vehicles_space_over_a_decks_carriageway(self):
+        road = ground((-50, 50, 20, 60, 210.0, "survey", "road"))
+        deck = lambda xy: np.ones(len(xy), bool)     # noqa: E731  (the survey has the place as a deck)
+        C = cutter(road, on_deck=deck)
+        self.assertEqual(len(C.cut(slab(0, 6, 30, 40, 212.0))), 0)                              # (2 m over the deck's road: gone)
+        self.assertGreater(C.counts["over a deck's carriageway"], 0)
+        self.assertGreater(len(cutter(road, on_deck=deck).cut(slab(0, 6, 30, 40, 215.0))), 0)   # (over the vehicles: the bridge's own)
+        street = lambda xy: np.zeros(len(xy), bool)  # noqa: E731
+        self.assertGreater(len(cutter(road, on_deck=street).cut(slab(0, 6, 30, 40, 212.0))), 0)  # (a street on the ground: an abutment stays)
+
+
+class Undersides(unittest.TestCase):
+    def test_an_underside_near_a_lifted_place_comes_up_as_far_as_its_slab_allows(self):
+        # the wire rule asked for 204.45 at a point under the slab (the rail at 200); the slab is 4.0 to 5.0 m over the rails
+        lifted = [[2.0, 0.0, 200000, 204450, 204450]]
+        box = slab(0, 4, 3, 9, 204.0) + slab(0, 4, 3, 9, 205.0)
+        out = cutter(lifted=lifted).cut(box).reshape(-1, 3)
+        zs = sorted(set(np.round(out[:, 2], 3).tolist()))
+        self.assertEqual(zs, [204.45, 205.0])                                        # (the underside up to what was asked)
+        thin = slab(0, 4, 3, 9, 204.0) + slab(0, 4, 3, 9, 204.5)
+        out = cutter(lifted=lifted).cut(thin).reshape(-1, 3)
+        self.assertEqual(sorted(set(np.round(out[:, 2], 3).tolist())), [204.2, 204.5])   # (SLAB_LEFT m of slab stay)
+
+    def test_a_pier_s_foot_and_a_far_model_are_not_lifted(self):
+        lifted = [[2.0, 0.0, 200000, 204450, 204450]]
+        foot = cutter(lifted=lifted).cut(slab(0, 4, 3, 9, 202.0)).reshape(-1, 3)      # (lower than LIFT_FROM over the rails)
+        self.assertTrue(np.allclose(foot[:, 2], 202.0))
+        far = cutter(lifted=lifted).cut(slab(0, 4, 3 + wire.LIFT_REACH + 2, 30, 204.0)).reshape(-1, 3)
+        self.assertTrue(np.allclose(far[:, 2], 204.0))
+
+
+if __name__ == "__main__":
+    unittest.main()

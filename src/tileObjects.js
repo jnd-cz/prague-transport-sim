@@ -9,8 +9,10 @@
 // The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
 // and each one's size from the surface model where it reads one).
 //
-// Not here yet: the bridge models (`k` 1: cut against the trams' space along a route, src/buildings.js buildLod2), the
-// retaining walls, the trees' fallen leaves and their weather.
+// The bridge models (`k` 1) are drawn where the build cut them for the tiles (tools/tile_bridges.py, #1059: the trams'
+// space of every track out of them, their tops under the ground; data/tiles.json layers.buildings.bridges).
+//
+// Not here yet: the retaining walls, the trees' fallen leaves and their weather.
 import * as THREE from 'three';
 import { rng } from './random.js';
 import { weatherize } from './weather.js';
@@ -36,13 +38,31 @@ export function readTile(buf) {
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
 // walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
-// texture metres { w, h }.
-export function buildingArrays(header, xyz, classes, sizes) {
+// texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
+// the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
+// without it they are left out, as the page cuts them along a route only (src/buildings.js).
+export function buildingArrays(header, xyz, classes, sizes, cut = false) {
   const q = header.q, walls = {}, roof = { pos: [], nor: [], col: [] };
   let v = 0, drawn = 0, bridges = 0;
   for (let bi = 0; bi < header.b.length; bi++) {
     const count = header.b[bi], cls = classes[header.c[bi]], v0 = v;
     v += count;
+    if (header.k?.[bi] === 1 && cut) {
+      for (let t = v0; t < v0 + count; t += 3) {
+        const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
+        const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
+        const ex = xyz[t * 3 + 6] * q, ey = xyz[t * 3 + 7] * q, ez = xyz[t * 3 + 8] * q;
+        let nx = (by - ay) * (ez - az) - (bz - az) * (ey - ay), ny = (bz - az) * (ex - ax) - (bx - ax) * (ez - az), nz = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax);
+        const l = Math.hypot(nx, ny, nz);
+        if (l < 1e-6) continue;
+        nx /= l; ny /= l; nz /= l;
+        const k = 0.75 + 0.25 * Math.abs(nz); // (src/buildings.js: a model's concrete, its level faces lighter)
+        roof.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
+        for (let i = 0; i < 3; i++) { roof.nor.push(nx, nz, -ny); roof.col.push(0.62 * k, 0.61 * k, 0.58 * k); }
+      }
+      bridges++;
+      continue;
+    }
     if (header.k?.[bi] === 1 || !sizes[cls]) { bridges++; continue; }
     let zmin = Infinity, cx = 0, cy = 0;
     for (let i = v0; i < v0 + count; i++) { zmin = Math.min(zmin, xyz[i * 3 + 2]); cx += xyz[i * 3]; cy += xyz[i * 3 + 1]; }
@@ -88,6 +108,7 @@ export class TileObjects {
     this.tiles = tiles;
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
+    this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
     this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
@@ -193,7 +214,7 @@ export class TileObjects {
 
   _buildings({ header, at, buf }) {
     const xyz = new Int16Array(buf, at, (buf.byteLength - at) >> 1), [ox, oy, oz] = header.o;
-    const A = buildingArrays(header, xyz, this.classes, this.sizes), out = [];
+    const A = buildingArrays(header, xyz, this.classes, this.sizes, this.bridgesCut), out = [];
     const mk = (a, mat) => {
       if (!a.pos.length) return;
       const g = new THREE.BufferGeometry();
@@ -212,6 +233,7 @@ export class TileObjects {
     for (const [cls, a] of Object.entries(A.walls)) mk(a, this.mats.classes[cls].mat);
     mk(A.roof, this.mats.roof);
     this.fetched.buildings += A.drawn;
+    if (this.bridgesCut) this.fetched.bridges = (this.fetched.bridges || 0) + A.bridges;
     return out;
   }
 

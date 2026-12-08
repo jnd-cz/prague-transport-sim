@@ -952,8 +952,12 @@ leaves them out). Their heights are the build's, and so is which trees stand and
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245
-of the register's 76,601 plants stand). Not drawn yet: the bridge models
-(cut along a route today), the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
+of the register's 76,601 plants stand). The bridge models are cut for the tiles by the build
+(`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
+underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
+tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
+183 models' 33 k triangles become 518 k, a piece no rule changes written unsplit) and drawn where the index says so
+(`layers.buildings.bridges`). Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
