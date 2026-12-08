@@ -226,7 +226,7 @@ def facts(items, lines, ll_of):
             at = line.project(pt)
             piece = shapely.ops.substring(line, max(0.0, at - REACH), min(line.length, at + REACH))
             ring = piece.buffer(AREA_HALF, cap_style='flat').simplify(0.5).exterior.coords[:-1]
-            a.update(radius_min=250, area=[[round(q, 6) for q in ll_of(x, y)] for x, y in ring],
+            a.update(radius_min=int(FLOOR), area=[[round(q, 6) for q in ll_of(x, y)] for x, y in ring],
                      note=f"the area: the card's {2 * REACH:.0f} m of its edge, {AREA_HALF:.0f} m either side (the importer's, not drawn by the maintainer)")
         out.append(a)
     return out

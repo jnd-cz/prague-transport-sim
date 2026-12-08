@@ -129,7 +129,7 @@ class Import(unittest.TestCase):
     def test_follow_the_ground_is_an_area_along_the_cards_edge(self):
         for it in (self.item('follow the ground', y=40.0), self.item('unsure', 'follow the lidar without the hump', y=40.0)):
             a, = er.facts([it], self.LINES, self.LL)
-            self.assertEqual((a['answer'], a['radius_min']), ('follow the ground', 250))
+            self.assertEqual((a['answer'], a['radius_min']), ('follow the ground', 500))
             area = shapely.Polygon([((lon - 14) * 1e5, (lat - 50) * 1e5) for lat, lon in a['area']])
             self.assertAlmostEqual(area.area, 2 * er.REACH * 2 * er.AREA_HALF, delta=1.0)
             self.assertTrue(area.covers(shapely.LineString([(51, 40), (149, 40)])))      # (its own edge's stretch)
