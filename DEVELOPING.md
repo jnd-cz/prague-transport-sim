@@ -974,6 +974,15 @@ a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signa
 controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
 tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
 
+**On a timetable's route** (#1017): `&route=22&dir=1` (a line and its direction, 0 by default: of its shapes that way
+the one most trips run by) or `&route=L22V5` (a shape) puts the tram at the route's first stop, on the route's pieces
+of `data/city.routes.json`. The tram asks each switch it faces within 120 m for the route's leg (a route request,
+`src/trackPlace.js` `requestAhead`), so it takes the timetabled way through every junction; the panel says the line,
+where it goes and the route's next stop. A switch thrown against the route (Tab), or its end passed, and it rides on
+free (`ride.left` says where and why). `python -P -E tools/test_route_ride.py` drives line 22 on the tram's own steps,
+then rides every route of the file to its end in the page (574 routes, 8,045 km, 9,350 switches faced, none against
+the route; their 17,127 stops in order, 84 not in the placement).
+
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
 (`api.mapy.cz/js/panorama/v1`, loaded on the first view) and its pictures are allowed by that page's policy alone and the
