@@ -503,6 +503,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.footways.json", "data/city.features.json", "data/city.dtm.json"], "data/city.heads.json", True),
+    "junctions": (["data/city.heads.json", "data/city.roads.json", "data/city.routes.json"], "data/city.junctions.json", True),
     "ipr_track_scheme": (["data/city.graph.json", "data/city.platforms.json", "raw/in.txt"], "data/city.scheme.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json", "data/city.scheme.json"], "data/city.styles.json", True),
     "edge_beds": (["data/city.styles.json", "data/city.dtm.json"], "data/city.beds.json", True),
@@ -639,6 +640,7 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("city_platforms.py"), first.index("ipr_track_scheme.py"))
         self.assertLess(first.index("ipr_track_scheme.py"), first.index("edge_styles.py"))
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
+        self.assertLess(first.index("city_heads.py"), first.index("junctions.py"))   # (the heads' groups, #33)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER],
                          ["deck_fit.py", "edge_structures.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())

@@ -21,7 +21,8 @@
 //   will be ready to leave (its departure, the maintainer on #33, 2026-11-26: "let the tram go as soon as it closes door
 //   and would start moving"; a tram late or off its timetable leaves once its passengers are off and on, a fixed
 //   delay, the maintainer on #33, 2026-12-08): the cut waits until the change-over ends at that time, not before, so the
-//   cross street keeps its green while the tram dwells. A tram committed to the junction holds its stage up to PHASE_HOLD s.
+//   cross street keeps its green while the tram dwells. A tram committed to the junction holds its stage up to PHASE_HOLD s,
+//   or, its go already ended, its warning as long (the groups that meet it starting as much later).
 // - **Go to an empty track:** a tram group that goes in a stage beside a car flow it does not meet shows go whenever
 //   that stage runs, called or not (the maintainer on #33, 2026-12-07: most Prague junctions do so, as a tram detector
 //   is not wholly reliable and a tram may stand past it and miss its call; keeping the tram's go costs nothing where the
@@ -84,6 +85,7 @@ export class Junction {
     this.requests = new Map(); // group id -> the clock it is ready from (checkout: its first waiting tram's)
     this.holds = new Map();    // group id -> the clock it last asked to be held
     this.held = 0;             // s the running stage was held
+    this.stretched = new Map(); // tram group id -> s its last go's warning was held on
     this.green = new Set(this.stages[0].groups.filter((id) => !this._onDemand(id)));
     this.endedAt = new Map();  // group id -> the clock its last green ended (its amber, the tram's warning, began)
     this.ending = new Map();   // group id -> the clock its green ended, while its amber or warning lasts
@@ -215,21 +217,35 @@ export class Junction {
     this._sync(id);
   }
 
-  // a current collector passed trolley wire contact `cid` (ready: for a check-in, the clock the tram can go from):
+  // a current collector passed trolley wire contact `cid` (ready: for a check-in, the clock the tram can go from; who:
+  // the game's name for the tram, which the contact does not know, only to move its ready time by move()):
   // the groups it called, or the group it checked out of
-  pulse(cid, ready = this.clock) {
+  pulse(cid, ready = this.clock, who = null) {
     const c = this.contacts.get(cid);
     if (!c) return null;
     const gs = c.groups.filter((id) => this.byId.has(id));
     if (c.kind === 'in') {
       const tag = gs.length > 1 ? ++this.pulses : null;
-      for (const id of gs) this.request(id, ready, null, tag);
+      for (const id of gs) {
+        this.request(id, ready, null, tag);
+        const cs = this.calls.get(id);
+        if (who !== null && cs) cs[cs.length - 1].who = who;   // (each collector its own call, the tram named on it)
+      }
       return gs;
     }
     if (!this.checkout) return null;
     const id = this._checkedOut(gs);
     if (id !== null) this.leave(id);
     return id;
+  }
+
+  // the tram `who` is ready from `ready` (it closed its doors, or will at its departure): its waiting calls move there
+  move(who, ready = this.clock) {
+    for (const [id, cs] of this.calls) {
+      let hit = false;
+      for (const c of cs) if (c.who === who && c.waiting) { c.ready = ready; hit = true; }
+      if (hit) this._sync(id);
+    }
   }
 
   // (which of a check-out's groups, with a call, a collector came from: the one that goes now, else the one whose go
@@ -279,6 +295,17 @@ export class Junction {
   update(dt) {
     this.clock += dt;
     const now = this.clock;
+    // (a tram held as its go ended, committed to the junction: its warning lasts on, PHASE_HOLD s at most a go, and the
+    // groups that meet it start as much later; it may still be in the junction then, src/lineJunctions.js)
+    for (const [id, t] of this.ending) {
+      if (this.byId.get(id).kind !== 'tram' || now - (this.holds.get(id) ?? -Infinity) >= 0.5) continue;
+      const used = this.stretched.get(id) ?? 0;
+      if (used >= PHASE_HOLD) continue;
+      this.stretched.set(id, used + dt);
+      this.ending.set(id, t + dt);
+      this.endedAt.set(id, this.endedAt.get(id) + dt);
+      for (const [b] of this.conf.get(id)) if (this.starting.has(b)) this.starting.set(b, this.starting.get(b) + dt);
+    }
     this._tick(now);
     if (this.next !== null) return;
     const st = this.stages[this.stage], ran = now - this.stageSince;
@@ -339,6 +366,7 @@ export class Junction {
       if (now >= t - 1e-9 && !this.ending.has(id)) {
         this.starting.delete(id);
         this.green.add(id);
+        this.stretched.delete(id);
         this._served(id);
       }
     }

@@ -1623,6 +1623,7 @@ export class Traffic {
   // the light an approach shows: 'green' | 'amber' | 'red' | 'redamber' (the last 2 s before green)
   lightAspect(L) {
     const sig = L.sig, Y = sig.cycle, t = sig.t;
+    if (sig.jn) return this.game.junctions.carAspect(sig, L.kind); // (its junction's car groups, src/lineJunctions.js)
     if (L.kind === 'along') return sig.backState === 'go' ? 'green' : sig.backState === 'warn' ? 'amber' : Y.C - t < 2 ? 'redamber' : 'red';
     if (t >= Y.cross && t < Y.C - 6) return 'green';
     if (t >= Y.C - 6 && t < Y.C - 3) return 'amber';
@@ -1632,6 +1633,7 @@ export class Traffic {
   // a crossing's pedestrian aspect (green while its walkers may go)
   pedAspect(x) {
     const sig = x.sig, Y = sig.cycle, t = sig.t;
+    if (sig.jn) return this.game.junctions.walkAspect(sig, x.along);
     return (x.along ? sig.backState === 'go' : t >= Y.cross && t < Y.C - 6) ? 'green' : 'red';
   }
 
@@ -1645,6 +1647,7 @@ export class Traffic {
     for (const L of this.lightSigs) {
       if (Math.hypot(x - L.x, y - L.y) > 30) continue;
       const sig = L.sig, Y = sig.cycle, t = sig.t;
+      if (sig.jn) return this.game.junctions.walkAspect(sig, Math.abs(hx * L.hx + hy * L.hy) >= 0.5) === 'red';
       if (Math.abs(hx * L.hx + hy * L.hy) < 0.5) return !(t >= Y.cross && t < Y.C - 6); // across the tram street
       return sig.backState !== 'go'; // along it: across the side street
     }
@@ -2058,8 +2061,10 @@ export class Traffic {
           const vSig = Math.min(limitSpeed(g.limits, sig.s, t.length) - AI_UNDER, stopAt !== null && stopAt > sig.s ? Math.sqrt(1.8 * Math.max(0, stopAt - 0.5 - sig.s)) : Infinity);
           if (timeTo(sig.s - t.s, t.v, Math.max(0, vSig)) + 1 > (sig.timer ?? 0) + (sig.aheadHoldLeft ?? 0)) t.redStops.add(sig);
         }
-        if (t.redStops.has(sig)) stop(sig.s - 3, 'signal');
-        else if (sig.state === 'warn' && d > -3) sig.aheadCommitted = true;
+        if (t.redStops.has(sig)) {
+          stop(sig.s - 3, 'signal');
+          if (sig.jn && t.v < 0.1 && d < 12) g.junctions.stand(sig, t, dt); // (no call lit: by hand, src/lineJunctions.js)
+        } else if (sig.state === 'warn' && d > -3) sig.aheadCommitted = true;
       }
       const other = this.ahead.find((o) => o !== t && o.s > t.s);
       // (2 m behind the tram ahead, D 1/2 § 27.6: at least 1 m; 6 m kept two 2-car sets off long platforms, #258)
@@ -2081,13 +2086,17 @@ export class Traffic {
         if (t.v > vt - 0.05 && t.v > 0.05) aStop = -(t.v * t.v) / (2 * Math.max(0.1, d - 0.5));
         if (d < 0.8 && t.v < 0.3) {
           t.v = 0;
-          if (st && stopAt === st.target && t.lastStop !== st.i) { t.lastStop = st.i; t.dwell = close ? 6 + this.rand() * 2 : 12 + this.rand() * 12; }
+          if (st && stopAt === st.target && t.lastStop !== st.i) {
+            t.lastStop = st.i; t.dwell = close ? 6 + this.rand() * 2 : 12 + this.rand() * 12;
+            g.junctions?.later(t, t.dwell); // (its call at the stop before a junction: ready as it leaves, #33)
+          }
         }
       }
       const a = Math.max(-1.3, Math.min(1.0, (vt - t.v) * 0.8, aStop));
       t.a = a;
       t.v = Math.max(0, t.v + a * dt);
       t.s = t.place ? t.place.advance(t.v * dt) : t.s + t.v * dt;
+      g.junctions?.pass(t, t.s, false, null, t.cars); // (its pantographs over the contacts, #33)
       t.leaving = t.s - tram.s > 1000 || t.s > this.route.length - 20 || (t.endS !== null && t.s > t.endS);
       this._tramFade(t, dt, t.leaving);
       this._tramState(t, this.route, (s) => profile.height(s), dt);
@@ -2162,7 +2171,10 @@ export class Traffic {
         // (stopDistance: comfortable for a blinking GO, full service braking for a red; a tram standing
         // or just starting can always stay)
         if (d > 0 && d < 150 && (d > stopDistance(t.v, sig.backState) || t.v < 0.5)) t.redStops.add(sig);
-        if (t.redStops.has(sig)) { if (d > -1) stop(line - 3, 'signal'); } // a little before the line
+        if (t.redStops.has(sig)) {
+          if (d > -1) stop(line - 3, 'signal'); // a little before the line
+          if (sig.jn && t.v < 0.1 && d > -1 && d < 12) this.game.junctions.stand(sig, t, dt, true); // (no call lit: by hand)
+        }
         // (not a tram that stops at its platform before the line anyway: the controller held the green up to 10 s for it, line 37
         // holds 1.6 → 4.6 a run once #385 put three platform points just before their lines. Behind a car it may still be committed:
         // the car can move on)
@@ -2185,12 +2197,16 @@ export class Traffic {
         const d = stopAt - t.s;
         vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 0.9 * Math.max(0, d - 0.5))));
         if (t.v > vt - 0.05 && t.v > 0.05) aStop = -(t.v * t.v) / (2 * Math.max(0.1, d - 0.5));
-        if (d < 0.8 && t.v < 0.3 && isStop && this.backStops.includes(stopAt)) { t.served.add(stopAt); t.dwell = 10 + this.rand() * 10; }
+        if (d < 0.8 && t.v < 0.3 && isStop && this.backStops.includes(stopAt)) {
+          t.served.add(stopAt); t.dwell = 10 + this.rand() * 10;
+          this.game.junctions?.later(t, t.dwell); // (its call at the stop before a junction: ready as it leaves, #33)
+        }
       }
       const a = Math.max(-1.3, Math.min(1.0, (vt - t.v) * 0.8, aStop));
       t.a = a;
       t.v = Math.max(0, t.v + a * dt);
       t.s = t.place ? t.place.advance(t.v * dt) : t.s + t.v * dt;
+      this.game.junctions?.pass(t, t.s, true, null, t.cars); // (its pantographs over the back route's contacts, #33)
       const p = br.at(t.s), me = this.route.at(tram.s);
       // past the last stop it shares with our line it turns off
       const ourS = t.endS !== null ? this.route.nearestOnHeading(p.x, p.y, -p.hx, -p.hy)?.s : null;
