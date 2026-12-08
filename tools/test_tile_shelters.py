@@ -66,6 +66,10 @@ def main():
         return 0
     recs = records(index)
     key, here = max(recs.items(), key=lambda kv: (sum(1 for r in kv[1] if r.get("name")), kv[0]))
+    if not any(r.get("name") for r in here):
+        # (tiles built before #1058: the shelters' records carry no stop's name yet)
+        print("the tiles' feature files name no shelter's stop: python -P -E tools/tile_features.py, or the next batch (skipped)")
+        return 0
     at = next(r for r in here if r.get("name"))
     server = serve.Server(('127.0.0.1', 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
     server.identity, server.rate, server.lan = None, 0, False
