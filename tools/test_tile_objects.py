@@ -93,6 +93,32 @@ class Cut(unittest.TestCase):
         self.assertEqual(self.out[(1, 0)]["trees"], [[700.0, 60.0, 4, 200.0]])
         self.assertEqual(self.out[(0, 0)]["walls"], [{"p": [[10.0, 10.0, 200.0], [20.0, 10.0, 200.0]], "h": 3}])
 
+    def test_a_bridge_model_goes_through_the_cutter_and_stays_in_its_own_tile(self):
+        class Half:      # (a cutter that leaves the model's first triangle, moved far east: what it returns is written)
+            def cut(self, P):
+                return np.asarray(P, float)[:3] + np.array([900.0, 0.0, 0.0])
+
+        class Nothing:
+            def cut(self, P):
+                return np.zeros((0, 3))
+        ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
+        near = lambda xs, ys: np.zeros(len(np.asarray(xs)), bool)  # noqa: E731
+        out, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Half())
+        got = [(P, c, k) for P, c, k, _ in out[(0, 0)]["buildings"] if k == 1]
+        self.assertEqual([(len(P), c) for P, c, _ in got], [(3, "bridge")])       # (in the tile of its uncut middle)
+        self.assertGreater(float(got[0][0][:, 0].min()), 1000)
+        out, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Nothing())
+        self.assertFalse(any(k == 1 for layers in out.values() for _, _, k, _ in layers["buildings"]))   # (nothing left: no record)
+
+    def test_the_index_says_whether_the_bridge_models_are_cut(self):
+        for cut, want in ((False, None), (True, 1)):
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, "data", "tiles"))
+                index = {"tile": T, "origin": [E0, N0], "graph": "g1", "tiles": []}
+                to.write(self.out, "g1", 0.05, index, root, bridges_cut=cut)
+                with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["layers"]["buildings"].get("bridges"), want)
+
     def test_the_files_and_the_index(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data", "tiles"))

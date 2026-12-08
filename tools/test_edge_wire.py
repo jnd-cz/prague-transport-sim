@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The wire's height over the city's edges (tools/edge_wire.py, tools/wire.py; #1059): python -P -E tools/test_edge_wire.py.
+No data needed: a track, a slab over it, a deck it runs on."""
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import edge_wire  # noqa: E402
+import wire  # noqa: E402
+
+TRACK = {"smooth": [[float(x), 0.0] for x in range(-300, 301, 3)], "z": [200.0] * 201}
+
+
+def slab(x0, x1, y0, y1, z):
+    """Two triangles of a level slab."""
+    a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+    return [(a, b, c), (a, c, d)]
+
+
+def ceilings(tris, tracks=(TRACK,)):
+    own, near = edge_wire.indexes([(i, t) for i, t in enumerate(tracks)])
+    C = wire.Ceilings()
+    for a, b, c in tris:
+        wire.scan(C, own, near, a, b, c)
+    return C
+
+
+class Scan(unittest.TestCase):
+    def test_a_slab_over_the_track_is_read_over_the_collector_only(self):
+        C = ceilings(slab(0, 6, -8, 8, 204.8))
+        pts = [p for c in C.cells.values() for p in c]
+        self.assertGreater(len(pts), 100)
+        self.assertTrue(all(abs(p[1]) <= wire.REACH for p in pts))          # (within the collector's reach of the track)
+        self.assertTrue(all(p[2] == 204.8 and p[3] == 200.0 for p in pts))    # (its height, the rail under it)
+        self.assertLessEqual(max(abs(p[1]) for p in pts) - wire.REACH, 0)
+        self.assertGreater(max(abs(p[1]) for p in pts), wire.REACH - wire.SCAN)
+
+    def test_a_deck_the_track_runs_on_and_a_roof_far_over_it_are_not(self):
+        self.assertEqual(ceilings(slab(0, 6, -8, 8, 199.5)).count, 0)                       # (a deck under the rails)
+        self.assertEqual(ceilings(slab(0, 6, -8, 8, 200.0 + wire.WIRE_FROM - 0.01)).count, 0)   # (beside the car body)
+        self.assertEqual(ceilings(slab(0, 6, -8, 8, 200.0 + wire.TOP_OVER + 1)).count, 0)   # (higher than a model's top is read)
+        self.assertEqual(ceilings(slab(0, 6, 5, 20, 204.8)).count, 0)                       # (beside the track)
+
+    def test_the_segments_answer_as_the_pages_index(self):
+        S = wire.Segments(10)
+        S.add((0.0, 0.0), (10.0, 0.0), 200.0, 201.0)
+        self.assertTrue(S.within(5.0, 0.9, 1.0))
+        self.assertFalse(S.within(5.0, 1.0, 1.0))                                           # (nearer than r, not at it)
+        self.assertAlmostEqual(S.height_at(2.5, 3.0, 6), 200.25)
+        self.assertIsNone(S.height_at(2.5, 7.0, 6))
+        self.assertEqual(S.lowest(12.0, 0.0, 2.0), 200.0)                                   # (the segment's lower end, wherever)
+        self.assertIsNone(S.lowest(12.0, 0.0, 1.9))
+
+
+class Heights(unittest.TestCase):
+    def setUp(self):
+        C = ceilings(slab(0, 6, -8, 8, 204.8) + slab(0, 6, -8, 8, 206.0))
+        C.lift(lambda x, y: 0)
+        self.W = wire.make_wire([TRACK], C, edge_wire.NORMAL)
+
+    def test_many_places_at_once_answer_as_one_by_one(self):
+        r = np.random.default_rng(3)
+        xs, ys, zs = r.uniform(-300, 300, 400), r.uniform(-12, 12, 400), r.uniform(198, 204, 400)
+        many = wire.over_many(self.W, xs, ys, zs)
+        one = [self.W.over(x, y, z) for x, y, z in zip(xs.tolist(), ys.tolist(), zs.tolist())]
+        self.assertLess(float(np.abs(many - np.array(one)).max()), 1e-9)
+        self.assertLess(float(many.min()), edge_wire.NORMAL - 0.5)                         # (and some of them are under the slab)
+
+    def test_the_wire_under_the_slab_and_normal_far_from_it(self):
+        self.assertAlmostEqual(self.W.over(3.0, 0.0, 200.0), 4.8 - wire.WIRE_UNDER, places=6)
+        self.assertEqual(self.W.over(299.0, 0.0, 200.0), edge_wire.NORMAL)
+
+
+class Tracks(unittest.TestCase):
+    def test_a_track_gets_a_point_every_step_at_most_with_its_height_between(self):
+        sm, zs = edge_wire.densify([(0.0, 0.0), (6.0, 0.0), (7.0, 0.0)], [200.0, 203.0, 203.0])
+        self.assertEqual([p[0] for p in sm], [0.0, 1.5, 3.0, 4.5, 6.0, 7.0])
+        self.assertEqual(zs, [200.0, 200.75, 201.5, 202.25, 203.0, 203.0])
+
+    def test_only_the_models_triangles_near_a_track_are_scanned(self):
+        over, wall, far = slab(0, 6, -8, 8, 205.0), [((2.0, 0.5, 200.0), (2.0, 0.5, 206.0), (3.0, 0.5, 206.0))], slab(0, 6, 40, 50, 205.0)
+        models = [(np.array([p for t in over + wall + far for p in t], float), 1), (np.array([p for t in over for p in t], float), 0)]
+        got = edge_wire.models_near(models, [(0, TRACK)])
+        self.assertEqual(len(got), 3)                                                       # (the slab's two and the wall on edge; no building)
+        self.assertTrue(all(math.isfinite(v) for v in got.ravel().tolist()))
+
+
+if __name__ == "__main__":
+    unittest.main()

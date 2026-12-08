@@ -271,6 +271,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `edge_structures` (once, after the heights) | `city.decks.json` | every edge's spans, decks, walled ramps and the roads under it, from the built top of rail (`city.heights.json`, which `line_heights` writes with the lines') |
 | `edge_cross_level` (once, after the heights) | `city.crosslevel.json` | every edge's cross level, one value where edges meet (17 min) |
 | `street_profile --city --changed` (once, after the cross level) | `city.streets.bin`, `.json` | the city's street surface, 2,580 squares of 300 m, 1,012 with a street: 55 min on 10 workers holding 21 GB together (2026-12-03): what a tile's ground reads (`city_ground.py`). Each square's key is kept in the `.json` (`tools/tile_keys.py`, #715): only the squares whose key changed are built again |
+| `edge_wire` (once, after the heights) | `city.wire.json` | the contact wire's height over every edge: lower under a structure and back up at 1 in 250, the bridge models' undersides lifted to the posted or legal clearance; the page's rule (`src/wire.js`) as `tools/wire.py`, held to it by `tools/test_wire_build.py` (#1059; 2 min) |
 | `ground_mesh` (`--no-network`) | `lineN.ground.*` | after `street_profile`: the ground welded into one mesh (below, **Ground**); written only when the file decodes to the mesh built, its vertices and each class's triangles with their names, else the build fails (#702) |
 | `network` | `lineN.network.json` | on the ground file: the traffic's roads, lanes, walks, doors, the signals bound to the lanes (below, **The network**) |
 | `build_id` | the line's other files | the line's build ID, `data/lineN.json`'s CRC-32, into the provenance (`build`) of the files the page loads with it (`FILES`); the page computes the line file's and refuses a set of another build, or with a file that carries none, naming `rebuild.py N` (`src/buildId.js`, #702). A tool that writes one of those files stamps its provenance afresh, so a file built by hand after a rebuild carries none; a set where no file carries one (built before #702) is refused too (#829). `python -I tools/build_id.py --check N` lists them |
@@ -951,8 +952,29 @@ leaves them out). Their heights are the build's, and so is which trees stand and
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245
-of the register's 76,601 plants stand). Not drawn yet: the bridge models
-(cut along a route today), the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
+of the register's 76,601 plants stand). The bridge models are cut for the tiles by the build
+(`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
+underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
+tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
+183 models' 33 k triangles become 518 k, a piece no rule changes written unsplit) and drawn where the index says so
+(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (`TILE.zebras.bin`,
+`python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
+`buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 44,238 bars of
+4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
+nearest car road, as the page makes it: 180 of 1,281 such nodes).
+A tunnel through rock is a tile's own vault, floor and portal faces (`TILE.tunnels.bin`,
+`python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
+rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
+from the survey's underground areas; one in the city, Vyšehrad's, 36 m, 9 m wide, 976 triangles, 6 s; the other 42
+stretches run under a building, a deck or a street).
+A bridge's surface is the survey's decks over the ground (`TILE.decks.bin`, `python -P -E tools/tile_decks.py`, #1059,
+#720: the tiles' ground holds one level a place, the ground's, so a bridge was only its model; every area of level 1
+or more of `data/city.dtm.json` as the page draws it over a line's ground, `src/groundDraw.js`: the top cut to 5 m at
+its outline's heights, a slab under it as thin over a track as the wire asks, nothing in the trams' space, a bridge's
+outline only beside what it carries, nothing the ground already holds; 2,022 areas, 209 k triangles on top, 14.5 MB
+over 226 tiles, 93 s). The bridge models' tops go under these decks (`tools/tile_objects.py` `bridge_cutter`). Not
+written yet: the parapets, and a deck's kerbs.
+Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
