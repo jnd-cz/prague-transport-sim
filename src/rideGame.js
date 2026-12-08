@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the game's cab reads of a shift, given by the free ride (#1123): the desk and the overlays (src/hud.js,
+// src/panel.js), the controls (src/input.js) and the sound (src/audio.js) are built round a shift's game
+// (src/game.js), which the ride on the city's graph (src/freeRide.js, src/rideLists.js) has none of. This is the
+// ride's side of what they read and call: the tram and its step, the doors, the bell, the heating's switches, the
+// switch iron, the limit under the tram and the next lower one, the stops and the switch ahead, the messages.
+//
+// The rules here are the game's, as far as the ride has what they act on: the doors' times and the switch iron's walk
+// (src/game.js DOOR_OPEN_TIME, crowbar), the limit under the whole tram and the limit ahead that needs braking soonest
+// (limitUnder, nextLimitChange). Not here: a timetable, passengers, points, signals' aspects, contacts in the wire, the
+// climate's temperatures (the switches turn and load the line, nothing warms), other trams, obstacles.
+import { t } from './i18n.js';
+
+const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
+const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (src/game.js crowbar)
+const LEG_LOOK = 14;    // m along a switch's leg for the side it leads to (src/freeRide.js)
+const COARSE = 10;      // m between the points of our route on the minimap
+
+export class RideGame {
+  // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
+  // tram: Tram; audio: TramAudio; lamps: the page's (src/input.js); tracks: the city's track records (the minimap's);
+  // opts: { assist }
+  constructor({ ride, lists, tram, audio, lamps, tracks, opts = {} }) {
+    Object.assign(this, { ride, lists, tram, audio, lamps });
+    this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
+    this.data = { line: 'city', tracks };
+    this.line = '';
+    this.profile = ride; // (its height(s))
+    this.messages = [];
+    this.score = 0;
+    this.penalties = {};
+    this.log = [];
+    this.finished = false;
+    this.paused = false;
+    this.autopilot = false;
+    const now = new Date();
+    this.clock = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds(); // (the day's time: no timetable sets one)
+    this.doorState = 'closed';
+    this.doorTimer = 0;
+    this.frontOnly = false;
+    this.frontAhead = false;
+    this.ironWait = null;
+    this.action = null;
+    this.climate = { saloon: 0, cab: 0, flap: false, tout: 12, tin: 13, tcab: 13 };
+    this.weather = 'dry';
+    this.overspeed = false;
+    this.deadmanWarn = false;
+    this.latAcc = 0;
+    this.signals = []; // (no junction controller runs on the ride: no aspect to show, #33)
+    this.stops = [];
+    this.switches = [];
+    this.nextStop = 0;
+    this.stopsMade = 0; // (the stops are another list after each remake of the route: the panel's timetable)
+    this.made = -1;
+    this.sync();
+  }
+
+  // After the ride's route was made again (and its lists): the stops, the switches and the frogs along it, our route
+  // for the minimap. True when it was.
+  sync() {
+    const R = this.ride, L = this.lists;
+    if (this.made === R.made && (!L || L.made === R.made)) return false;
+    this.made = R.made;
+    this.stopsMade++;
+    this.stops = L ? L.stops : [];
+    this.stops.forEach((st, i) => { st.i = i; });
+    this.switches = (L ? L.switches : []).map((w) => ({ s: w.s, pos: 'set', required: 'set' }));
+    const coarse = [];
+    for (let s = 0; s <= R.route.length; s += COARSE) { const p = R.at(s); coarse.push([p[0], p[1]]); }
+    this.route = {
+      coarse,
+      at: (s) => { const p = R.at(s); return { x: p[0], y: p[1] }; },
+      heading: (s) => { const h = R.heading(s); return { hx: h[0], hy: h[1] }; },
+    };
+    this._next();
+    return true;
+  }
+
+  _next() {
+    const s = this.tram.s, i = this.stops.findIndex((st) => st.target >= s - 3);
+    this.nextStop = i < 0 ? this.stops.length : i;
+  }
+
+  // ------------------------------------------------------------------ what the desk and the overlays read
+  msg(text, kind = 'info', ttl = 4) {
+    this.messages.push({ text, kind, ttl, t: 0 });
+    if (this.messages.length > 5) this.messages.shift();
+  }
+
+  // the lowest limit under the tram, a metre each along its length (src/game.js limitUnder)
+  get currentLimit() {
+    const L = this.lists;
+    if (!L) return 99;
+    let v = 99;
+    for (let s = this.tram.s - this.tram.length; s <= this.tram.s + 0.1; s += 1) v = Math.min(v, L.limitAt(s));
+    return v;
+  }
+
+  // the lower limit ahead that needs braking soonest (src/game.js nextLimitChange)
+  nextLimitChange() {
+    const L = this.lists;
+    if (!L) return null;
+    const cur = this.currentLimit;
+    let best = null, bestNeed = Infinity;
+    for (let d = 1; d < 300; d += 1) {
+      const v = L.limitAt(this.tram.s + d);
+      if (v >= cur) continue;
+      const need = Math.sqrt((v / 3.6) ** 2 + 2 * 0.7 * d);
+      if (need < bestNeed) { bestNeed = need; best = { v, d }; }
+    }
+    return best;
+  }
+
+  // The switch faced next, as the game's lists name one: `pos` 'straight' or 'diverging', `divSide` the side its other
+  // leg leads to. The ride asks for no leg, so the leg it lies in is the one required.
+  nextSwitch() {
+    const n = this.ride.nextSwitch();
+    if (!n) return null;
+    const name = this.legNames(n), pos = name[n.set] === 'straight' ? 'straight' : 'diverging';
+    return { s: n.s, pos, required: pos, divSide: pos === 'diverging' ? name[n.set] : name.find((x) => x !== 'straight') ?? 'left',
+      auto: false, passedContact: true, legs: n.legs.length, set: n.set };
+  }
+
+  // a faced switch's legs by name, left to right as the ride lists them: the leg most in line with the track is
+  // 'straight', those left of it 'left', the others 'right'
+  legNames(n) {
+    const R = this.ride, g = R.graph, here = R.at(n.s), h = R.heading(n.s - 3);
+    const off = n.legs.map((leg) => { const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK); return Math.abs(h[0] * (p[1] - here[1]) - h[1] * (p[0] - here[0])); });
+    const k = off.indexOf(Math.min(...off));
+    return n.legs.map((_, i) => (i < k ? 'left' : i > k ? 'right' : 'straight'));
+  }
+
+  nextContact() { return null; }
+  contactCurrent() { return false; }
+  heatingDraws() { return this.climate.saloon > 0 || this.climate.cab > 1; }
+  tramAheadGap() { return null; }
+  doorwayClear() { return false; }
+  get atPlatform() { return false; }
+
+  // ------------------------------------------------------------------ the doors (src/game.js: Dveře II, Dveře I)
+  get doorOpenness() {
+    const d = this.doorState;
+    return d === 'open' ? 1 : d === 'closed' ? 0 : d === 'opening' ? 1 - this.doorTimer / DOOR_OPEN_TIME : this.doorTimer / DOOR_CLOSE_TIME;
+  }
+  get frontDoorOpenness() { return this.frontAhead ? 1 : this.doorOpenness; }
+  get otherDoorsOpenness() { return this.frontOnly ? 0 : this.doorOpenness; }
+
+  toggleDoors() {
+    if (this.doorState === 'closed' || this.doorState === 'closing' || this.frontOnly) this._openDoors(false);
+    else this._closeDoors();
+  }
+
+  toggleFrontDoor() {
+    if (this.doorState === 'closed' || this.doorState === 'closing') this._openDoors(true);
+    else if (this.frontOnly) this._closeDoors();
+  }
+
+  _openDoors(front) {
+    if (Math.abs(this.tram.v) > 0.3) { this.audio.emit('warning'); this.msg(t('msg.noOpenMoving'), 'warn'); return; }
+    this.frontAhead = !front && this.frontOnly && this.doorState === 'open';
+    if (this.doorState !== 'opening') { this.doorState = 'opening'; this.doorTimer = DOOR_OPEN_TIME; }
+    this.frontOnly = front;
+    this.audio.emit('door.open');
+  }
+
+  _closeDoors() {
+    this.frontAhead = false;
+    this.doorState = 'closing';
+    this.doorTimer = DOOR_CLOSE_TIME;
+    this.audio.emit('door.buzzer');
+    this.audio.emit('door.close');
+  }
+
+  ringBell() { this.audio.emit('bell'); }
+
+  setHeating(which) {
+    const c = this.climate;
+    if (which === 'saloon') c.saloon = (c.saloon + 1) % 3;
+    if (which === 'cab') c.cab = (c.cab + 1) % 4;
+    if (which === 'flap') c.flap = !c.flap;
+    this.audio.emit('heating');
+    const key = { saloon: `msg.heatSaloon${c.saloon}`, cab: `msg.heatCab${c.cab}`, flap: c.flap ? 'msg.flapOpen' : 'msg.flapClosed' }[which];
+    this.msg(t(key), 'info', 2.5);
+  }
+
+  // ------------------------------------------------------------------ the switch ahead
+  // thrown to its next leg (the ride's own key), or to leg `to`: at once, as by radio
+  throwSwitch(to = null) {
+    if (!this.ride.throwNext(to)) { this.audio.emit('warning'); this.msg(t('ride.noThrow'), 'warn', 2.5); return false; }
+    this.audio.emit('switch.radio');
+    this._thrown();
+    return true;
+  }
+
+  _thrown() {
+    const sw = this.nextSwitch();
+    if (sw) this.msg(t('msg.switchManual', { dir: t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`) }), 'info');
+  }
+
+  // The switch iron (src/game.js crowbar): the tram standing within 40 m of the switch, the driver out by the front
+  // door (shut, it opens by itself and shuts behind them), 1.6 m/s to the switch and back, 2 s over the points, 9 s
+  // at least
+  crowbar() {
+    if (this.action || this.ironWait) return;
+    const n = this.ride.nextSwitch(IRON_REACH);
+    if (!n || n.dist <= 0) { this.msg(t('msg.noSwitch'), 'warn'); return; }
+    if (this.tram.v > 0.05) { this.msg(t('msg.stopFirst'), 'warn'); return; }
+    if (this.frontDoorOpenness >= 1) { this._ironOut(false); return; }
+    const auto = this.doorState === 'closed' || this.doorState === 'closing';
+    if (auto) this._openDoors(true);
+    this.ironWait = { auto };
+  }
+
+  _ironOut(auto) {
+    const n = this.ride.nextSwitch(IRON_REACH + 20);
+    if (!n) return;
+    const walk = (n.dist - 0.6 + 1.5) / 1.6, total = Math.max(9, 2 * walk + 2);
+    this.action = {
+      label: t('msg.crowbar'), t: total, total,
+      done: () => {
+        if (this.ride.throwNext(null, IRON_REACH + 20)) { this.audio.emit('switch.iron'); this._thrown(); }
+        if (auto && this.frontOnly && this.doorState === 'open') this._closeDoors();
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------ a step
+  // input: what is held (src/input.js: sand, cutout, switchBtn)
+  update(dt, input = {}) {
+    if (this.paused) return;
+    const tram = this.tram, R = this.ride;
+    this.clock += dt;
+    if (this.action) {
+      this.action.t -= dt;
+      tram.forcedStop = true;
+      if (this.action.t <= 0) { const a = this.action; this.action = null; a.done(); }
+    } else tram.forcedStop = false;
+    tram.loadW = ([0, 3000, 10000][this.climate.saloon] * tram.cars + [0, 0, 2000, 4000][this.climate.cab]) * (input.cutout ? 0 : 1);
+    tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
+    const radius = R.radiusAt(tram.s - 4);
+    tram.update(dt, { grade: R.grade(tram.s - tram.length / 2), radius, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
+    // held at the track's end
+    if (tram.s >= R.end - 0.5 && tram.v > 0) {
+      tram.v = 0;
+      if (tram.eq.mode === 'arcade') tram.eq.setLever(-5); else tram.eq.pressTo(-5);
+    }
+    R.tend();
+    if (this.doorState === 'opening' || this.doorState === 'closing') {
+      this.doorTimer -= dt;
+      if (this.doorTimer <= 0) { this.doorState = this.doorState === 'opening' ? 'open' : 'closed'; this.frontAhead = false; }
+    }
+    if (this.ironWait) {
+      const w = this.ironWait;
+      if (this.frontDoorOpenness >= 1) { this.ironWait = null; this._ironOut(w.auto); }
+      else if (this.doorState === 'closing' || this.doorState === 'closed' || Math.abs(tram.v) > 0.05) this.ironWait = null;
+    }
+    this.overspeed = tram.kmh > this.currentLimit + 3;
+    this.latAcc = (tram.v * tram.v) / Math.max(10, radius);
+    this._next();
+    for (const m of this.messages) m.t += dt;
+    this.messages = this.messages.filter((m) => m.t < m.ttl);
+  }
+}

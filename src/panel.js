@@ -371,12 +371,13 @@ export class Panel {
     this.held = {}; // keys held (the momentary controls drawn pressed)
     this.bellT = 0;
     this.speedShown = 0;
+    this.foldKey = true; // (Tab folds the panel; the free ride's Tab throws a switch, src/cityDrive.js)
     this.build();
     onLangChange(() => { this.relabel(); this.layout(); });
     // the controls drawn pressed while their key is (from the keyboard, the touch buttons or the panel itself)
     window.addEventListener('keydown', (e) => {
       // (Tab in a form, the feedback note's, moves between its fields)
-      if (is(e.key, 'panel') && document.body.classList.contains('shift') && !e.target.closest?.('input, textarea, select')) {
+      if (this.foldKey && is(e.key, 'panel') && document.body.classList.contains('shift') && !e.target.closest?.('input, textarea, select')) {
         e.preventDefault(); this.setFold(!this.fold); return;
       }
       const k = e.key === ' ' ? ' ' : e.key.toLowerCase();
@@ -686,14 +687,14 @@ export class Panel {
     set('alamps', Object.values(help).map((v) => (v ? 1 : 0)).join(''), () => { for (const a of e.alamps) a.classList.toggle('on', !!help[a.dataset.a]); });
     if (eq.kind === 'pedals') for (const cv of e.pedals) if (cv.offsetParent) drawPedals(cv, eq, TR37_SPEC);
     // the timetable on the right wing
-    const key = `${game.nextStop}:${getLang()}`;
+    const key = `${game.nextStop}:${game.stopsMade ?? 0}:${getLang()}`; // (stopsMade: a free ride's stops are listed again with its route)
     if (key !== this.ttKey) {
       this.ttKey = key;
       const from = Math.max(0, game.nextStop - 3), rows = game.stops.slice(from, from + 11);
-      const html = rows.map((s) => `<tr class="${s.i < game.nextStop ? 'done' : s.i === game.nextStop ? 'next' : ''}"><td>${s.name}</td><td>${fmtTime(s.sched).slice(0, 5)}</td></tr>`).join('');
+      const html = rows.map((s) => `<tr class="${s.i < game.nextStop ? 'done' : s.i === game.nextStop ? 'next' : ''}"><td>${s.name}</td><td>${s.sched == null ? '' : fmtTime(s.sched).slice(0, 5)}</td></tr>`).join('');
       for (const tb of e.tt) tb.innerHTML = html;
-      for (const l of e.ttLine) l.textContent = t('panel.line', { l: game.line });
-      for (const l of e.ttEnd) l.textContent = `→ ${game.stops[game.stops.length - 1].name}`;
+      for (const l of e.ttLine) l.textContent = game.line ? t('panel.line', { l: game.line }) : '';
+      for (const l of e.ttEnd) l.textContent = game.stops.length ? `→ ${game.stops[game.stops.length - 1].name}` : '';
     }
     this.slide();
   }

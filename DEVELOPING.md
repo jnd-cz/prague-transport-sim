@@ -963,16 +963,25 @@ signs and shelters are in the files and not drawn yet.
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
 the tram, four at most, before the page opens, the rest behind it. Its route is made from how the switches lie
 (`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
-the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
-the next switch faced, C the view. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
+the tram's place is `src/trackPlace.js`'s as on a line. Its cab is the line game's (#1123), by the game's own modules
+round `src/rideGame.js`, which gives them what they read of a shift's game: the cab's frame and the mirror, the desk
+and the overlays, the game's keys in both control modes (`&controls=advanced` or `arcade`, `&assist=0`, over what the
+menu kept on this device), the touch buttons and the gamepad, and the built-in sounds with the frogs of the route's
+switches and crossings. Tab throws the next switch faced at once; X is the game's switch iron, the tram standing
+within 40 m of the switch. The ride has no autopilot (O does nothing), no menu (the pause's Back to menu opens the
+line game's), no passengers, timetable or points; the doors open and shut by the game's times anywhere the tram
+stands, and the heating's switches load the line without warming anything. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
 says otherwise; the way, the curves and each switch's legs from left to right are the build's where the data
 has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city step: a curve is a piece of its edge
 with its start, its end and one radius, the run in and out with it, and its speed holds over the whole of it: 4,238
 curves over 143 km, 2,318 stretches of a curve's speed over 74 km, 0.14 MB). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
-line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
-a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
-controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
-tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
+line's are, and the desk shows the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
+a switch faced or trailed, a crossing; 50 km/h else) and the top bar the next stop. No signal shows an aspect (no junction
+controller runs here, #33); no posted speeds or traffic yet. `window.ride` holds the ride, its tram, its game
+(`src/rideGame.js`), the desk, the sound and `step(h, n)`; `python -P -E
+tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown, and reads the cab: the frame and
+the mirror drawn, the desk's numbers against the tram's, the keys in both control modes, the frogs' and the bell's
+sound, the switch iron at a switch.
 
 **On a timetable's route** (#1017): `&route=22&dir=1` (a line and its direction, 0 by default: of its shapes that way
 the one most trips run by) or `&route=L22V5` (a shape) puts the tram at the route's first stop, on the route's pieces
