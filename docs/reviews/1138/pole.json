@@ -1,0 +1,422 @@
+{
+  "line": 17,
+  "s": 16331.0,
+  "view": "review",
+  "renderer": "ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics (0x000056A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "current": {
+    "camera": {
+      "position": [
+        1404,
+        199,
+        -2596
+      ],
+      "quaternion": [
+        0.025847108194740145,
+        -0.31369739369665817,
+        0.008542715282401813,
+        0.9491327063174554
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "fov": 62,
+      "near": 0.3,
+      "far": 969,
+      "zoom": 1,
+      "aspect": 1.7777777777777777
+    },
+    "native_camera": {
+      "position": [
+        1404,
+        199,
+        -2596
+      ],
+      "quaternion": [
+        0.025847108194740145,
+        -0.31369739369665817,
+        0.008542715282401813,
+        0.9491327063174554
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "fov": 62,
+      "near": 0.3,
+      "far": 969,
+      "zoom": 1,
+      "aspect": 1.7777777777777777
+    },
+    "target": {
+      "x": 1420.4,
+      "y": 2618.1,
+      "z": 200.5
+    },
+    "tram_s": null,
+    "paused": true,
+    "view_offset_enabled": false,
+    "canvas_visible": true,
+    "hud_visible": false,
+    "scale": {
+      "at": [
+        640.0000000000024,
+        360
+      ],
+      "north": [
+        539.650316387181,
+        367.3596556876916
+      ],
+      "east": [
+        783.5726945467519,
+        365.7985110520571
+      ]
+    },
+    "near": {
+      "crowns": {
+        "range": 950,
+        "drawn": 613,
+        "total": 9000,
+        "fill_from_camera": 0
+      },
+      "trunks": {
+        "range": 950,
+        "drawn": 613,
+        "total": 9000,
+        "fill_from_camera": 0
+      },
+      "bushes": {
+        "range": 710,
+        "drawn": 38,
+        "total": 1008,
+        "fill_from_camera": 0
+      },
+      "manhole": {
+        "range": 71,
+        "drawn": 13,
+        "total": 5597,
+        "fill_from_camera": 0
+      },
+      "hydrant_cap": {
+        "range": 55,
+        "drawn": 0,
+        "total": 753,
+        "fill_from_camera": 0
+      },
+      "valve_cap": {
+        "range": 46,
+        "drawn": 0,
+        "total": 5127,
+        "fill_from_camera": 0
+      },
+      "gutter_inlet": {
+        "range": 63,
+        "drawn": 0,
+        "total": 2564,
+        "fill_from_camera": 0
+      },
+      "hydrant": {
+        "range": 377,
+        "drawn": 0,
+        "total": 43,
+        "fill_from_camera": 0
+      },
+      "bench:bench:backrest": {
+        "range": 355,
+        "drawn": 1,
+        "total": 656,
+        "fill_from_camera": 0
+      },
+      "bench:bench:backless": {
+        "range": 355,
+        "drawn": 4,
+        "total": 111,
+        "fill_from_camera": 0
+      },
+      "waste_basket:bin-large": {
+        "range": 444,
+        "drawn": 2,
+        "total": 426,
+        "fill_from_camera": 0
+      },
+      "bicycle_parking:cycle-stand": {
+        "range": 399,
+        "drawn": 7,
+        "total": 337,
+        "fill_from_camera": 0
+      },
+      "bollard:bollard": {
+        "range": 488,
+        "drawn": 26,
+        "total": 192,
+        "fill_from_camera": 0
+      },
+      "railing:railing-glass": {
+        "range": 488,
+        "drawn": 0,
+        "total": 371,
+        "fill_from_camera": 0
+      },
+      "railing:railing-glass-short": {
+        "range": 488,
+        "drawn": 0,
+        "total": 18,
+        "fill_from_camera": 0
+      }
+    },
+    "target_xy": {
+      "x": 1420.4,
+      "y": 2618.1,
+      "yaw": 0,
+      "z": 200.5
+    },
+    "review_camera": null,
+    "section": null,
+    "page_errors": [],
+    "image_sha256": "1ce8c966de175c0f20b91716531ff2a4943359a51533e996600c396b9144ce21",
+    "settings": {
+      "viewport": [
+        1280,
+        720
+      ],
+      "seed": 158,
+      "trip_index": 0,
+      "weather": "dry"
+    },
+    "data_sha256": {
+      "line17.bld.bin": "5ad408d41178961929cbad65c3dd10293efb2e1f78966b2369f2f4b90388e49c",
+      "line17.built.geojson": "f34388e3f1ef1249aaf2d090f7b4bb8c452b8614cae3e9b211b79d83fd059897",
+      "line17.dtm.json": "b9ed6ddb97d158ee9b3e82ce80bfa0e2c3adbc40c5e34c2a54428a7e774ae555",
+      "line17.features.json": "4f6f0ad616588d5812cc3f71ebe1df31d9d67ee3014488fd4d29d4f465256d85",
+      "line17.geo.json": "5fffbdaa75da889f0c57032a6190dafbb34a5f25d71004744169b8296840e316",
+      "line17.ground.bin": "31d1ff4b0ee8a10f91c2da022e0cda30f9a2a33c8b55a4ce930ba8b7e0cf2638",
+      "line17.ground.json": "9918b6daaf227951b02fb93a0d47dd5f9a7a73b82e8559d7e9b715f29ac8831d",
+      "line17.json": "b042e9420ee1fcf620887a01edaca50d63aa598bab3749cb2442669ad22f8531",
+      "line17.network.json": "726a68d3ca7582c9a2fb876c61b0d1da86b5f333fc5cfa2ed51b3fad6781280e",
+      "line17.signals.json": "b9e638e34870c2725a2a820b2044f38933a6e67cf7ae5728c3c3bebc624bb367",
+      "line17.streets.bin": "eee21bab419459654b9854734d80021e2e8a2b29485c388a24d6c796455e959f",
+      "line17.streets.json": "7ccfd05441587cbc32f856d44ae6cc56ecdf7aa7c8ac83be15c6fa5b4816b191",
+      "line17.validate.json": "82f3ebeaf94c5167b924aa172a4f47ba953deece687c6aca663c2e332e892b47",
+      "line17.zps.json": "0ff46e9edb7201864d79016b951997001e110d753a8d36ff8f1031fde6e0a839",
+      "truth.json": "1b3034ed3fdc45030d6a1891bddbee85276b231d665031adb6534466878f81cd",
+      "MANIFEST.json": "3443a9660152284e44c9952057c5db7f2d931ce27f97a690e34700931daa9d63"
+    }
+  },
+  "params": "",
+  "page_view": "&from=1404,2596,199",
+  "place": null,
+  "current_commit": "bdc1104b986497fd145268608e71ba5e4187e0e5",
+  "working_changes": "",
+  "current_data": "2026-12-07c",
+  "reference": {
+    "camera": {
+      "position": [
+        1404,
+        199,
+        -2596
+      ],
+      "quaternion": [
+        0.025847108194740145,
+        -0.31369739369665817,
+        0.008542715282401813,
+        0.9491327063174554
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "fov": 62,
+      "near": 0.3,
+      "far": 969,
+      "zoom": 1,
+      "aspect": 1.7777777777777777
+    },
+    "native_camera": {
+      "position": [
+        1404,
+        199,
+        -2596
+      ],
+      "quaternion": [
+        0.025847108194740145,
+        -0.31369739369665817,
+        0.008542715282401813,
+        0.9491327063174554
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "fov": 62,
+      "near": 0.3,
+      "far": 969,
+      "zoom": 1,
+      "aspect": 1.7777777777777777
+    },
+    "target": {
+      "x": 1420.4,
+      "y": 2618.1,
+      "z": 200.5
+    },
+    "tram_s": null,
+    "paused": true,
+    "view_offset_enabled": false,
+    "canvas_visible": true,
+    "hud_visible": false,
+    "scale": {
+      "at": [
+        640.0000000000024,
+        360
+      ],
+      "north": [
+        539.650316387181,
+        367.3596556876916
+      ],
+      "east": [
+        783.5726945467519,
+        365.7985110520571
+      ]
+    },
+    "near": {
+      "crowns": {
+        "range": 950,
+        "drawn": 613,
+        "total": 9000,
+        "fill_from_camera": 0
+      },
+      "trunks": {
+        "range": 950,
+        "drawn": 613,
+        "total": 9000,
+        "fill_from_camera": 0
+      },
+      "bushes": {
+        "range": 710,
+        "drawn": 38,
+        "total": 1008,
+        "fill_from_camera": 0
+      },
+      "manhole": {
+        "range": 71,
+        "drawn": 13,
+        "total": 5597,
+        "fill_from_camera": 0
+      },
+      "hydrant_cap": {
+        "range": 55,
+        "drawn": 0,
+        "total": 753,
+        "fill_from_camera": 0
+      },
+      "valve_cap": {
+        "range": 46,
+        "drawn": 0,
+        "total": 5127,
+        "fill_from_camera": 0
+      },
+      "gutter_inlet": {
+        "range": 63,
+        "drawn": 0,
+        "total": 2564,
+        "fill_from_camera": 0
+      },
+      "hydrant": {
+        "range": 377,
+        "drawn": 0,
+        "total": 43,
+        "fill_from_camera": 0
+      },
+      "bench:bench:backrest": {
+        "range": 355,
+        "drawn": 1,
+        "total": 656,
+        "fill_from_camera": 0
+      },
+      "bench:bench:backless": {
+        "range": 355,
+        "drawn": 4,
+        "total": 111,
+        "fill_from_camera": 0
+      },
+      "waste_basket:bin-large": {
+        "range": 444,
+        "drawn": 2,
+        "total": 426,
+        "fill_from_camera": 0
+      },
+      "bicycle_parking:cycle-stand": {
+        "range": 399,
+        "drawn": 7,
+        "total": 337,
+        "fill_from_camera": 0
+      },
+      "bollard:bollard": {
+        "range": 488,
+        "drawn": 26,
+        "total": 192,
+        "fill_from_camera": 0
+      },
+      "railing:railing-glass": {
+        "range": 488,
+        "drawn": 0,
+        "total": 371,
+        "fill_from_camera": 0
+      },
+      "railing:railing-glass-short": {
+        "range": 488,
+        "drawn": 0,
+        "total": 18,
+        "fill_from_camera": 0
+      }
+    },
+    "target_xy": {
+      "x": 1420.4,
+      "y": 2618.1,
+      "yaw": 0,
+      "z": 200.5
+    },
+    "review_camera": null,
+    "section": null,
+    "page_errors": [],
+    "image_sha256": "39d311d171c4d7e980112bc6a088470ff7be2486ac2b470daabe622ce631fb74",
+    "settings": {
+      "viewport": [
+        1280,
+        720
+      ],
+      "seed": 158,
+      "trip_index": 0,
+      "weather": "dry"
+    },
+    "data_sha256": {
+      "line17.bld.bin": "5ad408d41178961929cbad65c3dd10293efb2e1f78966b2369f2f4b90388e49c",
+      "line17.built.geojson": "f34388e3f1ef1249aaf2d090f7b4bb8c452b8614cae3e9b211b79d83fd059897",
+      "line17.dtm.json": "b9ed6ddb97d158ee9b3e82ce80bfa0e2c3adbc40c5e34c2a54428a7e774ae555",
+      "line17.dtmpoints.json": "4390e4f16991dacb6eb830766d3b82ed5639ae33ac63cc1de5f873112a680dd4",
+      "line17.features.json": "4f6f0ad616588d5812cc3f71ebe1df31d9d67ee3014488fd4d29d4f465256d85",
+      "line17.fine.bin": "60a34cb1fe277690b447c7cda479da51eae70d2b532007f13d5bbbabfceaad12",
+      "line17.fine.json": "ede1b3b55942faf49d7752d0fcdba4a5a5b641c1f8204de9a12a96a2b1120bce",
+      "line17.geo.json": "5fffbdaa75da889f0c57032a6190dafbb34a5f25d71004744169b8296840e316",
+      "line17.ground.bin": "31d1ff4b0ee8a10f91c2da022e0cda30f9a2a33c8b55a4ce930ba8b7e0cf2638",
+      "line17.ground.json": "9918b6daaf227951b02fb93a0d47dd5f9a7a73b82e8559d7e9b715f29ac8831d",
+      "line17.json": "b042e9420ee1fcf620887a01edaca50d63aa598bab3749cb2442669ad22f8531",
+      "line17.network.json": "726a68d3ca7582c9a2fb876c61b0d1da86b5f333fc5cfa2ed51b3fad6781280e",
+      "line17.signals.json": "b9e638e34870c2725a2a820b2044f38933a6e67cf7ae5728c3c3bebc624bb367",
+      "line17.streets.bin": "eee21bab419459654b9854734d80021e2e8a2b29485c388a24d6c796455e959f",
+      "line17.streets.json": "7ccfd05441587cbc32f856d44ae6cc56ecdf7aa7c8ac83be15c6fa5b4816b191",
+      "line17.validate.json": "82f3ebeaf94c5167b924aa172a4f47ba953deece687c6aca663c2e332e892b47",
+      "line17.zps.json": "0ff46e9edb7201864d79016b951997001e110d753a8d36ff8f1031fde6e0a839",
+      "truth.json": "1b3034ed3fdc45030d6a1891bddbee85276b231d665031adb6534466878f81cd",
+      "MANIFEST.json": "3443a9660152284e44c9952057c5db7f2d931ce27f97a690e34700931daa9d63"
+    }
+  },
+  "reference_data": "2026-12-07c",
+  "reference_commit": "5a055aa170da1365b0d3ef827d2ee122a39d0146",
+  "reference_working_changes": "",
+  "reference_spec": "../transport-game",
+  "picture": "line17-s16331-review-at1420.4_2618.1-from1404_2596_199-from-pair.png"
+}
