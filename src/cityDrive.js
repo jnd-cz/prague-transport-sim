@@ -2,31 +2,58 @@
 // The free ride's page (#715, #32 "Next, on this"): `?line=city` without `review`, `&at=x,y` for where it starts (the
 // edge nearest to it; the city frame's origin without). The player's tram stands on the city's track graph
 // (src/freeRide.js), the ground's tiles stream round it, and at each switch it takes the leg the switch lies in:
-// Tab throws the next one faced. The tram is the game's own (src/tram.js, the arcade lever), its model the built-in
-// car, the camera the game's two views (src/cameras.js). Along its route stand the city's stops and tram signals, and the
-// panel says the speed the track allows (src/rideLists.js). No traffic, sound or timetable yet, and no signal shows an
-// aspect: no junction controller runs here (#33).
+// Tab throws the next one faced. The tram is the game's own (src/tram.js), its model the built-in car, and its cab
+// the line game's (#1123), by the game's own modules: the cab's frame and the mirror (src/cabframe.js, src/mirror.js),
+// the desk and the overlays (src/hud.js), the controls in both modes with the touch buttons and the gamepad
+// (src/input.js, src/touch.js, src/gamepad.js) and the sound (src/audio.js: the built-in sounds, the frogs of the
+// route's switches and crossings). What those read of a shift's game the ride gives them (src/rideGame.js). Along its
+// route stand the city's stops and tram signals, and the desk shows the speed the track allows (src/rideLists.js).
+// No traffic or passengers yet, and no signal shows an aspect: no junction controller runs here (#33).
+// The address: `&controls=advanced` (or `arcade`) and `&assist=0` over what the menu kept on this device.
+//
+// `&route=` puts the tram on a timetable's route instead (#1017): `route=L22V5` a shape of data/city.routes.json, or
+// `route=22&dir=1` a line's name and its direction (0 or 1; `dir` then reads as the timetable's), the shape most trips
+// run by. The tram starts at the route's first stop and asks the switches ahead for the route's legs; the ride's line
+// says the line and its next stop. A switch thrown against it (Tab) or the route's end, and the ride goes on free.
+//
+// The timetable's other trams run round the player (#35): the day's vehicle runs of the pinned feed (data/tram.gtfs.zip,
+// src/gtfsRuns.js) over the graph (src/cityRuns.js), out of their depots, round the termini's loops to their next trips
+// and back in; the ones near the player on its edges (src/cityTrams.js). `&time=HH:MM` sets the clock (08:00 without),
+// `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, makeStopSign, makeTramSignal } from './models.js';
+import { makeT3, placeConsist, poseT3, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
-import { speedFacts } from './speedRules.js';
-import { makeView, poseCamera } from './cameras.js';
-import { FreeRide, nearestEdge } from './freeRide.js';
+import { speedFacts, FROG } from './speedRules.js';
+import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
+import { FreeRide, nearestEdge, pickRoute } from './freeRide.js';
+import { Ways, Fleet } from './cityRuns.js';
+import { CityTrams } from './cityTrams.js';
+import { readRuns } from './runCards.js';
+import { RideGame } from './rideGame.js';
+import { Hud } from './hud.js';
+import { TramAudio } from './audio.js';
+import { Controls } from './input.js';
+import { TouchControls } from './touch.js';
+import { Gamepad } from './gamepad.js';
+import { CabFrame } from './cabframe.js';
+import { Mirror } from './mirror.js';
+import { signalsAt } from './lamps.js';
+import { keptValue } from './menu.js';
+import { actionOf } from './keys.js';
+import { t } from './i18n.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
-const SIDES = { 2: ['left', 'right'], 3: ['left', 'middle', 'right'] };
+const LEFT = { thrown: 'a switch thrown against it', end: 'its end passed' };
+const $ = (id) => document.getElementById(id);
 
-// the line game's panels, which this page has none of yet (the cab's frame, the desk, the mirror, the menu)
-const GAME_PANELS = ['menu', 'cab', 'mirror', 'dash', 'help', 'action', 'pausePanel', 'assist', 'top', 'minimap', 'results'];
-
+// the ride's own line over the desk: the graph's edge under the tram, the track's end
 function panel() {
-  for (const id of GAME_PANELS) { const e = document.getElementById(id); if (e) e.style.display = 'none'; }
   const d = document.createElement('div');
   d.id = 'rideBox';
-  d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:5;padding:8px 12px;border-radius:8px;background:rgba(20,22,26,.82);'
-    + 'color:#e8eaee;font:13px/1.5 system-ui,sans-serif;pointer-events:none;white-space:pre';
+  d.style.cssText = 'position:fixed;left:12px;bottom:calc(var(--dashH) + 46px);z-index:5;padding:4px 10px;border-radius:8px;background:rgba(20,22,26,.82);'
+    + 'color:#e8eaee;font:12px/1.5 system-ui,sans-serif;pointer-events:none;white-space:pre';
   document.body.appendChild(d);
   return d;
 }
@@ -34,7 +61,26 @@ function panel() {
 // `at`: [x, y] or null; `ground`: src/cityMain.js cityGround; `tick(now)`: the tiles' and landmarks' frame
 export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, at, dir = 0, draw }) {
   const tram = new Tram(1);
-  const start = nearestEdge(graph, at ? at[0] : 0, at ? at[1] : 0);
+  // a timetable's route asked for (`&route=`): its record and its stops' names
+  const asked = new URLSearchParams(location.search).get('route');
+  let routes = null, line = null, names = null;
+  const readRoutes = async () => {
+    if (routes) return routes;
+    const rr = await load.get('data/city.routes.json');
+    if (!rr.ok) throw new Error(`data/city.routes.json: ${rr.status}`);
+    const r = await rr.json();
+    if (r.graph !== graph.build) throw new Error(`data/city.routes.json is of graph build ${r.graph}, data/city.graph.json is ${graph.build}`);
+    return (routes = r.routes);
+  };
+  if (asked) {
+    try {
+      line = pickRoute(await readRoutes(), asked, dir === 1 ? 1 : 0);
+      if (!line) console.warn(`free ride: no route ${asked} (direction ${dir === 1 ? 1 : 0}) the graph covers in data/city.routes.json; the ride is free`);
+      const sr = line && await load.get('data/city.stops.json');
+      if (sr?.ok) names = new Map((await sr.json()).stops.map((st) => [st.id, st.name]));
+    } catch (e) { console.warn('free ride: the route not read, the ride is free', e); line = null; }
+  }
+  const start = line ? { edge: line.edges[0][0], off: line.edges[0][2], d: 0 } : nearestEdge(graph, at ? at[0] : 0, at ? at[1] : 0);
   if (!start) throw new Error('the city\'s graph has no edge to stand a tram on');
   // The way the trams run on the start's edge: the way the timetable's routes take it (data/city.routes.json, by their
   // trips), as the stops and signals stand for that way; an edge no route takes, from its first node on. `dir` in the
@@ -45,21 +91,24 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     const dr = await load.get('data/city.drive.json');
     if (dr.ok) { drive = await dr.json(); if (drive.graph !== graph.build) { console.warn('free ride: data/city.drive.json is of another graph build, not read'); drive = null; } }
   } catch (e) { console.warn('free ride: the edges\' driving facts not read', e); }
-  let way = dir === 1 || dir === -1 ? dir : drive ? drive.dir[start.edge] || 1 : 0;
+  let way = line ? line.edges[0][1] : dir === 1 || dir === -1 ? dir : drive ? drive.dir[start.edge] || 1 : 0;
   if (!way) {
     try {
-      const rr = await load.get('data/city.routes.json');
-      if (rr.ok) for (const r of (await rr.json()).routes) for (const e of r.edges) if (e[0] === start.edge) way += e[1] * (r.trips || 1);
+      for (const r of await readRoutes()) for (const e of r.edges) if (e[0] === start.edge) way += e[1] * (r.trips || 1);
     } catch (e) { console.warn('free ride: the routes not read, the start runs from its edge\'s first node on', e); }
     way = way < 0 ? -1 : 1;
   }
-  const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive);
+  const ride = new FreeRide(graph, tracks, step, { ...start, dir: way }, tram.length, drive, line, names);
   tram.place = ride.place;
-  tram.eq.mode = 'arcade';
-  const model = makeT3({ line: '', cars: 1 });
+  // the controls and the helpers as the menu kept them on this device, or as the address says
+  const params = new URLSearchParams(location.search);
+  const mode = (params.get('controls') || keptValue('optControls')) === 'advanced' ? 'advanced' : 'arcade';
+  tram.eq.mode = mode;
+  $('optControls').value = mode; // (src/input.js controlMode reads the menu's)
+  const assist = params.has('assist') ? params.get('assist') !== '0' : keptValue('optAssist') !== false;
+  const model = makeT3({ line: line ? line.route : '', cars: 1 });
   world.add(model);
   const view = makeView();
-  view.chase = true;
   const box = panel();
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
   let lists = null;
@@ -83,7 +132,26 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   if (lists) setPosts();
 
-  const pose = () => placeConsist(model, ride.s, (q) => ride.at(q));
+  // the timetable's trams: the feed's day (its first), the ways over the graph, the clock
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get('time') || '');
+  let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : 8 * 3600;
+  let trams = null;
+  if (new URLSearchParams(location.search).get('trams') !== '0') try { trams = await timetableTrams(load, graph, ride, world, tram.length); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+
+  // ---------------------------------------------------------------- the game's cab round the ride (#1123)
+  const audio = new TramAudio();
+  const lamps = { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] };
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, opts: { assist } });
+  const hud = new Hud();
+  hud.panel.foldKey = false; // (Tab is the ride's switch key)
+  const page = {
+    game, tram, traffic: null, run: { gameView: null }, pilot: null,
+    reporter: { isOpen: false, open() {} }, inspect: { active: false, key() { return false; }, toggle() {} },
+  };
+  // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
+  // the radio the ride has none of; a contact in the wire works as the pantograph passes under it, below)
+  // (set before the game's controls, and heard before them: the ride has no autopilot yet, so its key is not theirs
+  // to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners were set)
   // A facing switch's overhead contact (the build's, src/rideLists.js; #1057): the pantograph passing under it with
   // current throws a two-way switch to its diverging leg, coasting to its straight one (src/game.js, D 1/2 § 25)
   const contactAhead = () => (lists && lists.made === ride.made ? lists.switches.find((w) => w.contact != null && w.contact > ride.s - PANTO_FROM_FRONT - 0.01) : null);
@@ -92,30 +160,68 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
     ride.throwNext(1 - n.set);
   };
-  // one step of the simulation: the tram on its place, held at the track's end
+  const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
+  addEventListener('keydown', (e) => {
+    if (actionOf(e.key) === 'autopilot') { e.stopImmediatePropagation(); return; }
+    if (e.code !== 'Tab' && e.key !== 'Tab') return;
+    if (e.target.closest?.('input, textarea, select')) return;
+    e.preventDefault();
+    if (!e.repeat && !game.paused) { game.throwSwitch(); remade(); }
+  }, true);
+  const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle() {} } });
+  const touch = new TouchControls({ deadman: () => false, sheet: () => hud.panel.toggleSheet() });
+  const pad = new Gamepad({
+    onConnect: (id) => game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
+    onLook: (x) => { const m = lookMax(camera); view.lookTarget = -x * (x > 0 ? m.right : m.left); },
+  });
+  const cabFrame = new CabFrame($('cabFrame'));
+  const mirror = new Mirror(renderer, scene, $('mirror'));
+  const poseOurMirror = (cam) => poseMirror(cam, model);
+  const mirrorShown = () => !view.chase && view.mirrorOn;
+  // the sound starts with the player's first key or touch (a page may not sound before one)
+  const wake = () => { audio.start(); audio.ctx?.resume?.(); removeEventListener('keydown', wake, true); removeEventListener('pointerdown', wake, true); };
+  addEventListener('keydown', wake, true);
+  addEventListener('pointerdown', wake, true);
+  // the frogs the axles sound over: the route's facing and trailing switches and its crossings (src/rideLists.js)
+  const track = () => { if (lists) audio.setTrack({ switches: lists.switches, trailing: lists.trackwork.trailing, crossings: lists.trackwork.crossings }, FROG); };
+  track();
+  // the route made again: its lists, the posts along it, the game's view of them and the frogs
+  const remade = () => {
+    if (lists?.refresh()) setPosts();
+    if (game.sync()) track();
+  };
+
+  const pose = () => {
+    placeConsist(model, ride.s, (q) => ride.at(q));
+    poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, braking: tram.brake > 500, track: tram.trackMagnets,
+      collector: CONTACT_WIRE - RAIL_TOP, indicate: lamps.indicate, clock: game.clock, highBeam: lamps.high || lamps.held });
+    // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
+    const sig = signalsAt(lamps.indicate, game.clock), lit = sig.left || sig.right;
+    if (lamps.indicate && lit !== lamps.lit) audio.emit(lit ? 'indicator.tick' : 'indicator.tock');
+    lamps.lit = lit;
+  };
+  // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
   const stepOnce = (h) => {
-    const mid = ride.s - tram.length / 2;
+    controls.hold(h);
+    // (a contact the pantograph passes under in this step works its switch, by the current the tram draws there)
     lists?.refresh();
     const w = contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
-    tram.update(h, { grade: ride.grade(mid), radius: ride.radiusAt(ride.s - 4) });
-    if (ride.s >= ride.end - 0.5 && tram.v > 0) { tram.v = 0; tram.eq.setLever(-5); }
+    game.update(h, controls.input);
     if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { worked.push({ s: w.s, current: tram.drawing }); work(w, tram.drawing); }
-    ride.tend();
+    remade();
+    time += h;
+    if (trams) { const q = ride.at(ride.s); trams.step(time, q[0], q[1]); }
   };
-  const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
-  const keys = { ArrowUp: 1, KeyW: 1, ArrowDown: -1, KeyS: -1 };
-  addEventListener('keydown', (e) => {
-    if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) ride.throwNext(); return; }
-    if (e.code === 'KeyC' && !e.repeat) { view.chase = !view.chase; return; }
-    if (e.code === 'Space') { e.preventDefault(); tram.eq.emergency(true); return; }
-    const dir = keys[e.code];
-    if (dir) { e.preventDefault(); if (!e.repeat) tram.eq.press(dir); }
-  });
-  addEventListener('keyup', (e) => {
-    if (e.code === 'Space') tram.eq.emergency(false);
-    else if (keys[e.code] && tram.eq.held === keys[e.code]) tram.eq.press(0);
-  });
-  addEventListener('blur', () => { if (tram.eq.held) tram.eq.press(0); });
+  $('btnResume').addEventListener('click', () => { game.paused = false; });
+  $('btnToMenu').addEventListener('click', () => { location.search = ''; }); // (the line game's menu)
+  // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
+  // (the pause's Settings open the menu, which this page never builds)
+  for (const id of ['line', 'pax', 'score', 'btnSettings']) $(id).style.display = 'none';
+  $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
+  hud.show(true);
+  $('mirror').classList.remove('hidden');
+  document.body.classList.add('shift');
+  touch.sync();
 
   const [x0, y0] = ride.at(ride.s);
   await tiles.settle([[x0, y0]], FIRST, null, scene.fog.far);
@@ -125,43 +231,85 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // tiles' window loaded what lies round the origin first)
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
-  const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, dir: way, drive: !!drive };
-  console.log(`free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
+  const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, dir: way, drive: !!drive, route: line ? line.shape : null, asked };
+  console.log(line ? `free ride: on route ${line.shape} (line ${line.route}, direction ${line.direction}), at its first stop; opened on ${opened.tiles} tiles`
+    : `free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
   load.finish();
 
-  let then = performance.now(), owed = 0, clock = 0;
+  let then = performance.now(), owed = 0, clock = 0, hudTimer = 0;
+  // the ride's line: on a timetable's route the line, where it goes and its next stop (off it, why); the clock and the
+  // timetable's trams; the graph's edge, the track's end
   const text = () => {
-    const n = ride.nextSwitch(), lever = tram.eq.lever;
-    const c = contactAhead(), under = c && n && Math.abs(c.s - n.s) < 1 ? `, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)` : '';
-    const sw = n ? `switch in ${n.dist.toFixed(0)} m: ${(SIDES[n.legs.length] || [])[n.set] ?? `leg ${n.set + 1} of ${n.legs.length}`}${under}  (Tab throws it)` : 'no switch within 400 m';
-    let more = '';
-    if (lists) {
-      const v = lists.limitAt(ride.s), low = lists.lowerAhead(ride.s), st = lists.nextStop(ride.s), g = lists.nextSignal(ride.s);
-      more = `\nlimit ${v.toFixed(0)} km/h${Math.abs(tram.kmh) > v + 3 ? '  TOO FAST' : ''}${low ? `   ${low.v.toFixed(0)} in ${low.dist} m` : ''}`
-        + `\n${st ? `next stop ${st.name}${st.request ? ' (on request)' : ''}: ${Math.max(0, st.target - ride.s).toFixed(0)} m` : 'no stop on the route ahead'}`
-        + (g && g.s - ride.s < 400 ? `   signal in ${(g.s - ride.s).toFixed(0)} m` : '');
-    }
-    const end = ride.end - ride.s < 400 ? `\nthe track ends in ${(ride.end - ride.s).toFixed(0)} m` : '';
-    return `${Math.abs(tram.kmh).toFixed(0)} km/h   lever ${lever > 0 ? `drive ${lever}` : lever < 0 ? `brake ${-lever}` : '0'}   edge ${ride.place.edge}\n${sw}${more}${end}\n↑ ↓ lever · Space stop · C view`;
+    let head = '';
+    if (ride.line) {
+      const L = ride.line, to = L.stops[L.stops.length - 1].name;
+      head = ride.following ? `line ${L.rec.route} → ${to}  (${L.rec.shape})\n`
+        : `off line ${L.rec.route}'s route: ${LEFT[ride.left.why]}, the ride is free\n`;
+      const st = ride.following ? ride.lineStops(lists, ride.s)[0] : null;
+      if (st) head += `next stop ${st.name}: ${Math.max(0, st.target - ride.s).toFixed(0)} m\n`;
+    } else if (asked) head = `no route ${asked} in the timetable's routes: the ride is free\n`;
+    // (a facing switch's contact in the wire ahead: what the pantograph under it does, #1057)
+    const n = ride.nextSwitch(), c = contactAhead();
+    const under = c && n && Math.abs(c.s - n.s) < 1 ? `switch in ${n.dist.toFixed(0)} m, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)\n` : '';
+    const clockText = `${clockOf(time)}${trams ? `   ${trams.count} trams on the way, ${trams.near.size} near` : ''}\n`;
+    return `${head}${clockText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   const frame = (now) => {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;
-    if (!api.paused) {
+    audio.setActive(!game.paused);
+    if (!api.paused && !game.paused) {
       owed += dt;
       while (owed >= STEP) { stepOnce(STEP); owed -= STEP; clock += STEP; }
     }
+    controls.leverClicks();
+    remade();
     pose();
-    if (lists?.refresh()) setPosts();
+    model.visible = view.chase; // (the cab view draws its frame, not the car round the eye)
+    trams?.pose();
     poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt, t: clock });
+    if (view.chase) hud.panel.setLook(0);
+    else {
+      cabFrame.draw(camera, model.userData.cars[0], leadFront(model), game.frontDoorOpenness, mirrorShown() ? $('mirror') : null);
+      hud.panel.setLook(view.look, lookMax(camera));
+    }
+    audio.update(tram, game.currentLimit, dt);
+    hudTimer -= dt;
+    if (hudTimer <= 0) { hudTimer = 1 / 30; hud.update(game, game.opts); box.textContent = text(); }
+    $('pausePanel').classList.toggle('show', game.paused);
     tiles.tick(now, camera, null, 0, scene.fog.far);
-    box.textContent = text();
     draw();
     renderer.render(scene, camera);
+    if (mirrorShown()) mirror.draw(now, !game.paused, poseOurMirror, model);
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
-  const api = { ride, tram, model, view, opened, lists, posts, worked, contacts: true, paused: false, step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); } };
+  // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
+  const api = { ride, tram, model, view, opened, lists, posts, trams, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, paused: false,
+    get time() { return time; }, set time(v) { time = v; },
+    step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
   window.ride = api;
   requestAnimationFrame(frame);
+}
+
+const clockOf = (t) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floor(t) % 60].map((v) => String(v).padStart(2, '0')).join(':');
+
+// the day's vehicles of the pinned feed over the graph (src/cityRuns.js), the near ones driven (src/cityTrams.js)
+async function timetableTrams(load, graph, ride, world, length) {
+  const get = async (u) => { const r = await load.get(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; };
+  const [rs, sp, tr, dp, st, zip] = await Promise.all(['data/city.routes.json', 'data/city.speeds.json', 'data/truth.json',
+    'data/city.depots.json', 'data/city.stops.json', 'data/tram.gtfs.zip'].map(get));
+  const [routes, speeds, truth, depots, stops] = await Promise.all([rs, sp, tr, dp, st].map((r) => r.json()));
+  for (const [u, d] of [['city.routes.json', routes], ['city.speeds.json', speeds], ['city.depots.json', depots]]) {
+    if (d.graph !== graph.build) throw new Error(`data/${u} is of graph build ${d.graph}, data/city.graph.json is ${graph.build}`);
+  }
+  // (a depot's place: its stop's platforms in the city's stops, by the name the facts give, tools/stop_depots.py)
+  const places = truth.vehicleRuns.depots.map((d) => {
+    const q = stops.stops.filter((x) => x.name === d.stop);
+    return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
+  }).filter(Boolean);
+  const day = await readRuns(await zip.arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
+  const fleet = new Fleet(new Ways(graph, speeds.dir, places), routes.routes, day);
+  console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms)`);
+  return new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length);
 }
