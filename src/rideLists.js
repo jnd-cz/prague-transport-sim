@@ -32,6 +32,17 @@ export class RideLists {
     this.lim = limitsAlong(this.limits, R.route.pieces, R.route.length, { top: T3.vMax * 3.6 });
     this.end = Math.ceil(R.route.length);
     this.limit = this.lim.values; // (the 5 m bins, each its lowest: the panel's and the tests' view)
+    // (the frogs the axles sound over and the switches' contacts; their speeds are in the build's limits)
+    const at = (s) => { const p = R.at(s); return { x: p[0], y: p[1] }; };
+    this.switches = R.route.facing(at);
+    // (each facing switch's overhead contact, indicator and turn where the build placed them: data/city.placement.json
+    // `switches`, tools/city_placement.py, #1057; the free ride works the switch at its contact, src/cityDrive.js)
+    const built = along.switches(this.placement.switches || []);
+    for (const w of this.switches) {
+      const b = built.find((x) => Math.abs(x.s - w.s) < 1);
+      if (b) Object.assign(w, { contact: b.contact, indicator: b.indicator, turn: b.turn ?? null });
+    }
+    this.trackwork = R.route.trackwork(at);
     return true;
   }
 
