@@ -19,8 +19,9 @@
 // - **Tram priority:** a tram's request (its call, 140 m before the head today, src/game.js) cuts the stage running
 //   once it had its minimum and jumps to the tram's stage. A tram at the stop before the junction asks with the time it
 //   will be ready to leave (its departure, the maintainer on #33, 2026-11-26: "let the tram go as soon as it closes door
-//   and would start moving"): the cut waits until the change-over ends at that time, not before, so the cross street
-//   keeps its green while the tram dwells. A tram committed to the junction holds its stage up to PHASE_HOLD s.
+//   and would start moving"; a tram late or off its timetable leaves once its passengers are off and on, a fixed
+//   delay, the maintainer on #33, 2026-12-08): the cut waits until the change-over ends at that time, not before, so the
+//   cross street keeps its green while the tram dwells. A tram committed to the junction holds its stage up to PHASE_HOLD s.
 // - **Go to an empty track:** a tram group that goes in a stage beside a car flow it does not meet shows go whenever
 //   that stage runs, called or not (the maintainer on #33, 2026-12-07: most Prague junctions do so, as a tram detector
 //   is not wholly reliable and a tram may stand past it and miss its call; keeping the tram's go costs nothing where the
