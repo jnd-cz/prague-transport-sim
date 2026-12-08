@@ -100,11 +100,14 @@ export class FreeRide {
     this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'end' }
     this.thrown = 0;
     if (line) { this._follow(line, length, names); return; }
-    // (the tram's rear stands on the start's edge: the route begins a tram's length and a little behind its front)
-    const back = length + 10;
-    const from = start.dir > 0 ? Math.max(0, start.off - back) : Math.min(graph.length[start.edge], start.off + back);
-    this._make(walk(graph, start.edge, start.dir, from, AHEAD));
-    this.place = new TrackPlace(this.route, Math.abs(start.off - from), length, true);
+    // (the route begins a tram's length and a little behind its front: the track behind walked back as the switches
+    // lie, turned round, so a front at a platform near an edge's start has its body on the edge before, #1146)
+    const back = walk(graph, start.edge, -start.dir, start.off, length + 10).map(([e, d, a, b]) => [e, -d, b, a]).reverse();
+    const ahead = walk(graph, start.edge, start.dir, start.off, AHEAD);
+    const s0 = back.reduce((t, p) => t + Math.abs(p[3] - p[2]), 0);
+    ahead[0] = [start.edge, start.dir, back[back.length - 1][2], ahead[0][3]]; // (the last piece walked back is the start's edge)
+    this._make([...back.slice(0, -1), ...ahead]);
+    this.place = new TrackPlace(this.route, s0, length, true);
   }
 
   // the ride on a timetable's route: the track behind its first piece for the tram's body (walked back from it as the

@@ -166,6 +166,16 @@
   #padView svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto 8px; }
   #menuPanels .keys kbd { justify-self: start; align-self: start; }
   #menuPanels select { max-width: 100%; }
+  /* the free ride's form (#1146, src/freeMenu.js): a search field with the names it finds under it */
+  #freeBox .freeSearch { position: relative; flex: 1; min-width: 200px; }
+  #freeBox .freeSearch label { min-width: 0; }
+  #freeBox input[type=search] { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; }
+  #freeBox .freeList { position: absolute; top: 100%; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; margin-top: 2px;
+    background: #1d2420; border: 1px solid #4a5a50; border-radius: 6px; max-height: 260px; overflow: auto; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+  #freeBox .freeList[hidden] { display: none; }
+  #freeBox .freeList button { text-align: left; border: 0; border-radius: 0; background: transparent; padding: 9px 10px; cursor: pointer; }
+  #freeBox .freeList button:hover, #freeBox .freeList button:focus-visible { background: #2c3631; }
+  #freeWay.bad { color: #ffb0a8; }
   #pickStop { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; } /* (as the selects) */
   @media (max-width: 520px) { #menuCard { padding: 12px 12px 10px; } #menuCard h1 { font-size: 20px; } #menuPanels .grid { grid-template-columns: 1fr; }
     #menuPanels .row label { flex: 1 1 100% !important; min-width: 0 !important; } .keys { grid-template-columns: auto 1fr; } }
@@ -261,14 +271,27 @@
     </div>
     <div id="menuPanels">
       <section role="tabpanel" data-panel="drive">
-        <div class="sub" id="routeName"></div>
+        <div class="sub" id="routeName" data-line-only></div>
         <div class="row">
           <label style="flex:0 0 auto;min-width:150px"><span data-i18n="menu.line"></span><select id="selLine" data-shift></select></label>
-          <label><span data-i18n="menu.startStop"></span><select id="selStop" data-shift></select></label>
-          <label><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
+          <label data-line-only><span data-i18n="menu.startStop"></span><select id="selStop" data-shift></select></label>
+          <label data-line-only><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
+        </div>
+        <!-- the free ride (#1146, src/freeMenu.js): shown for "Free ride" in the line's list, the line's own controls
+             (data-line-only) hidden then -->
+        <div id="freeBox" hidden>
+          <div class="row">
+            <div class="freeSearch"><label><span data-i18n="free.from"></span><input id="freeFrom" type="search" autocomplete="off" spellcheck="false" data-shift></label><div id="freeFromList" class="freeList" hidden></div></div>
+            <label><span data-i18n="free.dir"></span><select id="freeDir" data-shift></select></label>
+          </div>
+          <div class="row">
+            <div class="freeSearch"><label><span data-i18n="free.to"></span><input id="freeTo" type="search" autocomplete="off" spellcheck="false" data-shift></label><div id="freeToList" class="freeList" hidden></div></div>
+          </div>
+          <p id="freeWay" class="dim" aria-live="polite"></p>
+          <p class="dim" data-i18n="free.hint"></p>
         </div>
         <p class="dim" data-i18n="menu.driveHint"></p>
-        <details id="pickBox">
+        <details id="pickBox" data-line-only>
           <summary data-i18n="pick.title"></summary>
           <div class="row">
             <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
