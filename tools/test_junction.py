@@ -85,6 +85,8 @@ SIM = """async ([rec, plan]) => {
   for (const k in out.aspects) out.aspects[k] = [...out.aspects[k]].sort();
   out.unserved = pending;
   out.stages = J.stages.map((s) => s.groups);
+  out.igIn = {};   // (each group's longest intergreen from a group it conflicts with)
+  for (const [b, m] of J.conf) out.igIn[b] = Math.max(0, ...[...m.keys()].map((a) => J.intergreen(a, b)));
   return out;
 }"""
 
@@ -400,7 +402,10 @@ class Controller(unittest.TestCase):
         # (every junction of the city 600 s, each tram group calling every 90 s, each a few seconds after the last)
         with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
             recs = json.load(f)["junctions"]
-        worst = (0.0, "")
+        # (a call waits at most for the running stage's minimum and a committed tram's hold, then the change: its
+        # longest intergreen; under BOUND s besides that)
+        BOUND = 8 + 10 + 2
+        worst, over = (0.0, ""), (0.0, "")
         for rec in recs:
             trams = [g["id"] for g in rec["groups"] if g["kind"] == "tram"]
             asks = [{"t": t + 13 * k, "id": tid} for k, tid in enumerate(trams) for t in range(30, 560, 90)]
@@ -408,7 +413,10 @@ class Controller(unittest.TestCase):
             with self.subTest(ctl=rec["ctl"]):
                 self.safe(r)
             worst = max([worst] + [(x["go"] - x["asked"], rec["ctl"]) for x in r["served"]])
-        self.assertLess(worst[0], 30, worst)
+            over = max([over] + [(x["go"] - x["asked"] - r["igIn"][x["id"]], rec["ctl"]) for x in r["served"]])
+        print(f"\n  every controller: the longest wait {worst[0]:.1f} s ({worst[1]}), "
+              f"less its longest intergreen {over[0]:.1f} s ({over[1]})", file=sys.stderr)
+        self.assertLess(over[0], BOUND, over)
 
 
 if __name__ == "__main__":
