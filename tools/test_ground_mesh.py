@@ -1976,6 +1976,10 @@ class Built(unittest.TestCase):
                 self.assertEqual(down, 0, f"line {ln}: {down:,} triangles face down")
 
 
+def need_of(t):
+    return 200.0 + t.tt.BOX + t.tt.ROOF_UNDER
+
+
 class Tubes(unittest.TestCase):
     """The ground over a tunnel's tube and before its mouths (tools/tile_tunnels.py's plans, #1152)."""
 
@@ -1990,7 +1994,10 @@ class Tubes(unittest.TestCase):
         cx = np.array([10, 12, 11, 20, 22, 21, -5, -3, -4, -5, -3, -4], float)
         cy = np.array([0, 0, 1, 0, 0, 1, 0, 0, 1, 20, 20, 21], float)
         zc = np.array([201, 203, 206.5, 207, 207, 207, 204, 200.2, 206, 206, 206, 206], float)
-        z, up, down = gm.tube_ground([self.p], cx, cy, zc)
+        z, up, down, apart = gm.tube_ground([self.p], cx, cy, zc)
+        self.assertFalse(apart.any())                                    # (no corner of these on a mouth's line)
+        on = gm.tube_ground([self.p], np.array([0.0, 2.0, 1.0]), np.array([-1.0, 0.0, 1.0]), np.array([201.0, 207.0, 207.0]))
+        self.assertEqual((on[0].tolist(), on[3].tolist()), ([need_of(self), 207.0, 207.0], [True, False, False]))
         need = 200.0 + self.tt.BOX + self.tt.ROOF_UNDER
         self.assertEqual(z.tolist(), [need, need, 206.5, 207.0, 207.0, 207.0, 200.0, 200.2, 200.0, 206.0, 206.0, 206.0])
         self.assertEqual((up, down), (2, 2))

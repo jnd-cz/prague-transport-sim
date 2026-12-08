@@ -1439,8 +1439,15 @@ def off_tubes(L, runs, tubes):
     return out
 
 
+MOUTH_ON = 0.005  # m: a corner this near a tube's mouth line is on it
+
+
 def tube_ground(tubes, cx, cy, zc):
-    """(The corners' heights with the tubes' ground, the corners raised, the corners lowered.) A face whose middle lies in
+    """(The corners' heights with the tubes' ground, the corners raised, the corners lowered, which corners over a tube
+    lie on a mouth's line.) Those stand apart from the ground before the mouth in the weld, as a wall's top from its foot
+    (weld's `apart`): welded with it, a corner shared by the tram's area either side of the line took one side's height,
+    and its faces stood in the mouth from the rails to the roof's slab (Barrandov's east tunnel's east mouth: 18 such
+    faces of the tram's area, and the bed's corners at the middle of the two, 3.1 m). A face whose middle lies in
     a tube's outline stands over the tube: a corner of it lower than the tube's roof and its slab (the tube's `top` at the
     ring nearest, tile_tunnels.ROOF_UNDER over it) lies there; the survey's and the lidar's ground slope down into a
     mouth over the last metres (Barrandov's west tunnel, edge 229: 0.6 m over the rails at s 644, 7.1 m at s 650). A face
@@ -1454,6 +1461,7 @@ def tube_ground(tubes, cx, cy, zc):
     inside = [np.repeat(shapely.contains_xy(p.outline(), mx, my), 3) for p in tubes]
     in_any = np.logical_or.reduce(inside) if inside else np.zeros(len(z), bool)
     n_up = n_down = 0
+    apart = np.zeros(len(z), bool)
     for p, c in zip(tubes, inside):
         k = np.flatnonzero(c)
         if len(k):
@@ -1462,6 +1470,8 @@ def tube_ground(tubes, cx, cy, zc):
             low = ~(z[k] >= need)
             z[k[low]] = need[low]
             n_up += int(low.sum())
+            mouths = shapely.union_all([shapely.LineString(q) for q in p.mouths()])
+            apart[k] = shapely.distance(mouths, shapely.points(cx[k], cy[k])) <= MOUTH_ON
         for ap in p.approaches():
             k = np.flatnonzero(np.repeat(shapely.contains_xy(ap, mx, my), 3) & ~in_any)
             if len(k):
@@ -1469,7 +1479,7 @@ def tube_ground(tubes, cx, cy, zc):
                 high = z[k] - rail >= TUNNEL_OVER
                 z[k[high]] = rail[high]
                 n_down += int(high.sum())
-    return z, n_up, n_down
+    return z, n_up, n_down, apart
 
 
 def bed_ends(tracks, outline, box=None):
@@ -3524,10 +3534,11 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         zc[nan] = lidar_w(cx[nan], cy[nan])
 
     # (the ground over a tube and before its mouths, #1152)
+    tube_apart = np.zeros(len(cx), bool)
     if tubes:
-        zc, n_up, n_down = tube_ground(tubes, cx, cy, zc)
+        zc, n_up, n_down, tube_apart = tube_ground(tubes, cx, cy, zc)
         log(f"  {len(tubes)} tunnels: {n_up:,} corners over a tube raised to its roof's slab, {n_down:,} before a mouth "
-            f"laid at the rails' level")
+            f"laid at the rails' level, {int(tube_apart.sum()):,} over a tube on a mouth's line")
 
     # the weld
     t1 = time.time()
@@ -3540,6 +3551,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_wall = np.zeros(len(cx), bool)
     c_wall[sv_m] = is_wall & ~on_hill
     c_lift |= standing(cx, cy, zc, c_wall, is_street)
+    c_lift |= tube_apart
     # (a stairs' corner on its side's stretch stands apart from the ground beside, which the stretch holds at its own
     # level: an upright face between them, #447. Welded, a road's corner pulled the side down to it, and a lawn's
     # corner rose to the side)
@@ -3563,7 +3575,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_flight = flight_apart(cx, cy, zc, sv_m[np.isin(sa, list(surface.levels))])
     log(f"  {n_sides:,} stairs corners on their sides' stretches stand apart, {int(c_flight.sum()):,} of stairs on their "
         f"own flight")
-    groups = np.where(kind != "bed", np.where(c_flight, FLIGHT_APART, c_lift.astype(np.int64)), 0)
+    groups = np.where((kind != "bed") | tube_apart, np.where(c_flight, FLIGHT_APART, c_lift.astype(np.int64)), 0)
     zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), groups, belt & (kind != "bed"))
     # (what the weld moved at a lawn's or a lidar yard's edge fades into it: meet_lidar, #770; then the weld again)
     c_area = np.full(len(cx), -1, np.int64)
