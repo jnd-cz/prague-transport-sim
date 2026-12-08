@@ -15,13 +15,17 @@
 // The pedestrian crossings' zebra paint is a tile's own bars (TILE.zebras.bin, tools/tile_zebras.py, #1059: each bar's
 // four corners on the tile's ground), one mesh a tile.
 //
+// A tunnel through rock is a tile's own triangles (TILE.tunnels.bin, tools/tile_tunnels.py, #1059: the vault and the
+// floor, dry and lit from both sides, and the portals' stone in the weather): under the hill the tiles' ground has
+// nothing, it holds one level a place.
+//
 // Not here yet: the retaining walls, the trees' fallen leaves and their weather.
 import * as THREE from 'three';
 import { rng } from './random.js';
 import { weatherize, wetFactor } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
-import { ChunkedGeometry, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
+import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
@@ -112,7 +116,7 @@ export class TileObjects {
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras || t.tunnels).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
@@ -125,7 +129,10 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, ms: 0 };
+    // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
+    this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
     // (the zebras' paint: src/streets.js buildZebras' own)
     this.paint = weatherize(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
@@ -168,13 +175,14 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft, zb] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft, zb, tn] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
     out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
     if (zb) out.push(...this._zebras(zb));
+    if (tn) out.push(...this._tunnels(tn));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -193,6 +201,37 @@ export class TileObjects {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
+    return out;
+  }
+
+  // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh
+  // and the portals' in another
+  _tunnels({ header, at, buf }) {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, out = [];
+    for (const inside of [1, 0]) {
+      const pos = [], col = [];
+      let v = 0;
+      for (const [n, r, g, b, where] of header.runs) {
+        if (where === inside) {
+          const c = new THREE.Color(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+          for (let i = v; i < v + n; i++) { pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); col.push(c.r, c.g, c.b); }
+        }
+        v += n;
+      }
+      if (!pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, inside ? this.tunnelIn : this.tunnelOut);
+      m.position.set(ox, oz, -oy);
+      m.updateMatrix();
+      m.matrixAutoUpdate = false;
+      Object.assign(m.userData, { part: 'tunnels', own: true });
+      out.push(m);
+    }
+    this.fetched.tunnels += 1;
     return out;
   }
 

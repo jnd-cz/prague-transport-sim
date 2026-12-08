@@ -961,6 +961,11 @@ tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/ed
 `python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
 `buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 42,634 bars of
 4,163 crossings over 314 tiles, 2.1 MB, 71 s; the crossings made for signalled nodes with no way are not in it yet).
+A tunnel through rock is a tile's own vault, floor and portal faces (`TILE.tunnels.bin`,
+`python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
+rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
+from the survey's underground areas; one in the city, Vyšehrad's, 36 m, 9 m wide, 976 triangles, 6 s; the other 42
+stretches run under a building, a deck or a street).
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
