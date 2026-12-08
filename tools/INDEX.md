@@ -121,6 +121,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bui… · DEVELOPING.md › Rebuild the line data
 - `osm_signals.py` (-P -E)
 - `osm_speeds.py` (-P -E): Posted speeds and dedicated track along a built line, from the OSM tram ways (the data · DEVELOPING.md › How the game's parts work
+- `osm_tracks.py` (-P -E): OSM's tram tracks where DI has none: the depots' halls and fans, a yard's sidings (#1037). · DEVELOPING.md › The city's steps
 - `osm_validate.py` (-P -E)
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy queu… · DEVELOPING.md › The project overview
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
