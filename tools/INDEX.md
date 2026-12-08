@@ -211,6 +211,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut to its tram routes,
+- `tree_fit.py` (-P -E): Whether the tree register's trees lie in the frame the tree rows lie in (#1155): used by tools/geoportal.py at every
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
