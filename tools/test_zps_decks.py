@@ -974,8 +974,10 @@ class Align(unittest.TestCase):
         areas, out, off = fit(True)
         self.assertEqual(out["strips"], 1)
         self.assertLess(np.abs(off).max(), 0.01)
-        strip = [a for a in areas if a.get("trk")]
+        # (the track's own bands past the slab's ends are its decks too: marked, class tram)
+        strip = [a for a in areas if a.get("trk") and a["c"] == "road"]
         self.assertEqual([(a["c"], a["inv"]) for a in strip], [("road", 2)])
+        self.assertTrue(all(a.get("tri") for a in areas if a.get("trk")))
         s = np.asarray(strip[0]["r"], float)
         self.assertTrue(np.allclose(s[:, 2], 200.0 + 0.03 * s[:, 0], atol=0.011))
         self.assertLess(np.abs(s[:, 1]).max(), zd.STRIP_HW + 0.03)
@@ -991,6 +993,57 @@ class Align(unittest.TestCase):
         body = [area([(0, -1.9, 200.0), (40, -1.9, 201.2), (40, 1.9, 201.2), (0, 1.9, 200.0)], cls="tram")]
         out = zd.align(body, [], [track], None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
         self.assertNotIn("strips", out)
+        # (it is read as a strip is: marked, with its outline's triangles; unfit takes both away again)
+        self.assertEqual((body[0].get("trk"), "inv" in body[0]), (1, False))
+        self.assertEqual(len(body[0]["tri"]) % 3, 0)
+        zd.unfit(body)
+        self.assertFalse("trk" in body[0] or "tri" in body[0])
+
+    def test_a_tracks_deck_is_read_linear_between_its_corners(self):
+        """A track's deck on a 6 % grade with a corner every 3 m along both sides: read from every point of its outline
+        by distance, its end's points outweigh its sides' near the end and the surface is off by the grade times the
+        distance; in the triangles of its corners it is the plane. The triangles keep the corners that lie on a line."""
+        xs = np.arange(0, 31, 3.0)
+        ring = [(x, -1.8, 200 + 0.06 * x) for x in xs] + [(x, 1.8, 200 + 0.06 * x) for x in xs[::-1]]
+        deck = area(ring, cls="tram")
+        x = np.arange(0.2, 30, 0.4)
+        want = 200 + 0.06 * x
+        z, _, _ = zd.PageDecks([deck]).at_level(x, np.zeros(len(x)), want)
+        self.assertGreater(np.abs(z - want).max(), 0.02)
+        deck["trk"] = 1
+        z, _, _ = zd.PageDecks([deck]).at_level(x, np.zeros(len(x)), want)
+        self.assertLess(np.abs(z - want).max(), 1e-6)
+        pts, tri = zd.deck_tris(deck)
+        self.assertEqual((pts, set(tri)), ([], set(range(len(ring)))))
+        self.assertEqual(len(tri), 3 * (len(ring) - 2))
+        # (the file's triangles are the ones read; a moved corner is read after refresh)
+        deck["tri"] = tri
+        pd = zd.PageDecks([deck])
+        self.assertAlmostEqual(pd.z_at(0, 15.0, 0.5), 200.9, places=6)
+        for q in deck["r"]:
+            q[2] += 1.0
+        pd.refresh(0, deck)
+        self.assertAlmostEqual(pd.z_at(0, 15.0, 0.5), 201.9, places=6)
+        # (two tracks of one deck 8 cm apart in height, its corners at their mean: the plane between its edges misses
+        # both; parted along each axis with a point on the rails every 3 m, the surface holds each track's rails, and
+        # where an axis crosses the deck's end the point lies on the outline at the outline's height)
+        import shapely
+        wide = area([(x, -1.8, 200.04) for x in xs] + [(x, 4.8, 200.04) for x in xs[::-1]])
+        wide["trk"] = 1
+        axes = [(shapely.LineString([(-5, 0), (35, 0)]), lambda x, y: 200.0),
+                (shapely.LineString([(0, 3), (30, 3)]), lambda x, y: 200.08)]
+        x = np.arange(0.5, 30, 0.5)
+        self.assertAlmostEqual(zd.PageDecks([wide]).z_at(0, 15.0, 0.0), 200.04, places=6)
+        wide["p"], wide["tri"] = zd.deck_tris(wide, axes)
+        self.assertEqual(len(wide["tri"]) % 3, 0)
+        self.assertEqual(sorted({q[2] for q in wide["p"]}), [200.0, 200.04, 200.08])
+        self.assertEqual({(q[0], q[1]) for q in wide["p"] if q[2] == 200.04}, {(0.0, 0.0), (30.0, 0.0), (0.0, 3.0), (30.0, 3.0)})
+        pd = zd.PageDecks([wide])
+        inner = (x > 3) & (x < 27)
+        self.assertLess(np.abs(np.array([pd.z_at(0, v, 0.0) for v in x[inner]]) - 200.0).max(), 1e-6)
+        self.assertLess(np.abs(np.array([pd.z_at(0, v, 3.0) for v in x[inner]]) - 200.08).max(), 1e-6)
+        # (a ring that touches itself has no triangles: such a deck is read from its outline as before)
+        self.assertIsNone(zd.deck_tris(area([(0, 0, 1.0), (4, 0, 1.0), (2, 2, 1.0), (4, 4, 1.0), (0, 4, 1.0), (2, 2, 1.0)])))
 
     def test_two_tracks_side_by_side_share_one_strip_and_stacked_decks_one(self):
         """A double track 3 m apart on a slab: one strip under both, each edge on the track beside it. A bridge's
@@ -1003,7 +1056,7 @@ class Align(unittest.TestCase):
         areas = [road, outline]
         out = zd.align(areas, [], tracks, None, self.NO, lambda x, y: np.full(np.shape(x), 190.0))
         self.assertEqual(out["strips"], 1)
-        s = np.asarray(next(a["r"] for a in areas if a.get("trk")), float)
+        s = np.asarray(next(a["r"] for a in areas if a.get("trk") and a["c"] == "road"), float)
         self.assertAlmostEqual(s[:, 1].min(), -zd.STRIP_HW, delta=0.03)
         self.assertAlmostEqual(s[:, 1].max(), 3 + zd.STRIP_HW, delta=0.03)
         self.assertTrue(np.allclose(s[s[:, 1] < -1, 2], 200.0, atol=0.011))

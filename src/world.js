@@ -3,13 +3,13 @@
 // rails, the streets, the structures, the buildings, the trees and the catenary, each layer in its own module.
 import * as THREE from 'three';
 import { DTM_LIFT } from './terrain.js';
-import { RAIL_HEAD, BED_BELOW } from './heights.js';
+import { RAIL_HEAD, BED_BELOW, STREET_BELOW } from './heights.js';
 import { preparePedestrianCrossings } from './pedestrianCrossings.js';
 import { NearBatches } from './nearbatch.js';
 import { weatherize, wetFactor, WEATHER_UNIFORMS, WEATHER_LOOK } from './weather.js';
 import { bridgeWire, buildLod2, buildOsmBuildings } from './buildings.js';
 import { buildCatenary } from './catenary.js';
-import { STYLE_BED_HEX, attachGround, buildDtm, flushDtm } from './groundDraw.js';
+import { STYLE_BED_HEX, attachGround, buildDtm, capDecks, flushDtm } from './groundDraw.js';
 import { buildRoads, buildZebras } from './streets.js';
 import { buildBridges, buildRoadPortals, buildRockTunnels, buildTrackSupport, fitDtmToMouths,
   roadPortalMouths } from './structures.js';
@@ -242,6 +242,24 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
     }
     return [...best].map(([k, [i, d]]) => [k, i, d]);
   };
+  // (the level a deck at a track is stored at most: the track's surface level less STREET_BELOW, at the nearest drawn
+  // track within `reach`, along its segment and across its tilt; src/groundDraw.js capDecks, #1134)
+  if (ground.dtm) capDecks(ground, (x, y, reach) => {
+    let top = null, near = reach;
+    for (const [k, i0] of nearPoints(x, y)) {
+      const L = data.tracks[k].smooth, B = beds[k];
+      for (let i = Math.max(1, i0); i <= Math.min(L.length - 1, i0 + 1); i++) {
+        const a = L[i - 1], b = L[i], ex = b[0] - a[0], ey = b[1] - a[1], n2 = ex * ex + ey * ey || 1e-9;
+        const u = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / n2));
+        const d = Math.hypot(a[0] + ex * u - x, a[1] + ey * u - y);
+        if (d >= near) continue;
+        const l = (ex * (y - a[1]) - ey * (x - a[0])) / Math.sqrt(n2); // (left of the track > 0, as the beds' tilt)
+        near = d;
+        top = B.zBed[i - 1] * (1 - u) + B.zBed[i] * u + BED_BELOW - STREET_BELOW + (B.tilt[i - 1] * (1 - u) + B.tilt[i] * u) * l / 0.72;
+      }
+    }
+    return top;
+  });
   // (the near rail of the nearest other track at (x, y): its height there)
   const otherRail = (own, x, y) => {
     let best = null;
