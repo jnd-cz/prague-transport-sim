@@ -29,6 +29,10 @@ things are done, and why a rule exists, is in the files it points to:
   start into the build, then what a line file holds from the city's files, the game's rules on a graph route last or
   in a free lane. **No new per-line file or per-line build step**; a change that would add one writes the city's
   file. Ground fixes stay on their places (#757). Scenery (W4) and Backlog wait for it.
+- **Where built data goes** (maintainer, 2026-12-08; ROADMAP.md): a city-wide file holds only what the city-wide
+  simulation reads or what says where something may travel (a browser loads it whole; a server could run on it);
+  what is drawn goes into its tile, which has two files, the ground and the objects and markers (#1149); what stands
+  where is the placement record's (#1150).
 - **Tasks are GitHub issues** (`jnd-cz/prague-transport-sim`). A new one says what is now (with numbers), where
   in the code, what done means and which checks prove it: a fresh session should need nothing else.
 - **Findings** not fixed now go on the lane's list as one line (#732 world, #733 sim, #734 assets, #735 tooling).
