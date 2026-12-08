@@ -329,6 +329,13 @@ def shaped(p, ground, facts=(), by=None):
         ok = np.isfinite(c3) & (c3 - ROOF_UNDER >= LOW)
         room = np.where(ok.any(0), np.where(ok, c3 - ROOF_UNDER, np.inf).min(0), BOX)
         p.top = _median(np.minimum(BOX, room))
+        # (a box's roof runs level to its mouths: the lidar's slope into a mouth reads as less and less cover over the
+        # last metres, and the roof, and the wire under it, dipped to LOW there: 4.17 m at Barrandov's, under 6-8 m of
+        # ground. Within MOUTH m of an end the roof is the one MOUTH m in)
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p.A.p, axis=0).T))])
+        if s[-1] > 2 * MOUTH:
+            a, b = int(np.searchsorted(s, MOUTH)), int(np.searchsorted(s, s[-1] - MOUTH, side="right")) - 1
+            p.top[:a], p.top[b + 1:] = p.top[a], p.top[b]
     p.over = over
     return p
 

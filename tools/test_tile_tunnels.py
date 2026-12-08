@@ -140,6 +140,13 @@ class Shape(unittest.TestCase):
         p = made(ground=ground)
         self.assertTrue(np.allclose(p.top, 5.7 - tt.ROOF_UNDER))
 
+    def test_a_boxes_roof_runs_level_to_its_mouths(self):
+        def ground(xs, ys):   # (the lidar's slope into the west mouth: 4.5 m of cover at the mouth, 7 m from 10 m in)
+            return 204.5 + np.clip(np.asarray(xs, float), 0.0, 10.0) / 4.0
+        self.assertTrue(np.allclose(made(ground=ground).top, tt.BOX))
+        short = [(1, 0.0, 16.0, [(0.0, 0.0), (16.0, 0.0)], Z)]
+        self.assertLess(float(made(group=short, ground=ground).top.min()), tt.BOX)   # (shorter than its two mouths: as read)
+
     def test_the_roof_the_wire_hangs_under(self):
         p = made(ground=hill(204.6))                                   # (a box 4.2 m clear under 4.6 m of street)
         tri = np.asarray(tt.roof(p), float)

@@ -117,7 +117,8 @@ def build(root=ROOT, log=print):
     # wire at 5.34 m ran over the roof and through the ground, #1152. Read on IPR's raster, as the ground's build reads it.)
     import tile_tunnels
     lidar = tile_tunnels.lidar_or_none() if os.path.exists(os.path.join(root, "data", "city.dtm.json")) else None
-    tubes = tile_tunnels.city_plans(lidar, root)[0] if lidar is not None else []
+    # (the boxes: a vault's wire, Vysehrad's, is left as it is until its real height is known)
+    tubes = [p for p in tile_tunnels.city_plans(lidar, root)[0] if p.shape == "square"] if lidar is not None else []
     for p in tubes:
         for a, b, c in tile_tunnels.roof(p):
             wire.scan(C, own, near, a, b, c)
