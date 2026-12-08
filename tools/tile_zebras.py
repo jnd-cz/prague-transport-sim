@@ -9,8 +9,10 @@ corner at the ground's height there. Here the same rule runs once for every pain
 of the city (tools/city_osm.py city_roads: a road record's `z`), on the tiles' own ground, so that Start needs only
 the window's tiles' bars.
 
-**Not here yet:** the crossings the page makes for OSM's signalled pedestrian nodes with no crossing way of their own
-(src/streets.js: across the nearest car road, kerb to kerb): they read a line's signals.
+**A signalled crossing OSM maps as a node alone** (`crossing=traffic_signals`, or `highway=traffic_signals` with
+`traffic_signals=crossing`, not on a tram way: a line's `peds`, tools/osm_signals.py) with no painted crossing way
+within WAY_NEAR m gets one made, as the page makes it: across the nearest car road of ROAD_MIN m or wider within
+ROAD_NEAR m, kerb to kerb (Palackého náměstí: the two crossings from the island over the road had no paint).
 
 **Where a bar goes:** to the tile its middle lies in. One with a corner off the tiles' ground is left out.
 
@@ -39,6 +41,71 @@ HALF = 1.5          # m: a bar reaches this far either side of the way (3 m acro
 OVER = 0.135        # m over the ground the paint is drawn (src/streets.js)
 OFF_TRACK = 1.75    # m: no bar with its middle this near a track's line ...
 OFF_TRACK_END = 1.6  # ... or an end this near
+WAY_NEAR = 4.0      # m: a signalled node this near a painted crossing way has its paint
+ROAD_NEAR, ROAD_MIN = 6.0, 5.0   # m: the road a made crossing goes across: this near the node, this wide or wider
+
+
+def seg_near(p, x, y):
+    """(the distance of (x, y) from a polyline, the unit heading of its nearest segment)."""
+    best = (math.inf, 0.0, 0.0)
+    for i in range(1, len(p)):
+        (ax, ay), (bx, by) = p[i - 1], p[i]
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy or 1e-9
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / l2))
+        d = math.hypot(ax + dx * t - x, ay + dy * t - y)
+        if d < best[0]:
+            ln = math.sqrt(l2)
+            best = (d, dx / ln, dy / ln)
+    return best
+
+
+def made(peds, ways, roads):
+    """The crossing ways made for signalled nodes [(x, y)] with no painted way near: [[(x, y), (x, y)]]. `roads`:
+    the city's road records (tools/city_osm.py road: p, w, c, f, t)."""
+    import shapely
+    wtree = shapely.STRtree([shapely.LineString(w) for w in ways]) if ways else None
+    car = [r for r in roads if r.get("c") and not r.get("f") and not r.get("t") and r.get("w", 0) >= ROAD_MIN and len(r["p"]) >= 2]
+    rtree = shapely.STRtree([shapely.LineString(r["p"]) for r in car]) if car else None
+    out = []
+    for x, y in peds:
+        pt = shapely.Point(x, y)
+        if wtree is not None and len(wtree.query(pt, predicate="dwithin", distance=WAY_NEAR - 1e-9)):
+            continue
+        best = None
+        for j in (rtree.query(pt, predicate="dwithin", distance=ROAD_NEAR - 1e-9).tolist() if rtree is not None else []):
+            d, hx, hy = seg_near(car[j]["p"], x, y)
+            if d < ROAD_NEAR and (best is None or d < best[0]):
+                best = (d, hx, hy, car[j]["w"] / 2)
+        if best is None:
+            continue
+        _, hx, hy, half = best
+        cx, cy = -hy, hx
+        out.append([(x - cx * half, y - cy * half), (x + cx * half, y + cy * half)])
+    return out
+
+
+def signalled(root=ROOT):
+    """OSM's signalled pedestrian crossings near the city's tracks that are no tram way's node: [(x, y)]."""
+    import shapely
+    import city_osm
+    import osm_local
+    from geo import Frame
+    F = Frame()
+    _, tracks = city_osm.city_tracks(root)
+    tree = shapely.STRtree(tracks)
+    tram = {n for w in osm_local.ways(lambda t: t.get("railway") == "tram") for n in (w.get("nodes") or [])}
+
+    def ped(t):
+        return t.get("crossing") == "traffic_signals" or (t.get("highway") == "traffic_signals" and t.get("traffic_signals") == "crossing")
+    out = []
+    for n in osm_local.nodes(ped):
+        if n.get("id") in tram or not ped(n.get("tags", {})) or n.get("tags", {}).get("railway") == "tram_crossing":
+            continue
+        x, y = (float(v) for v in F.xy(n["lat"], n["lon"]))
+        if len(tree.query(shapely.Point(x, y), predicate="dwithin", distance=city_osm.ROAD_REACH)):   # (as far as the roads they cross)
+            out.append((x, y))
+    return out
 
 
 def densify(p, step=STEP):
@@ -147,6 +214,9 @@ def main():
     if index.get("graph") != graph:
         sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph}: python -P -E tools/rebuild.py")
     ways = [r["p"] for r in roads if r.get("z") and len(r["p"]) >= 2]
+    peds = signalled()
+    extra = made(peds, ways, roads)
+    ways += extra
     _, tracks = city_osm.city_tracks()
     tree = shapely.STRtree(tracks)
 
@@ -157,7 +227,7 @@ def main():
     out, counts = cut(ways, track_dist, tile_objects.CityGround(index), T, E0, N0)
     sizes = write(out, graph, index)
     s = sorted(sizes)
-    print(f"zebras: {counts['ways']} painted crossings, {counts['bars']} bars; {counts['on a track']} on a track and "
+    print(f"zebras: {counts['ways']} painted crossings ({len(extra)} of them made for {len(peds)} signalled nodes), {counts['bars']} bars; {counts['on a track']} on a track and "
           f"{counts['off the ground']} off the tiles' ground left out; {counts.get('drawn', 0)} bars over {len(out)} tiles")
     if s:
         print(f"  files: {sum(s) / 1e6:.2f} MB in all, a tile {s[len(s) // 2] / 1e3:.1f} kB median, {s[-1] / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")

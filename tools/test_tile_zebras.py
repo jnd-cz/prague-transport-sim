@@ -60,6 +60,20 @@ class Bars(unittest.TestCase):
         self.assertEqual(sum(len(q) for q in out.values()), counts["drawn"])
 
 
+class Made(unittest.TestCase):
+    def test_a_signalled_node_with_no_way_gets_a_crossing_across_the_nearest_car_road(self):
+        road = {"p": [[0.0, 0.0], [100.0, 0.0]], "w": 8.0, "c": 1, "f": 0}
+        foot = {"p": [[0.0, 3.0], [100.0, 3.0]], "w": 3.0, "c": 0, "f": 1}
+        narrow = {"p": [[0.0, 1.0], [100.0, 1.0]], "w": 3.0, "c": 1, "f": 0}
+        painted = [[(60.0, -4.0), (60.0, 4.0)]]
+        got = tz.made([(30.0, 0.5), (61.0, 0.0), (30.0, 40.0)], painted, [road, foot, narrow])
+        # (the first: kerb to kerb across the 8 m road; the second has its painted way 1 m off; the third no road near)
+        self.assertEqual(len(got), 1)
+        (ax, ay), (bx, by) = got[0]
+        self.assertEqual((ax, bx), (30.0, 30.0))
+        self.assertEqual(sorted((round(ay, 6), round(by, 6))), [-3.5, 4.5])
+
+
 class File(unittest.TestCase):
     def test_the_files_and_the_index(self):
         out, _ = tz.cut([[(100.0, 100.0), (109.7, 100.0)]], far, flat, T, E0, N0)
