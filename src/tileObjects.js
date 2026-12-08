@@ -29,6 +29,7 @@ import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from '.
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
+import { buildOverhead, pieces } from './tileOverhead.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -129,7 +130,7 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
@@ -183,6 +184,16 @@ export class TileObjects {
     const t0 = performance.now();
     out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
+    // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
+    if (rails) {
+      const feats = ft ? new Features(ft.header) : null;
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
+      const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
+      const oh = buildOverhead(pieces(rails.header, A, this.trackFields), supports);
+      out.push(...oh.meshes);
+      this.fetched.spans += oh.spans;
+      this.fetched.poles += oh.poles;
+    }
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));

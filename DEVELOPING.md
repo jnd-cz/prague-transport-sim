@@ -979,7 +979,11 @@ Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydr
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,
 a tile 22 kB median, 27 s), by the line's own modules (`src/streets.js`, `src/furniture.js`); the lights, poles,
-signs and shelters are in the files and not drawn yet.
+signs and shelters are in the files and not drawn yet. The overhead line is drawn over a tile's tracks from the same
+two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of track, and the supports the build stood
+(`catenary_pole`, `wall_rosette`: `tools/catenary.py`) with each span's wire, its delta and a bracket arm where a span
+has one anchor, as a line's world draws them; not lowered under a structure yet, and the wire as a layer of the
+network is #1060.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
@@ -998,7 +1002,7 @@ has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city ste
 with its start, its end and one radius, the run in and out with it, and its speed holds over the whole of it: 4,238
 curves over 143 km, 2,318 stretches of a curve's speed over 74 km, 0.14 MB). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
 line's are, and the desk shows the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
-a switch faced or trailed, a crossing; 50 km/h else) and the top bar the next stop. No signal shows an aspect (no junction
+a switch faced or trailed, a crossing; 50 km/h else) and the top bar the next stop. The tram leans with the rails (the edge's cant and cross level). No signal shows an aspect (no junction
 controller runs here, #33); no posted speeds or traffic yet. `window.ride` holds the ride, its tram, its game
 (`src/rideGame.js`), the desk, the sound and `step(h, n)`; `python -P -E
 tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown, and reads the cab: the frame and

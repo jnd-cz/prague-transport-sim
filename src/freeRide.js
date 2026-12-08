@@ -19,6 +19,7 @@ import { TrackPlace } from './trackPlace.js';
 
 export const AHEAD = 4000;   // m of route made ahead of the tram
 const MORE = 1500;           // m left ahead at which it is made longer
+const LEAN_MAX = 0.1, RAIL_BASE = 1.5; // m: the most the rails lean, over what (tools/cant.py CANT_MAX, src/route.js rollAt)
 const LEG_LOOK = 14;         // m along a switch's leg for the side it leads to (src/graphRoute.js ALT_LOOK)
 export const REQUEST = 120;  // m ahead a tram on a route asks the switches it faces for the route's leg
 const STOP_MATCH = 60;       // m between a route's stop (its `s`) and the placement's stop of that id found along the ride
@@ -91,6 +92,9 @@ export class FreeRide {
     this.speeds = drive?.speed?.v || null;        // an edge's curve speeds [from, to, km/h]
     this.legs = drive ? new Map(drive.switches.trunk.map((k, i) => [k, drive.switches.legs[i]])) : null;
     this.zs = new Map(tracks.filter((t) => t.zs).map((t) => [t.e, t.zs]));
+    // (an edge's cross level and cant, src/cityTracks.js `lean`: lists { step, unit, v } along the edge from its first
+    // node, + = the left rail lower as the edge is drawn)
+    this.leans = new Map(tracks.filter((t) => t.lean?.length).map((t) => [t.e, t.lean]));
     this.ended = false; // the track ends within the route made
     this.line = null;   // the timetable's route followed: { rec, s0, s1 (where it begins and ends on the ride's route), last (its last piece's index), stops }
     this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'end' }
@@ -186,7 +190,7 @@ export class FreeRide {
   at(s) {
     const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)];
     const off = p.from + (q - p.s0) * p.k, [x, y] = this.graph.pointAlong(p.edge, 0, off);
-    return [x, y, this._z(p.edge, off), 0];
+    return [x, y, this._z(p.edge, off), this._roll(p.edge, off, p.dir)];
   }
 
   _z(edge, off) {
@@ -197,7 +201,21 @@ export class FreeRide {
   }
 
   height(s) { return this.at(s)[2]; }
-  rollAt() { return 0; }
+  // the tram's lean at s (rad, + = towards its left: src/route.js rollAt): the edge's cant and cross level together, at
+  // most LEAN_MAX, the other way round where the tram runs against the way the edge is drawn
+  rollAt(s) { const R = this.route, q = Math.max(0, Math.min(R.length, s)), p = R.pieces[R.index(q)]; return this._roll(p.edge, p.from + (q - p.s0) * p.k, p.dir); }
+  _roll(edge, off, dir) {
+    const L = this.leans.get(edge);
+    if (!L) return 0;
+    let c = 0;
+    for (const l of L) {
+      const n = l.v.length;
+      if (!n) continue;
+      const f = Math.max(0, Math.min(n - 1.001, off / l.step)), i = Math.floor(f), u = f - i;
+      c += (n < 2 ? l.v[0] : l.v[i] * (1 - u) + l.v[i + 1] * u) * l.unit;
+    }
+    return (dir > 0 ? 1 : -1) * Math.atan2(Math.max(-LEAN_MAX, Math.min(LEAN_MAX, c)), RAIL_BASE);
+  }
   grade(s, span = 8) { return (this.height(s + span / 2) - this.height(s - span / 2)) / span; }
   heading(s, span = 6) {
     const a = this.at(s - span / 2), b = this.at(s + span / 2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
