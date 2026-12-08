@@ -611,9 +611,10 @@ class PinnedBridge(unittest.TestCase):
         )
         examples = [{'xy': [hit['x'], hit['y']]}]
         surface_evidence(examples)
+        # (the survey's deck there: 194.43-194.55 m as surveyed; fitted to its rails, #1106, 2 cm under DI's 194.398)
         self.assertTrue(
             any(
-                194.4 < z < 194.6
+                194.3 < z < 194.6
                 for e in examples[0]['compiled_survey_deck_evidence']
                 for z in e['nearest_vertex_z']
                 if z is not None
