@@ -16,6 +16,12 @@ Used by tools/tile_objects.py; no command of its own.
 - a crown that reaches into the trams' band (TRAM_BAND m from a track) starts WIRE_CLEAR m over the rail there, on a
   bare trunk, taller (LIFT_TALL) and wider (LIFT_WIDE).
 
+**A wood's trees** (wood_trees(), #1145): the register covers streets and parks, not woods, and a line's world filled
+OSM's woods itself (src/trees.js: a tree per 90 m2 of a wood's ring, 400 a wood at most, at random places of its
+box). Here each wood gets the same number, min(WOOD_MOST, area / WOOD_AREA), on a grid of that spacing over the
+city's frame, each tree at its cell's own place (by_place): the same trees whichever tile is built and at every build.
+A wood's tree keeps WOOD_TRACK m from a track and goes under a roof; its size and crown are the other trees'. Kind 5.
+
 **A tree's size** is by its place, PLACE[0] to PLACE[1] of the unit tree (a hash of its place: the same at every
 build), or the height IPR's surface model reads for it where that is more: the highest of the model within CANOPY m
 of the trunk over the ground there, where between H_MIN and H_MAX m. A crown's top stands 9.04 m over the ground at
@@ -27,7 +33,7 @@ spike: at the 21 trees by that stop it reads 6.5 m at the median within 3 m of t
 half within 0.5 m of the trunk's place; on 6,000 register trees it reads under 3 m for 40 %. So it can raise a tree,
 not lower one. The page's rule before was 0.75 to 1.35 (6.8 to 12.2 m).
 
-**A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample; bottom and
+**A record:** a tree [x, y, kind, z, bottom, top, radius] (kind 0 deciduous, 1 conifer, 4 a row's sample, 5 a wood's; bottom and
 top of the crown over z, m); a bush or a container [x, y, kind, z, size] (kind 2, 3).
 """
 import hashlib
@@ -53,12 +59,42 @@ PLACE = (1.1, 1.7)  # the sizes a tree takes by its place
 H_MIN, H_MAX = 3.0, 35.0       # m: a height the model gives a tree
 K_MAX = 3.0        # the largest size a height may give (27 m to the crown's top)
 ROADS = ("road", "parking")
+WOOD = 5           # the kind of a wood's tree
+WOOD_AREA = 90.0   # m2 of a wood to a tree
+WOOD_MOST = 400    # trees a wood at most (a large wood stands thinner)
+WOOD_TRACK = 6.0   # m from a track's centre a wood's tree keeps
 
 
-def by_place(x, y):
-    """0..1, the same for a place at every build."""
-    h = hashlib.blake2b(f"{round(x * 10)},{round(y * 10)}".encode(), digest_size=4).digest()
+def by_place(x, y, salt=""):
+    """0..1, the same for a place at every build (`salt`: another number for the same place)."""
+    h = hashlib.blake2b(f"{round(x * 10)},{round(y * 10)}{salt}".encode(), digest_size=4).digest()
     return int.from_bytes(h, "big") / 2 ** 32
+
+
+def wood_trees(rings):
+    """[[x, y, WOOD]]: the trees of OSM's woods (`rings`: each a wood's outline, [[x, y]]), min(WOOD_MOST, area /
+    WOOD_AREA) a wood on a grid of that spacing laid over the city's frame, one at its own place in each cell whose
+    place lies in the wood. A wood under WOOD_AREA has none."""
+    out = []
+    for ring in rings:
+        P = np.asarray(ring, float)[:, :2]
+        if len(P) < 3:
+            continue
+        x, y = P[:, 0], P[:, 1]
+        area = abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) / 2
+        n = min(WOOD_MOST, int(area // WOOD_AREA))
+        if n < 1:
+            continue
+        g = math.sqrt(area / n)
+        ya, xb, yb = y, np.roll(x, -1), np.roll(y, -1)
+        for i in range(math.floor(x.min() / g), math.floor(x.max() / g) + 1):
+            for j in range(math.floor(y.min() / g), math.floor(y.max() / g) + 1):
+                px, py = (i + by_place(i * g, j * g, "u")) * g, (j + by_place(i * g, j * g, "v")) * g
+                # (inside: an odd number of the ring's edges crossed going east)
+                cross = ((ya > py) != (yb > py)) & (px < (xb - x) * (py - ya) / np.where(yb == ya, 1.0, yb - ya) + x)
+                if int(cross.sum()) % 2:
+                    out.append([round(px, 2), round(py, 2), WOOD])
+    return out
 
 
 class Roofs:
@@ -224,8 +260,8 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
             out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(0.8 + by_place(x, y) * 0.6, 2)])
             log["bushes and containers"] += 1
             continue
-        if d < TRACK_MIN:
-            log["on a track"] += 1
+        if d < (WOOD_TRACK if kind == WOOD else TRACK_MIN):
+            log["a wood's tree by a track" if kind == WOOD else "on a track"] += 1
             continue
         k = PLACE[0] + by_place(x, y) * (PLACE[1] - PLACE[0])
         measured = math.isfinite(h) and H_MIN <= h <= H_MAX and min(K_MAX, h / TOP_AT_1) > k
@@ -248,5 +284,7 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
         if w < 1:
             log["narrowed at a facade"] += 1
         log["trees raised to the model's height" if measured else "trees by their place"] += 1
+        if kind == WOOD:
+            log["a wood's trees"] += 1
         out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(b, 2), round(b + 2 * half, 2), round(R * w, 2)])
     return out, log

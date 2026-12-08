@@ -88,6 +88,26 @@ class Plant(unittest.TestCase):
         self.assertLess(far[4], 4.0)                                                 # (away from the track: from its own low bottom)
         self.assertEqual(log["lifted over the wire"], 1)
 
+    def test_a_woods_trees_are_its_own_at_every_build_and_keep_off_the_track(self):
+        # (a 60 m x 60 m wood: 40 trees at a tree per 90 m2; a 10 ha one: 400, thinner; one under 90 m2: none)
+        small = [[100, 100], [160, 100], [160, 160], [100, 160]]
+        a = tt.wood_trees([small])
+        self.assertTrue(28 <= len(a) <= 52, len(a))
+        self.assertTrue(all(100 <= x <= 160 and 100 <= y <= 160 and k == tt.WOOD for x, y, k in a))
+        self.assertEqual(tt.wood_trees([small[::-1]]), a)                         # (whichever way the ring runs)
+        big = [[1000, 0], [1400, 0], [1400, 250], [1000, 250]]
+        self.assertTrue(340 <= len(tt.wood_trees([big])) <= 460)
+        self.assertEqual(tt.wood_trees([[[0, 0], [9, 0], [9, 9], [0, 9]]]), [])
+        # (an L-shaped wood has none in its notch)
+        ell = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]]
+        self.assertFalse([t for t in tt.wood_trees([ell]) if t[0] > 41 and t[1] > 41])
+        # (planted: 6 m from a track, not 2.2; counted)
+        track = tt.Tracks([shapely.LineString([(100, 130), (160, 130)])])
+        recs, log = tt.plant(a, FLAT, NO_ROOFS, track)
+        self.assertTrue(recs and all(abs(r[1] - 130) >= tt.WOOD_TRACK and r[2] == tt.WOOD and len(r) == 7 for r in recs))
+        self.assertEqual(log["a wood's trees"], len(recs))
+        self.assertEqual(log["a wood's tree by a track"], len(a) - len(recs))
+
     def test_a_rows_sample_by_a_register_tree_goes_and_one_on_a_carriageway_moves_off_it(self):
         road = lambda x, y: "road" if 0 <= y <= 6 else "sidewalk"   # noqa: E731
         recs, log = tt.plant([[10, 20, 0], [12, 21, 4], [40, 5, 4], [70, 20, 4]], FLAT, NO_ROOFS, FAR, surface=road)

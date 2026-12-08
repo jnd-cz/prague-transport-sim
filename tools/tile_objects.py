@@ -35,7 +35,7 @@ neighbours are in the window with it). A tile with none of a layer has no file o
   `k` (1 a bridge model) where any is one, `lift` (the passage's height, 0 none); the payload Int16 x, y, z per vertex
   of each building's triangles in turn (as data/city.bld.bin), from `o` in `q` m, lift and sinking applied;
 - `trees`: the header's `trees`, a tree [x, y, kind, z, bottom, top, radius] (the crown's bottom and top over z, its
-  radius, m), a bush or a container [x, y, kind, z, size] (tools/tile_trees.py);
+  radius, m), a bush or a container [x, y, kind, z, size] (tools/tile_trees.py); OSM's woods filled with their trees;
 - `walls`: the header's `walls` [{p: [[x, y, z]], h}].
 """
 import argparse
@@ -469,8 +469,17 @@ def tree_planter(ground, root=ROOT, log=print):
     except (OSError, ImportError, SystemExit) as e:
         log(f"the surface model not read ({e}): every tree's size by its place")
 
+    # (OSM's woods round the tracks: the register has no tree in them, tools/tile_trees.py wood_trees, #1145)
+    woods = []
+    try:
+        woods = tile_trees.wood_trees([g["p"] for g in city_osm.city_green(root) if g["t"] == "wood"])
+        log(f"the woods' trees: {len(woods)}")
+    except (OSError, SystemExit) as e:
+        log(f"OSM's woods not read ({e}): no tree in them")
+
     def plant(trees, buildings):
         t0 = time.time()
+        trees = list(trees) + woods   # (after the register's: a register tree keeps its cell)
         roofs = tile_trees.Roofs(buildings)
         log(f"the roofs over the trees: {len(roofs.t)} triangles in {len(roofs.grid)} cells ({time.time() - t0:.0f} s)")
         recs, what = tile_trees.plant(trees, ground, roofs, tracks, ground.surface, canopy)

@@ -364,9 +364,10 @@ export class TileObjects {
   }
 
   // the register's kinds (tools/geoportal.py): 0 a deciduous tree, 1 a conifer, 2 a bush or hedge, 3 plants in a
-  // container, 4 a sample along a tree row; z null: off the tile's ground
+  // container, 4 a sample along a tree row; 5 a tree of one of OSM's woods (tools/tile_trees.py); z null: off the
+  // tile's ground
   _trees(list) {
-    const trees = list.filter((p) => p[3] !== null && (p[2] === 0 || p[2] === 1 || p[2] === 4));
+    const trees = list.filter((p) => p[3] !== null && (p[2] === 0 || p[2] === 1 || p[2] === 4 || p[2] === 5));
     const bushes = list.filter((p) => p[3] !== null && p[2] === 2);
     const pots = list.filter((p) => p[3] !== null && p[2] === 3);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), out = [];
