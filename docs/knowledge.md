@@ -1051,6 +1051,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   reading at a deck's end on a grade: within 2 m of an end the end's points outweigh the sides', off by the grade
   times the distance (Libeňský most's track decks, 6.2 %: 7 cm either way at each joint, more than half of the 327 m).
   Triangles on these decks and a draw-time limit under the rails are the page's part (#1134).
+- **A track's deck is read in triangles that hold its rails** (#1134, measured 2026-12-08 on batch M's city file,
+  the fit run again). Every deck a track drives is marked `trk`: its strips, its own body decks of the survey (the
+  strip 0.9 of the deck) and the bands the fit makes where a track had no deck; 136 decks. The fit writes each one's
+  constrained Delaunay triangles (`tri`, `zps_decks.deck_tris`; the page's own triangulation drops a corner on a
+  line between its neighbours, which a strip's corners every 3 m are), and the page (`src/terrain.js`) and
+  `PageDecks` read and draw it linear in them. Of the corners alone that was not enough: deck more than 2 cm over
+  the rails 181 m -> 196 m (over 5 cm 36 -> 15 m), since two tracks of one strip differ by up to 8 cm and the plane
+  between the strip's edges misses both, and a body deck has no corner at the axis. So the deck is parted along
+  each track's axis and gets a point on the rails every 3 m of it (`p`, 10,949 points; where an axis crosses the
+  outline the point takes the outline's height): over 2 cm 181 -> 32 m (over 5 cm 36 -> 8 m), under 2 cm 189 -> 24 m,
+  of 10.5 km; the drive's events 81 -> 80, the cars' unchanged (43 edge, 4 kink, 18 steep, 1 step, 4 tilt); the
+  file 70.3 MB (batch M's, before the strips) -> 71.2 MB. Of the 32 m, 11 are Bělehradská's railway bridge (the survey build's lift, a rebuild's), 7
+  two survey decks at (-2527, -9065) the fit does not take as the track's, the rest a strip's last 3 m where two
+  tracks share its end. `tools/deck_drive.py` prints the count and its places (`rails`). In the page a deck vertex
+  within 1.85 m of a drawn track that stands over the level a street beside it is stored at is laid there
+  (`src/groundDraw.js` `capDecks`: a track's deck whole, another only up to 12 cm over, which leaves a kerb
+  standing), so what a rule misses is a dip. The city page draws no survey decks: this is the line pages'.
 - **Three car tilts in five on a deck are the page's reading of it, not its corners** (#1018, measured 2026-12-07 on
   the fit's city file with the archive's lines). The page reads a deck's inside from every point of its outline,
   each weighted by its distance to the fourth power (`src/terrain.js` `ringZ`, `zps_decks.PageDecks.z_at`): on a deck

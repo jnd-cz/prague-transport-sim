@@ -365,10 +365,21 @@ export class DtmSurface {
         continue;
       }
       const v2 = (r) => r.map((p) => new THREE.Vector2(p[0], p[1]));
-      let tri;
-      try { tri = THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)); } catch { continue; }
-      const all = [...outer, ...holes.flat()];
-      const area = { c: a.c, l: a.l, ring: outer, holes, mesh: [], kerbs, sourceId, t: a.t, g: a.g, s: a.s };
+      const all = [...outer, ...holes.flat(), ...(a.trk && a.tri && a.p ? a.p : [])];
+      // A deck a track drives (`trk`: its strip of a deck, its own body; tools/zps_decks.py _strips) comes with the
+      // triangles of its outline's corners and of the points on the rails along each track's axis (`tri`, numbers into
+      // `all`; `p`, the points) and is linear in them: its corners lie on the rails every 3 m, and read from every point of the outline (ringZ, below) its end's points outweighed its sides' within
+      // 2 m of an end on a grade, the surface off the rails by the grade times the distance (Libeňský most, 6.2 %: 7 cm
+      // under and then 7 cm over at each joint, #1134). The triangulation here drops a corner on a line between its
+      // neighbours, which those corners are: the build's are constrained Delaunay.
+      let tri = null;
+      if (a.trk && a.tri?.length >= 3 && a.tri.every((i) => i >= 0 && i < all.length)) {
+        tri = [];
+        for (let i = 0; i + 2 < a.tri.length; i += 3) tri.push([a.tri[i], a.tri[i + 1], a.tri[i + 2]]);
+      }
+      const lin = tri !== null;
+      if (!lin) try { tri = THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)); } catch { continue; }
+      const area = { c: a.c, l: a.l, ring: outer, holes, mesh: [], kerbs, sourceId, t: a.t, g: a.g, s: a.s, trk: lin };
       // on a structure: a long deck outline (the Modřany estakáda's track bed runs from the foot of
       // one ramp to the other) must not be spanned by long triangles; inner points take the height
       // of the outline nearby: its points every RING_STEP m, linear along each edge between its corners. (Of the
@@ -391,7 +402,7 @@ export class DtmSurface {
         // render mesh: split to <= 5 m edges, linear between the surveyed vertices (the survey's own
         // meaning; averaging the surveyed points inside roads doubled their bumps, #21)
         const n0 = area.mesh.length;
-        if (a.c !== 'roof') this._split(p, q, r, ringZ, area.mesh);
+        if (a.c !== 'roof') this._split(p, q, r, lin ? false : ringZ, area.mesh);
         else area.mesh.push([p, q, r]);
         // (decks by reference: src/groundDraw.js flushDtm lays the decks of our bridges to the track profile afterwards)
         if (a.l >= 1 && DECK.has(a.c)) for (let m = n0; m < area.mesh.length; m++) this.deckGrid.add(area.mesh[m], a.l, a.c);

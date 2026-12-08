@@ -64,6 +64,25 @@ class Drive(unittest.TestCase):
         decks = zd.PageDecks([area([(0, -2, 200.3), (60, -2, 200.3), (60, 2, 200.3), (0, 2, 200.3)], cls="tram")])
         ev, _ = dd.drive(decks, ROAD, dd.TRACK_HW, flat(200.0), dd.GRADE, "tram", 7, level=lambda s: np.full(len(s), 200.0))
         self.assertEqual(self.kinds(ev), {"off"})
+        self._steep()
+
+    def test_the_metres_a_deck_stands_over_and_under_its_rails(self):
+        """A bed 3 cm over the rails for 30 m and 6 cm under them for 30 m: no event (OFF is 10 cm), counted in
+        metres of track, the places over listed."""
+        decks = zd.PageDecks([area([(0, -2, 200.03), (30.5, -2, 200.03), (30.5, 2, 200.03), (0, 2, 200.03)], cls="tram"),
+                              area([(30, -2, 199.94), (60, -2, 199.94), (60, 2, 199.94), (30, 2, 199.94)], cls="tram")])
+        rails = {}
+        ev, m = dd.drive(decks, ROAD, dd.TRACK_HW, flat(190.0), dd.GRADE, "tram", 7, level=lambda s: np.full(len(s), 200.0),
+                         rails=rails)
+        self.assertEqual(ev, [])
+        self.assertAlmostEqual(rails["over"], 29, delta=1.5)
+        self.assertAlmostEqual(rails["under"], 29, delta=1.5)
+        self.assertEqual((rails["over_deep"], rails["under"] - rails["under_deep"]), (0.0, 0.0))
+        self.assertAlmostEqual(rails["worst"], 0.03, places=6)
+        self.assertEqual(len(rails["at"]), int(rails["over"]))
+        self.assertEqual({e["area"] for e in rails["at"]}, {0})
+
+    def _steep(self):
         steep = zd.PageDecks([area([(0, -2, 200.0), (60, -2, 212.0), (60, 2, 212.0), (0, 2, 200.0)], cls="tram")])
         ev, _ = dd.drive(steep, ROAD, dd.TRACK_HW, flat(190.0), dd.GRADE, "tram", 7, level=lambda s: 200.0 + 0.2 * s)
         self.assertEqual(ev, [])

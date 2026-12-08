@@ -138,6 +138,39 @@ export function flushDtm(ground) {
   }
 }
 
+// No deck at a track stands over its rails (#1134): a vertex of a structure's surface within CAP_REACH m of a drawn
+// track's axis that stands over the level a street beside that track is stored at (topAt: its surface level less
+// STREET_BELOW, src/heights.js, as flushDtm lays the decks of our own bridges) is laid there, so a place the build's
+// rules miss shows a shallow dip and not a buried rail. A track's own deck (`trk`) whole, to CAP_OVER m over (further
+// up it is another storey); any other deck only up to CAP_NEAR m over, which leaves a kerb or a platform's edge beside
+// the track standing and takes the cut's corners down with the strip's (no step along the cut).
+// topAt(x, y, reach): that level at the nearest track within reach, or null. Returns the count (dtm.deckCapped).
+const CAP_REACH = 1.85, CAP_OVER = 0.5, CAP_NEAR = 0.12;
+const CAP_CLASSES = new Set(['deck', 'road', 'tram', 'paved', 'cycle', 'parking']);
+export function capDecks(ground, topAt) {
+  const dtm = ground.dtm;
+  if (dtm.deckCapped) return dtm.deckCapped; // kept across weather rebuilds
+  const done = new Set(), out = { n: 0, worst: 0, m: 0 };
+  for (const a of dtm.areas) {
+    if (a.l < 1 || !CAP_CLASSES.has(a.c)) continue;
+    for (const p of [...a.ring, ...a.holes.flat(), ...a.mesh.flat()]) {
+      if (done.has(p)) continue;
+      done.add(p);
+      const top = topAt(p[0], p[1], CAP_REACH);
+      if (top === null) continue;
+      const over = p[2] - top;
+      if (over <= 1e-4 || over > (a.trk ? CAP_OVER : CAP_NEAR)) continue;
+      out.n++;
+      out.m += over;
+      out.worst = Math.max(out.worst, over);
+      p[2] = top;
+    }
+  }
+  out.m = out.n ? Math.round(out.m / out.n * 1000) / 1000 : 0; // (the mean move, m)
+  out.worst = Math.round(out.worst * 1000) / 1000;
+  return (dtm.deckCapped = out);
+}
+
 // The parapets flushDtm found on our flat decks: a wall from the deck up to the survey's top, 0.3 m thick towards the
 // track, its outer face down to the slab's underside.
 function buildParapets(cg, parapets, col) {

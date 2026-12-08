@@ -1097,14 +1097,94 @@ def invent(areas, roads, surface, ground):
     return out
 
 
+def deck_tris(area, axes=None):
+    """The constrained Delaunay triangles of a deck's outline: (points inside it, corner numbers three by three), the
+    numbers into its ring's corners, then its holes', in the file's order, then the points (the page's `all`,
+    src/terrain.js); or None where the outline has none (a ring that touches itself, a corner twice). The page cannot
+    make them: its own triangulation drops a corner that lies on a line between its neighbours, and a strip's corners
+    every ALIGN_DENSE m along a straight track are those.
+    axes ([(line, prof)]: the tracks that drive the deck, each with its rails' profile): the deck is parted along each
+    track's axis and gets a point on the rails every ALIGN_DENSE m of it, so its surface holds the rails at the axis
+    whatever its corners say (two tracks of one strip 8 cm apart in height: the plane between the strip's two edges
+    stood 3 cm over the lower track's rails; a track's own body deck of the survey has no corner at its axis at all).
+    A point where an axis crosses the outline takes the outline's height there (no crack to the deck beside it)."""
+    rings = [area["r"]] + list(area.get("h") or ())
+    at, flat = {}, [q for r in rings for q in r]
+    for i, q in enumerate(flat):
+        if q[2] is None or at.setdefault((round(q[0], 2), round(q[1], 2)), i) != i:
+            return None
+    try:
+        poly = shapely.Polygon([q[:2] for q in rings[0]], [[q[:2] for q in h] for h in rings[1:] if len(h) >= 3])
+        if not poly.is_valid or poly.area <= 0:
+            return None
+    except (shapely.errors.GEOSException, ValueError):
+        return None
+
+    def cut(pieces):
+        from shapely.ops import split
+        for line, _ in axes:
+            c = np.asarray(line.coords, float)[:, :2]
+            # (a metre past both ends: a track that ends at the deck's end still parts it)
+            e0, e1 = c[0] - c[1], c[-1] - c[-2]
+            c = np.vstack([c[0] + e0 / (np.hypot(*e0) or 1), c, c[-1] + e1 / (np.hypot(*e1) or 1)])
+            ln = shapely.set_precision(shapely.LineString(c).segmentize(ALIGN_DENSE), 0.01)
+            pieces = [g for p in pieces for g in split(p, ln).geoms if g.geom_type == "Polygon" and g.area > 0]
+        return pieces
+
+    def tris(pieces):
+        pts, out, m2 = [], [], 0.0
+        edge = poly.boundary
+        for g in pieces:
+            for t in shapely.constrained_delaunay_triangles(g).geoms:
+                k = []
+                for q in np.asarray(t.exterior.coords)[:3]:
+                    key = (round(float(q[0]), 2), round(float(q[1]), 2))
+                    if key not in at:
+                        if not axes:
+                            return None
+                        pt = shapely.Point(key)
+                        if edge.distance(pt) <= 0.02:
+                            # (on the outline: between the two corners of its edge there)
+                            best = None
+                            for r in rings:
+                                for p0, p1 in zip(r, r[1:] + r[:1]):
+                                    e = np.subtract(p1[:2], p0[:2])
+                                    u = min(1.0, max(0.0, float(np.dot(np.subtract(key, p0[:2]), e) / (e @ e or 1e-9))))
+                                    d = float(np.hypot(*(np.add(p0[:2], e * u) - key)))
+                                    if best is None or d < best[0]:
+                                        best = (d, p0[2] + (p1[2] - p0[2]) * u)
+                            z = best[1]
+                        else:
+                            z = min(axes, key=lambda a: a[0].distance(pt))[1](*key)
+                        at[key] = len(flat) + len(pts)
+                        pts.append([key[0], key[1], round(float(z), 2)])
+                    k.append(at[key])
+                m2 += t.area
+                if len(set(k)) == 3:
+                    out.extend(k)
+        return (pts, out) if out and abs(m2 - poly.area) <= 1e-3 * max(poly.area, 1.0) else None
+    try:
+        if axes:
+            got = tris(cut([poly]))
+            if got is not None:
+                return got
+            at = {k: i for k, i in at.items() if i < len(flat)}
+            axes = None
+        return tris([poly])
+    except (shapely.errors.GEOSException, ValueError):
+        return None
+
+
 class PageDecks:
     """The level-1+ deck areas as the page reads them (src/terrain.js DtmSurface): a deck class (DECK_CLASSES), every
     corner with a height; inside it the height of its outline's points every RING_STEP m, linear along each edge, by
     inverse distance to the fourth power (ringZ). The page splits its triangles to 5 m and interpolates between those
-    points, so this reads it within a few cm where the outline is regular. `ids`: each deck's index in the areas."""
+    points, so this reads it within a few cm where the outline is regular. A deck a track drives (`trk`, _strips) is
+    read linear in the triangles of its outline's corners and the points on its tracks' axes (`tri`, `p`, deck_tris:
+    the file's, else made here of its corners alone), as the page draws it. `ids`: each deck's index in the areas."""
 
     def __init__(self, areas):
-        self.polys, self.dense, self.level, self.cls, self.ids = [], [], [], [], []
+        self.polys, self.dense, self.level, self.cls, self.ids, self.tin = [], [], [], [], [], []
         for k, a in enumerate(areas):
             if a["l"] < 1 or a["c"] not in DECK_CLASSES or len(a.get("r") or ()) < 3:
                 continue
@@ -1119,7 +1199,36 @@ class PageDecks:
             self.level.append(a["l"])
             self.cls.append(a["c"])
             self.ids.append(k)
+            self.tin.append(self._tin(a))
         self.tree = shapely.STRtree(self.polys)  # (empty with no decks: every query finds none)
+
+    @staticmethod
+    def _tin(a):
+        """A track's deck's triangles: its corners (x, y, z) and their numbers three by three; None for another deck."""
+        if not a.get("trk"):
+            return None
+        pts, tri = (a.get("p") or [], a["tri"]) if a.get("tri") else (deck_tris(a) or (None, None))
+        if not tri:
+            return None
+        return {"v": np.asarray([q for r in [a["r"]] + list(a.get("h") or ()) for q in r] + list(pts), float),
+                "i": np.asarray(tri, int).reshape(-1, 3), "tree": None}
+
+    def _lin(self, j, x, y):
+        """Deck j's height at (x, y), linear in the triangle of its outline that holds the point (the nearest one a
+        hair off its edge)."""
+        T = self.tin[j]
+        if T["tree"] is None:
+            T["tree"] = shapely.STRtree([shapely.Polygon(T["v"][t, :2]) for t in T["i"]])
+        p = shapely.Point(x, y)
+        k = T["tree"].query(p, predicate="intersects")
+        t = T["v"][T["i"][int(k[0]) if len(k) else int(T["tree"].nearest(p))]]
+        d = (t[1, 1] - t[2, 1]) * (t[0, 0] - t[2, 0]) + (t[2, 0] - t[1, 0]) * (t[0, 1] - t[2, 1])
+        if abs(d) < 1e-12:
+            return float(t[:, 2].mean())
+        a = ((t[1, 1] - t[2, 1]) * (x - t[2, 0]) + (t[2, 0] - t[1, 0]) * (y - t[2, 1])) / d
+        b = ((t[2, 1] - t[0, 1]) * (x - t[2, 0]) + (t[0, 0] - t[2, 0]) * (y - t[2, 1])) / d
+        a, b = min(max(a, -0.2), 1.2), min(max(b, -0.2), 1.2)
+        return float(a * t[0, 2] + b * t[1, 2] + (1 - a - b) * t[2, 2])
 
     @staticmethod
     def _dense(rings):
@@ -1134,6 +1243,8 @@ class PageDecks:
     def refresh(self, j, area):
         """Deck j's outline points again, its area's corners moved in place (its outline the same)."""
         self.dense[j] = self._dense([area["r"]] + [h for h in area.get("h") or () if len(h) >= 3])
+        if self.tin[j] is not None:
+            self.tin[j] = self._tin(area)
 
     def candidates(self, x, y):
         """Per point the decks holding it: [(deck, height)] for each point."""
@@ -1142,6 +1253,9 @@ class PageDecks:
             return out
         pi, di = self.tree.query(shapely.points(x, y), predicate="within")
         for i, j in zip(pi.tolist(), di.tolist()):
+            if self.tin[j] is not None:
+                out[i].append((j, self._lin(j, float(x[i]), float(y[i]))))
+                continue
             d = self.dense[j]
             d2 = (d[:, 0] - x[i]) ** 2 + (d[:, 1] - y[i]) ** 2
             w = 1 / (d2 * d2 + 1e-3)
@@ -1150,6 +1264,8 @@ class PageDecks:
 
     def z_at(self, j, x, y):
         """Deck j's height at (x, y) as the page reads it."""
+        if self.tin[j] is not None:
+            return self._lin(j, x, y)
         d = self.dense[j]
         d2 = (d[:, 0] - x) ** 2 + (d[:, 1] - y) ** 2
         w = 1 / (d2 * d2 + 1e-3)
@@ -1342,9 +1458,12 @@ def _sample(P, step):
 
 def unfit(areas):
     """The areas as the survey build left them (in place, and returned): the decks the fit made dropped (`inv` 2),
-    each area the fit changed back on the survey's rings (`r0`, `h0`; tools/deck_fit.py)."""
+    each area the fit changed back on the survey's rings (`r0`, `h0`; tools/deck_fit.py), a track's deck without its
+    mark, its triangles and their points (`trk`, `tri`, `p`)."""
     areas[:] = [a for a in areas if a.get("inv") != 2]
     for a in areas:
+        for k in ("trk", "tri", "p"):
+            a.pop(k, None)
         if "r0" in a:
             a["r"] = a.pop("r0")
             if "h0" in a:
@@ -1670,7 +1789,10 @@ def _strips(areas, runs_all, pd, out, trace=None):
         # (on a grid of a cm, as the corners are written: a ring rounded after the cut crossed itself, and the page lost it)
         poly = shapely.set_precision(poly, 0.01)
         strip = shapely.set_precision(shapely.union_all([b for _, b in bufs]).intersection(poly), 0.01)
-        if strip.area < 2 or strip.area > 0.9 * poly.area:
+        if strip.area < 2:
+            continue
+        if strip.area > 0.9 * poly.area:
+            area["trk"] = 1  # (the track's own body: read as a strip is, uncut)
             continue
         left = shapely.set_precision(poly.difference(strip), 0.01)
         rest = [g for g in getattr(left, "geoms", [left]) if g.geom_type == "Polygon" and g.area > 0]
@@ -1681,6 +1803,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
             if len(getattr(u, "geoms", [u])) <= len(getattr(strip, "geoms", [strip])):
                 strip, rest = u, [q for q in rest if q is not g]
         if not rest:
+            area["trk"] = 1
             continue
         # (the strip 2 cm over what is left, at the same heights: no crack along the cut for a way along it to meet)
         over = shapely.set_precision(strip.buffer(0.02, join_style="mitre").intersection(poly), 0.01)
@@ -1767,6 +1890,35 @@ def _strips(areas, runs_all, pd, out, trace=None):
     areas.extend(made)
     if "m2_strips" in out:
         out["m2_strips"] = round(out["m2_strips"], 1)
+    # (every deck a track drives carries its triangles: the page reads and draws it linear between its corners and
+    # the points on the rails along each track that drives it, a track within RAIL_FLUSH of the deck's corner nearest)
+    lines = [r["line"] for _, r in trams]
+    tree = shapely.STRtree(lines) if lines else None
+    for a in areas:
+        if not a.get("trk"):
+            continue
+        c = np.asarray(a["r"], float)
+        axes = []
+        for k in (tree.query(shapely.Polygon(c[:, :2])) if tree is not None and len(c) >= 3 else ()):
+            r = trams[int(k)][1]
+            part = r["line"].intersection(shapely.Polygon(c[:, :2]).buffer(0))
+            if part.is_empty or part.length < 1:
+                continue
+            m = part.interpolate(0.5, normalized=True) if part.geom_type == "LineString" else part.representative_point()
+            n = int(np.argmin(np.hypot(c[:, 0] - m.x, c[:, 1] - m.y)))
+            if abs(c[n, 2] - r["prof"](c[n, 0], c[n, 1])) <= RAIL_FLUSH:
+                axes.append((r["line"], r["prof"]))
+        got = deck_tris(a, axes)
+        if got:
+            a["tri"] = got[1]
+            if got[0]:
+                a["p"] = got[0]
+            else:
+                a.pop("p", None)
+            out["tris"] = out.get("tris", 0) + 1
+            out["tri_points"] = out.get("tri_points", 0) + len(got[0])
+        else:
+            out["tris_none"] = out.get("tris_none", 0) + 1
 
 
 def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, lines=None):
@@ -2369,6 +2521,8 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                 pts.extend(p0 + (p1 - p0) * u for u in np.arange(n) / n)
             filled.append({"c": "tram" if r["kind"] == "tram" else "road", "l": 1, "inv": 2, "poly": gp, "run": ri,
                            "r": [[round(float(q[0]), 2), round(float(q[1]), 2), round(prof(*q), 2)] for q in pts]})
+            if r["kind"] == "tram":
+                filled[-1]["trk"] = 1  # (a track's band where no deck was: its own deck, on its rails)
             out["filled"] += 1
             out["m2"] += float(gp.area)
     if lines:

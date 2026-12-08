@@ -17,6 +17,9 @@ tram track reads the deck within 1 m of its rails (data/city.heights.json, PageD
 - `step`: the height between two samples off the grade either side by more than STEP_Z;
 - `steep`: a car road's grade over GRADE across 2 m (a track's grade is its rails', not its deck's);
 - `off`: a track's deck more than OFF from its rails (the rails stand out of it or lie buried);
+- `rails` (no event: metres of track): the deck at the track's axis more than RAIL_OVER over top of rail (the rails
+  buried: the drawn rail head stands 1.2 cm over it, src/heights.js RAIL_HEAD), more than RAIL_OVER under it (the rails
+  stand out), and each over RAIL_DEEP; the places over are listed (#1134);
 - `tilt`: the deck across the way (half its width less 0.5 m each side) over ROLL;
 - `gap`: a sample with no deck between two on a deck within GAP_SPAN m, the ground more than GAP_DROP under them (the
   car or the tram falls through), and a side of the way with no deck where its middle has one, the ground as far down
@@ -42,6 +45,8 @@ STEP = 1.0        # m between a way's samples
 STEP_Z = 0.15     # m off the grade either side between two samples: a step (tools/bench/lanes.js STEP_Z)
 GRADE = 0.12      # a car's grade (lanes.js GRADE)
 OFF = 0.10        # m between a track's deck and its rails (on a real 6.2 % at Libeň the deck wobbles 8 cm round them)
+RAIL_OVER = 0.02  # m a deck over (or under) top of rail at the track's axis: counted in metres of track (`rails`)
+RAIL_DEEP = 0.05  # m: the deeper count of the same
 ROLL = 0.08       # the deck across a way (lanes.js ROLL)
 KINK = 0.08       # grade change in a metre (lanes.js)
 GAP_SPAN = 10.0   # m: a gap between two samples on a deck at most this long is a hole in it, not its end
@@ -58,12 +63,13 @@ def decode(flat):
     return np.cumsum(a, axis=0) / MM
 
 
-def drive(decks, xy, hw, ground, grade_max, kind, way, raised=None, level=None, surface=None):
+def drive(decks, xy, hw, ground, grade_max, kind, way, raised=None, level=None, surface=None, rails=None):
     """One way over the decks: its events as dicts (x, y, kind of event, value, the way, the deck's area), and the
     metres driven on a deck. raised(s) -> bool per sample: the way on a structure there (OSM's bridge, the track
     graph's structure spans), where it comes onto the highest level-1 deck; elsewhere it comes on at the ground's
     height (a street under a bridge stays under it). level(s) -> heights: the way's own (a track's rails), the deck
-    within zps_decks.TRAM_JOIN of it."""
+    within zps_decks.TRAM_JOIN of it. rails (a dict, a track's): the metres its deck stands over and under its rails
+    are added to it (`over`, `under`, `over_deep`, `under_deep`, `worst`), each sample over to its `at`."""
     P = np.asarray(xy, float)
     seg = np.hypot(*np.diff(P, axis=0).T)
     cum = np.r_[0, np.cumsum(seg)]
@@ -88,6 +94,15 @@ def drive(decks, xy, hw, ground, grade_max, kind, way, raised=None, level=None, 
         z, dk, _ = decks.follow(x, y, g, raised(s) if raised is not None else np.zeros(len(s), bool), sf)
     on = np.isfinite(z)
     ev = []
+    if rails is not None and lev is not None:
+        d = np.where(on, z - lev, 0.0)
+        for key, m in (("over", d > RAIL_OVER), ("under", d < -RAIL_OVER), ("over_deep", d > RAIL_DEEP),
+                       ("under_deep", d < -RAIL_DEEP)):
+            rails[key] = rails.get(key, 0.0) + float(m.sum()) * STEP
+        rails["worst"] = max(rails.get("worst", 0.0), float(d.max(initial=0.0)))
+        rails.setdefault("at", []).extend(
+            {"x": round(float(x[i]), 1), "y": round(float(y[i]), 1), "v": round(float(d[i]), 3), "way": way,
+             "area": decks.ids[dk[i]]} for i in np.flatnonzero(d > RAIL_OVER))
 
     def add(i, what, v):
         ev.append({"x": round(float(x[i]), 1), "y": round(float(y[i]), 1), "kind": kind, "what": what,
@@ -167,7 +182,7 @@ def places(events, lines=None):
                     "tram": sorted({e["way"] for e in evs if e["kind"] == "tram"}),
                     "areas": sorted({e["area"] for e in evs if e["area"] is not None}),
                     "worst": {w: max((abs(e["v"]) for e in evs if e["what"] == w), default=None)
-                              for w in ("steep", "step", "tilt", "kink", "gap", "edge", "off")
+                              for w in ("steep", "step", "tilt", "kink", "gap", "edge", "off", "over")
                               if any(e["what"] == w for e in evs)},
                     "lines": [ln for ln, box in (lines or {}).items()
                               if box[0] <= c[0] <= box[2] and box[1] <= c[1] <= box[3]]})
@@ -222,7 +237,7 @@ def main(argv=None):
 
     def near(P):
         return at is None or np.min(np.hypot(P[:, 0] - at[0], P[:, 1] - at[1])) <= a.radius
-    events, driven = [], {"car": 0.0, "tram": 0.0}
+    events, driven, rails = [], {"car": 0.0, "tram": 0.0}, {}
     for i in range(len(R["a"])):
         if not R["car"][i]:
             continue
@@ -244,7 +259,7 @@ def main(argv=None):
             continue
         zh = np.asarray(heights[i], float) / MM
         ev, m = drive(decks, P, TRACK_HW, ground, GRADE, "tram", i,
-                      level=lambda s, zh=zh: np.interp(s, np.arange(len(zh)) * hstep, zh))
+                      level=lambda s, zh=zh: np.interp(s, np.arange(len(zh)) * hstep, zh), rails=rails)
         events += ev
         driven["tram"] += m
     pl = places(events, line_boxes())
@@ -259,6 +274,14 @@ def main(argv=None):
         k = f"{e['kind']} {e['what']}"
         tot[k] = tot.get(k, 0) + 1
     print("   " + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())))
+    over = places([{**e, "kind": "tram", "what": "over"} for e in rails.get("at", [])])
+    print(f"   rails: the deck more than {RAIL_OVER * 100:.0f} cm over top of rail {rails.get('over', 0):.0f} m "
+          f"(over {RAIL_DEEP * 100:.0f} cm {rails.get('over_deep', 0):.0f} m, worst {rails.get('worst', 0) * 100:.0f} cm) "
+          f"at {len(over)} places, more than {RAIL_OVER * 100:.0f} cm under {rails.get('under', 0):.0f} m "
+          f"(over {RAIL_DEEP * 100:.0f} cm {rails.get('under_deep', 0):.0f} m)")
+    for p in over[:a.top]:
+        print(f"      over ({p['x']:.0f}, {p['y']:.0f}): {p['events']} m, worst {p['worst'].get('over', 0) * 100:.0f} cm, "
+              f"tram edges {p['tram'][:4]}, areas {p['areas'][:4]}")
     for p in pl[:a.top]:
         print(f"({p['x']:.0f}, {p['y']:.0f}) {p['ll'][0]} N {p['ll'][1]} E lines {','.join(p['lines']) or '-'}: "
               f"{p['events']} events {p['count']}; worst {p['worst']}; ways {p['car'][:6]}"
@@ -266,7 +289,8 @@ def main(argv=None):
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"driven": driven, "places": pl, "events": events}, f, ensure_ascii=False)
+            json.dump({"driven": driven, "places": pl, "events": events, "rails": {**rails, "places": over}}, f,
+                      ensure_ascii=False)
     return 0
 
 
