@@ -957,7 +957,11 @@ of the register's 76,601 plants stand). The bridge models are cut for the tiles 
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
 183 models' 33 k triangles become 518 k, a piece no rule changes written unsplit) and drawn where the index says so
-(`layers.buildings.bridges`). Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
+(`layers.buildings.bridges`). The pedestrian crossings' zebra paint is a tile's own bars (`TILE.zebras.bin`,
+`python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
+`buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 42,634 bars of
+4,163 crossings over 314 tiles, 2.1 MB, 71 s; the crossings made for signalled nodes with no way are not in it yet).
+Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
 `data/city.features.json` with the height of the tiles' ground under it; 312,639 records over 579 tiles, 14.3 MB,

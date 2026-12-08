@@ -12,13 +12,16 @@
 // The bridge models (`k` 1) are drawn where the build cut them for the tiles (tools/tile_bridges.py, #1059: the trams'
 // space of every track out of them, their tops under the ground; data/tiles.json layers.buildings.bridges).
 //
+// The pedestrian crossings' zebra paint is a tile's own bars (TILE.zebras.bin, tools/tile_zebras.py, #1059: each bar's
+// four corners on the tile's ground), one mesh a tile.
+//
 // Not here yet: the retaining walls, the trees' fallen leaves and their weather.
 import * as THREE from 'three';
 import { rng } from './random.js';
-import { weatherize } from './weather.js';
+import { weatherize, wetFactor } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
-import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
+import { ChunkedGeometry, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
@@ -109,7 +112,7 @@ export class TileObjects {
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
@@ -122,7 +125,10 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, ms: 0 };
+    // (the zebras' paint: src/streets.js buildZebras' own)
+    this.paint = weatherize(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
     const M = lod2Materials();
     this.mats = M;
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
@@ -162,12 +168,13 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft] = await Promise.all(['buildings', 'trees', 'tracks', 'features'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft, zb] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
     out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
+    if (zb) out.push(...this._zebras(zb));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -187,6 +194,28 @@ export class TileObjects {
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
     return out;
+  }
+
+  // a tile's zebra bars: four corners a bar (x, y, z from the tile's origin, tools/tile_zebras.py), two triangles each
+  _zebras({ header, at, buf }) {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), n = header.bars, [ox, oy, oz] = header.o;
+    if (!n) return [];
+    const pos = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
+    for (let i = 0; i < n * 4; i++) { pos[i * 3] = A[i * 3]; pos[i * 3 + 1] = A[i * 3 + 2]; pos[i * 3 + 2] = -A[i * 3 + 1]; }
+    // (the corners run round the bar: its face up)
+    for (let i = 0; i < n; i++) idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.paint);
+    m.position.set(ox, oz, -oy);
+    m.updateMatrix();
+    m.matrixAutoUpdate = false;
+    Object.assign(m.userData, { part: 'zebras', own: true });
+    this.fetched.zebras += n;
+    return [m];
   }
 
   // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with

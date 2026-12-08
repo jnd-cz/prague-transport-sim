@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The zebra paint per tile (tools/tile_zebras.py, #1059): python -P -E tools/test_tile_zebras.py. No data needed."""
+import json
+import os
+import struct
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_file  # noqa: E402
+import tile_zebras as tz  # noqa: E402
+
+T, E0, N0 = 500.0, 0.0, 0.0
+
+
+def far(xy):
+    return np.full(len(xy), 99.0)
+
+
+def flat(xs, ys):
+    return np.full(len(np.asarray(xs)), 200.0)
+
+
+class Bars(unittest.TestCase):
+    def test_a_bar_on_the_first_half_of_each_metre_three_metres_across(self):
+        # (9.7 m in 20 pieces of 0.485 m, as the page walks it: a bar on every other piece)
+        B = tz.bars([(0.0, 0.0), (9.7, 0.0)])
+        self.assertEqual(len(B), 10)
+        self.assertEqual([round(b[0][0], 4) for b in B[:3]], [0.2425, 1.2125, 2.1825])
+        mid, ends, corners = B[1]
+        self.assertEqual([round(v, 3) for e in ends for v in e], [1.212, tz.HALF, 1.212, -tz.HALF])
+        self.assertEqual([round(c[0], 3) for c in corners], [0.97, 1.455, 1.455, 0.97])
+        self.assertEqual([c[1] for c in corners], [1.5, 1.5, -1.5, -1.5])
+
+    def test_no_bar_on_a_track_and_none_off_the_ground(self):
+        way = [(0.0, 0.0), (19.4, 0.0)]
+
+        def track_dist(xy):           # (a track along x = 10)
+            return np.abs(np.asarray(xy)[:, 0] - 10.0)
+        out, counts = tz.cut([way], track_dist, flat, T, E0, N0)
+        Q = out[(0, 0)]
+        self.assertEqual(counts["bars"], 20)
+        self.assertEqual(counts["on a track"], 3)                                  # (the bars within 1.75 m of it)
+        self.assertEqual(counts["drawn"], 17)
+        self.assertTrue((np.abs(Q[:, :, 0].mean(axis=1) - 10.0) >= tz.OFF_TRACK).all())
+        self.assertTrue(np.allclose(Q[:, :, 2], 200.0 + tz.OVER))
+
+        def half(xs, ys):             # (no ground east of x = 15)
+            return np.where(np.asarray(xs) < 15.0, 200.0, np.nan)
+        out, counts = tz.cut([way], far, half, T, E0, N0)
+        self.assertGreater(counts["off the ground"], 0)
+        self.assertLess(float(out[(0, 0)][:, :, 0].max()), 15.0)
+
+    def test_a_bar_goes_to_the_tile_its_middle_lies_in(self):
+        out, counts = tz.cut([[(490.3, 100.0), (509.7, 100.0)]], far, flat, T, E0, N0)
+        self.assertEqual(sorted(out), [(0, 0), (1, 0)])
+        self.assertEqual(sum(len(q) for q in out.values()), counts["drawn"])
+
+
+class File(unittest.TestCase):
+    def test_the_files_and_the_index(self):
+        out, _ = tz.cut([[(100.0, 100.0), (109.7, 100.0)]], far, flat, T, E0, N0)
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "data", "tiles"))
+            index = {"tile": T, "origin": [E0, N0], "graph": "g1",
+                     "tiles": [{"name": "e0_n0", "e": 0, "n": 0, "box": [0, 0, 500, 500], "ground": {"bytes": 9, "digest": "x"}}]}
+            with open(os.path.join(root, "data", "tiles", "e1_n0.zebras.bin"), "wb") as f:
+                f.write(b"old")
+            tz.write(out, "g1", index, root)
+            with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
+                idx = json.load(f)
+            t = {e["name"]: e for e in idx["tiles"]}
+            self.assertEqual(t["e0_n0"]["ground"], {"bytes": 9, "digest": "x"})       # (the ground's entry kept)
+            self.assertEqual(t["e0_n0"]["zebras"]["count"], len(out[(0, 0)]))
+            self.assertEqual(idx["layers"]["zebras"], {"over": tz.OVER})
+            self.assertFalse(os.path.exists(os.path.join(root, "data", "tiles", "e1_n0.zebras.bin")))
+            h, payload = tile_file.read("e0_n0", "zebras", root)
+            v = np.array(struct.unpack(f"<{len(payload) // 4}f", payload)).reshape(-1, 4, 3) + np.asarray(h["o"])
+            self.assertEqual(h["bars"], len(v))
+            # (tile 0, 0 of the real grid lies 1,000 km from the city's frame: single floats from its middle hold 3 cm
+            # there, a tenth of a millimetre in the city; the bars' own round trip is tile_file's)
+            self.assertLess(float(np.abs(v - out[(0, 0)]).max()), 0.05)
+            h2, p2 = tile_file.unpack(tz.zebras_file("e0_n0", "g1", out[(0, 0)], (0.0, 0.0, 500.0, 500.0)))
+            v2 = np.array(struct.unpack(f"<{len(p2) // 4}f", p2)).reshape(-1, 4, 3) + np.asarray(h2["o"])
+            self.assertLess(float(np.abs(v2 - out[(0, 0)]).max()), 1e-4)
+
+
+if __name__ == "__main__":
+    unittest.main()

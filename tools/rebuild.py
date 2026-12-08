@@ -59,7 +59,8 @@ mesh of the current inputs is not there, city_terrain.py builds it first (13 min
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
 --city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
 the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
-tile_tracks.py the tracks per tile, TILE.tracks.bin, and tile_features.py the placed objects per tile,
+tile_tracks.py the tracks per tile, TILE.tracks.bin, tile_zebras.py the crossings' paint per tile, TILE.zebras.bin,
+and tile_features.py the placed objects per tile,
 TILE.features.bin, #31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
@@ -440,6 +441,7 @@ CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --histo
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
 TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its top of rail and lean: the page's rails, #31)
 TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31)
+TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile, each bar on the tiles' ground, #1059)
 
 
 def city_tiles():
@@ -477,6 +479,13 @@ def city_tiles():
     timeline("city", TILE_FEATURES, t4, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the placed objects FAILED, see reports/rebuild/tile_features.log"
+    t5 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_zebras.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_ZEBRAS[0]), *TILE_ZEBRAS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_ZEBRAS, t5, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the zebras FAILED, see reports/rebuild/tile_zebras.log"
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 
