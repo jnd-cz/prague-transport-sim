@@ -14,7 +14,9 @@ street meets a deck). It runs tools/zps_decks.py `align` on the survey file tool
 - the car roads: the line's `roads`, the city's OSM roads for the city (tools/city_osm.py); a road without a track is
   extruded from its two ends along IPR's surface model;
 - the surface model under the same cover as tools/dtm.py reads it (OSM's buildings, the survey's roofs, the tree
-  register's crowns), IPR's terrain as the ground.
+  register's crowns), IPR's terrain as the ground;
+- the archive's street lines at the bridges (tools/dtmp_lines.py), where the snapshot has them: a deck the fit makes
+  takes its carriageway and sidewalks from them (zps_decks `_across`); without them it is its way's band.
 
 **What the survey said stays in the file.** An area whose outline the fit changes keeps the survey build's rings as
 `r0` (and `h0`, its holes); a deck the fit makes carries `inv` 2. `zps_decks.unfit` gives the areas back as the survey
@@ -87,14 +89,26 @@ def surface(areas, pts, root=ROOT):
     return zps_decks.Surface(dsm, F, cover=shapely.union_all(cover) if cover else None, ground=ground), ground
 
 
-def fit(areas, cars, trk, surf, ground, within=None):
+def street_lines(root=ROOT):
+    """The archive's street lines at the bridges (tools/dtmp_lines.py, the snapshot's raw/dtmp-lines), None where the
+    checkout's snapshot has none: a made deck stays its way's band there."""
+    import pathlib
+
+    import dtmp_lines
+    raw = pathlib.Path(root) / "raw" / "dtmp-lines"
+    return dtmp_lines.lines(raw) if (raw / "provenance.json").exists() else None
+
+
+def fit(areas, cars, trk, surf, ground, within=None, lines=None):
     """The areas laid to their ways (in place): the survey build's first (zps_decks.unfit), then zps_decks.align; each
     area the fit changed keeps the survey's rings as `r0` / `h0`. within: where the file's survey reaches (align).
-    Returns align's counts."""
+    lines: the archive's street lines (street_lines), a made deck's structure across. Returns align's counts, with
+    `lines` (how many lines the fit was given: 0 with no archive in the snapshot)."""
     zps_decks.unfit(areas)
     was = [(a["r"], a.get("h")) for a in areas]
     before = [json.dumps([r, h]) for r, h in was]
-    out = zps_decks.align(areas, cars, trk, surf, None, ground, within=within)
+    out = zps_decks.align(areas, cars, trk, surf, None, ground, within=within, lines=lines)
+    out["lines"] = len(lines or [])
     kept = 0
     for a, (r, h), b in zip(areas, was, before):  # (align appends its own decks after the survey's)
         if json.dumps([a["r"], a.get("h")]) != b:
@@ -126,7 +140,7 @@ def build(line, root=ROOT):
         within = shapely.union_all([shapely.LineString([q[:2] for q in p]).buffer(CORRIDOR)
                                     for p in (L["path"], L.get("pathBack") or []) if len(p) > 1])
     surf, ground = surface(D["areas"], pts, root)
-    out = fit(D["areas"], cars, trk, surf, ground, within)
+    out = fit(D["areas"], cars, trk, surf, ground, within, street_lines(root))
     D.setdefault("provenance", {}).setdefault("checks", {})["deckFit"] = out
     with replacing(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(D, f, ensure_ascii=False, separators=(",", ":"))
