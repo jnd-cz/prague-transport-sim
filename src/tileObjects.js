@@ -93,6 +93,9 @@ export class TileObjects {
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
+    // (a point's values in the tracks' files, in their order: x, y, z, tilt, lift, and the wire's height where the
+    // build has it, tools/tile_tracks.py)
+    this.trackFields = index.layers.tracks?.fields || ['x', 'y', 'z', 'tilt', 'lift'];
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
@@ -150,7 +153,7 @@ export class TileObjects {
       const feats = ft ? new Features(ft.header) : null;
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
-      const oh = buildOverhead(pieces(rails.header, A), supports);
+      const oh = buildOverhead(pieces(rails.header, A, this.trackFields), supports);
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
@@ -184,7 +187,7 @@ export class TileObjects {
     let v = 0;
     for (const [, n, sides] of header.pieces) {
       const line = [], z = [], tilt = [], lift = [];
-      for (let i = 0; i < n; i++, v += 5) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
+      for (let i = 0; i < n; i++, v += this.trackFields.length) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
       for (const side of [1, -1]) {
         const zr = z.map((q, i) => q + side * tilt[i]);
         addRibbon(cg, line, 0.1, zr, RAIL_HEAD, null, side * H);

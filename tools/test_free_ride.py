@@ -42,6 +42,26 @@ DRIVE = """async () => {
   const lookup = window.groundTiles.lookup;
   const here = () => { const p = R.at(R.s); return { s: R.s, edge: R.place.edge, x: p[0], y: p[1], z: p[2], ground: lookup.height(p[0], p[1]) }; };
   const out = { opened: A.opened, objects0, start: here(), car: A.model.userData.cars[0].position.y };
+  // (the overhead line at the build's wire height, src/tileOverhead.js: a made-up tile of one track along x at z 200
+  // whose points carry the wire, 4.2 m over the rails from x 20 on, and two spans, one where it is low)
+  {
+    const { pieces, buildOverhead, trackAt } = await import('/src/tileOverhead.js');
+    const fields = ['x', 'y', 'z', 'tilt', 'lift', 'wire'], vals = [];
+    for (let i = 0; i <= 20; i++) vals.push(i * 2, 0, 0, 0, 0, i < 10 ? 5.34 : 4.2);
+    const header = { o: [0, 0, 200], pieces: [[7, 21, 0, 0]] };
+    const P6 = pieces(header, Float32Array.from(vals), fields);
+    const five = [];
+    for (let i = 0; i <= 20; i++) five.push(i * 2, 0, 0, 0, 0);
+    const P5 = pieces(header, Float32Array.from(five));
+    const sup = [{ kind: 'catenary_pole', x: 6, y: 5, gz: 200, edge: 7, span: 6, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 6, y: -5, gz: 200, edge: 7, span: 6, side: -1, lat: 5 },
+      { kind: 'catenary_pole', x: 30, y: 5, gz: 200, edge: 7, span: 30, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 30, y: -5, gz: 200, edge: 7, span: 30, side: -1, lat: 5 }];
+    const o6 = buildOverhead(P6, sup), o5 = buildOverhead(P5, sup);
+    const ys = (o) => { const a = o.meshes.find((m) => m.isLineSegments).geometry.attributes.position, v = []; for (let i = 0; i < a.count; i++) v.push([a.getX(i), a.getY(i), a.getZ(i)]); return v; };
+    const byE = new Map([[7, P6]]);
+    out.overheadWire = { at6: trackAt(byE, 7, 6).wire, at30: trackAt(byE, 7, 30).wire, spans6: o6.spans, under6: o6.under, spans5: o5.spans, under5: o5.under,
+      low: Math.min(...ys(o6).filter((v) => Math.abs(v[2]) < 1e-6 && v[0] >= 22).map((v) => v[1])), high: Math.min(...ys(o5).filter((v) => Math.abs(v[2]) < 1e-6).map((v) => v[1])),
+      poles6: o6.poles, poles5: o5.poles };
+  }
   // over the first switch faced, as it lies
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
   const n1 = R.nextSwitch(4000);
@@ -155,6 +175,12 @@ def main():
             # (the overhead line over the tiles' tracks: the contact wire, the spans of the supports the build stood, their poles)
             check(o0["wire"] > 100 and o0["fetched"]["spans"] > 10 and o0["fetched"]["poles"] > 10 and "catenary" in o0["parts"],
                   f"the overhead line at the start: {o0['wire']} pieces of wire, {o0['fetched']['spans']} spans, {o0['fetched']['poles']} poles")
+        w = r["overheadWire"]
+        # (the wire at the height the track's points carry: 4.2 m over the rails where the build lowered it, 5.34 m on
+        # data without it; the span where it is low left out with its poles, the other drawn)
+        check(abs(w["at6"] - 5.34) < 1e-5 and abs(w["at30"] - 4.2) < 1e-5 and abs(w["low"] - 204.2) < 1e-4 and abs(w["high"] - 205.34) < 1e-4,
+              f"the tiles' wire by its points' height: {w}")
+        check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4), f"the spans under a low wire: {w}")
         if r.get("objects1"):
             check(r["objects1"]["fetched"]["tiles"] > r["objects0"]["fetched"]["tiles"], f"no tile's objects fetched on the way: {r['objects1']['fetched']}")
         else:
