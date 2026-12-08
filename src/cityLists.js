@@ -17,7 +17,8 @@
 //   the route's pieces stop short of keeps the line's (listed).
 // - crossings: the city's, every place merged as the line file's were.
 // - switches (#1057): the facing switches' contacts, indicators and speed switches the city places, read along the
-//   route (data.citySwitches; src/game.js _initSwitches takes them by their fork). Data built before them: none.
+//   route (data.citySwitches; src/game.js _initSwitches takes them by their fork). Data built before them: none. The
+//   city's stop points along the route (data.cityStopPoints), which the game's contact rule keeps clear of.
 // ?lists=line keeps the line file's lists (to compare: the seeded runs of both).
 import { GraphRoute } from './graphRoute.js';
 import { PlacementAlong } from './placementAlong.js';
@@ -56,7 +57,8 @@ export function applyCityLists(data, placement) {
   const back = data.trackRoutes.pathBack ? new PlacementAlong(new GraphRoute(data.trackGraph, data.trackRoutes.pathBack.pieces)) : null;
   const city = along.signals(placement.signals).map((c) => {
     const r = { ...c, head: c.head !== undefined ? byId.get(c.head) : undefined };
-    if (c.backCross !== undefined) r.backCross = back?.sEither(c.backCross) ?? undefined;
+    // (the first of the opposite tracks, nearest first, that the back route passes)
+    if (c.backCross !== undefined) r.backCross = back ? c.backCross.map((q) => back.sEither(q)).find((v) => v !== null) : undefined;
     return r;
   });
   const lines = data.signals || [], used = new Set(), pair = new Map(); // line index -> city index
@@ -89,8 +91,10 @@ export function applyCityLists(data, placement) {
     data.signals.push(d);
     out.signals.cityOnly.push({ i: data.signals.length - 1, s: Math.round(c.s), rule: c.rule, id: c.id });
   });
-  // the facing switches' contacts and signs
+  // the facing switches' contacts and signs; every city stop point the route passes, served or not (a contact keeps
+  // clear of them all: src/game.js _contactPos, tools/city_placement.py passed_points)
   if (placement.switches) data.citySwitches = along.switches(placement.switches);
+  data.cityStopPoints = cityStops.map((c) => c.s);
   out.switches = data.citySwitches?.length ?? null;
   // crossings
   const before = data.crossings.length;

@@ -11,6 +11,9 @@
 export const AHEAD = 12;
 // m: a crossing this near after one is the same (tools/placement.py CROSSING_GAP)
 const CROSSING_GAP = 25;
+// m: a distant signal stands this far before its main signal along the way the route came, and not within DISTANT_FIRST
+// of the route's start (src/game.js _initDistantSignals; tools/city_placement.py DISTANT_BACK, DISTANT_FIRST)
+const DISTANT_BACK = 120, DISTANT_FIRST = 30;
 
 export class PlacementAlong {
   // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
@@ -75,8 +78,8 @@ export class PlacementAlong {
   }
 
   // The signals the route passes, by their s0, as the line file's `signals`: { id, s0, s (the stop line), cross, edge,
-  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule, goDir?, distant? (its distant signal's s, #1057),
-  // backCross? (the opposite track's place [edge, m]: read along the back route) } at the route's s
+  // farEdge?, demand?, drop?, hang?, head (the stop's timetable id), rule, goDir?, distant? (its distant signal's s or null, #1057),
+  // backCross? (the opposite tracks' places [[edge, m], ...], nearest first: read along the back route) } at the route's s
   // (tools/city_placement_check.py walk_signals: the record the route reads, its stop line passed the record's way).
   signals(list) {
     const out = [];
@@ -84,7 +87,7 @@ export class PlacementAlong {
       const d = { id: r.id, s0, s: at, cross: this.sEither(r.cross), edge: this.sEither(r.edge), rule: r.rule };
       if (r.farEdge) d.farEdge = this.sEither(r.farEdge);
       for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross']) if (r[k] !== undefined) d[k] = r[k];
-      if (r.goDir !== undefined) d.distant = r.distant ? this.sEither(r.distant) : null;
+      if (r.goDir !== undefined) d.distant = r.distant && at - DISTANT_BACK >= DISTANT_FIRST ? at - DISTANT_BACK : null;
       out.push(d);
     }
     return out.sort((a, b) => a.s0 - b.s0);

@@ -24,11 +24,14 @@ edge's first node, -1 back. The page reads a list along any route by its edges (
 **Signals** (`signals`): one where walks find it on the same edge and direction within SAME m of each other (its `s0`);
 `id` OSM's first traffic signal of its junction, `dir` the way at `at`; `goDir` the way its GO aspect shows (src/game.js:
 the route's heading TURN rad or more left or right from 5 m before the conflict to 30 m past it, else straight),
-`distant` where its distant signal stands where one does (src/game.js _initDistantSignals: DISTANT_BACK m before it
-where the tightest radius DISTANT_LOOK m before it is under DISTANT_R m, not within DISTANT_FIRST m of the walk's start,
-DISTANT_GAP m past the last one's main signal, nor with another signal within DISTANT_CLEAR m before it), `backCross`
-where the opposite track passes its conflict (the nearest track within BACK_REACH m running the other way: oncoming trams
-stop there on red; #1057). Where the walks through it decide differently
+`distant` true where a distant signal stands before it (src/game.js _initDistantSignals: where the tightest radius
+DISTANT_LOOK m before it is under DISTANT_R m, not within DISTANT_FIRST m of the walk's start, DISTANT_GAP m past the
+last one's main signal, nor with another signal within DISTANT_CLEAR m before it), DISTANT_BACK m before it along the
+way each route came, which the route measures (approaches meeting before the signal would put a place on tracks a
+few m apart, line 23 s 7685: one route's not on the other's), `backCross`
+where the opposite track passes its conflict (every track within BACK_REACH m running the other way, nearest first, one
+place each: oncoming trams stop there on red; a route takes the first its back route passes, so a junction's turning
+tracks beside the straight one do not hide it; #1057). Where the walks through it decide differently
 (their routes part before the conflict ahead, or the stops before it differ), the record is the one of the most trips
 and `ways` holds the rest by the leg the walks leave the track they share by (`leg`: the end key `edge*2+end` of the
 edge entered, src/trackGraph.js endKey; null: the walk ends first) or, where they part only behind it, by the leg
@@ -46,7 +49,9 @@ direction; and the roads and footways over the track (`roads`): where each OSM w
 **Switches** (`switches`, #1057): each facing switch a walk passes the way it faces it, keyed by its trunk (`trunk`: the
 end key `edge*2+end` it is faced from, src/trackGraph.js), `dir` and `at` its fork on the edge arrived by: where the
 overhead contact that works it hangs (`contact`: src/game.js's rule, CONTACT_BACK m before the switch, moved out of
-where a tram stands at a stop or a signal with its pantograph under it, PANTO m behind the front, and a contact of a
+where a tram stands at a stop or a signal with its pantograph under it, PANTO m behind the front: the walk's own stops
+and every stop of the city's list whose stop point it passes, as the contact hangs in the wire for every tram there,
+the line 17 of Vozovna Kobylisy that passes U864Z4P without stopping too; and a contact of a
 switch following within FOLLOW m at least CONTACT_GAP m after the one before), so its sign too (src/gameView.js: a
 contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BACK m before it), and for a speed switch
 of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
@@ -546,11 +551,11 @@ def heading_on(w, s, span):
 
 
 def radius_on(w, s):
-    """src/route.js radiusAt: the radius at the nearest 5 m (tools/cant.py radius: the turn over 16 m), memoised."""
-    k = max(0, min(math.ceil(w.length / 5), round(s / 5)))
+    """src/route.js _radius: the radius at the nearest metre (tools/cant.py radius: the turn over 16 m), memoised."""
+    k = max(0, min(math.ceil(w.length), round(s)))
     cache = w.__dict__.setdefault("_radii", {})
     if k not in cache:
-        m = k * 5
+        m = k
         a, b = heading_on(w, m - 8, 4), heading_on(w, m + 8, 4)
         d = math.acos(max(-1.0, min(1.0, a[0] * b[0] + a[1] * b[1])))
         cache[k] = 16 / d if d > 1e-4 else 1e6
@@ -566,22 +571,24 @@ def go_dir(w, cross):
 
 
 def back_cross(net, run, x, y, hx, hy, reach=BACK_REACH):
-    """[edge, m] of the nearest track within `reach` m of (x, y) that trams run against the heading (hx, hy) (the way
-    they run there, data/city.speeds.json `dir`, both where it is not known: within 60° of the opposite), or None:
-    where oncoming trams stop on the signal's red (src/route.js nearestOnHeading on the line's back route)."""
-    best = None
+    """[[edge, m], ...] of the tracks within `reach` m of (x, y) that trams run against the heading (hx, hy) (the way
+    they run there, data/city.speeds.json `dir`, both where it is not known: within 60° of the opposite), each at its
+    nearest point, nearest first, or None: where oncoming trams stop on the signal's red. A route takes the first of
+    them its back route passes (src/route.js nearestOnHeading on the line's back route: within a junction the turning
+    tracks lie nearer than the straight one it runs)."""
+    found = []
     for e in net.tree.query(Point(x, y).buffer(reach)):
         e = int(e)
         m = net.project(e, x, y)
         px, py = net.at(e, m)
         dd = math.hypot(px - x, py - y)
-        if dd >= reach or (best and dd >= best[0]):
+        if dd >= reach:
             continue
         ex, ey = net.heading(e, m)
         if not any((ex * hx + ey * hy) * r < -0.5 for r in ((run[e],) if run[e] else (1, -1))):
             continue
-        best = (dd, e, m)
-    return None if best is None else [best[1], r2(best[2])]
+        found.append((dd, e, m))
+    return [[e, r2(m)] for _, e, m in sorted(found)] or None
 
 
 def signal_ways(w, net, placed, run):
@@ -626,7 +633,7 @@ def signal_record(w, d, st, more=None):
     if more:
         rec["goDir"] = more["goDir"]
         if more["distant"] is not None:
-            rec["distant"] = at(more["distant"])
+            rec["distant"] = True
         if more["backCross"] is not None:
             rec["backCross"] = more["backCross"]
     return (e0, d0, m0), rec
@@ -657,13 +664,18 @@ def same_decision(a, b, net, tol=None):
     on the ground (the same point read on two walks lands on either side of a node, or a few cm apart); s0, OSM's
     place, is not a decision."""
     tol = PLACE_TOL if tol is None else tol
-    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head", "goDir")):
+    if any(a.get(k) != b.get(k) for k in ("rule", "demand", "drop", "hang", "head", "goDir", "distant")):
         return False
-    for k in ("at", "cross", "edge", "farEdge", "distant", "backCross"):
+    for k in ("at", "cross", "edge", "farEdge", "backCross"):
         pa, pb = a.get(k), b.get(k)
         if (pa is None) != (pb is None):
             return False
-        if pa is not None and math.dist(net.at(*pa), net.at(*pb)) > tol:
+        if pa is None:
+            continue
+        if k == "backCross":    # (a list of places)
+            if len(pa) != len(pb) or any(math.dist(net.at(*qa), net.at(*qb)) > tol for qa, qb in zip(pa, pb)):
+                return False
+        elif math.dist(net.at(*pa), net.at(*pb)) > tol:
             return False
     return True
 
@@ -854,6 +866,26 @@ def frog_on(w, net, s, leg):
         if line.distance(Point(x, y)) >= GAUGE:
             return d if d >= FROG_RANGE[0] else None
     return None
+
+
+def stop_points_by_edge(stops):
+    """The city's stop records' stop points by (edge, dir): {(e, d): [m, ...]}."""
+    out = defaultdict(list)
+    for st in stops:
+        if st.get("point"):
+            out[(st["point"][0], st["dir"])].append(st["point"][1])
+    return out
+
+
+def passed_points(w, points):
+    """The walk's s of every stop point (stop_points_by_edge) it passes, by s (src/cityLists.js: the city's stops along
+    the route, data.cityStopPoints)."""
+    out = []
+    for e, d, f, t, s0, _ in w.pieces:
+        for m in points.get((e, d), ()):
+            if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
+                out.append(s0 + abs(m - f))
+    return sorted(out)
 
 
 def walk_switches(w, net, passes, targets, placed, speed_switches=()):
@@ -1162,13 +1194,12 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             key, rec = signal_record(w, sd, st, more[i])
             if w.gives(key[0], key[1]):
                 recs.append((key, rec))
-        sws = walk_switches(w, net, passes, targets, placed, sp)
         if wi >= len(walks):
             extra_out.append({"walk": w, "signals": placed, "records": recs, "stops": st, "targets": targets, "C": C,
-                              "raw": raw, "cross": cross, "switches": sws})
+                              "raw": raw, "cross": cross})
             continue
         found[wi] = recs
-        sw_found[wi] = sws
+        sw_found[wi] = (targets, placed)
         for s, t in zip(st, targets):
             pe = places[s["k"]]
             if not w.gives(pe["edge"], pe["dir"]):
@@ -1177,10 +1208,17 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 stop_found[s["id"]] = (w.trips, wi, s, t)
     log(f"placed along the walks ({time.time() - t0:.0f} s)")
     signals, n = merge_signals(walks, found, net)
-    switches, n_sw = merge_switches(walks, sw_found, net)
     out_stops = []
     for sid, (_, wi, s, t) in sorted(stop_found.items()):
         out_stops.append(stop_record(walks[wi], s, t, vienna_of(walks[wi], srv, s, t), places[s["k"]]))
+    # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
+    points = stop_points_by_edge(out_stops)
+    for wi, (targets, placed) in sw_found.items():
+        w = walks[wi]
+        sw_found[wi] = walk_switches(w, net, passes, targets + passed_points(w, points), placed, sp)
+    for x in extra_out:
+        x["switches"] = walk_switches(x["walk"], net, passes, x["targets"] + passed_points(x["walk"], points), x["signals"], sp)
+    switches, n_sw = merge_switches(walks, sw_found, net)
     rules = Counter(s["rule"] for s in signals)
     log(f"signals: {len(signals)} {dict(rules)}; {n['with ways']} decided per way out ({n['legs whose walks differ']} legs whose "
         f"walks still differ, {n["walks read as the most trips'"]} walks that differ with no leg of their own); stops: {len(out_stops)} of {len(stops)}, {sum(1 for s in out_stops if s['sign'] is None)} "

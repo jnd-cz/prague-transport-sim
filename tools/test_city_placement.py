@@ -247,11 +247,12 @@ class SignalWays(unittest.TestCase):
              "passes": [], "nodes": {"xy": [], "kind": []}}
         net = cp.Net(g)
         # (double track, each run one way: east on edge 0, west on edge 1 drawn westward; not our own)
-        self.assertEqual(cp.back_cross(net, [1, 1], 100, 0, 1, 0), [1, 100.0])
+        self.assertEqual(cp.back_cross(net, [1, 1], 100, 0, 1, 0), [[1, 100.0]])
         # (edge 1 run against its drawing, east: no opposite track)
         self.assertIsNone(cp.back_cross(net, [1, -1], 100, 0, 1, 0))
-        # (single track run both ways: itself)
-        self.assertEqual(cp.back_cross(net, [0, 1], 100, 0, 1, 0), [0, 100.0])
+        # (edge 0 run both ways: itself as well, nearest first; a route takes the first its back route passes)
+        self.assertEqual(cp.back_cross(net, [0, 1], 100, 0, 1, 0), [[0, 100.0], [1, 100.0]])
+        self.assertEqual(cp.back_cross(net, [0, 1], 100, 2.5, 1, 0), [[1, 100.0], [0, 100.0]])
 
 
 class Check(unittest.TestCase):

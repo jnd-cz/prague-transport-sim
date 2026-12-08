@@ -74,16 +74,31 @@ def tool_switches(pieces, switches):
     as the page's GraphRoute measures them)."""
     import city_placement_check as cpc
     w = walk_of(pieces)
-    return [[r["id"], s, cpc.on_walk(w, r["contact"])] for s, r in cpc.walk_switches(w, switches)]
+    return [[r["id"], scaled(w, s), scaled(w, cpc.on_walk(w, r["contact"]))] for s, r in cpc.walk_switches(w, switches)]
+
+
+def scaled(w, s):
+    """A walk's s (its piece's s0 plus the edge metres in) as the page's GraphRoute gives it: the metres in scaled by
+    the piece's (s1 - s0) / |to - from|, which the file's rounding leaves off 1 (0.04 m on a long piece of line 23)."""
+    if s is None:
+        return None
+    for _, _, f, t, s0, s1 in w.pieces:
+        if s0 - 1e-6 <= s <= s0 + abs(t - f) + 1e-6:
+            return s0 + (s - s0) * ((s1 - s0) / abs(t - f) if abs(t - f) > 1e-9 else 1.0)
+    return s
 
 
 def walk_of(pieces):
+    """The route's pieces as a walk, measured as the page's GraphRoute measures them: by the line file's s0/s1 where
+    it has them (|to - from| summed drifts from those by the file's rounding, 0.1 m over line 9's 20 km)."""
     import city_placement as cp
     w = cp.Walk.__new__(cp.Walk)
     w.pieces, s = [], 0.0
-    for e, d, f, t, _, _ in pieces:
-        w.pieces.append((e, d, f, t, s, s + abs(t - f)))
-        s += abs(t - f)
+    for e, d, f, t, s0, s1 in pieces:
+        if s0 is None:
+            s0, s1 = s, s + abs(t - f)
+        w.pieces.append((e, d, f, t, s0, s1))
+        s = s1
     w.starts = [p[4] for p in w.pieces]
     w.on = defaultdict(list)
     for k, p in enumerate(w.pieces):
@@ -127,11 +142,13 @@ class Along(unittest.TestCase):
                     for k, g in got.items():
                         want_sw = tool_switches(d["route"][k], pl.get("switches") or [])
                         got_sw = g["switches"]
-                        if [x[0] for x in got_sw] != [x[0] for x in want_sw] or any(
-                                abs(x[1] - y[1]) > 0.01 or (x[2] is None) != (y[2] is None) or (x[2] is not None and abs(x[2] - y[2]) > 0.01)
-                                for x, y in zip(got_sw, want_sw)):
+                        def off(x, y):
+                            return x is None or y is None or x[0] != y[0] or abs(x[1] - y[1]) > 0.01 or (
+                                (x[2] is None) != (y[2] is None)) or (x[2] is not None and abs(x[2] - y[2]) > 0.01)
+                        bad = [(x, y) for x, y in zip(got_sw + [None], want_sw + [None]) if (x or y) and off(x, y)]
+                        if bad:
                             fails.append(f"line {line} {k}: the page's switches differ from the tool's: {len(got_sw)} / "
-                                         f"{len(want_sw)}, first {next((x, y) for x, y in zip(got_sw + [None], want_sw + [None]) if x != y)}")
+                                         f"{len(want_sw)}, {len(bad)} apart, first {bad[0]}")
                         want = tool_records(d["route"][k], pl["signals"])
                         if g["records"] != want:
                             i = next((i for i, (x, y) in enumerate(zip(g["records"], want)) if x != y), min(len(want), len(g["records"])))

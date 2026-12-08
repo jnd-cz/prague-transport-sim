@@ -669,7 +669,9 @@ export class Game {
     let lastS = -1e9;
     for (const sig of this.signals) {
       let minR = Infinity;
-      for (let s = sig.s - 140; s < sig.s - 20; s += 10) minR = Math.min(minR, this.route.radiusAt(s));
+      // (at the nearest metre, not radiusAt's 5 m grid: a grid from the route's start samples a curve ending at the
+      // look's edge apart from the build's, which reads from its walk's start; tools/city_placement.py radius_on)
+      for (let s = sig.s - 140; s < sig.s - 20; s += 10) minR = Math.min(minR, this.route._radius(s));
       const ds = sig.s - 120;
       if (minR > 110 || ds < 30 || ds - lastS < 60) continue;
       if (this.signals.some((o) => o !== sig && o.s > ds - 20 && o.s < sig.s)) continue;
@@ -777,7 +779,9 @@ export class Game {
   // there it is moved back before the standing area, as on the real network.
   _contactPos(sSwitch) {
     const P = PANTO_FROM_FRONT, zones = [];
-    for (const st of this.stops) zones.push([st.target - 20 - P - 3, st.target + 12 - P + 2]);
+    // (the line's stops, and on the city's lists every stop point the route passes, served or not: the contact hangs
+    // in the wire for every tram stopping there; tools/city_placement.py passed_points)
+    for (const t of [...this.stops.map((st) => st.target), ...(this.data.cityStopPoints || [])]) zones.push([t - 20 - P - 3, t + 12 - P + 2]);
     for (const g of this.signals) zones.push([g.s - 3 - 18 - P, g.s - P + 1]);
     let c = sSwitch - 22;
     for (let k = 0; k < 3; k++) {
