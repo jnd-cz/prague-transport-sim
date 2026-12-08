@@ -153,12 +153,13 @@ DRIVE = """async () => {
   const n2 = R.nextSwitch(4000);
   out.second = n2 && { dist: n2.dist, legs: n2.legs.length, set: n2.set };
   if (!n2) return out;
-  const want = n2.legs[(n2.set + 1) % n2.legs.length];
+  // (its corner's next way out, src/freeRide.js: at a junction's corner every switch of it; its first switch's leg)
+  const way2 = n2.paths[(Math.max(0, n2.at) + 1) % n2.paths.length], want = way2.steps[0][1];
   // (thrown by the ride's key where it is within the key's reach, else asked of the ride)
   const before = R.thrown;
   if (n2.dist < 400) { tap('Tab', 'Tab'); out.byKey = true; }
   out.thrown = R.thrown > before || R.throwNext(null, 4000);
-  out.routed = R.route.pieces[n2.piece + 1].entry === want;
+  out.routed = way2.steps.every(([w, leg]) => R.route.pieces.find((p, j) => j >= n2.piece && p.facing === w)?.leg === leg);
   past(n2);
   out.took2 = { edge: R.route.pieces[n2.piece + 1].edge, leg: want >> 1, lies: n2.sw.set === want, at: here(), wrong: R.place.log.wrong, passed: R.place.log.passed };
   // braked to a stand
