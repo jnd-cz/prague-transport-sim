@@ -119,7 +119,9 @@ function styleOn(route, ground, n, x, y) {
   return ground.profile.onBack(n.s, lateralOf(route, n, x, y)) ? ground.styles.atBack(n.s) : ground.styles.at(n.s);
 }
 
-export async function buildWorld(scene, data, route, ground, onPart = null) {
+// `tileObjects`: the buildings and the trees are the city's tiles' (src/tileObjects.js, #1145): of the buildings only
+// the bridge models are built here, and no tree.
+export async function buildWorld(scene, data, route, ground, onPart = null, { tileObjects = false } = {}) {
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
   group.userData.near = new NearBatches(); // the small things drawn near the camera only (src/nearbatch.js, #610)
@@ -418,11 +420,11 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   buildRoadPortals(group, mouths, ground.terrain);
   await mark('bridges + tunnels');
 
-  if (data.geo?.buildings?.arr) buildLod2(group, data, route, ground);
-  else buildOsmBuildings(group, data, route, ground);
+  if (data.geo?.buildings?.arr) buildLod2(group, data, route, ground, tileObjects);
+  else if (!tileObjects) buildOsmBuildings(group, data, route, ground);
   await mark('buildings');
 
-  const trees = buildTrees(group, data, ground, trackDist);
+  const trees = tileObjects ? { setWeather() {} } : buildTrees(group, data, ground, trackDist);
   await mark('trees');
   buildCatenary(group, data, route, ground, trackDist);
   await mark('catenary');

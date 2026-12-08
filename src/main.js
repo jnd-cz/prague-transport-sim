@@ -8,6 +8,7 @@ import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
+import { TileObjects } from './tileObjects.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
@@ -82,6 +83,9 @@ try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
+// (`?objects=tiles`, with the tiles' ground: the buildings and the trees drawn from the city's tiles as the window
+// holds them, not built from the line's files at the start, #1145)
+const tileObjects = tiled && params.get('objects') === 'tiles';
 for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
@@ -233,7 +237,7 @@ window.addEventListener('resize', resize);
 resize();
 
 // ------------------------------------------------------------------ weather and the view
-let world = null, landmarks = null;
+let world = null, landmarks = null, objects = null; // (objects: what the tiles draw, src/tileObjects.js)
 // the sky, the light, the rain and the snow (src/weather.js)
 const weather = new Sky({ scene, camera, sky, sun, hemi });
 const view = makeView(); // (the cab's or the outside view, where the head is turned, the zoom: src/cameras.js)
@@ -244,7 +248,12 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 async function buildCity() {
   await load.parts(WORLD_PARTS);
   if (data.features) loadFurniturePack();
-  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
+  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects });
+  if (tileObjects) {
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees'] });
+    const setWeather = world.userData.setWeather;
+    world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
+  }
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
@@ -953,6 +962,8 @@ function frame(now) {
   }
   if (review) review.update(dt);
   if (world) groundTiles.tick(now, camera, route, previewS ?? tram.s, scene.fog.far);
+  // (what stands on the tiles to the fog's end round the camera, as the line's own world stood)
+  objects?.tick(now, [camera.position.x, -camera.position.z], scene.fog.far);
   // (headless, once a second: every frame, the city drawn in software WebGL took most of a check's CPU,
   // about 9 cores for one page; nothing the checks read depends on drawing, #104)
   const lazy = idle();

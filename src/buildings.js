@@ -283,7 +283,8 @@ export function lod2Materials() {
   return { classes, roof: weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side }), { snow: GROUND_SNOW }) };
 }
 
-export function buildLod2(group, data, route, ground) {
+// `bridgesOnly`: the bridge models alone (the buildings are the tiles', src/tileObjects.js, #1145)
+export function buildLod2(group, data, route, ground, bridgesOnly = false) {
   const geo = data.geo.buildings, arr = geo.arr, q = geo.q;
   const { classes: CLASSES, roof: roofMat } = lod2Materials();
   // OSM footprints say what a building is (church, apartments, warehouse ...)
@@ -410,6 +411,7 @@ export function buildLod2(group, data, route, ground) {
     let v = ch.v;
     for (const [bi, count] of ch.b.entries()) {
       const isBridge = ch.k?.[bi] === 1; // Mosty 3D: concrete, never lifted or sunk
+      if (bridgesOnly && !isBridge) { v += count; bIndex++; continue; }
       // decode this building
       let xs = new Float32Array(count), ys = new Float32Array(count), zs = new Float32Array(count);
       let zmin = Infinity;
