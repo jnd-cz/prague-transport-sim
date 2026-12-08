@@ -568,6 +568,25 @@ def pull(cfg, connect):
         ftp.quit()
 
 
+def record_deploy(cfg, commit, local, up, size, gone, check=None):
+    """The target's last deploy, for the overview (#1142; sysinfo.deploys_dir()/TARGET.json): the commit and its tag,
+    the data snapshot, when, the site's files and bytes as served (the packed ones compressed), what this deploy sent
+    and deleted, and what the check after it said. No host, user or name."""
+    import sysinfo
+    version = json.loads(local["version.json"])
+    rec = {"target": cfg["name"], "public": bool(cfg.get("public")), "url": cfg.get("url"), "commit": commit,
+           "tag": tag(commit) or None, "subject": version.get("subject"), "data": (version.get("data") or {}).get("snapshot"),
+           "at": datetime.datetime.now().timestamp(), "files": len(local),
+           "bytes": sum(len(v) if isinstance(v, bytes) else os.path.getsize(v) for v in local.values()),
+           "uploaded": len(up) + 1, "uploadedBytes": size, "deleted": len(gone), "check": check}
+    d = sysinfo.deploys_dir(ROOT)
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f"{cfg['name']}.json")
+    with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(rec, fh, ensure_ascii=False, indent=1)
+    os.replace(path + ".tmp", path)
+
+
 def status(url, path=""):
     """The HTTP status of url + path without a login."""
     try:
@@ -694,15 +713,20 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
             ftp.quit()
         except (ftplib.Error, OSError):
             pass
+    said = None
     if cfg.get("url") and public:
         bad = public_ok(cfg["url"])
-        print(f"{cfg['url']}: " + ("the page served, no review tools, notes unreadable" if not bad else "WRONG: " + "; ".join(bad)))
-        if bad:
-            raise SystemExit(1)
+        said = "the page served, no review tools, notes unreadable" if not bad else "WRONG: " + "; ".join(bad)
+        print(f"{cfg['url']}: {said}")
     elif cfg.get("url"):
+        bad = None
         code = protected(cfg["url"])
         note = "protected" if code == 401 else "NOT PROTECTED: set a password in Plesk (Password-Protected Directories)" if code == 200 else ""
-        print(f"{cfg['url']}: version.json without a login answers {code} {note}")
+        said = f"version.json without a login answers {code} {note}".strip()
+        print(f"{cfg['url']}: {said}")
+    record_deploy(cfg, commit, local, up, size, gone, said)
+    if cfg.get("url") and public and bad:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

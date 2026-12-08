@@ -79,12 +79,37 @@ function waiting(sets) {
         s.lines.map((l) => [' · ', h('a', { href: `index.html?line=${encodeURIComponent(l)}&review${s.ids ? '' : `=${encodeURIComponent(s.file)}`}&todo` }, `line ${l}`)])))))
       : none('no findings wait'))
     : none(sets ? `the review index did not load (${sets.error})` : 'counting…');
-  const n = w.questions.length + w.needsUser.length + w.readyPrs.length + total;
+  const n = w.questions.length + w.needsUser.length + w.openPrs.length + total;
   fill('ov-waiting', h('h2', {}, `Waiting for you${n ? ` (${n})` : ''}`),
-    h('h3', {}, 'PRs ready to merge'), w.readyPrs.length ? h('ul', {}, w.readyPrs.map((p) => h('li', {}, gh('pull', p.pr), ' ', p.title))) : none('none'),
+    h('h3', {}, 'Open PRs'), w.openPrs.length ? h('ul', { id: 'ov-prs' }, w.openPrs.map((p) => h('li', {}, gh('pull', p.pr), ' ', chip(p.draft ? 'draft' : 'ready', p.draft ? '' : 'done'), p.title))) : none('none'),
     h('h3', {}, 'Questions in PRs'), q.length ? q : none('none'),
     h('h3', {}, 'Issues labelled needs-user'), w.needsUser.length ? h('ul', {}, w.needsUser.map((i) => h('li', {}, gh('issues', i.number), ' ', i.title, cardsOf(sets, i.number)))) : none('none'),
     h('h3', {}, 'Review findings'), setList);
+}
+
+// a bar of how much of its expected time something has run, with the share said; full and red past it
+function bar(since, expect, late) {
+  if (!since || !expect) return '';
+  const f = Math.max(0, (now() - since) / expect);
+  return h('div', { class: 'bar' }, h('progress', { max: '1', value: String(Math.min(1, f)), class: late || f > 1 ? 'late' : null }),
+    h('span', {}, `${Math.round(f * 100)} % of ${mins(expect)}`));
+}
+
+// a running rebuild's steps (tools/overview.py rebuild_progress): those ended, each one running with its last output
+function steps(p) {
+  if (!p) return '';
+  const one = (s) => h('div', { class: 'step' },
+    h('div', { class: 'facts' }, h('span', {}, h('b', {}, s.step)),
+      h('span', {}, `running ${s.least ? 'at least ' : ''}`, h('b', {}, ago(s.since))),
+      s.expect ? h('span', {}, 'its last run took ', h('b', {}, mins(s.expect))) : h('span', {}, 'no earlier run recorded'),
+      h('span', { class: now() - s.out > 600 ? 'wait' : '' }, 'last output ', h('b', {}, `${ago(s.out)} ago`))),
+    s.least ? '' : bar(s.since, s.expect),
+    s.tail ? h('div', { class: 'tail' }, s.tail) : '');
+  return [h('div', { class: 'facts steps' }, h('span', {}, 'steps ended: ', h('b', {}, `${p.ran} ran`), `, ${p.skipped} skipped (as their last run)`),
+    p.failed.length ? h('span', { class: 'bad' }, `failed: ${p.failed.join(', ')}`) : ''),
+  p.running.length ? p.running.map(one) : h('div', { class: 'dim' }, 'between steps'),
+  p.last.length ? h('details', {}, h('summary', {}, `the last ${p.last.length} steps that ran`),
+    h('ul', {}, p.last.slice().reverse().map((r) => h('li', {}, `${r.where} ${r.step}: ${mins(r.secs || 0)}, ended ${clock(r.end)}`)))) : ''];
 }
 
 function heavy() {
@@ -92,7 +117,7 @@ function heavy() {
   const jobs = q.jobs.map((j) => {
     const run = j.state === 'running';
     const exp = j.expect ? `${mins(j.expect)}${j.expectFrom === 'history' ? ' (history)' : ''}` : 'not known';
-    return h('div', { class: 'card' },
+    return h('div', { class: 'card', 'data-job': String(j.pid) },
       h('div', { class: 'top' }, h('b', {}, j.what), chip(j.state, run ? 'done' : 'wait'), chip(j.share ? `shared ${Math.round(j.share.gb)} GB, ${j.share.cores} cores` : 'alone'),
         j.late ? chip('past its expected time', 'bad') : ''),
       h('div', { class: 'facts' }, h('span', {}, 'in ', h('b', {}, j.root)),
@@ -101,6 +126,9 @@ function heavy() {
         h('span', {}, 'expected ', h('b', {}, exp)),
         run ? '' : h('span', {}, 'starts ', h('b', {}, j.start ? `~${clock(j.start)}` : 'not known')),
         h('span', {}, 'ends ', h('b', {}, j.late ? 'any moment' : j.finish ? `~${clock(j.finish)}` : 'not known'))),
+      run ? bar(j.since, j.expect, j.late) : '',
+      run && j.steps?.length ? h('div', { class: 'facts' }, h('span', {}, 'in its turn: ', h('b', {}, j.steps.map((s) => s.what).join(', ')))) : '',
+      run ? steps(j.progress) : '',
       j.warn ? h('div', { class: 'bad' }, j.warn) : '');
   });
   const last = q.jobs.reduce((a, j) => (j.finish && j.finish > a ? j.finish : a), 0);
@@ -110,6 +138,34 @@ function heavy() {
       q.jobs.length ? ` · the queue empties ${unknown ? 'at a time not known' : `~${clock(last)}`}` : ''),
     jobs.length ? jobs : none('the queue is empty'),
     q.ended.length ? [h('h3', {}, 'Ended by their watch (24 h)'), h('ul', {}, q.ended.map((e) => h('li', {}, `${e.what} in ${e.root}, ${ago(e.end)} ago after ${mins(e.wall || 0)}: ${e.ended}`)))] : '');
+}
+
+const size = (b) => (b == null ? 'not known' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(b >= 1e7 ? 0 : 1)} MB`);
+const day = (t) => (t ? new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'not known');
+const commit = (c) => h('a', { href: `https://github.com/${repo}/commit/${encodeURIComponent(c)}`, target: '_blank', rel: 'noopener' }, c.slice(0, 7));
+
+// each site's last deploy and the two snapshots (tools/overview.py sites, stores; #1142)
+function sites() {
+  const one = (s) => h('div', { class: 'card', 'data-site': s.name },
+    h('div', { class: 'top' }, h('b', {}, s.name === 'test' ? 'testing' : s.name), chip(s.public ? 'public' : 'behind a login'),
+      s.failed ? chip('the last deploy failed', 'bad') : s.commit ? chip('deployed', 'done') : chip('no deploy known'),
+      s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.url.replace(/^https?:\/\/|\/$/g, '')) : ''),
+    s.commit ? h('div', { class: 'facts' }, h('span', {}, 'version ', h('b', {}, s.tag ? `${s.tag} ` : '', commit(s.commit))),
+      h('span', {}, 'deployed ', h('b', {}, s.at ? `${ago(s.at)} ago` : 'not known'), s.at ? ` (${day(s.at)})` : ''),
+      s.data ? h('span', {}, 'data ', h('b', {}, s.data)) : '',
+      h('span', {}, 'size ', h('b', {}, s.bytes != null ? `${size(s.bytes)}, ${s.files} files` : 'not known until its next deploy')),
+      s.uploaded != null ? h('span', {}, 'that deploy sent ', h('b', {}, `${s.uploaded} files, ${size(s.uploadedBytes)}`), s.deleted ? `, deleted ${s.deleted}` : '') : '') : '',
+    s.subject ? h('div', { class: 'dim' }, s.subject) : '',
+    s.failed ? h('div', { class: 'bad' }, 'failed: ', commit(s.failed.commit), s.failed.at ? `, ${ago(s.failed.at)} ago; tried again an hour after` : '') : '',
+    s.check ? h('div', { class: /WRONG|NOT PROTECTED|unreachable/.test(s.check) ? 'bad' : 'dim' }, `after it: ${s.check}`) : '');
+  const kept = (title, d) => h('div', { class: 'card', 'data-store': title },
+    h('div', { class: 'top' }, h('b', {}, title), d ? chip(d.id || '?', 'info') : chip('not known')),
+    d ? [h('div', { class: 'facts' }, h('span', {}, 'updated ', h('b', {}, d.when || 'not known')),
+      h('span', {}, 'size ', h('b', {}, `${size(d.bytes)}, ${d.files ?? '?'} files`)), d.builtAt ? h('span', {}, 'built at ', h('b', {}, d.builtAt)) : ''),
+    d.note ? h('div', { class: 'dim' }, d.note) : ''] : '');
+  const st = snap.store || {};
+  fill('ov-sites', h('h2', {}, 'Sites and data'), (snap.sites || []).length ? snap.sites.map(one) : none('no deploy targets known on the build PC'),
+    kept('Built data (main)', st.data), kept('Source snapshot', st.sources));
 }
 
 function sessions() {
@@ -177,6 +233,7 @@ async function load() {
   repo = snap.repo || repo;
   status();
   heavy();
+  sites();
   sessions();
   board();
   if (!document.querySelector('#ov-waiting h2')) waiting(null);
