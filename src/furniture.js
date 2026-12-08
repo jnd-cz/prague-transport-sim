@@ -33,8 +33,11 @@ export function loadFurniturePack(url = 'assets/furniture/ipr-street.glb') {
   return pack;
 }
 
-// A model's meshes with their transforms within it baked into their geometry: [{ geometry, material }]
-function parts(root) {
+// A model's meshes with their transforms within it baked into their geometry: [{ geometry, material }]; made once a
+// model (`key`), so a tile's furniture shares them (src/tileObjects.js)
+const PARTS = new Map();
+function parts(root, key) {
+  if (PARTS.has(key)) return PARTS.get(key);
   const out = [];
   root.updateMatrixWorld(true);
   root.traverse((o) => {
@@ -45,6 +48,7 @@ function parts(root) {
     if (o.userData.singlePass) o.material.forceSinglePass = true;
     out.push({ geometry: g, material: o.material });
   });
+  PARTS.set(key, out);
   return out;
 }
 
@@ -78,12 +82,12 @@ export async function buildFurniture(data, ground, near = null) {
         const turn = yaw(o.heading ?? 0) + (kind === 'bicycle_parking' ? Math.PI / 2 : 0);
         for (let k = 0; k < n; k++) places.push([o, turn, (k - (n - 1) / 2) * STAND_GAP]);
       }
-      const meshes = parts(root).map(({ geometry, material }) => new THREE.InstancedMesh(geometry, material, places.length));
+      const meshes = parts(root, model).map(({ geometry, material }) => new THREE.InstancedMesh(geometry, material, places.length));
       places.forEach(([o, turn, along], i) => {
         q.setFromAxisAngle(up, turn);
         off.set(0, 0, along).applyQuaternion(q);
         const x = o.x + off.x, y = o.y - off.z;
-        p.set(x, ground.surface(x, y), -y);
+        p.set(x, o.gz ?? ground.surface(x, y), -y); // (a tile's record: the build's ground under it, tools/tile_features.py)
         m.compose(p, q, s);
         for (const mesh of meshes) mesh.setMatrixAt(i, m);
       });

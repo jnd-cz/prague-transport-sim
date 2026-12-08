@@ -196,7 +196,7 @@ function buildingClass(kind, flatShare, height, area) {
   if (flatShare > 0.9 && height < 9 && area > 600) return 'industrial';
   return 'old';
 }
-const CLASS_COLORS = {
+export const CLASS_COLORS = {
   panel: ['#e9e6dc', '#d9dde0', '#efe2c4', '#dfe8d6', '#f0d9c8', '#d7dbe6'],
   church: ['#d8cfb8', '#cbc0a6', '#e2dccb', '#bfb59d'],
   industrial: ['#c9cbcc', '#b8bcbf', '#d6d2c4', '#a9b1b6'],
@@ -268,10 +268,11 @@ export function bridgeWire(data, ground) {
   return ground.wire;
 }
 
-export function buildLod2(group, data, route, ground) {
-  const geo = data.geo.buildings, arr = geo.arr, q = geo.q;
+// the classes' wall materials with their texture's metres (w across, h a storey), and the roofs' material: the line's
+// buildings' (buildLod2) and the tiles' (src/tileObjects.js)
+export function lod2Materials() {
   const side = GFX.side; // (both faces, or ?gfx=front the front ones only, to measure what the back ones cost: #705)
-  const CLASSES = {
+  const classes = {
     // (snow on whatever points up: roofs, ledges)
     old: { mat: weatherize(new THREE.MeshLambertMaterial({ map: facadeTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 3.5, h: 3.2 },
     panel: { mat: weatherize(new THREE.MeshLambertMaterial({ map: panelTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 3.6, h: 2.8 },
@@ -279,6 +280,12 @@ export function buildLod2(group, data, route, ground) {
     industrial: { mat: weatherize(new THREE.MeshLambertMaterial({ map: industrialTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 6, h: 4 },
     glass: { mat: weatherize(new THREE.MeshLambertMaterial({ map: glassTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 1.5, h: 3.6 },
   };
+  return { classes, roof: weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side }), { snow: GROUND_SNOW }) };
+}
+
+export function buildLod2(group, data, route, ground) {
+  const geo = data.geo.buildings, arr = geo.arr, q = geo.q;
+  const { classes: CLASSES, roof: roofMat } = lod2Materials();
   // OSM footprints say what a building is (church, apartments, warehouse ...)
   const osm = new FootprintIndex(data.buildings.map((b) => b.p));
   const kindAt = (x, y) => {
@@ -289,7 +296,6 @@ export function buildLod2(group, data, route, ground) {
   };
   data.buildings.forEach((b, i) => { osm.entries[i].kind = b.k; });
   const counts = {};
-  const roofMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side }), { snow: GROUND_SNOW });
   let bIndex = 0, lifted = 0, total = 0, undersides = 0, surrogates = 0;
   // The IPR shelters stand on the survey's footprints (src/platforms.js, #889); IPR's LOD2 has some shelters as solids of
   // their own (Spojovací A: one covering 11.81 of the footprint's 14.00 m²). A solid over at least SURROGATE_COVER of a

@@ -501,6 +501,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
+    "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.footways.json", "data/city.features.json", "data/city.dtm.json"], "data/city.heads.json", True),
     "ipr_track_scheme": (["data/city.graph.json", "data/city.platforms.json", "raw/in.txt"], "data/city.scheme.json", True),
     "edge_styles": (["data/city.dtm.json", "data/city.platforms.json", "data/city.scheme.json"], "data/city.styles.json", True),
