@@ -35,9 +35,19 @@ the issues.
 
 **W3 is done** (2026-11-19, [#731](https://github.com/jnd-cz/prague-transport-sim/issues/731)). The store holds the five-line checkpoint for the offline ground. The tag `W3` names the measured commit, `0a0a3b0`.
 
-## After W3
+## The order now: to the city's files alone
 
-The first public target is a T3 that can drive the whole Prague tram network in one world. Passengers need connected walks, stops and boarding. The work follows the order agreed in [#731](https://github.com/jnd-cz/prague-transport-sim/issues/731).
+The order of work since batch N (maintainer, 2026-12-08; [#1147](https://github.com/jnd-cz/prague-transport-sim/issues/1147) holds it with its numbers and the issue of each step). The game is to run on the city's files alone: no line file is added to the ones built today, and those go as soon as nothing reads them.
+
+1. **What the page builds at each start, into the build.** The line game draws its world from the city's tiles, layer by layer ([#1145](https://github.com/jnd-cz/prague-transport-sim/issues/1145)); what has no tile layer yet gets one (the overhead line's spans, [#1059](https://github.com/jnd-cz/prague-transport-sim/issues/1059); supports, portals, road ribbons, [#720](https://github.com/jnd-cz/prague-transport-sim/issues/720)); what the page decides along its route is written per edge and direction ([#1055](https://github.com/jnd-cz/prague-transport-sim/issues/1055) lists each with its issue). The timetable's runs stay on the page ([#985](https://github.com/jnd-cz/prague-transport-sim/issues/985)).
+2. **What a line file holds, from the city's files.** The track and its lists from the city, the menu with every route of the feed ([#715](https://github.com/jnd-cz/prague-transport-sim/issues/715) stage D step 8); the placement layer as the one record of what stands on and beside the track ([#1057](https://github.com/jnd-cz/prague-transport-sim/issues/1057), [#1058](https://github.com/jnd-cz/prague-transport-sim/issues/1058), [#1035](https://github.com/jnd-cz/prague-transport-sim/issues/1035), [#973](https://github.com/jnd-cz/prague-transport-sim/issues/973)); `data/index.json` ([#716](https://github.com/jnd-cz/prague-transport-sim/issues/716)); the build without its per-line steps; last the road, lane and footway network ([#1140](https://github.com/jnd-cz/prague-transport-sim/issues/1140), designed first).
+3. **The game's rules on a route over the graph**, last or beside 1 and 2 when a lane is free (they need no build step): the free ride in the menu with a start and an end stop ([#1146](https://github.com/jnd-cz/prague-transport-sim/issues/1146)); stops, the trip's times, signals, scoring and the autopilot on a graph route ([#32](https://github.com/jnd-cz/prague-transport-sim/issues/32), [#34](https://github.com/jnd-cz/prague-transport-sim/issues/34), [#722](https://github.com/jnd-cz/prague-transport-sim/issues/722)); cars, buses and walkers on the city's graphs, then passengers.
+
+Ground fixes go on in batches on their places (below). W4 scenery and the Backlog wait as before.
+
+## After W3 (the order before, [#731](https://github.com/jnd-cz/prague-transport-sim/issues/731); its steps 2 to 4 are now in the order above)
+
+The first public target is a T3 that can drive the whole Prague tram network in one world. Passengers need connected walks, stops and boarding. The work followed the order agreed in [#731](https://github.com/jnd-cz/prague-transport-sim/issues/731).
 
 **First, the fused ground**, stable and free of issues as the immediate goal, with faster iteration over specific problem places ([#757](https://github.com/jnd-cz/prague-transport-sim/issues/757)). A ground rule is tried on named places, each built alone in about a minute (`tools/ground_place.py`, `data/truth.json` `groundPlaces`); the open ground issues are fixed through them and the lines rebuilt once for the batch. The loop is in place and #757 closed on batch E (2026-11-27); each later batch has its own issue, which holds `rebuild` ([batch F](https://github.com/jnd-cz/prague-transport-sim/issues/885)). A tile's ground is made to depend on the tile and its neighbours only, which step 2 builds on.
 
