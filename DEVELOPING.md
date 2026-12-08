@@ -236,7 +236,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 
 | step | writes | what |
 |---|---|---|
-| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
+| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it; with OSM's depot tracks where DI has none, `tools/osm_tracks.py`, #1037), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
 | `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
@@ -982,6 +982,25 @@ controller runs here, #33); no posted speeds or traffic yet. `window.ride` holds
 tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown, and reads the cab: the frame and
 the mirror drawn, the desk's numbers against the tram's, the keys in both control modes, the frogs' and the bell's
 sound, the switch iron at a switch.
+
+**On a timetable's route** (#1017): `&route=22&dir=1` (a line and its direction, 0 by default: of its shapes that way
+the one most trips run by) or `&route=L22V5` (a shape) puts the tram at the route's first stop, on the route's pieces
+of `data/city.routes.json`. The tram asks each switch it faces within 120 m for the route's leg (a route request,
+`src/trackPlace.js` `requestAhead`), so it takes the timetabled way through every junction; the panel says the line,
+where it goes and the route's next stop. A switch thrown against the route (Tab), or its end passed, and it rides on
+free (`ride.left` says where and why). `python -P -E tools/test_route_ride.py` drives line 22 on the tram's own steps,
+then rides every route of the file to its end in the page (574 routes, 8,045 km, 9,350 switches faced, none against
+the route; their 17,127 stops in order, 84 not in the placement).
+
+**The timetable's trams** (#35): the free ride's page runs every vehicle of the pinned feed's first day
+(`src/gtfsRuns.js` vehicleRuns) over the graph (`src/cityRuns.js`): out of its depot's yard, its trips, round each
+terminus to its next trip's first stop, where it stands until it departs, and into its depot after its last. The
+rules the feed leaves to the game are in the module's head (the ways the shortest over the graph, reversing only at a
+dead end or in a yard; the times the feed's minutes spread by metres, 50 km/h at most, late until slack gives it
+back). The ones within 800 m of the player drive on the edges (`src/cityTrams.js`): their route requests hold a
+switch until they have passed it (`Switch.request`'s lock, which the player's ride takes too). `&time=HH:MM` sets the
+clock (08:00 without), `&trams=0` leaves them out. `python -P -E tools/test_city_trams.py` follows a run through a
+terminus turn and a run into its depot, samples every vehicle's day for jumps and drives the near ones for a minute.
 
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script

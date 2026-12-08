@@ -65,6 +65,8 @@ TURN = 16.0              # degrees: two edges at a node continue each other when
                          # toe 875 lie within 5°, 912 within 15°; of 1,492 corners of four-way nodes 95 lie within 20°,
                          # the shallow crossings from 15°: Nádraží Braník's at 21-29°)
 PARALLEL = 5.0           # degrees: ends of one node this near one direction run parallel
+OSM_TURN = 35.0          # degrees, and
+OSM_LOOK = 6.0           # m: the same for one of OSM's edges at one of its nodes (tools/osm_tracks.py)
 GAUNTLET_LOOK = 5.0      # m out along parallel ends where their order across the track is read
 GAUNTLET_RUN = 10.0      # m out along parallel ends where a gauntlet's tracks still lie within its width
 GAP = 2.0                # m: two track ends facing each other this near are one track
@@ -1325,11 +1327,11 @@ class Network:
         p, q = line.interpolate(max(0.0, s - 0.5)), line.interpolate(min(line.length, s + 0.5))
         return (q.x - p.x, q.y - p.y)
 
-    def out_dir(self, e, end):
-        """The unit direction out of edge e's end `end` (0: its start) into the edge, over LOOK m."""
+    def out_dir(self, e, end, look=LOOK):
+        """The unit direction out of edge e's end `end` (0: its start) into the edge, over `look` m."""
         line = self.edges[e]['line']
         p0 = line.coords[0] if end == 0 else line.coords[-1]
-        q = line.interpolate(min(LOOK, line.length) if end == 0 else max(0.0, line.length - LOOK))
+        q = line.interpolate(min(look, line.length) if end == 0 else max(0.0, line.length - look))
         return _unit((q.x - p0[0], q.y - p0[1]))
 
     def _passes(self):
@@ -1388,6 +1390,18 @@ class Network:
         for n, ends in self.at.items():
             if self.nodes[n]['kind'] == 'gap' and len(ends) == 2:
                 self.passes[ends[0]], self.passes[ends[1]] = [ends[1]], [ends[0]]
+        # (OSM's track, tools/osm_tracks.py, #1037: drawn by hand, a switch's branch leaves its track at up to OSM_TURN
+        # over OSM_LOOK m where DI's leaves within TURN over LOOK; a pass with one of OSM's edges at one of its nodes)
+        loose = math.cos(math.radians(180 - OSM_TURN))
+        for n, ends in self.at.items():
+            if not self.nodes[n].get('osm') or len(ends) < 2:
+                continue
+            dirs = {x: self.out_dir(*x, look=OSM_LOOK) for x in ends}
+            for x in ends:
+                for y in ends:
+                    if (y != x and y not in self.passes[x] and 'osm' in (self.edges[x[0]]['src'], self.edges[y[0]]['src'])
+                            and dirs[x][0] * dirs[y][0] + dirs[x][1] * dirs[y][1] <= loose):
+                        self.passes[x].append(y)
         dead = sum(1 for n, ends in self.at.items() if len(ends) >= 2 and all(not self.passes[x] for x in ends))
         self.report['nodes nobody passes'] = dead
         self.report['parallel meets paired'] = paired
@@ -1753,8 +1767,13 @@ def load_network():
 
     def build():
         di, archive = di_tracks.load_sources()
-        return Network(di, di_tracks.switch_tips(), di_tracks.photo_source(), archive, di_tracks.stepped_facts())
-    return kept('network', key, build, code=('di_network.py', 'di_tracks.py'))
+        net = Network(di, di_tracks.switch_tips(), di_tracks.photo_source(), archive, di_tracks.stepped_facts())
+        # (OSM's tram track where DI has none, the depots' halls and fans, joined where they meet: #1037)
+        if osm_local.available():
+            import osm_tracks
+            osm_tracks.extend(net, log=None)
+        return net
+    return kept('network', key, build, code=('di_network.py', 'di_tracks.py', 'osm_tracks.py'))
 
 
 def dense(coords, step=DENSE):
