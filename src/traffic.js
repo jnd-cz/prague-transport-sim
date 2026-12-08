@@ -602,20 +602,29 @@ export class Traffic {
   // once the circle has stood TRAM_CIRCLE s the same, every agent of it standing (no tram dwelling or leaving), the car
   // the tram waits for leaves (fades out, as at the edge of the traffic area), ours's first; never a car driven through
   // the tram. So too a tram whose waits run through cars into a circle of cars it is not of: the circle's car they reach
-  // leaves (#733). Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
+  // leaves (#733). A walker waiting at a kerb is one of a circle as a car is (#1160); it is a car that leaves.
+  // Counted: this.cyclesBroken, game.trafficCycles (the stuck report).
   _tramCircles(dt) {
     const ours = this.game.tram, trams = [ours, ...this.ahead, ...this.oncoming].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
-    const standing = (a) => (a.kind === 'road' ? (a.vNow ?? 0) < STAND_V : (a.v ?? 0) < STAND_V && !(a.dwell > 0) && !a.leaving);
+    // (the walkers waiting at a kerb are of the graph: a car across our track stood for a walker, who waited for a car
+    // standing where its next step went, which waited for our tram, which waited for the first car; and a walker waiting
+    // for our tram held the car it stood behind. Among trams and cars alone no circle was found, and our tram stood for
+    // good: line 22 s 11379, seed 2, and s 8396, seed 5, #1160)
+    const walkers = (this.slots || []).filter((w) => w && w.waitKerb && w.waitFor);
+    const walks = (a) => a.walk !== undefined;
+    const standing = (a) => (walks(a) ? !!a.waitKerb : a.kind === 'road' ? (a.vNow ?? 0) < STAND_V : (a.v ?? 0) < STAND_V && !(a.dwell > 0) && !a.leaving);
     const name = (a) => (a === ours ? 'our tram' : `${a.kind === 'road' ? 'car' : 'tram'}${a.id}`);
+    // (a circle's key: its trams and cars; the walkers at the kerb come and go, one taking the other's place, #1160)
+    const keyOf = (as) => as.filter((a) => !walks(a)).map(name).join('>');
     const now = new Map(), carRing = new Map();
-    for (const ring of circles([...trams, ...cars])) {
+    for (const ring of circles([...trams, ...cars, ...walkers])) {
       const t = ring.includes(ours) ? ours : ring.find((a) => trams.includes(a));
       if (!t) { for (const a of ring) carRing.set(a, ring); continue; }
       if (!ring.every(standing)) continue;
       const car = t.waitFor?.kind === 'road' && ring.includes(t.waitFor) ? t.waitFor : ring.find((a) => a.kind === 'road');
       if (!car) continue;
-      const key = ring.map(name).join('>');
+      const key = keyOf(ring);
       const before = this._tramRings?.get(key);
       now.set(key, { ring, car, t: before ? before.t + dt : 0 });
     }
@@ -631,7 +640,7 @@ export class Traffic {
       while (a?.kind === 'road' && !carRing.has(a) && chain.length < 12) { chain.push(a); a = a.waitFor; }
       const ring = a && carRing.get(a);
       if (!ring || !chain.every(standing) || !ring.every(standing)) continue;
-      const key = chain.map(name).join('>') + ' | ' + ring.map(name).join('>');
+      const key = keyOf(chain) + ' | ' + keyOf(ring);
       const before = this._tramRings?.get(key);
       now.set(key, { ring: [...chain, ...ring], car: a, t: before ? before.t + dt : 0 });
     }
