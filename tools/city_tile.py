@@ -306,6 +306,21 @@ def osm_in(city, box):
     return out
 
 
+def tubes(city, box):
+    """The city's tunnels that reach into the box, in plan (tools/tile_tunnels.py plans, #1152): the whole of each, from
+    the city's whole files, so that a tunnel is the same in every tile it passes. Read once."""
+    if "tubes" not in city._kept:
+        import tile_tunnels
+        need = ("city.heights.json", "city.structures.json", "city.dtm.json")
+        if all(city.has(n) for n in need) and city.file("city.structures.json").get("tunnel_kinds"):
+            under, decks = tile_tunnels.survey_levels(city.file("city.dtm.json"))
+            city._kept["tubes"] = tile_tunnels.plans(city.graph, city.file("city.heights.json"), city.file("city.structures.json"), under, decks)[0]
+        else:
+            city._kept["tubes"] = []
+    b = shapely.box(*box)
+    return [p for p in city._kept["tubes"] if shapely.union_all([p.outline(), *p.approaches()]).intersects(b)]
+
+
 def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin=None, box=None):
     """The tile's slice: {tile, box, graph, tracks, areas ([index in the city's file, the area]), platforms}, and with
     `osm` the city's OSM layers in the box (OSM: roads, buildings, green). The box: the tile and `ring` tiles round it,
@@ -314,7 +329,8 @@ def slice_of(city, e, n, ring=RING, surface=None, survey=True, osm=False, margin
     return {"tile": geo.tile_name(e, n), "box": list(box), "graph": city.graph["build"], "ground": city.ground(box),
             "tracks": [track(city, k, surface) for k in city.edges_in(box)],
             "areas": areas(city, box) if survey and city.has("city.dtm.json") else [],
-            "platforms": platforms(city, box, surface), **(osm_in(city, box) if osm else {})}
+            "platforms": platforms(city, box, surface), "tubes": tubes(city, box) if survey else [],
+            **(osm_in(city, box) if osm else {})}
 
 
 def z_at(t, s):
@@ -367,7 +383,7 @@ def as_line(sl):
     step = sl["tracks"][0]["step"] if sl["tracks"] else 2.0
     return {"line": "city", "tile": sl["tile"], "box": sl.get("box"), "ground": sl.get("ground"), "heights": {"step": step},
             "tracks": [t for t in sl["tracks"] if len(t["p"]) > 1 and all(z is not None for z in t["zs"])],
-            "platforms": sl.get("platforms") or [], **{k: sl[k] for k in OSM if k in sl}}
+            "platforms": sl.get("platforms") or [], "tubes": sl.get("tubes") or [], **{k: sl[k] for k in OSM if k in sl}}
 
 
 def beds_against(sl, line_beds, e, n):

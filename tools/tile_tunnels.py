@@ -1,36 +1,43 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The trams' tunnels through rock for the city's tiles: the vault, the floor and the portal faces (#1059, #31).
+"""The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1152).
 
     python -P -E tools/tile_tunnels.py    # data/tiles/TILE.tunnels.bin, their part of data/tiles.json, the measure
 
-The tiles' ground holds one level a place, the highest: where a track runs through a hill it is the hill, and under it
-the tiles have nothing, the rails hang in the open. A line's world builds the tunnel at every start along its route
-(src/terrain.js rockTunnels, src/structures.js buildRockTunnels). Here the same is built once for every track of the
-city:
+The tiles' ground holds one level a place, the highest: over a tunnel it is the street, the car park or the hill over
+it, and under that the tiles have nothing, the rails lie under the ground. Here each tunnel is built once, as a
+structure of its own, whatever stands over it:
 
-- **Which:** a stretch of an edge OSM has in a tunnel (data/city.structures.json `tunnels`) MIN_LEN m or longer, over
-  which the tiles' ground stands ROCK_OVER m or more over the rails on average, read every 4 m (the page: the
-  terrain's grid over the profile). The other stretches run under a building, a deck or a street, whose own floor
-  the ground has.
-- **One tunnel for its tracks:** stretches whose middles lie within TOGETHER m of each other are one tunnel, built
-  about the longest one's line (its axis).
-- **The width:** from the survey's underground areas near it (data/city.dtm.json, level under 0: the Vysehrad tunnel's
-  road, footway and kerb), 0.3 m past them; where it has none, from the tunnel's tracks, SIDE m past the outer ones.
-- **The vault:** walls from 0.3 m under the rails to SPRING m over them and a half ellipse over the whole width, no
-  higher than RISE m (the Vysehrad tunnel: a stone semicircle springing low; the maintainer's photo, src/structures.js),
-  every STEP m along the axis at the axis's top of rail.
-- **The floor:** the survey's underground areas, each at the axis's top of rail there: a road ROAD_UNDER m under it,
-  so that the rails' heads stand out of it (the page lays it 0.12 m over the profile, whose rails it draws higher),
-  a footway or a kerb KERB_OVER m over it; and under them a strip of the whole width 0.3 m under the rails, the
-  floor of a tunnel with no survey and what shows between the survey's areas.
-- **The portals:** at each end, a face from the vault up to the ground over it (no lower than 0.6 m over the vault's
-  crown), and the rock's face up to REACH m either side as far as the ground stands over the rails there: where the
-  hill ends (the river's side at Vysehrad) the face ends with it.
+- **Which** (the decision is per structure and is printed for every one): the stretches of the edges OSM has in a
+  tunnel of its own (data/city.structures.json `tunnels` whose `tunnel_kinds` say `tube`; a `hall`, a track under a
+  roof or in a building, is its building's). An edge's runs JOIN m or nearer end to end are one stretch (OSM's ways lie
+  3-5 m off the tracks underground, drawn with no picture, and the runs break), and stretches that lie beside a longer
+  one, BESIDE m or nearer, are its other tracks: one tunnel, built about the longest stretch's line (its axis). A
+  tunnel MIN_LEN m or longer is built unless the survey has a deck over it (data/city.dtm.json, level 1 and up, over
+  DECK_SHARE of its length): that one is an underpass under a bridge, its floor the ground's and its roof the
+  bridge's (#449).
+- **Where its tube comes from** (`source`): `surveyed` where the survey has its floor (the underground areas, level
+  under 0, over SURVEYED of its length: Vysehrad's road and kerbs, the tram's own area at Barrandov and Trebenicka):
+  the width at every ring is the areas' across the axis there, PAST m past them; else `fitted`: SIDE m past the outer tracks.
+- **Its shape** (`shape`): `round`, walls to SPRING m over the rails and a half ellipse over the width, no higher than
+  RISE m (the Vysehrad tunnel: a stone semicircle springing low; the maintainer's photo, src/structures.js), or
+  `square`, a box BOX m clear, lower where the ground over it leaves less (ROOF_UNDER m of slab under the ground, no
+  lower than LOW). The rule: round where the ground stands ROCK_OVER m or more over the rails at the middle of its
+  length (a tunnel driven through a hill), else square (built in a cut and covered). A fact overrules it:
+  data/truth.json `tunnels`, by a point on the tunnel.
+- **The floor:** the survey's underground areas, each at the axis's top of rail there: a road or the tram's area
+  ROAD_UNDER m under it, so that the rails' heads stand out of it, a footway or a kerb KERB_OVER m over it; and under
+  them a strip of the whole width 0.3 m under the rails, the floor of a tunnel with no survey.
+- **The portals:** at each end a face from the tube up to the ground over it (no lower than 0.6 m over the tube's top);
+  beside a round tube the rock's face up to REACH m either side as far as the ground stands over the rails there. A
+  square tube's sides are the cutting's walls, the ground's own (tools/ground_mesh.py leaves the mouth open in them).
+
+`plans()` is what tools/ground_mesh.py reads of a tunnel to make the ground agree with it: its outline, its mouths, its
+rails' level and its roof.
 
 **A tile's file** (tools/tile_file.py), beside its ground's, in the tile the tunnel's middle lies in: the header holds
-the origin `o` and `runs` [[vertices, r, g, b, inside]] (a run's colour in 0..255; inside 1: the vault and the floor,
-dry and lit from both sides; 0: the portal's stone, in the weather); the payload Float32 x, y, z per vertex from `o`,
-three a triangle.
+the origin `o`, `runs` [[vertices, r, g, b, inside]] (a run's colour in 0..255; inside 1: the tube and the floor,
+dry and lit from both sides; 0: the portal's face, in the weather) and `tunnels`, what each is; the payload Float32
+x, y, z per vertex from `o`, three a triangle.
 """
 import argparse
 import json
@@ -47,16 +54,33 @@ import tile_file  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = "tunnels"
 MIN_LEN = 12.0      # m: a shorter stretch in a tunnel is an underpass
-ROCK_OVER = 8.0     # m: the ground this far over the rails on average is a hill over them (src/terrain.js rockTunnels)
-TOGETHER = 12.0     # m: stretches whose middles lie this near each other are one tunnel
-STEP = 2.0          # m along the axis between the vault's rings
+JOIN = 6.0          # m: an edge's runs this near end to end are one stretch
+BESIDE = 8.0        # m: a stretch this near a longer one's line, over half its length, is the same tunnel's other track
+DECK_SHARE = 0.5    # of its length under a surveyed deck: an underpass under a bridge, not built here
+SURVEYED = 0.6      # of its length over the survey's underground areas: they are its floor and its width
+ACROSS = 15.0       # m either side of the axis the survey's floor is looked for
+ROCK_OVER = 12.0    # m of ground over the rails at the middle of its length: driven through a hill, round
+STEP = 2.0          # m along the axis between the tube's rings
 SPRING, RISE = 2.5, 5.0
+BOX, LOW = 5.8, 3.9  # m over the rails: a square tube's clear height (the contact wire's 5.34 m, src/models.js
+                     # CONTACT_WIRE, and its hangers), and the least where the ground leaves less (the wire's own height
+                     # in a tube is a step to come: under Trebenicka's 4.6 m of street it hangs over the roof)
+ROOF_UNDER = 0.4    # m of slab between a square tube's roof and the ground over it
+MOUTH = 10.0        # m from an end: there the tube is no narrower than at its middle
+SEAM, PAST = 0.5, 0.3  # m: the floor's areas this near across the axis are one floor; the walls stand this far past it
+CLEAR = 1.7         # m from the axis track's line to a wall, at the least
 SIDE = 2.2          # m past the outer track where the survey has no floor
-REACH = 10.0        # m either side of the vault the rock's face is drawn, where the ground stands over the rails
+REACH = 10.0        # m either side of a round tube the rock's face is drawn, where the ground stands over the rails
 FACE_FROM = 1.0     # m over the rails: lower ground beside the portal is no rock face
+INWARD = 0.75       # m into the tunnel from a portal: where the ground over it is read
+OUTSIDE, RAILS_UNDER = 30.0, 0.5  # m: the check's reach out of a portal; ground this far over the rails there buries them
+ENVELOPE = 1.6      # m either side of the axis's track: the tram's width, where the check reads the ground
+APPROACH = 10.0     # m out of a portal: the ground of the tube's width there lies at the rails' (tools/ground_mesh.py)
 ROAD_UNDER, KERB_OVER = 0.02, 0.16
-FLOOR_NEAR = 20.0   # m from the axis: an underground area this near is the tunnel's floor
+FACT_NEAR = 20.0    # m from a tunnel's axis: a fact's point this near is of it
+DAYLIGHT, SHADES, DARK = 12.0, 10, 0.2   # m: the day falls to 1/e this far in; in steps of a tenth, no darker than DARK
 VAULT, STONE = (0x5d, 0x5a, 0x52), (0x8b, 0x84, 0x75)
+BOXED, HEADWALL = (0x6c, 0x6a, 0x65), (0x9a, 0x97, 0x90)
 FLOOR = {"road": (0x55, 0x56, 0x5a), "other": (0xa3, 0x9d, 0x90)}
 
 
@@ -75,9 +99,10 @@ class Axis:
         d = np.gradient(self.p, axis=0)
         self.h = d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)[:, None]      # (unit headings)
 
-    def at(self, i, lat, dz):
-        """The point lat m to the left of ring i, dz m over its rails."""
-        return (self.p[i, 0] - self.h[i, 1] * lat, self.p[i, 1] + self.h[i, 0] * lat, self.z[i] + dz)
+    def at(self, i, lat, dz, along=0.0):
+        """The point lat m to the left of ring i, dz m over its rails, `along` m on along its heading."""
+        return (self.p[i, 0] - self.h[i, 1] * lat + self.h[i, 0] * along,
+                self.p[i, 1] + self.h[i, 0] * lat + self.h[i, 1] * along, self.z[i] + dz)
 
     def nearest(self, x, y):
         """(the ring nearest a point, the point's distance from it, its offset to the left)."""
@@ -97,132 +122,409 @@ def stretch(pts, z, a, b):
     return list(zip(X.tolist(), Y.tolist())), Z.tolist()
 
 
-def rock(pts, z, ground):
-    """Whether the ground stands ROCK_OVER m or more over the rails on average, read every 4 m of the stretch."""
-    A = Axis(pts, z)
-    k = slice(None, None, 2)
-    g = ground(A.p[k, 0], A.p[k, 1])
-    ok = np.isfinite(g)
-    return bool(ok.any()) and float((g[ok] - A.z[k][ok]).mean()) > ROCK_OVER
+def joined(runs, kinds=None):
+    """An edge's tube runs as stretches [[a, b]]: runs JOIN m or nearer end to end are one."""
+    out = []
+    for k, (a, b) in enumerate(runs):
+        if kinds is not None and kinds[k] != "tube":
+            continue
+        if out and a - out[-1][1] <= JOIN:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
 
 
 def groups(stretches):
-    """The stretches in tunnels: [[stretch]], each tunnel's longest first. A stretch is (edge, a, b, points, heights)."""
-    mid = [s[3][len(s[3]) // 2] for s in stretches]
-    out = []
-    for i in sorted(range(len(stretches)), key=lambda i: stretches[i][1] - stretches[i][2]):
-        g = next((g for g in out if any(math.dist(mid[i], mid[j]) <= TOGETHER for j in g)), None)
+    """The stretches in tunnels: [[stretch]], each tunnel's longest first. A stretch is (edge, a, b, points, heights);
+    one lying BESIDE m or nearer a longer one's line over half its own points is that tunnel's other track."""
+    import shapely
+    order = sorted(range(len(stretches)), key=lambda i: stretches[i][1] - stretches[i][2])
+    out, lines = [], []
+    for i in order:
+        pts = Axis(stretches[i][3], stretches[i][4]).p
+        g = next((k for k, ln in enumerate(lines)
+                  if float((shapely.distance(ln, shapely.points(pts)) <= BESIDE).mean()) > 0.5), None)
         if g is None:
             out.append([i])
+            lines.append(shapely.LineString(stretches[i][3]))
         else:
-            g.append(i)
+            out[g].append(i)
     return [[stretches[i] for i in g] for g in out]
+
+
+def _polys(areas):
+    import shapely
+    out = []
+    for a in areas:
+        p = shapely.Polygon([(q[0], q[1]) for q in a["r"]])
+        p = p if p.is_valid else p.buffer(0)
+        out.append(p)
+    return out
+
+
+def _median(v, w=2):
+    """A running median over w rings either side."""
+    return np.array([np.median(v[max(0, i - w):i + w + 1]) for i in range(len(v))])
+
+
+class Plan:
+    """A tunnel in plan: its axis, its width at every ring (lo, hi about the axis), where that comes from, its floor."""
+
+    def __init__(self, group, A, lo, hi, source, floor):
+        self.group, self.A, self.lo, self.hi, self.source, self.floor = group, A, np.asarray(lo, float), np.asarray(hi, float), source, floor
+        self.edges = sorted({s[0] for s in group})
+        self.m = float(np.hypot(*np.diff(A.p, axis=0).T).sum())
+        self.shape, self.shape_from, self.top, self.name, self.over = "square", "rule", np.full(len(A.p), BOX), None, math.nan
+        # (the axis's track OUTSIDE m before and after the tunnel, (points, heights) each: where the check looks)
+        self.before, self.after = (group[0][5], group[0][6]) if len(group[0]) > 6 else (None, None)
+
+    @property
+    def middle(self):
+        return self.A.p[len(self.A.p) // 2]
+
+    def outline(self):
+        """The tube's outline in plan (a polygon)."""
+        import shapely
+        A, n = self.A, len(self.A.p)
+        ring = [A.at(i, self.hi[i], 0)[:2] for i in range(n)] + [A.at(i, self.lo[i], 0)[:2] for i in reversed(range(n))]
+        p = shapely.Polygon(ring)
+        return p if p.is_valid else p.buffer(0)
+
+    def mouths(self):
+        """Its two mouths: [((x, y), (x, y))], the portal's line across the tube."""
+        return [(self.A.at(i, self.lo[i], 0)[:2], self.A.at(i, self.hi[i], 0)[:2]) for i in (0, len(self.A.p) - 1)]
+
+    def approaches(self, pad=0.5):
+        """The ground before each mouth, of the tube's width and APPROACH m long (polygons)."""
+        import shapely
+        out = []
+        for i, sign in ((0, -1.0), (len(self.A.p) - 1, 1.0)):
+            lo, hi = self.lo[i] - pad, self.hi[i] + pad
+            out.append(shapely.Polygon([self.A.at(i, lo, 0)[:2], self.A.at(i, hi, 0)[:2],
+                                        self.A.at(i, hi, 0, sign * APPROACH)[:2], self.A.at(i, lo, 0, sign * APPROACH)[:2]]))
+        return out
+
+    def rail(self, x, y):
+        """The top of rail at the rings nearest points (arrays)."""
+        from scipy.spatial import cKDTree
+        _, i = cKDTree(self.A.p).query(np.column_stack([np.asarray(x, float), np.asarray(y, float)]))
+        return self.A.z[i], i
+
+    def what(self):
+        return {"edges": self.edges, "at": [round(float(v), 1) for v in self.middle], "m": round(self.m, 1),
+                "width": round(float(np.median(self.hi - self.lo)), 1), "shape": self.shape, "shape_from": self.shape_from,
+                "source": self.source, "clear": round(float(np.median(self.top)), 1),
+                **({"over": round(self.over, 1)} if math.isfinite(self.over) else {}), **({"name": self.name} if self.name else {})}
+
+
+def plan(group, under=(), under_polys=None):
+    """A tunnel's plan from its stretches (the longest first) and the survey's underground areas."""
+    import shapely
+    A = Axis(group[0][3], group[0][4])
+    n = len(A.p)
+    polys = _polys(under) if under_polys is None else under_polys
+    line = shapely.LineString(A.p)
+    # (the floor: the underground areas the axis runs over, and those side by side with them, a walkway beside the
+    # tram's area, a kerb and a footway beside a road)
+    cand = [k for k, p in enumerate(polys) if p.distance(line) <= ACROSS]
+    near = [k for k in cand if polys[k].distance(line) <= 1.0]
+    grown = bool(near)
+    while grown:
+        U = shapely.union_all([polys[k] for k in near])
+        more = [k for k in cand if k not in near and polys[k].distance(U) <= SEAM]
+        near, grown = near + more, bool(more)
+    lo, hi = np.full(n, np.nan), np.full(n, np.nan)
+    if near:
+        U = shapely.union_all([polys[k] for k in near])
+        for i in range(n):
+            cut = shapely.LineString([A.at(i, -ACROSS, 0)[:2], A.at(i, ACROSS, 0)[:2]])
+            spans = []
+            for part in shapely.get_parts(cut.intersection(U)):
+                if part.geom_type != "LineString" or part.is_empty:
+                    continue
+                lats = [(x - A.p[i, 0]) * -A.h[i, 1] + (y - A.p[i, 1]) * A.h[i, 0] for x, y in part.coords]
+                spans.append([min(lats), max(lats)])
+            # (the floor's areas side by side, a road, a kerb and a footway, are one floor: a seam of SEAM m between
+            # two of them is the survey's drawing, not a wall)
+            one = []
+            for a, b in sorted(spans):
+                if one and a - one[-1][1] <= SEAM:
+                    one[-1][1] = max(one[-1][1], b)
+                else:
+                    one.append([a, b])
+            for a, b in one:
+                if a <= 0.0 <= b:
+                    lo[i], hi[i] = a - PAST, b + PAST
+    ok = np.isfinite(lo)
+    if ok.mean() >= SURVEYED:
+        k = np.flatnonzero(ok)
+        lo, hi = np.interp(np.arange(n), k, lo[k]), np.interp(np.arange(n), k, hi[k])
+        lo, hi = np.minimum(_median(lo), -CLEAR), np.maximum(_median(hi), CLEAR)
+        # (at its ends the survey's floor is drawn round or askew, and narrows over the last metres: 6 m of the 11.4 at
+        # Barrandov's east tunnel's first ring, 3.7 of 8.7 at Vysehrad's, its other track outside it. A mouth is as wide
+        # as the tube: within MOUTH m of an end no narrower than the tube at its middle)
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(A.p, axis=0).T))])
+        end = np.minimum(s, s[-1] - s) <= MOUTH
+        lo[end], hi[end] = np.minimum(lo[end], np.median(lo)), np.maximum(hi[end], np.median(hi))
+        return Plan(group, A, lo, hi, "surveyed", [under[k] for k in near])
+    lats = [A.nearest(x, y)[2] for s in group for x, y in s[3]]
+    return Plan(group, A, np.full(n, min(lats) - SIDE), np.full(n, max(lats) + SIDE), "fitted", [])
+
+
+def under_deck(A, deck_polys):
+    """The share of a tunnel's rings the survey has a deck over."""
+    import shapely
+    if not deck_polys:
+        return 0.0
+    tree = shapely.STRtree(deck_polys)
+    return float(np.mean([len(tree.query(p, predicate="intersects")) > 0 for p in shapely.points(A.p)]))
+
+
+def cover(p, ground):
+    """The ground over the rails at every ring of a plan: the least of the axis's and the two walls' (NaN off it)."""
+    A, n = p.A, len(p.A.p)
+    out = np.full(n, np.inf)
+    for lat in (None, p.lo, p.hi):
+        q = np.array([A.at(i, 0.0 if lat is None else lat[i], 0)[:2] for i in range(n)])
+        g = np.asarray(ground(q[:, 0], q[:, 1]), float) - A.z
+        out = np.where(np.isfinite(g), np.minimum(out, g), out)
+    return np.where(np.isfinite(out), out, np.nan)
+
+
+def shaped(p, ground, facts=()):
+    """A plan's shape and its tube's top over the rails at every ring, by the rule or a fact (data/truth.json `tunnels`)."""
+    import shapely
+    c = cover(p, ground)
+    mid = c[len(c) // 4:max(len(c) // 4 + 1, len(c) - len(c) // 4)]
+    with np.errstate(all="ignore"):
+        over = float(np.nanmedian(mid)) if np.isfinite(mid).any() else math.nan
+    p.shape, p.shape_from = ("round" if over >= ROCK_OVER else "square"), "rule"
+    line = shapely.LineString(p.A.p)
+    for f in facts:
+        if line.distance(shapely.Point(f["at"])) <= FACT_NEAR:
+            p.name = f.get("name")
+            if f.get("shape") in ("round", "square"):
+                p.shape, p.shape_from = f["shape"], "fact"
+    half = (p.hi - p.lo) / 2
+    if p.shape == "round":
+        p.top = SPRING + np.minimum(half, RISE)
+    else:
+        # (under ground that reads low the roof is the box's: the ground is made to stand over it, tools/ground_mesh.py)
+        room = np.where(np.isfinite(c) & (c - ROOF_UNDER >= LOW), c - ROOF_UNDER, BOX)
+        p.top = _median(np.minimum(BOX, room))
+    p.over = over
+    return p
+
+
+def plans(graph, heights, structures, under=(), decks=(), log=None):
+    """([Plan] of the city's tunnels, [what was decided of every tube stretch's structure])."""
+    import tile_tracks
+    import track_graph
+    S = []
+    kinds = structures.get("tunnel_kinds")
+    for e, ts in enumerate(structures["tunnels"]):
+        runs = joined(ts, kinds[e] if kinds else None)
+        z = tile_tracks.heights_of(heights["z"][e]) if runs else None
+        if z is None:
+            continue
+        P = tile_tracks.edge_points(track_graph.edge_points(graph, e), z, heights["step"], [], None)
+        xy, zz = [(p[0], p[1]) for p in P], [p[2] for p in P]
+        end = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(xy, xy[1:]))
+        for a, b in runs:
+            sp, sz = stretch(xy, zz, a, b)
+            out_a = stretch(xy, zz, max(0.0, a - OUTSIDE), a) if a > 0.5 else None
+            out_b = stretch(xy, zz, b, min(end, b + OUTSIDE)) if end - b > 0.5 else None
+            S.append((e, a, b, sp, sz, out_a, out_b))
+    up, dp = _polys(under), _polys(decks)
+    out, said = [], []
+    for g in groups(S):
+        p = plan(g, under, up)
+        d = {"edges": p.edges, "at": [round(float(v), 1) for v in p.middle], "m": round(p.m, 1)}
+        share = under_deck(p.A, dp)
+        if p.m < MIN_LEN:
+            d.update({"is": "underpass", "why": f"{p.m:.0f} m, under {MIN_LEN:.0f}"})
+        elif share >= DECK_SHARE:
+            d.update({"is": "underpass", "why": f"the survey has a deck over {100 * share:.0f} % of it: a bridge's"})
+        else:
+            d.update({"is": "tunnel", "why": f"a tube of its own, a deck over {100 * share:.0f} %", "source": p.source})
+            out.append(p)
+        said.append(d)
+        if log:
+            log(f"  at ({d['at'][0]}, {d['at'][1]}), edges {d['edges']}, {d['m']} m: {d['is']} ({d['why']})")
+    return out, said
+
+
+def measure(p, ground):
+    """Where the ground and a tunnel disagree (#1152), read across the tram's width (ENVELOPE either side of the axis's
+    track): {inside: m of the axis with ground under the tube's top, the mouths' INWARD m apart; outside: m of that
+    track within OUTSIDE m of a portal with ground RAILS_UNDER m or more over the rails}. Both 0 where one can drive
+    through."""
+    A, n = p.A, len(p.A.p)
+
+    def over(B, pick):
+        """The ground over the rails across the tram's width at B's rings: the lowest (min) or the highest of it."""
+        rows = []
+        for lat in (-ENVELOPE, 0.0, ENVELOPE):
+            q = np.array([B.at(i, lat, 0)[:2] for i in range(len(B.p))])
+            rows.append(np.asarray(ground(q[:, 0], q[:, 1]), float) - B.z)
+        with np.errstate(all="ignore"):
+            return pick(np.array(rows), axis=0)
+    d = np.hypot(*np.diff(A.p, axis=0).T)
+    s = np.concatenate([[0.0], np.cumsum(d)])
+    g = over(A, np.nanmin)
+    k = (s >= INWARD) & (s <= s[-1] - INWARD) & np.isfinite(g) & (g < p.top - 0.05)
+    step = np.gradient(s) if n > 1 else np.zeros(n)
+    out = 0.0
+    for part in (p.before, p.after):
+        if not part:
+            continue
+        B = Axis(*part)
+        o = over(B, np.nanmax)
+        sb = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(B.p, axis=0).T))])
+        # (the last INWARD m by the portal are the step's own)
+        keep = (sb <= sb[-1] - INWARD) if part is p.before else (sb >= INWARD)
+        out += float(np.gradient(sb)[keep & np.isfinite(o) & (o >= RAILS_UNDER)].sum()) if len(sb) > 1 else 0.0
+    return {"inside": round(float(step[k].sum()), 1), "outside": round(out, 1)}
 
 
 def quad(T, a, b, c, d):
     T += [a, b, c, a, c, d]
 
 
-def tunnel(group, under, ground):
-    """A tunnel's triangles as runs [(colour, inside, [points])], and its width (lo, hi) about its axis."""
-    A = Axis(group[0][3], group[0][4])
-    n = len(A.p)
-    lo, hi, floor = math.inf, -math.inf, []
-    for u in under:
-        near = [A.nearest(x, y) for x, y, *_ in u["r"]]
-        if min(d for _, d, _ in near) > FLOOR_NEAR:
-            continue
-        floor.append((u, near))
-        for _, d, lat in near:
-            if d <= FLOOR_NEAR:
-                lo, hi = min(lo, lat), max(hi, lat)
-    if not hi - lo > 4:
-        lats = [A.nearest(x, y)[2] for s in group for x, y in s[3]]
-        lo, hi, floor = min(lats) - SIDE, max(lats) + SIDE, []
-    else:
-        lo, hi = lo - 0.3, hi + 0.3
+def profile(p, i):
+    """Ring i's section [(offset to the left, height over the rails)] from the right wall's foot to the left's."""
+    lo, hi, top = float(p.lo[i]), float(p.hi[i]), float(p.top[i])
+    if p.shape == "square":
+        return [(lo, -0.3), (lo, top), (hi, top), (hi, -0.3)]
     c0, half = (lo + hi) / 2, (hi - lo) / 2
-    rise = min(half, RISE)
-    prof = [(lo, -0.3), (lo, SPRING)] + [(c0 + half * math.cos(math.pi - k / 12 * math.pi), SPRING + rise * math.sin(math.pi - k / 12 * math.pi)) for k in range(1, 12)]
-    prof += [(hi, SPRING), (hi, -0.3)]
-    vault, deck, stone, kerb = [], [], [], []
+    rise = top - SPRING
+    arc = [(c0 + half * math.cos(math.pi - k / 12 * math.pi), SPRING + rise * math.sin(math.pi - k / 12 * math.pi)) for k in range(1, 12)]
+    return [(lo, -0.3), (lo, SPRING)] + arc + [(hi, SPRING), (hi, -0.3)]
+
+
+def light(depth):
+    """How much of the day reaches `depth` m into a tunnel from its nearer mouth: one of SHADES steps from 1 down to DARK.
+    Lit as the street outside, an open mouth read as a grey wall across the track (Barrandov's west tunnel from its
+    east cutting); lamps and the dark proper are a step to come."""
+    return max(DARK, round(math.exp(-depth / DAYLIGHT) * SHADES) / SHADES)
+
+
+def tunnel(p, ground):
+    """A tunnel's triangles as runs [(colour, inside, [points])]: the inside's darker by its depth from a mouth."""
+    import shapely
+    A = p.A
+    n = len(A.p)
+    floor = p.floor
+    tube, stone = (VAULT, STONE) if p.shape == "round" else (BOXED, HEADWALL)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(A.p, axis=0).T))])
+    lit = {}
+
+    def into(colour, i):
+        """The triangles of `colour` between rings i and i + 1, at their depth's light."""
+        f = light(min((s[i] + s[i + 1]) / 2, s[-1] - (s[i] + s[i + 1]) / 2))
+        return lit.setdefault((tuple(round(c * f) for c in colour), f), [])
+    face = []
+    prof = [profile(p, i) for i in range(n)]
+    floors = []
+    for u in floor:
+        poly = shapely.Polygon([(q[0], q[1]) for q in u["r"]])
+        floors.append((poly if poly.is_valid else poly.buffer(0), u["c"] in ("road", "tram")))
     for i in range(n - 1):
-        for (l0, h0), (l1, h1) in zip(prof, prof[1:]):
-            quad(vault, A.at(i, l0, h0), A.at(i + 1, l0, h0), A.at(i + 1, l1, h1), A.at(i, l1, h1))
+        for k in range(len(prof[i]) - 1):
+            (l0, h0), (l1, h1) = prof[i][k], prof[i][k + 1]
+            (m0, g0), (m1, g1) = prof[i + 1][k], prof[i + 1][k + 1]
+            quad(into(tube, i), A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1))
         # (the strip under the floor: the floor itself where the survey has none)
         h = -ROAD_UNDER if not floor else -0.3
-        quad(deck if not floor else vault, A.at(i, lo, h), A.at(i, hi, h), A.at(i + 1, hi, h), A.at(i + 1, lo, h))
-    import shapely
-    for u, near in floor:
-        ring = [(q[0], q[1]) for q in u["r"]]
-        poly = shapely.Polygon(ring)
-        poly = poly if poly.is_valid else poly.buffer(0)
-        if poly.is_empty:
-            continue
-        road = u["c"] in ("road", "tram")
-        lift, dst = (-ROAD_UNDER, deck) if road else (KERB_OVER, kerb)
-        for t in shapely.constrained_delaunay_triangles(poly).geoms:
-            for x, y in list(t.exterior.coords)[:3]:
-                dst.append((x, y, float(A.z[A.nearest(x, y)[0]]) + lift))
+        quad(into(FLOOR["road"] if not floor else tube, i), A.at(i, p.lo[i], h), A.at(i, p.hi[i], h), A.at(i + 1, p.hi[i + 1], h), A.at(i + 1, p.lo[i + 1], h))
+        # (the survey's floor, cut to the stretch between the two rings so that it darkens with the tube)
+        cell = shapely.Polygon([A.at(i, p.lo[i] - 0.3, 0)[:2], A.at(i, p.hi[i] + 0.3, 0)[:2],
+                                A.at(i + 1, p.hi[i + 1] + 0.3, 0)[:2], A.at(i + 1, p.lo[i + 1] - 0.3, 0)[:2]]) if floors else None
+        for poly, road in floors:
+            lift, dst = (-ROAD_UNDER, into(FLOOR["road"], i)) if road else (KERB_OVER, into(FLOOR["other"], i))
+            for part in shapely.get_parts(poly.intersection(cell)):
+                if part.geom_type != "Polygon" or part.area < 1e-4:
+                    continue
+                for t in shapely.constrained_delaunay_triangles(part).geoms:
+                    for x, y in list(t.exterior.coords)[:3]:
+                        dst.append((x, y, float(A.z[i] + (A.z[i + 1] - A.z[i]) * min(1.0, max(0.0, ((x - A.p[i, 0]) * A.h[i, 0] + (y - A.p[i, 1]) * A.h[i, 1]) / max(s[i + 1] - s[i], 1e-9)))) + lift))
 
-    def over(i, lat):
-        """The ground's height over the rails at ring i, lat m to the left; -inf off the ground."""
-        x, y, z = A.at(i, lat, 0.0)
+    def over(i, lat, sign):
+        """The ground's height over the rails just inside the portal at ring i, lat m to the left; -inf off the ground."""
+        x, y, z = A.at(i, lat, 0.0, -sign * INWARD)
         g = float(ground(np.array([x]), np.array([y]))[0])
         return g + 0.05 - z if math.isfinite(g) else -math.inf
-    crown = SPRING + rise + 0.6
-    for i in (0, n - 1):
-        for (l0, h0), (l1, h1) in zip(prof, prof[1:]):
-            quad(stone, A.at(i, l0, h0), A.at(i, l1, h1), A.at(i, l1, max(over(i, l1), crown)), A.at(i, l0, max(over(i, l0), crown)))
+    for i, sign in ((0, -1.0), (n - 1, 1.0)):
+        crown = float(p.top[i]) + 0.6
+        for (l0, h0), (l1, h1) in zip(prof[i], prof[i][1:]):
+            quad(face, A.at(i, l0, h0), A.at(i, l1, h1), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
+        if p.shape != "round":
+            continue
         # (the rock's face beside the vault, outwards as far as the ground stands over the rails)
-        for sign, edge in ((-1, lo), (1, hi)):
-            lat, was = edge, max(over(i, edge), crown)
+        for side, edge in ((-1, float(p.lo[i])), (1, float(p.hi[i]))):
+            lat, was = edge, max(over(i, edge, sign), crown)
             while abs(lat - edge) < REACH - 1e-9:
-                l1 = lat + sign * 2
-                h1 = over(i, l1)
+                l1 = lat + side * 2
+                h1 = over(i, l1, sign)
                 if h1 < FACE_FROM:
                     break
-                quad(stone, A.at(i, lat, -0.3), A.at(i, l1, -0.3), A.at(i, l1, h1), A.at(i, lat, was))
+                quad(face, A.at(i, lat, -0.3), A.at(i, l1, -0.3), A.at(i, l1, h1), A.at(i, lat, was))
                 lat, was = l1, h1
-    runs = [(VAULT, 1, vault), (FLOOR["road"], 1, deck), (FLOOR["other"], 1, kerb), (STONE, 0, stone)]
-    return [r for r in runs if r[2]], (lo, hi), A
+    runs = [(c, 1, P) for (c, _), P in sorted(lit.items(), key=lambda q: -q[0][1]) if P] + [(stone, 0, face)]
+    return [r for r in runs if r[2]]
 
 
-def tunnels_file(name, graph, tunnels, box):
+def tunnels_file(name, graph, tunnels, box, what=None):
     """A tile's file from its tunnels' runs."""
     pts = np.asarray([p for runs in tunnels for _, _, P in runs for p in P], float)
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(pts[:, 2].mean()), 2)]
     head = [[len(P), *col, inside] for runs in tunnels for col, inside, P in runs]
-    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": head}
+    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": head, **({"tunnels": what} if what else {})}
     return tile_file.pack(header, (pts - np.asarray(o)).astype("<f4").tobytes())
 
 
-def build(graph, heights, structures, under, ground, T, E0, N0, log=print):
-    """{(e, n): [runs]} of the rock tunnels, and what was found: [{edges, m, width, rock}]."""
-    import tile_tracks
-    import track_graph
-    S, found = [], []
-    for e, ts in enumerate(structures["tunnels"]):
-        z = tile_tracks.heights_of(heights["z"][e]) if ts else None
-        if z is None:
-            continue
-        pts = track_graph.edge_points(graph, e)
-        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
-        for a, b in ts:
-            if b - a < MIN_LEN:
-                continue
-            sp, sz = stretch([(p[0], p[1]) for p in P], [p[2] for p in P], a, b)
-            S.append((e, a, b, sp, sz, rock(sp, sz, ground)))
-    out = {}
-    for g in groups([s for s in S if s[5]]):
-        runs, (lo, hi), A = tunnel(g, under, ground)
-        mid = A.p[len(A.p) // 2]
+def facts_of(root=ROOT):
+    """The maintainer's facts of the tunnels (data/truth.json `tunnels`): [{at: [x, y], name, shape, source}]."""
+    path = os.path.join(root, "data", "truth.json")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        return (json.load(fh).get("tunnels") or {}).get("facts") or []
+
+
+def survey_levels(dtm):
+    """(the survey's underground areas that can be a tunnel's floor, its decks' areas) of data/city.dtm.json."""
+    ok = [a for a in dtm.get("areas", []) if len(a.get("r") or []) > 2]
+    under = [a for a in ok if (a.get("l") or 0) < 0 and a.get("c") in ("road", "sidewalk", "island", "tram", "paved", "cycle")]
+    return under, [a for a in ok if (a.get("l") or 0) > 0]
+
+
+def city_plans(ground, root=ROOT, log=None):
+    """([Plan] of the city's tunnels with their shapes, what was decided), from the city's files and the ground over them
+    (ground(xs, ys) -> heights: the tiles' ground here, the lidar in tools/ground_mesh.py)."""
+    def read(name):
+        with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    graph, heights, structures = (read(n) for n in ("graph", "heights", "structures"))
+    under, decks = survey_levels(read("dtm"))
+    ps, said = plans(graph, heights, structures, under, decks, log)
+    facts = facts_of(root)
+    return [shaped(p, ground, facts) for p in ps], said
+
+
+def build(ps, ground, T, E0, N0):
+    """{(e, n): [(runs, what)]} of the tunnels, each in the tile its middle lies in, and what each is."""
+    out, found = {}, []
+    for p in ps:
+        runs = tunnel(p, ground)
+        mid = p.middle
         key = (math.floor((mid[0] + E0) / T), math.floor((mid[1] + N0) / T))
-        out.setdefault(key, []).append(runs)
-        found.append({"edges": sorted({s[0] for s in g}), "m": round(g[0][2] - g[0][1], 1), "width": round(hi - lo, 1),
-                      "at": [round(float(mid[0]), 1), round(float(mid[1]), 1)], "triangles": sum(len(P) for _, _, P in runs) // 3,
-                      "floor": "survey" if any(c in FLOOR.values() and len(P) and c != FLOOR["road"] for c, _, P in runs) else "strip"})
-    return out, found, {"stretches": len(S), "rock": sum(1 for s in S if s[5]), "covered": sum(1 for s in S if not s[5])}
+        w = {**p.what(), "triangles": sum(len(P) for _, _, P in runs) // 3,
+             "floor": "survey" if p.floor else "strip", "ground": measure(p, ground)}
+        out.setdefault(key, []).append((runs, w))
+        found.append(w)
+    return out, found
 
 
 def write(out, graph, index, root=ROOT):
@@ -239,7 +541,7 @@ def write(out, graph, index, root=ROOT):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
-        blob = tunnels_file(name, graph, tunnels, box)
+        blob = tunnels_file(name, graph, [r for r, _ in tunnels], box, [w for _, w in tunnels])
         with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
             fh.write(blob)
         keep.add(tile_file.name_of(name, LAYER))
@@ -251,7 +553,7 @@ def write(out, graph, index, root=ROOT):
     index.setdefault("layers", {})[LAYER] = {}
     import sources
     index["provenance"] = sources.stamp("tile_tunnels.py", prev=index.get("provenance"), lists={
-        "tunnels": sources.single("structures", "osm", sum(len(t) for t in out.values()), "tunnels through rock: the vault, the floor, the portals")})
+        "tunnels": sources.single("structures", "osm", sum(len(t) for t in out.values()), "tunnels: the tube, the floor, the portals")})
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
@@ -262,32 +564,38 @@ def write(out, graph, index, root=ROOT):
 def main():
     import tile_objects
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.parse_args()
+    ap.add_argument("--dry", action="store_true", help="decide and build, write nothing")
+    ap.add_argument("--check", action="store_true", help="fail where the ground lies in a tube or over the rails before a mouth")
+    args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     t0 = time.time()
-
-    def read(name):
+    with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
+        graph = json.load(f)
+    for name in ("heights", "structures"):
         with open(os.path.join(ROOT, "data", f"city.{name}.json"), encoding="utf-8") as f:
-            return json.load(f)
-    graph, heights, structures, dtm = (read(n) for n in ("graph", "heights", "structures", "dtm"))
-    for name, d in (("heights", heights), ("structures", structures)):
-        if d.get("graph") != graph["build"]:
-            sys.exit(f"data/city.{name}.json is of graph {d.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
+            got = json.load(f).get("graph")
+        if got != graph["build"]:
+            sys.exit(f"data/city.{name}.json is of graph {got}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
     index = tile_file.load_index()
     if not index:
         sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
     if index.get("graph") != graph["build"]:
         sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
-    under = [a for a in dtm.get("areas", []) if (a.get("l") or 0) < 0 and len(a.get("r") or []) > 2 and a.get("c") in ("road", "sidewalk", "island", "tram", "paved", "cycle")]
+    ground = tile_objects.CityGround(index)
     T, (E0, N0) = index["tile"], index["origin"]
-    out, found, counts = build(graph, heights, structures, under, tile_objects.CityGround(index), T, E0, N0)
-    sizes = write(out, graph["build"], index)
-    print(f"tunnels: {counts['stretches']} stretches of {MIN_LEN:.0f} m or more in a tunnel, {counts['rock']} through rock "
-          f"({counts['covered']} under a building, a deck or a street); {len(found)} tunnels over {len(out)} tiles, "
-          f"{sum(sizes) / 1e3:.0f} kB; {time.time() - t0:.1f} s")
+    print("tunnels: every structure OSM has as a tunnel of its own, and what it is")
+    ps, said = city_plans(ground, log=print)
+    out, found = build(ps, ground, T, E0, N0)
+    sizes = [] if args.dry else write(out, graph["build"], index)
+    print(f"tunnels: {len(said)} structures, {len(found)} tunnels built over {len(out)} tiles "
+          f"({sum(1 for d in said if d['is'] != 'tunnel')} underpasses left to their bridges), {sum(sizes) / 1e3:.0f} kB; {time.time() - t0:.1f} s")
     for f in found:
-        print(f"  at ({f['at'][0]}, {f['at'][1]}): edges {f['edges']}, {f['m']} m, {f['width']} m wide, the floor the {f['floor']}'s, {f['triangles']} triangles")
-    return 0
+        print(f"  {f.get('name') or 'at (%s, %s)' % tuple(f['at'])}: edges {f['edges']}, {f['m']} m, {f['width']} m wide, {f['shape']} (by the {f['shape_from']}), "
+              f"{f['clear']} m clear, {f['source']}, the floor the {f['floor']}'s, the ground {('%.1f' % f['over']) if 'over' in f else '?'} m over, {f['triangles']} triangles; "
+              f"ground in the tube {f['ground']['inside']} m, over the rails before a mouth {f['ground']['outside']} m")
+    bad = sum(f["ground"]["inside"] + f["ground"]["outside"] for f in found)
+    print(f"tunnels and the ground: {bad:.1f} m where they disagree")
+    return 1 if args.check and bad > 0 else 0
 
 
 if __name__ == "__main__":
