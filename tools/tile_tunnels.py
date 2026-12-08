@@ -62,9 +62,9 @@ ACROSS = 15.0       # m either side of the axis the survey's floor is looked for
 ROCK_OVER = 12.0    # m of ground over the rails at the middle of its length: driven through a hill, round
 STEP = 2.0          # m along the axis between the tube's rings
 SPRING, RISE = 2.5, 5.0
-BOX, LOW = 5.8, 3.9  # m over the rails: a square tube's clear height (the contact wire's 5.34 m, src/models.js
-                     # CONTACT_WIRE, and its hangers), and the least where the ground leaves less (the wire's own height
-                     # in a tube is a step to come: under Trebenicka's 4.6 m of street it hangs over the roof)
+BOX, LOW = 5.8, 4.1  # m over the rails: a square tube's clear height (the contact wire's 5.34 m, src/models.js
+                     # CONTACT_WIRE, and its hangers), and the least where the ground leaves less: the wire hangs
+                     # under the roof there (tools/edge_wire.py reads `roof`; tools/wire.py's least, 3.9 + 0.15 m)
 ROOF_UNDER = 0.4    # m of slab between a square tube's roof and the ground over it
 MOUTH = 10.0        # m from an end: there the tube is no narrower than at its middle
 SEAM, PAST = 0.5, 0.3  # m: the floor's areas this near across the axis are one floor; the walls stand this far past it
@@ -424,6 +424,23 @@ def light(depth):
     Lit as the street outside, an open mouth read as a grey wall across the track (Barrandov's west tunnel from its
     east cutting); lamps and the dark proper are a step to come."""
     return max(DARK, round(math.exp(-depth / DAYLIGHT) * SHADES) / SHADES)
+
+
+def roof(p, least=3.0):
+    """A tube's roof as triangles ((x, y, z) three each): its section's parts `least` m or more over the rails, between
+    the rings. What the contact wire hangs under in a tube (tools/edge_wire.py: lower than its 5.34 m where the street
+    leaves a box less, so that it stays inside it)."""
+    A, out = p.A, []
+    prof = [profile(p, i) for i in range(len(A.p))]
+    for i in range(len(A.p) - 1):
+        for k in range(len(prof[i]) - 1):
+            (l0, h0), (l1, h1) = prof[i][k], prof[i][k + 1]
+            (m0, g0), (m1, g1) = prof[i + 1][k], prof[i + 1][k + 1]
+            if min(h0, h1, g0, g1) < least:
+                continue
+            a, b, c, d = A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1)
+            out += [(a, b, c), (a, c, d)]
+    return out
 
 
 def tunnel(p, ground):

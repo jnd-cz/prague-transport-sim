@@ -140,6 +140,14 @@ class Shape(unittest.TestCase):
         p = made(ground=ground)
         self.assertTrue(np.allclose(p.top, 5.7 - tt.ROOF_UNDER))
 
+    def test_the_roof_the_wire_hangs_under(self):
+        p = made(ground=hill(204.6))                                   # (a box 4.2 m clear under 4.6 m of street)
+        tri = np.asarray(tt.roof(p), float)
+        self.assertEqual(tri.shape, (2 * 20, 3, 3))                    # (the flat roof alone: two a ring's stretch)
+        self.assertTrue(np.allclose(tri[:, :, 2], 204.2))
+        vault = np.asarray(tt.roof(made(ground=hill(215.0))), float)
+        self.assertGreater(float(vault[:, :, 2].min()), 203.0)         # (a vault's upper part, not its walls)
+
     def test_a_fact_overrules_the_rule(self):
         p = made(ground=hill(207.0), facts=[{"at": [20.0, 5.0], "shape": "round", "name": "the old one"}])
         self.assertEqual((p.shape, p.shape_from, p.name), ("round", "fact", "the old one"))
