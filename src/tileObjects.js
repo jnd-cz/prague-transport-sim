@@ -26,10 +26,16 @@
 // `layers` (the constructor's option): only these layers are fetched and drawn; a line's world that still builds the
 // rest itself asks for the buildings and the trees (src/main.js `?objects=tiles`, #1145).
 //
-// Not here yet: the retaining walls, the trees' fallen leaves.
+// The trees' fallen leaves in autumn (src/trees.js buildLeafLitter: patches of a leaf texture round each crown, more
+// under bigger trees, few on a carriageway, none on a track bed) are made on the page, for the tiles the ground draws
+// in detail and only once the weather is 'leaves': each patch lies on the ground's own height there (`lookup`, the
+// ground's), and as records they would be ten times the trees'.
+//
+// (The retaining walls are the ground's, tools/wall_lines.py, #765; TILE.walls.bin holds Geoportál's lines, which the
+// overhead line's anchors read.)
 import * as THREE from 'three';
 import { rng } from './random.js';
-import { weatherize, wetFactor, crownColor, crownThinning } from './weather.js';
+import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
@@ -40,6 +46,7 @@ import { buildShelters } from './platforms.js';
 import { buildOverhead, pieces } from './tileOverhead.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
+const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (a tile's files, as _load reads them)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -119,8 +126,11 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false) {
 
 export class TileObjects {
   // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
-  constructor(group, index, tiles, { layers = null } = {}) {
+  // `lookup`: the ground's (src/groundFile.js: kind, survey, hitZ), for the fallen leaves; without it there are none
+  constructor(group, index, tiles, { layers = null, lookup = null } = {}) {
     this.layers = layers && new Set(layers);
+    this.lookup = lookup;
+    this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
@@ -163,6 +173,44 @@ export class TileObjects {
     this.potGeo = new THREE.BoxGeometry(1, 0.6, 1);
     this.shrubGeo = new THREE.IcosahedronGeometry(0.55, 0);
     this.potMat = weatherize(new THREE.MeshLambertMaterial({ color: 0x9a968c }), { snow: GROUND_SNOW });
+    this.litterGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.litterMat = null; // (its texture is drawn the first autumn)
+  }
+
+  // a tile's fallen leaves, once its ground is drawn in detail and the weather is 'leaves': round each tree of its
+  // crown mesh, as src/trees.js lays them (6 + 8 k patches within 1.3 crown radii, k the tree's size; 3 of 4 on a
+  // carriageway left out; none on a track's bed or off the ground held), each by its tree's place
+  _litter(key) {
+    const ms = this.held.get(key), crown = ms?.find((m) => m.userData.trees), lk = this.lookup;
+    this.littered.add(key);
+    if (!crown) return;
+    const list = [];
+    for (const [x, y, , , , R] of crown.userData.wx.dims) {
+      const k = R / (CROWN * 1.1), r = rng((Math.round(x * 10) * 83492791) ^ (Math.round(y * 10) * 2971215073)), reach = CROWN * 1.3 * k;
+      for (let j = Math.round(6 + k * 8); j > 0; j--) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r()) * reach, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+        const size = 2 + r() * 2.2, rot = r() * Math.PI * 2, light = 0.85 + r() * 0.3, keep = r();
+        const kind = lk.kind(px, py), z = lk.hitZ;
+        if (kind === null || kind === 'bed') continue;
+        if (kind === 'survey' && keep < 0.75 && ROAD.has(lk.survey(px, py)?.c)) continue;
+        list.push([px, py, z, size, rot, light]);
+      }
+    }
+    if (!list.length) return;
+    this.litterMat ??= new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.InstancedMesh(this.litterGeo, this.litterMat, list.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    list.forEach(([x, y, z, size, rot, light], i) => {
+      p.set(x, z + 0.03, -y); q.setFromAxisAngle(up, rot); s.set(size, 1, size); m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, col.setScalar(light));
+    });
+    mesh.computeBoundingSphere();
+    Object.assign(mesh.userData, { part: 'trees', litter: true });
+    mesh.visible = this.weather === 'leaves';
+    this.group.add(mesh);
+    ms.push(mesh);
+    this.fetched.litter = (this.fetched.litter || 0) + list.length;
   }
 
   _wants(layer) { return !this.layers || this.layers.has(layer); }
@@ -170,7 +218,7 @@ export class TileObjects {
   // the weather for the trees held and the ones to come (src/weather.js: SKY's keys)
   setWeather(w) {
     this.weather = w;
-    for (const ms of this.held.values()) for (const m of ms) if (m.userData.wx) this._treeWeather(m);
+    for (const ms of this.held.values()) for (const m of ms) { if (m.userData.wx) this._treeWeather(m); if (m.userData.litter) m.visible = w === 'leaves'; }
   }
 
   _treeWeather(mesh) {
@@ -199,7 +247,11 @@ export class TileObjects {
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); }
+    // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
+    if (this.lookup && this.weather === 'leaves') {
+      for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
+    }
   }
 
   // nothing asked for is still on its way (the page's tests wait for it)
@@ -377,7 +429,7 @@ export class TileObjects {
     const id = (x, y) => (key(x, y) >>> 0) % 1000003;
     const green = (r) => new THREE.Color().setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1);
     const weathered = (mesh, recs, greens, place) => {
-      mesh.userData.wx = { ids: recs.map(([x, y]) => id(x, y)), greens, place };
+      mesh.userData.wx = { ids: recs.map(([x, y]) => id(x, y)), greens, place, dims: null };
       this._treeWeather(mesh);
     };
     if (trees.length) {
@@ -403,6 +455,7 @@ export class TileObjects {
         crown.setMatrixAt(i, m);
       };
       weathered(crown, trees, greens, place);
+      crown.userData.wx.dims = dims;
       crown.userData.trees = true;
       out.push(crown, trunk);
     }

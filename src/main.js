@@ -250,7 +250,7 @@ async function buildCity() {
   if (data.features) loadFurniturePack();
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects });
   if (tileObjects) {
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees'] });
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees'], lookup: groundTiles.lookup });
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   }

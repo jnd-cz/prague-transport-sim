@@ -42,13 +42,20 @@ STATE = """async () => {
   const dry = crowns();
   window.world.userData.setWeather('leaves');
   const leaves = crowns();
+  // (the fallen leaves: a tile a tick, for the tiles the ground draws in detail that have trees)
+  const leafy = () => [...window.groundTiles.drawn.keys()].filter((k) => O.held.get(k)?.some((m) => m.userData.trees));
+  await wait(() => leafy().every((k) => O.littered.has(k)));
+  const lit = [];
+  for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) lit.push([m.count, m.visible]);
   window.world.userData.setWeather('snow');
   const snow = crowns();
   window.world.userData.setWeather('dry');
   const again = crowns();
+  const litHidden = [];
+  for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
-    dry, leaves, snow, again, fog: window.scene ? window.scene.fog.far : null };
+    dry, leaves, snow, again, lit, litHidden, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
 }"""
 
 
@@ -124,6 +131,8 @@ def main():
     check(n and thin == n, f"and stand thinner in winter: {thin} of {n} at 0.8 of their height")
     back = sum(1 for a, b in zip(r["dry"], r["again"]) if max(abs(a[i] - b[i]) for i in (2, 3, 4, 5)) < 1e-6)
     check(back == n, f"and are their own again when dry: {back} of {n}")
+    check(r["lit"] and len(r["lit"]) <= r["leafy"] and all(v for _, v in r["lit"]) and r["patches"] == sum(n for n, _ in r["lit"]) and not any(r["litHidden"]),
+          f"fallen leaves under the trees of the tiles drawn in detail, in autumn only: {r['patches']} patches in {len(r['lit'])} of {r['leafy']} tiles with trees")
     check(not errors, f"no page errors: {errors[:3]}")
     print(f"{len(fails)} failed" if fails else "all passed")
     return 1 if fails else 0
