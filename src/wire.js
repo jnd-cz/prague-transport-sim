@@ -245,8 +245,9 @@ export function makeWire(tracks, ceilings, normal, given = null) {
 // track of the city, found there by this rule from the bridge models, so that a line's page reads no model for it. The
 // places are the file's; `ceilings.lowest` answers the catenary's one question (a structure in a span's or a pole's
 // way over the track at (x, y): the file's `roofs`, the tracks' points every 2 m where one stands), with the lower bound
-// it was asked with, not a height.
-export function wireFromFile(file) {
+// it was asked with, not a height. `tracks`: the line's own (their points `p`); the places listed (drops, lifts,
+// impossible) are then those within PLACE_NEAR m of one, as the line's own search found them: the file's are the city's.
+export function wireFromFile(file, tracks = null) {
   const u = file.unit;
   const low = file.low.map(([x, y, zr, h]) => ({ x, y, zr: zr * u, h: h * u, under: h * u + WIRE_UNDER }));
   const W = makeWire([], { count: 0, lifted: [] }, file.normal, low);
@@ -265,5 +266,15 @@ export function wireFromFile(file) {
     }
     return null;
   };
-  return { ...W, drops: file.drops, impossible: file.impossible, lifts: file.lifts, ceilings: { count: 0, lifted: [], lowest }, fromFile: true };
+  const PLACE_NEAR = 60, PC = 64, cells = new Set();
+  for (const t of tracks || []) for (const p of t.p) cells.add(Math.floor(p[0] / PC) * 2000003 + Math.floor(p[1] / PC));
+  const ours = (d) => {
+    if (!tracks) return true;
+    for (let ix = Math.floor((d.x - PLACE_NEAR) / PC); ix <= Math.floor((d.x + PLACE_NEAR) / PC); ix++) {
+      for (let iy = Math.floor((d.y - PLACE_NEAR) / PC); iy <= Math.floor((d.y + PLACE_NEAR) / PC); iy++) if (cells.has(ix * 2000003 + iy)) return true;
+    }
+    return false;
+  };
+  return { ...W, drops: file.drops.filter(ours), impossible: file.impossible.filter(ours), lifts: file.lifts.filter(ours),
+    ceilings: { count: 0, lifted: [], lowest }, fromFile: true };
 }
