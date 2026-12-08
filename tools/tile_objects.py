@@ -412,8 +412,8 @@ def bridge_cutter(ground, root=ROOT, log=print):
         edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
     # (the survey's decks' carriageways: its areas of level 1 or more, tools/zps_decks.py)
     import shapely
-    polys = []
-    for a in read("dtm").get("areas", []):
+    polys, areas = [], read("dtm").get("areas", [])
+    for a in areas:
         if (a.get("l") or 0) >= 1 and a.get("c") in tile_bridges.DECK_ROADS and len(a["r"]) >= 3:
             g = shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h", []) if len(h) >= 3])
             g = g if g.is_valid else g.buffer(0)
@@ -427,7 +427,15 @@ def bridge_cutter(ground, root=ROOT, log=print):
             hit[np.unique(tree.query(shapely.points(np.asarray(xy, float)), predicate="within")[0])] = True
         return hit
     log(f"the bridge models' cutter: {len(edges)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
-    return tile_bridges.Cutter(tile_bridges.Tracks(edges), tile_bridges.Lifts(W.get("lifted"), W["unit"]), ground.levels, on_deck)
+    # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
+    # tools/tile_decks.py)
+    import tile_decks
+    decks = tile_decks.Decks(areas)
+
+    def levels(xs, ys):
+        a, b = ground.levels(xs, ys), decks.levels(xs, ys)
+        return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
+    return tile_bridges.Cutter(tile_bridges.Tracks(edges), tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
 
 
 def tree_planter(ground, root=ROOT, log=print):

@@ -967,6 +967,13 @@ A tunnel through rock is a tile's own vault, floor and portal faces (`TILE.tunne
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
 from the survey's underground areas; one in the city, Vyšehrad's, 36 m, 9 m wide, 976 triangles, 6 s; the other 42
 stretches run under a building, a deck or a street).
+A bridge's surface is the survey's decks over the ground (`TILE.decks.bin`, `python -P -E tools/tile_decks.py`, #1059,
+#720: the tiles' ground holds one level a place, the ground's, so a bridge was only its model; every area of level 1
+or more of `data/city.dtm.json` as the page draws it over a line's ground, `src/groundDraw.js`: the top cut to 5 m at
+its outline's heights, a slab under it as thin over a track as the wire asks, nothing in the trams' space, a bridge's
+outline only beside what it carries, nothing the ground already holds; 2,022 areas, 209 k triangles on top, 14.5 MB
+over 226 tiles, 93 s). The bridge models' tops go under these decks (`tools/tile_objects.py` `bridge_cutter`). Not
+written yet: the parapets, and a deck's kerbs.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of

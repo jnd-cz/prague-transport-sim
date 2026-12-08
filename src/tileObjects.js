@@ -116,7 +116,7 @@ export class TileObjects {
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras || t.tunnels).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras || t.tunnels || t.decks).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
@@ -129,10 +129,12 @@ export class TileObjects {
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
+    // (the survey's decks: a bridge's carriageway, sidewalks and slab, tools/tile_decks.py; src/groundDraw.js buildDtm's)
+    this.deckMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
     // (the zebras' paint: src/streets.js buildZebras' own)
     this.paint = weatherize(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
@@ -175,7 +177,7 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft, zb, tn] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
@@ -183,6 +185,7 @@ export class TileObjects {
     if (rails) out.push(...this._tracks(rails));
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
+    if (dk) out.push(...this._tunnels(dk, 'decks'));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -205,8 +208,8 @@ export class TileObjects {
   }
 
   // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh
-  // and the portals' in another
-  _tunnels({ header, at, buf }) {
+  // and the portals' in another. A tile's decks (tools/tile_decks.py) are the same file, all in one mesh.
+  _tunnels({ header, at, buf }, part = 'tunnels') {
     const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, out = [];
     for (const inside of [1, 0]) {
       const pos = [], col = [];
@@ -224,14 +227,14 @@ export class TileObjects {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, inside ? this.tunnelIn : this.tunnelOut);
+      const m = new THREE.Mesh(geo, part === 'decks' ? this.deckMat : inside ? this.tunnelIn : this.tunnelOut);
       m.position.set(ox, oz, -oy);
       m.updateMatrix();
       m.matrixAutoUpdate = false;
-      Object.assign(m.userData, { part: 'tunnels', own: true });
+      Object.assign(m.userData, { part, own: true });
       out.push(m);
     }
-    this.fetched.tunnels += 1;
+    this.fetched[part] += 1;
     return out;
   }
 

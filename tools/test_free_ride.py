@@ -145,7 +145,7 @@ def main():
             o = r.get(name)
             if o:
                 check(o["held"] == o["drawn"], f"{name}: the tiles with objects held {o['held']}, drawn {o['drawn']}")
-                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "zebras", "tunnels"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
+                check(not o["held"] or (o["meshes"] > 0 and set(o["parts"]) <= {"buildings", "trees", "rail", "furniture", "zebras", "tunnels", "decks"}), f"{name}: {o['meshes']} meshes of {o['parts']}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)
             check(r["objects0"]["fetched"].get("zebras", 0) > 0 and "zebras" in r["objects0"]["parts"],

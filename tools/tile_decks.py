@@ -1,0 +1,363 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bridge's
+carriageway, sidewalks, tram strip and outline, a railway on its bridge, a roof) as the page draws them over a line's
+ground (src/groundDraw.js buildDtm's slabs), written as triangles the page of the tiles draws as they are.
+
+    python -P -E tools/tile_decks.py          # data/tiles/TILE.decks.bin and their part of data/tiles.json
+
+The tiles' ground holds one level a place, the ground's; a bridge's surface is the survey's deck over it, fitted to
+its rails by the build (tools/zps_decks.py, #1106). Per area:
+
+- **the top**: its outline triangulated and cut to MESH m, each corner's height read from the outline's points as the
+  page reads a deck (zps_decks.PageDecks: RING_STEP m apart, by inverse distance to the fourth power), LIFT over it;
+- **the underside and the sides**: a slab SLAB m thick (the build's `t` where it says, a roof ROOF), as thin over a
+  track as leaves SLAB_OVER m between the wire (data/city.wire.json) and its underside, to SLAB_MIN;
+- nothing inside the trams' space (within ENVELOPE m of a track, from RAIL_OVER over the rails to the wire);
+- a bridge's outline (class deck), one coarse area under all the bridge carries, only where no other area of a
+  structure lies within OUTLINE_REACH m over or under it (cut to OUTLINE_EDGE m along such an area's border, by its
+  triangles' centres);
+- nothing where the tiles' ground already holds that surface (a street the ground keeps as the cover over a passage:
+  a survey triangle within COVERED m of the deck).
+
+`Decks.levels` answers the decks under a point as tools/tile_objects.py CityGround.levels answers the ground: the
+bridge models' tops go under them (tools/tile_bridges.py under_ground).
+
+The file (tools/tile_file.py): the header's `runs` [[corners, r, g, b, 0]], then every corner as float32 x, y, z from
+the header's `o`, three a triangle: the layer of the tunnels, drawn the same way. Stdlib, numpy, shapely."""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+import tile_file  # noqa: E402
+
+LAYER = "decks"
+MESH = 5.0           # m: a top's triangles (src/terrain.js DtmSurface splits a deck's to 5 m)
+LIFT = 0.02          # m: a deck's top over its surveyed height (src/groundDraw.js)
+SLAB, ROOF = 1.0, 0.3   # m: a deck's thickness where the build says none, a roof's
+SLAB_OVER, SLAB_MIN = 0.15, 0.1   # m: an underside over the wire, the thinnest slab (src/groundDraw.js)
+TRACK_NEAR = 1.5     # m of a track: an area over it is thinned
+TRACK_OVER = 3.0     # m over the rails: an area this high is over the track, lower it carries it or lies beside
+ENVELOPE, RAIL_OVER = 3.0, 0.4    # m: the trams' space either side of a track, and from this far over the rails
+OUTLINE_REACH, OUTLINE_EDGE = 3.0, 1.0   # m: a bridge's outline under another area; its triangles cut to this
+COVERED = 0.12       # m: the tiles' ground this near a deck's top is that surface already
+RING_STEP = 2.0      # m between an outline's points a height is read from (tools/zps_decks.py RING_STEP)
+NORMAL = 5.34        # m: the wire over the rails where the build's file has none lower
+# (src/groundDraw.js DTM_COLORS)
+COLORS = {"road": "#55565a", "parking": "#5e5f63", "cycle": "#7d5a52", "tram": "#6c675d", "sidewalk": "#a39d90",
+          "island": "#9b968a", "median": "#9b968a", "platform": "#b3ad9f", "paved": "#9b968b", "stairs": "#aaa59a",
+          "green": "#6f8a4e", "water": "#5d7f95", "deck": "#8f897e", "rail": "#6a6258", "roof": "#5f6266", "wall": "#8a8172"}
+
+
+def rgb(c):
+    h = COLORS.get(c, COLORS["paved"])
+    return [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def dense(rings):
+    """An outline's points every RING_STEP m with their heights (zps_decks.PageDecks._dense)."""
+    out = []
+    for r in rings:
+        r = np.asarray(r, float)
+        for p, q in zip(r, np.roll(r, -1, axis=0)):
+            n = max(1, int(math.ceil(math.hypot(q[0] - p[0], q[1] - p[1]) / RING_STEP)))
+            out.append(p + (q - p) * (np.arange(n)[:, None] / n))
+    return np.concatenate(out)
+
+
+def read_z(d, xy):
+    """Heights at xy (n, 2) inside an outline whose points are d (m, 3): the page's ringZ."""
+    xy = np.asarray(xy, float).reshape(-1, 2)
+    out = np.empty(len(xy))
+    for a in range(0, len(xy), 4096):
+        q = xy[a:a + 4096]
+        d2 = (q[:, None, 0] - d[None, :, 0]) ** 2 + (q[:, None, 1] - d[None, :, 1]) ** 2
+        w = 1 / (d2 * d2 + 1e-3)
+        out[a:a + 4096] = (w * d[None, :, 2]).sum(axis=1) / w.sum(axis=1)
+    return out
+
+
+def split2(tris, limit):
+    """2D triangles halved along their longest side down to `limit` m."""
+    out, stack = [], [(a, b, c, 0) for a, b, c in tris]
+    while stack:
+        a, b, c, depth = stack.pop()
+        lab, lbc, lca = math.dist(a, b), math.dist(b, c), math.dist(c, a)
+        m = max(lab, lbc, lca)
+        if m <= limit or depth > 14:
+            out.append((a, b, c))
+            continue
+        if m == lab:
+            d = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            stack += [(d, b, c, depth + 1), (a, d, c, depth + 1)]
+        elif m == lbc:
+            d = ((b[0] + c[0]) / 2, (b[1] + c[1]) / 2)
+            stack += [(a, d, c, depth + 1), (a, b, d, depth + 1)]
+        else:
+            d = ((c[0] + a[0]) / 2, (c[1] + a[1]) / 2)
+            stack += [(d, b, c, depth + 1), (a, b, d, depth + 1)]
+    return out
+
+
+class Decks:
+    """The areas of level 1 or more with a height at every corner: `polys`, `cls`, `rings`, `dense`, `t`."""
+
+    def __init__(self, areas):
+        import shapely
+        self.polys, self.cls, self.rings, self.dense, self.t, self.ids = [], [], [], [], [], []
+        for k, a in enumerate(areas):
+            if (a.get("l") or 0) < 1 or len(a.get("r") or ()) < 3:
+                continue
+            rings = [a["r"]] + [h for h in a.get("h") or () if len(h) >= 3]
+            if any(q[2] is None for r in rings for q in r):
+                continue
+            poly = shapely.Polygon([q[:2] for q in rings[0]], [[q[:2] for q in h] for h in rings[1:]])
+            poly = poly if poly.is_valid else poly.buffer(0)
+            if poly.is_empty or poly.area < 0.01:
+                continue
+            self.polys.append(poly)
+            self.cls.append(a["c"])
+            self.rings.append([np.asarray(r, float) for r in rings])
+            self.dense.append(dense(rings))
+            self.t.append(ROOF if a["c"] == "roof" else float(a.get("t") or SLAB))
+            self.ids.append(k)
+        self.tree = shapely.STRtree(self.polys) if self.polys else None
+
+    def hits(self, xs, ys, skip=("roof",)):
+        """(the point's index, the deck's, its height there) for every deck a point lies in, arrays."""
+        import shapely
+        xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+        if self.tree is None or not len(xs):
+            return np.zeros(0, int), np.zeros(0, int), np.zeros(0)
+        pi, di = self.tree.query(shapely.points(xs, ys), predicate="within")
+        keep = np.array([self.cls[j] not in skip for j in di.tolist()], bool) if len(di) else np.zeros(0, bool)
+        pi, di = pi[keep], di[keep]
+        z = np.empty(len(pi))
+        for j in np.unique(di).tolist():
+            m = di == j
+            z[m] = read_z(self.dense[j], np.column_stack([xs[pi[m]], ys[pi[m]]]))
+        return pi, di, z
+
+    def levels(self, xs, ys):
+        """The decks under each point as CityGround.levels answers the ground: (the point's index, the height, 'survey',
+        the class; a bridge's outline as 'paved'), arrays."""
+        pi, di, z = self.hits(xs, ys)
+        cls = np.array([("paved" if self.cls[j] == "deck" else self.cls[j]) for j in di.tolist()], str)
+        return pi, z, np.full(len(pi), "survey"), cls
+
+    def top(self, j, mesh=MESH):
+        """Deck j's top: (n, 3, 3) triangles of `mesh` m (a bridge's outline OUTLINE_EDGE along another area's border),
+        at their surveyed heights; with no `mesh`, its outline's own triangles (the underside's)."""
+        import shapely
+        tris = []
+        poly = self.polys[j]
+        for g in getattr(poly, "geoms", [poly]):
+            if g.geom_type != "Polygon" or g.area < 0.01:
+                continue
+            for t in shapely.constrained_delaunay_triangles(g).geoms:
+                c = list(t.exterior.coords)[:3]
+                if len(c) == 3:
+                    tris.append(tuple((float(x), float(y)) for x, y in c))
+        if mesh:
+            tris = split2(tris, mesh)
+        if mesh and self.cls[j] == "deck" and tris:   # (cut finer only where another area's border crosses a triangle)
+            T = np.asarray(tris, float)
+            P = np.concatenate([T, T.mean(axis=1, keepdims=True)], axis=1).reshape(-1, 2)
+            pi, _, _ = self.hits(P[:, 0], P[:, 1], skip=("roof", "deck"))
+            inside = np.zeros(len(P), bool)
+            inside[pi] = True
+            inside = inside.reshape(-1, 4)
+            mixed = inside.any(axis=1) & ~inside.all(axis=1)
+            tris = [t for t, m in zip(tris, mixed.tolist()) if not m] + split2([t for t, m in zip(tris, mixed.tolist()) if m], OUTLINE_EDGE)
+        if not tris:
+            return np.zeros((0, 3, 3))
+        P = np.asarray(tris, float).reshape(-1, 2)
+        uniq, inv = np.unique(np.round(P, 3), axis=0, return_inverse=True)
+        z = read_z(self.dense[j], uniq)[inv.reshape(-1)]
+        return np.concatenate([P, z[:, None]], axis=1).reshape(-1, 3, 3)
+
+
+def over_track(tracks, x, y, r):
+    """[(top of rail, the wire's height over it)] of the tracks within r m of a point."""
+    out = []
+    for e, (_, i, t) in tracks.near(x, y, r).items():
+        E = tracks.E[e]
+        out.append((E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t, E["wire"][i] + (E["wire"][i + 1] - E["wire"][i]) * t))
+    return out
+
+
+def build(decks, tracks, ground, T, E0, N0, log=print):
+    """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts."""
+    out = {}
+    n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
+         "sides": 0, "thinned": 0}
+
+    def put(tri, c):
+        mx, my = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3
+        key = (math.floor((mx + E0) / T), math.floor((my + N0) / T))
+        out.setdefault(key, {}).setdefault(c, []).extend(tri)
+
+    for j in range(len(decks.polys)):
+        c = decks.cls[j]
+        tris = decks.top(j)
+        if not len(tris):
+            continue
+        mid = tris.mean(axis=1)
+        keep = np.ones(len(tris), bool)
+        # (the tiles' ground holds this surface already)
+        pt, z, kind, _ = ground.levels(mid[:, 0], mid[:, 1])
+        if len(pt):
+            own = (kind == "survey") & (np.abs(z - mid[pt, 2]) <= COVERED)
+            keep[np.unique(pt[own])] = False
+            n["own"] += int((~keep).sum())
+        if c == "deck":
+            pi, di, z = decks.hits(mid[:, 0], mid[:, 1], skip=("roof", "deck"))
+            under = np.abs(z - mid[pi, 2]) <= OUTLINE_REACH
+            cut = np.zeros(len(tris), bool)
+            cut[np.unique(pi[under])] = True
+            n["outline under another area"] += int((cut & keep).sum())
+            keep &= ~cut
+        # (over a track: one thickness an area, as thin as the wire asks; nothing in the trams' space)
+        thin = decks.t[j]
+        if tracks is not None:
+            for k, t in enumerate(tris):
+                if not tracks.near(mid[k, 0], mid[k, 1], ENVELOPE + MESH):
+                    continue
+                for v in (*t, (t[0] + t[1]) / 2, (t[1] + t[2]) / 2, (t[2] + t[0]) / 2, mid[k]):
+                    for zr, wh in over_track(tracks, v[0], v[1], TRACK_NEAR):
+                        if v[2] >= zr + TRACK_OVER:
+                            thin = max(SLAB_MIN, min(thin, v[2] - zr - wh - SLAB_OVER))
+                if keep[k] and any(zr + RAIL_OVER < mid[k, 2] < zr + wh + SLAB_OVER for zr, wh in over_track(tracks, mid[k, 0], mid[k, 1], ENVELOPE)):
+                    keep[k] = False
+                    n["in space"] += 1
+            if thin < decks.t[j]:
+                n["thinned"] += 1
+        n["areas"] += 1
+        for k in np.flatnonzero(keep).tolist():
+            p, q, r = (tuple(map(float, v)) for v in tris[k])
+            put([(p[0], p[1], p[2] + LIFT), (q[0], q[1], q[2] + LIFT), (r[0], r[1], r[2] + LIFT)], c)
+            n["top"] += 1
+        if c != "deck":   # (the underside: of every triangle the area has but those in the trams' space)
+            for t in decks.top(j, None):
+                m = t.mean(axis=0)
+                if tracks is not None and any(zr + RAIL_OVER < m[2] - thin < zr + wh + SLAB_OVER for zr, wh in over_track(tracks, m[0], m[1], ENVELOPE)):
+                    continue
+                p, q, r = (tuple(map(float, v)) for v in t)
+                put([(p[0], p[1], p[2] - thin), (r[0], r[1], r[2] - thin), (q[0], q[1], q[2] - thin)], c)
+        for ring in decks.rings[j]:
+            for p, q in zip(ring, np.roll(ring, -1, axis=0)):
+                a, b = (float(p[0]), float(p[1]), float(p[2]) + LIFT), (float(q[0]), float(q[1]), float(q[2]) + LIFT)
+                a0, b0 = (a[0], a[1], a[2] - thin), (b[0], b[1], b[2] - thin)
+                put([a0, b0, b], c)
+                put([a0, b, a], c)
+                n["sides"] += 1
+    return out, n
+
+
+def decks_file(name, graph, by_class, box):
+    """A tile's file from its triangles by class."""
+    pts = np.asarray([p for c in sorted(by_class) for p in by_class[c]], float)
+    o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(pts[:, 2].mean()), 2)]
+    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": [[len(by_class[c]), *rgb(c), 0] for c in sorted(by_class)]}
+    return tile_file.pack(header, (pts - np.asarray(o)).astype("<f4").tobytes())
+
+
+def write(out, graph, index, root=ROOT):
+    """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
+    from atomic import replacing
+    from geo import tile_box
+    names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
+    entries = {t["name"]: t for t in index.get("tiles") or []}
+    for t in entries.values():
+        t.pop(LAYER, None)
+    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
+    keep, sizes = set(), []
+    for (e, n), by_class in sorted(out.items()):
+        name = names.get((e, n)) or f"e{e}_n{n}"
+        box = tile_box(e, n)
+        entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
+        blob = decks_file(name, graph, by_class, box)
+        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
+            fh.write(blob)
+        keep.add(tile_file.name_of(name, LAYER))
+        entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": sum(len(v) for v in by_class.values()) // 3}
+        sizes.append(len(blob))
+    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no deck now: its old file)
+        if f.endswith(f".{LAYER}.bin") and f not in keep:
+            os.remove(os.path.join(root, "data", "tiles", f))
+    index.setdefault("layers", {})[LAYER] = {}
+    import sources
+    index["provenance"] = sources.stamp("tile_decks.py", prev=index.get("provenance"), lists={
+        "decks": sources.single("structures", "zps", sum(e[LAYER]["count"] for e in entries.values() if LAYER in e), "triangles of the survey's decks: tops, undersides, sides")})
+    index["attribution"] = sources.attribution(index["provenance"])
+    index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
+        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    return sizes
+
+
+def city_tracks(root=ROOT):
+    """tile_bridges.Tracks of the city's edges with the wire's height, or None with no data/city.wire.json."""
+    import tile_bridges
+    import tile_tracks
+    import track_graph
+
+    def read(name):
+        with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
+            return json.load(f)
+    if not os.path.exists(os.path.join(root, "data", "city.wire.json")):
+        return None
+    graph, heights, W = read("graph"), read("heights"), read("wire")
+    edges = []
+    for e in range(len(graph["edges"]["a"])):
+        z = tile_tracks.heights_of(heights["z"][e])
+        pts = track_graph.edge_points(graph, e)
+        if z is None or len(pts) < 2:
+            continue
+        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
+        h = W["h"].get(str(e))
+        wh = [tile_tracks.along(h, W["step"], W["unit"], p[5]) for p in P] if h else [W.get("normal", NORMAL)] * len(P)
+        edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
+    return tile_bridges.Tracks(edges)
+
+
+def main():
+    import tile_objects
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    t0 = time.time()
+    with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
+        graph = json.load(f)["build"]
+    with open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8") as f:
+        areas = json.load(f)["areas"]
+    index = tile_file.load_index()
+    if not index:
+        sys.exit("no data/tiles.json: the city's ground tiles first (tools/city_ground.py --city --build --publish)")
+    if index.get("graph") != graph:
+        sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph}: python -P -E tools/rebuild.py")
+    tracks = city_tracks()
+    if tracks is None:
+        print("no data/city.wire.json: the decks over a track keep their whole thickness (tools/edge_wire.py)")
+    T, (E0, N0) = index["tile"], index["origin"]
+    decks = Decks(areas)
+    out, n = build(decks, tracks, tile_objects.CityGround(index), T, E0, N0)
+    sizes = write(out, graph, index)
+    print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
+          f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
+          f"{n['sides']} sides, {n['thinned']} areas thinned over a track")
+    if sizes:
+        s = sorted(sizes)
+        print(f"  files: {sum(s) / 1e6:.2f} MB over {len(s)} tiles, a tile {s[len(s) // 2] / 1e3:.1f} kB median, {s[-1] / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -60,7 +60,7 @@ mesh of the current inputs is not there, city_terrain.py builds it first (13 min
 --city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
 the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
 tile_tracks.py the tracks per tile, TILE.tracks.bin, tile_zebras.py the crossings' paint per tile, TILE.zebras.bin, tile_tunnels.py the tunnels through rock,
-TILE.tunnels.bin,
+TILE.tunnels.bin, tile_decks.py the survey's decks over the ground, TILE.decks.bin,
 and tile_features.py the placed objects per tile,
 TILE.features.bin, #31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
@@ -444,6 +444,7 @@ TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its
 TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31)
 TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile, each bar on the tiles' ground, #1059)
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
+TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 
 
 def city_tiles():
@@ -495,6 +496,13 @@ def city_tiles():
     timeline("city", TILE_TUNNELS, t6, None, r.returncode)
     if r.returncode:
         return "the city's tiles: the tunnels FAILED, see reports/rebuild/tile_tunnels.log"
+    t7 = time.time()
+    with open(os.path.join(ROOT, "reports", "rebuild", "tile_decks.log"), "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_DECKS[0]), *TILE_DECKS[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", TILE_DECKS, t7, None, r.returncode)
+    if r.returncode:
+        return "the city's tiles: the decks FAILED, see reports/rebuild/tile_decks.log"
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 

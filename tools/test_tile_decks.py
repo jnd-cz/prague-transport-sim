@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The survey's decks per tile (tools/tile_decks.py, #1059): python -P -E tools/test_tile_decks.py.
+No data needed: a made-up bridge, 40 m of carriageway on its outline, over nothing or over a track."""
+import os
+import struct
+import sys
+import unittest
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_bridges  # noqa: E402
+import tile_decks as td  # noqa: E402
+import tile_file  # noqa: E402
+
+
+def area(c, x0, x1, y0, y1, z=lambda x, y: 210.0, **more):
+    return {"c": c, "l": 1, "r": [[x, y, z(x, y)] for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], **more}
+
+
+def no_ground(xs, ys):
+    e = np.zeros(0)
+    return e.astype(np.int64), e, e.astype(str), e.astype(str)
+
+
+class Ground:
+    """The tiles' ground as the build asks it: nothing, or a survey surface at h everywhere."""
+
+    def __init__(self, h=None):
+        self.h = h
+
+    def levels(self, xs, ys):
+        if self.h is None:
+            return no_ground(xs, ys)
+        n = len(xs)
+        return np.arange(n), np.full(n, self.h), np.full(n, "survey"), np.full(n, "road")
+
+
+def build(areas, tracks=None, ground=None):
+    return td.build(td.Decks(areas), tracks, ground or Ground(), 500.0, 250.0, 250.0, log=lambda *a: None)
+
+
+def corners(out, c):
+    return np.asarray([p for by in out.values() for p in by.get(c, [])], float).reshape(-1, 3, 3)
+
+
+def plan(T):
+    """The triangles' area in plan, m2."""
+    a, b = T[:, 1, :2] - T[:, 0, :2], T[:, 2, :2] - T[:, 0, :2]
+    return float(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2)
+
+
+def track(z=200.0, wire=5.34):
+    return tile_bridges.Tracks([(0, [(20.0, -30.0), (20.0, 30.0)], [z, z], [wire, wire])])
+
+
+class Top(unittest.TestCase):
+    def test_a_top_is_cut_to_five_metres_at_its_outlines_heights(self):
+        slope = lambda x, y: 210.0 + 0.02 * x  # noqa: E731
+        d = td.Decks([area("road", 0, 40, -4, 4, slope)])
+        T = d.top(0)
+        side = np.linalg.norm(T[:, [1, 2, 0], :2] - T[:, :, :2], axis=2)
+        self.assertLessEqual(float(side.max()), td.MESH + 1e-9)
+        self.assertAlmostEqual(plan(T), 320.0, places=6)
+        P = T.reshape(-1, 3)
+        self.assertLess(float(np.abs(P[:, 2] - slope(P[:, 0], P[:, 1])).max()), 0.05)
+
+    def test_an_area_without_a_height_or_at_the_ground_is_no_deck(self):
+        a = area("road", 0, 10, 0, 10)
+        a["r"][1][2] = None
+        self.assertEqual(len(td.Decks([a, {**area("road", 0, 10, 0, 10), "l": 0}]).polys), 0)
+
+    def test_a_slab_has_its_top_lifted_an_underside_and_sides(self):
+        out, n = build([area("road", 0, 40, -4, 4)])
+        T = corners(out, "road")
+        z = np.round(T[:, :, 2].mean(axis=1), 2)
+        self.assertEqual(sorted(set(z.tolist())), [209.0, 209.35, 209.69, 210.02])   # (the underside, the sides' two halves, the top)
+        self.assertEqual(n["sides"], 4)
+        self.assertEqual(int((z == 210.02).sum()), n["top"])
+        out, _ = build([area("road", 0, 40, -4, 4, t=0.4), area("roof", 100, 110, 0, 10)])
+        self.assertAlmostEqual(float(corners(out, "road")[:, :, 2].min()), 209.6)   # (the build's thickness)
+        self.assertAlmostEqual(float(corners(out, "roof")[:, :, 2].min()), 209.7)   # (a roof's)
+
+
+class Left_out(unittest.TestCase):
+    def test_a_bridges_outline_is_drawn_only_beside_what_it_carries(self):
+        out, n = build([area("deck", -2, 42, -8, 8), area("road", 0, 40, -4, 4)])
+        T = corners(out, "deck")
+        top = T[np.abs(T[:, :, 2] - 210.02).max(axis=1) < 1e-6]
+        mid = top.mean(axis=1)
+        inside = (mid[:, 0] > 0) & (mid[:, 0] < 40) & (np.abs(mid[:, 1]) < 4)
+        self.assertFalse(inside.any())
+        area_out = plan(top)
+        self.assertAlmostEqual(area_out, 44 * 16 - 320, delta=20.0)                 # (cut to a metre along the border)
+        self.assertGreater(n["outline under another area"], 0)
+        # (another area more than OUTLINE_REACH m over it is another structure: the outline whole)
+        out, _ = build([area("deck", -2, 42, -8, 8), area("road", 0, 40, -4, 4, lambda x, y: 216.0)])
+        T = corners(out, "deck")
+        top = T[np.abs(T[:, :, 2] - 210.02).max(axis=1) < 1e-6]
+        self.assertAlmostEqual(plan(top), 44 * 16, delta=1e-6)
+
+    def test_a_surface_the_tiles_ground_holds_is_not_drawn_again(self):
+        out, n = build([area("road", 0, 40, -4, 4)], ground=Ground(210.05))
+        self.assertEqual(n["top"], 0)
+        self.assertGreater(n["own"], 0)
+        _, n = build([area("road", 0, 40, -4, 4)], ground=Ground(203.0))             # (the street under the bridge)
+        self.assertGreater(n["top"], 0)
+
+
+class Over_a_track(unittest.TestCase):
+    def test_a_slab_over_a_track_is_as_thin_as_the_wire_asks(self):
+        out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 206.0)], track())
+        self.assertEqual(n["thinned"], 1)
+        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 200.0 + 5.34 + td.SLAB_OVER, places=6)
+        out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 206.0)], track(wire=4.6))   # (the wire lower under it)
+        self.assertEqual(n["thinned"], 0)
+        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 205.0, places=6)
+        out, n = build([area("rail", 0, 40, -4, 4, lambda x, y: 205.3)], track())    # (never thinner than SLAB_MIN)
+        self.assertAlmostEqual(float(corners(out, "rail")[:, :, 2].min()), 205.3 - td.SLAB_MIN, places=6)
+
+    def test_nothing_is_drawn_in_the_trams_space(self):
+        out, n = build([area("paved", 0, 40, -4, 4, lambda x, y: 202.0)], track())
+        self.assertGreater(n["in space"], 0)
+        T = corners(out, "paved")
+        top = T[np.abs(T[:, :, 2] - 202.02).max(axis=1) < 1e-6].mean(axis=1)
+        self.assertTrue((np.abs(top[:, 0] - 20.0) >= td.ENVELOPE - 1e-9).all())
+        # (the deck the track runs on stays)
+        out, n = build([area("tram", 0, 40, -4, 4, lambda x, y: 199.87)], track())
+        self.assertEqual(n["in space"], 0)
+
+
+class Levels_and_file(unittest.TestCase):
+    def test_levels_answers_the_decks_under_a_point(self):
+        d = td.Decks([area("deck", -2, 42, -8, 8), area("road", 0, 40, -4, 4, lambda x, y: 210.5), area("roof", 0, 40, -4, 4, lambda x, y: 230.0)])
+        pt, z, kind, cls = d.levels(np.array([20.0, 20.0, 99.0]), np.array([0.0, 6.0, 0.0]))
+        got = sorted(zip(pt.tolist(), np.round(z, 2).tolist(), kind.tolist(), cls.tolist()))
+        self.assertEqual(got, [(0, 210.0, "survey", "paved"), (0, 210.5, "survey", "road"), (1, 210.0, "survey", "paved")])
+
+    def test_a_tiles_file_holds_every_corner_by_class(self):
+        out, _ = build([area("road", 0, 40, -4, 4), area("sidewalk", 0, 40, 4, 7)])
+        (key, by), = out.items()
+        self.assertEqual(key, (0, 0))
+        header, payload = tile_file.unpack(td.decks_file("e0_n0", "g1", by, (-250.0, -250.0, 250.0, 250.0)))
+        v = np.array(struct.unpack(f"<{len(payload) // 4}f", payload)).reshape(-1, 3) + np.asarray(header["o"])
+        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"])])
+        self.assertEqual([r[1:4] for r in header["runs"]], [td.rgb("road"), td.rgb("sidewalk")])
+        want = np.asarray(by["road"] + by["sidewalk"], float)
+        self.assertLess(float(np.abs(v - want).max()), 1e-3)
+        self.assertEqual(len(v) % 3, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
