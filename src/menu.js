@@ -36,6 +36,8 @@ const $ = (id) => document.getElementById(id);
 const read = () => { try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 const write = (o) => { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* storage unavailable */ } };
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
+// a kept control's value by its id, for a page that never opens the menu (the free ride, src/cityDrive.js); undefined: none kept
+export const keptValue = (id) => { const s = read(); return s.keep !== false ? s.values?.[id] : undefined; };
 
 export function initMenu({ audio }) {
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];

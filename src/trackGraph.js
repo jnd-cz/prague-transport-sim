@@ -25,15 +25,20 @@ export class Switch {
     this.set = legs[0];          // the leg it lies in
     this.over = 0;               // trams over its blades (a request waits until none is)
     this.requests = 0;           // requests that moved it
+    this.lock = null;            // the tram's place whose route request holds it until that tram has passed (#35), or null
   }
 
-  // set the switch to `leg` (an endKey of one of its legs) for a route: refused while a tram stands over it
-  request(leg) {
+  // set the switch to `leg` (an endKey of one of its legs) for a route: refused while a tram stands over it, or while
+  // another tram's request holds it. `by` (a src/trackPlace.js place that locks, #35) holds it for that tram until it
+  // has passed it; without `by` nothing is held (the line game's requests: unchanged)
+  request(leg, by = null) {
     if (!this.legs.includes(leg)) throw new Error(`switch at node ${this.node}: ${leg} is not one of its legs`);
-    if (leg === this.set) return true;
-    if (this.over > 0) return false;
-    this.set = leg;
-    this.requests++;
+    if (leg !== this.set) {
+      if (this.over > 0 || (this.lock && this.lock !== by)) return false;
+      this.set = leg;
+      this.requests++;
+    }
+    if (by && !this.lock) { this.lock = by; by.locks?.add(this); }
     return true;
   }
 }

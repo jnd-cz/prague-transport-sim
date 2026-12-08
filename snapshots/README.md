@@ -10,6 +10,7 @@ the letter. Ids before 2026-12-02 had none on a day's first snapshot, then `b`, 
 
 | id | note |
 |---|---|
+| `2026-12-07d` | `2026-12-07c` + the archived technical map's street lines at the bridges (`raw/dtmp-lines/`, `python -P -E tools/dtmp_lines.py --fetch`, on the maintainer's word, #1106): road and path edges, railings, barriers, walls and bridge lines with their heights, 50,031 lines (575 km) in 185 boxes round OSM's bridge ways and the decks the build makes, fetched 2026-12-07 (#1018). `tools/deck_fit.py` reads them for the decks it makes. |
 | `2026-12-07c` | `2026-12-07b` + six hosted layers of IPR's planning data, each whole (`raw/ipr-layers/`, `python -I tools/ipr_layers.py --fetch`, licence "CC BY" by each portal item; #1113): storeys and roof kind per building (178,775), a building's period (136,675), the localities (765), the built-up area by year (14,420), noise walls with heights (731), fences and barriers (54,631); and, private reference only, the collected tables of PID's tram survey of 2016 and night survey of 2018 (`raw/reference/operators/pid-pruzkumy/`). No build reads them yet. |
 | `2026-12-07b` | `2026-12-07a` + 14 CC0 texture sets, candidates for the ground (`raw/reference/textures-cc0/`, #1095). |
 | `2026-12-07a` | `2026-12-06c` + IPR's surface photos and the network scheme's strokes in `raw/reference/ipr-katalog/` (#1095). |

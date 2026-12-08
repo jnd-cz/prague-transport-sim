@@ -21,7 +21,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · DEVELOPING.md › The city's steps
-- `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wa… · DEVELOPING.md › The city's steps
+- `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles and wall ro… · DEVELOPING.md › Review mode
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C5): · DATA.md › Publishing
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
@@ -42,7 +42,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `data_reference.py` (-I): Read-only published data and temporary git references for shot.py and datadiff.py (#158).
 - `datadiff.py` (-I): Compare working data with published cache blobs, per class and place (#158). · DEVELOPING.md › Compare a view or rebuilt data
 - `deck_drive.py` (-P -E): The city's car roads and tram tracks driven over the survey's decks every metre, the deck read as the page reads it
-- `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one structure, one surface. · DEVELOPING.md › Heavy jobs
+- `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one… · DATA.md › Archived DTMP street lines at the bridges
 - `deploy.py` (-P -E): Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-r… · DEVELOPING.md › To a web host
 - `di_network.py` (-P -E): DI's track network as a graph, and routes matched over it (#237). · DEVELOPING.md › The single steps
 - `di_tracks.py` (-P -E): DI's track records as chains (#20, #237): the current DTM transport layer (DI) and the archived DTMP axes.
@@ -67,6 +67,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps
 - `edge_structures.py` (-P -E): The structures under every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29… · DEVELOPING.md › The city's steps
 - `edge_styles.py` (-P -E): The track styles on every edge of the city's graph (#715 step 4; docs/decisions/2026-11-29-city… · DEVELOPING.md › The city's steps
+- `edge_wire.py` (-P -E): The contact wire's height over every edge of the city's track graph, from the build (#1059, #71): lowe… · DEVELOPING.md › Review mode
 - `edit_t3h_glb.py` (-I): Name the hybrid T3's parts in its GLB, so its rig names them instead of placing them by coordinates (#525).
 - `export_t3h_rig.py` (-I): Export the hybrid T3 rig from a GLB, its base rig and explicit part roles (#471).
 - `fact_review.py` (-P -E): The facts a source now matches, for the maintainer's review before they retire (#670): · DATA.md › Publishing
@@ -104,6 +105,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
+- `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · DEVELOPING.md › Review mode
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
@@ -120,6 +122,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bui… · DEVELOPING.md › Rebuild the line data
 - `osm_signals.py` (-P -E)
 - `osm_speeds.py` (-P -E): Posted speeds and dedicated track along a built line, from the OSM tram ways (the data · DEVELOPING.md › How the game's parts work
+- `osm_tracks.py` (-P -E): OSM's tram tracks where DI has none: the depots' halls and fans, a yard's sidings (#1037). · DEVELOPING.md › The city's steps
 - `osm_validate.py` (-P -E)
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy queu… · DEVELOPING.md › The project overview
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
@@ -178,12 +181,16 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code. Reads what the · AGENTS.md › Data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
+- `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out… · DEVELOPING.md › Review mode
+- `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bri… · DEVELOPING.md › Review mode
 - `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on… · DEVELOPING.md › Review mode
 - `tile_file.py` (-I): A tile's file and the tiles' index (#715 stage D, #31): what the page fetches as its window reaches a tile. · DATA.md › Publishing
 - `tile_keys.py` (-P -E): A key per tile of the city's ground (#715 C5): what a tile's build read, kept beside the tile, so… · DEVELOPING.md › The city's steps
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from t… · DEVELOPING.md › Review mode
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.j… · DEVELOPING.md › Review mode
+- `tile_tunnels.py` (-P -E): The trams' tunnels through rock for the city's tiles: the vault, the floor and the portal faces (#1… · DEVELOPING.md › Review mode
+- `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (… · DEVELOPING.md › Review mode
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
 - `track_bridges.py` (-P -E): Track on a Mosty 3D bridge: the structures OSM does not tag, for the track-height structure mask (#192).
@@ -209,6 +216,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.
 - `walk_graph.py` (-I): The footway network as one graph (#683): how it holds together, read from data/lineN.network.json's walks.
 - `wall_lines.py` (-P -E): Walls the survey has as lines, with the ground's level on either side (#697).
+- `wire.py` (-P -E): The contact wire's height over the rail heads, in the build: src/wire.js's rule as it stands, in Pytho… · DEVELOPING.md › The city's steps
 - `zps_decks.py` (-P -E): The survey's decks (areas of level 1 and up) checked against the structures that carry them, kept… · DEVELOPING.md › The city's steps
 - `zps_ground.py` (-P -E): The survey's ground-level areas against the lidar (#446): which of the two is wrong where they part. · DEVELOPING.md › Review mode
 - `zps_inside.py` (-P -E): The inside of the survey's ground-level areas that have heights only on their outline, and the g… · DEVELOPING.md › The city's steps

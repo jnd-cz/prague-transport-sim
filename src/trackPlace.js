@@ -15,10 +15,13 @@
 // pieces do not cover) the place has no edge: `edge` is null and `s` runs on.
 
 export class TrackPlace {
-  // `route`: GraphRoute; `s`: where it starts; `length`: the tram's (m), for the switches it holds
-  constructor(route, s = 0, length = 0) {
+  // `route`: GraphRoute; `s`: where it starts; `length`: the tram's (m), for the switches it holds; `locking`: its route
+  // requests hold the switches for it until it has passed them (#35: the city's trams and the free ride; trackGraph.js
+  // Switch.request), else they hold nothing (the line game)
+  constructor(route, s = 0, length = 0, locking = false) {
     this.route = route;
     this.length = length;
+    this.locks = locking ? new Set() : null; // the switches its requests hold
     this.log = { passed: 0, onRoute: 0, wrong: 0 }; // facing switches driven over: in the leg the route asked for, not
     this.blocked = null;  // the route's piece (its index) ending at a switch set against it, while the tram stands at its tip
     this.held = [];       // [switch, s of its node]: the switches under the tram
@@ -39,6 +42,7 @@ export class TrackPlace {
   seek(s) {
     const R = this.route, P = R.pieces;
     this._release(true);
+    this.unlock();
     this.blocked = null;
     this.i = R.index(s);
     const p = P[this.i];
@@ -72,6 +76,7 @@ export class TrackPlace {
           break;
         }
         this.log.passed++;
+        if (sw.lock === this) { sw.lock = null; this.locks.delete(sw); }
         this.log.onRoute++;
         this._hold(sw, p.s1);
       }
@@ -115,9 +120,16 @@ export class TrackPlace {
     for (let i = this.i; i < P.length - 1; i++) {
       const p = P[i];
       if (p.s1 - this._s > reach) break;
-      if (p.facing && !p.facing.request(p.leg)) return p.s1;
+      if (p.facing && !p.facing.request(p.leg, this.locks ? this : null)) return p.s1;
     }
     return null;
+  }
+
+  // let go of the switches its requests hold (a place left, a repositioning)
+  unlock() {
+    if (!this.locks) return;
+    for (const sw of this.locks) if (sw.lock === this) sw.lock = null;
+    this.locks.clear();
   }
 
   _hold(sw, at) { sw.over++; this.held.push([sw, at]); }

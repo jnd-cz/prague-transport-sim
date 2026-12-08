@@ -85,7 +85,7 @@ export class GameView {
       this._mount(sign, sw.auto ? sw.s - 40 : sw.contact);
       this.objects.add(sign);
       if (sw.speedSwitch) this._speedSwitch(sw, indicator);
-      else place(indicator, route, sw.s - 8, -0.4, -0.26, true); // hangs from the span wire over the track
+      else place(indicator, route, sw.at?.indicator ?? sw.s - 8, -0.4, -0.26, true); // hangs from the span wire over the track
       const c = route.at(sw.contact);
       marker.position.x = c.x;
       marker.position.y += g.profile.height(sw.contact);
@@ -154,9 +154,11 @@ export class GameView {
   // facing switch until registration is built (the later issue).
   _speedSwitch(sw, indicator) {
     const route = this.game.route, frog = sw.frog ?? FROG, add = (obj, s, how) => { if (s < 5) return; how(obj, s); this.objects.add(obj); };
-    add(makeSwitchNumberPlate(sw.speedSwitch.number), sw.s - 190, (o, s) => this._mount(o, s, { movable: true }));
-    add(makeCallSignal(), sw.s - 160, (o, s) => this._mount(o, s, { movable: true }));
-    add(makeEntrySignal('go'), sw.s - 27, (o, s) => place(o, route, s, -1.1, 0, true));
+    // (the build's places where it has them: sw.at, src/game.js _initSwitches; R01's distances where it has none)
+    const at = (k, back) => sw.at?.[k] ?? sw.s - back;
+    add(makeSwitchNumberPlate(sw.speedSwitch.number), at('plate', 190), (o, s) => this._mount(o, s, { movable: true }));
+    add(makeCallSignal(), at('call', 160), (o, s) => this._mount(o, s, { movable: true }));
+    add(makeEntrySignal('go'), at('entry', 27), (o, s) => place(o, route, s, -1.1, 0, true));
     this._mount(indicator, sw.s + frog);
     this.signBoards.push({ kind: 'speedSwitch', number: sw.speedSwitch.number, s: Math.round(sw.s) });
   }

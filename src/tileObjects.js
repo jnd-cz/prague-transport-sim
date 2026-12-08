@@ -9,18 +9,28 @@
 // The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
 // and each one's size from the surface model where it reads one).
 //
-// Not here yet: the bridge models (`k` 1: cut against the trams' space along a route, src/buildings.js buildLod2), the
-// retaining walls, the trees' fallen leaves and their weather.
+// The bridge models (`k` 1) are drawn where the build cut them for the tiles (tools/tile_bridges.py, #1059: the trams'
+// space of every track out of them, their tops under the ground; data/tiles.json layers.buildings.bridges).
+//
+// The pedestrian crossings' zebra paint is a tile's own bars (TILE.zebras.bin, tools/tile_zebras.py, #1059: each bar's
+// four corners on the tile's ground), one mesh a tile.
+//
+// A tunnel through rock is a tile's own triangles (TILE.tunnels.bin, tools/tile_tunnels.py, #1059: the vault and the
+// floor, dry and lit from both sides, and the portals' stone in the weather): under the hill the tiles' ground has
+// nothing, it holds one level a place.
+//
+// Not here yet: the retaining walls, the trees' fallen leaves and their weather.
 import * as THREE from 'three';
 import { rng } from './random.js';
-import { weatherize } from './weather.js';
+import { weatherize, wetFactor } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
-import { ChunkedGeometry, addRibbon, addSide } from './worldMesh.js';
+import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
 import { buildShelters } from './platforms.js';
+import { buildOverhead, pieces } from './tileOverhead.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
@@ -37,13 +47,31 @@ export function readTile(buf) {
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
 // walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
-// texture metres { w, h }.
-export function buildingArrays(header, xyz, classes, sizes) {
+// texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
+// the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
+// without it they are left out, as the page cuts them along a route only (src/buildings.js).
+export function buildingArrays(header, xyz, classes, sizes, cut = false) {
   const q = header.q, walls = {}, roof = { pos: [], nor: [], col: [] };
   let v = 0, drawn = 0, bridges = 0;
   for (let bi = 0; bi < header.b.length; bi++) {
     const count = header.b[bi], cls = classes[header.c[bi]], v0 = v;
     v += count;
+    if (header.k?.[bi] === 1 && cut) {
+      for (let t = v0; t < v0 + count; t += 3) {
+        const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
+        const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
+        const ex = xyz[t * 3 + 6] * q, ey = xyz[t * 3 + 7] * q, ez = xyz[t * 3 + 8] * q;
+        let nx = (by - ay) * (ez - az) - (bz - az) * (ey - ay), ny = (bz - az) * (ex - ax) - (bx - ax) * (ez - az), nz = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax);
+        const l = Math.hypot(nx, ny, nz);
+        if (l < 1e-6) continue;
+        nx /= l; ny /= l; nz /= l;
+        const k = 0.75 + 0.25 * Math.abs(nz); // (src/buildings.js: a model's concrete, its level faces lighter)
+        roof.pos.push(ax, az, -ay, bx, bz, -by, ex, ez, -ey);
+        for (let i = 0; i < 3; i++) { roof.nor.push(nx, nz, -ny); roof.col.push(0.62 * k, 0.61 * k, 0.58 * k); }
+      }
+      bridges++;
+      continue;
+    }
     if (header.k?.[bi] === 1 || !sizes[cls]) { bridges++; continue; }
     let zmin = Infinity, cx = 0, cy = 0;
     for (let i = v0; i < v0 + count; i++) { zmin = Math.min(zmin, xyz[i * 3 + 2]); cx += xyz[i * 3]; cy += xyz[i * 3 + 1]; }
@@ -89,17 +117,29 @@ export class TileObjects {
     this.tiles = tiles;
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features).map((t) => [`${t.e},${t.n}`, t]));
+    this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
+    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras || t.tunnels || t.decks).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
+    // (a point's values in the tracks' files, in their order: x, y, z, tilt, lift, and the wire's height where the
+    // build has it, tools/tile_tracks.py)
+    this.trackFields = index.layers.tracks?.fields || ['x', 'y', 'z', 'tilt', 'lift'];
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
     this.held = new Map();  // key -> the tile's meshes
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, ms: 0 };
+    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
+    // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
+    this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
+    // (the survey's decks: a bridge's carriageway, sidewalks and slab, tools/tile_decks.py; src/groundDraw.js buildDtm's)
+    this.deckMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
+    // (the zebras' paint: src/streets.js buildZebras' own)
+    this.paint = weatherize(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+      { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
     const M = lod2Materials();
     this.mats = M;
     this.sizes = Object.fromEntries(Object.entries(M.classes).map(([k, c]) => [k, { w: c.w, h: c.h }]));
@@ -139,12 +179,25 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft] = await Promise.all(['buildings', 'trees', 'tracks', 'features'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
     out.push(...placed);
     if (rails) out.push(...this._tracks(rails));
+    // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
+    if (rails) {
+      const feats = ft ? new Features(ft.header) : null;
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
+      const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
+      const oh = buildOverhead(pieces(rails.header, A, this.trackFields), supports);
+      out.push(...oh.meshes);
+      this.fetched.spans += oh.spans;
+      this.fetched.poles += oh.poles;
+    }
+    if (zb) out.push(...this._zebras(zb));
+    if (tn) out.push(...this._tunnels(tn));
+    if (dk) out.push(...this._tunnels(dk, 'decks'));
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -167,6 +220,59 @@ export class TileObjects {
     return out;
   }
 
+  // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh
+  // and the portals' in another. A tile's decks (tools/tile_decks.py) are the same file, all in one mesh.
+  _tunnels({ header, at, buf }, part = 'tunnels') {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, out = [];
+    for (const inside of [1, 0]) {
+      const pos = [], col = [];
+      let v = 0;
+      for (const [n, r, g, b, where] of header.runs) {
+        if (where === inside) {
+          const c = new THREE.Color(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+          for (let i = v; i < v + n; i++) { pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); col.push(c.r, c.g, c.b); }
+        }
+        v += n;
+      }
+      if (!pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, part === 'decks' ? this.deckMat : inside ? this.tunnelIn : this.tunnelOut);
+      m.position.set(ox, oz, -oy);
+      m.updateMatrix();
+      m.matrixAutoUpdate = false;
+      Object.assign(m.userData, { part, own: true });
+      out.push(m);
+    }
+    this.fetched[part] += 1;
+    return out;
+  }
+
+  // a tile's zebra bars: four corners a bar (x, y, z from the tile's origin, tools/tile_zebras.py), two triangles each
+  _zebras({ header, at, buf }) {
+    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), n = header.bars, [ox, oy, oz] = header.o;
+    if (!n) return [];
+    const pos = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
+    for (let i = 0; i < n * 4; i++) { pos[i * 3] = A[i * 3]; pos[i * 3 + 1] = A[i * 3 + 2]; pos[i * 3 + 2] = -A[i * 3 + 1]; }
+    // (the corners run round the bar: its face up)
+    for (let i = 0; i < n; i++) idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.paint);
+    m.position.set(ox, oz, -oy);
+    m.updateMatrix();
+    m.matrixAutoUpdate = false;
+    Object.assign(m.userData, { part: 'zebras', own: true });
+    this.fetched.zebras += n;
+    return [m];
+  }
+
   // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
   // their sides where the piece's rails stand over their bed (src/world.js "track bed + rails")
   _tracks({ header, at, buf }) {
@@ -175,7 +281,7 @@ export class TileObjects {
     let v = 0;
     for (const [, n, sides] of header.pieces) {
       const line = [], z = [], tilt = [], lift = [];
-      for (let i = 0; i < n; i++, v += 5) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
+      for (let i = 0; i < n; i++, v += this.trackFields.length) { line.push([ox + A[v], oy + A[v + 1]]); z.push(oz + A[v + 2]); tilt.push(A[v + 3]); lift.push(A[v + 4]); }
       for (const side of [1, -1]) {
         const zr = z.map((q, i) => q + side * tilt[i]);
         addRibbon(cg, line, 0.1, zr, RAIL_HEAD, null, side * H);
@@ -195,7 +301,7 @@ export class TileObjects {
 
   _buildings({ header, at, buf }) {
     const xyz = new Int16Array(buf, at, (buf.byteLength - at) >> 1), [ox, oy, oz] = header.o;
-    const A = buildingArrays(header, xyz, this.classes, this.sizes), out = [];
+    const A = buildingArrays(header, xyz, this.classes, this.sizes, this.bridgesCut), out = [];
     const mk = (a, mat) => {
       if (!a.pos.length) return;
       const g = new THREE.BufferGeometry();
@@ -214,6 +320,7 @@ export class TileObjects {
     for (const [cls, a] of Object.entries(A.walls)) mk(a, this.mats.classes[cls].mat);
     mk(A.roof, this.mats.roof);
     this.fetched.buildings += A.drawn;
+    if (this.bridgesCut) this.fetched.bridges = (this.fetched.bridges || 0) + A.bridges;
     return out;
   }
 

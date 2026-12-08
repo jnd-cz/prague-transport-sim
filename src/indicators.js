@@ -9,10 +9,15 @@ const STOP_LEAD = 60;              // a stop's indicators: braking within this f
 
 // The turns at junctions along a route: each switch after which the route turns more than 30 deg within 40 m
 // (a crossover's S-bend comes back and does not count), to the turn's side, from LEAD m before the switch until
-// the heading has turned 80 % of the way (`switches`: the route's facing ones, src/game.js game.switches, { s })
+// the heading has turned 80 % of the way (`switches`: the route's facing ones, src/game.js game.switches, { s }). A
+// switch with the build's turn (`turn`: tools/city_placement.py turn_at, #1057; null where the route goes on) takes it.
 export function junctionTurns(route, switches) {
   const out = [];
   for (const sw of switches || []) {
+    if (sw.turn !== undefined) {
+      if (sw.turn && sw.turn.to !== null) out.push({ s0: sw.s - LEAD, s1: sw.turn.to, side: sw.turn.side });
+      continue;
+    }
     const h0 = route.heading(sw.s, 3);
     const ang = (s) => { const h = route.heading(s, 3); return Math.atan2(h0.hx * h.hy - h0.hy * h.hx, h0.hx * h.hx + h0.hy * h.hy); };
     const d = ang(sw.s + TURN_RUN);

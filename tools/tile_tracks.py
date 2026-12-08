@@ -20,7 +20,9 @@ is a piece, with both its end points (the point on a tile's border is in both ti
 **A tile's file** (tools/tile_file.py), beside its ground's: the header holds the origin `o` [x, y, z] (the tile's
 middle, the points' mean height) and `pieces` [[edge, points, sides, m]] (m: metres along the edge of the piece's
 first point); the payload Float32 x, y, z, tilt, lift per point of each piece in turn, x, y, z from `o` (lift: m
-the rails stand over their bed there).
+the rails stand over their bed there), and `wire` after them where the build has the contact wire's height
+(data/city.wire.json, tools/edge_wire.py, #1059: m over the rail head there, lower under a structure). The index's
+`layers.tracks.fields` names a point's values in their order; the page reads as many.
 """
 import argparse
 import json
@@ -99,19 +101,20 @@ def cut(points, T, E0, N0):
 
 
 def tracks_file(name, graph, pieces, box):
-    """A tile's file from its pieces [(edge, [(x, y, z, tilt, lift, m)])]."""
+    """A tile's file from its pieces [(edge, [(x, y, z, tilt, lift, m)])], or with the wire's height after m."""
     zs = [p[2] for _, P in pieces for p in P]
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(sum(zs) / len(zs), 2)]
     head, rows = [], []
     for e, P in pieces:
         head.append([e, len(P), int(any(p[4] > SIDES_FROM for p in P)), round(P[0][5], 2)])
-        rows.extend((p[0] - o[0], p[1] - o[1], p[2] - o[2], p[3], p[4]) for p in P)
+        rows.extend((p[0] - o[0], p[1] - o[1], p[2] - o[2], p[3], p[4], *p[6:7]) for p in P)
     header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "pieces": head}
     return tile_file.pack(header, np.asarray(rows, dtype="<f4").tobytes())
 
 
-def build(graph, heights, crosslevel, cant, styles, T, E0, N0):
-    """{(e, n): [(edge, points)]} and what was left out."""
+def build(graph, heights, crosslevel, cant, styles, T, E0, N0, wire=None):
+    """{(e, n): [(edge, points)]} and what was left out. `wire`: data/city.wire.json; with it a point's seventh value
+    is the contact wire's height over its rail head."""
     import track_graph
     L = styles.get("lift") or {}
     out, skipped, metres = {}, [], 0.0
@@ -124,6 +127,9 @@ def build(graph, heights, crosslevel, cant, styles, T, E0, N0):
         lean = [(d[k][e], d["step"], d["unit"]) for d, k in ((crosslevel, "crossLevel"), (cant, "cant")) if d[k][e]]
         lift = (L["v"][e], L["step"], L["unit"]) if L.get("v") and L["v"][e] else None
         P = edge_points(pts, z, heights["step"], lean, lift)
+        if wire is not None:
+            h = wire["h"].get(str(e))
+            P = [(*p, along(h, wire["step"], wire["unit"], p[5]) if h else wire["normal"]) for p in P]
         metres += P[-1][5]
         for key, runs in cut(P, T, E0, N0).items():
             for a, b in runs:
@@ -131,7 +137,7 @@ def build(graph, heights, crosslevel, cant, styles, T, E0, N0):
     return out, skipped, metres
 
 
-def write(out, graph, index, root=ROOT):
+def write(out, graph, index, root=ROOT, wire=False):
     """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
     from atomic import replacing
     from geo import tile_box
@@ -154,7 +160,7 @@ def write(out, graph, index, root=ROOT):
     for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no track now: its old file)
         if f.endswith(f".{LAYER}.bin") and f not in keep:
             os.remove(os.path.join(root, "data", "tiles", f))
-    index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift"]}
+    index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift", *(["wire"] if wire else [])]}
     import sources
     index["provenance"] = sources.stamp("tile_tracks.py", prev=index.get("provenance"), lists={
         "tracks": sources.single("tracks", "dtm-di", sum(len(p) for p in out.values()), "pieces: the edges' points with "
@@ -184,10 +190,16 @@ def main():
     if index.get("graph") != graph["build"]:
         sys.exit(f"data/tiles.json is of graph {index.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
     T, (E0, N0) = index["tile"], index["origin"]
-    out, skipped, metres = build(graph, heights, crosslevel, cant, styles, T, E0, N0)
+    # (the wire's height where the build has it, tools/edge_wire.py: a city step after the heights, before the tiles)
+    wire = None
+    if os.path.exists(os.path.join(ROOT, "data", "city.wire.json")):
+        wire = read("wire")
+        if wire.get("graph") != graph["build"]:
+            sys.exit(f"data/city.wire.json is of graph {wire.get('graph')}, the graph is {graph['build']}: python -P -E tools/rebuild.py")
+    out, skipped, metres = build(graph, heights, crosslevel, cant, styles, T, E0, N0, wire)
     grounded = {(t["e"], t["n"]) for t in index["tiles"] if t.get("ground")}
     off = sorted(k for k in out if k not in grounded)
-    sizes = write(out, graph["build"], index)
+    sizes = write(out, graph["build"], index, wire=wire is not None)
     pieces = sum(len(p) for p in out.values())
     points = sum(len(P) for p in out.values() for _, P in p)
     cut_m = sum(P[-1][5] - P[0][5] for p in out.values() for _, P in p)
