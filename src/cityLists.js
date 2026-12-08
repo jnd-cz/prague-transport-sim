@@ -30,7 +30,7 @@ export const MATCH = 3;
 export const JUNCTION = 20;
 // m: a city stop of the line stop's name whose stop point is this near the line's is that stop
 const STOP_NEAR = 30;
-const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule', 'goDir', 'distant', 'backCross'];
+const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule', 'goDir', 'distant', 'backCross', 'key'];
 
 export function applyCityLists(data, placement) {
   if (placement.format !== 1) throw new Error(`data/city.placement.json is of format ${placement.format}, the page reads 1`);
@@ -101,6 +101,7 @@ export function applyCityLists(data, placement) {
   data.crossings = along.crossings(placement.crossings);
   out.crossings = { line: before, city: data.crossings.length };
   data.cityLists = out;
+  data.placementSignals = placement.signals; // (the back route reads them too: its junctions, src/lineJunctions.js)
   return out;
 }
 

@@ -73,6 +73,15 @@ export async function loadLine(load, lineId, params) {
       if (!pl.ok) throw new Error(`line ${lineId}: no data/city.placement.json (tools/city_placement.py), what stands on its track (?lists=line: the line file's)`);
       const c = applyCityLists(data, await pl.json());
       console.log(`line ${lineId}: the city's lists: signals ${c.signals.matched} the line's (${c.signals.lineOnly.length} the line's alone: ${c.signals.lineOnly.map((x) => `s ${x.s} ${x.rule}`).join(', ') || 'none'}; ${c.signals.cityOnly.length} the city's alone, no car lanes), stops ${c.stops.matched} of ${data.stops.length}, crossings ${c.crossings.line} → ${c.crossings.city}`);
+      // the junctions' controllers (data/city.junctions.json, tools/junctions.py; #33): a signal of one runs on its
+      // program (src/lineJunctions.js); without the file, or ?junctions=0, every signal keeps its own fixed cycle
+      if (params.get('junctions') !== '0') {
+        const jr = await load.get('data/city.junctions.json');
+        const J = jr.ok ? await jr.json() : null;
+        if (!J) console.warn(`line ${lineId}: no data/city.junctions.json (tools/junctions.py): the signals keep their own cycles`);
+        else if (J.graph !== data.trackGraph.build) console.warn(`line ${lineId}: data/city.junctions.json is of graph build ${J.graph}, data/city.graph.json is ${data.trackGraph.build}: the signals keep their own cycles`);
+        else data.junctions = J.junctions;
+      }
     }
   }
   setLine(data.line);

@@ -89,6 +89,7 @@ load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/
 load.prefetch('data/tiles/far.bin'); // (the city's far ground, src/farGround.js, #715 stage D; data before it has none)
 load.prefetch('data/tiles/landmarks.bin'); // (the city's landmarks and silhouette, src/cityLandmarks.js; the same)
 if (params.get('lists') !== 'line') load.prefetch('data/city.placement.json'); // (what stands on the track, src/cityLists.js)
+if (params.get('lists') !== 'line' && params.get('junctions') !== '0') load.prefetch('data/city.junctions.json'); // (the junctions' controllers, src/lineJunctions.js)
 // the tram models (assets/vehicles.json, #455): the ones loaded at start downloaded with the line
 const vehicles = await loadRegistry((u) => load.get(u));
 // the packages the player installed (#530, src/packages.js): checked and added after the repository's
