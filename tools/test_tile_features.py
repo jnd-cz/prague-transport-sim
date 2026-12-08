@@ -38,6 +38,13 @@ class Cut(unittest.TestCase):
         self.assertEqual(east["manhole"]["gz"], [None])               # (off the tiles' ground)
         self.assertNotIn("clock", {g["kind"] for gs in out.values() for g in gs})   # (a group with no record)
 
+    def test_a_shelters_stop_is_named_beside_it(self):
+        f = {"version": 1, "groups": [{"kind": "shelter", "source": "zps", "mount": "ground", "id": ["s", "t", "u"],
+                                       "xy": [10.0, 20.0, 30.0, 40.0, 50.0, 60.0], "stop": ["U1Z1P", None, "U9Z9P"]}]}
+        g, = tf.cut(f, ground, T, E0, N0, {"U1Z1P": "Na Knížecí"})[(0, 0)]
+        self.assertEqual((g["stop"], g["name"]), (["U1Z1P", None, "U9Z9P"], ["Na Knížecí", None, None]))
+        self.assertNotIn("name", tf.cut(FEATURES, ground, T, E0, N0, {})[(0, 0)][0])    # (a group with no stop)
+
     def test_a_column_is_a_list_as_long_as_the_ids(self):
         g = {"kind": "x", "id": ["a", "b"], "xy": [0, 0, 1, 1], "heading": [1, 2], "headingFrom": ["s", "t"], "note": [1, 2, 3]}
         self.assertEqual(tf.columns(g), ["id", "heading", "headingFrom"])
