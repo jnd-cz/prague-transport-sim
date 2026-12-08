@@ -46,6 +46,13 @@ export class RideLists {
     }
     const at = (s) => { const p = R.at(s); return { x: p[0], y: p[1] }; };
     this.switches = R.route.facing(at);
+    // (each facing switch's overhead contact, indicator and turn where the build placed them: data/city.placement.json
+    // `switches`, tools/city_placement.py, #1057; the free ride works the switch at its contact, src/cityDrive.js)
+    const built = along.switches(this.placement.switches || []);
+    for (const w of this.switches) {
+      const b = built.find((x) => Math.abs(x.s - w.s) < 1);
+      if (b) Object.assign(w, { contact: b.contact, indicator: b.indicator, turn: b.turn ?? null });
+    }
     this.trackwork = R.route.trackwork(at);
     for (const e of trackworkStretches(this.switches, this.trackwork, F)) {
       for (let m = Math.max(a, Math.floor(e.from)); m <= Math.min(a + n - 1, Math.floor(e.to)); m++) limit[m - a] = Math.min(limit[m - a], e.v);

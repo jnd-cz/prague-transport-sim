@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The timetable's trams on the free ride's page (?line=city, src/cityRuns.js, src/cityTrams.js; #35):
+python -P -E tools/test_city_trams.py
+(tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/tram.gtfs.zip and the city's
+routes, speeds, stops and depots). Every vehicle of the pinned feed's first day gets its way over the graph: out of its
+depot, its trips, round each terminus to its next trip, into its depot. One run is followed through a terminus turn
+into its next trip and one run's end into its depot's yard; every vehicle's place is sampled over its day for jumps;
+the trams near the player drive on the graph's edges for a minute, as the timetable has them."""
+import faulthandler
+import json
+import os
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
+
+# (the junction by Vozovna Strašnice, as tools/test_free_ride.py: trams pass, pull out and pull in there)
+AT = (4673.84, -1830.48)
+TIME = "08:00"
+SPEED = 50 / 3.6 + 0.05  # m/s: no place moves faster between two samples (src/cityRuns.js VMAX)
+
+
+class Quiet(serve.NoCache):
+    def log_message(self, *args):
+        pass
+
+
+RUN = """async (speed) => {
+  const wait = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
+  await wait(() => window.ride && window.ride.trams);
+  const A = window.ride, C = A.trams;
+  if (!C) return { trams: false };
+  A.paused = true;
+  const F = C.fleet, g = F.g, ways = F.ways;
+  const xy = (w) => { const p = w.R.placeAt(Math.min(w.R.length, Math.max(0, w.s))); return g.pointAlong(p.edge, 0, p.off); };
+  const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const yardEnd = (name, p) => Math.min(...[...(ways.yards.get(name) || [])].map((k) => { const n = g.nodeAt(k); return Math.hypot(g.nodeX[n] - p[0], g.nodeY[n] - p[1]); }));
+  const out = { vehicles: F.vehicles.length, planned: 0, why: [], late: 0, lateMax: 0, moves: {} };
+  for (const v of F.vehicles) {
+    const p = F.plan(v);
+    if (!p) { out.why.push(v.why); continue; }
+    out.planned++;
+    if (v.late > 60) out.late++;
+    out.lateMax = Math.max(out.lateMax, v.late);
+    for (const m of p) out.moves[m.kind] = (out.moves[m.kind] || 0) + 1;
+  }
+  // one run through a terminus turn into its next trip, the layover 3 min or more and the turn 50 m or more
+  let pick = null;
+  for (const v of F.vehicles) {
+    const p = v.plan;
+    if (!p) continue;
+    for (let i = 0; i + 2 < p.length && !pick; i++) {
+      if (p[i].kind !== 'trip' || p[i + 1].kind !== 'turn') continue;
+      let j = i + 1; while (p[j].kind === 'turn') j++;
+      if (p[j].kind === 'trip' && p[j].t0 - p[i].t1 >= 180 && p.slice(i + 1, j).reduce((a, m) => a + m.segs[0].length, 0) >= 50) pick = { v, a: p[i], turn: p.slice(i + 1, j), b: p[j] };
+    }
+    if (pick) break;
+  }
+  if (pick) {
+    const { v, a, turn, b } = pick, at = (t) => F.where(v, t);
+    const endA = at(a.t1 - 0.5), t0 = turn[0], startB = b.segs[0].placeAt(0);
+    const midT = (t0.t0 + t0.t1) / 2, mid = at(midT), standB = at(b.t0 - 5), goneB = at(b.t0 + 90);
+    out.turn = { run: v.run, line: v.line, a: a.trip.id, b: b.trip.id, layover: b.t0 - a.t1, metres: Math.round(turn.reduce((x, m) => x + m.segs[0].length, 0)),
+      endA: endA.move === a && endA.standing, joinA: d2(xy(endA), xy({ R: t0.segs[0], s: 0 })),
+      mid: mid.move.kind === 'turn' && !mid.standing,
+      standB: standB.move.kind === 'turn' && standB.standing, atB: d2(xy(standB), g.pointAlong(startB.edge, 0, startB.off)),
+      goneB: goneB.move === b && goneB.s > b.knots[0][0] + 20 };
+  }
+  // one run's end into its depot's yard, and its start out of one
+  const vin = (pick && pick.v) || F.vehicles.find((v) => v.plan);
+  const pin = vin.plan.filter((m) => m.kind === 'in'), pout = vin.plan.filter((m) => m.kind === 'out');
+  const last = pin[pin.length - 1], first = pout[0];
+  const inEnd = F.where(vin, last.t1), outStart = F.where(vin, first.t0);
+  out.depot = { run: vin.run, depot: vin.depot, depotIn: vin.depotIn, inMoves: pin.length, outMoves: pout.length,
+    inKind: F.where(vin, (pin[0].t0 + pin[0].t1) / 2).move.kind, inYard: yardEnd(vin.depotIn, xy(inEnd)), after: F.where(vin, last.t1 + 1),
+    outYard: yardEnd(vin.depot, xy(outStart)), before: F.where(vin, first.t0 - 1) };
+  // every vehicle's place over its day, every 2 s: no jump faster than `speed`
+  let worst = [0, null], samples = 0;
+  for (const v of F.vehicles) {
+    const p = v.plan;
+    if (!p) continue;
+    let q = null;
+    for (let t = p[0].t0; t <= p[p.length - 1].t1; t += 2) {
+      const w = F.where(v, t);
+      if (!w) { q = null; continue; }
+      const c = xy(w);
+      samples++;
+      if (q) { const s = d2(c, q) / 2; if (s > worst[0]) worst = [s, `run ${v.line}/${v.run} at ${t}: ${w.move.kind}`]; }
+      q = c;
+    }
+  }
+  out.jumps = { samples, worst };
+  // the near ones driven on the edges for a minute where the player stands
+  A.time = TIME0;
+  A.step(0.05, 1200);
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
+    const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
+  out.near = { count: C.count, near, time: A.time };
+  out.panel = document.getElementById('rideBox').textContent;
+  return out;
+}"""
+
+
+def main():
+    faulthandler.dump_traceback_later(600, exit=True)
+    for f in ("tiles.json", "tram.gtfs.zip", "city.routes.json", "city.speeds.json", "city.depots.json", "city.stops.json"):
+        if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
+            print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
+            return 0
+    server = serve.Server(('127.0.0.1', 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    fails = []
+    h, m = map(int, TIME.split(":"))
+    try:
+        with sync_playwright() as p:
+            browser = gpu.launch(p)[0]
+            page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time={TIME}", timeout=120000)
+            page.wait_for_function("() => window.ride", timeout=120000)
+            r = page.evaluate(RUN.replace("TIME0", str(h * 3600 + m * 60)), SPEED)
+            browser.close()
+
+        def check(ok, what):
+            if not ok:
+                fails.append(what)
+        check(r.get("vehicles", 0) >= 400, f"{r.get('vehicles')} vehicles of the day")
+        check(r["planned"] == r["vehicles"], f"{r['planned']} of {r['vehicles']} vehicles with a way: {r['why'][:3]}")
+        check(r["late"] <= 2, f"{r['late']} vehicles whose turn does not fit its layover")
+        t = r.get("turn")
+        check(t, "no run turns at a terminus with 3 min or more and 50 m or more")
+        if t:
+            check(t["endA"] and t["joinA"] < 0.5, f"the trip's end and the turn's start: {t}")
+            check(t["mid"] and t["standB"] and t["atB"] < 0.5 and t["goneB"], f"round the loop to the next trip's first stop, standing, then gone: {t}")
+        d = r["depot"]
+        check(d["inMoves"] >= 1 and d["inKind"] == "in" and d["inYard"] < 0.5 and d["after"] is None, f"the run's end into its depot's yard: {d}")
+        check(d["outMoves"] >= 1 and d["outYard"] < 0.5 and d["before"] is None, f"the run's start out of its depot's yard: {d}")
+        j = r["jumps"]
+        check(j["samples"] > 100000 and j["worst"][0] <= SPEED, f"a place moving {j['worst'][0]:.1f} m/s ({j['worst'][1]}) over {j['samples']} samples")
+        n = r["near"]
+        check(n["count"] >= 100, f"{n['count']} trams on the way at {TIME}")
+        check(len(n["near"]) >= 1, f"no tram within reach of the player at {TIME} + 60 s")
+        for x in n["near"]:
+            check(x["inWorld"] and x["wrong"] == 0 and x["behind"] < 1 and x["off"] is not None and x["off"] < 1, f"a near tram off its timetable place: {x}")
+            check(x["body"] is None or abs(x["body"] - x["rail"]) < 2.5, f"a near tram's body at {x['body']} over a rail at {x['rail']}")
+        check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
+        check(not errors, f"page errors: {errors[:3]}")
+        print(json.dumps(r))
+    finally:
+        server.shutdown()
+    for f in fails:
+        print("FAIL", f.encode("ascii", "backslashreplace").decode())
+    print("the timetable's trams on the city's graph:", "OK" if not fails else f"{len(fails)} failed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

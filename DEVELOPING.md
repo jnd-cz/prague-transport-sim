@@ -236,7 +236,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 
 | step | writes | what |
 |---|---|---|
-| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
+| `track_graph` (once) | `city.graph.json` | once for the city: DI's track network (`tools/di_network.py`, as each line's `build_line` matches over it; with OSM's depot tracks where DI has none, `tools/osm_tracks.py`, #1037), its edges drawn as each line's are (fitted as smooth curves, `di_network.Drawn`, over the whole network at once), with its nodes, DI's record IDs and the passes at each node, in millimetres; the numbers are the build's (docs/decisions/2026-11-29-city-data-model.md, #715) |
 | `osm_speeds --graph` (once) | `city.speeds.json` | the track graph's edges: the posted speeds as runs, ending at the OSM nodes where they change, from every tram way of the city's OSM extract, and the way trams run on each edge (#715) |
 | `graph_structures` (once) | `city.structures.json` | the track graph's edges: OSM's bridges and tunnels along them (each run ending at the OSM node where its way begins or ends), the roads crossing under them with their clearance, and the posted clearances near the tracks (#715) |
 | `cant --graph` (once) | `city.curvature.json` | the track graph's edges: the curve radius at every metre, as a route's (`curvature`), reading on near a node into the straightest pass (#715) |
@@ -985,16 +985,44 @@ signs and shelters are in the files and not drawn yet.
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
 the tram, four at most, before the page opens, the rest behind it. Its route is made from how the switches lie
 (`src/freeRide.js`: 4 km ahead over `src/graphRoute.js`, made again when a switch is thrown or 1.5 km are left), so
-the tram's place is `src/trackPlace.js`'s as on a line. Keys: arrows or W / S the lever, Space the stop, Tab throws
-the next switch faced, C the view. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
+the tram's place is `src/trackPlace.js`'s as on a line. Its cab is the line game's (#1123), by the game's own modules
+round `src/rideGame.js`, which gives them what they read of a shift's game: the cab's frame and the mirror, the desk
+and the overlays, the game's keys in both control modes (`&controls=advanced` or `arcade`, `&assist=0`, over what the
+menu kept on this device), the touch buttons and the gamepad, and the built-in sounds with the frogs of the route's
+switches and crossings. Tab throws the next switch faced at once; X is the game's switch iron, the tram standing
+within 40 m of the switch. The ride has no autopilot (O does nothing), no menu (the pause's Back to menu opens the
+line game's), no passengers, timetable or points; the doors open and shut by the game's times anywhere the tram
+stands, and the heating's switches load the line without warming anything. It starts the way the timetable's routes run on its edge (`&dir=1` or `-1`
 says otherwise; the way, the curves and each switch's legs from left to right are the build's where the data
 has them: `data/city.drive.json`, `python -P -E tools/edge_drive.py`, a city step: a curve is a piece of its edge
 with its start, its end and one radius, the run in and out with it, and its speed holds over the whole of it: 4,238
 curves over 143 km, 2,318 stretches of a curve's speed over 74 km, 0.14 MB). Along the route stand the city's stops and tram signals, read from `data/city.placement.json` as a
-line's are, and the panel says the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
-a switch faced or trailed, a crossing; 50 km/h else) and the next stop. No signal shows an aspect (no junction
-controller runs here, #33); no posted speeds, traffic, sound or cab yet. `window.ride` holds the ride, its tram and `step(h, n)`; `python -P -E
-tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown.
+line's are, and the desk shows the speed the track allows by the game's rules (`src/rideLists.js`: a curve's radius,
+a switch faced or trailed, a crossing; 50 km/h else) and the top bar the next stop. No signal shows an aspect (no junction
+controller runs here, #33); no posted speeds or traffic yet. `window.ride` holds the ride, its tram, its game
+(`src/rideGame.js`), the desk, the sound and `step(h, n)`; `python -P -E
+tools/test_free_ride.py` drives over a switch as it lies and over the next one thrown, and reads the cab: the frame and
+the mirror drawn, the desk's numbers against the tram's, the keys in both control modes, the frogs' and the bell's
+sound, the switch iron at a switch.
+
+**On a timetable's route** (#1017): `&route=22&dir=1` (a line and its direction, 0 by default: of its shapes that way
+the one most trips run by) or `&route=L22V5` (a shape) puts the tram at the route's first stop, on the route's pieces
+of `data/city.routes.json`. The tram asks each switch it faces within 120 m for the route's leg (a route request,
+`src/trackPlace.js` `requestAhead`), so it takes the timetabled way through every junction; the panel says the line,
+where it goes and the route's next stop. A switch thrown against the route (Tab), or its end passed, and it rides on
+free (`ride.left` says where and why). `python -P -E tools/test_route_ride.py` drives line 22 on the tram's own steps,
+then rides every route of the file to its end in the page (574 routes, 8,045 km, 9,350 switches faced, none against
+the route; their 17,127 stops in order, 84 not in the placement).
+
+**The timetable's trams** (#35): the free ride's page runs every vehicle of the pinned feed's first day
+(`src/gtfsRuns.js` vehicleRuns) over the graph (`src/cityRuns.js`): out of its depot's yard, its trips, round each
+terminus to its next trip's first stop, where it stands until it departs, and into its depot after its last. The
+rules the feed leaves to the game are in the module's head (the ways the shortest over the graph, reversing only at a
+dead end or in a yard; the times the feed's minutes spread by metres, 50 km/h at most, late until slack gives it
+back). The ones within 800 m of the player drive on the edges (`src/cityTrams.js`): their route requests hold a
+switch until they have passed it (`Switch.request`'s lock, which the player's ride takes too). `&time=HH:MM` sets the
+clock (08:00 without), `&trams=0` leaves them out. `python -P -E tools/test_city_trams.py` follows a run through a
+terminus turn and a run into its depot, samples every vehicle's day for jumps and drives the near ones for a minute.
 
 **The street panorama** (#1107): a card's `Panorama` button shows Mapy.com's panorama at the place in a frame beside the
 map, moved with the card chosen. It is a page of its own (`pano.html`, `src/pano.js`), so that Mapy.com's script
