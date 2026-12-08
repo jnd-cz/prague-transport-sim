@@ -368,6 +368,23 @@ class RebuildProgress(unittest.TestCase):
                          [("line9.bed_surface", "tile 3 of 9 in ~/cache", 40.0, s + 60, True), ("line9.platforms", "", None, s + 60, True)])
         self.assertNotIn("someone", json.dumps(p))
 
+    def test_after_the_heights_every_step_runs_alone(self):
+        # (the heights phase: a line's steps between the city's. A city step's start is the end of the line's step before
+        # it, not of the last city step: 26 min of a 2 min step were shown, maintainer on PR #1143's page)
+        s = self.since
+        rows = [{"where": "city", "step": "ipr_pits", "args": [], "start": s + 1, "secs": 9, "exit": 0},
+                {"where": "heights", "step": "line_heights", "args": ["9"], "start": s + 10, "secs": 90, "exit": 0},
+                {"where": "line9", "step": "deck_fit", "args": ["--line", "9"], "start": s + 100, "secs": 900, "exit": 0}]
+        self.timeline(rows)
+        self.log("line9.deck_fit.log", s + 999, "x")
+        self.log("city_deck_fit.log", s + 1000.05, "")
+        p = self.progress()
+        self.assertEqual([(e["step"], e["since"], e["least"]) for e in p["running"]], [("city_deck_fit", s + 1000, False)])
+        self.log("city_deck_fit.log", s + 1001, "")
+        os.remove(os.path.join(self.d, "city_deck_fit.log"))
+        self.log("line9.line_structures.log", s + 1001, "")   # (a line's step now: its start known too)
+        self.assertEqual([(e["step"], e["since"], e["least"]) for e in self.progress()["running"]], [("line9.line_structures", s + 1000, False)])
+
     def test_no_timeline_of_this_run(self):
         self.assertIsNone(self.progress())
         self.timeline([{"where": "city", "step": "track_graph", "start": self.since - 900, "secs": 5, "exit": 0}], at=self.since - 800)

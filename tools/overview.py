@@ -261,8 +261,8 @@ def rebuild_progress(root, since, cache=None, home=None, table=None):
     their seconds) and the steps running now: the step logs written since the run began that no ended step names. The
     lines' steps run side by side, so each such log is one; the city's and the heights' run one after another, so only
     the newest log written after the last of them ended is. Each with the time of its last output, that output's last
-    line (tail_line), its start (the end of the step before it: for a line's step the latest end of its line's steps,
-    which may be later than its start, `least`) and its last recorded seconds (step_secs)."""
+    line (tail_line), its start (the end of the step before it; for a line's step beside other lines' the latest end of
+    its line's steps, which may be later than its start, `least`; after the heights' solve every step runs alone) and its last recorded seconds (step_secs)."""
     d = os.path.join(root, "reports", "rebuild")
     rows = []
     try:
@@ -282,7 +282,10 @@ def rebuild_progress(root, since, cache=None, home=None, table=None):
     end = lambda r: r["start"] + (r.get("secs") or 0)  # noqa: E731
     named = set().union(*(log_names(r, table) for r in rows)) if rows else set()
     ran = [r for r in rows if r.get("exit") == 0]
-    one = max([end(r) for r in rows if not str(r.get("where")).startswith("line")] or [since])
+    # (a city or heights step runs alone, after every step before it, a line's too: the heights phase runs the lines'
+    # steps between the city's. Once the heights are solved every step runs alone, the lines' too: its start is known)
+    one = max([end(r) for r in rows] or [since])
+    alone = any(r.get("where") == "heights" for r in rows)
     running, single = [], None
     for n in logs:
         try:
@@ -295,7 +298,8 @@ def rebuild_progress(root, since, cache=None, home=None, table=None):
         e = {"step": n[:-4], "out": m, "tail": tail_line(os.path.join(d, n), home), "expect": step_secs(n, cache)}
         if lined:
             w = n.split(".")[0]
-            running.append(dict(e, since=max([end(r) for r in rows if r.get("where") == w] or [since]), least=True))
+            running.append(dict(e, since=one, least=False) if alone else
+                           dict(e, since=max([end(r) for r in rows if r.get("where") == w] or [since]), least=True))
         elif single is None or m > single["out"]:
             single = dict(e, since=max(one, since), least=False)
     return {"ran": len(ran), "skipped": sum(r.get("exit") == "skip" for r in rows),
