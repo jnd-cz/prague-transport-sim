@@ -914,6 +914,8 @@ function catenarySpans(g) {
     const wire = c.z + CONTACT_WIRE, low = Math.min(...c.attach), tilt = Math.max(...c.attach) - low;
     if (low < wire + 0.6) bad.push({ s: Math.round(c.s), mag: wire + 0.6 - low, info: `span ${(low - wire).toFixed(2)} m over the contact wire${low < wire ? ' (holds it from below)' : ''}` });
     else if (tilt > 0.5) bad.push({ s: Math.round(c.s), mag: tilt, info: `span ends ${tilt.toFixed(2)} m apart in height` });
+    // (a track's hanger with no span or arm over it, #1138: a centre pole's arm reached one side only)
+    else if (c.loose) bad.push({ s: Math.round(c.s), mag: c.loose, info: `${c.loose} track${c.loose > 1 ? 's' : ''} with no span or arm over the wire` });
   }
   return check('catenary-from-above', n, bad);
 }

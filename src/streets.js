@@ -157,6 +157,7 @@ export function buildStreetDetail(data, ground, near = null) {
   }
   const kinds = DETAIL;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  let onDeck = 0;
   for (const [k, def] of Object.entries(kinds)) {
     const list = feats.of(k);
     if (!list.length) continue;
@@ -168,7 +169,10 @@ export function buildStreetDetail(data, ground, near = null) {
       // (between the rails on the paved track bed, which is drawn above the street's height: most covers
       // at Strossmayerovo náměstí lie in the track and were hidden under it)
       const onTrack = o.gz === undefined && ground.trackDist && ground.trackDist(o.x, o.y) < 1.8 && ground.trackAt;
-      p.set(o.x, (o.gz ?? Math.max(ground.surface(o.x, o.y), onTrack ? ground.trackAt(o.x, o.y) + 0.16 : -Infinity)) + 0.015, -o.y);
+      // (on a bridge over the water it lies on the deck: Trojský most's covers lay on the river, #1138)
+      const zd = o.gz === undefined && ground.deckOver ? ground.deckOver(o.x, o.y) : null;
+      if (zd !== null) onDeck++;
+      p.set(o.x, (o.gz ?? Math.max(zd ?? ground.surface(o.x, o.y), onTrack ? ground.trackAt(o.x, o.y) + 0.16 : -Infinity)) + 0.015, -o.y);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
     });
@@ -177,5 +181,7 @@ export function buildStreetDetail(data, ground, near = null) {
     group.add(mesh);
   }
   group.userData.counts = Object.fromEntries(Object.keys(kinds).map((k) => [k, feats.count(k)]));
+  group.userData.onDeck = onDeck;
+  if (onDeck) console.log(`street detail: ${onDeck} covers and hydrants on a deck over the water`);
   return group;
 }

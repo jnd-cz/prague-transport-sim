@@ -3113,6 +3113,14 @@ Review these when realism matters; most move into the build in M2.
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
   service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+- **A centre pole carries an arm to each side** (#1138, `src/catenary.js`): a pole with a track on its outer side gets an
+  arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
+  track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
+  maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+- **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
+  points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
+  has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
+  river, 9 m under the deck. The city's tiles are not covered: their `gz` is the tiles' ground, which has no decks yet.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
   service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
