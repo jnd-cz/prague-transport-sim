@@ -203,6 +203,14 @@
   #help { position: fixed; left: 7vw; bottom: calc(var(--dashH) + 12px); font-size: 11px; color: #cfd6c9; background: rgba(15,20,17,.7); padding: 6px 10px; border-radius: 6px; pointer-events: none; line-height: 1.6; }
   body.chase #help { left: 10px; }
 
+  /* the free ride's line over the desk (src/cityDrive.js), wrapped within the screen (#1146). With the touch buttons:
+     above their row, right of their column and left of the mirror; on a phone upright above the mirror, on a phone
+     on its side in the middle above the row */
+  #rideBox { position: fixed; left: 12px; bottom: calc(var(--dashH) + 46px); z-index: 5; padding: 4px 10px; border-radius: 8px;
+    background: rgba(20,22,26,.82); color: #e8eaee; font: 12px/1.5 system-ui, sans-serif; pointer-events: none;
+    white-space: pre-wrap; max-width: calc(100vw - 24px); }
+  body.touch #rideBox { left: 76px; bottom: calc(var(--dashH) + 74px); max-width: calc(94.5vw - 122px - clamp(110px, 24vh, 420px) * 150 / 190); }
+
   /* on-screen controls (src/touch.js) on a small screen: a compact dashboard and top bar, the controller
      buttons above the dashboard, the mirror above them */
   @media (max-width: 760px), (max-height: 520px) {
@@ -211,12 +219,15 @@
     body.touch #minimap { display: none; }
     body.touch #help { display: none; }
     body.touch #mirror { bottom: calc(var(--dashH) + 74px); height: clamp(90px, 20vh, 200px); }
+    body.touch #rideBox { left: auto; right: calc(5.5vw + 10px); bottom: calc(var(--dashH) + 94px + clamp(90px, 20vh, 200px)); max-width: calc(94.5vw - 92px); }
     body.touch #assist, body.touch #msgs { zoom: .8; }
   }
   @media (max-height: 520px) {
     body.touch { --dashH: 88px; }
     body.touch #cab .roof { height: 3vh; }
     body.touch #mirror { height: clamp(90px, 30vh, 200px); }
+    body.touch #rideBox { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--dashH) + 74px);
+      max-width: calc(100vw - 2 * (5.5vw + 34px + clamp(90px, 30vh, 200px) * 150 / 190)); }
   }
   @media (max-width: 640px) {
     #minimap { width: 140px; height: 140px; }

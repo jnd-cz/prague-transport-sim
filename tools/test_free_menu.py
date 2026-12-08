@@ -33,6 +33,15 @@ JUNCTION = ("U360Z2P", "Čechův most")     # 0.68 km over 2 facing switches, on
 WRONG = ("U1040Z1P", "Karlovo náměstí")  # 1.27 km over 4
 NO_WAY = ("Libuš", "U533Z4P", "Anděl")    # the stub terminus beyond it: no way without reversing
 SHOTS = os.path.join(serve.ROOT, "reports", "free-menu")
+SETTLED = "() => window.ride && (!window.tileObjects || window.tileObjects.settled)"
+# the ride's line: within the screen, and over no touch button and not under the mirror
+BOX = """() => {
+  const r = document.getElementById('rideBox').getBoundingClientRect();
+  const hit = (q) => q.width > 0 && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top;
+  const els = [...document.querySelectorAll('#touch button, #touch [data-k]'), document.getElementById('mirror')].filter((e) => e && e.offsetParent !== null);
+  return { box: [r.left, r.top, r.right, r.bottom], w: innerWidth, in: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0,
+    over: els.filter((e) => hit(e.getBoundingClientRect())).map((e) => e.id || e.dataset.k || e.textContent), text: document.getElementById('rideBox').textContent };
+}"""
 MENU = "() => !document.getElementById('menu').classList.contains('hidden') && document.getElementById('selLine').options.length > 1"
 PLAN = "() => window.freeRide && window.freeRide.plan"
 
@@ -207,6 +216,10 @@ def main():
                 # Start: the ride at the junction's start, guided to its end stop
                 page.click("#btnStart")
                 o = ride_opened(page, "the junction")
+                page.wait_for_function(SETTLED, timeout=120000)
+                page.wait_for_timeout(1000)
+                b = page.evaluate(BOX)
+                check(b["in"] and not b["over"], f"desktop: the ride's line within the screen, over nothing: {b}")
                 check(o["from"] and o["from"]["id"] == JUNCTION[0] and o["to"] == JUNCTION[1] and o["way"] and o["way"].get("switches", 0) >= 2,
                       f"Start opens the ride at {JUNCTION[0]}, guided to {JUNCTION[1]}: {o['from']}, {o['way']}")
                 page.screenshot(path=os.path.join(SHOTS, "ride-junction-desktop.png"))
@@ -259,9 +272,10 @@ def main():
         ctx, page = context("phone")
         page.goto(f"{base}/?line=city&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
         o = ride_opened(page, "phone")
-        page.wait_for_timeout(1500)
-        box = page.evaluate("() => { const r = document.getElementById('rideBox').getBoundingClientRect(); return [r.left, r.right, innerWidth, document.getElementById('rideBox').textContent]; }")
-        check(box[0] >= 0 and "to Čechův most" in box[3], f"phone: the ride's line with the way: {box}")
+        page.wait_for_function(SETTLED, timeout=120000)
+        page.wait_for_timeout(1000)
+        b = page.evaluate(BOX)
+        check(b["in"] and not b["over"] and "to Čechův most" in b["text"], f"phone: the ride's line with the way, within the screen, over nothing: {b}")
         page.screenshot(path=os.path.join(SHOTS, "ride-junction-phone.png"))
         check(not page.errors, f"phone ride: page errors {page.errors[:3]}")
         ctx.close()

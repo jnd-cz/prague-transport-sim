@@ -58,12 +58,10 @@ const $ = (id) => document.getElementById(id);
 // (a stop's name into a message, which the desk writes as markup)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// the ride's own line over the desk: the graph's edge under the tram, the track's end
+// the ride's own line over the desk: the graph's edge under the tram, the track's end (its place: index.html #rideBox)
 function panel() {
   const d = document.createElement('div');
   d.id = 'rideBox';
-  d.style.cssText = 'position:fixed;left:12px;bottom:calc(var(--dashH) + 46px);z-index:5;padding:4px 10px;border-radius:8px;background:rgba(20,22,26,.82);'
-    + 'color:#e8eaee;font:12px/1.5 system-ui,sans-serif;pointer-events:none;white-space:pre';
   document.body.appendChild(d);
   return d;
 }
