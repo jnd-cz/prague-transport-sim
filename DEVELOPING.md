@@ -968,7 +968,14 @@ leaves them out). Their heights are the build's, and so is which trees stand and
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245
-of the register's 76,601 plants stand). The bridge models are cut for the tiles by the build
+of the register's 76,601 plants stand). OSM's woods are filled by the build too (`tile_trees.wood_trees`, #1145: a
+tree per 90 m2, 400 a wood at most, each at its own place on a grid over the city's frame; the register has none
+there), and IPR's solid that is a stop's surveyed shelter is left out (`tile_objects.surrogate`, the rule of
+`src/buildings.js`, #889). **A line's world on the tiles' objects** (#1145): `?line=N&ground=tiles&objects=tiles` draws
+the buildings and the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail
+window is 400 m; what stands on a tile needs none of its ground), and `buildWorld` then builds only the bridge models
+and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWeather`). Off by default until the
+every-line checks pass with it; `tools/test_line_tile_objects.py` holds it. The bridge models are cut for the tiles by the build
 (`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
