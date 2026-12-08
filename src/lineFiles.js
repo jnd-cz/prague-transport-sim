@@ -11,6 +11,7 @@ import { crc32 } from './buildId.js';
 import { TrackGraph, checkGraph } from './trackGraph.js';
 import { RouteFile, lineRoutes } from './routeFile.js';
 import { applyCityLists } from './cityLists.js';
+import { checkLimits } from './edgeLimits.js';
 
 // load: the page's Loader (src/loading.js), its files asked for already; params: the page's address's
 export async function loadLine(load, lineId, params) {
@@ -60,6 +61,10 @@ export async function loadLine(load, lineId, params) {
     if (!rs.ok) throw new Error(`line ${lineId}: no data/city.routes.json (tools/graph_routes.py), the routes its trams drive`);
     data.routeFile = new RouteFile(await rs.json(), data.trackGraph);
     data.trackRoutes = lineRoutes(data.routeFile, data);
+    // the speed limits per edge and direction (data/city.limits.json, tools/edge_limits.py, #1056), read along the routes
+    const lm = await load.get('data/city.limits.json');
+    if (!lm.ok) throw new Error(`line ${lineId}: no data/city.limits.json (tools/edge_limits.py), the speed limits along its track`);
+    data.cityLimits = checkLimits(await lm.json(), data.trackGraph.build);
     for (const [k, r] of Object.entries(data.trackRoutes)) if (r.from !== 'routes') console.warn(`line ${lineId} ${k}: the line file's route, not the route file's: ${r.why}`);
     // what stands on the track: the city's placement read along the route (data/city.placement.json,
     // tools/city_placement.py; src/cityLists.js, #32), in place of the line file's lists; ?lists=line keeps the line's

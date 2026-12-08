@@ -8,8 +8,8 @@ import { ADHESION, CAR_PITCH, PANTO_FROM_FRONT, T3 } from './tram.js';
 import { Route } from './route.js';
 import { GraphRoute } from './graphRoute.js';
 import { TrackPlace } from './trackPlace.js';
-import { DERAIL, FROG, derailRisk, placeStretches, stopPassPoints, trackworkStretches, withoutOwnPieces } from './speedRules.js';
-import { locateGradients, planSigns, smallRadiusCurves, withArrows } from './speedSigns.js';
+import { DERAIL, FROG, derailRisk, stopPassPoints, withoutOwnPieces } from './speedRules.js';
+import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
 import { t } from './i18n.js';
@@ -148,15 +148,18 @@ export class Game {
     this._initSwitches();
     this._initObstacles();
     this._initAdhesion();
-    // restrictions: switches and crossings (D 1/2 § 25.4-5), and a local rule where OSM tags no speed. A slope itself sets
-    // none (`gradient-no-speed`; maintainer, 2026-11-07: the steep descents are tagged in OSM)
-    const facts = opts.speedFacts, trackwork = this.track.trackwork;
-    // (the opposite track's too: the oncoming trams take its curves by the same rule, #451)
-    for (const r of [route, this.backRoute]) if (r) Object.assign(r, { speedTop: T3.vMax * 3.6, curveFloor: facts.smallRadius, curveAccel: facts.curveAccel });
+    // The speed limits: the build's per edge and direction read along the route (data/city.limits.json,
+    // tools/edge_limits.py, #1056): the curves and the posted speeds, the switches and crossings (D 1/2 § 25.4-5), the
+    // turning loops and a local rule where OSM tags no speed; a slope itself sets none (`gradient-no-speed`; maintainer,
+    // 2026-11-07: the steep descents are tagged in OSM). Under the car's top speed. The opposite track's too: the oncoming
+    // trams take its curves by the same rule (#451, src/traffic.js); and our route's at the autopilot's milder curves.
+    const facts = opts.speedFacts, trackwork = this.track.trackwork, top = T3.vMax * 3.6, LIM = data.cityLimits;
+    // (the posted speeds without OSM's own 15 km/h pieces at trackwork, as the build has them: the signs read them)
     if (data.speed) route.speedInfo = { ...data.speed, osm: withoutOwnPieces(data.speed.osm, data.speed.step, this.switches, trackwork, facts) };
-    const extra = [...trackworkStretches(this.switches, trackwork, facts),
-                   ...placeStretches(facts.places, data.stops, data.speed?.osm, data.speed?.step ?? 5)];
-    this.limits = route.speedLimits(extra, facts.past);
+    this.limits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top });
+    this.gentleLimits = limitsAlong(LIM, route.graphRoute.pieces, route.length, { top, gentle: true });
+    const back = this.backRoute?.graphRoute;
+    this.backLimits = back ? limitsAlong(LIM, back.pieces, this.backRoute.length, { top }) : null;
     // (the turning loops the build found on the route, for F8 and window.game: tools/track_loops.py's rule, #211)
     this.loops = trackwork?.loops || [];
     // the frogs the axles sound over (src/audio.js setTrack, #528): the facing switches', the trailing ones', the crossings'
@@ -816,19 +819,15 @@ export class Game {
     this.ircLast = dir;
   }
 
-  // Track signs (#364): D 1/2's speed and gradient signs where src/speedSigns.js's `planSigns` puts them, from the posted
-  // speeds, the trackwork, the curves under 25 m and the listed dangerous gradients; and a diagnostic board where a limit
+  // Track signs (#364): D 1/2's speed and gradient signs where the build puts them along every route (data/city.limits.json
+  // `signs`, tools/edge_limits.py, #1056; src/edgeLimits.js signsAlong), from the posted speeds, the trackwork, the curves
+  // under 25 m and the listed dangerous gradients; and a diagnostic board where a limit
   // comes from a curve alone. signPlan: where the rule wants each sign; diagSigns: the diagnostic boards' { s, v, movable }.
   // src/gameView.js mounts them (moved off a platform, or to a span) and lists each with where it stands (signBoards).
   _initSigns() {
     const route = this.route, sp = route.speedInfo, top = Math.round(T3.vMax * 3.6);
     const posted = sp?.osm || [], pstep = sp?.step ?? 5;
-    const tw = this.track.trackwork || {};
-    const trackwork = [...this.switches.map((w) => w.s), ...(tw.trailing || []).map((w) => w.s), ...(tw.crossings || [])];
-    const turnAt = (s) => { const a = route.heading(s - 1, 1), b = route.heading(s + 1, 1); return a.hx * b.hy - a.hy * b.hx; };
-    const smallRadius = smallRadiusCurves(route.length, (s) => route._radius(s), turnAt);
-    const gradients = locateGradients(this.opts.signFacts?.gradients || [], this.data.stops, (s) => this.profile.height(s));
-    const plan = withArrows(planSigns({ posted, step: pstep, top, trackwork, smallRadius, gradients }), this.switches);
+    const plan = signsAlong(this.data.cityLimits.signs, route.graphRoute.pieces, { top });
     this.signPlan = plan;
     // Diagnostic boards: a curve's limit with no real sign (R 25 m and more; kept for diagnosis until a more stable
     // release, maintainer, 2026-11-08). Where the limit lies under both the posted
