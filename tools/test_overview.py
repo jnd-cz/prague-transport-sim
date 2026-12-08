@@ -3,6 +3,7 @@
 alone, shared and mixed queues; the snapshot from a temp LOCKS with tickets and history and fake session logs of both
 agents, with no text of a log in it; a running rebuild's steps from a made-up reports/rebuild (#1142); the upload only on change against a fake FTP; a deploy keeps overview.json.
 python -P -E tools/test_overview.py"""
+import datetime
 import ftplib
 import json
 import os
@@ -168,7 +169,8 @@ class Fixture(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def snap(self, **kw):
-        return overview.snapshot(NOW, github=self.github, home=self.home, free=30.0, **kw)
+        # (no deploy target read here: the machine's own would be, and a public one asked for its version; Sites holds them)
+        return overview.snapshot(NOW, github=self.github, home=self.home, free=30.0, **{"sites_of": lambda now, state=None: [], **kw})
 
 
 class Snapshot(Fixture):
@@ -389,6 +391,77 @@ class RebuildProgress(unittest.TestCase):
         self.assertEqual(got[1]["root"], "wt")
         self.assertNotIn("progress", got[2])
         self.assertNotIn("progress", got[3])
+
+
+class Sites(unittest.TestCase):
+    """Each deploy target's last deploy and the snapshots (#1142)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="overview-sites-")
+        self.cfg = os.path.join(self.tmp, "deploy.local.json")
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            json.dump({"host": "ftp.example", "user": "someone", "dir": "/httpdocs", "url": "https://test.example/",
+                       "targets": {"alpha": {"user": "other", "netrc": "alpha.example", "url": "https://alpha.example/", "public": True}}}, f)
+        self.records = os.path.join(self.tmp, "deploys")
+        os.makedirs(self.records)
+        self.asked = []
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def get(self, url):
+        self.asked.append(url)
+        return {"commit": "c" * 40, "tag": "alpha-6", "subject": "A release", "by": "Someone Named",
+                "data": {"snapshot": "2026-11-18"}, "deployed": "2026-11-29T20:07:54+01:00"}
+
+    def sites(self, now=NOW, auto=None, state=None, get=None):
+        return {s["name"]: s for s in overview.sites(now, self.cfg, self.records, auto or {}, state, get or self.get)}
+
+    def test_without_records(self):
+        st = {}
+        s = self.sites(auto={"deployed": "a" * 40, "at": NOW - 60, "failed": "b" * 40, "failed_at": NOW - 5}, state=st)
+        self.assertEqual((s["test"]["commit"], s["test"]["at"], s["test"]["bytes"], s["test"]["from"], s["test"]["public"]),
+                         ("a" * 40, NOW - 60, None, "autodeploy", False))
+        self.assertEqual(s["test"]["failed"], {"commit": "b" * 40, "at": NOW - 5})
+        a = s["alpha"]
+        self.assertEqual((a["commit"], a["tag"], a["data"], a["public"], a["bytes"], a["from"]), ("c" * 40, "alpha-6", "2026-11-18", True, None, "version.json"))
+        self.assertEqual(a["at"], datetime.datetime(2026, 11, 29, 19, 7, 54, tzinfo=datetime.timezone.utc).timestamp())
+        self.assertEqual(self.asked, ["https://alpha.example/"])
+        self.sites(now=NOW + 600, state=st)        # (asked once an hour)
+        self.assertEqual(len(self.asked), 1)
+        s = self.sites(now=NOW + 3700, state=st, get=lambda url: None)   # (no answer: what it said before stands)
+        self.assertEqual(s["alpha"]["tag"], "alpha-6")
+        text = json.dumps(s)
+        for word in ("someone", "other", "ftp.example", "Someone Named", "httpdocs"):
+            self.assertNotIn(word, text)
+
+    def test_a_deploys_record_wins(self):
+        for name in ("test", "alpha"):
+            with open(os.path.join(self.records, f"{name}.json"), "w", encoding="utf-8") as f:
+                json.dump({"target": name, "commit": "d" * 40, "tag": None, "subject": "S", "data": "2026-12-07c", "at": NOW - 9,
+                           "files": 3367, "bytes": 912000000, "uploaded": 10, "uploadedBytes": 400000, "deleted": 0, "check": "ok"}, f)
+        s = self.sites(auto={"deployed": "a" * 40, "at": NOW - 60})
+        self.assertEqual([(x["commit"], x["bytes"], x["files"], x["uploaded"], x["from"]) for x in s.values()], [("d" * 40, 912000000, 3367, 10, "record")] * 2)
+        self.assertEqual(self.asked, [])
+        self.assertNotIn("failed", s["test"])
+
+    def test_no_config_no_sites(self):
+        self.assertEqual(overview.sites(NOW, os.path.join(self.tmp, "none.json"), self.records, {}), [])
+
+    def test_the_snapshots(self):
+        os.makedirs(os.path.join(self.tmp, "data"))
+        os.makedirs(os.path.join(self.tmp, "snapshots"))
+        self.assertEqual(overview.stores(self.tmp), {"data": None, "sources": None})
+        with open(os.path.join(self.tmp, "data", "MANIFEST.json"), "w", encoding="utf-8") as f:
+            json.dump({"snapshot": "2026-12-07c", "built_at_commit": "929b7e05", "published": "2026-12-08 06:41", "note": "batch M",
+                       "files": {"a.json": {"size": 10, "sha256": "x"}, "b.bin": {"size": 32, "sha256": "y"}}}, f)
+        with open(os.path.join(self.tmp, "snapshots", "CURRENT"), "w", encoding="utf-8") as f:
+            f.write("2026-12-08a\n")
+        with open(os.path.join(self.tmp, "snapshots", "2026-12-08a.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": "2026-12-08a", "created": "2026-12-08 15:20", "note": "one more", "groups": [], "files": 7441, "bytes": 12144000000}, f)
+        self.assertEqual(overview.stores(self.tmp), {
+            "data": {"id": "2026-12-07c", "when": "2026-12-08 06:41", "note": "batch M", "builtAt": "929b7e05", "files": 2, "bytes": 42},
+            "sources": {"id": "2026-12-08a", "when": "2026-12-08 15:20", "note": "one more", "files": 7441, "bytes": 12144000000}})
 
 
 class Deploy(unittest.TestCase):

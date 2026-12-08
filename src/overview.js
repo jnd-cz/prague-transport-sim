@@ -140,6 +140,34 @@ function heavy() {
     q.ended.length ? [h('h3', {}, 'Ended by their watch (24 h)'), h('ul', {}, q.ended.map((e) => h('li', {}, `${e.what} in ${e.root}, ${ago(e.end)} ago after ${mins(e.wall || 0)}: ${e.ended}`)))] : '');
 }
 
+const size = (b) => (b == null ? 'not known' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(b >= 1e7 ? 0 : 1)} MB`);
+const day = (t) => (t ? new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'not known');
+const commit = (c) => h('a', { href: `https://github.com/${repo}/commit/${encodeURIComponent(c)}`, target: '_blank', rel: 'noopener' }, c.slice(0, 7));
+
+// each site's last deploy and the two snapshots (tools/overview.py sites, stores; #1142)
+function sites() {
+  const one = (s) => h('div', { class: 'card', 'data-site': s.name },
+    h('div', { class: 'top' }, h('b', {}, s.name === 'test' ? 'testing' : s.name), chip(s.public ? 'public' : 'behind a login'),
+      s.failed ? chip('the last deploy failed', 'bad') : s.commit ? chip('deployed', 'done') : chip('no deploy known'),
+      s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.url.replace(/^https?:\/\/|\/$/g, '')) : ''),
+    s.commit ? h('div', { class: 'facts' }, h('span', {}, 'version ', h('b', {}, s.tag ? `${s.tag} ` : '', commit(s.commit))),
+      h('span', {}, 'deployed ', h('b', {}, s.at ? `${ago(s.at)} ago` : 'not known'), s.at ? ` (${day(s.at)})` : ''),
+      s.data ? h('span', {}, 'data ', h('b', {}, s.data)) : '',
+      h('span', {}, 'size ', h('b', {}, s.bytes != null ? `${size(s.bytes)}, ${s.files} files` : 'not known until its next deploy')),
+      s.uploaded != null ? h('span', {}, 'that deploy sent ', h('b', {}, `${s.uploaded} files, ${size(s.uploadedBytes)}`), s.deleted ? `, deleted ${s.deleted}` : '') : '') : '',
+    s.subject ? h('div', { class: 'dim' }, s.subject) : '',
+    s.failed ? h('div', { class: 'bad' }, 'failed: ', commit(s.failed.commit), s.failed.at ? `, ${ago(s.failed.at)} ago; tried again an hour after` : '') : '',
+    s.check ? h('div', { class: /WRONG|NOT PROTECTED|unreachable/.test(s.check) ? 'bad' : 'dim' }, `after it: ${s.check}`) : '');
+  const kept = (title, d) => h('div', { class: 'card', 'data-store': title },
+    h('div', { class: 'top' }, h('b', {}, title), d ? chip(d.id || '?', 'info') : chip('not known')),
+    d ? [h('div', { class: 'facts' }, h('span', {}, 'updated ', h('b', {}, d.when || 'not known')),
+      h('span', {}, 'size ', h('b', {}, `${size(d.bytes)}, ${d.files ?? '?'} files`)), d.builtAt ? h('span', {}, 'built at ', h('b', {}, d.builtAt)) : ''),
+    d.note ? h('div', { class: 'dim' }, d.note) : ''] : '');
+  const st = snap.store || {};
+  fill('ov-sites', h('h2', {}, 'Sites and data'), (snap.sites || []).length ? snap.sites.map(one) : none('no deploy targets known on the build PC'),
+    kept('Built data (main)', st.data), kept('Source snapshot', st.sources));
+}
+
 function sessions() {
   const ss = snap.sessions;
   const one = (s) => h('div', { class: 'card' },
@@ -205,6 +233,7 @@ async function load() {
   repo = snap.repo || repo;
   status();
   heavy();
+  sites();
   sessions();
   board();
   if (!document.querySelector('#ov-waiting h2')) waiting(null);

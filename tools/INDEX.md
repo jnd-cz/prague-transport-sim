@@ -43,7 +43,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `datadiff.py` (-I): Compare working data with published cache blobs, per class and place (#158). · DEVELOPING.md › Compare a view or rebuilt data
 - `deck_drive.py` (-P -E): The city's car roads and tram tracks driven over the survey's decks every metre, the deck read as the page reads it
 - `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one… · DATA.md › Archived DTMP street lines at the bridges
-- `deploy.py` (-P -E): Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-r… · DEVELOPING.md › To a web host
+- `deploy.py` (-P -E): Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [… · DEVELOPING.md › The project overview
 - `di_network.py` (-P -E): DI's track network as a graph, and routes matched over it (#237). · DEVELOPING.md › The single steps
 - `di_tracks.py` (-P -E): DI's track records as chains (#20, #237): the current DTM transport layer (DI) and the archived DTMP axes.
 - `dmr5g.py` (-P -E): ČÚZK DMR 5G in 500 m tiles at 1 m pixels: level 1 of the terrain chain (tools/sources.py), and IPR's datum check.

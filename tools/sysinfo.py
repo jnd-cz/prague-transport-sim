@@ -50,6 +50,17 @@ def available_gb():
         return None
 
 
+def deploys_dir(root):
+    """Where each deploy target's last deploy is recorded (tools/deploy.py writes TARGET.json, tools/overview.py reads
+    it, #1142): $TRAM_DEPLOYS, else beside the machine's data cache ($TRAMDATA_CACHE/../deploys, as the feedback
+    notes: a public target is deployed from a checkout of its own, removed afterwards), else root's reports/deploys."""
+    if os.environ.get("TRAM_DEPLOYS"):
+        return os.environ["TRAM_DEPLOYS"]
+    if os.environ.get("TRAMDATA_CACHE"):
+        return os.path.join(os.path.dirname(os.path.abspath(os.environ["TRAMDATA_CACHE"])), "deploys")
+    return os.path.join(root, "reports", "deploys")
+
+
 def workers(gb_each, most=4):
     """At most half the cores, `most`, and what free memory holds at `gb_each` GB apiece (keeping 2 GB
     for the rest of the machine); at least 1."""

@@ -16,7 +16,9 @@ The snapshot:
   (the review sets with their unanswered counts the page reads live, as reviews.html does);
 - the heavy queue: each job with its expected time and estimated start and finish (baseline_store.schedule), the
   machine's free memory and cores, and the jobs a watch ended in the last day; a running rebuild's steps from its
-  checkout's reports/rebuild (rebuild_progress, #1142): those ended, those running with their last line of output.
+  checkout's reports/rebuild (rebuild_progress, #1142): those ended, those running with their last line of output;
+- the sites and the data (#1142): each deploy target's last deploy (sites: its record, tools/deploy.py's), the built
+  data's and the sources' current snapshots with their sizes (stores).
 
 The upload goes to the test target of deploy.local.json only (never a public one), over tools/deploy.py's FTPS
 connection, when the snapshot changed or HEARTBEAT s after the last one (the page turns red after 15 min without
@@ -59,6 +61,7 @@ FETCH = 600  # (s between git fetches: the remote branches' diffs)
 READY = 10  # (ready issues listed per lane)
 TAIL = 160  # (characters of a running step's last line of output)
 LAST = 6  # (a running rebuild's last steps ended, listed)
+VERSION_EVERY = 3600  # (s between asking a public site for its version.json, while its deploy left no record)
 # where each agent keeps its session logs, under the home folder; one JSON object a line, the folder it works in as
 # "cwd" (Claude Code: on most entries; Codex: in the first line's and each turn's "payload")
 LOGS = [("claude", (".claude", "projects", "*", "*.jsonl")),
@@ -301,6 +304,89 @@ def rebuild_progress(root, since, cache=None, home=None, table=None):
             "running": sorted(running, key=lambda e: e["step"]) + ([single] if single else [])}
 
 
+def load_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def site_version(url, timeout=10):
+    """A public site's version.json (tools/deploy.py writes it: commit, tag, data, deployed), None when it does not
+    answer."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/version.json", timeout=timeout) as r:
+            v = json.loads(r.read(1 << 16))
+        return v if isinstance(v, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def sites(now, config=None, records=None, auto=None, state=None, get=site_version):
+    """Each deploy target's last deploy (#1142): the test site and every named target of deploy.local.json (this
+    checkout's, else the deploy checkout's; [] without one), from the record its last deploy left
+    (deploy.record_deploy: commit, tag, data snapshot, when, the site's files and bytes, what went up). Where a target
+    has no record yet: the test site's commit and time from tools/autodeploy.py's state, a public site's from its own
+    version.json (asked once in VERSION_EVERY s, kept in `state`), its size then not known. The test site also says a
+    deploy that failed since (autodeploy's state). No host or user name."""
+    deploy_root = os.path.join(os.path.dirname(ROOT), "tg-deploy")
+    conf = None
+    for p in [config] if config else [os.path.join(ROOT, "deploy.local.json"), os.path.join(deploy_root, "deploy.local.json")]:
+        conf = conf or load_json(p)
+    if not isinstance(conf, dict):
+        return []
+    records = records or sysinfo.deploys_dir(ROOT)
+    if auto is None:
+        auto = load_json(os.path.join(ROOT, "reports", "autodeploy.json")) or load_json(os.path.join(deploy_root, "reports", "autodeploy.json"))
+    keys = ("commit", "tag", "subject", "data", "at", "files", "bytes", "uploaded", "uploadedBytes", "deleted", "check")
+    out = []
+    for name in ["test", *(conf.get("targets") or {})]:
+        cfg = {**{k: v for k, v in conf.items() if k != "targets"}, **(conf["targets"][name] if name != "test" else {})}
+        rec = load_json(os.path.join(records, f"{name}.json")) or {}
+        e = {"name": name, "public": bool(cfg.get("public")) and name != "test", "url": cfg.get("url"),
+             **{k: rec.get(k) for k in keys}, "from": "record" if rec else None}
+        if name == "test" and auto:
+            if not rec and auto.get("deployed"):
+                e.update(commit=auto["deployed"], at=auto.get("at"), **{"from": "autodeploy"})
+            if auto.get("failed"):
+                e["failed"] = {"commit": auto["failed"], "at": auto.get("failed_at")}
+        elif not rec and e["public"] and e["url"]:
+            kept = ((state or {}).get("versions") or {}).get(name) or {}
+            if now - kept.get("asked", 0) >= VERSION_EVERY:
+                kept = {"asked": now, "v": get(e["url"]) or kept.get("v")}
+                if state is not None:
+                    state.setdefault("versions", {})[name] = kept
+            v = kept.get("v")
+            if v:
+                try:
+                    at = datetime.datetime.fromisoformat(v.get("deployed")).timestamp()
+                except (TypeError, ValueError):
+                    at = None
+                e.update(commit=v.get("commit"), tag=v.get("tag"), subject=v.get("subject"),
+                         data=(v.get("data") or {}).get("snapshot"), at=at, **{"from": "version.json"})
+        out.append(e)
+    return out
+
+
+def stores(root=ROOT):
+    """The built data main names (data/MANIFEST.json: its snapshot, when it was published, files and bytes) and the
+    sources' current snapshot (snapshots/CURRENT and its record), of this checkout; None for one it does not have."""
+    man = load_json(os.path.join(root, "data", "MANIFEST.json"))
+    data = man and {"id": man.get("snapshot"), "when": man.get("published"), "note": man.get("note"),
+                    "builtAt": man.get("built_at_commit"), "files": len(man.get("files") or {}),
+                    "bytes": sum(f.get("size") or 0 for f in (man.get("files") or {}).values() if isinstance(f, dict))}
+    try:
+        with open(os.path.join(root, "snapshots", "CURRENT"), encoding="utf-8") as f:
+            cur = f.read().strip()
+    except OSError:
+        cur = None
+    rec = cur and load_json(os.path.join(root, "snapshots", f"{cur}.json"))
+    raw = rec and {"id": cur, "when": rec.get("created"), "note": rec.get("note"), "files": rec.get("files"), "bytes": rec.get("bytes")}
+    return {"data": data or None, "sources": raw or None}
+
+
 def heavy(now, records=None, jobs=None, free=None):
     # (the machine's queue: an older checkout's steps are found in its process table, #844)
     parents = baseline_store.ticket_parents(jobs := baseline_store.queue()) if jobs is None else None
@@ -323,7 +409,8 @@ def heavy(now, records=None, jobs=None, free=None):
             "ended": ends}
 
 
-def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=None, free=None, cache=None):
+def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=None, free=None, cache=None, state=None,
+             sites_of=sites):
     """The overview as a dict. github: (open PRs, all PRs, open issues) as board.fetch_github() gives them; cache:
     board.rows'."""
     now = time.time() if now is None else now
@@ -344,6 +431,8 @@ def snapshot(now=None, github=None, home=None, places=None, records=None, jobs=N
                          for r in rs if "ready" in r["flags"] and r["pr"]],
         },
         "heavy": heavy(now, records, jobs, free),
+        "sites": sites_of(now, state=state),
+        "store": stores(),
         "sessions": sessions(rs, home, now, places, prs_all),
         "board": {
             "rows": [row_out(r) for r in sorted(rs, key=lambda r: ("gone" in r["flags"] or "missing" in r["flags"], -r["touched"]))],
@@ -427,7 +516,7 @@ def once(log, now=None, connect=None, config=None, **snap_args):
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    snap = snapshot(now, cache=cache, **snap_args)
+    snap = snapshot(now, cache=cache, state=st, **snap_args)
     with open(CACHE + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         json.dump(cache, f)
     os.replace(CACHE + ".tmp", CACHE)

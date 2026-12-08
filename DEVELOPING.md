@@ -921,7 +921,13 @@ steps in its turn; a running rebuild also its steps (#1142, `rebuild_progress`),
 `reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the step logs written since the
 run began that no ended step names (the lines' steps side by side; of the city's and the heights', one after another,
 the newest), each with the time and the last line of its output and its last recorded seconds from the step cache. A
-log's line is cut to 160 characters and the home folder in it written `~`. `tools/overview.py` writes `overview.json` from `board.py`'s functions, the heavy queue and the session logs
+log's line is cut to 160 characters and the home folder in it written `~`. Then the sites and the data (#1142): each
+deploy target's last deploy (its version, when, the data snapshot, the site's files and bytes as served, what that
+deploy sent, a failed one since), and the built data's and the sources' current snapshots with their dates and sizes
+(`data/MANIFEST.json`, `snapshots/CURRENT`). A deploy leaves its record beside the machine's data cache
+(`deploy.py` `record_deploy`, `sysinfo.deploys_dir`: `tramdata/deploys/TARGET.json`); until a target has one, the test
+site's commit comes from autodeploy's state and a public site's version from its own `version.json`, asked once an
+hour, their sizes not known. `tools/overview.py` writes `overview.json` from `board.py`'s functions, the heavy queue and the session logs
 (Claude Code's and Codex's, `LOGS` there: only the folder a session works in and the PR its harness linked are read,
 from the log's end, never a message), and uploads it to the test site over `deploy.py`'s connection when it changed or
 9 min went by; the page turns red at 15 min. `python -I tools/overview.py --install` runs it every 2 min as a

@@ -72,8 +72,8 @@ def main():
             w = size["width"]
             page, errors = open_page(b, size, snap)
             heads = page.eval_on_selector_all("h2", "hs => hs.map(h => h.textContent)")
-            order = ["Heavy jobs", "Waiting for you", "Sessions", "The board"]
-            check(f"{w}: the sections in order: {heads}", [next((i for i, o in enumerate(order) if h.startswith(o)), -1) for h in heads] == [0, 1, 2, 3])
+            order = ["Heavy jobs", "Sites and data", "Waiting for you", "Sessions", "The board"]
+            check(f"{w}: the sections in order: {heads}", [next((i for i, o in enumerate(order) if h.startswith(o)), -1) for h in heads] == [0, 1, 2, 3, 4])
             status = page.inner_text("#status")
             check(f"{w}: the snapshot's age and main's commit: {status!r}", status.startswith("updated") and snap["main"]["commit"][:7] in status)
             check(f"{w}: fresh, not red", page.get_attribute("#status", "class") == "dim")
@@ -126,9 +126,32 @@ def main():
              "finish": now, "late": True, "kind": "x.py", "steps": [{"pid": 13, "what": "u3 of line 9"}]},
             {**base, "what": "later", "pid": 14, "state": "waiting", "since": now - 60, "expect": 300, "start": now + 3600,
              "finish": now + 3900, "kind": "x.py", "progress": None}]
+        made["sites"] = [
+            {"name": "test", "public": False, "url": "https://test.example/", "commit": "a" * 40, "tag": None, "subject": EVIL,
+             "data": "2026-12-07c", "at": now - 7200, "files": 3367, "bytes": 912_000_000, "uploaded": 10, "uploadedBytes": 400_000,
+             "deleted": 2, "check": "version.json without a login answers 401 protected", "from": "record",
+             "failed": {"commit": "b" * 40, "at": now - 600}},
+            {"name": "alpha", "public": True, "url": "https://alpha.example/", "commit": "c" * 40, "tag": "alpha-6", "subject": "A release",
+             "data": "2026-11-18", "at": now - 9 * 86400, "files": None, "bytes": None, "uploaded": None, "uploadedBytes": None,
+             "deleted": None, "check": None, "from": "version.json"}]
+        made["store"] = {"data": {"id": "2026-12-07c", "when": "2026-12-08 06:41", "note": "batch M", "builtAt": "929b7e05",
+                                  "files": 2667, "bytes": 818_000_000},
+                         "sources": {"id": "2026-12-08a", "when": "2026-12-08 15:20", "note": "one more file", "files": 7441,
+                                     "bytes": 12_144_000_000}}
         for size in ({"width": 390, "height": 844}, {"width": 1280, "height": 900}):
             w = size["width"]
             page, errors = open_page(b, size, made)
+            test, alpha = page.inner_text("[data-site='test']"), page.inner_text("[data-site='alpha']")
+            check(f"{w}: the test site's version, age, data, size and what went up", all(t in test for t in (
+                "aaaaaaa", "2.0 h ago", "2026-12-07c", "912 MB, 3367 files", "10 files, 0.4 MB", "deleted 2", "401 protected")))
+            check(f"{w}: its failed deploy said", "the last deploy failed" in test and "bbbbbbb" in test)
+            check(f"{w}: the public site by its tag, its size not known yet", "alpha-6" in alpha and "ccccccc" in alpha
+                  and "9 d ago" in alpha and "not known until its next deploy" in alpha and "public" in alpha)
+            data, raw = page.inner_text("[data-store='Built data (main)']"), page.inner_text("[data-store='Source snapshot']")
+            check(f"{w}: the built data's snapshot, date and size", all(t in data for t in ("2026-12-07c", "2026-12-08 06:41", "818 MB, 2667 files", "929b7e05")))
+            check(f"{w}: the sources' snapshot, date and size", all(t in raw for t in ("2026-12-08a", "2026-12-08 15:20", "12.1 GB, 7441 files")))
+            if shots:
+                page.locator("#ov-sites").screenshot(path=os.path.join(shots, f"overview-sites-{w}.png"))
             text = page.inner_text("[data-job='11']")
             check(f"{w}: the rebuild's share of its expected time: 50 % of 2.0 h", "50 % of 2.0 h" in text)
             check(f"{w}: its steps ended and the failed one", "14 ran" in text and "3 skipped" in text and "failed: line17 build_line" in text)
