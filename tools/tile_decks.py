@@ -13,9 +13,11 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
   a deck a track drives (`trk`, #1134) in the build's own triangles, which hold its rails (`tri` with the points `p`
   on the tracks' axes), read linear in them;
 - **at a track**: a corner within CAP_REACH m of a track's axis that stands over the level a street beside that track
-  lies at (STREET_BELOW under the rails' heads, src/heights.js) is laid there: a track's deck whole (up to CAP_OVER
-  m over), another deck only up to CAP_NEAR m, which leaves a kerb standing (src/groundDraw.js capDecks), so the
-  rails stand out of the deck they run on;
+  lies at (STREET_BELOW under the rails' heads, less the rails' lift over their bed where they stand on one,
+  data/city.styles.json `lift`: src/heights.js, src/groundDraw.js flushDtm) is laid there: a track's deck whole (up to
+  CAP_OVER m over), another deck only up to CAP_NEAR m, which leaves a kerb standing (src/groundDraw.js capDecks), so
+  the rails stand out of the deck they run on, and an open track's bed is not under it (0.14 m of deck lay over the bed
+  on a bridge of line 9, s 24424, where the line's own deck lay 0.03 m under it, #1145);
 - **the underside and the sides**: a slab SLAB m thick (the build's `t` where it says, a roof ROOF), as thin over a
   track as leaves SLAB_OVER m between the wire (data/city.wire.json) and its underside, to SLAB_MIN;
 - nothing inside the trams' space (within ENVELOPE m of a track, from RAIL_OVER over the rails to the wire);
@@ -28,8 +30,10 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
 `Decks.levels` answers the decks under a point as tools/tile_objects.py CityGround.levels answers the ground: the
 bridge models' tops go under them (tools/tile_bridges.py under_ground).
 
-The file (tools/tile_file.py): the header's `runs` [[corners, r, g, b, 0]], then every corner as float32 x, y, z from
-the header's `o`, three a triangle: the layer of the tunnels, drawn the same way. Stdlib, numpy, shapely."""
+The file (tools/tile_file.py): the header's `runs` [[corners, r, g, b, 0]], a run a class, and `classes`, their names
+in the runs' order (the checks read which triangle is a sidewalk's: tools/bench/crossingSlab.js, #1145), then every
+corner as float32 x, y, z from the header's `o`, three a triangle: the layer of the tunnels, drawn the same way.
+Stdlib, numpy, shapely."""
 import argparse
 import json
 import math
@@ -169,7 +173,9 @@ class Decks:
             for e, (d, i, t) in self.tracks.near(x, y, CAP_REACH).items():
                 E = self.tracks.E[e]
                 if best is None or d < best[0]:
-                    best = (d, E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t - STREET_BELOW)
+                    L = E.get("lift")   # (the rails over their bed, m at each point: city_tracks)
+                    lift = L[i] + (L[i + 1] - L[i]) * t if L else 0.0
+                    best = (d, E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t - lift - STREET_BELOW)
             self.tops[key] = best[1] if best else None
         return self.tops[key]
 
@@ -356,7 +362,8 @@ def decks_file(name, graph, by_class, box):
     """A tile's file from its triangles by class."""
     pts = np.asarray([p for c in sorted(by_class) for p in by_class[c]], float)
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(pts[:, 2].mean()), 2)]
-    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": [[len(by_class[c]), *rgb(c), 0] for c in sorted(by_class)]}
+    header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": [[len(by_class[c]), *rgb(c), 0] for c in sorted(by_class)],
+              "classes": sorted(by_class)}
     return tile_file.pack(header, (pts - np.asarray(o)).astype("<f4").tobytes())
 
 
@@ -395,7 +402,8 @@ def write(out, graph, index, root=ROOT):
 
 
 def city_tracks(root=ROOT):
-    """tile_bridges.Tracks of the city's edges with the wire's height, or None with no data/city.wire.json."""
+    """tile_bridges.Tracks of the city's edges with the wire's height, each edge with its rails' `lift` over their bed
+    at its points where data/city.styles.json has one; None with no data/city.wire.json."""
     import tile_bridges
     import tile_tracks
     import track_graph
@@ -406,17 +414,27 @@ def city_tracks(root=ROOT):
     if not os.path.exists(os.path.join(root, "data", "city.wire.json")):
         return None
     graph, heights, W = read("graph"), read("heights"), read("wire")
-    edges = []
+    try:
+        L = read("styles").get("lift") or {}
+    except OSError:
+        L = {}
+    edges, lifts = [], {}
     for e in range(len(graph["edges"]["a"])):
         z = tile_tracks.heights_of(heights["z"][e])
         pts = track_graph.edge_points(graph, e)
         if z is None or len(pts) < 2:
             continue
-        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
+        lift = (L["v"][e], L["step"], L["unit"]) if L.get("v") and L["v"][e] else None
+        P = tile_tracks.edge_points(pts, z, heights["step"], [], lift)
         h = W["h"].get(str(e))
         wh = [tile_tracks.along(h, W["step"], W["unit"], p[5]) for p in P] if h else [W.get("normal", NORMAL)] * len(P)
         edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
-    return tile_bridges.Tracks(edges)
+        if lift:
+            lifts[e] = [p[4] for p in P]
+    tracks = tile_bridges.Tracks(edges)
+    for e, v in lifts.items():
+        tracks.E[e]["lift"] = v
+    return tracks
 
 
 def main():

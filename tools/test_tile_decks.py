@@ -147,6 +147,25 @@ class Over_a_track(unittest.TestCase):
         d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 199.9), area("road", 0, 60, 10, 18, lambda x, y: 206.0)], track())
         self.assertTrue(np.allclose(d.top(0)[:, :, 2], 199.9) and np.allclose(d.top(1)[:, :, 2], 206.0))
 
+    def test_a_deck_at_an_open_track_lies_under_its_bed(self):
+        # (rails 0.17 m over their bed: the street beside them is the bed's level, src/groundDraw.js flushDtm)
+        rail = track()
+        rail.E[0]["lift"] = [0.17, 0.17]
+        # (a carriageway 0.12 m under the rails' heads: under a flush track's street, 0.1 m over this bed's)
+        d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 199.88)], rail)
+        T = d.top(0).reshape(-1, 3)
+        near = np.abs(T[:, 0] - 20.0) <= td.CAP_REACH
+        self.assertTrue(np.allclose(T[near, 2], 200.0 - 0.17 - td.STREET_BELOW))
+        self.assertTrue(np.allclose(T[~near, 2], 199.88))
+        self.assertTrue(np.allclose(td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 199.88)], track()).top(0)[:, :, 2], 199.88))
+
+    def test_a_tiles_file_names_its_runs_classes(self):
+        out, _ = build([area("road", 0, 40, -4, 4), area("sidewalk", 0, 40, 4, 6)])
+        (key, by), = out.items()
+        header, _ = tile_file.unpack(td.decks_file("t", "g", by, (0.0, 0.0, 500.0, 500.0)))
+        self.assertEqual(header["classes"], ["road", "sidewalk"])
+        self.assertEqual([r[0] for r in header["runs"]], [len(by["road"]), len(by["sidewalk"])])
+
     def test_a_tracks_deck_is_the_builds_triangles_with_its_rails_points(self):
         # (a strip 8 m wide along x, the track on y = 0 through its middle: the build's points on the axis, 0.3 m over)
         a = area("tram", 0, 40, -4, 4, lambda x, y: 200.3)
