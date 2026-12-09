@@ -45,21 +45,23 @@ class Faces(unittest.TestCase):
 
 
 class Chain(unittest.TestCase):
-    def test_a_chain_s_points_on_the_model_where_it_carries_them(self):
-        # (a footway from (-10, 0) to (40, 0), its ends on the ground at 200, the model's deck from x 0 to 30 at 206.5)
-        m = bw.Models(slab(0, 30, -2, 2, 206.5))
-        pts = bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], (True, True), ground(), m)
+    def test_a_chain_s_points_where_a_model_stands_over_it_with_its_faces(self):
+        # (a footway from (-10, 0) to (40, 0) on the ground at 200, the model's deck from x 0 to 30 at 206.5, a pier's top
+        # at 201 under the floor)
+        m = bw.Models(slab(0, 30, -2, 2, 206.5) + slab(14, 16, -1, 1, 201.0))
+        pts = bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], ground(), m)
         xs = [p[0] for p in pts]
         self.assertEqual((min(xs), max(xs)), (0.0, 30.0))
         self.assertTrue(all(len(p[2]) == 1 and abs(p[2][0] - 206.5) < 1e-6 for p in pts))
-        self.assertEqual(len(pts), 16)                               # (every STEP m on the deck)
+        self.assertEqual(len(pts), 16)                               # (every STEP m under the deck)
+        pts = bw.chain_points([[-10.0, 0.0], [29.5, 0.0]], ground(), m)
+        self.assertEqual(pts[-1][0], 29.5)                           # (and at the chain's end)
 
-    def test_an_end_cut_off_mid_river_takes_the_others_height(self):
-        # (the span decides which face is the deck: the far end cut off over the river at 180 m; an open end on the
-        # ground at 200 m keeps the span at 200 and finds the deck at 206.5)
-        m = bw.Models(slab(0, 30, -2, 2, 206.5))
-        g = lambda xs, ys: np.where(np.asarray(xs) > 35, 180.0, 200.0)  # noqa: E731
-        self.assertEqual(len(bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], (True, False), g, m)), 16)
+    def test_the_window_is_the_page_s(self):
+        # (the chain's ends at 187 m, mid-river: the deck 15.5 m over them is written all the same; the page's span
+        # between its own ends decides)
+        m = bw.Models(slab(0, 30, -2, 2, 202.7))
+        self.assertEqual(len(bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], ground(187.0), m)), 16)
 
 
 if __name__ == "__main__":

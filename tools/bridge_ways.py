@@ -17,11 +17,12 @@ the tiles' bridge models as they are drawn, cut and lifted (data/tiles/TILE.buil
 tools/tile_objects.py).
 
 **The rule** (src/terrain.js `way`, `bridgeModel` deckAt): the span runs straight between the ground at the chain's
-two ends (an end cut off mid-river takes the other's); every STEP m along the chain the deck is the lowest of the
-models' level faces from 3 m under the span to 15 m over it and 1.5 m or more over the ground there.
+two ends (an end cut off mid-river takes the other's); the deck is the lowest of the models' level faces from 3 m under
+the span to 15 m over it and 1.5 m or more over the ground there. The build writes the faces every STEP m along each
+chain, the page applies the window with its own chain's span.
 
-**The file:** `step`, `points` [x, y, z, ...] (m, the city frame) where a model carries the way: every level face of the
-models there 1.5 m or more over the ground (the deck, a railing's top, an arch), lowest first. A page takes its way's
+**The file:** `step`, `points` [x, y, z, ...] (m, the city frame) where a model stands over the way: every level face
+of the models there 1.5 m or more over the ground (the deck, a railing's top, an arch), lowest first. A page takes its way's
 own points (those within 1 m of its line) and of them within 1.5 m the lowest face in its window (src/terrain.js
 builtWays), as the models' rule takes it at the point: a footbridge at 190 m a metre beside a deck at 197 m (line 17,
 Troja) finds its own.
@@ -81,7 +82,11 @@ class Models:
         return min(zs) if zs else None
 
     def faces(self, x, y, floor=-math.inf):
-        """The level faces' heights at (x, y) over `floor`, lowest first, one within 5 cm of another left out."""
+        """The level faces' heights at (x, y) over `floor`, lowest first, one within 5 cm of another left out. (Both a
+        slab's top and its underside: the models' faces are wound either way, and a footbridge's box runs from its
+        walkway to its handrail, so which is the deck is the page's rule, the lowest in the window, as with the line's
+        models. Taking the top of two within 1.2 m put line 9's roads on a bridge 0.5 m up onto the survey's deck, but
+        Královka's footway 0.5 m over the survey's walkway and a footbridge of line 22 on a face 0.6 m over its walkway.)"""
         out = []
         for z in sorted(z for z in self.surfaces(x, y) if z > floor):
             if not out or z - out[-1] > 0.05:
@@ -107,31 +112,24 @@ def tile_bridges(index, root=ROOT):
     return np.concatenate(out).reshape(-1, 3, 3) if out else np.zeros((0, 3, 3))
 
 
-def chain_points(line, opened, ground, models):
-    """A chain's points every STEP m where a model carries it, each with the models' level faces there over the floor:
-    [(x, y, [z, ...])]; `ground(xs, ys)` heights."""
+def chain_points(line, ground, models):
+    """A chain's points every STEP m where the models have a level face FLOOR m or more over the ground, each with those
+    faces: [(x, y, [z, ...])]; `ground(xs, ys)` heights. The window between the chain's ends is the page's to apply,
+    with its own chain's ends (the city's roads branch where a line's do not: a chain of the build ended lower than
+    line 17's on Barrandovský most, and its window passed under the deck the line's road lies on)."""
     acc = [0.0]
     for i in range(1, len(line)):
         acc.append(acc[-1] + math.dist(line[i - 1][:2], line[i][:2]))
-    L = acc[-1] or 1.0
-    ha, hb = (float(v) for v in ground(np.array([line[0][0], line[-1][0]]), np.array([line[0][1], line[-1][1]])))
-    oa, ob = opened
-    if not oa and ob:
-        ha = hb
-    elif oa and not ob:
-        hb = ha
-    elif not oa and not ob:
-        ha = hb = max(ha, hb)
-    s = np.arange(0.0, L + 1e-9, STEP)
+    s = np.arange(0.0, acc[-1] + 1e-9, STEP)
+    if acc[-1] - s[-1] > 0.1:
+        s = np.append(s, acc[-1])    # (the chain's end: a page asks at its ways' vertices)
     xs = np.interp(s, acc, [p[0] for p in line])
     ys = np.interp(s, acc, [p[1] for p in line])
-    zg = ground(xs, ys)
     out = []
-    for x, y, si, g in zip(xs.tolist(), ys.tolist(), s.tolist(), np.asarray(zg, float).tolist()):
-        span = ha + (hb - ha) * si / L
-        floor = g + FLOOR if math.isfinite(g) else -math.inf
-        if models.deck_at(x, y, span, floor) is not None:
-            out.append((x, y, models.faces(x, y, floor)))
+    for x, y, g in zip(xs.tolist(), ys.tolist(), np.asarray(ground(xs, ys), float).tolist()):
+        zs = models.faces(x, y, g + FLOOR if math.isfinite(g) else -math.inf)
+        if zs:
+            out.append((x, y, zs))
     return out
 
 
@@ -150,13 +148,13 @@ def build(root=ROOT, log=print):
     log(f"{len(models.T)} level faces of the tiles' bridge models, {len(chains)} chains of ways on bridges ({time.time() - t0:.0f} s)")
     ground = CityGround(index, root)
     pts, carried = [], 0
-    for line, opened, _ in chains:
-        p = chain_points(line, opened, ground, models)
+    for line, _, _ in chains:
+        p = chain_points(line, ground, models)
         carried += bool(p)
         pts += [[round(x, 2), round(y, 2), *(round(z, 2) for z in zs)] for x, y, zs in p]
     prov = sources.stamp("bridge_ways.py", {"points": sources.single("structures", "mosty3d", len(pts), "points")}, root=root)
-    out = {"format": 2, "graph": graph, "step": STEP, "points": sorted(pts), "provenance": prov, "attribution": sources.attribution(prov)}
-    log(f"{len(pts)} points of {carried} of the {len(chains)} chains on a model's deck ({time.time() - t0:.0f} s)")
+    out = {"format": 3, "graph": graph, "step": STEP, "points": sorted(pts), "provenance": prov, "attribution": sources.attribution(prov)}
+    log(f"{len(pts)} points of {carried} of the {len(chains)} chains under a model's level face ({time.time() - t0:.0f} s)")
     return out
 
 

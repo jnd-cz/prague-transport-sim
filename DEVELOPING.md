@@ -999,11 +999,11 @@ outline only beside what it carries, nothing the ground already holds; 2,022 are
 over 226 tiles, 93 s). The bridge models' tops go under these decks (`tools/tile_objects.py` `bridge_cutter`). Not
 written yet: the parapets, and a deck's kerbs.
 A way on a bridge the survey has no deck for stands on the tiles' model as the build found it
-(`data/city.bridgeways.json`, `python -P -E tools/bridge_ways.py`, after the tiles' decks, #1145): the page's rule
-(`src/terrain.js` `way`, the lowest level face from 3 m under the span between the ground at the chain's ends to 15 m
-over it, 1.5 m or more over the ground) on the tiles' models, every 2 m along each chain of ways on bridges near a
-track, each point with every level face of the models there; a line's page with `objects=tiles` takes the lowest face
-in its way's window of its own points (those within 1 m of its line) within 1.5 m (`builtWays`), and past them the survey's deck.
+(`data/city.bridgeways.json`, `python -P -E tools/bridge_ways.py`, after the tiles' decks, #1145): every 2 m along each
+chain of ways on bridges near a track, the tiles' models' level faces 1.5 m or more over the ground; a line's page with
+`objects=tiles` applies the page's rule to them (`src/terrain.js` `way`, the lowest face from 3 m under the span between
+the ground at its chain's ends to 15 m over it), of its own points (those within 1 m of its line) within 1.5 m
+(`builtWays`), and past them the survey's deck.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
