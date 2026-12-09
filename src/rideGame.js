@@ -69,6 +69,7 @@ export class RideGame {
       if (!G || this.guided === G.made) return false;
       this.guided = G.made;
       this._switches();
+      this._planAnnouncements();
       return true;
     }
     this.made = R.made;
@@ -85,7 +86,35 @@ export class RideGame {
       heading: (s) => { const h = R.heading(s); return { hx: h[0], hy: h[1] }; },
     };
     this._next();
+    this._planAnnouncements();
     return true;
+  }
+
+  _planAnnouncements() {
+    if (!this.audio.announcements) return;
+    const line = this.ride.following ? this.ride.line : null;
+    this.announcementStops = line ? this.ride.lineStops(this.lists, -Infinity) : this.stops;
+    const ahead = this.announcementStops.findIndex(stop => stop.target >= this.tram.s - 3);
+    this.announcementIndex = ahead < 0 ? this.announcementStops.length : ahead;
+    const terminus = line?.stops.at(-1)?.id ?? this.guide?.way?.goal.id;
+    this.audio.announcements.prepareRide(this.announcementStops, this.announcementIndex, terminus);
+  }
+
+  _announce() {
+    const stops = this.announcementStops;
+    if (!stops) return;
+    const i = this.announcementIndex;
+    const stop = stops[i];
+    if (!stop) return;
+    const distance = stop.target - this.tram.s;
+    if (distance < -3) {
+      this.announcementIndex++;
+      this.audio.announcements.preload(i + 2);
+      return;
+    }
+    const at = Math.abs(distance) <= 3 && Math.abs(this.tram.v) < 0.2;
+    this.audio.announcements.approach(i, distance, at);
+    if (at) this.audio.announcements.preload(i + 1);
   }
 
   // the facing switches along the route for the minimap: as they lie, or (guided) whether they lie in the way's leg
@@ -294,6 +323,7 @@ export class RideGame {
     this.overspeed = tram.kmh > this.currentLimit + 3;
     this.latAcc = (tram.v * tram.v) / Math.max(10, radius);
     this._next();
+    if (this.made === R.made) this._announce();
     for (const m of this.messages) m.t += dt;
     this.messages = this.messages.filter((m) => m.t < m.ttl);
   }

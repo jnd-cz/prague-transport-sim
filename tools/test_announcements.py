@@ -6,7 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from announcements import OUTPUT, ROOT, VOICES, announcement_plan  # noqa: E402
+from announcements import CODECS, OUTPUT, PHRASES, ROOT, VOICES, announcement_plan, stop_key  # noqa: E402
 
 
 class AnnouncementPack(unittest.TestCase):
@@ -48,12 +48,8 @@ class AnnouncementPack(unittest.TestCase):
         next_cue = pack["segments"]["next"]
         self.assertEqual(next_cue["text"], "Příští zastávka...")
         self.assertEqual(next_cue["androidSpoken"], "Příští zastávka:")
-        self.assertEqual(next_cue["clips"], {v: f"{v.lower()}/next.mp3" for v in VOICES})
-        self.assertNotIn("fallbacks", next_cue)
         terminus = pack["segments"]["terminus"]
         self.assertEqual(terminus["text"], "Konečná zastávka, prosíme, vystupte.")
-        self.assertEqual(terminus["clips"], {v: f"{v.lower()}/terminus.ogg" for v in VOICES})
-        self.assertEqual(terminus["fallbacks"], {v: f"{v.lower()}/terminus.mp3" for v in VOICES})
         by_name = {s["name"]: s for s in lines["17"]}
         self.assertEqual(by_name["Nádraží Holešovice"]["segments"][1:3], ["metro", "train"])
         self.assertNotIn("road", by_name["Březiněveská"]["segments"])
@@ -76,16 +72,48 @@ class AnnouncementPack(unittest.TestCase):
                 key = stop["segments"][0]
                 self.assertEqual(names.setdefault(stop["name"], key), key)
                 used.update(stop["segments"])
-        self.assertEqual(used, set(pack["segments"]))
+        inventory = pack["source"]["inventory"]
+        self.assertTrue(set(inventory["names"]) <= pack["names"].keys())
+        self.assertTrue(names.keys() <= pack["names"].keys())
+        self.assertEqual(pack["names"], {name: stop_key(name) for name in pack["names"]})
+        self.assertTrue(used <= set(pack["segments"]))
+        self.assertEqual(set(pack["segments"]), set(pack["names"].values()) | PHRASES.keys())
+        platforms = dict(pack["platformNames"])
+        for kind in ("stops", "placement"):
+            path = ROOT / f"data/city.{kind}.json"
+            if path.exists():
+                city = json.loads(path.read_text(encoding="utf-8"))
+                self.assertTrue({stop["name"] for stop in city["stops"] if kind == "stops" or stop.get("point")}
+                                <= pack["names"].keys())
+                platforms.update((stop["id"], stop["name"]) for stop in city["stops"]
+                                 if kind == "stops" or stop.get("point"))
+        path = ROOT / "data/city.routes.json"
+        if path.exists():
+            routes = json.loads(path.read_text(encoding="utf-8"))["routes"]
+            for route in routes:
+                self.assertTrue({platforms[stop[0]] for stop in route["stops"]} <= pack["names"].keys())
         paths = set()
-        for segment in pack["segments"].values():
-            self.assertEqual(tuple(segment["clips"]), VOICES)
-            for path in (*segment["clips"].values(), *segment.get("fallbacks", {}).values()):
-                self.assertNotIn(path, paths)
-                self.assertGreater((OUTPUT / path).stat().st_size, 1000, path)
-                paths.add(path)
-        self.assertEqual(paths, {p.relative_to(OUTPUT).as_posix() for p in OUTPUT.rglob("*")
-                                 if p.suffix in {".mp3", ".ogg"}})
+        for voice in VOICES:
+            for group, keys in (("common", PHRASES), ("stops", pack["names"].values())):
+                for codec in CODECS:
+                    file = pack["packs"][voice][group][codec]
+                    self.assertNotIn(file["path"], paths)
+                    paths.add(file["path"])
+                    audio = (OUTPUT / file["path"]).read_bytes()
+                    self.assertEqual(len(audio), file["size"])
+                    end = 0
+                    for key in keys:
+                        offset, length = pack["segments"][key]["clips"][voice][codec]
+                        self.assertEqual(offset, end, (voice, codec, key))
+                        self.assertGreater(length, 500, (voice, codec, key))
+                        if codec == "opus":
+                            self.assertEqual(audio[offset:offset + 4], b"OggS")
+                            self.assertIn(b"OpusHead", audio[offset:offset + 128])
+                        else:
+                            self.assertEqual(audio[offset:offset + 3], b"ID3")
+                        end = offset + length
+                    self.assertEqual(end, len(audio))
+        self.assertEqual(paths, {p.name for p in OUTPUT.glob("*.pack")})
 
 
 if __name__ == "__main__":
