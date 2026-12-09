@@ -97,27 +97,57 @@ def ways_round(lengths, passes, oneway, a, b, dirs=None):
     return out
 
 
-def tracks_of(ways, lines):
-    """{edge: name}: the edges that tell the ways apart (in some, not all), one a way (its longest such edge), named by
-    their middles' distance from the middle of all the ways (the farthest outer)."""
+def turn_of(way, lines, dirs):
+    """The way's turn (rad, + to the left): its headings' changes summed along its edges, each the way it is run."""
+    pts = []
+    for e in way:
+        c = list(lines[e].coords)
+        pts.extend(c if dirs.get(e, 1) > 0 else c[::-1])
+    total, prev = 0.0, None
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        if (ax, ay) == (bx, by):
+            continue
+        h = math.atan2(by - ay, bx - ax)
+        if prev is not None:
+            total += (h - prev + math.pi) % (2 * math.pi) - math.pi
+        prev = h
+    return total
+
+
+def tracks_of(ways, lines, dirs=None):
+    """{edge: name}: the edges that tell the ways apart (in some, not all), one a way (its longest such edge), named
+    outer to inner by where they lie across the way round: the inner on the side the loop turns to (the ways' turn
+    summed), the outer on the other. (By the distance from the tracks' own middle, two tracks side by side swapped
+    where the inner one was the longer: its points lay farther from the middle, #1161.) `dirs`: {edge: the way it is
+    run}, from ways_round; an edge without one is run the way it is drawn."""
     if len(ways) < 2:
         return {}
+    dirs = dirs or {}
     common = set.intersection(*(set(w) for w in ways))
-    picks = []
+    picks, way_of = [], {}
     for w in ways:
         own = [e for e in w if e not in common]
         if own:
-            picks.append(max(own, key=lambda e: lines[e].length))
+            e = max(own, key=lambda e: lines[e].length)
+            picks.append(e)
+            way_of.setdefault(e, w)
     picks = list(dict.fromkeys(picks))
     if len(picks) < 2:
         return {}
-    # (the loop's middle from the tracks alone, sampled evenly: the way's long edges before and after would pull it off,
-    # Spojovací's arrival edge reaching 1.7 km west; the outer track's points lie farthest from it on the whole)
-    samples = {e: [lines[e].interpolate(k / 10, normalized=True) for k in range(11)] for e in picks}
-    pts = [p for s in samples.values() for p in s]
-    cx, cy = sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts)
-    spread = {e: sum(math.hypot(p.x - cx, p.y - cy) for p in s) / len(s) for e, s in samples.items()}
-    order = sorted(picks, key=lambda e: -spread[e])
+    turn = sum(turn_of(w, lines, dirs) for w in ways)
+    # (across the first pick, the way it is run: each pick's middle to the left (+) or the right of it)
+    ref = lines[picks[0]]
+    sign = 1 if dirs.get(picks[0], 1) > 0 else -1
+
+    def left(e):
+        m = lines[e].interpolate(0.5, normalized=True)
+        d = ref.project(m)
+        a, b = ref.interpolate(max(0.0, d - 1.0)), ref.interpolate(min(ref.length, d + 1.0))
+        hx, hy = (b.x - a.x) * sign, (b.y - a.y) * sign
+        q = ref.interpolate(d)
+        return hx * (m.y - q.y) - hy * (m.x - q.x)
+    side = {e: left(e) * (1 if turn >= 0 else -1) for e in picks}   # (+: towards the loop's inside)
+    order = sorted(picks, key=lambda e: side[e])
     names = NAMES.get(len(order)) or [f"track {i + 1}" for i in range(len(order))]
     return dict(zip(order, names))
 
@@ -148,7 +178,7 @@ def loop_tracks(lengths, passes, oneway, lines, pairs):
         for w in ways_round(lengths, passes, oneway, a["edges"], b["edges"], dirs):
             ways.append(w)
             whose.append(k)
-    named = tracks_of(ways, lines)
+    named = tracks_of(ways, lines, dirs)
     ends = [Point(end_of(lines, a, 1)) for a, _ in pairs] + [Point(end_of(lines, b, 0)) for _, b in pairs]
     mid = lambda x: lines[x].interpolate(0.5, normalized=True)  # noqa: E731
     # (near the stops: a way round through a loop farther on is another terminus's; side by side with another of them:

@@ -58,7 +58,7 @@ def recorded(truth, terminus, arrive, line, marks, frame):
 
 def cards(rests, at, truth, frame, codes=None):
     """The city's cards: each line at each terminus whose turns there reach two loop tracks or more (`at(edge, off)`:
-    the point (x, y) of a track)."""
+    the point (x, y) of a track, or (x, y, z) with its rail's height: the marks and the pin stand on it, #1168)."""
     codes = codes or {}
     out = []
     for p in rests["places"]:
@@ -70,9 +70,12 @@ def cards(rests, at, truth, frame, codes=None):
                 continue
             marks = []
             for j, i in enumerate(reach):
-                x, y = at(tracks[i]["edge"], tracks[i]["front"])
-                marks.append({"x": round(x, 2), "y": round(y, 2), "label": tracks[i]["name"], "color": COLORS[j % len(COLORS)],
-                              "edge": tracks[i]["edge"]})
+                q = at(tracks[i]["edge"], tracks[i]["front"])
+                mark = {"x": round(q[0], 2), "y": round(q[1], 2), "label": tracks[i]["name"], "color": COLORS[j % len(COLORS)],
+                        "edge": tracks[i]["edge"]}
+                if len(q) > 2 and q[2] is not None:
+                    mark["z"] = round(q[2], 2)
+                marks.append(mark)
             arr, dep = (v["turns"][0].split(">") + [""])[:2] if v.get("turns") else ("", "")
             where = p["name"] if arrive == p["name"] else f"{arrive} → {p['name']}"
             guess = tracks[v["track"]]["name"]
@@ -88,6 +91,8 @@ def cards(rests, at, truth, frame, codes=None):
                              f"They arrive at {arrive} {codes.get(arr) or '?'} and leave from {p['name']} "
                              f"{codes.get(dep) or '?'}; the tracks are marked where the first one waiting stands. Our guess: "
                              f"{guess} ({why}). Write \"diverted\" in the note for a diversion's line.")}
+            if all("z" in m for m in marks):
+                card["z"] = round(sum(m["z"] for m in marks) / len(marks), 2)
             if arrive != p["name"]:
                 card["arrive"] = arrive
             was = recorded(truth, p["name"], arrive, ln, marks, frame)
@@ -95,6 +100,19 @@ def cards(rests, at, truth, frame, codes=None):
                 card["recorded"] = {"v": was, "t": 0}
             out.append(card)
     return out
+
+
+def rail(heights, e, off):
+    """The rail's top (m) `off` m along edge e by data/city.heights.json (mm a sample, `step` m apart), None where the
+    file has none there."""
+    z = heights["z"][e] or []
+    f = off / heights["step"]
+    i = max(0, min(len(z) - 2, int(f)))
+    pair = [v for v in z[i:i + 2] if v is not None]
+    if len(pair) < 2:   # (one sample, or one of the two missing: the one there is)
+        return pair[0] / 1000 if pair else None
+    u = min(1.0, max(0.0, f - i))
+    return (pair[0] + (pair[1] - pair[0]) * u) / 1000
 
 
 def write_set(root=ROOT):
@@ -106,13 +124,16 @@ def write_set(root=ROOT):
     if rests["graph"] != g["build"]:
         sys.exit("data/city.rests.json is of another graph: tools/loop_rests.py first")
     truth = json.load(open(root / "data" / "truth.json", encoding="utf-8"))
+    heights = json.load(open(root / "data" / "city.heights.json", encoding="utf-8"))
+    if heights["graph"] != g["build"]:
+        sys.exit("data/city.heights.json is of another graph: tools/rebuild.py's city phase first")
     lines = {}
 
     def at(e, off):
         if e not in lines:
             lines[e] = LineString(track_graph.edge_points(g, e))
         q = lines[e].interpolate(off)
-        return q.x, q.y
+        return q.x, q.y, rail(heights, e, off)
     found = cards(rests, at, truth, Frame(), platforms())
     path = root / "reports" / "review" / SET
     from atomic import replacing

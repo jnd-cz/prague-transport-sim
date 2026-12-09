@@ -34,6 +34,20 @@ class Tracks(unittest.TestCase):
         self.assertEqual(sorted(ways), [[0, 1], [0, 2], [0, 3]])
         self.assertEqual(LR.tracks_of(ways, lines), {3: "outer", 2: "middle", 1: "inner"})
 
+    def test_the_inner_track_lies_on_the_side_the_loop_turns_to_though_it_is_the_longer(self):
+        # (east, round to the left, back west on two tracks side by side: the inner 4 m nearer the loop and 200 m long,
+        # the outer 60 m. By the distance from the tracks' own middle the longer was the outer: Březiněveská, #1161)
+        from shapely.geometry import LineString
+        lines = [LineString([(0, 0), (100, 0), (140, 20), (100, 40)]),
+                 LineString([(100, 40), (-100, 40)]),
+                 LineString([(100, 44), (40, 44)]),
+                 None,
+                 LineString([(-100, 40), (-200, 40)])]
+        self.assertEqual(LR.tracks_of([[0, 1, 4], [0, 2, 4]], lines), {2: "outer", 1: "inner"})
+        # (the same loop run the other way round, each edge against the way it is drawn: the names stay)
+        back = {0: -1, 1: -1, 2: -1, 4: -1}
+        self.assertEqual(LR.tracks_of([[4, 1, 0], [4, 2, 0]], lines, back), {2: "outer", 1: "inner"})
+
     def test_one_way_round_is_no_card(self):
         lines, _, _ = loop()
         self.assertEqual(LR.tracks_of([[0, 1]], lines), {})
@@ -83,6 +97,15 @@ class Cards(unittest.TestCase):
         self.assertIn("arrive at Konec B and leave from Konec A", nine["info"])
         self.assertEqual(one["recorded"], {"v": "inner", "t": 0})
         self.assertNotIn("recorded", nine)
+
+    def test_the_marks_and_the_pin_stand_on_the_rails(self):
+        # (on the city's tiles the ground of a place far off came later: marks under the ground or in the air, #1168)
+        got = L.cards(rests(), lambda e, off: (float(off), float(e), 200.0 + e), {}, PlainFrame(), {})
+        for c in got:
+            self.assertTrue(all(m["z"] == 200.0 + m["edge"] for m in c["marks"]))
+            self.assertEqual(c["z"], round(sum(m["z"] for m in c["marks"]) / len(c["marks"]), 2))
+        h = {"step": 2.0, "z": [[200000, 201000, None], []]}
+        self.assertEqual((L.rail(h, 0, 1.0), L.rail(h, 0, 3.0), L.rail(h, 1, 0.0)), (200.5, 201.0, None))
 
     def test_an_answer_puts_the_line_on_its_track_and_off_the_others(self):
         f = PlainFrame()   # (the real frame needs raw/'s grid, which CI has not)
