@@ -3131,13 +3131,15 @@ Review these when realism matters; most move into the build in M2.
   starts at the platform it boards at and joins its route at its second stop. On a platform track the first one
   waits behind its platform, its car clear of the switch before it (the placement's rear end, the stop's platform in
   `city.stops.json`, OSM's; a street stop's a tram's length back), and where the queue runs out of room the ones
-  waiting pull up onto it, short of the stop sign (`pull`, 5 m short: a guess). Crossings OSM lacks come from
+  waiting pull up onto it, 5 m short of the stop sign or as far as the trams need to fit (the maintainer). A tram
+  at its last stop lets its passengers off before it needs its place: choosing a track, one leaving within 2 min does
+  not count against the room, the newcomer waiting at its stop for it (Dědina's line 20 kept off 26's track). Crossings OSM lacks come from
   `loopTracks` (Vozovna Pankrác's zebra). Libuš's dead end lets the last in leave first: a tram that one coming after
   it will overtake goes a pair's length deep. Where a run's next trip leaves from where the last ended (a line's
   number changing at Nádraží Holešovice, Nákladové nádraží Žižkov) it does so at once. On 2026-10-21's feed: 40
-  termini, 26 with tracks side by side (61 tracks); 6,077 waits, 610 on another track than the line's, 25 on a spare,
-  178 stopping short of a full terminus before their last stop, 3 held behind one leaving later (12 min; 48 and 503
-  before the review): Dědina 7, Spořilov 4 (two arriving in one minute) and Vozovna Kobylisy 1.
+  termini, 26 with tracks side by side (61 tracks); 6,077 waits, 546 on another track than the line's, 25 on a spare,
+  132 stopping short of a full terminus before their last stop, 436 waiting at it up to 2 min, 1 held behind one
+  leaving later (1 min at Vozovna Kobylisy; 48 and 503 min before the review).
   `restStats()`
   and the free ride's console
   give the counts.

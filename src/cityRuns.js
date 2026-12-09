@@ -28,8 +28,10 @@
 //   leaving after them (`_reshuffle`), the line's own among equals. That track is the plan's first choice. A platform
 //   track whose trams wait behind their platform (`stop` in the file: they move onto it `approach` s before leaving,
 //   the maintainer, #1161) frees its place as a loop track does; one whose trams wait at the stop, when they leave.
-//   Where such a track runs out of room as the next tram comes, the ones waiting pull up onto the platform, `pull` m
-//   at most, short of the stop sign (the maintainer, #1161; `_pullUp`).
+//   Where such a track runs out of room as the next tram comes, the ones waiting pull up onto the platform, to `pull`
+//   (5 m short of the stop sign) or as far as the trams need to fit (the maintainer, #1161; `_pullUp`). A tram at its
+//   last stop lets its passengers off before it needs its place: choosing a track, one leaving within SETTLE s does
+//   not count against the room, and the newcomer waits at its stop for it (Dědina, Spořilov).
 //   Where the turn's own tracks would hold a tram SPARE_GAIN s and more, it takes a spare (the file's `off`: another
 //   line's track, the opposite loop, one of none's; the maintainer, #1161): its trip in leaves its route after the stop
 //   before its last for the spare's platform (`alight`), its next trip starts at the platform it boards at (`board`)
@@ -48,6 +50,9 @@ export const FAST = 40 / 3.6; // m/s: the fastest a turn drives where the layove
 export const VMAX = 50 / 3.6; // m/s: the fastest a trip drives between its stops (the general limit, data/truth.json)
 export const ACC = 1.0;       // m/s²: starting and braking
 export const DWELL = 20;      // s a tram stands before a stop's departure
+const SETTLE = 120;           // s: a tram at its last stop lets its passengers off before it needs its place on the
+                              // track: one leaving within it does not count against the room, the newcomer waiting at its
+                              // stop for it (Dědina's 20/6 at 19:00 behind 20/3 leaving at 19:02, the maintainer, #1161)
 const SPARE_GAIN = 60;         // s: a spare track (off the timetable's platforms) only where it saves a tram this long
 const TURN_COST = 300;        // m a reversal costs in the search
 const BOUND = 25000;          // m: the longest way searched
@@ -303,10 +308,11 @@ export class Fleet {
     this.planned = true;
     this._reshuffle();
     const heap = new Heap();
-    for (const v of this.vehicles) if (this._begin(v)) heap.push(v._end, v);
+    const key = (v) => v._end + (v.trips[v._i + 1]?.dep ?? 0) * 1e-7; // (arriving together: the one leaving first first)
+    for (const v of this.vehicles) if (this._begin(v)) heap.push(key(v), v);
     while (heap.size) {
       const [, v] = heap.pop();
-      if (this._next(v)) heap.push(v._end, v);
+      if (this._next(v)) heap.push(key(v), v);
     }
   }
 
@@ -346,7 +352,7 @@ export class Fleet {
     // overfills the track, the line's own, the least slack to the last one leaving before it (the closest fit), the room)
     const rank = (e, o, L) => {
       let last = -Infinity, used = 0;
-      for (const q of L) if (q.leave > e.arr) { last = Math.max(last, q.leave); used += q.len + GAP; }
+      for (const q of L) if (q.leave > e.arr) { last = Math.max(last, q.leave); if (q.leave > e.arr + SETTLE) used += q.len + GAP; }
       const mine = e.own.includes(o.k);
       return [Math.max(0, last - e.leave), used + e.len > o.room ? 1 : 0, mine ? 0 : 1, e.leave - last, -o.room, o.k];
     };
@@ -544,7 +550,7 @@ export class Fleet {
   }
 
   _stat(name) {
-    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, pulled: 0, deep: 0, spare: 0 });
+    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, pulled: 0, deep: 0, spare: 0, settled: 0 });
     return this.stats.get(name);
   }
 
@@ -561,6 +567,9 @@ export class Fleet {
     const len = v.cars === 1 ? this.rests.single : this.rests.double, L0 = trip.dep - this.rests.approach;
     const pl = p.lines?.[String(trip.line)], want = pl?.track, own = pl?.tracks || (want === undefined ? [] : [want]);
     const hint = v._hint?.get(v._i); // (the track the runs' order gave it: `_reshuffle`)
+    // (the metres the ones before it still fill when it drives in, SETTLE s on; how far a queue may pull up: to its stop)
+    const room = (ahead) => ahead.reduce((x, s) => x + (s.free > end + SETTLE ? s.len + GAP : 0), 0);
+    const pullAll = (q) => (q.stop !== undefined ? Math.abs(q.stop - q.front) : 0);
     let best = null;
     for (const k of cand) {
       const w = this._restWay(r, nx, pi, k, tracks[k]);
@@ -573,8 +582,7 @@ export class Fleet {
       // the ones coming to leave sooner, even where the queue reaches back past it for a while: Radlická's 4/5 behind
       // 4/3 at 18:08, both long, the inner track for 4/1 and 4/4; then a track with room for it on its way in; the
       // line's own, the emptiest of its own; the most room)
-      const pull = tracks[k].pull || 0;
-      const full = used + len > Math.min(tracks[k].room, w.sFront) + pull ? 1 : 0, mine = own.includes(k);
+      const full = room(ahead) + len > Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]) ? 1 : 0, mine = own.includes(k);
       const o = { k, w, ahead, used, rank: [wait, k === hint ? 0 : 1, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
       if (!best || before(o.rank, best.rank)) best = o;
     }
@@ -587,7 +595,7 @@ export class Fleet {
         const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
         const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
         const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
-        const full = used + len > Math.min(tracks[k].room, w.sFront) + (tracks[k].pull || 0) ? 1 : 0;
+        const full = room(ahead) + len > Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]) ? 1 : 0;
         const o = { k, w, ahead, used, spare: rec, rank: [wait + SPARE_GAIN, 1, full, 1, 0, -tracks[k].room, k] };
         if (!best || before(o.rank, best.rank)) best = o;
       }
@@ -630,8 +638,10 @@ export class Fleet {
     // that; `over` counts them, `short` the ones still too long)
     // (where the queue runs out of room, the ones waiting on a platform track behind their platform pull up onto it, but
     // not completely to the stop sign: `pull` m at most, the maintainer, #1161; `S` the queue's pull when it is in)
+    // (to 5 m short of the stop sign, `pull`, or as far as the trams need to fit, the maintainer, #1161)
     const S0 = Math.max(0, ...ahead.filter((a) => a.free > t).map((a) => a.pull));
-    let Sq = Math.min(tr.pull || 0, Math.max(S0, used + len - Math.min(tr.room, w.sFront)));
+    const need = used + len - Math.min(tr.room, w.sFront);
+    let Sq = need > S0 + 0.5 ? Math.min(pullAll(tr), Math.max(need, tr.pull || 0)) : S0;
     if (deep) Sq = -DEEP;
     else if (Sq > S0 + 0.5) {
       const ups = ahead.filter((a) => a.free > t && Sq - a.pull > 1e-6).map((a) => [a, this._pullUp(a, t, Sq)]);
@@ -654,11 +664,12 @@ export class Fleet {
     // (where it may stand at time τ with the queue pulled up S m: behind the ones still waiting before it, short of the
     // front while it waits, and behind all before it that have not yet departed, packed up to the stop)
     const L = Math.max(L0, ...ahead.map((a) => a.free));
-    const target = (tau, S) => {
+    const raw = (tau, S) => {
       let q = 0, g = 0;
       for (const a of ahead) { if (a.free > tau) q += a.len + GAP + (a.deep ? DEEP : 0); if (a.gone > tau) g += a.len + GAP; }
-      return Math.max(0, Math.min(sStop - g, tau >= L ? sStop : sFront + S - q));
+      return Math.min(sStop - g, tau >= L ? sStop : sFront + S - q);
     };
+    const target = (tau, S) => Math.max(0, raw(tau, S));
     const times = [...new Set([L, ...ahead.flatMap((a) => [a.free, a.gone])])].filter((u) => u > t).sort((u, z) => u - z);
     // (its moves from time t1 on, standing at x then: up as each before it leaves, at SLOW, one move after another, and
     // on to the stop from L)
@@ -672,9 +683,20 @@ export class Fleet {
       if (sStop - x > 1e-6) { const t0 = Math.max(L, cur), T = slowTime(sStop - x); out.push({ t0, t1: t0 + T, s0: x, s1: sStop }); cur = t0 + T; }
       return { out, cur };
     };
-    const x = target(t, Sq);
-    const ta = t + this._driveTime(x, trip.dep - DWELL - t - slowTime(sStop - sFront));
-    const rest = legsFrom(ta, x, Sq), legs = [{ t0: t, t1: ta, s0: 0, s1: x }, ...rest.out];
+    // (where its place would reach back past the track's room onto the way in, it waits at its stop up to SETTLE s for
+    // the ones leaving to make room; the trams there now decide where it stands, the ones staying past SETTLE s which
+    // track it takes)
+    // (else, its place on the way in still behind where it stands, until its place comes)
+    const sBack = sFront - Math.min(tr.room, w.sFront), past = (u) => target(u, Sq) - len < sBack - 0.5;
+    let t1 = t;
+    if (!deep && (past(t) || raw(t, Sq) < 0)) {
+      const zs = ahead.map((a) => a.free).filter((z) => z > t && z <= t + SETTLE).sort((a, b) => a - b);
+      const u = zs.find((z) => !past(z)) ?? zs.find((z) => raw(z, Sq) >= 0);
+      if (u !== undefined) { t1 = u; S.settled++; }
+    }
+    const x = target(t1, Sq);
+    const ta = t1 + this._driveTime(x, trip.dep - DWELL - t1 - slowTime(sStop - sFront));
+    const rest = legsFrom(ta, x, Sq), legs = [{ t0: t1, t1: ta, s0: 0, s1: x }, ...rest.out];
     const cur = rest.cur;
     const held = Math.max(L, ta) - Math.max(L0, ta);
     if (held > 1) { S.held++; S.heldS += held; v.held += held; }
@@ -685,7 +707,7 @@ export class Fleet {
     // spare whose platform lies along its room: as a platform's)
     const atStop = (tr.name === 'platform' && tr.stop === undefined) || !!w.atBoard;
     const stand = { v, len, free: atStop ? Infinity : Math.max(L, ta), gone: Infinity, platform: atStop, ready,
-      pull: Sq, move: v._moves[v._moves.length - 1], sStop, pullMax: tr.pull || 0, legsFrom, deep };
+      pull: Sq, move: v._moves[v._moves.length - 1], sStop, pullMax: pullAll(tr), legsFrom, deep };
     if (!this.queues.has(key)) this.queues.set(key, []);
     this.queues.get(key).push(stand);
     return stand;
