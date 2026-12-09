@@ -1976,5 +1976,57 @@ class Built(unittest.TestCase):
                 self.assertEqual(down, 0, f"line {ln}: {down:,} triangles face down")
 
 
+def need_of(t):
+    return 200.0 + t.tt.BOX + t.tt.ROOF_UNDER
+
+
+class Tubes(unittest.TestCase):
+    """The ground over a tunnel's tube and before its mouths (tools/tile_tunnels.py's plans, #1152)."""
+
+    def setUp(self):
+        import tile_tunnels as tt
+        self.tt = tt
+        self.plan = tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])])
+        self.p = tt.shaped(self.plan, lambda xs, ys: np.full(len(np.asarray(xs)), 207.0))
+
+    def test_a_face_over_the_tube_stands_over_its_roof_and_one_before_a_mouth_lies_at_the_rails(self):
+        # (four faces: in the tube sloping into the mouth, in it under the street, before the mouth, beside that)
+        cx = np.array([10, 12, 11, 20, 22, 21, -5, -3, -4, -5, -3, -4], float)
+        cy = np.array([0, 0, 1, 0, 0, 1, 0, 0, 1, 20, 20, 21], float)
+        zc = np.array([201, 203, 206.5, 207, 207, 207, 204, 200.2, 206, 206, 206, 206], float)
+        z, up, down, apart = gm.tube_ground([self.p], cx, cy, zc)
+        self.assertFalse(apart.any())                                    # (no corner of these on a mouth's line)
+        on = gm.tube_ground([self.p], np.array([0.0, 2.0, 1.0]), np.array([-1.0, 0.0, 1.0]), np.array([201.0, 207.0, 207.0]))
+        self.assertEqual((on[0].tolist(), on[3].tolist()), ([need_of(self), 207.0, 207.0], [True, False, False]))
+        need = 200.0 + self.tt.BOX + self.tt.ROOF_UNDER
+        self.assertEqual(z.tolist(), [need, need, 206.5, 207.0, 207.0, 207.0, 200.0, 200.2, 200.0, 206.0, 206.0, 206.0])
+        self.assertEqual((up, down), (2, 2))
+        self.assertEqual(zc[0], 201.0)                                   # (the heights given are left as they were)
+        nan = zc.copy()
+        nan[3] = np.nan
+        self.assertEqual(gm.tube_ground([self.p], cx, cy, nan)[0][3], need)  # (a corner with no height over a tube takes its roof's)
+
+    def test_a_tubes_runs_are_not_the_rock_tunnels_nor_the_covered_trams(self):
+        L = {"tracks": [{"p": [[0, 0], [40, 0]], "tunnels": [[0, 40]]}, {"p": [[0, 100], [40, 100]], "tunnels": [[0, 40]]}]}
+        runs = gm.runs_of(L, "tunnels")
+        self.assertEqual(gm.off_tubes(L, runs, [self.p]), [(0.0, 40.0, 1)])
+        self.assertEqual(gm.off_tubes(L, runs, []), runs)
+
+    def test_the_ground_agrees_with_the_square_ones(self):
+        self.assertEqual(self.plan.shape, "square")
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
+        self.tt.shaped(self.plan, lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [])          # (round: the rock tunnel's rules)
+        self.assertEqual(gm.tubes_of({}), [])
+
+    def test_a_mouth_stands_open_in_the_steps_walls(self):
+        # (a step along x = 0 from y = -10 to 10, the tube's mouth -2.2..2.2 of it: its wall's faces there are left out)
+        V = mm([0, -10000, 200000], [0, -2200, 200000], [0, 2200, 200000], [0, 10000, 200000],
+               [0, -10000, 207000], [0, -2200, 207000], [0, 2200, 207000], [0, 10000, 207000])
+        walls = np.array([[0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6]])
+        on = gm.on_lines(V, walls, [np.asarray(q, float) for q in self.p.mouths()])
+        self.assertEqual(on.tolist(), [False, False, True, True, False, False])
+
+
 if __name__ == "__main__":
     unittest.main()
