@@ -109,6 +109,13 @@ class Cards(unittest.TestCase):
                                                                   "u": {"id": "Konec|9", "kind": L.KIND, "v": "unsure", "t": 12}}}), encoding="utf-8")
             self.assertEqual(L.newest(d, found)["Konec|9"]["v"], "outer")
 
+    def test_the_set_is_answered_by_card_id(self):
+        # (one terminus's lines share its point: by place the page gave them one answer, #1164)
+        s = json.loads(Path(L.ROOT, "reports", "review", L.SET).read_text(encoding="utf-8"))
+        self.assertEqual(s["answer_key"], "id")
+        ids = [c["id"] for c in s["findings"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
 
 if __name__ == "__main__":
     unittest.main()

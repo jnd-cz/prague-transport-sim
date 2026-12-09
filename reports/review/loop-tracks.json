@@ -3,6 +3,7 @@
  "issue": 1161,
  "line": "city",
  "graph": "dd3fa0d9",
+ "answer_key": "id",
  "title": "Terminus loops: on which track each line's trams rest",
  "findings": [
   {

@@ -117,7 +117,8 @@ def write_set(root=ROOT):
     path = root / "reports" / "review" / SET
     from atomic import replacing
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:   # (LF on every system, as the repository keeps it)
-        json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "graph": g["build"],
+        # (answer_key: one terminus's lines share its point, so the page keeps their answers by the card's id, #1164)
+        json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "graph": g["build"], "answer_key": "id",
                    "title": "Terminus loops: on which track each line's trams rest", "findings": found},
                   fh, ensure_ascii=False, indent=1)
     by = {}
