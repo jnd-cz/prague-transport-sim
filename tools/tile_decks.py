@@ -14,8 +14,10 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
   on the tracks' axes), read linear in them;
 - **at a track**: a corner within CAP_REACH m of a track's axis that stands over the level a street beside that track
   lies at (STREET_BELOW under the rails' heads, less the rails' lift over their bed where they stand on one,
-  data/city.styles.json `lift`: src/heights.js, src/groundDraw.js flushDtm) is laid there: a track's deck whole (up to
-  CAP_OVER m over), another deck only up to CAP_NEAR m, which leaves a kerb standing (src/groundDraw.js capDecks), so
+  data/city.styles.json `lift`: src/heights.js, src/groundDraw.js flushDtm) is laid there: a track's deck and a tram
+  strip whole (up to CAP_OVER m over: a strip the build did not mark as a track's stood 0.19 m over the bed for 420 m of
+  line 37's bridge, 2 cm over the rails' heads), another deck only up to CAP_NEAR m, which leaves a kerb standing
+  (src/groundDraw.js capDecks), so
   the rails stand out of the deck they run on, and an open track's bed is not under it (0.14 m of deck lay over the bed
   on a bridge of line 9, s 24424, where the line's own deck lay 0.03 m under it, #1145);
 - **the underside and the sides**: a slab SLAB m thick (the build's `t` where it says, a roof ROOF), as thin over a
@@ -62,6 +64,7 @@ STREET_BELOW = 0.052  # m: a street beside a track under its rails' heads (src/h
 CAP_REACH, CAP_OVER, CAP_NEAR = 1.85, 0.5, 0.12   # m: src/groundDraw.js capDecks' reach from a track's axis, and how far
 #                                                    over the street's level a track's deck and another deck are laid from
 CAP_CLASSES = {"deck", "road", "tram", "paved", "cycle", "parking"}
+CAP_WHOLE = {"tram"}   # (a tram strip is what a track runs on, never a kerb: laid as a track's deck)
 RING_STEP = 2.0      # m between an outline's points a height is read from (tools/zps_decks.py RING_STEP)
 NORMAL = 5.34        # m: the wire over the rails where the build's file has none lower
 # (src/groundDraw.js DTM_COLORS)
@@ -187,7 +190,7 @@ class Decks:
         if top is None:
             return z
         over = z - top
-        return top if 1e-4 < over <= (CAP_OVER if self.tin[j] is not None else CAP_NEAR) else z
+        return top if 1e-4 < over <= (CAP_OVER if self.tin[j] is not None or self.cls[j] in CAP_WHOLE else CAP_NEAR) else z
 
     def cap_all(self, P, j):
         """(n, 3) corners of deck j laid, in place."""

@@ -159,7 +159,8 @@ export function capDecks(ground, topAt) {
       const top = topAt(p[0], p[1], CAP_REACH);
       if (top === null) continue;
       const over = p[2] - top;
-      if (over <= 1e-4 || over > (a.trk ? CAP_OVER : CAP_NEAR)) continue;
+      // (a tram strip as a track's deck: it is what a track runs on, never a kerb; tools/tile_decks.py CAP_WHOLE)
+      if (over <= 1e-4 || over > (a.trk || a.c === 'tram' ? CAP_OVER : CAP_NEAR)) continue;
       out.n++;
       out.m += over;
       out.worst = Math.max(out.worst, over);

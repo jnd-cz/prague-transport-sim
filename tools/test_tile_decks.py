@@ -159,6 +159,15 @@ class Over_a_track(unittest.TestCase):
         self.assertTrue(np.allclose(T[~near, 2], 199.88))
         self.assertTrue(np.allclose(td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 199.88)], track()).top(0)[:, :, 2], 199.88))
 
+    def test_a_tram_strip_at_a_track_is_laid_whole_as_a_tracks_deck(self):
+        # (0.24 m over the street's level: a kerb stands, a tram strip is laid; line 37's bridge, #1145)
+        street = 200.0 - td.STREET_BELOW
+        d = td.Decks([area("tram", 0, 60, -4, 4, lambda x, y: street + 0.24), area("paved", 0, 60, 10, 14, lambda x, y: street + 0.24)], track())
+        T = d.top(0).reshape(-1, 3)
+        near = np.abs(T[:, 0] - 20.0) <= td.CAP_REACH
+        self.assertTrue(np.allclose(T[near, 2], street) and np.allclose(T[~near, 2], street + 0.24))
+        self.assertTrue(np.allclose(td.Decks([area("paved", 0, 60, -4, 4, lambda x, y: street + 0.24)], track()).top(0)[:, :, 2], street + 0.24))
+
     def test_a_tiles_file_names_its_runs_classes(self):
         out, _ = build([area("road", 0, 40, -4, 4), area("sidewalk", 0, 40, 4, 6)])
         (key, by), = out.items()
