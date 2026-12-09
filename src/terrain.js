@@ -56,28 +56,56 @@ export class Terrain extends Grid {
 // Surfaces of the IPR "Mosty 3D" bridges right above/below the track centre, every 2 m along
 // the route: Map 2 m bin -> list of z where a bridge triangle is crossed by the vertical line.
 // The decks the tiles' bridge models carry the ways on bridges at, as the build found them (data/city.bridgeways.json,
-// tools/bridge_ways.py, #1145): bridgeModel's deckAt where a line reads no model, the nearest point within NEAR m.
+// tools/bridge_ways.py, #1145): bridgeModel's deckAt where a line reads no model. The points lie every 2 m along the ways
+// where a model carries them, each with the models' level faces there. `along(line)` keeps a chain's own, those within
+// ON m of its line, and its deckAt answers the lowest face in the window of them within NEAR m. (Any point near took
+// another way's: a footbridge a metre beside a deck 7 m over it took the deck's where its own points end, line 17 at
+// Troja; 2.5 m took an arch's top 1.9 m off the end of Troja's bridge, where the line's world has the ground.)
 export function builtWays(file) {
-  const grid = new Map(), cell = 4, NEAR = 2.5;
-  for (const p of file?.points || []) {
-    const k = Math.floor(p[0] / cell) * 100003 + Math.floor(p[1] / cell);
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(p);
-  }
-  return {
-    size: grid.size,
+  const grid = new Map(), cell = 4, NEAR = 1.5, ON = 1.0;
+  const index = (pts) => {
+    const g = new Map();
+    for (const p of pts) {
+      const k = Math.floor(p[0] / cell) * 100003 + Math.floor(p[1] / cell);
+      if (!g.has(k)) g.set(k, []);
+      g.get(k).push(p);
+    }
+    return g;
+  };
+  const lookup = (g) => ({
+    size: g.size,
     fromBuild: true,
     deckAt(x, y, span, floor = -Infinity) {
-      let best = null, bd = NEAR;
+      const lo = Math.max(span - 3, floor), hi = span + 15;
+      let best = Infinity;
       for (let i = Math.floor((x - NEAR) / cell); i <= Math.floor((x + NEAR) / cell); i++) {
         for (let j = Math.floor((y - NEAR) / cell); j <= Math.floor((y + NEAR) / cell); j++) {
-          for (const p of grid.get(i * 100003 + j) || []) {
-            const d = Math.hypot(p[0] - x, p[1] - y);
-            if (d <= bd && p[2] > Math.max(span - 3, floor) && p[2] < span + 15) { bd = d; best = p; }
+          for (const p of g.get(i * 100003 + j) || []) {
+            if (Math.hypot(p[0] - x, p[1] - y) > NEAR) continue;
+            for (let k = 2; k < p.length; k++) if (p[k] > lo && p[k] < hi && p[k] < best) best = p[k];
           }
         }
       }
-      return best ? best[2] : null;
+      return best < Infinity ? best : null;
+    },
+  });
+  for (const [k, ps] of index(file?.points || [])) grid.set(k, ps);
+  return {
+    ...lookup(grid),
+    along(line) {
+      const own = new Set();
+      for (let s = 1; s < line.length; s++) {
+        const a = line[s - 1], b = line[s], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey || 1e-9;
+        for (let i = Math.floor((Math.min(a[0], b[0]) - ON) / cell); i <= Math.floor((Math.max(a[0], b[0]) + ON) / cell); i++) {
+          for (let j = Math.floor((Math.min(a[1], b[1]) - ON) / cell); j <= Math.floor((Math.max(a[1], b[1]) + ON) / cell); j++) {
+            for (const p of grid.get(i * 100003 + j) || []) {
+              const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2));
+              if (Math.hypot(a[0] + ex * t - p[0], a[1] + ey * t - p[1]) <= ON) own.add(p);
+            }
+          }
+        }
+      }
+      return lookup(index(own));
     },
   };
 }
@@ -739,7 +767,8 @@ export function makeGround(route, terrain, profile, dtm = null) {
         else if (!oa && !ob) ha = hb = Math.max(ha, hb); // (both: one of them is likely mid-river)
         return [ha, hb];
       });
-      const model = this.model;
+      // (the build's decks, builtWays: this chain's own points)
+      const built = !!this.model?.fromBuild, model = built ? this.model.along(line) : this.model;
       return (x, y) => {
         let best = Infinity, s = 0;
         for (let i = 1; i < line.length; i++) {
@@ -750,9 +779,9 @@ export function makeGround(route, terrain, profile, dtm = null) {
         }
         const span = ha + ((hb - ha) * s) / L, zg = this.at(x, y);
         const lo = Math.max(span - 3, zg + 1.5);
-        // (the build's decks, builtWays, where the models carry the way; past them the survey's)
+        // (the build's decks where the models carry the way; past them the survey's)
         let m = model?.size ? model.deckAt(x, y, span, zg + 1.5) : null;
-        if (m === null && !(model?.size && !model.fromBuild)) m = dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
+        if (m === null && (built || !model?.size)) m = dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
         const d = this.deckSurface(x, y, (m ?? span) + 0.12);
         if (d !== null) return d - 0.12;
         return m !== null ? m : Math.max(span, zg); // (never under the ground)

@@ -37,6 +37,13 @@ class Models(unittest.TestCase):
         self.assertEqual(len(m.T), 4 * 2)                            # (the wall's faces are no deck's)
 
 
+class Faces(unittest.TestCase):
+    def test_every_level_face_over_the_floor_lowest_first(self):
+        # (a footbridge at 190 m and a deck over it at 197 m, a pier's top at 185.5 under the floor, two faces 2 cm apart)
+        m = bw.Models(slab(0, 30, -2, 2, 190.0) + slab(0, 30, -2, 2, 190.02) + slab(0, 30, -2, 2, 197.0) + slab(0, 30, -2, 2, 185.5))
+        self.assertEqual([round(z, 2) for z in m.faces(15, 0, 186.0)], [190.0, 197.0])
+
+
 class Chain(unittest.TestCase):
     def test_a_chain_s_points_on_the_model_where_it_carries_them(self):
         # (a footway from (-10, 0) to (40, 0), its ends on the ground at 200, the model's deck from x 0 to 30 at 206.5)
@@ -44,7 +51,7 @@ class Chain(unittest.TestCase):
         pts = bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], (True, True), ground(), m)
         xs = [p[0] for p in pts]
         self.assertEqual((min(xs), max(xs)), (0.0, 30.0))
-        self.assertTrue(all(abs(p[2] - 206.5) < 1e-6 for p in pts))
+        self.assertTrue(all(len(p[2]) == 1 and abs(p[2][0] - 206.5) < 1e-6 for p in pts))
         self.assertEqual(len(pts), 16)                               # (every STEP m on the deck)
 
     def test_an_end_cut_off_mid_river_takes_the_others_height(self):

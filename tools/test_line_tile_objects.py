@@ -55,7 +55,7 @@ STATE = """async () => {
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.part === 'decks') { decks[0]++; if (m.userData.surface === 'dtm') decks[1]++; }
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
-    wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo,
+    wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo, builtWays: !!window.lineStart?.builtWays,
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
     dry, leaves, snow, again, lit, litHidden, decks, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
 }"""
@@ -123,6 +123,9 @@ def main():
     if "low" in wire_file:   # (a build with the wire's low points, #1145: the line's Geoportál files are not read)
         check(r["wireFromFile"] and not r["geo"], f"the wire is the build's file's and the line's geo.json is not read: {r['wireFromFile']}, {r['geo']}")
         check(not [u for u in fetched if u.endswith((".geo.json", ".bld.bin"))], f"nor fetched: {[u for u in fetched if u.endswith(('.geo.json', '.bld.bin'))]}")
+    if os.path.exists(os.path.join(serve.ROOT, "data", "city.bridgeways.json")):
+        # (the ways on bridges on the decks the build found on the tiles' models, tools/bridge_ways.py, #1145)
+        check(r["builtWays"], "the ways on bridges take the build's decks (data/city.bridgeways.json)")
     if index["layers"].get("buildings", {}).get("bridges") == 1:
         check(t["buildings"] < 50 and r["lineBuildings"] == 0, f"nor a bridge model: 'buildings' {t['buildings']:.0f} ms, {r['lineBuildings']} meshes")
     if "decks" in more:   # (what carries the rails on a bridge, to the checks: tools/lint.js railSupport)

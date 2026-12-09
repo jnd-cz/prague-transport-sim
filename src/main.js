@@ -171,7 +171,7 @@ ground.styles = styles;
 // the Mosty 3D decks anywhere (bridge ways off the route); with the tiles' models the decks the build found on them
 ground.model = data.bridgeWays ? builtWays(data.bridgeWays) : bridgeModel(data.geo);
 if (data.wire) ground.wire = wireFromFile(data.wire, data.tracks); // (the build's wire: no bridge model read for it, #1145)
-window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo }; // (tools/test_line_tile_objects.py)
+window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo, builtWays: !!ground.model?.fromBuild }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
 route.ground = ground;
 
