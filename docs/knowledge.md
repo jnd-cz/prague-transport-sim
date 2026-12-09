@@ -3108,12 +3108,21 @@ Review these when realism matters; most move into the build in M2.
   operator's vehicle schedules: Náměstí Bratří Synků holds five at 22:46, single cars, as a real-time map showed the
   maintainer). A terminus's tracks are those its lines' ways round part over side by side near its stops, each line's
   track the facts' (`loopTracks`) or the maintainer's rule: the room its waiting trams take (waits × a single car's or a
-  pair's length, `singleCars`), least on the shortest, most on the longest. A default until reviewed: of the five
-  recorded lines it agrees on Starý Hloubětín only (Spojovací's middle and inner tracks differ by 1 m of room). On
-  2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 592 on another track where the
-  line's would hold the tram behind one leaving later or is full, 148 stopping short of a full terminus before their
-  last stop, 46 held behind one leaving later with no other track free (489 min; the timetable plans those orders, so
-  the real place has room the graph lacks: Nádraží Hostivař 11, Slivenec 8, Libuš 6). `restStats()` and the free ride's console
+  pair's length, `singleCars`), least on the shortest, most on the longest. A default until reviewed: of the nine
+  recorded lines it agrees on two (Spojovací's middle and inner tracks differ by 1 m of room). A fact may name a single
+  track of the way round (Bílá labuť's loop, not the street, the maintainer, #1161): its stretch between the crossings
+  and the switches to tracks a route runs. A waiting tram stands clear of the roads and footways crossing at grade
+  (`city.roads.json` crossings: OSM's shared nodes, so Bílá labuť's flyover is none), each its half width (lanes × 3.25
+  m, two where untagged; a footway 2 m) and 1.5 m: a track's room is its first clear stretch from the front back that
+  holds a pair (Depo Hostivař's 105 and 93 m to 72 and 68, Březiněveská's outer 86 to 57). The timetable plans trams
+  that arrive later to leave first (Nádraží Hostivař 120 such pairs a day: line 22's runs stay 16-27 min, 26's
+  6-9): before the day is planned the termini are played through as queues no tram overtakes, and where one would be
+  held on every track the trams of the queue with as many cars and the same first stop take the departures in the
+  order they stand, each going on with the other's run (of its line where that does, else of another). On
+  2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 108 swapped onto another's run,
+  655 on another track than the line's, 144 stopping short of a full terminus before their last stop, 6 held behind
+  one leaving later (94 min: a single car and a pair, which do not swap; before the swaps 46, 489 min). `restStats()`
+  and the free ride's console
   give the counts.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.

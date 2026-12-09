@@ -64,7 +64,7 @@ class Tracks(unittest.TestCase):
         a = {"edges": [[0, 1, 0.0, 90.0]]}
         b = {"edges": [[4, 1, 5.0, 100.0]]}
         got = LR.loop_tracks(lengths, passes, [0] * 5, lines, [(a, b)])
-        self.assertEqual(sorted((e, name) for e, _, name, _ in got[0]), [(1, "inner"), (2, "middle"), (3, "outer")])
+        self.assertEqual(sorted((e, name) for e, _, name, *_ in got[0]), [(1, "inner"), (2, "middle"), (3, "outer")])
 
 
 class PlainFrame:

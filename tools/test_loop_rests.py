@@ -70,6 +70,32 @@ class Rule(unittest.TestCase):
         stats = {"1": {"need": 5.0, "most": 1, "car": 15.2}, "2": {"need": 50.0, "most": 2, "car": 30.4}}
         self.assertEqual(LR.by_rule(stats, tracks, {"1": {1, 2}, "2": {0, 1, 2}}), {"1": 1, "2": 2})
 
+    def test_a_clear_stretch_between_crossings(self):
+        # (from the front back: the first clear stretch that holds a pair; else the longest; with `at` the one holding it)
+        blocks = [(40.0, 47.0), (80.0, 90.0)]
+        self.assertEqual(LR.free_span(blocks, 15.0, 120.0, LR.DOUBLE), (90.0, 120.0) if 30.0 >= LR.DOUBLE else (47.0, 80.0))
+        self.assertEqual(LR.free_span(blocks, 15.0, 110.0, LR.DOUBLE), (47.0, 80.0))   # (20 m in front: too short)
+        self.assertEqual(LR.free_span(blocks, 15.0, 100.0, 50.0), (47.0, 80.0))        # (none holds 50: the longest)
+        self.assertEqual(LR.free_span(blocks, 0.0, 120.0, LR.DOUBLE, at=20.0), (0.0, 40.0))
+        self.assertIsNone(LR.free_span([(0.0, 100.0)], 15.0, 60.0, LR.DOUBLE))
+
+    def test_crossings_along_a_way_each_its_half_width(self):
+        roads = {"edges": {"lanes": [[2, 2], [0, 0]]}, "crossings": [
+            {"kind": "level", "road": 0, "track": [5, 10000]}, {"kind": "level", "road": 1, "track": [6, 3000]},
+            {"kind": "tram", "control": "zebra", "track": [6, 20000]}, {"kind": "road", "road": [1, 0]}]}
+        cross = LR.crossings_of(roads)
+        self.assertEqual(sorted(cross), [5, 6])
+        self.assertAlmostEqual(cross[5][0][1], 4 * LR.LANE / 2 + LR.MARGIN)   # (four lanes)
+        self.assertAlmostEqual(cross[6][0][1], 2 * LR.LANE / 2 + LR.MARGIN)       # (lanes untagged: two)
+        self.assertAlmostEqual(cross[6][1][1], LR.FOOT_HALF + LR.MARGIN)
+        # (edge 5 run backwards, 30 m long: its crossing 10 m along it is 20 m along the way; edge 6 after it)
+        got = LR.blocks_along([(5, -1), (6, 1)], {5: 30.0, 6: 40.0}, cross, switches=[70.0])
+        self.assertAlmostEqual(got[0][0], 20.0 - cross[5][0][1])
+        self.assertAlmostEqual(got[1][0], 33.0 - cross[6][0][1])
+        self.assertEqual(got[-1], (70.0 - LR.CLEAR, 70.0 + LR.CLEAR))
+        self.assertEqual(LR.place_on([(5, -1), (6, 1)], {5: 30.0, 6: 40.0}, 35.0), (6, 1, 5.0))
+        self.assertEqual(LR.place_on([(5, -1), (6, 1)], {5: 30.0, 6: 40.0}, 25.0), (5, -1, 5.0))
+
     def test_no_rule_without_two_loop_tracks(self):
         self.assertEqual(LR.by_rule({"1": {"need": 1.0, "most": 1, "car": 15.2}}, [track(60, LR.PLATFORM)], {"1": {0}}), {})
 
@@ -116,6 +142,29 @@ class City(unittest.TestCase):
         a, b = (LineString(track_graph.edge_points(g, t["edge"])) for t in p["tracks"] if t["name"] != LR.PLATFORM)
         apart = [b.distance(a.interpolate(k / 20, normalized=True)) for k in range(21)]
         self.assertLess(sum(apart) / len(apart), 10.0)
+
+    def test_bílá_labuť_rests_on_its_loop_between_the_zebras(self):
+        # (the maintainer, #1161: in the single-track loop nearer Florenc between its two zebras, not on the street; the
+        # flyover over it is no crossing, the switch to 1442 that no line runs is stood over)
+        p = self.by[("Bílá labuť", None)]
+        loop = [t for t in p["tracks"] if t["name"] == "loop"]
+        self.assertEqual(len(loop), 1)
+        self.assertGreater(loop[0]["room"], 90.0)
+        for ln in ("7", "23"):
+            self.assertEqual(self.line("Bílá labuť", ln), ("loop", "fact"))
+
+    def test_waiting_trams_stand_clear_of_the_crossings(self):
+        # (Depo Hostivař's and Březiněveská's hold short of the road, the maintainer, #1161: no front within a crossing's
+        # reach on any side-by-side track)
+        import json
+        with open(os.path.join(ROOT, "data", "city.roads.json"), encoding="utf-8") as f:
+            cross = LR.crossings_of(json.load(f))
+        for p in self.d["places"]:
+            for t in p["tracks"]:
+                if t["name"] == LR.PLATFORM:
+                    continue
+                for off, half in cross.get(t["edge"], ()):
+                    self.assertGreaterEqual(abs(off - t["front"]), half - 0.01, (p["name"], t))
 
     def test_starý_hloubětín_by_the_rule_as_the_review_answered(self):
         # (the maintainer's answer on the card, 2026-12: line 8 on the outer track; our first guess was the inner)

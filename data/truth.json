@@ -10438,6 +10438,25 @@
      }
     ],
     "source": ""
+   },
+   {
+    "terminus": "Bílá labuť",
+    "tracks": [
+     {
+      "name": "loop",
+      "at": [
+       [
+        50.0911875,
+        14.437109
+       ]
+      ],
+      "lines": [
+       "7",
+       "23"
+      ]
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): the trams wait in the single-track loop nearer Florenc, between its two zebra crossings, not on the street (the point: edge 1421 of graph 5aebb959, 30 m past the zebra at the park's corner; the other zebra is east of the flyover)"
    }
   ]
  },

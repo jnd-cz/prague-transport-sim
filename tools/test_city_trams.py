@@ -168,9 +168,10 @@ def main():
         rest = r["rest"]
         print("the resting rule (src/cityRuns.js restStats):", json.dumps(rest))
         check(rest["stands"] >= 6000 and rest["plain"] == 0, f"waits on the termini's tracks: {rest}")
-        # (held behind a tram on a single track that leaves after it, as the timetable has it: 46 trams, 489 min on
-        # 2026-10-21's feed, 4 of them over a minute late; more points at a rule gone wrong)
-        check(rest["held"] <= 60 and r["lateHeld"] <= 6, f"{rest['held']} trams held behind one leaving later, {r['lateHeld']} late for it")
+        # (held behind a tram that leaves after it: 46 trams, 489 min on 2026-10-21's feed before the runs were swapped
+        # at the termini (#1161); since, 6 in 94 min, a single car and a pair, which do not take each other's run)
+        check(rest["held"] <= 10 and r["lateHeld"] <= 3, f"{rest['held']} trams held behind one leaving later, {r['lateHeld']} late for it")
+        check(rest["swapped"] > 0, f"no run swapped at a terminus: {rest}")
         w = r["waits"]
         check(w["samples"] > 100000 and w["on"] == 0, f"{w['on']} times two waiting trams on one another over {w['samples']} samples: {w['ex']}")
         check(w["pullOut"] <= 5, f"{w['pullOut']} times a tram fresh out of its depot on a waiting one")
