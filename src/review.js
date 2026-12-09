@@ -891,14 +891,37 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
 
   // the height the photo lies at under (x, y): flat, its plane; draped and shown, the drape there (the ground smoothed:
   // a pin on the raw ground stood beside the photo's rails seen at an angle, #1046); else the ground
-  _markZ(x, y) {
+  // a mark's height: the photo's where it is draped, the mark's own (`own`, the build's), else the ground's; on the
+  // city's tiles the ground of a tile held, the card's height until its tile comes, and the card drawn again then
+  _markZ(x, y, own) {
     if (this.layers.flat) return this._planeZ();
     if (this.orthoMesh?.visible) {
       const ray = new THREE.Raycaster(new THREE.Vector3(x, 1e4, -y), new THREE.Vector3(0, -1, 0));
       const h = ray.intersectObject(this.orthoMesh)[0];
       if (h) return h.point.y - 0.05;
     }
-    return this.ground.at(x, y);
+    if (typeof own === 'number') return own;
+    return this.groundOr(x, y, this.list[this.cur]?.z, 'card', () => {
+      if (this.hlSoon) return;
+      this.hlSoon = setTimeout(() => { this.hlSoon = null; if (this.cur >= 0) { this._highlight(this.list[this.cur]); this._render(); this.dirty = true; } }, 50);
+    });
+  }
+
+  // The ground at (x, y). On the city's tiles a place's ground comes with its tile: where it is not held yet, `fallback`
+  // (else the last height read anywhere, src/cityMain.js cityGround), and `redo` called when the tile comes, once a tile
+  // and `tag` (marks stood under the ground or in the air, #1168).
+  groundOr(x, y, fallback, tag, redo) {
+    if (!this.data.city) return this.ground.at(x, y);
+    const lk = this.ground.lookup, z = lk.height(x, y);
+    if (z !== null && z !== undefined) return z;
+    const G = lk.g, k = G.keyAt(x, y), key = `${tag}|${k}`;
+    this.waitingFor ??= new Set();
+    // (a tile held with no ground at the point, or none there at all, is not waited for: its ground is the one there is)
+    if (G.tiles.has(k) && !G.lookups.has(k) && !this.waitingFor.has(key)) {
+      this.waitingFor.add(key);
+      G.later(x, y, () => { this.waitingFor.delete(key); redo(); });
+    }
+    return fallback ?? this.ground.at(x, y);
   }
 
   // the flat photo's plane: the selected finding's height (the one being placed on), else the target's
@@ -919,7 +942,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
         ...(r0?.pts ? r0.pts : r0?.px !== undefined ? [[r0.px, r0.py]] : []).map(([x, y]) => ({ x, y, color: PLACED })),
         ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: PLACED }] : [])])];
     for (const m of marks) {
-      const z = this._markZ(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
+      const z = this._markZ(m.x, m.y, m.z), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6).translate(0, 2, 0), mat);
       pin.position.set(m.x, z, -m.y);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), mat);
@@ -1183,10 +1206,20 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     const pos = [], col = [], c = new THREE.Color();
     for (const t of this.data.tracks || []) {
       c.set(TRACK_COLORS[t.src] || '#ffffff');
+      // (the city's records carry their rails' heights, a sample each `zStep` m along the edge, src/cityTracks.js: the
+      // ground under an edge far off is not held, and read the last height read anywhere, #1168)
+      const zs = t.zs && t.zStep ? t.zs : null;
+      const zAt = (d, x, y) => {
+        if (!zs) return this.ground.at(x, y);
+        const f = Math.min(zs.length - 1, d / t.zStep), i = Math.min(zs.length - 2, Math.floor(f));
+        return zs.length < 2 ? zs[0] : zs[i] + (zs[i + 1] - zs[i]) * (f - i);
+      };
+      let d = 0;
       for (let i = 1; i < t.p.length; i++) {
-        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i];
-        pos.push(x0, this.ground.at(x0, y0) + 0.3, -y0, x1, this.ground.at(x1, y1) + 0.3, -y1);
+        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i], l = Math.hypot(x1 - x0, y1 - y0);
+        pos.push(x0, zAt(d, x0, y0) + 0.3, -y0, x1, zAt(d + l, x1, y1) + 0.3, -y1);
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        d += l;
       }
     }
     const g = new THREE.BufferGeometry();

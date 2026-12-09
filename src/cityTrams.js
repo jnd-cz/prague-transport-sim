@@ -6,9 +6,10 @@
 // interlocking holds a route), and the ones under it; it waits at one another tram or the player holds (`behind`, m).
 // Drawn as the game's T3 with its line and run.
 //
-// Not yet: they do not see each other or the player (no following, no signals; src/traffic.js has the line game's), a
-// reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move), and a tram
-// stands at a terminus where the next trip's first stop is, the same place for every one waiting there.
+// Each a single car or a pair as the facts say (src/cityRuns.js `cars`), standing at a terminus where the Fleet queues it.
+//
+// Not yet: they do not see each other or the player (no following, no signals; src/traffic.js has the line game's), and
+// a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
 import { makeT3, placeConsist } from './models.js';
 import { REQUEST } from './freeRide.js';
@@ -19,7 +20,7 @@ const LOOK = 0.5;         // s between the checks which are near
 
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
-  // group the models go in; `length`: a tram's (m)
+  // group the models go in; `length(cars)`: a tram's of that many cars (m)
   constructor(fleet, graph, z, world, length) {
     Object.assign(this, { fleet, graph, z, world, length });
     this.near = new Map();   // vehicle -> { place, R, move, model, behind }
@@ -46,7 +47,7 @@ export class CityTrams {
       if (w.R !== n.R || w.move !== n.move) { // (the next move: another way, a reversal)
         n.place._release(true);
         n.place.unlock();
-        Object.assign(n, { place: new TrackPlace(w.R, w.s, this.length, true), R: w.R, move: w.move, behind: 0 });
+        Object.assign(n, { place: new TrackPlace(w.R, w.s, this.length(v.cars ?? 1), true), R: w.R, move: w.move, behind: 0 });
         continue;
       }
       n.place.requestAhead(REQUEST);
@@ -59,12 +60,12 @@ export class CityTrams {
     let model = this.models.get(v);
     if (!model) {
       const trip = v.trips[0];
-      model = makeT3({ line: v.line, cars: 1, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null });
+      model = makeT3({ line: v.line, cars: v.cars ?? 1, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null });
       model.userData.vehicle = v;
       this.models.set(v, model);
     }
     this.world.add(model);
-    this.near.set(v, { place: new TrackPlace(w.R, w.s, this.length, true), R: w.R, move: w.move, model, behind: 0 });
+    this.near.set(v, { place: new TrackPlace(w.R, w.s, this.length(v.cars ?? 1), true), R: w.R, move: w.move, model, behind: 0 });
   }
 
   _drop(v, n) {
