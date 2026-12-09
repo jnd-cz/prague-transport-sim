@@ -121,11 +121,23 @@ export class ReviewView {
     }
   }
 
-  // the marks and the paths of the address
+  // the marks and the paths of the address; on the city's tiles each on its tile's ground, drawn again as its tile
+  // comes (until then at the view's height: they were drawn before the tiles came, #1168)
   marks() {
-    const g = this.R.ground;
+    const R = this.R;
+    if (this.markGroup) {
+      this.markGroup.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); });
+      this.group.remove(this.markGroup);
+    }
+    this.markGroup = new THREE.Group();
+    this.group.add(this.markGroup);
+    const redo = () => {
+      if (this.marksSoon) return;
+      this.marksSoon = setTimeout(() => { this.marksSoon = null; this.marks(); R._render?.(); R.dirty = true; }, 50);
+    };
+    const at = (x, y) => (R.groundOr ? R.groundOr(x, y, R.T?.z, 'view', redo) : R.ground.at(x, y));
     for (const m of this.view.marks) {
-      const z0 = m.z ?? g.at(m.x, m.y), top = z0 + 4;
+      const z0 = m.z ?? at(m.x, m.y), top = z0 + 4;
       // (transparent, as the height layer: in its list, drawn after it by renderOrder; an opaque mark was drawn first and
       // the layer over it)
       const mat = new THREE.MeshBasicMaterial({ color: MARK, depthTest: false, transparent: true });
@@ -135,13 +147,13 @@ export class ReviewView {
       const head = new THREE.Points(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(m.x, z0, -m.y)]),
         new THREE.PointsMaterial({ color: MARK, size: 12, sizeAttenuation: false, depthTest: false, transparent: true }));
       stem.renderOrder = head.renderOrder = 19;
-      this.group.add(stem, head);
+      this.markGroup.add(stem, head);
       if (m.label) {
         const s = label(m.label, MARK);
         s.position.set(m.x, top, -m.y);
         s.center.set(0, 0);
         s.scale.set(0.045 * s.userData.aspect, 0.045, 1);
-        this.group.add(s);
+        this.markGroup.add(s);
       }
     }
     for (const pts of this.view.paths) {
@@ -150,7 +162,7 @@ export class ReviewView {
         const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
         for (let k = i === 1 ? 0 : 1; k <= n; k++) {
           const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n;
-          pos.push(x, g.at(x, y) + 0.12, -y);
+          pos.push(x, at(x, y) + 0.12, -y);
         }
       }
       const geo = new THREE.BufferGeometry();
@@ -160,7 +172,7 @@ export class ReviewView {
       // (a line is one pixel wide in WebGL: dots at its points make it read in a picture)
       const dots = new THREE.Points(geo, new THREE.PointsMaterial({ color: PATH, size: 4, sizeAttenuation: false, depthTest: false, transparent: true }));
       dots.renderOrder = 19;
-      this.group.add(line, dots);
+      this.markGroup.add(line, dots);
     }
   }
 
