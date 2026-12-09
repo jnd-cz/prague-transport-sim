@@ -441,8 +441,6 @@ def bridge_cutter(ground, root=ROOT, log=print):
     """The bridge models' cutter over the city's tracks, the wire's height over them and the tiles' ground; None, with
     a line saying so, where the build has no data/city.wire.json yet (tools/edge_wire.py, a city step after the heights)."""
     import tile_bridges
-    import tile_tracks
-    import track_graph
 
     def read(name):
         with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
@@ -453,16 +451,10 @@ def bridge_cutter(ground, root=ROOT, log=print):
     graph, heights, W = read("graph"), read("heights"), read("wire")
     if W.get("graph") != graph["build"] or heights.get("graph") != graph["build"]:
         raise SystemExit(f"tile_objects: city.wire.json of graph {W.get('graph')}, city.heights.json of {heights.get('graph')}, the graph is {graph['build']}")
-    edges = []
-    for e in range(len(graph["edges"]["a"])):
-        z = tile_tracks.heights_of(heights["z"][e])
-        pts = track_graph.edge_points(graph, e)
-        if z is None or len(pts) < 2:
-            continue
-        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
-        h = W["h"].get(str(e))
-        wh = [tile_tracks.along(h, W["step"], W["unit"], p[5]) for p in P] if h else [W["normal"]] * len(P)
-        edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
+    # (the edges with their top of rail, the wire over them and the rails' lift over their bed: a model's top in the
+    # trams' sweep goes under the bed, tools/tile_bridges.py)
+    import tile_decks
+    tracks = tile_decks.city_tracks(root)
     # (the survey's decks' carriageways: its areas of level 1 or more, tools/zps_decks.py)
     import shapely
     polys, areas = [], read("dtm").get("areas", [])
@@ -479,11 +471,9 @@ def bridge_cutter(ground, root=ROOT, log=print):
         if tree is not None and len(xy):
             hit[np.unique(tree.query(shapely.points(np.asarray(xy, float)), predicate="within")[0])] = True
         return hit
-    log(f"the bridge models' cutter: {len(edges)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
+    log(f"the bridge models' cutter: {len(tracks.E)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
     # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
     # tools/tile_decks.py)
-    import tile_decks
-    tracks = tile_bridges.Tracks(edges)
     decks = tile_decks.Decks(areas, tracks)
 
     def levels(xs, ys):

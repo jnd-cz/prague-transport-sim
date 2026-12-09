@@ -78,11 +78,19 @@ class TramsSpace(unittest.TestCase):
         # a wall across the track from the ground to 3 m over the rails
         wall = [(2.0, -6.0, 199.0), (2.0, 6.0, 199.0), (2.0, 6.0, 203.0), (2.0, -6.0, 199.0), (2.0, 6.0, 203.0), (2.0, -6.0, 203.0)]
         C = cutter()
-        out = C.cut(wall).reshape(-1, 3, 3)
+        side, tb.BED_SIDE = tb.BED_SIDE, 0.0     # (the cut alone: the bed's rule below)
+        try:
+            out = C.cut(wall).reshape(-1, 3, 3)
+        finally:
+            tb.BED_SIDE = side
         hole = 2 * STRAIGHT * (203.0 - 200.02)
         self.assertAlmostEqual(area(out), 12 * 4 - hole, places=6)
         mid = out.mean(axis=1)
         self.assertFalse(any(C.tracks.inside(x, y, z) for x, y, z in mid.tolist()))
+        # (with it, what is left within BED_SIDE m of the track lies under the bed or from REACH m over the rails up)
+        out = C.cut(wall).reshape(-1, 3)
+        near = np.abs(out[:, 1]) <= tb.BED_SIDE
+        self.assertTrue(((out[near, 2] <= 200.0 - tb.MODEL_UNDER + 1e-6) | (out[near, 2] >= 200.0 + tb.REACH - 1e-6)).all())
 
     def test_far_from_every_track_a_model_is_as_it_was(self):
         P = slab(0, 30, 80, 110, 202.0)
@@ -139,6 +147,19 @@ class Ground(unittest.TestCase):
         self.assertGreater(len(cutter(road, on_deck=street).cut(slab(0, 6, 30, 40, 212.0))), 0)  # (a street on the ground: an abutment stays)
 
 
+class Bed(unittest.TestCase):
+    def test_a_models_top_in_the_trams_sweep_lies_under_the_bed(self):
+        # (a deck's top 0.08 m over a bed 0.17 m under the rails, as on line 37's bridge: within BED_SIDE m of the track
+        # it comes down to MODEL_UNDER under the bed; a parapet 4 m off stays)
+        c = cutter()
+        c.tracks.E[7]["lift"] = [0.17] * len(c.tracks.E[7]["z"])
+        out = c.cut(slab(0, 4, -2, 2, 199.91)).reshape(-1, 3)
+        self.assertTrue(np.allclose(out[:, 2], 200.0 - 0.17 - tb.MODEL_UNDER))
+        self.assertGreater(c.counts["corners under the bed"], 0)
+        out = c.cut(slab(0, 4, 4, 5, 201.0)).reshape(-1, 3)
+        self.assertTrue(np.allclose(out[:, 2], 201.0))
+
+
 class Undersides(unittest.TestCase):
     def test_an_underside_near_a_lifted_place_comes_up_as_far_as_its_slab_allows(self):
         # the wire rule asked for 204.45 at a point under the slab (the rail at 200); the slab is 4.0 to 5.0 m over the rails
@@ -152,14 +173,25 @@ class Undersides(unittest.TestCase):
         self.assertEqual(sorted(set(np.round(out[:, 2], 3).tolist())), [204.2, 204.5])   # (SLAB_LEFT m of slab stay)
 
     def test_near_a_measured_clearance_the_whole_model_comes_up_by_its_shift(self):
-        # (data/truth.json measuredClearances: the wire rule shifted the model 0.5 m; its underside and its top come up,
-        # its pier's foot stays)
+        # (data/truth.json measuredClearances: the wire rule shifted the model 0.5 m; near the track its underside, its
+        # top and a landing's foot come up whole)
         lifted = [[2.0, 0.0, 200000, 204150, 204150, 500]]
-        thin = slab(0, 4, 3, 9, 203.65) + slab(0, 4, 3, 9, 204.15)
+        thin = slab(0, 4, 3, 5, 203.65) + slab(0, 4, 3, 5, 204.15)
         out = cutter(lifted=lifted).cut(thin).reshape(-1, 3)
         self.assertEqual(sorted(set(np.round(out[:, 2], 3).tolist())), [204.15, 204.65])
-        foot = cutter(lifted=lifted).cut(slab(0, 4, 3, 9, 202.0)).reshape(-1, 3)
-        self.assertTrue(np.allclose(foot[:, 2], 202.0))
+        foot = cutter(lifted=lifted).cut(slab(0, 4, 3.5, 5, 199.8)).reshape(-1, 3)    # (past the bed's rule)
+        self.assertTrue(np.allclose(foot[:, 2], 200.3))
+
+    def test_a_measured_shift_fades_to_the_models_far_end(self):
+        # (a walkway from over the track to 30 m away, at 204.15: whole to LIFT_WHOLE m from the lifted point, half way
+        # at 9 m, nothing from LIFT_REACH m)
+        lifted = [[0.0, 0.0, 200000, 204150, 204150, 500]]
+        self.assertEqual([tb.shifted(d) for d in (0.0, tb.LIFT_WHOLE, 9.0, wire.LIFT_REACH, 20.0)], [1.0, 1.0, 0.5, 0.0, 0.0])
+        out = cutter(lifted=lifted, wire_h=4.0).cut(slab(-1, 1, 0, 30, 204.15)).reshape(-1, 3)
+        by = {round(float(p[1]), 2): round(float(p[2]), 3) for p in out if abs(p[0] - 1) < 1e-6}
+        self.assertEqual(by[0.0], 204.65)
+        self.assertEqual(by[30.0], 204.15)
+        self.assertTrue(all(204.15 <= z <= 204.65 for z in by.values()))
 
     def test_a_pier_s_foot_and_a_far_model_are_not_lifted(self):
         lifted = [[2.0, 0.0, 200000, 204450, 204450]]

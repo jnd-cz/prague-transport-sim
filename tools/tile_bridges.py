@@ -16,7 +16,8 @@ each model, `k` 1), against what the tiles draw: the edges with their top of rai
    2.6 M.
 2. **The underside lifted** where the model leaves less over a track than the clearance (the wire rule's lifted
    points, `lifted` of data/city.wire.json): a corner from LIFT_FROM m over the rails to the height asked for comes up
-   to it, or to SLAB_LEFT m under the model's own top there.
+   to it, or to SLAB_LEFT m under the model's own top there. Where a clearance was measured the model comes up by the
+   place's shift as a whole near the tracks, bent to its far ends (`shifted`).
 3. **The trams' space clipped out** along the model's own faces: over each track the car body's box (the half width a
    T3 sweeps there and MODEL_SIDE m, from just over the rails to BODY_TOP m) and the collector's (COLLECTOR m a side,
    from there to COLLECTOR_OVER m over the wire); what a straight cut leaves inside goes by its middle.
@@ -42,6 +43,11 @@ MODEL_SIDE = 0.1        # m: the trams' space is this much wider a side than the
 BODY_TOP = wire.WIRE_FROM
 COLLECTOR_OVER = 0.1    # m over the wire the collector's box ends
 LIFT_FROM = 3.0         # m over the rails: a lower corner is an abutment or a pier's foot, not an underside
+# m from a measured place's lifted points: the whole shift (the model over the tracks, a landing between them);
+# farther it fades to none at LIFT_REACH, so that a model's far end stays on the ground it met (Královka's footbridge:
+# the south end's top on the survey's sidewalk within 0.15 m, the landing's feet on the island 0.25-0.5 m in the ground
+# before the 0.5 m shift; lifted whole it stood 0.35-0.5 m over the sidewalk; #1145)
+LIFT_WHOLE = 6.0
 ROAD_CLEAR = 4.5        # m: the vehicles' space over a deck's carriageway
 ROAD_FROM = 0.14        # m over the carriageway it starts (the surface itself stays under the top's rule)
 DECK_ROADS = ("road", "parking", "cycle")
@@ -50,6 +56,7 @@ SPLIT = 1.5             # m: a split triangle's longest side
 COARSE = 6.0            # m: the first split's, before a piece is asked what reaches it
 SWING = (7 ** 2 - (6.4 / 2) ** 2) / 2    # (src/tram.js tramClearance: a 14 m car's ends on bogies 6.4 m apart)
 TRACK_NEAR = 5.5        # m: a triangle whose middle is this near a track is held against its boxes
+BED_SIDE = 3.0          # m from a track's axis: a model's top in the trams' sweep lies under the bed (src/buildings.js sweep)
 BOX_NEAR = 3.5          # m: a point farther from every track is in no box
 
 
@@ -126,6 +133,18 @@ class Tracks:
         at = lambda k: E[k][i] + (E[k][i + 1] - E[k][i]) * t  # noqa: E731
         h, hw, wh = z - at("z"), at("hw"), at("wire")
         return [lat + hw, hw - lat, h - 0.02, BODY_TOP - h, lat + wire.COLLECTOR, wire.COLLECTOR - lat, h - BODY_TOP, wh + COLLECTOR_OVER - h]
+
+    def bed(self, x, y, r):
+        """The top of rail and the bed top (the rail less its `lift` where the edge has one) of the nearest track within
+        r m of a point in plan: (zr, zb), or None."""
+        near = self.near(x, y, r) if r > 0 else None
+        if not near:
+            return None
+        e, (_, i, t) = min(near.items(), key=lambda kv: kv[1][0])
+        E = self.E[e]
+        zr = E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t
+        L = E.get("lift")
+        return zr, zr - (L[i] + (L[i + 1] - L[i]) * t if L else 0.0)
 
     def inside(self, x, y, z):
         """Whether a point lies in the trams' space of any track."""
@@ -223,6 +242,10 @@ class Lifts:
                      max(p[0] for p in self.pts) + wire.LIFT_REACH, max(p[1] for p in self.pts) + wire.LIFT_REACH) if self.pts else None)
 
     def at(self, x, y):
+        return self.near(x, y)[0]
+
+    def near(self, x, y):
+        """The nearest point within LIFT_REACH m and how far it is: (point, d), (None, None) with none."""
         best, bd = None, wire.LIFT_REACH
         R, C = wire.LIFT_REACH, wire.LIFT_CELL
         for ix in range(wire.cell(x - R, C), wire.cell(x + R, C) + 1):
@@ -231,19 +254,27 @@ class Lifts:
                     d = math.hypot(p[0] - x, p[1] - y)
                     if d <= bd:
                         bd, best = d, p
-        return best
+        return best, (bd if best else None)
+
+
+def shifted(d):
+    """The share of a measured place's shift a model's corner d m from its nearest lifted point takes: whole within
+    LIFT_WHOLE m, none from LIFT_REACH m, straight between."""
+    return max(0.0, min(1.0, (wire.LIFT_REACH - d) / (wire.LIFT_REACH - LIFT_WHOLE)))
 
 
 def lift_undersides(tris, lifts):
     """The model's corners between LIFT_FROM m over the rails and the height asked for, near a lifted place, brought
-    up to it or to SLAB_LEFT m under the model's own top there; near a place a clearance was measured, every corner from
-    LIFT_FROM m over the rails up by the shift (its underside and its top: tools/wire.py Ceilings.lift): (triangles, how
-    many corners moved)."""
+    up to it or to SLAB_LEFT m under the model's own top there; near a place a clearance was measured, every corner up
+    by the shift (its underside, its top and its feet: tools/wire.py Ceilings.lift) as far as `shifted` says, the model
+    bent between its part over the tracks and its far ends, which stay where they met the ground: (triangles, how many
+    corners moved)."""
     if not lifts.pts:
         return tris, 0
-    L = [[lifts.at(p[0], p[1]) for p in t] for t in tris]
-    L = [[q if q and p[2] >= q[2] + LIFT_FROM and (q[4] > 0 or p[2] < q[3]) else None for p, q in zip(t, ls)] for t, ls in zip(tris, L)]
-    if not any(q for ls in L for q in ls):
+    L = [[lifts.near(p[0], p[1]) for p in t] for t in tris]
+    L = [[(q, d) if q and (q[4] > 0 or (p[2] >= q[2] + LIFT_FROM and p[2] < q[3])) else (None, None) for p, (q, d) in zip(t, ls)]
+         for t, ls in zip(tris, L)]
+    if not any(q for ls in L for q, _ in ls):
         return tris, 0
     tops = wire.Ceilings()    # (the model's own points near the lifted places, every 0.3 m)
     for a, b, c in tris:
@@ -258,10 +289,11 @@ def lift_undersides(tris, lifts):
     out, moved = [], 0
     for t, ls in zip(tris, L):
         new = []
-        for p, q in zip(t, ls):
+        for p, (q, d) in zip(t, ls):
             if q and q[4] > 0:
-                p = (p[0], p[1], p[2] + q[4])
-                moved += 1
+                if shifted(d) > 0:
+                    p = (p[0], p[1], p[2] + q[4] * shifted(d))
+                    moved += 1
             elif q:
                 top = tops.highest(p[0], p[1], wire.TOP_NEAR)
                 z = min(q[3], (top if top is not None else p[2]) - wire.SLAB_LEFT)
@@ -313,7 +345,7 @@ class Cutter:
         self.tracks, self.lifts, self.levels, self.on_deck = tracks, lifts, levels, on_deck
         self.tree = shapely.STRtree(tracks.lines())
         self.counts = {"models": 0, "triangles in": 0, "pieces asked": 0, "pieces changed": 0, "underside corners lifted": 0, "clipped": 0,
-                       "in the trams' space": 0, "over a deck's carriageway": 0, "corners under the ground": 0, "wholly under the ground": 0,
+                       "in the trams' space": 0, "corners under the bed": 0, "over a deck's carriageway": 0, "corners under the ground": 0, "wholly under the ground": 0,
                        "triangles out": 0}
 
     def _within(self, geoms, r):
@@ -390,6 +422,24 @@ class Cutter:
                         kept.append(q)
                         kpid.append(pid[j])
             kids, pid = kept, kpid
+        # 3b. under the trams' space the model lies under the bed (the page's rule, src/buildings.js `under`): on a
+        # bridge the tiles' ground is the ground under it, the bed the tracks' own, and the model's top stood 0.06-0.09 m
+        # over the bed on line 37's bridge, s 3042-3466, where the line's page took it 1.15 m down (#1145)
+        if kids:
+            moved = 0
+            new = []
+            for j, t in enumerate(kids):
+                q = []
+                for x, y, z in t:
+                    b = self.tracks.bed(x, y, BED_SIDE)
+                    if b is not None and b[1] - MODEL_UNDER < z < b[0] + REACH:
+                        z = b[1] - MODEL_UNDER
+                        moved += 1
+                        changed[pid[j]] = True
+                    q.append((x, y, z))
+                new.append(tuple(q))
+            kids = new
+            C["corners under the bed"] += moved
         # 4, 5. the vehicles' space over a deck's carriageway; the top under the drawn ground
         if kids:
             K, drop, some, whole = under_ground(np.asarray(kids, float).reshape(-1, 3, 3), self.levels, self.on_deck)
