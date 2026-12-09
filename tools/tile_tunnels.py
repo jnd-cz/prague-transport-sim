@@ -30,6 +30,15 @@ structure of its own, whatever stands over it:
 - **The portals:** at each end a face from the tube up to the ground over it (no lower than 0.6 m over the tube's top);
   beside a round tube the rock's face up to REACH m either side as far as the ground stands over the rails there. A
   square tube's sides are the cutting's walls, the ground's own (tools/ground_mesh.py leaves the mouth open in them).
+- **An opening** (`opened`): a box's mouth whose cutting ends in a wall round it, a U in plan (Barrandov's four: the
+  maintainer, #1152), opens along that wall and not along a line across: inside it the roof, the floor and the walls
+  give way to the cutting's, the ground lies at the rails' (the approach), and the portal's face stands on the wall from
+  the roof up; across the tube's end beside it the box is closed. The opening's rounded end is the roof's edge over the
+  tracks: the box reaches out of OSM's portal under it until its sides leave every track CLEAR m (`clear_from`, `ext`),
+  and from there out they are the cutting's walls. The wall is the survey's (level 0, data/city.zps.json
+  `lines`) where one crosses the axis's track within OPEN_IN m in or 4 m out of the mouth and closes, with the line across
+  its ends, round OPEN_LEAST m² or more; else a fact's (data/truth.json `tunnels`: `opening`, traced from the
+  orthophoto); else the mouth is the line across.
 
 `plans()` is what tools/ground_mesh.py reads of a tunnel to make the ground agree with it: its outline, its mouths, its
 rails' level and its roof.
@@ -79,6 +88,9 @@ ENVELOPE = 1.6      # m either side of the axis's track: the tram's width, where
 APPROACH = 10.0     # m out of a portal: the ground of the tube's width there lies at the rails' (tools/ground_mesh.py)
 ROAD_UNDER, KERB_OVER = 0.02, 0.16
 FACT_NEAR = 20.0    # m from a tunnel's axis: a fact's point this near is of it
+OPEN_IN, OPEN_OUT = 8.0, 12.0  # m into a mouth and out of it: where a wall round its opening is read
+OPEN_LEAST = 10.0   # m²: a wall closing round less is no opening (a headwall's line across the mouth)
+OPEN_NEAR = 6.0     # m from a mouth's ring: a fact's opening this near is that mouth's
 DAYLIGHT, SHADES, DARK = 12.0, 10, 0.2   # m: the day falls to 1/e this far in; in steps of a tenth, no darker than DARK
 VAULT, STONE = (0x5d, 0x5a, 0x52), (0x8b, 0x84, 0x75)
 BOXED, HEADWALL = (0x6c, 0x6a, 0x65), (0x9a, 0x97, 0x90)
@@ -179,28 +191,55 @@ class Plan:
         self.shape, self.shape_from, self.top, self.name, self.over = "square", "rule", np.full(len(A.p), BOX), None, math.nan
         # (the axis's track OUTSIDE m before and after the tunnel, (points, heights) each: where the check looks)
         self.before, self.after = (group[0][5], group[0][6]) if len(group[0]) > 6 else (None, None)
+        # (each mouth's opening, a polygon, and where it comes from: `opened`)
+        self.openings, self.opening_from = [None, None], [None, None]
+        self.ext = [0.0, 0.0]   # (m each end reaches out of OSM's portal under an opening's rounded end)
 
     @property
     def middle(self):
         return self.A.p[len(self.A.p) // 2]
 
-    def outline(self):
-        """The tube's outline in plan (a polygon)."""
+    def whole(self):
+        """The tube's outline in plan (a polygon), its openings in it."""
         import shapely
         A, n = self.A, len(self.A.p)
         ring = [A.at(i, self.hi[i], 0)[:2] for i in range(n)] + [A.at(i, self.lo[i], 0)[:2] for i in reversed(range(n))]
         p = shapely.Polygon(ring)
         return p if p.is_valid else p.buffer(0)
 
-    def mouths(self):
-        """Its two mouths: [((x, y), (x, y))], the portal's line across the tube."""
-        return [(self.A.at(i, self.lo[i], 0)[:2], self.A.at(i, self.hi[i], 0)[:2]) for i in (0, len(self.A.p) - 1)]
+    def open_area(self):
+        """Its openings as one geometry, or None."""
+        import shapely
+        q = [o for o in self.openings if o is not None]
+        return shapely.union_all(q) if q else None
 
-    def approaches(self, pad=0.5):
-        """The ground before each mouth, of the tube's width and APPROACH m long (polygons)."""
+    def outline(self):
+        """The tube's outline in plan (a polygon), less its openings: where it has a roof."""
+        o, q = self.whole(), self.open_area()
+        return o if q is None else o.difference(q)
+
+    def mouths(self):
+        """Its two mouths: the lines the portal's face stands on, [((x, y), ...)]: the line across the tube, or the part of
+        an opening's edge that lies in the tube."""
         import shapely
         out = []
-        for i, sign in ((0, -1.0), (len(self.A.p) - 1, 1.0)):
+        for k, i in enumerate((0, len(self.A.p) - 1)):
+            q = self.openings[k]
+            if q is None:
+                out.append((self.A.at(i, self.lo[i], 0)[:2], self.A.at(i, self.hi[i], 0)[:2]))
+                continue
+            edge = shapely.line_merge(q.boundary.intersection(self.whole().buffer(1e-6)))
+            out += [tuple(g.coords) for g in shapely.get_parts(edge) if g.geom_type == "LineString" and g.length > 0.01]
+        return out
+
+    def approaches(self, pad=0.5):
+        """The ground before each mouth (polygons): its opening, or the tube's width APPROACH m long."""
+        import shapely
+        out = []
+        for k, (i, sign) in enumerate(((0, -1.0), (len(self.A.p) - 1, 1.0))):
+            if self.openings[k] is not None:
+                out.append(self.openings[k])
+                continue
             lo, hi = self.lo[i] - pad, self.hi[i] + pad
             out.append(shapely.Polygon([self.A.at(i, lo, 0)[:2], self.A.at(i, hi, 0)[:2],
                                         self.A.at(i, hi, 0, sign * APPROACH)[:2], self.A.at(i, lo, 0, sign * APPROACH)[:2]]))
@@ -216,7 +255,8 @@ class Plan:
         return {"edges": self.edges, "at": [round(float(v), 1) for v in self.middle], "m": round(self.m, 1),
                 "width": round(float(np.median(self.hi - self.lo)), 1), "shape": self.shape, "shape_from": self.shape_from,
                 "source": self.source, "clear": round(float(np.median(self.top)), 1),
-                **({"over": round(self.over, 1)} if math.isfinite(self.over) else {}), **({"name": self.name} if self.name else {})}
+                **({"over": round(self.over, 1)} if math.isfinite(self.over) else {}), **({"name": self.name} if self.name else {}),
+                **({"openings": self.opening_from} if any(self.opening_from) else {})}
 
 
 def plan(group, under=(), under_polys=None):
@@ -313,8 +353,8 @@ def shaped(p, ground, facts=(), by=None):
     p.shape, p.shape_from = ("round" if over >= ROCK_OVER else "square"), "rule"
     line = shapely.LineString(p.A.p)
     for f in facts:
-        if line.distance(shapely.Point(f["at"])) <= FACT_NEAR:
-            p.name = f.get("name")
+        if "at" in f and line.distance(shapely.Point(f["at"])) <= FACT_NEAR:
+            p.name = f.get("name") or p.name
             if f.get("shape") in ("round", "square"):
                 p.shape, p.shape_from = f["shape"], "fact"
     half = (p.hi - p.lo) / 2
@@ -338,6 +378,103 @@ def shaped(p, ground, facts=(), by=None):
             p.top[:a], p.top[b + 1:] = p.top[a], p.top[b]
     p.over = over
     return p
+
+
+def mouth_frame(p, k):
+    """Mouth k's frame: (ring, at(s, lat) -> (x, y)), s m into the tube from the mouth's ring, lat m left of the axis."""
+    i, into = (0, 1.0) if k == 0 else (len(p.A.p) - 1, -1.0)
+    return i, lambda s, lat: p.A.at(i, lat, 0.0, into * s)[:2]
+
+
+def opened(p, facts=(), walls=None):
+    """A box's openings (p.openings): at each mouth the survey's wall round its cutting's end, else a fact's (the module's
+    doc). walls(box) -> the survey's wall lines at level 0 reaching the box (x0, y0, x1, y1), [(n, 2 or 3)]."""
+    import shapely
+    if p.shape != "square":
+        return p
+    for k in (0, 1):
+        i, at = mouth_frame(p, k)
+        lo, hi = float(p.lo[i]), float(p.hi[i])
+        frame = shapely.Polygon([at(-OPEN_OUT, lo - 3), at(OPEN_IN, lo - 3), at(OPEN_IN, hi + 3), at(-OPEN_OUT, hi + 3)])
+        inside = shapely.Point(at(-2.0, 0.0))
+        best = None
+        lines = [np.asarray(w, float)[:, :2] for w in (walls(frame.bounds) if walls else [])]
+        lines = [shapely.LineString(w) for w in lines if len(w) > 1]
+        if lines:
+            # (the survey's pieces of one wall joined end to end, cut to the frame; the piece that crosses the axis's
+            # track by the mouth, closed by the line across its two ends)
+            axis = shapely.LineString([at(-4.0, 0.0), at(OPEN_IN, 0.0)])
+            merged = shapely.line_merge(shapely.MultiLineString(lines))
+            for part in shapely.get_parts(merged.intersection(frame)):
+                if part.geom_type != "LineString" or not part.intersects(axis) or len(part.coords) < 3:
+                    continue
+                q = shapely.Polygon(part.coords)
+                q = q if q.is_valid else q.buffer(0)
+                if q.area >= OPEN_LEAST and q.contains(inside) and (best is None or q.area > best.area):
+                    best = q
+        if best is not None:
+            p.openings[k], p.opening_from[k] = best, "survey"
+        ring = shapely.Point(p.A.p[i])
+        for f in facts if best is None else ():
+            if len(f.get("opening") or ()) > 2 and shapely.LineString(f["opening"]).distance(ring) <= OPEN_NEAR:
+                q = shapely.Polygon(f["opening"])
+                q = q if q.is_valid else q.buffer(0)
+                if q.area >= OPEN_LEAST and q.contains(inside):
+                    p.openings[k], p.opening_from[k] = q, "fact"
+        if p.openings[k] is not None:
+            # (the box reaches out of OSM's portal under the opening's rounded end as far as that comes within CLEAR m
+            # of a track: there it is the roof's edge over the tracks, further out its sides are the cutting's walls)
+            d = clear_from(p, k, p.openings[k])
+            if d is None:
+                p.openings[k], p.opening_from[k] = None, None
+            else:
+                extend(p, k, d)
+    return p
+
+
+def clear_from(p, k, q):
+    """How far out of mouth k's ring (m, 0 or more) the opening q first leaves every track of the tube CLEAR m or more
+    to its sides; None if it does not within OPEN_OUT m."""
+    import shapely
+    i, at = mouth_frame(p, k)
+    lo, hi = float(p.lo[i]), float(p.hi[i])
+    (hx, hy), (x0, y0) = p.A.h[i], p.A.p[i]
+
+    def lat(x, y):
+        return -(x - x0) * hy + (y - y0) * hx
+    ring = shapely.LineString([at(0.0, lo - 1.0), at(0.0, hi + 1.0)])
+    # (the tracks that reach the mouth: a stretch of the tube's other end is none of its)
+    near = [shapely.shortest_line(shapely.LineString(g[3]), ring) for g in p.group if len(g[3]) > 1]
+    lats = [lat(*s.coords[0]) for s in near if s.length <= OPEN_IN]
+    for j in range(int(OPEN_OUT / 0.5) + 1):
+        across = shapely.LineString([at(-0.5 * j, lo - 1.0), at(-0.5 * j, hi + 1.0)])
+        span = [lat(*c) for g in shapely.get_parts(q.intersection(across)) for c in g.coords]
+        if span and all(min(span) + CLEAR <= v <= max(span) - CLEAR for v in lats):
+            return 0.5 * j
+    return None
+
+
+def extend(p, k, d):
+    """Mouth k's end of the tube d m further out, on its last ring's heading, width and roof, its rails on its grade."""
+    if d <= 0:
+        return
+    A = p.A
+    i, j = (0, 1) if k == 0 else (len(A.p) - 1, len(A.p) - 2)
+    out = A.p[i] - A.p[j]
+    L = float(np.hypot(*out)) or 1.0
+    u, grade = out / L, (A.z[i] - A.z[j]) / L
+    m = max(1, math.ceil(d / STEP))
+    far = [d * t / m for t in range(1, m + 1)]
+    P, Z = np.array([A.p[i] + u * t for t in far]), np.array([A.z[i] + grade * t for t in far])
+    H = np.repeat(A.h[i][None, :], m, axis=0)
+    ends = (np.full(m, p.lo[i]), np.full(m, p.hi[i]), np.full(m, p.top[i]))
+    if k == 0:
+        A.p, A.z, A.h = np.vstack([P[::-1], A.p]), np.concatenate([Z[::-1], A.z]), np.vstack([H, A.h])
+        p.lo, p.hi, p.top = (np.concatenate([e, v]) for e, v in zip(ends, (p.lo, p.hi, p.top)))
+    else:
+        A.p, A.z, A.h = np.vstack([A.p, P]), np.concatenate([A.z, Z]), np.vstack([A.h, H])
+        p.lo, p.hi, p.top = (np.concatenate([v, e]) for e, v in zip(ends, (p.lo, p.hi, p.top)))
+    p.ext[k] = d
 
 
 def plans(graph, heights, structures, under=(), decks=(), log=None):
@@ -397,6 +534,11 @@ def measure(p, ground):
     s = np.concatenate([[0.0], np.cumsum(d)])
     g = over(A, np.nanmin)
     k = (s >= INWARD) & (s <= s[-1] - INWARD) & np.isfinite(g) & (g < p.top - 0.05)
+    gap = p.open_area()
+    if gap is not None:
+        # (an opening is the cutting's: the ground lies at the rails there)
+        import shapely
+        k &= ~shapely.contains_xy(gap.buffer(INWARD), A.p[:, 0], A.p[:, 1])
     step = np.gradient(s) if n > 1 else np.zeros(n)
     out = 0.0
     for part in (p.before, p.after):
@@ -405,8 +547,8 @@ def measure(p, ground):
         B = Axis(*part)
         o = over(B, np.nanmax)
         sb = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(B.p, axis=0).T))])
-        # (the last INWARD m by the portal are the step's own)
-        keep = (sb <= sb[-1] - INWARD) if part is p.before else (sb >= INWARD)
+        # (the last INWARD m by the portal are the step's own; under an opening's end the box reaches further out, `ext`)
+        keep = (sb <= sb[-1] - INWARD - p.ext[0]) if part is p.before else (sb >= INWARD + p.ext[1])
         out += float(np.gradient(sb)[keep & np.isfinite(o) & (o >= RAILS_UNDER)].sum()) if len(sb) > 1 else 0.0
     return {"inside": round(float(step[k].sum()), 1), "outside": round(out, 1)}
 
@@ -437,8 +579,10 @@ def roof(p, least=3.0):
     """A tube's roof as triangles ((x, y, z) three each): its section's parts `least` m or more over the rails, between
     the rings. What the contact wire hangs under in a tube (tools/edge_wire.py: lower than its 5.34 m where the street
     leaves a box less, so that it stays inside it)."""
+    import shapely
     A, out = p.A, []
     prof = [profile(p, i) for i in range(len(A.p))]
+    gap = p.open_area()
     for i in range(len(A.p) - 1):
         for k in range(len(prof[i]) - 1):
             (l0, h0), (l1, h1) = prof[i][k], prof[i][k + 1]
@@ -446,7 +590,10 @@ def roof(p, least=3.0):
             if min(h0, h1, g0, g1) < least:
                 continue
             a, b, c, d = A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1)
-            out += [(a, b, c), (a, c, d)]
+            # (no roof over an opening: a triangle whose middle lies in one is left out)
+            for t in ((a, b, c), (a, c, d)):
+                if gap is None or not gap.contains(shapely.Point(sum(v[0] for v in t) / 3, sum(v[1] for v in t) / 3)):
+                    out.append(t)
     return out
 
 
@@ -470,33 +617,100 @@ def tunnel(p, ground):
     for u in floor:
         poly = shapely.Polygon([(q[0], q[1]) for q in u["r"]])
         floors.append((poly if poly.is_valid else poly.buffer(0), u["c"] in ("road", "tram")))
+    gap = p.open_area()
+
+    def t_of(i, x, y):
+        """How far a point lies from ring i to ring i + 1 (0..1)."""
+        return min(1.0, max(0.0, ((x - A.p[i, 0]) * A.h[i, 0] + (y - A.p[i, 1]) * A.h[i, 1]) / max(s[i + 1] - s[i], 1e-9)))
+
+    def lay(dst, poly, z):
+        """A polygon's triangles into dst, each corner at z(x, y)."""
+        for part in shapely.get_parts(poly):
+            if part.geom_type != "Polygon" or part.area < 1e-4:
+                continue
+            for t in shapely.constrained_delaunay_triangles(part).geoms:
+                for x, y in list(t.exterior.coords)[:3]:
+                    dst.append((x, y, float(z(x, y))))
+
+    def strip(i, l0, l1, m0, m1):
+        """The plan of a flat part of the section between rings i and i + 1 (a polygon)."""
+        return shapely.Polygon([A.at(i, l0, 0)[:2], A.at(i, l1, 0)[:2], A.at(i + 1, m1, 0)[:2], A.at(i + 1, m0, 0)[:2]])
     for i in range(n - 1):
+        cell = shapely.Polygon([A.at(i, p.lo[i] - 0.3, 0)[:2], A.at(i, p.hi[i] + 0.3, 0)[:2],
+                                A.at(i + 1, p.hi[i + 1] + 0.3, 0)[:2], A.at(i + 1, p.lo[i + 1] - 0.3, 0)[:2]])
+        # (an opening over these rings: the roof and the floor cut round it, a wall in it left to the cutting's)
+        cut = gap is not None and gap.intersects(cell)
         for k in range(len(prof[i]) - 1):
             (l0, h0), (l1, h1) = prof[i][k], prof[i][k + 1]
             (m0, g0), (m1, g1) = prof[i + 1][k], prof[i + 1][k + 1]
-            quad(into(tube, i), A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1))
+            if not cut:
+                quad(into(tube, i), A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1))
+            elif abs(l1 - l0) < 1e-6:
+                inward = 0.3 if l0 < (p.lo[i] + p.hi[i]) / 2 else -0.3
+                mid = shapely.Point(A.at(i, l0 + inward, 0, (s[i + 1] - s[i]) / 2)[:2])
+                if not gap.contains(mid):
+                    quad(into(tube, i), A.at(i, l0, h0), A.at(i + 1, m0, g0), A.at(i + 1, m1, g1), A.at(i, l1, h1))
+            else:
+                lay(into(tube, i), strip(i, l0, l1, m0, m1).difference(gap),
+                    lambda x, y, i=i, h0=h0, g0=g0: (lambda t: A.z[i] + (A.z[i + 1] - A.z[i]) * t + h0 + (g0 - h0) * t)(t_of(i, x, y)))
         # (the strip under the floor: the floor itself where the survey has none)
         h = -ROAD_UNDER if not floor else -0.3
-        quad(into(FLOOR["road"] if not floor else tube, i), A.at(i, p.lo[i], h), A.at(i, p.hi[i], h), A.at(i + 1, p.hi[i + 1], h), A.at(i + 1, p.lo[i + 1], h))
+        dst = into(FLOOR["road"] if not floor else tube, i)
+        if not cut:
+            quad(dst, A.at(i, p.lo[i], h), A.at(i, p.hi[i], h), A.at(i + 1, p.hi[i + 1], h), A.at(i + 1, p.lo[i + 1], h))
+        else:
+            lay(dst, strip(i, p.lo[i], p.hi[i], p.lo[i + 1], p.hi[i + 1]).difference(gap),
+                lambda x, y, i=i, h=h: A.z[i] + (A.z[i + 1] - A.z[i]) * t_of(i, x, y) + h)
         # (the survey's floor, cut to the stretch between the two rings so that it darkens with the tube)
-        cell = shapely.Polygon([A.at(i, p.lo[i] - 0.3, 0)[:2], A.at(i, p.hi[i] + 0.3, 0)[:2],
-                                A.at(i + 1, p.hi[i + 1] + 0.3, 0)[:2], A.at(i + 1, p.lo[i + 1] - 0.3, 0)[:2]]) if floors else None
         for poly, road in floors:
             lift, dst = (-ROAD_UNDER, into(FLOOR["road"], i)) if road else (KERB_OVER, into(FLOOR["other"], i))
-            for part in shapely.get_parts(poly.intersection(cell)):
-                if part.geom_type != "Polygon" or part.area < 1e-4:
-                    continue
-                for t in shapely.constrained_delaunay_triangles(part).geoms:
-                    for x, y in list(t.exterior.coords)[:3]:
-                        dst.append((x, y, float(A.z[i] + (A.z[i + 1] - A.z[i]) * min(1.0, max(0.0, ((x - A.p[i, 0]) * A.h[i, 0] + (y - A.p[i, 1]) * A.h[i, 1]) / max(s[i + 1] - s[i], 1e-9)))) + lift))
+            piece = poly.intersection(cell)
+            lay(dst, piece.difference(gap) if cut else piece, lambda x, y, i=i, lift=lift: A.z[i] + (A.z[i + 1] - A.z[i]) * t_of(i, x, y) + lift)
 
     def over(i, lat, sign):
         """The ground's height over the rails just inside the portal at ring i, lat m to the left; -inf off the ground."""
         x, y, z = A.at(i, lat, 0.0, -sign * INWARD)
         g = float(ground(np.array([x]), np.array([y]))[0])
         return g + 0.05 - z if math.isfinite(g) else -math.inf
-    for i, sign in ((0, -1.0), (n - 1, 1.0)):
+    whole = p.whole() if gap is not None else None
+    for k, (i, sign) in enumerate(((0, -1.0), (n - 1, 1.0))):
         crown = float(p.top[i]) + 0.6
+        q = p.openings[k]
+        if q is not None:
+            # (the face on the opening's edge in the tube, from the roof up to the ground beside it over the roof)
+            edge = shapely.line_merge(q.boundary.intersection(whole.buffer(1e-6)))
+            for g in shapely.get_parts(edge):
+                if g.geom_type != "LineString":
+                    continue
+                P = np.asarray(g.coords)[:, :2]
+                for a, b in zip(P, P[1:]):
+                    d = b - a
+                    L = float(np.hypot(*d))
+                    if L < 1e-3:
+                        continue
+                    nrm = np.array([-d[1], d[0]]) / L
+                    if q.contains(shapely.Point(*((a + b) / 2 + 0.05 * nrm))):
+                        nrm = -nrm
+                    ends = []
+                    for c in (a, b):
+                        rail, j = p.rail([c[0]], [c[1]])
+                        z0, j = float(rail[0]), int(j[0])
+                        o = c + INWARD * nrm
+                        gz = float(ground(np.array([o[0]]), np.array([o[1]]))[0])
+                        up = max(gz + 0.05 - z0 if math.isfinite(gz) else -math.inf, float(p.top[j]) + 0.6)
+                        ends.append((float(c[0]), float(c[1]), z0 + float(p.top[j]), z0 + up))
+                    (ax, ay, a0, a1), (bx, by, b0, b1) = ends
+                    quad(face, (ax, ay, a0), (bx, by, b0), (bx, by, b1), (ax, ay, a1))
+            # (and the box's end across its ring where the opening leaves it, from under the floor up to the ground)
+            across = shapely.LineString([A.at(i, p.lo[i], 0, -sign * 0.05)[:2], A.at(i, p.hi[i], 0, -sign * 0.05)[:2]])
+            base = np.asarray(A.at(i, 0.0, 0.0, -sign * 0.05)[:2])
+            left = np.array([-A.h[i, 1], A.h[i, 0]])
+            for g in shapely.get_parts(across.difference(q)):
+                if g.geom_type != "LineString" or g.length < 0.05:
+                    continue
+                l0, l1 = (float((np.asarray(c) - base) @ left) for c in (g.coords[0], g.coords[-1]))
+                quad(face, A.at(i, l0, -0.3), A.at(i, l1, -0.3), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
+            continue
         for (l0, h0), (l1, h1) in zip(prof[i], prof[i][1:]):
             quad(face, A.at(i, l0, h0), A.at(i, l1, h1), A.at(i, l1, max(over(i, l1, sign), crown)), A.at(i, l0, max(over(i, l0, sign), crown)))
         if p.shape != "round":
@@ -553,7 +767,15 @@ def city_plans(ground, root=ROOT, log=None, dtm=None, by=None):
     under, decks = survey_levels(dtm or read("dtm"))
     ps, said = plans(graph, heights, structures, under, decks, log)
     facts = facts_of(root)
-    return [shaped(p, ground, facts, by) for p in ps], said
+    walls = survey_walls(root)
+    return [opened(shaped(p, ground, facts, by), facts, walls) for p in ps], said
+
+
+def survey_walls(root=ROOT):
+    """The survey's wall lines at level 0 by box (tools/wall_lines.py source_lines, the city's): what `opened` reads."""
+    import place_files
+    import wall_lines
+    return lambda box: wall_lines.source_lines(place_files.CITY, root=root, box=box)
 
 
 def lidar_or_none():
@@ -643,7 +865,8 @@ def main():
           f"({sum(1 for d in said if d['is'] != 'tunnel')} underpasses left to their bridges), {sum(sizes) / 1e3:.0f} kB; {time.time() - t0:.1f} s")
     for f in found:
         print(f"  {f.get('name') or 'at (%s, %s)' % tuple(f['at'])}: edges {f['edges']}, {f['m']} m, {f['width']} m wide, {f['shape']} (by the {f['shape_from']}), "
-              f"{f['clear']} m clear, {f['source']}, the floor the {f['floor']}'s, the ground {('%.1f' % f['over']) if 'over' in f else '?'} m over, {f['triangles']} triangles; "
+              f"{f['clear']} m clear, {f['source']}, the floor the {f['floor']}'s, the ground {('%.1f' % f['over']) if 'over' in f else '?'} m over, "
+              f"{'mouths opening by the %s, %s; ' % tuple(o or 'line across' for o in f['openings']) if 'openings' in f else ''}{f['triangles']} triangles; "
               f"ground in the tube {f['ground']['inside']} m, over the rails before a mouth {f['ground']['outside']} m")
     bad = sum(f["ground"]["inside"] + f["ground"]["outside"] for f in found)
     print(f"tunnels and the ground: {bad:.1f} m where they disagree")

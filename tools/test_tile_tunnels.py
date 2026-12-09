@@ -218,6 +218,106 @@ class Shape(unittest.TestCase):
         self.assertAlmostEqual(float(wall[:, 2].min()), 199.7)                       # (beside the mouth from the walls' feet)
 
 
+def u_wall(apex=3.0, low=-2.0, high=5.0, out=-12.0, z=207.0, start=0.0):
+    """A wall round mouth a's cutting (the tube runs along x from 0, its tracks at y 0 and 3): its arms at y low and
+    high from x out to start, a half ellipse between them whose apex is `apex` m into the tube."""
+    c, r = (low + high) / 2, (high - low) / 2
+    arc = [(start + (apex - start) * math.cos(a), c + r * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, 19)]
+    return [(out, low, z)] + [(x, y, z) for x, y in arc] + [(out, high, z)]
+
+
+class Opening(unittest.TestCase):
+    def setUp(self):
+        self.U = u_wall()
+        self.walls = lambda box: [np.asarray(self.U)]
+
+    def test_a_surveyed_wall_round_a_mouths_cutting_opens_it(self):
+        import shapely
+        p = tt.opened(made(ground=hill(207.0)), (), self.walls)
+        self.assertEqual(p.opening_from, ["survey", None])
+        q = p.openings[0]
+        half = math.pi * 3.0 * 3.5 / 2
+        self.assertAlmostEqual(q.area, 12.0 * 7.0 + half, delta=0.2)
+        w = 3.0 + 2 * tt.SIDE
+        self.assertAlmostEqual(p.outline().area, 40.0 * w - half, delta=0.2)       # (no roof over its end in the tube)
+        self.assertAlmostEqual(p.whole().area, 40.0 * w, places=6)
+        m = p.mouths()
+        self.assertEqual(len(m), 2)
+        a = np.asarray(m[0])
+        self.assertGreater(float(a[:, 0].min()), -1e-5)                           # (the face stands on its part in the tube)
+        self.assertAlmostEqual(float(a[:, 0].max()), 3.0, places=3)
+        self.assertEqual(round(m[1][0][0], 6), 40.0)                               # (the other mouth: the line across)
+        ap = p.approaches()
+        self.assertIs(ap[0], q)
+        self.assertTrue(ap[0].contains(shapely.Point(1.0, 1.5)) and not ap[0].contains(shapely.Point(-5.0, 5.0)))
+        self.assertEqual(p.what()["openings"], ["survey", None])
+
+    def test_a_line_across_the_mouth_or_a_round_tube_takes_none(self):
+        across = lambda box: [np.array([(0.5, -3.0, 207.0), (0.5, 6.0, 207.0)])]    # (a headwall's line)
+        self.assertEqual(tt.opened(made(ground=hill(207.0)), (), across).opening_from, [None, None])
+        far = lambda box: [np.asarray(u_wall(apex=3.0, low=10.0, high=16.0))]       # (a wall beside, off the track)
+        self.assertEqual(tt.opened(made(ground=hill(207.0)), (), far).opening_from, [None, None])
+        self.assertEqual(tt.opened(made(ground=hill(215.0)), (), self.walls).opening_from, [None, None])
+
+    def test_a_fact_opens_a_mouth_the_survey_leaves(self):
+        fact = {"at": [0.0, 1.5], "opening": [[x, y] for x, y, _ in self.U], "source": "traced"}
+        p = tt.opened(made(ground=hill(207.0)), [fact], lambda box: [])
+        self.assertEqual(p.opening_from, ["fact", None])
+        elsewhere = {**fact, "opening": [[x + 200.0, y] for x, y, _ in self.U]}
+        self.assertEqual(tt.opened(made(ground=hill(207.0)), [elsewhere], None).opening_from, [None, None])
+        both = tt.opened(made(ground=hill(207.0)), [fact], self.walls)
+        self.assertEqual(both.opening_from, ["survey", None])                      # (the survey's first)
+
+    def test_the_box_reaches_out_under_a_rounded_end_over_the_tracks(self):
+        # (the half ellipse starts 2 m out of OSM's portal: at the portal its sides stand 1.53 m from the tracks, 0.5 m
+        # further out 1.74 m, CLEAR or more: the box reaches out to there, and its end beside the opening is clear)
+        U = u_wall(apex=2.0, low=-2.0, high=5.0, start=-2.0)
+        p = tt.opened(made(ground=hill(207.0)), (), lambda box: [np.asarray(U)])
+        self.assertEqual((p.opening_from, p.ext), (["survey", None], [0.5, 0.0]))
+        self.assertAlmostEqual(float(p.A.p[0, 0]), -0.5)
+        self.assertAlmostEqual(p.whole().area, 40.5 * (3.0 + 2 * tt.SIDE), places=6)
+        face = pts_of(tt.tunnel(p, hill(207.0)), tt.HEADWALL)
+        end = face[np.abs(face[:, 0] + 0.5) < 1e-6]
+        self.assertTrue(len(end) and np.all((end[:, 1] <= -1.7 + 1e-6) | (end[:, 1] >= 4.7 - 1e-6)))
+        narrow = u_wall(low=-1.5, high=4.5)                                          # (never CLEAR of them: no cutting's end)
+        self.assertEqual(tt.opened(made(ground=hill(207.0)), (), lambda box: [np.asarray(narrow)]).opening_from, [None, None])
+
+    def test_in_the_opening_the_cutting_round_it_the_box(self):
+        import shapely
+        p = tt.opened(made(ground=hill(207.0)), (), self.walls)
+        runs = tt.tunnel(p, hill(207.0))
+        q = p.openings[0].buffer(-0.01)
+        box = pts_of(runs, tt.BOXED).reshape(-1, 3, 3)
+        top = box[np.all(np.abs(box[:, :, 2] - (200.0 + tt.BOX)) < 1e-6, axis=1)]
+        area = sum(shapely.Polygon(t[:, :2]).area for t in top)
+        self.assertAlmostEqual(area, p.outline().area, delta=0.05)                # (the roof is the roofed outline's)
+        mids = box.mean(1)
+        self.assertFalse(any(q.contains(shapely.Point(x, y)) for x, y, _ in mids))  # (no wall, no roof in the opening)
+        floor = pts_of(runs, tt.FLOOR["road"]).reshape(-1, 3, 3).mean(1)
+        self.assertFalse(any(q.contains(shapely.Point(x, y)) for x, y, _ in floor))
+        face = pts_of(runs, tt.HEADWALL)
+        on_u = face[np.abs(face[:, 0]) > 0.01]
+        on_u = on_u[on_u[:, 0] < 10.0]
+        self.assertAlmostEqual(float(on_u[:, 0].max()), 3.0, places=3)             # (the face on the half circle ...)
+        self.assertAlmostEqual(float(on_u[:, 2].min()), 200.0 + tt.BOX)            # (... from the roof up)
+        self.assertAlmostEqual(float(on_u[:, 2].max()), 207.05)
+        end = face[np.abs(face[:, 0]) < 1e-6]
+        self.assertAlmostEqual(float(end[:, 2].min()), 199.7)                      # (the box's end beside it, from the floor)
+        self.assertTrue(np.all((end[:, 1] < -1.9) | (end[:, 1] > 4.9)))
+        tri = np.asarray(tt.roof(p), float)
+        self.assertFalse(any(q.contains(shapely.Point(*t[:, :2].mean(0))) for t in tri))
+
+    def test_the_ground_at_the_rails_in_an_opening_is_no_ground_in_the_tube(self):
+        import shapely
+        p = tt.opened(made(ground=hill(207.0)), (), self.walls)
+        q = p.openings[0]
+
+        def ground(xs, ys):   # (the cutting's floor in the opening, the street over the box elsewhere)
+            return np.where(shapely.contains_xy(q, np.asarray(xs, float), np.asarray(ys, float)), 200.0, 207.0)
+        self.assertEqual(tt.measure(p, ground)["inside"], 0.0)
+        self.assertGreater(tt.measure(made(ground=hill(207.0)), ground)["inside"], 1.0)
+
+
 class Agree(unittest.TestCase):
     def test_the_metres_where_the_ground_lies_in_the_tube_or_over_the_rails_before_a_mouth(self):
         before, after = ([(-30.0, 0.0), (0.0, 0.0)], Z), ([(40.0, 0.0), (70.0, 0.0)], Z)
