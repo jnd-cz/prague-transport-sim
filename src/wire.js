@@ -275,6 +275,32 @@ export function wireFromFile(file, tracks = null) {
     }
     return false;
   };
-  return { ...W, drops: file.drops.filter(ours), impossible: file.impossible.filter(ours), lifts: file.lifts.filter(ours),
+  // (on a track its own wire as the build has it along every edge, the neighbours' at one height with it where it is
+  // lowered: the file's `along`, every 2 m, the nearest point within ALONG_NEAR m whose rail is within ALONG_LEVEL m;
+  // the low points' rule answers beside the tracks, and on a track it knew no other track's wire: Královka's and
+  // Výtoň's neighbours stood up to 0.30 m apart, tools/edge_wire.py share, #1145)
+  const AC = 2, ALONG_NEAR = 1.2, ALONG_LEVEL = 1.0, along = new Map();
+  for (const [x, y, zr, h] of file.along || []) {
+    const k = Math.floor(x / AC) * 2000003 + Math.floor(y / AC);
+    if (!along.has(k)) along.set(k, []);
+    along.get(k).push([x, y, zr * u, h * u]);
+  }
+  const over = (x, y, zr) => {
+    if (along.size) {
+      let best = null, bd = ALONG_NEAR;
+      for (let ix = Math.floor((x - ALONG_NEAR) / AC); ix <= Math.floor((x + ALONG_NEAR) / AC); ix++) {
+        for (let iy = Math.floor((y - ALONG_NEAR) / AC); iy <= Math.floor((y + ALONG_NEAR) / AC); iy++) {
+          for (const p of along.get(ix * 2000003 + iy) || []) {
+            if (Math.abs(p[2] - zr) > ALONG_LEVEL) continue;
+            const d = Math.hypot(p[0] - x, p[1] - y);
+            if (d <= bd) { bd = d; best = p; }
+          }
+        }
+      }
+      if (best) return best[3];
+    }
+    return W.over(x, y, zr);
+  };
+  return { ...W, over, drops: file.drops.filter(ours), impossible: file.impossible.filter(ours), lifts: file.lifts.filter(ours),
     ceilings: { count: 0, lifted: [], lowest }, fromFile: true };
 }
