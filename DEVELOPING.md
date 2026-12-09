@@ -972,11 +972,12 @@ batch L's data; the model holds a crown as a spike and reads most trees too low,
 of the register's 76,601 plants stand). OSM's woods are filled by the build too (`tile_trees.wood_trees`, #1145: a
 tree per 90 m2, 400 a wood at most, each at its own place on a grid over the city's frame; the register has none
 there), and IPR's solid that is a stop's surveyed shelter is left out (`tile_objects.surrogate`, the rule of
-`src/buildings.js`, #889). **A line's world on the tiles' objects** (#1145): `?line=N&ground=tiles&objects=tiles` draws
-the buildings and the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail
+`src/buildings.js`, #889). **A line's world on the tiles' objects** (#1145), the default since #1145 (the user,
+2026-12-09; `?ground=line` the line's own world as built at the start before, `?objects=line` the line's own objects
+on the tiles' ground, which the checks compare): a line's page draws the buildings and the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail
 window is 400 m; what stands on a tile needs none of its ground), and `buildWorld` then builds only the bridge models
-and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWeather`). Off by default until the
-every-line checks pass with it; `tools/test_line_tile_objects.py` holds it. The bridge models are cut for the tiles by the build
+and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWeather`);
+`tools/test_line_tile_objects.py` holds it. The bridge models are cut for the tiles by the build
 (`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
@@ -1017,7 +1018,7 @@ two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of tr
 has one anchor, as a line's world draws them: at the build's wire height, no span where a structure stands in its way
 (the track pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
 of another (surveyed, placed or the rule's for another run) is that one, and a span is every track it passes
-(`tools/catenary.py` `fold`, `cross`, #1145). The line game under `?ground=tiles&objects=tiles` draws these and its
+(`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
 city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
 

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Route } from './route.js';
 import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
-import { buildWorld, uploadWorld, WORLD_PARTS } from './world.js';
+import { buildWorld, uploadWorld, worldParts } from './world.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
@@ -83,10 +83,13 @@ if (params.get('line') === CITY) {
 let lineId = params.get('line');
 try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage unavailable */ }
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
+// The city's tiles by default (#1145): their ground, and the objects on it as the window holds them, not built from
+// the line's files at the start. `?ground=line`: the line's own world as before; `?objects=line`: the line's own
+// objects on the tiles' ground (the checks compare them). (src/lineFiles.js reads the same two.)
+if (!params.has('ground')) params.set('ground', 'tiles');
+if (params.get('ground') === 'tiles' && !params.has('objects')) params.set('objects', 'tiles');
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
-// (`?objects=tiles`, with the tiles' ground: the buildings and the trees drawn from the city's tiles as the window
-// holds them, not built from the line's files at the start, #1145)
 const tileObjects = tiled && params.get('objects') === 'tiles';
 // (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
 for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin', 'features.json']), 'dtm.json', 'signals.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
@@ -114,7 +117,8 @@ const SALOON = 'assets/passengers/t3-saloon.json';
 load.prefetch(SALOON);
 // (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
 // 300 before); the bar shares them with the downloads by time)
-load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
+const PARTS = worldParts(tileObjects); // (the world's parts and their weights, the tiles' where they draw the objects)
+load.plan([['terrain', 850], ['profile', 40], ['world', PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the line's files: src/lineFiles.js)
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
@@ -253,7 +257,7 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // The world is built once (in the loading step 'world'); the weather only sets the sky, the light, the
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
-  await load.parts(WORLD_PARTS);
+  await load.parts(PARTS);
   if (data.features || tileObjects) loadFurniturePack(); // (the tiles draw the furniture too, #1145)
   // (what the tiles of this build hold in the line's place: the bridge models where the build cut them for the tiles,
   // the zebras' paint and the survey's decks where the index names their layers; the street detail, furniture, shelters

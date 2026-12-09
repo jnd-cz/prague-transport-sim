@@ -108,6 +108,14 @@ export const WORLD_PARTS = [
   ['zebras', 120, 'roads'], ['bridges + tunnels', 20, 'roads'], ['buildings', 7300, 'buildings'],
   ['trees', 640, 'wires'], ['catenary', 180, 'wires'],
 ];
+// The same parts where the city's tiles draw the objects (the default, #1145): line 17, the median of 3 loads as a
+// player loads it (tools/bench/load_times.py --plain, 2026-12-09); the buildings, trees and zebras are the tiles', and
+// the catenary only the spans the game reads
+const TILED_MS = { 'tracks + tunnel roads': 1170, 'terrain mesh': 0, 'DTM streets': 40, 'OSM roads': 460, 'track bed + rails': 600,
+  'track support': 490, zebras: 0, 'bridges + tunnels': 20, buildings: 0, trees: 0, catenary: 60 };
+export function worldParts(tiled) {
+  return tiled ? WORLD_PARTS.map(([name, ms, label]) => [name, TILED_MS[name] ?? ms, label]) : WORLD_PARTS;
+}
 
 // onPart(name): called (and awaited) after each part, so a loading screen can show the progress.
 // The world is the same in every weather: group.userData.setWeather(w) sets it (src/weather.js).
