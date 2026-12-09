@@ -695,6 +695,10 @@ def track_streets(L, road, box):
     inbox = (c[:, 0] >= box[0][0]) & (c[:, 0] <= box[1][0]) & (c[:, 1] >= box[0][1]) & (c[:, 1] <= box[1][1])
     on = inbox & np.isfinite(zc)
     on[on] = shapely.contains_xy(road, c[on, 0], c[on, 1])
+    # (a track in a tunnel of its own governs no street: under Barrandov's roundabout the survey's road, level 0 over the
+    # tube, took the rails' level from the tracks 9 m under it, and the carriageway lay in a trench round the tube, #1152)
+    if L.get("tubes") is not None and on.any():
+        on[on] = ~shapely.contains_xy(L["tubes"], c[on, 0], c[on, 1])
     out = []
     for a, b in runs(on):
         if b - a >= 10:
@@ -2227,6 +2231,22 @@ def square_name(i, j):
     return f"{i}_{j}"
 
 
+def city_tubes(root, dtm):
+    """The city's tunnels built in a cut and covered, in plan (one polygon, or None): tools/tile_tunnels.py's square tubes,
+    TUBE_PAST m past their outlines. A track in one runs under the street over it, not in it (track_streets, #1152)."""
+    import shapely
+    import tile_tunnels
+    import wall_lines
+    if not all(os.path.exists(os.path.join(root, "data", f"city.{n}.json")) for n in ("graph", "heights", "structures")):
+        return None
+    lidar = wall_lines.ipr_lidar()
+    ps = [p for p in tile_tunnels.city_plans(lidar, root, dtm=dtm)[0] if p.shape == "square"]
+    return shapely.union_all([p.outline() for p in ps]).buffer(TUBE_PAST) if ps else None
+
+
+TUBE_PAST = 1.0  # m past a tube's outline: a track's centre this near is in the tube
+
+
 def city_inputs(box=None, root=ROOT):
     """(the city's survey with the areas reaching within CITY_ROUND of `box` only, the city's tracks as strings): the
     city in a line's place (#715 step 4, stage C). The files are read once a process. The whole survey as one context
@@ -2239,7 +2259,7 @@ def city_inputs(box=None, root=ROOT):
             dtm = json.load(fh)
         b = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
                       for a in dtm["areas"]], float).reshape(-1, 4)
-        _CITY.update(root=root, dtm=dtm, bounds=b, strings=edge_strings.Strings.load(root))
+        _CITY.update(root=root, dtm=dtm, bounds=b, strings=edge_strings.Strings.load(root), tubes=city_tubes(root, dtm))
     dtm, b = _CITY["dtm"], _CITY["bounds"]
     if box is not None:
         m = CITY_ROUND
@@ -2255,7 +2275,7 @@ def context(ln, box=None):
     from ipr_dtm import IprDtm
     if str(ln) == CITY:   # (no route: the graph's tracks, tools/edge_strings.py)
         dtm, strings = city_inputs(box)
-        L = {"line": CITY, "strings": strings}
+        L = {"line": CITY, "strings": strings, "tubes": _CITY.get("tubes")}
     else:
         dtm = json.load(open(os.path.join(ROOT, "data", f"line{ln}.dtm.json"), encoding="utf-8"))
         L = json.load(open(os.path.join(ROOT, "data", f"line{ln}.json"), encoding="utf-8"))

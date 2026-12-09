@@ -10,6 +10,7 @@
 // cause (`km15`). `curveEnd`: how far past a curve's end its limit runs (`restriction-past`), and `descents`: the steep
 // stretches and what is posted on them, now that a slope itself sets no speed.
 import { FROG, trackworkStretches } from '/src/speedRules.js';
+import { T3 } from '/src/tram.js';
 
 const STEP = 5;
 const SMALL_RADIUS = 25;   // m (data/truth.json `small-radius-speed`)
@@ -17,6 +18,14 @@ const STEEP = -0.045;      // the steepest grades the game used to limit by them
 const SHORT = 3;           // m: half the short radius estimate for a curve's end, against the game's 8
 
 function round(v, k = 2) { return Math.round(v * 10 ** k) / 10 ** k; }
+
+// A metre's curve and posted speed by the game's rule, to name what holds a limit: tools/edge_limits.py design_speed
+// (the limits themselves are the build's, read along the route: src/edgeLimits.js, #1056). `r` the radius, `cant` m.
+export function designSpeed(game, s, r = game.route.radiusAt(s), cant = game.route.cantAt(s)) {
+  const f = game.opts.speedFacts, { osm } = game.route._speedInfo(s);
+  const v = r < SMALL_RADIUS ? f.smallRadius : Math.max(f.smallRadius, Math.floor(Math.sqrt((f.curveAccel + cant * 9.81 / 1.5) * r) * 3.6));
+  return Math.min(osm ? Math.min(osm, T3.vMax * 3.6) : f.general, v);
+}
 
 function kmBy(values) {
   const out = {};
@@ -30,8 +39,8 @@ function causes(game) {
   const route = game.route, n = game.limits.values.length, curve = new Float32Array(n).fill(99), posted = new Float32Array(n).fill(99);
   for (let m = 0; m < n * STEP; m++) {
     const i = Math.floor(m / STEP), info = route._speedInfo(m);
-    posted[i] = Math.min(posted[i], info.osm ? Math.min(info.osm, route.speedTop) : 50);
-    curve[i] = Math.min(curve[i], route.curveSpeed(m));
+    posted[i] = Math.min(posted[i], info.osm ? Math.min(info.osm, T3.vMax * 3.6) : 50);
+    curve[i] = Math.min(curve[i], designSpeed(game, m, route._radius(m)));
   }
   const switches = new Float32Array(n).fill(99);
   for (const e of trackworkStretches(game.switches, game.track.trackwork, game.opts.speedFacts)) {
@@ -75,7 +84,7 @@ function curvesUnder(game, radius) {
       rMin = Math.min(rMin, r);
     } else if (from !== null) {
       const onSwitch = game.switches.some((w) => w.s > from - 15 && w.s < s + 15);
-      out.push({ from, to: s, r: round(rMin, 1), v: route.curveSpeed((from + s) / 2), onSwitch,
+      out.push({ from, to: s, r: round(rMin, 1), v: designSpeed(game, (from + s) / 2, route._radius((from + s) / 2)), onSwitch,
                  street: streetAt(game, (from + s) / 2), between: stopsAround(game, (from + s) / 2) });
       from = null; rMin = 1e9;
     }
@@ -150,11 +159,11 @@ function curveEnds(game) {
   const shortSpeed = (m) => {
     const a = route.heading(m - SHORT, SHORT), b = route.heading(m + SHORT, SHORT);
     const t = Math.acos(Math.max(-1, Math.min(1, a.hx * b.hx + a.hy * b.hy)));
-    return route._designSpeed(m, t > 1e-4 ? 2 * SHORT / t : 1e6, route.cantAt(m));
+    return designSpeed(game, m, t > 1e-4 ? 2 * SHORT / t : 1e6);
   };
-  const posted = (m) => { const o = route._speedInfo(m).osm; return o ? Math.min(o, route.speedTop) : 50; };
+  const posted = (m) => { const o = route._speedInfo(m).osm; return o ? Math.min(o, T3.vMax * 3.6) : 50; };
   for (let m = 1; m < L; m++) {
-    const held = (x) => route.curveSpeed(x) < posted(x);
+    const held = (x) => designSpeed(game, x, route._radius(x)) < posted(x);
     if (lim.at(m) >= posted(m) || !held(m) && lim.at(m - 1) >= posted(m - 1)) continue;
     let e = m;
     while (e + 1 < L && lim.at(e + 1) < posted(e + 1)) e++;

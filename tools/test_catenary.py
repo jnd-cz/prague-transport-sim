@@ -165,6 +165,14 @@ class City(unittest.TestCase):
     def test_a_bridge_of_an_edge_drawn_against_the_run(self):
         g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
         recs = C.city_records(g, flat(g), [], spans=[[], [[20, 70]]])  # (the run's 130 to 180 m)
+        # (in a tunnel of its own the rule stands none: the wire hangs from the roof, #1152)
+        free = C.city_records(g, flat(g), [])
+        tube = C.city_records(g, flat(g), [], tubes=[[[40, 90]]] + [[] for _ in g["edges"]["a"][1:]])
+        self.assertTrue(any(o["edge"] == 0 and 40 <= o["span"] <= 90 for o in free))
+        self.assertFalse(any(o["edge"] == 0 and 40 <= o["span"] <= 90 for o in tube))
+        self.assertEqual(len([o for o in free if o["edge"] != 0]), len([o for o in tube if o["edge"] != 0]))
+        s = {"tunnels": [[[0, 10], [13, 40], [60, 80]], [[5, 9]]], "tunnel_kinds": [["tube", "tube", "hall"], ["hall"]]}
+        self.assertEqual(C.tube_runs(s), [[[0, 40]], []])
         on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
         self.assertEqual(on, [17, 17, 42, 42, 67, 67])  # (the run's 133, 158 and 183 m; within 4 m of the bridge's ends counts)
 

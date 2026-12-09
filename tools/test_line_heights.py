@@ -711,6 +711,73 @@ class Neighbour(unittest.TestCase):
         self.assertEqual(ha.snap_to_neighbour([a]), 0)
 
 
+def sag(s, a=150.0, b=240.0, depth=1.0):
+    """A dip of `depth` m between a and b m along (Trebenicka's track in its tube, #1152)."""
+    return depth * math.sin(math.pi * (s - a) / (b - a)) if a <= s <= b else 0.0
+
+
+class Floor(unittest.TestCase):
+    """A track that leaves the survey's floor in a tunnel while the track beside it keeps to it (#1152)."""
+
+    def tracks(self, f=lambda s: 100 + .02 * s - sag(s), g=lambda s: 100 + .02 * s):
+        return chain([(0, 0), (400, 0)], f), chain([(0, 3.2), (400, 3.2)], g)
+
+    def floor(self, chs, d, x0=140.0, x1=250.0, level=-1):
+        import json
+        path = Path(d) / 'city.dtm.json'
+        z = lambda x: 100 + .02 * x - .1  # noqa: E731  (the tram's floor 0.1 m under the rails, as the grade)
+        path.write_text(json.dumps({'areas': [{'c': 'tram', 'l': level, 'r': [
+            [x0, -2.1, z(x0)], [x1, -2.1, z(x1)], [x1, 5.5, z(x1)], [x0, 5.5, z(x0)]]}]}))
+        return quiet(ha.tunnel_floors, chs, path)
+
+    def test_a_sag_under_the_floor_takes_the_track_besides_height(self):
+        import tempfile
+        a, b = self.tracks()
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.floor([a, b], d), 2 * 22)
+        n = ha.off_the_floor([a, b])
+        self.assertGreater(n, 10)
+        self.assertEqual(len(ha.FLOOR_LOG), n)
+        for x in a.bins:
+            if abs(x['z'] - x['tunnel_floor'] if x['tunnel_floor'] is not None else 0) > ha.FLOOR_WITH:
+                self.fail(f"{x['s']}: {x['z']:.2f} over a floor at {x['tunnel_floor']:.2f}")
+            if sag(x['s']) > .5:
+                self.assertAlmostEqual(x['z'], 100 + .02 * x['s'], delta=.01)
+        self.assertTrue(all(abs(x['z'] - (100 + .02 * x['s'])) < 1e-9 for x in b.bins))
+
+    def test_their_offset_is_carried(self):
+        import tempfile
+        a, b = self.tracks(g=lambda s: 100.15 + .02 * s)
+        with tempfile.TemporaryDirectory() as d:
+            self.floor([a, b], d)
+        self.assertGreater(ha.off_the_floor([a, b]), 10)
+        for x in a.bins:
+            if sag(x['s']) > .5:
+                self.assertAlmostEqual(x['z'], 100 + .02 * x['s'], delta=.01)
+
+    def test_both_off_the_floor_stay(self):
+        # (the last corners at a mouth carry the street's height over the tube: both tracks lie under them alike)
+        import tempfile
+        a, b = self.tracks(g=lambda s: 100 + .02 * s - sag(s))
+        with tempfile.TemporaryDirectory() as d:
+            self.floor([a, b], d)
+        self.assertEqual(ha.off_the_floor([a, b]), 0)
+
+    def test_a_lone_track_a_short_dip_and_the_ground_level_stay(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            a, b = self.tracks()
+            self.floor([a], d)
+            self.assertEqual(ha.off_the_floor([a]), 0)
+            a, b = self.tracks(f=lambda s: 100 + .02 * s - sag(s, 190, 200))
+            self.floor([a, b], d)
+            self.assertEqual(ha.off_the_floor([a, b]), 0)
+            a, b = self.tracks()
+            self.assertEqual(self.floor([a, b], d, level=0), 0)
+            self.assertEqual(ha.off_the_floor([a, b]), 0)
+            self.assertEqual(quiet(ha.tunnel_floors, [a, b], Path(d) / 'none.json'), 0)
+
+
 class Sources(unittest.TestCase):
     def hump(self, both=False, flags=()):
         # (#344, line 9 at Sídliště Řepy: one track's DI humped up to 0.97 m over the lidar for 90 m, the archive and the

@@ -37,6 +37,20 @@ BLEND_REACH = 20.0    # m: the survey's pull fades in and out over this (per poi
 TOWARD_AGREE, TOWARD_OTHER = 0.08, 0.5  # m: survey and lidar this near agree (else the lidar alone); a lidar this far from the
                                         # archive is another level (a deck, a wall), no evidence for the rail
 NEIGHBOUR_LOG = []    # (xy, height) of the heights the last snap_to_neighbour moved: reports/line-heights.json
+UNDERGROUND = ('road', 'sidewalk', 'island', 'tram', 'paved', 'cycle')  # the city survey's areas under the ground's level a
+                      # track lies on: a tunnel's floor (tools/tile_tunnels.py survey_levels)
+OFF_FLOOR = 0.5       # m: a track this far over or under the survey's floor in a tunnel ...
+FLOOR_WITH = 0.3      # m: ... (its stretch: as far as it stays this far off) takes the height of the track beside it, if
+                      # that one lies this near the floor there ...
+FLOOR_RUN = 3         # bins: ... over this many bins. Calibrated on the city's top of rail every 2 m against the floor
+                      # under it (data/city.heights.json of graph dd3fa0d9, 606 samples on 52 areas, 2026-12-09, #1152):
+                      # Barrandov's two tunnels and Vysehrad's lie within -0.18 ... +0.29 m of their floors, as does one of
+                      # Trebenicka's tracks; the other, DI's alone (the six records' classes alike), sags under it by up
+                      # to 1.09 m over 85 m, the two tracks agreeing within 2 cm at both mouths. Elsewhere two lone
+                      # samples lie 0.55-0.70 m off, a single bin each
+FLOOR_STREET = 2.5    # m: a floor this far from the rail is no floor: the last corners at a mouth carry the street's height
+                      # over the tube (1.8-2.4 m over both of Trebenicka's tracks)
+FLOOR_LOG = []        # (xy, height) of the heights the last off_the_floor moved: reports/line-heights.json
 STEP_ANSWERS = []     # the maintainer's answers on the step review: data/truth.json trackHeights.stepAnswers
 STEP_REACH = 70.0     # m: the stretch a step card showed either side of its place
 IGNORE_ANSWERS = []  # the maintainer's answers that drop heights: data/truth.json radiusAnswers with `ignore` (load_ignore_answers)
@@ -705,6 +719,90 @@ def snap_to_neighbour(chs):
     return len(moved)
 
 
+def tunnel_floors(chs, path=None):
+    """Each bin's `tunnel_floor`: the height of the city survey's floor under the ground's level at its point (data/city.dtm.json,
+    the areas of UNDERGROUND: a tunnel's), filled from its outline as the page fills an area; None where it lies on none.
+    Returns the bins with one."""
+    path = path or STREET
+    bins = [x for c in chs for x in c.bins]
+    for x in bins:
+        x['tunnel_floor'] = None
+    if not path.exists():
+        return 0
+    import numpy as np
+    import cross_level
+    # (survey_tris takes the ground level's areas: these are handed to it as on it)
+    areas = [{**a, 'l': 0} for a in json.loads(path.read_text(encoding='utf-8'))['areas']
+             if (a.get('l') or 0) < 0 and a.get('c') in UNDERGROUND]
+    bins = [x for x in bins if x['xy']]
+    if not areas or not bins:
+        return 0
+    xy = np.array([x['xy'] for x in bins], float)
+    for x, v in zip(bins, cross_level.sample_tris(cross_level.survey_tris(areas), xy[:, 0], xy[:, 1]).tolist()):
+        x['tunnel_floor'] = None if v != v else v
+    return sum(x['tunnel_floor'] is not None for x in bins)
+
+
+def _height_at(c, t):
+    """Chain c's staged height t m along it, from the bins within BIN m; None where it has none there."""
+    near = sorted((x['s'], x['z']) for x in c.bins if x['z'] is not None and abs(x['s'] - t) <= BIN)
+    if not near:
+        return None
+    a = max(0, bisect.bisect_right([s for s, _ in near], t) - 1)
+    b = min(a + 1, len(near) - 1)
+    (sa, za), (sb, zb) = near[a], near[b]
+    return za if a == b or sb == sa else za + (zb - za) * (t - sa) / (sb - sa)
+
+
+def off_the_floor(chs):
+    """In a tunnel, a track that leaves the survey's floor while the track beside it keeps to it takes that track's height,
+    their offset where both keep to it carried (#1152: Trebenicka's, whose DI sags 1 m under the floor and the track beside
+    it). snap_to_neighbour does not see it: the sag is longer than SMOOTH_WAVELENGTH, and its smooth line follows it."""
+    def off(x):
+        return x['z'] is not None and x.get('tunnel_floor') is not None and FLOOR_WITH < abs(x['z'] - x['tunnel_floor']) < FLOOR_STREET
+    tree = shapely.STRtree([c.line for c in chs])
+    moved = []
+    for ci, c in enumerate(chs):
+        n, k = len(c.bins), 0
+        while k < n:
+            if not off(c.bins[k]):
+                k += 1
+                continue
+            e = k
+            while e + 1 < n and off(c.bins[e + 1]):
+                e += 1
+            run, k = list(range(k, e + 1)), e + 1
+            if len(run) < FLOOR_RUN or max(abs(c.bins[i]['z'] - c.bins[i]['tunnel_floor']) for i in run) <= OFF_FLOOR:
+                continue
+            pairs = {}
+            for i in run:
+                best = beside(chs, tree, ci, c.bins[i])
+                z = None if best is None else _height_at(chs[best[1]], best[2])
+                if z is not None and abs(z - c.bins[i]['tunnel_floor']) <= FLOOR_WITH:
+                    pairs[i] = z
+            if len(pairs) < FLOOR_RUN:
+                continue
+            # (the two tracks' offset where this one keeps to the floor or has none, within 50 m of the stretch)
+            s0, s1 = c.bins[run[0]]['s'], c.bins[run[-1]]['s']
+            calm = []
+            for j, x in enumerate(c.bins):
+                if run[0] <= j <= run[-1] or x['z'] is None or not x['xy'] or not s0 - 50 <= x['s'] <= s1 + 50:
+                    continue
+                if x.get('tunnel_floor') is not None and abs(x['z'] - x['tunnel_floor']) > FLOOR_WITH:
+                    continue
+                best = beside(chs, tree, ci, x)
+                z = None if best is None else _height_at(chs[best[1]], best[2])
+                if z is not None:
+                    calm.append(x['z'] - z)
+            calm.sort()
+            dz = calm[len(calm) // 2] if len(calm) >= FLOOR_RUN else 0.0
+            moved += [(i, c, pairs[i] + dz) for i in pairs]
+    for i, c, z in moved:
+        c.bins[i]['z'] = z
+    FLOOR_LOG[:] = [(c.bins[i]['xy'], round(z, 3)) for i, c, z in moved]
+    return len(moved)
+
+
 def apply(chs):
     """The rules in front of the smoother and the solve, in their order, each printing what it did (line_heights `main`)."""
     print(f'{answered_ignore(chs)} heights dropped along a stretch by an answer ({len(IGNORE_ANSWERS)} answers that drop heights)', flush=True)
@@ -718,5 +816,8 @@ def apply(chs):
     print(f'{street_heights(chs)} bins with a paved area of the city survey under them', flush=True)
     print(f'{archive_before_lidar(chs)} heights took the lidar where an archive record surveyed before it stood over or lay under it', flush=True)
     print(f'{snap_to_neighbour(chs)} heights took the neighbouring track\'s at a step or dip', flush=True)
+    on = tunnel_floors(chs)
+    print(f'{off_the_floor(chs)} heights took the neighbouring track\'s where they left the survey\'s floor in a tunnel '
+          f'({on} bins on one)', flush=True)
     print(f'{answered_ground(chs)} heights took the ground, or part way to it, in {len(GROUND_ANSWERS)} areas an answer has '
           f'follow the ground', flush=True)

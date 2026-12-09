@@ -34,7 +34,8 @@ structures under every edge (edge_structures: data/city.decks.json) and its cros
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
 stage C), and the contact wire's height over every edge, lower under a structure (edge_wire: data/city.wire.json,
-#1059). Then per line:
+#1059). The city's steps run each when the steps whose files it reads have ended (WAITS, WAITS_AFTER: side by side
+where they read nothing of each other, #1157). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
@@ -51,13 +52,14 @@ lines' lift, so it runs after them all), then line_structures per line (the span
 built top of rail, #480) and cross_level (the cross level of paved track where the road tilts across it: it reads the
 opposite track's offset and the spans, #538), and for lines with surveyed streets street_profile (the street surfaces
 generated from profiles, data/lineN.streets.*, #512: they read the built top of rail and the survey's areas), then per
-line, one line after another (a line's ground takes up to 21 GB, ground_mesh.PEAK_GB), ground_mesh (data/lineN.ground.*:
+line, the lines side by side as memory holds them (GROUND_GB each, #1157) and beside the city's steps that read the
+heights, but for its street surface, which runs after both with the memory to itself, ground_mesh (data/lineN.ground.*:
 it reads the street surfaces), network (data/lineN.network.json: it reads the ground file, #658) and build_id (the line
 file's CRC-32 into the provenance of the files the page loads with it, which refuses a set of two builds, #702), then the
 validation report (tools/validation.py, #23). On a line with surveyed streets the steps after dtm need its survey file:
 a step that reads it and finds none stops the build (tools/step_inputs.py, #701). The ground reads the city mesh from the
 machine cache (tools/city_terrain.py: outside the checkout, so its key is declared in the step's record); where the
-mesh of the current inputs is not there, city_terrain.py builds it first (13 min, 15 GB). Last, a rebuild of every line
+mesh of the current inputs is not there, city_terrain.py builds it from the pits on, beside the heights (15 min, 15 GB). Last, a rebuild of every line
 (a batch's) builds the city's tiles whose key changed and publishes every tile as the page fetches it (city_ground.py
 --city --build --changed --publish: data/tiles/TILE.ground.bin and data/tiles.json, #715 stage D; then tile_objects.py
 the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
@@ -184,6 +186,7 @@ def run_step(label, st, log, phase0=None, phase="line", needs=(), declared=None)
         timeline(label, st, t, None, "skip")
         return st[0], round(time.time() - t), "skip", f"as run {rec['when']}, {rec['secs']:.0f} s", key, rec, False
     tmp = CACHE.tmp_record(key)
+    timeline(label, st, t, None, "start")
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run(CACHE.command(PY, st[0], st[1:], tmp), cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env=env)
     rec = CACHE.save(key, tmp, log, declared) if r.returncode == 0 else None
@@ -196,12 +199,15 @@ def run_step(label, st, log, phase0=None, phase="line", needs=(), declared=None)
 def timeline(label, st, t, rec, code):
     """A step's line in reports/rebuild/timeline.jsonl as it ends: where (a line or the city), the step and its
     arguments, its start (s since the epoch), seconds, CPU seconds and peak GB (its record's, tools/stepcache.py), exit or
-    "skip" (#1041)."""
+    "skip" (#1041). A step that runs also gets a line as it starts, exit "start" with its start alone: with steps side
+    by side the overview reads what runs now from the starts no end answers (#1157)."""
     if TIMELINE is None:
         return
     import json
     row = {"where": label, "step": st[0][:-3], "args": st[1:], "start": round(t, 1), "secs": round(time.time() - t, 1),
            "cpu": rec.get("cpu") if rec else None, "peak_gb": rec.get("peak_gb") if rec else None, "exit": code}
+    if code == "start":
+        row = {k: row[k] for k in ("where", "step", "args", "start", "exit")}
     with TIMELINE_LOCK:
         TIMELINE.write(json.dumps(row) + "\n")
         TIMELINE.flush()
@@ -325,36 +331,150 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
+              # (the curvature, the cant, the speeds, the routes, the placement's stops, the heights' gradients; #1056)
+              (["edge_limits.py"], "edge_limits.log", "the speed limits and boards per edge and direction"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
               # (the built top of rail, the bridge models, the posted clearances; #1059)
               (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge")]
 
 
+# What each of the city's steps waits for, by its tool: the steps of its list whose files it reads (#1157). A step
+# starts when those have ended, so the ones that read nothing of each other run side by side: in batch N's rebuild the
+# 23 steps before the lines took 37 min one after another on one core, their longest chain (the graph, its speeds, the
+# platforms, the survey, the styles, the beds) 21. A file two steps write (data/city.dtm.json: dtm --city, then
+# deck_fit --city after the heights) is its last writer's in the list. tools/test_rebuild.py holds the table against
+# what each step read in its last recorded run: a step that reads another's file without naming it here fails there.
+WAITS = {
+    "track_graph": (), "tram_feed": (),
+    "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
+    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
+    "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
+    "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
+    "edge_drive": ("track_graph", "graph_routes"),
+    "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),
+    "ipr_track_scheme": ("track_graph", "city_platforms"),
+    "edge_styles": ("dtm", "ipr_track_scheme", "osm_speeds", "graph_structures"),
+    "edge_beds": ("dtm", "edge_styles"),
+    "edge_cant": ("city_platforms", "graph_routes", "ipr_track_scheme", "osm_speeds", "graph_structures"),
+    "features": ("cant", "dtm", "city_platforms", "graph_structures"),
+    "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed"),
+    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
+    "junctions": ("city_heads", "street_graph", "graph_routes"),
+}
+# (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it; the
+# limits and the wire read neither the decks nor the cross level and run beside the street surface)
+WAITS_AFTER = {
+    "deck_fit": (), "edge_limits": (), "edge_wire": (),
+    "edge_structures": ("deck_fit",), "edge_cross_level": ("deck_fit", "edge_structures"),
+    "street_profile": ("deck_fit", "edge_structures", "edge_cross_level"),
+}
+STEP_GB = 2.0   # (a step with no record of its peak: the city's steps hold 0.4 to 6 GB)
+
+
+def room_gb():
+    """The memory the steps side by side may hold together: what is free now, less 4 GB for the rest of the machine;
+    None where the machine does not say."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from sysinfo import available_gb
+    free = available_gb()
+    return None if free is None else max(STEP_GB, free - 4.0)
+
+
+def by_need(steps, waits, run, gb=lambda st: STEP_GB, most=None, room=None, ended=()):
+    """The steps [(step, log, what)] each started once the steps it waits for (waits[its tool's name]) have ended, as
+    many side by side as `most` (half the cores) and as `room` GB hold by each step's `gb` (a step larger than the room
+    runs alone); run(step, log) is run_step's result. After a step fails no other starts; those running end. ended:
+    the steps of an earlier call that these may wait for.
+    Returns (the results in the list's order, of the steps that ran; the first failed step's (step, log, what) or None)."""
+    most = most or max(1, (os.cpu_count() or 2) // 2)
+    name = lambda st: st[0][:-3]  # noqa: E731
+    unknown = {w for st, _, _ in steps for w in waits[name(st)]} - {name(st) for st, _, _ in steps} - set(ended)
+    assert not unknown, f"steps waited for that the list does not hold: {sorted(unknown)}"
+    done, running, res, failed = set(ended), {}, {}, []
+    cv = threading.Condition()
+
+    def work(item):
+        st, log, _ = item
+        try:
+            r = run(st, log)
+        except BaseException as e:  # (a thread's exception would leave the others waiting for ever)
+            r = (st[0], 0, f"{type(e).__name__}: {e}", "", None, None, True)
+        with cv:
+            res[name(st)] = r
+            del running[name(st)]
+            if r[2] in (0, "skip"):
+                done.add(name(st))
+            else:
+                failed.append(item)
+            cv.notify_all()
+
+    left = list(steps)
+    with cv:
+        while left or running:
+            started = False
+            for item in list(left):
+                if failed:
+                    break
+                n = name(item[0])
+                if not set(waits[n]) <= done or len(running) >= most:
+                    continue
+                need = gb(item[0])
+                if running and room is not None and sum(running.values()) + need > room:
+                    continue
+                left.remove(item)
+                running[n] = need
+                threading.Thread(target=work, args=(item,), daemon=True).start()
+                started = True
+            if failed and not running:
+                break
+            if not running and not started:
+                raise AssertionError(f"steps that wait for each other: {[name(i[0]) for i in left]}")
+            if not started or failed:
+                cv.wait()
+    return [res[name(st)] for st, _, _ in steps if name(st) in res], (failed[0] if failed else None)
+
+
+def last_gb(label):
+    """A step's peak memory in its last recorded run (STEP_GB without one), for by_need."""
+    def gb(st):
+        recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
+        return float(recs[0].get("peak_gb") or STEP_GB) if recs else STEP_GB
+    return gb
+
+
 def city():
-    """The city's track graph and what lies along it, once, before the lines (CITY): a line's build may take its route
-    from the timetable's routes over the graph (build_line.py --from-routes, #715 step 2)."""
-    t, times = time.time(), []
+    """The city's track graph and what lies along it, once, before the lines (CITY), each step when what it reads
+    stands (WAITS): a line's build may take its route from the timetable's routes over the graph (build_line.py
+    --from-routes, #715 step 2)."""
+    t = time.time()
     os.makedirs(os.path.join(ROOT, "reports", "rebuild"), exist_ok=True)
-    for st, log, what in CITY:
-        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"))
-        if times[-1][2] not in (0, "skip"):
-            return f"{what}: FAILED, see reports/rebuild/{log}"
+    times, fail = by_need(CITY, WAITS, lambda st, log: run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"),
+                          gb=last_gb("city"), room=room_gb())
+    if fail:
+        return f"{fail[2]}: FAILED, see reports/rebuild/{fail[1]}"
     with open(os.path.join(ROOT, "reports", "rebuild", "city.summary.log"), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [t_[0][:-3] for t_ in times if t_[6]]
     return f"the city's track graph: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
+MESH, MESH_EX = None, ThreadPoolExecutor(1)   # (city_mesh() under way since the pits: heights() starts it, ground() takes it)
+
+
 def heights(lines):
     """IPR's pits under the survey's streets (tools/ipr_pits.py: one file for the city from every line's survey, read by
     every step after it, #867), then the top of rail of the lines rebuilt (tools/line_heights.py), after all their steps;
-    what reads it per line, and last the city's steps that do (CITY_AFTER)."""
+    what reads it per line. The city's steps that read it (CITY_AFTER) are city_after()'s."""
     t = time.time()
     log = os.path.join(ROOT, "reports", "rebuild", "ipr_pits.log")
     times = [run_step("city", ["ipr_pits.py"], log, phase="heights")]
     if times[-1][2] not in (0, "skip"):
         return f"IPR's pits of {', '.join(lines)}: FAILED, see reports/rebuild/ipr_pits.log"
+    # (the city mesh the ground reads, from the pits on: its inputs are the rasters, the pits' fills, OSM and DI's
+    # network, none of them the heights'; 15 min of batch N in which nothing else ran, #1157)
+    global MESH
+    MESH = MESH_EX.submit(city_mesh)
     log = os.path.join(ROOT, "reports", "rebuild", "heights.log")
     times.append(run_step("heights", ["line_heights.py", *lines], log, phase="heights"))
     if times[-1][2] not in (0, "skip"):
@@ -383,14 +503,37 @@ def heights(lines):
             times.append(run_step(f"line{line}", ["street_profile.py", "--build", line], log, phase="heights", needs=needs(line)))
             if times[-1][2] not in (0, "skip"):
                 return f"street surfaces of line {line}: FAILED, see reports/rebuild/line{line}.street_profile.log"
-    for st, name, what in CITY_AFTER:
-        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", name), phase="heights"))
-        if times[-1][2] not in (0, "skip"):
-            return f"{what}: FAILED, see reports/rebuild/{name}"
     with open(os.path.join(ROOT, "reports", "rebuild", "heights.summary.log"), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [t[0][:-3] for t in times if t[6]]
     return f"heights and structures of {', '.join(lines)}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
+
+
+# The city's step after the heights that takes the machine's memory by itself: its pool counts its workers by the
+# memory free at its start (street_profile.CITY_WORKER_GB: ten workers, 28.8 GB in batch N), so it runs once the lines'
+# ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157).
+ALONE = ("street_profile",)
+
+
+def city_after(alone=False):
+    """The city's steps that read the top of rail (CITY_AFTER), after the lines' heights, each when what it reads
+    stands (WAITS_AFTER): the decks' fit, the structures and the cross level in a chain, the limits and the wire
+    beside them: main() runs these beside the lines' ground, which reads none of their files. alone: the street
+    surface (ALONE), after both."""
+    t = time.time()
+    sts = [x for x in CITY_AFTER if (x[0][0][:-3] in ALONE) == alone]
+    times, fail = by_need(sts, WAITS_AFTER,
+                          lambda st, log: run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"),
+                          gb=last_gb("city"), room=room_gb(),
+                          ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
+    if fail:
+        return f"{fail[2]}: FAILED, see reports/rebuild/{fail[1]}"
+    name = "city_streets.summary.log" if alone else "city_after.summary.log"
+    with open(os.path.join(ROOT, "reports", "rebuild", name), "w", encoding="utf-8") as f:
+        f.write(summary(times))
+    ran = [t_[0][:-3] for t_ in times if t_[6]]
+    what = "the city's street surface" if alone else "the city's structures, cross level, limits and wire"
+    return f"{what}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
 def city_mesh():
@@ -408,6 +551,7 @@ def city_mesh():
     log = os.path.join(ROOT, "reports", "rebuild", "city_terrain.log")
     print("the city mesh of the current inputs is not there: tools/city_terrain.py builds it (13 min, 15 GB)", flush=True)
     t = time.time()
+    timeline("city", ["city_terrain.py"], t, None, "start")
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", "city_terrain.py")], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT,
                            env=step_env("ground"))
@@ -418,22 +562,36 @@ def city_mesh():
         return city_terrain.cached()[1]
 
 
+GROUND_GB = 13.0   # a line's ground at its peak as measured (batch N: 11.1, 11.9, 11.9, 5.6, 5.4 GB; #1157)
+
+
 def ground(lines):
-    """Each line's ground, the network on it and the build ID (ground_steps), one line after another after the heights
-    and the street surfaces of all of them (the ground reads both)."""
+    """Each line's ground, the network on it and the build ID (ground_steps), after the heights and the street surfaces
+    of all of them (the ground reads both). The lines side by side, as many as free memory holds at GROUND_GB each
+    (#1157: a line's steps read and write its own files alone; one after another they took 56 min of batch N on one
+    core). The city mesh: the one heights() started building, or built now."""
+    global MESH
     t = time.time()
-    mesh = city_mesh()
+    mesh, MESH = (MESH.result() if MESH else city_mesh()), None
     if mesh is None:
         return f"ground of {', '.join(lines)}: FAILED, the city mesh: see reports/rebuild/city_terrain.log"
-    times, failed = [], []
-    for line in lines:
+
+    def one(line):
+        times = []
         for st in ground_steps(line):
             log = os.path.join(ROOT, "reports", "rebuild", f"line{line}.{st[0][:-3]}.log")
             times.append(run_step(f"line{line}", st, log, phase="ground", needs=needs(line),
                                   declared={"city mesh": mesh} if st[0] == "ground_mesh.py" else None))
             if times[-1][2] not in (0, "skip"):
-                failed.append(f"line {line} at {st[0]}, see reports/rebuild/line{line}.{st[0][:-3]}.log")
-                break  # (the line's network and ID wait for its ground; the next line goes on)
+                # (the line's network and ID wait for its ground; the other lines go on)
+                return times, f"line {line} at {st[0]}, see reports/rebuild/line{line}.{st[0][:-3]}.log"
+        return times, None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from sysinfo import workers
+    with ThreadPoolExecutor(workers(GROUND_GB, most=len(lines))) as ex:  # (threads only wait on the step processes)
+        got = list(ex.map(one, lines))
+    times = [x for ts, _ in got for x in ts]
+    failed = [f for _, f in got if f]
     with open(os.path.join(ROOT, "reports", "rebuild", "ground.summary.log"), "w", encoding="utf-8") as f:
         f.write(f"city mesh {mesh}\n" + summary(times))
     if failed:
@@ -453,6 +611,24 @@ TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the v
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 
 
+def after_lines(built):
+    """What follows the lines' own steps, as main() runs it: the heights and what reads them per line; then, side by
+    side (#1157), the city's steps that read the heights (city_after) and the lines' ground (ground): neither reads a
+    file the other writes; then the city's street surface with the memory to itself (ALONE); then, for a batch's
+    rebuild, the city's tiles, which read both. The summaries."""
+    out = [heights(built)]
+    if "FAILED" in out[-1]:
+        return out
+    with ThreadPoolExecutor(2) as ex:   # (threads only wait on the step processes)
+        a, g = ex.submit(city_after), ex.submit(ground, built)
+        out += [a.result(), g.result()]
+    if "FAILED" not in out[-2]:
+        out.insert(-1, city_after(alone=True))   # (the ground's summary stays last of the three, as it ran last before)
+    if not any("FAILED" in r for r in out) and sorted(built) == sorted(ALL_LINES):   # (a batch's: one line's run builds none)
+        out.append(city_tiles())
+    return out
+
+
 def city_tiles():
     """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
     (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
@@ -460,6 +636,7 @@ def city_tiles():
     a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are)."""
     log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
     t = time.time()
+    timeline("city", CITY_TILES, t, None, "start")
     with open(log, "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", CITY_TILES[0]), *CITY_TILES[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -468,6 +645,7 @@ def city_tiles():
         return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
     # (the buildings, walls and trees cut to the tiles, their heights from the ground just published: #715 stage D step 5)
     t2 = time.time()
+    timeline("city", TILE_OBJECTS, t2, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_objects.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_OBJECTS[0]), *TILE_OBJECTS[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -475,6 +653,7 @@ def city_tiles():
     if r.returncode:
         return "the city's tiles: the objects FAILED, see reports/rebuild/tile_objects.log"
     t3 = time.time()
+    timeline("city", TILE_TRACKS, t3, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_tracks.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TRACKS[0]), *TILE_TRACKS[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -482,6 +661,7 @@ def city_tiles():
     if r.returncode:
         return "the city's tiles: the tracks FAILED, see reports/rebuild/tile_tracks.log"
     t4 = time.time()
+    timeline("city", TILE_FEATURES, t4, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_features.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_FEATURES[0]), *TILE_FEATURES[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -489,6 +669,7 @@ def city_tiles():
     if r.returncode:
         return "the city's tiles: the placed objects FAILED, see reports/rebuild/tile_features.log"
     t5 = time.time()
+    timeline("city", TILE_ZEBRAS, t5, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_zebras.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_ZEBRAS[0]), *TILE_ZEBRAS[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -496,6 +677,7 @@ def city_tiles():
     if r.returncode:
         return "the city's tiles: the zebras FAILED, see reports/rebuild/tile_zebras.log"
     t6 = time.time()
+    timeline("city", TILE_TUNNELS, t6, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_tunnels.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TUNNELS[0]), *TILE_TUNNELS[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -503,6 +685,7 @@ def city_tiles():
     if r.returncode:
         return "the city's tiles: the tunnels FAILED, see reports/rebuild/tile_tunnels.log"
     t7 = time.time()
+    timeline("city", TILE_DECKS, t7, None, "start")
     with open(os.path.join(ROOT, "reports", "rebuild", "tile_decks.log"), "w", encoding="utf-8") as f:
         r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_DECKS[0]), *TILE_DECKS[1:]], cwd=ROOT, stdout=f,
                            stderr=subprocess.STDOUT, env=step_env("ground"))
@@ -512,11 +695,13 @@ def city_tiles():
     return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
 
 
-def full_time(lines, par, side=None):
+def full_time(lines, par, side=None, gside=1):
     """(the seconds a run of these lines takes when every step runs, the steps with no record), from each step's last
-    recorded run in the step cache (#815): the city's steps in order; each line's steps before, beside (the longest
-    group) and after; the lines one after another, or with --parallel side by side, `side` at a time (the longest
-    line, or their sum over `side`); then the heights and structures, and the ground, as main() runs them. A rebuild
+    recorded run in the step cache (#815): the city's steps by what they wait for (the longest chain, #1157); each
+    line's steps before, beside (the longest group) and after; the lines one after another, or with --parallel side by
+    side, `side` at a time (the longest line, or their sum over `side`); then the heights and what reads them per line;
+    then the longer of the city's steps after them and the lines' ground, `gside` lines at a time; then the city's
+    street surface, as main() runs them. A rebuild
     whose cache skips steps takes less: its time rule then never ends it early, and a full one is measured against
     what a full one takes (the history's median of 'rebuild.py' mixed both: 50 min, against 141 for a full run)."""
     missing = []
@@ -530,7 +715,14 @@ def full_time(lines, par, side=None):
 
     def seq(label, sts):
         return sum(t(label, st) for st in sts)
-    city = seq("city", [st for st, _, _ in CITY])
+
+    def chain(sts, waits):
+        """The longest chain of the steps, each after what it waits for (the lists name a step after those)."""
+        end = {}
+        for st in sts:
+            end[st[0][:-3]] = t("city", st) + max([end[w] for w in waits.get(st[0][:-3], ()) if w in end] or [0.0])
+        return max(end.values() or [0.0])
+    city = chain([st for st, _, _ in CITY], WAITS)
     per = []
     for line in lines:
         first, groups, then = steps(line, say=False)
@@ -540,14 +732,17 @@ def full_time(lines, par, side=None):
         lined = max(max(per), sum(per) / max(1, side or len(lines)))
     else:
         lined = sum(per)
-    heights = t("city", ["ipr_pits.py"]) + t("heights", ["line_heights.py", *lines]) + seq("city", [st for st, _, _ in CITY_AFTER])
+    heights = t("city", ["ipr_pits.py"]) + t("heights", ["line_heights.py", *lines])
     for line in lines:
         heights += t(f"line{line}", ["line_structures.py", "--line", line]) + t(f"line{line}", ["cross_level.py", "--line", line])
         if line in DTM and line not in HOLD:
             heights += t(f"line{line}", ["street_profile.py", "--build", line])
-    ground = sum(seq(f"line{line}", ground_steps(line)) for line in lines)
+    per = [seq(f"line{line}", ground_steps(line)) for line in lines]
+    ground = max(max(per), sum(per) / max(1, gside)) if per else 0.0
+    after = max(ground, chain([st for st, _, _ in CITY_AFTER if st[0][:-3] not in ALONE], WAITS_AFTER))
+    after += seq("city", [st for st, _, _ in CITY_AFTER if st[0][:-3] in ALONE])
     tiles = CITY_TILES_S if sorted(lines) == sorted(ALL_LINES) else 0.0
-    return city + lined + heights + ground + tiles, missing
+    return city + lined + heights + after + tiles, missing
 
 
 def expect(lines, par, median=None, out=sys.stdout):
@@ -556,7 +751,7 @@ def expect(lines, par, median=None, out=sys.stdout):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from sysinfo import workers
     try:
-        secs, missing = full_time(lines, par, workers(2.5, most=len(lines)) if par else None)
+        secs, missing = full_time(lines, par, workers(2.5, most=len(lines)) if par else None, workers(GROUND_GB, most=len(lines)))
     except (OSError, ValueError, KeyError) as e:  # (no raw/: the build itself says so; the estimate is not its business)
         print(f"rebuild: no expected time from the step cache ({e}); the history's: "
               + (f"{median / 60:.0f} min" if median else "none"), file=out, flush=True)
@@ -621,11 +816,7 @@ def main():
     built = [line for line, r in zip(lines, results) if "FAILED" not in r]
     results.insert(0, first)
     if built:
-        results.append(heights(built))
-        if "FAILED" not in results[-1]:
-            results.append(ground(built))
-            if "FAILED" not in results[-1] and sorted(built) == sorted(ALL_LINES):   # (a batch's: one line's run builds none)
-                results.append(city_tiles())
+        results += after_lines(built)
     CACHE.hashes.save()
     n, size = CACHE.prune()
     print("\n".join(results))
@@ -653,6 +844,9 @@ if __name__ == "__main__":
     secs = expect(lines, par, expected(kind_of(sys.argv)))
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
     # while 2.5 GB a line built side by side, a line's ground (one at a time) and half the cores fit, #728, #702)
-    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB), "cores": max(1, (os.cpu_count() or 2) // 2)},
+    # (the lines' ground side by side, as many as memory holds now: what ground() will take, #1157)
+    from sysinfo import workers
+    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB, GROUND_GB * workers(GROUND_GB, most=len(lines))),
+                                    "cores": max(1, (os.cpu_count() or 2) // 2)},
                   expect=secs):
         main()

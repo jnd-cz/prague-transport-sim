@@ -94,6 +94,7 @@ export async function startCity(load, params) {
     });
   }
   if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
+  for (const t of tracks) if (t.zs) t.zStep = heights.step; // (m between the samples: the review's track sources lie on them, #1168)
   // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);

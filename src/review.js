@@ -18,7 +18,7 @@ import { cardChart } from './cardChart.js';
 import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
-import { fid, loadFindings, answerOf } from './reviewFindings.js';
+import { fid, storedOf, loadFindings, answerOf } from './reviewFindings.js';
 import { ReviewView, parseView, orbitOf } from './reviewView.js';
 
 const CARR = new Set(['road', 'tram', 'parking']), RAISED = new Set(['sidewalk', 'island', 'median', 'platform']);
@@ -460,7 +460,7 @@ body.review #gl { touch-action: none }
     // a note typed without a new answer is kept with the answer there is
     $('rvCard').addEventListener('change', (e) => {
       if (e.target.id !== 'rvNote' || this.cur < 0) return;
-      const f = this.list[this.cur], old = this.verdicts.get(fid(f));
+      const f = this.list[this.cur], old = storedOf(this.verdicts.items, f);
       if (old || e.target.value.trim()) this._record(f, old?.v ?? null, e.target.value.trim());
     });
     this.$ = $;
@@ -495,7 +495,7 @@ body.review #gl { touch-action: none }
     const height = this.findings.filter((f) => f.kind === 'trackheight');
     const across = height.length ? ` · track heights: ${height.filter((f) => this._answer(f)?.v).length} / ${height.length} answered across lines${this.otherAnswersReady ? '' : ' (loading or offline)'}` : '';
     const ruled = [...new Map(all.filter((f) => f.cls).map((f) => [f.cls.class, f.cls])).values()].reduce((a, c) => a + c.byRule, 0);
-    this.$('rvCount').textContent = `${all.filter((f) => this.verdicts.get(fid(f))?.v).length} / ${all.length} done${ruled ? ` · ${ruled} more decided by the rule` : ''}${across}`;
+    this.$('rvCount').textContent = `${all.filter((f) => storedOf(this.verdicts.items, f)?.v).length} / ${all.length} done${ruled ? ` · ${ruled} more decided by the rule` : ''}${across}`;
     this.$('rvList').innerHTML = this.list.slice(0, 400).map((f, i) => {
       const w = this.where(f.x, f.y);
       const r = this._answer(f);
@@ -508,7 +508,7 @@ body.review #gl { touch-action: none }
   }
 
   _answer(f) {
-    const local = this.verdicts.get(fid(f)), other = f.kind === 'trackheight' ? this.otherAnswers?.[fid(f)] : null;
+    const local = storedOf(this.verdicts.items, f), other = f.kind === 'trackheight' ? this.otherAnswers?.[fid(f)] : null;
     return answerOf(f, other && (!local || (other.t || 0) > (local.t || 0)) ? other : local);
   }
 
@@ -714,7 +714,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // removed (✕) or the point placed again. (Kept only while the answer stayed the same, it was lost when
   // an answer button followed the placing: 10 of 10 on line 22's stop signs, 2026-11-04, #258)
   _record(f, v, note, extra = null) {
-    const w = this.where(f.x, f.y), old = this.verdicts.get(fid(f));
+    const w = this.where(f.x, f.y), old = storedOf(this.verdicts.items, f);
     if (this.todo) this.kept.add(fid(f));
     const placed = extra || (v && (old?.px !== undefined || old?.pts) ? { ...(old.px !== undefined ? { px: old.px, py: old.py } : {}),
       ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}), ...(old.pts ? { pts: old.pts } : {}), ...(old.rm ? { rm: old.rm } : {}) } : {});
@@ -891,14 +891,37 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
 
   // the height the photo lies at under (x, y): flat, its plane; draped and shown, the drape there (the ground smoothed:
   // a pin on the raw ground stood beside the photo's rails seen at an angle, #1046); else the ground
-  _markZ(x, y) {
+  // a mark's height: the photo's where it is draped, the mark's own (`own`, the build's), else the ground's; on the
+  // city's tiles the ground of a tile held, the card's height until its tile comes, and the card drawn again then
+  _markZ(x, y, own) {
     if (this.layers.flat) return this._planeZ();
     if (this.orthoMesh?.visible) {
       const ray = new THREE.Raycaster(new THREE.Vector3(x, 1e4, -y), new THREE.Vector3(0, -1, 0));
       const h = ray.intersectObject(this.orthoMesh)[0];
       if (h) return h.point.y - 0.05;
     }
-    return this.ground.at(x, y);
+    if (typeof own === 'number') return own;
+    return this.groundOr(x, y, this.list[this.cur]?.z, 'card', () => {
+      if (this.hlSoon) return;
+      this.hlSoon = setTimeout(() => { this.hlSoon = null; if (this.cur >= 0) { this._highlight(this.list[this.cur]); this._render(); this.dirty = true; } }, 50);
+    });
+  }
+
+  // The ground at (x, y). On the city's tiles a place's ground comes with its tile: where it is not held yet, `fallback`
+  // (else the last height read anywhere, src/cityMain.js cityGround), and `redo` called when the tile comes, once a tile
+  // and `tag` (marks stood under the ground or in the air, #1168).
+  groundOr(x, y, fallback, tag, redo) {
+    if (!this.data.city) return this.ground.at(x, y);
+    const lk = this.ground.lookup, z = lk.height(x, y);
+    if (z !== null && z !== undefined) return z;
+    const G = lk.g, k = G.keyAt(x, y), key = `${tag}|${k}`;
+    this.waitingFor ??= new Set();
+    // (a tile held with no ground at the point, or none there at all, is not waited for: its ground is the one there is)
+    if (G.tiles.has(k) && !G.lookups.has(k) && !this.waitingFor.has(key)) {
+      this.waitingFor.add(key);
+      G.later(x, y, () => { this.waitingFor.delete(key); redo(); });
+    }
+    return fallback ?? this.ground.at(x, y);
   }
 
   // the flat photo's plane: the selected finding's height (the one being placed on), else the target's
@@ -919,7 +942,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
         ...(r0?.pts ? r0.pts : r0?.px !== undefined ? [[r0.px, r0.py]] : []).map(([x, y]) => ({ x, y, color: PLACED })),
         ...(r0?.px2 !== undefined ? [{ x: r0.px2, y: r0.py2, color: PLACED }] : [])])];
     for (const m of marks) {
-      const z = this._markZ(m.x, m.y), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
+      const z = this._markZ(m.x, m.y, m.z), mat = new THREE.MeshBasicMaterial({ color: m.color || '#ffffff', depthTest: false, side: THREE.DoubleSide });
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6).translate(0, 2, 0), mat);
       pin.position.set(m.x, z, -m.y);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), mat);
@@ -1183,10 +1206,20 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     const pos = [], col = [], c = new THREE.Color();
     for (const t of this.data.tracks || []) {
       c.set(TRACK_COLORS[t.src] || '#ffffff');
+      // (the city's records carry their rails' heights, a sample each `zStep` m along the edge, src/cityTracks.js: the
+      // ground under an edge far off is not held, and read the last height read anywhere, #1168)
+      const zs = t.zs && t.zStep ? t.zs : null;
+      const zAt = (d, x, y) => {
+        if (!zs) return this.ground.at(x, y);
+        const f = Math.min(zs.length - 1, d / t.zStep), i = Math.min(zs.length - 2, Math.floor(f));
+        return zs.length < 2 ? zs[0] : zs[i] + (zs[i + 1] - zs[i]) * (f - i);
+      };
+      let d = 0;
       for (let i = 1; i < t.p.length; i++) {
-        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i];
-        pos.push(x0, this.ground.at(x0, y0) + 0.3, -y0, x1, this.ground.at(x1, y1) + 0.3, -y1);
+        const [x0, y0] = t.p[i - 1], [x1, y1] = t.p[i], l = Math.hypot(x1 - x0, y1 - y0);
+        pos.push(x0, zAt(d, x0, y0) + 0.3, -y0, x1, zAt(d + l, x1, y1) + 0.3, -y1);
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        d += l;
       }
     }
     const g = new THREE.BufferGeometry();

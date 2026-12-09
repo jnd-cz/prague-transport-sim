@@ -673,8 +673,8 @@ def build(LINE, SOURCES=(), root=ROOT, place=None):
 
 
 def tree_crowns(root, F, box):
-    """The tree register's trees (raw/geoportal/cells, the snapshot's cached answers of tools/geoportal.py's TREES in
-    S-JTSK, geoportal.VP_KIND's trees) within box (x0, y0, x1, y1, local metres), each a crown of zps_decks.CROWN m
+    """The tree register's trees (raw/geoportal/cells, the snapshot's cached answers of tools/geoportal.py's TREES as
+    lat/lon since #1155, geoportal.VP_KIND's trees) within box (x0, y0, x1, y1, local metres), each a crown of zps_decks.CROWN m
     round its trunk: what stands over a deck where IPR's surface model sees a canopy, not the deck (#1018). Read here:
     tools/geoportal.py runs beside this step, its line file is not there yet."""
     import glob
@@ -684,18 +684,18 @@ def tree_crowns(root, F, box):
     from geoportal import VP_KIND
     trees = {k for k, v in VP_KIND.items() if v == "tree"}
     pts = {}
-    for path in glob.glob(os.path.join(root, "raw", "geoportal", "cells", "trees5514_*.json")):
+    for path in glob.glob(os.path.join(root, "raw", "geoportal", "cells", "trees_*.json")):
         with open(path, encoding="utf-8") as fh:
             for ft in json.load(fh).get("features", []):
                 if ft.get("attributes", {}).get("kod_vp") not in trees:
                     continue
                 g = ft.get("geometry") or {}
                 for p in g.get("points") or ([[g["x"], g["y"]]] if "x" in g else []):
-                    pts[(round(p[0], 2), round(p[1], 2))] = p  # (a tree in two cells' answers once)
+                    pts[(round(p[0], 7), round(p[1], 7))] = p  # (a tree in two cells' answers once; lon, lat)
     if not pts:
         return []
     P = np.array(list(pts.values()), float)
-    x, y = F.from_jtsk(P[:, 0], P[:, 1])
+    x, y = F.xy(P[:, 1], P[:, 0])
     x, y = np.asarray(x, float), np.asarray(y, float)
     keep = (x >= box[0]) & (x <= box[2]) & (y >= box[1]) & (y <= box[3])
     return list(shapely.buffer(shapely.points(x[keep], y[keep]), zps_decks.CROWN))

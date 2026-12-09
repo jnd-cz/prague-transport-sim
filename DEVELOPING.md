@@ -128,8 +128,13 @@ All lines share one frame: S-JTSK metres from the Marian column (`tools/geo.py`)
 
 The whole chain for a line (logs in `reports/rebuild/`): `build_line` first, then its independent steps
 side by side; `--parallel` also builds the lines side by side, as many as free memory holds (~2.5 GB each).
-A line takes ~2-4 min to its street surfaces; then its ground (4-10 min a line, up to 21 GB), the network on it and
-the build ID, one line after another (#702):
+A line takes ~2-4 min to its street surfaces; then its ground (5-15 min a line, 5 to 12 GB), the network on it and
+the build ID (#702), the lines side by side as free memory holds them (`rebuild.GROUND_GB`). The city's steps run
+each when the steps whose files it reads have ended (`rebuild.WAITS`, `WAITS_AFTER`; `test_rebuild.py` holds the
+table against what each step read in its last recorded run), the city mesh is built beside the heights, and the
+city's steps after the heights run beside the lines' ground, but for the street surface, which sizes its pool by
+the memory free at its start and so runs after both (#1157: batch N's 4 h 10 min were mostly one core; the
+step cache's last runs give 2 h 24 min for the same steps so ordered, the tiles as before):
 
 ```bash
 python -P -E tools/rebuild.py 17 22          # or all lines: python -P -E tools/rebuild.py --parallel
@@ -252,6 +257,7 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
 | `loop_rests` (once) | `city.rests.json` | where the timetable's trams rest at the termini between their trips (#1161): each terminus's tracks side by side over its lines' ways round, else the first stop, each track's front and room, each line's track by `loopTracks` or the maintainer's rule (the room its waiting trams take, `singleCars`); after `graph_routes` and `stop_depots` (the feed's runs, 4 s). The log compares the rule with the recorded facts; `tools/loop_tracks_review.py` cuts the cards from it |
 | `city_placement` (once) | `city.placement.json` | what stands on the track per edge and direction (#1025): the signals with their rules' outputs, the stops with their signs and stop points, OSM's crossings and the roads over the track, by `placement.py`'s rules along every timetable route and, for the edges no route takes, the track through them; after `city_platforms`, `dtm --city` and `tram_feed` (2.5 min). `--check` sets the five lines' own direction beside their line files, every difference with its case, and counts the second direction (`reports/city_placement.check.json`) |
+| `edge_limits` (once, after the lines' heights) | `city.limits.json` | the speed limits and boards on every edge per direction (#1056): the page's rules until then (`src/route.js` `speedLimits`, `src/speedRules.js`, `src/speedSigns.js` `planSigns`) once for every track. The limits as stretches [from, to, km/h] along the edge that may reach past its ends onto a route's next piece: the curves' and posted speeds (`base`, and `gentle` at the autopilot's milder curves), the switches', crossings' and places' stretches (`fine`) and the turning loops' paths; the boards planned along every timetable route, each a place [edge, m] with `dir` and the ends a route must come onto its edge by (`from`). It reads `city.heights.json` (the gradient boards), so it runs in CITY_AFTER; 15 s. The page reads both along its route (`src/edgeLimits.js`); `tools/test_edge_limits.py` holds them to the page's old rules (`tools/edge_limits_ref.js`) on the five lines, each metre and board that differs by its cause |
 | `street_graph` (once) | `city.roads.json`, `city.footways.json` | the city's road and footway graphs beside the track graph (#16): OSM's ways in the city's tiles split where two share a node, nodes by OSM's node IDs; one record per crossing of a road or a footway with the track, and of a footway with a road, with its places on each graph; the junctions (OSM's nodes joined by short edges) and each approach's stop place (OSM's, before a zebra, back along the street, else the junction's edge, #1035); the survey's sidewalks along the streets (its district packages in `raw/dtm`). 80 s; `--stats` gives the numbers per line |
 | `city_heads` (once) | `city.heads.json` | the tram, car and walkers' heads where they stand, each with its controller (#1035, #33; the car and walkers' on the road and footway graphs, `tools/street_heads.py`): each tram head of `city.placement.json` in use tied to the crossings of `city.roads.json` it guards and to its pole (the maintainer's placed pole, else the survey's signal point nearest the spot it is expected at, else at the crossing it guards, else that spot); a car head per approach into a signalled junction, two walkers' heads per segment of a walk across a street (the survey's areas, `city.dtm.json`, part it at islands) (`--review`, `--street-review` and their `--import`: the sets by rule and sample that calibrate the rules). 10 s; `--stats` gives the counts per line |
 | `junctions` (once) | `city.junctions.json` | each junction's controller (#33, `src/junction.js`): its signal groups from `city.heads.json`, the conflicts between their movements, and the trolley wire contacts along the timetable's routes (check-in at the stop before, check-out past the junction). The line game runs each signal of one on that program (`src/lineJunctions.js`; `?junctions=0`, or without the file, the old fixed cycles). 50 s |
@@ -571,6 +577,17 @@ names one that is not there) or linked at the author's address (`--url` for an u
 each with its MP3 as `fallback` and its master as `master`, and every file's size and hash. `--check` checks a pack
 as it is (`tools/test_sound_encode.py` runs it on the shipped one). The format:
 [docs/vehicles.md](docs/vehicles.md#sound-packs).
+
+The built-in Czech stop announcements (#894) are packed by `python -I tools/announcements.py`.
+The contributor builder `tools/announcement_pack.py` is described in the
+[announcement pack authoring guide](docs/announcement-packs.md).
+Fetch the published city and line files first. The announcement manifest records the pinned PID
+name inventory separately from the timetable snapshot used to build the game's routes.
+Pass `--inventory-gtfs PATH --inventory-only` to preview a new archive, then omit
+`--inventory-only` to use it. A run without `--inventory-gtfs` reuses the recorded inventory.
+Keep the `--cache` directory of lossless Chirp WAV masters between builds. Missing masters use
+`--project` and Google Cloud application default credentials. FFmpeg encodes both pack formats
+from the WAVs. The manifest indexes each complete clip by byte offset and length.
 
 ### Performance on players' machines
 
@@ -919,9 +936,9 @@ starts and finishes (first on the page: maintainer, #1142), what waits for the u
 questions, issues labelled `needs-user`, the review sets' unanswered findings counted as the review directory counts
 them), the agents' sessions of the last 48 h and the board. A running job shows its share of its expected time and the
 steps in its turn; a running rebuild also its steps (#1142, `rebuild_progress`), read from its checkout's
-`reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the step logs written since the
-run began that no ended step names (the lines' steps side by side; of the city's and the heights', one after another,
-the newest), each with the time and the last line of its output and its last recorded seconds from the step cache. A
+`reports/rebuild/`: those ended by `timeline.jsonl`, and those running now, which are the starts in it that no end
+answers (`rebuild.py` writes a line as a step starts, #1157; for a timeline without them, an older checkout's, the
+step logs written since the run began that no ended step names), each with the time and the last line of its output and its last recorded seconds from the step cache. A
 log's line is cut to 160 characters and the home folder in it written `~`. Then the sites and the data (#1142): each
 deploy target's last deploy (its version, when, the data snapshot, the site's files and bytes as served, what that
 deploy sent, a failed one since), and the built data's and the sources' current snapshots with their dates and sizes
@@ -1326,7 +1343,8 @@ the pinned #291 and only proposes.
   `heavy.py --expect`, what `headless.py` plans from its runs' times, or the median of the same kind's last full
   runs (a command's script and its option names) in `history.jsonl` beside the tickets. `rebuild.py` states what a
   full run of its lines takes, from each step's last recorded run in the step cache (`rebuild.full_time`: the
-  city's steps, the lines one after another or side by side, the heights, the ground), at least the history's median
+  city's steps by their longest chain, the lines one after another or side by side, the heights, the longer of the
+  ground and the city's steps beside it, the city's street surface), at least the history's median
   where steps have no record: a rebuild whose cache skips steps runs under it, a full one is measured against a
   full one (the median of `rebuild.py` mixed both, 50 min against 141 for a full run; the estimate before each full
   run this week: 111 min for one of 110, 162 for one of 141, 160 for 2026-12-02's evening run). `--no-limit`
