@@ -27,6 +27,9 @@ RULED = {"issue": 258, "line": "17", "classes": [
     {"class": "d", "rule": "s", "members": 5, "answered": 1, "against": 1, "splitBy": "k", "into": ["d/a"]},
     {"class": "d/a", "parent": "d", "rule": "s (k: a)", "members": 5, "answered": 1, "against": 1, "cards": 1, "byRule": 3}],
     "findings": [{"x": 11.0, "y": 12.0, "kind": "stop", "class": "c"}, {"x": 13.0, "y": 14.0, "kind": "stop", "class": "d/a"}]}
+# (#1164: a set answered by card id, three cards on one point: one answer stored under the place before, carrying
+# the second card's id, and one under the third's id; the first has none)
+SHARED = {"issue": 1164, "answer_key": "id", "findings": [{"id": f"T|{n}", "kind": "loop track", "x": 1.0, "y": 2.0} for n in (1, 2, 3)]}
 OLD = {"issue": 107, "findings": [{"x": 9.0, "y": 9.0, "kind": "old"}]}  # (its issue closed, nothing answered: out of date)
 # (the deploy's time from version.json, #386: the index carries none)
 VERSION = {"commit": "abc1234", "deployed": "2026-11-05T15:00:42+01:00"}
@@ -40,6 +43,9 @@ INDEX = {"commit": "abc1234", "repo": "jnd-cz/prague-transport-sim", "lines": ["
                   {"file": "reports/review/test-ruled.json", "title": "By rule", "issue": 258, "waitsFor": 258,
                    "issueInfo": {"title": "Stop point at the stop sign", "state": "OPEN"}, "waitsForInfo": {"title": "Stop point at the stop sign", "state": "OPEN"},
                    "lines": ["17"], "findings": 2, "unknown": [], "classes": 2, "byRule": 22},
+                  {"file": "reports/review/test-shared.json", "title": "Shared", "issue": 1164, "waitsFor": 1164,
+                   "issueInfo": {"title": "One point", "state": "OPEN"}, "waitsForInfo": {"title": "One point", "state": "OPEN"},
+                   "lines": ["city"], "findings": 3, "unknown": []},
                   {"file": "reports/review/test-old.json", "title": "Old", "issue": 107, "waitsFor": 107,
                    "issueInfo": {"title": "Done long ago", "state": "CLOSED"}, "waitsForInfo": {"title": "Done long ago", "state": "CLOSED"},
                    "lines": ["9"], "findings": 1, "unknown": []},
@@ -54,7 +60,8 @@ INDEX = {"commit": "abc1234", "repo": "jnd-cz/prague-transport-sim", "lines": ["
 # answers as review mode stores them (src/reviewFindings.js fid: file|kind|x,y), in the line each set was opened with
 STORES = {"line17": {"items": {"file|stop|1.0,2.0": {"v": "right", "t": 1}, "file|stop|3.0,4.0": {"v": "unsure", "note": "hm", "t": 2},
                                "kerbs|sidewalk foot|1.0,2.0": {"v": "matches reality", "t": 1}}},
-          "line9": {"items": {"file|z|7.0,8.0": {"v": "ok", "t": 1}}}}
+          "line9": {"items": {"file|z|7.0,8.0": {"v": "ok", "t": 1}}},
+          "city": {"items": {"file|loop track|1.0,2.0": {"v": "outer", "id": "T|2", "t": 1}, "file|loop track|#T|3": {"v": "inner", "t": 2}}}}
 
 
 class Quiet(serve.NoCache):
@@ -98,7 +105,7 @@ def main():
             errors = []
             page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
             fulfil(page, {"reports/review/index.json": INDEX, "reports/review/test-a.json": A, "reports/review/test-b.json": B,
-                          "reports/review/test-old.json": OLD, "reports/review/test-ruled.json": RULED, "data/line17.dtm.json": {"findings": []}, "version.json": VERSION,
+                          "reports/review/test-old.json": OLD, "reports/review/test-ruled.json": RULED, "reports/review/test-shared.json": SHARED, "data/line17.dtm.json": {"findings": []}, "version.json": VERSION,
                           "_only": True}, STORES)
             page.goto(url)
             page.wait_for_function("() => window.reviewIndex", timeout=30000)
@@ -111,6 +118,8 @@ def main():
                   c["test-b.json"][0] == {"total": 2, "answered": 2, "unsure": 0, "noted": 0, "waiting": 0})
             check(f"{w}: a set by rule counts what its rules decide (#729)",
                   c["test-ruled.json"][0] == {"total": 2, "answered": 0, "unsure": 0, "noted": 0, "waiting": 2, "byRule": 22, "classes": 2})
+            check(f"{w}: a set answered by card id: one point's three cards, two answered (#1164)",
+                  c["test-shared.json"][0] == {"total": 3, "answered": 2, "unsure": 0, "noted": 0, "waiting": 1})
             check(f"{w}: a missing set shows its error", c["test-gone.json"][1] == "HTTP 404")
             waiting = page.inner_html("#waiting")
             check(f"{w}: A's link opens line 17 with only the unanswered", 'href="index.html?line=17&amp;review=reports%2Freview%2Ftest-a.json&amp;todo"' in waiting)
@@ -124,7 +133,7 @@ def main():
             check(f"{w}: B among the answered, its closed issue marked", "test-b.json" in answered and "CLOSED" in answered and "test-b.json" not in waiting)
             q = page.inner_html("#questions")
             check(f"{w}: the PR's question without its Markdown", "PR #270" in q and "Autumn costs time: 3-5 min" in q and "**" not in q)
-            check(f"{w}: the status sums the waiting, not the out of date", "4 findings waiting in 4 of 6 sets" in page.inner_text("#status"))
+            check(f"{w}: the status sums the waiting, not the out of date", "5 findings waiting in 5 of 7 sets" in page.inner_text("#status"))
             check(f"{w}: the deploy's time from version.json", "index of the deploy of 2026-11-05 15:00 (abc1234)" in page.inner_text("#status")
                   and "at the deploy of 2026-11-05 15:00" in q)
             old = page.evaluate("() => window.reviewIndex.old")
