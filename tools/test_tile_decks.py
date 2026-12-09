@@ -128,19 +128,49 @@ class Over_a_track(unittest.TestCase):
         out, n = build([area("tram", 0, 40, -4, 4, lambda x, y: 199.87)], track())
         self.assertEqual(n["in space"], 0)
 
-    def test_a_deck_lies_under_the_heads_of_the_rails_it_carries(self):
+    def test_a_deck_at_a_track_lies_no_higher_than_the_street_beside_it(self):
+        street = 200.0 - td.STREET_BELOW
         d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 200.0)], track())
         T = d.top(0).reshape(-1, 3)
-        near, far = T[np.abs(T[:, 0] - 20.0) <= td.LAY_FULL], T[np.abs(T[:, 0] - 20.0) >= td.LAY_END]
-        self.assertTrue(np.allclose(near[:, 2], 200.0 - td.STREET_BELOW))
-        self.assertTrue(np.allclose(far[:, 2], 200.0))
-        between = T[(np.abs(T[:, 0] - 20.0) > td.LAY_FULL) & (np.abs(T[:, 0] - 20.0) < td.LAY_END)]
-        self.assertTrue(((between[:, 2] > 200.0 - td.STREET_BELOW) & (between[:, 2] < 200.0)).all())
+        near = np.abs(T[:, 0] - 20.0) <= td.CAP_REACH
+        self.assertTrue(near.any() and (~near).any())
+        self.assertTrue(np.allclose(T[near, 2], street))                     # (the rails stand out of it)
+        self.assertTrue(np.allclose(T[~near, 2], 200.0))
         pt, z, _, _ = d.levels(np.array([20.0, 50.0]), np.array([0.0, 0.0]))
-        self.assertEqual(np.round(z, 3).tolist(), [round(200.0 - td.STREET_BELOW, 3), 200.0])
-        # (a deck over the track, not the one it runs on, stays)
-        d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 206.0)], track())
-        self.assertTrue(np.allclose(d.top(0)[:, :, 2], 206.0))
+        self.assertEqual(np.round(z, 3).tolist(), [round(street, 3), 200.0])
+        # (a kerb beside the track stands: another deck is laid only from CAP_NEAR over the street's level)
+        d = td.Decks([area("sidewalk", 0, 60, -4, 4, lambda x, y: 200.15)], track())
+        self.assertTrue(np.allclose(d.top(0)[:, :, 2], 200.15))
+        d = td.Decks([area("paved", 0, 60, -4, 4, lambda x, y: 200.15)], track())
+        self.assertTrue(np.allclose(d.top(0)[:, :, 2], 200.15))
+        # (a deck under the street's level, and one over the track, stay)
+        d = td.Decks([area("road", 0, 60, -4, 4, lambda x, y: 199.9), area("road", 0, 60, 10, 18, lambda x, y: 206.0)], track())
+        self.assertTrue(np.allclose(d.top(0)[:, :, 2], 199.9) and np.allclose(d.top(1)[:, :, 2], 206.0))
+
+    def test_a_tracks_deck_is_the_builds_triangles_with_its_rails_points(self):
+        # (a strip 8 m wide along x, the track on y = 0 through its middle: the build's points on the axis, 0.3 m over)
+        a = area("tram", 0, 40, -4, 4, lambda x, y: 200.3)
+        a.update(trk=1, p=[[0.0, 0.0, 200.3], [40.0, 0.0, 200.3]], tri=[0, 1, 5, 0, 5, 4, 4, 5, 2, 4, 2, 3])
+        rail = tile_bridges.Tracks([(0, [(-10.0, 0.0), (50.0, 0.0)], [200.0, 200.0], [5.34, 5.34])])
+        d = td.Decks([a], rail)
+        T = d.top(0)
+        self.assertEqual(T.shape, (4, 3, 3))                                 # (as written: not cut again)
+        on_axis = np.abs(T[:, :, 1]) < 1e-9
+        self.assertTrue(np.allclose(T[on_axis][:, 2], 200.0 - td.STREET_BELOW))   # (a track's deck is laid whole, from 0.3 m over)
+        self.assertTrue(np.allclose(T[~on_axis][:, 2], 200.3))               # (its edges, past the reach, as stored)
+        # (read linear in its triangles: half way from the axis to the edge)
+        z = d.lin(0, np.array([[20.0, 2.0], [20.0, -2.0], [20.0, 0.0]]))
+        mid = (200.0 - td.STREET_BELOW + 200.3) / 2
+        self.assertTrue(np.allclose(z, [mid, mid, 200.0 - td.STREET_BELOW], atol=1e-9))
+        pt, z, _, cls = d.levels(np.array([20.0]), np.array([2.0]))
+        self.assertEqual((np.round(z, 4).tolist(), cls.tolist()), ([round(mid, 4)], ["tram"]))
+        out, n = td.build(d, rail, Ground(), 500.0, 250.0, 250.0, log=lambda *a: None)
+        self.assertEqual((n["tin"], n["top"], n["in space"]), (1, 4, 0))
+        # (a deck marked without triangles, or with corners it has not, is read as any other)
+        b = area("tram", 0, 40, -4, 4, lambda x, y: 200.3)
+        b.update(trk=1)
+        c = {**a, "tri": [0, 1, 9]}
+        self.assertEqual(td.Decks([b, c], rail).tin, [None, None])
 
 
 class Levels_and_file(unittest.TestCase):

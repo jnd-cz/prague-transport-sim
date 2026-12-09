@@ -41,11 +41,12 @@ OVER, MIN_RUN = 3, 10   # km/h over our limit, for at least this many m
 RUN_A, RUN_B = 0.9, 0.8  # m/s²: the quickest run's start and braking
 CURVE_AHEAD = 5          # m, as src/route.js
 
-DUMP = """() => {
+DUMP = """async () => {
+  const { designSpeed } = await import('/tools/bench/speedLimits.js');
   const g = window.game, r = g.route, L = Math.floor(r.length), len = g.tram.length;
   const raw = [], eff = [], curve = [], osm = [], restr = [], xy = [];
   for (let m = 0; m <= L; m++) {
-    raw.push(g.limits.at(m)); curve.push(r.curveSpeed(m)); osm.push(r._speedInfo(m).osm || 0); restr.push(g.limits.restriction(m));
+    raw.push(g.limits.at(m)); curve.push(designSpeed(g, m, r._radius(m))); osm.push(r._speedInfo(m).osm || 0); restr.push(g.limits.restriction(m));
     if (m % 2 === 0) { const p = r.at(m); xy.push([+p.x.toFixed(2), +p.y.toFixed(2)]); }
   }
   for (let m = 0; m <= L; m++) { let v = 99; for (let s = m - len; s <= m + 0.1; s += 1) v = Math.min(v, g.limits.at(s)); eff.push(v); }
