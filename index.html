@@ -166,6 +166,16 @@
   #padView svg { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto 8px; }
   #menuPanels .keys kbd { justify-self: start; align-self: start; }
   #menuPanels select { max-width: 100%; }
+  /* the free ride's form (#1146, src/freeMenu.js): a search field with the names it finds under it */
+  #freeBox .freeSearch { position: relative; flex: 1; min-width: 200px; }
+  #freeBox .freeSearch label { min-width: 0; }
+  #freeBox input[type=search] { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; }
+  #freeBox .freeList { position: absolute; top: 100%; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; margin-top: 2px;
+    background: #1d2420; border: 1px solid #4a5a50; border-radius: 6px; max-height: 260px; overflow: auto; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+  #freeBox .freeList[hidden] { display: none; }
+  #freeBox .freeList button { text-align: left; border: 0; border-radius: 0; background: transparent; padding: 9px 10px; cursor: pointer; }
+  #freeBox .freeList button:hover, #freeBox .freeList button:focus-visible { background: #2c3631; }
+  #freeWay.bad { color: #ffb0a8; }
   #pickStop { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; } /* (as the selects) */
   @media (max-width: 520px) { #menuCard { padding: 12px 12px 10px; } #menuCard h1 { font-size: 20px; } #menuPanels .grid { grid-template-columns: 1fr; }
     #menuPanels .row label { flex: 1 1 100% !important; min-width: 0 !important; } .keys { grid-template-columns: auto 1fr; } }
@@ -193,6 +203,14 @@
   #help { position: fixed; left: 7vw; bottom: calc(var(--dashH) + 12px); font-size: 11px; color: #cfd6c9; background: rgba(15,20,17,.7); padding: 6px 10px; border-radius: 6px; pointer-events: none; line-height: 1.6; }
   body.chase #help { left: 10px; }
 
+  /* the free ride's line over the desk (src/cityDrive.js), wrapped within the screen (#1146). With the touch buttons:
+     above their row, right of their column and left of the mirror; on a phone upright above the mirror, on a phone
+     on its side in the middle above the row */
+  #rideBox { position: fixed; left: 12px; bottom: calc(var(--dashH) + 46px); z-index: 5; padding: 4px 10px; border-radius: 8px;
+    background: rgba(20,22,26,.82); color: #e8eaee; font: 12px/1.5 system-ui, sans-serif; pointer-events: none;
+    white-space: pre-wrap; max-width: calc(100vw - 24px); }
+  body.touch #rideBox { left: 76px; bottom: calc(var(--dashH) + 74px); max-width: calc(94.5vw - 122px - clamp(110px, 24vh, 420px) * 150 / 190); }
+
   /* on-screen controls (src/touch.js) on a small screen: a compact dashboard and top bar, the controller
      buttons above the dashboard, the mirror above them */
   @media (max-width: 760px), (max-height: 520px) {
@@ -201,12 +219,15 @@
     body.touch #minimap { display: none; }
     body.touch #help { display: none; }
     body.touch #mirror { bottom: calc(var(--dashH) + 74px); height: clamp(90px, 20vh, 200px); }
+    body.touch #rideBox { left: auto; right: calc(5.5vw + 10px); bottom: calc(var(--dashH) + 94px + clamp(90px, 20vh, 200px)); max-width: calc(94.5vw - 92px); }
     body.touch #assist, body.touch #msgs { zoom: .8; }
   }
   @media (max-height: 520px) {
     body.touch { --dashH: 88px; }
     body.touch #cab .roof { height: 3vh; }
     body.touch #mirror { height: clamp(90px, 30vh, 200px); }
+    body.touch #rideBox { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--dashH) + 74px);
+      max-width: calc(100vw - 2 * (5.5vw + 34px + clamp(90px, 30vh, 200px) * 150 / 190)); }
   }
   @media (max-width: 640px) {
     #minimap { width: 140px; height: 140px; }
@@ -261,14 +282,27 @@
     </div>
     <div id="menuPanels">
       <section role="tabpanel" data-panel="drive">
-        <div class="sub" id="routeName"></div>
+        <div class="sub" id="routeName" data-line-only></div>
         <div class="row">
           <label style="flex:0 0 auto;min-width:150px"><span data-i18n="menu.line"></span><select id="selLine" data-shift></select></label>
-          <label><span data-i18n="menu.startStop"></span><select id="selStop" data-shift></select></label>
-          <label><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
+          <label data-line-only><span data-i18n="menu.startStop"></span><select id="selStop" data-shift></select></label>
+          <label data-line-only><span data-i18n="menu.trip"></span><select id="selTrip" data-shift></select></label>
+        </div>
+        <!-- the free ride (#1146, src/freeMenu.js): shown for "Free ride" in the line's list, the line's own controls
+             (data-line-only) hidden then -->
+        <div id="freeBox" hidden>
+          <div class="row">
+            <div class="freeSearch"><label><span data-i18n="free.from"></span><input id="freeFrom" type="search" autocomplete="off" spellcheck="false" data-shift></label><div id="freeFromList" class="freeList" hidden></div></div>
+            <label><span data-i18n="free.dir"></span><select id="freeDir" data-shift></select></label>
+          </div>
+          <div class="row">
+            <div class="freeSearch"><label><span data-i18n="free.to"></span><input id="freeTo" type="search" autocomplete="off" spellcheck="false" data-shift></label><div id="freeToList" class="freeList" hidden></div></div>
+          </div>
+          <p id="freeWay" class="dim" aria-live="polite"></p>
+          <p class="dim" data-i18n="free.hint"></p>
         </div>
         <p class="dim" data-i18n="menu.driveHint"></p>
-        <details id="pickBox">
+        <details id="pickBox" data-line-only>
           <summary data-i18n="pick.title"></summary>
           <div class="row">
             <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>

@@ -18,7 +18,7 @@ import { cardChart } from './cardChart.js';
 import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
-import { fid, loadFindings, answerOf } from './reviewFindings.js';
+import { fid, storedOf, loadFindings, answerOf } from './reviewFindings.js';
 import { ReviewView, parseView, orbitOf } from './reviewView.js';
 
 const CARR = new Set(['road', 'tram', 'parking']), RAISED = new Set(['sidewalk', 'island', 'median', 'platform']);
@@ -460,7 +460,7 @@ body.review #gl { touch-action: none }
     // a note typed without a new answer is kept with the answer there is
     $('rvCard').addEventListener('change', (e) => {
       if (e.target.id !== 'rvNote' || this.cur < 0) return;
-      const f = this.list[this.cur], old = this.verdicts.get(fid(f));
+      const f = this.list[this.cur], old = storedOf(this.verdicts.items, f);
       if (old || e.target.value.trim()) this._record(f, old?.v ?? null, e.target.value.trim());
     });
     this.$ = $;
@@ -495,7 +495,7 @@ body.review #gl { touch-action: none }
     const height = this.findings.filter((f) => f.kind === 'trackheight');
     const across = height.length ? ` · track heights: ${height.filter((f) => this._answer(f)?.v).length} / ${height.length} answered across lines${this.otherAnswersReady ? '' : ' (loading or offline)'}` : '';
     const ruled = [...new Map(all.filter((f) => f.cls).map((f) => [f.cls.class, f.cls])).values()].reduce((a, c) => a + c.byRule, 0);
-    this.$('rvCount').textContent = `${all.filter((f) => this.verdicts.get(fid(f))?.v).length} / ${all.length} done${ruled ? ` · ${ruled} more decided by the rule` : ''}${across}`;
+    this.$('rvCount').textContent = `${all.filter((f) => storedOf(this.verdicts.items, f)?.v).length} / ${all.length} done${ruled ? ` · ${ruled} more decided by the rule` : ''}${across}`;
     this.$('rvList').innerHTML = this.list.slice(0, 400).map((f, i) => {
       const w = this.where(f.x, f.y);
       const r = this._answer(f);
@@ -508,7 +508,7 @@ body.review #gl { touch-action: none }
   }
 
   _answer(f) {
-    const local = this.verdicts.get(fid(f)), other = f.kind === 'trackheight' ? this.otherAnswers?.[fid(f)] : null;
+    const local = storedOf(this.verdicts.items, f), other = f.kind === 'trackheight' ? this.otherAnswers?.[fid(f)] : null;
     return answerOf(f, other && (!local || (other.t || 0) > (local.t || 0)) ? other : local);
   }
 
@@ -714,7 +714,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   // removed (✕) or the point placed again. (Kept only while the answer stayed the same, it was lost when
   // an answer button followed the placing: 10 of 10 on line 22's stop signs, 2026-11-04, #258)
   _record(f, v, note, extra = null) {
-    const w = this.where(f.x, f.y), old = this.verdicts.get(fid(f));
+    const w = this.where(f.x, f.y), old = storedOf(this.verdicts.items, f);
     if (this.todo) this.kept.add(fid(f));
     const placed = extra || (v && (old?.px !== undefined || old?.pts) ? { ...(old.px !== undefined ? { px: old.px, py: old.py } : {}),
       ...(old.px2 !== undefined ? { px2: old.px2, py2: old.py2 } : {}), ...(old.pts ? { pts: old.pts } : {}), ...(old.rm ? { rm: old.rm } : {}) } : {});

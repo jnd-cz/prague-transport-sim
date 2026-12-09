@@ -1408,6 +1408,80 @@ def off_the_hill(z, rail):
     return np.where(high, rail, z), high
 
 
+def tubes_of(L):
+    """A slice's tunnels the ground agrees with (its `tubes`: tools/city_tile.py tubes, tools/tile_tunnels.py, #1152):
+    those built in a cut and covered, a `square` tube under the street. The ground over one is the street's, the lidar's,
+    never its floor's nor a track's bed (ground_partition.bed_pieces); before each mouth it lies at the rails'; and the
+    mouth stands open in the step between the two (tube_ground, the mouths' faces left out of the steps' walls). A
+    `round` one, driven through a hill, keeps the rock tunnel's rules (rock_tunnels, off_the_hill: the Vysehrad tunnel),
+    which read a corridor and not a tube."""
+    return [p for p in L.get("tubes") or [] if p.shape == "square"]
+
+
+TUBE_NEAR = 3.0  # m: a tunnel run whose middle lies this near a tube's outline is that tube's
+
+
+def off_tubes(L, runs, tubes):
+    """The tunnel runs (runs_of) that are no tube's: a tube's ground is tube_ground's, not the rock tunnel's nor the
+    covered tram area's. Under Barrandov's roundabout (the city's edges 229, 230, 94 m with the lidar 8.5-11 m over the
+    rails) the rock tunnel's rule laid the street's corners at the rails' level 8.5 m either side: a trench where the
+    roundabout is (4,573 corners of tile e-1493_n-2097)."""
+    if not tubes or not runs:
+        return runs
+    paths = paths_of(L)
+    area = shapely.union_all([p.outline() for p in tubes]).buffer(TUBE_NEAR)
+    out = []
+    for r in runs:
+        a, b, k = _run(r)
+        mid = paths[k][0].interpolate((a + b) / 2) if k < len(paths) else None
+        if mid is None or not area.contains(mid):
+            out.append(r)
+    return out
+
+
+MOUTH_ON = 0.005  # m: a corner this near a tube's mouth line is on it
+
+
+def tube_ground(tubes, cx, cy, zc):
+    """(The corners' heights with the tubes' ground, the corners raised, the corners lowered, which corners over a tube
+    lie on a mouth's line.) Those stand apart from the ground before the mouth in the weld, as a wall's top from its foot
+    (weld's `apart`): welded with it, a corner shared by the tram's area either side of the line took one side's height,
+    and its faces stood in the mouth from the rails to the roof's slab (Barrandov's east tunnel's east mouth: 18 such
+    faces of the tram's area, and the bed's corners at the middle of the two, 3.1 m). A face whose middle lies in
+    a tube's outline stands over the tube: a corner of it lower than the tube's roof and its slab (the tube's `top` at the
+    ring nearest, tile_tunnels.ROOF_UNDER over it) lies there; the survey's and the lidar's ground slope down into a
+    mouth over the last metres (Barrandov's west tunnel, edge 229: 0.6 m over the rails at s 644, 7.1 m at s 650). A face
+    in the ground before a mouth (Plan.approaches: the tube's width, tile_tunnels.APPROACH m out) lies at the rails'
+    level where it stood TUNNEL_OVER or more over them: OSM's portal, which the orthophoto bears out within 2 m at both
+    ends of that tunnel, is not the survey's step (s 797.8 against 803.5 at its east end), and the rails ran 6 m under the
+    ground between them. Corners in threes, a face's."""
+    import tile_tunnels
+    mx, my = cx.reshape(-1, 3).mean(1), cy.reshape(-1, 3).mean(1)
+    z = np.array(zc, float)
+    inside = [np.repeat(shapely.contains_xy(p.outline(), mx, my), 3) for p in tubes]
+    in_any = np.logical_or.reduce(inside) if inside else np.zeros(len(z), bool)
+    n_up = n_down = 0
+    apart = np.zeros(len(z), bool)
+    for p, c in zip(tubes, inside):
+        k = np.flatnonzero(c)
+        if len(k):
+            rail, i = p.rail(cx[k], cy[k])
+            need = rail + p.top[i] + tile_tunnels.ROOF_UNDER
+            low = ~(z[k] >= need)
+            z[k[low]] = need[low]
+            n_up += int(low.sum())
+            mouths = shapely.union_all([shapely.LineString(q) for q in p.mouths()])
+            apart[k] = shapely.distance(mouths, shapely.points(cx[k], cy[k])) <= MOUTH_ON
+        for ap in p.approaches():
+            k = np.flatnonzero(np.repeat(shapely.contains_xy(ap, mx, my), 3) & ~in_any)
+            if len(k):
+                rail, _ = p.rail(cx[k], cy[k])
+                high = z[k] - rail >= TUNNEL_OVER
+                z[k[high]] = rail[high]
+                n_down += int(high.sum())
+    return z, n_up, n_down, apart
+
+
 def bed_ends(tracks, outline, box=None):
     """Where a drawn track's line leaves the beds' outline on the ground: (n, 4) of (x, y, the track's unit direction
     out of the outline)."""
@@ -2954,6 +3028,12 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     tb = np.stack([tri_xy[kept, :, 0].min(1), tri_xy[kept, :, 1].min(1), tri_xy[kept, :, 0].max(1), tri_xy[kept, :, 1].max(1)], 1)
     ti, tj = tile_index(tb[:, [0, 2]], tb[:, [1, 3]])
     whole = (ti[:, 0] == ti[:, 1]) & (tj[:, 0] == tj[:, 1])  # (inside one square: no square's border crosses it)
+    # (the terrain's triangles in a tube's outline or before its mouths are faces like the rest, cut by those lines and
+    # with corners the tube's rule moves: kept whole, the city mesh's slope into a mouth stood in it as shards, #1152)
+    tubes = tubes_of(L)
+    if tubes and len(kept):
+        area = shapely.union_all([g for p in tubes for g in (p.outline(), *p.approaches())])
+        whole &= ~shapely.intersects(area, shapely.polygons(tri_xy[kept]))
     lines, owners = [], []  # (owners: what the face inside a line's polygon is: (class, id))
     streets = Streets(ln, within)
     under_at = city_sampler(G)
@@ -3057,6 +3137,12 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # triangle's remains as a sliver, and only the border closes the face there; lines 23, 9, 22, 17 had 6-52 open edges)
     lines.append(box.boundary)
     lines += rails
+    # (a tube's outline and the ground before its mouths: faces end on them, so the ground steps at the portal's line)
+    for p in tubes:
+        for g in (p.outline(), *p.approaches()):
+            g = g.boundary.intersection(box)
+            if not g.is_empty:
+                lines.append(on_um(g))
     # (a raised area beside a track or a plot that reaches a rail: within RAIL_CLEAR of it at the bed's height, its kerb
     # or wall RAIL_CLEAR past the rail; its edge in the lines. Anything crossing the track stands at most level with
     # the rail head: maintainer, 2026-11-16, data/truth.json groundRules)
@@ -3331,7 +3417,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # (a street corner shared with a survey wall or stairs takes its height within WALL_SNAP, #653)
     zs = snap_to_walls(D, cx[m], cy[m], zs, np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) & ~on_span, wall_ids)
     # (in a rock tunnel's corridor the survey's corners lie at the rails' level, not on the hill over it: off_the_hill, #771)
-    rock = rock_tunnels(L, lidar_)
+    rock = off_tubes(L, rock_tunnels(L, lidar_), tubes)
     in_rock, rail_z = in_the_rock(L, rock, cx[m], cy[m])
     in_rock, rail_z = portal_masonry(L, rock, in_rock, rail_z, cx[m], cy[m], zs, sa, lambda a: wall_like(D["areas"][a]))
     zs, on_hill = off_the_hill(zs, np.where(in_rock, rail_z, np.nan))
@@ -3352,7 +3438,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # closed over the track. The base ground is the tunnel's floor; its cover is a slab to come, a deck laid over the
     # base ground as over a stream bed or an underpass floor (#449). The lines' other tunnels off the rock have the
     # raster at the rails, #788)
-    in_tun, rail_t = in_the_rock(L, runs_of(L, "tunnels"), cx[m], cy[m])
+    in_tun, rail_t = in_the_rock(L, off_tubes(L, runs_of(L, "tunnels"), tubes), cx[m], cy[m])
     in_tun &= (sc == "tram") & ~in_rock
     zs, on_floor = off_the_hill(zs, np.where(in_tun, rail_t, np.nan))
     zc[m] = zs
@@ -3447,6 +3533,13 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     if nan.any():  # (a survey area without heights: the lidar's)
         zc[nan] = lidar_w(cx[nan], cy[nan])
 
+    # (the ground over a tube and before its mouths, #1152)
+    tube_apart = np.zeros(len(cx), bool)
+    if tubes:
+        zc, n_up, n_down, tube_apart = tube_ground(tubes, cx, cy, zc)
+        log(f"  {len(tubes)} tunnels: {n_up:,} corners over a tube raised to its roof's slab, {n_down:,} before a mouth "
+            f"laid at the rails' level, {int(tube_apart.sum()):,} over a tube on a mouth's line")
+
     # the weld
     t1 = time.time()
     label = kind.copy()
@@ -3458,6 +3551,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_wall = np.zeros(len(cx), bool)
     c_wall[sv_m] = is_wall & ~on_hill
     c_lift |= standing(cx, cy, zc, c_wall, is_street)
+    c_lift |= tube_apart
     # (a stairs' corner on its side's stretch stands apart from the ground beside, which the stretch holds at its own
     # level: an upright face between them, #447. Welded, a road's corner pulled the side down to it, and a lawn's
     # corner rose to the side)
@@ -3481,7 +3575,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_flight = flight_apart(cx, cy, zc, sv_m[np.isin(sa, list(surface.levels))])
     log(f"  {n_sides:,} stairs corners on their sides' stretches stand apart, {int(c_flight.sum()):,} of stairs on their "
         f"own flight")
-    groups = np.where(kind != "bed", np.where(c_flight, FLIGHT_APART, c_lift.astype(np.int64)), 0)
+    groups = np.where((kind != "bed") | tube_apart, np.where(c_flight, FLIGHT_APART, c_lift.astype(np.int64)), 0)
     zf, steps, n_points = weld(cx, cy, zc, prio, kind, label, zown, at_wall & (kind != "bed"), groups, belt & (kind != "bed"))
     # (what the weld moved at a lawn's or a lidar yard's edge fades into it: meet_lidar, #770; then the weld again)
     c_area = np.full(len(cx), -1, np.int64)
@@ -3555,6 +3649,10 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # the steps' walls: an edge whose two sides hold different vertices at an end; each drawn as the face above it
     t1 = time.time()
     walls, up = step_walls(V, F, above=True)
+    # (a tube's mouth stands open: no step's wall across it, the tunnel's own portal closes it over the tube, #1152)
+    if tubes and len(walls):
+        shut = ~on_lines(V, walls, [np.asarray(q, float) for p in tubes for q in p.mouths()])
+        walls, up = walls[shut], up[shut]
     names = {i: c for c, i in CLASS_IDS.items()}
     wall_draw = np.array([f"{names[int(fcls_id[u])]}:{draw[u]}" if draw[u] else names[int(fcls_id[u])] for u in up.tolist()],
                          dtype=object)

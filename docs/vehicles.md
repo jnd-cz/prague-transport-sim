@@ -81,6 +81,8 @@ Local ZIP and folder imports also accept personal-use liveries with `licence.spd
 
 ## Sound packs
 
+For passenger announcements, see [Make a Czech stop announcement voice pack](announcement-packs.md).
+
 The game's sounds are events and loops (#528; the decision record, section 5): the game raises an event (`bell`,
 `door.close`, `points` as an axle passes a frog) and sets the parameters the loops follow; `src/audio.js` plays each
 with a sound pack's recording where the pack has one, else with the built-in sound it synthesises (the sounds the game

@@ -5,6 +5,7 @@
 // synthesised here: traction motor whine, rolling noise, rail joints, the frogs, flange squeal, the T3 bell, door
 // buzzer and the clicks of the controller, the contactors and the relays.
 import { T3, CAR_PITCH } from './tram.js';
+import { AnnouncementPacks } from './announcementPacks.js';
 
 // A pack's `gain` and a loop's, held to 0..PACK_GAIN_MAX whatever the pack says (src/packageRules.json sound.maxGain:
 // the check refuses others at install, #713; here for a pack installed before it): the master's 0.6 times a recording
@@ -95,15 +96,16 @@ function railImpactBuffer(ctx, noise, [body, rail, ring], offset) {
 // The shared Czech announcement catalogue (#894).
 const PACK = new URL('../assets/announcements/manifest.json', import.meta.url);
 const CLIP_CACHE = 'tram-announcement-audio-';
-const VOICES = ['Aoede', 'Algieba', 'Sulafat', 'off'];
+let recordedVoices = ['Aoede', 'Algieba', 'Sulafat'];
+let catalogueRequest;
 const BROWSER_VOICE = 'browser';
 const DISTANCES = [100, 50, 0];
-const options = { voice: VOICES[0], distance: DISTANCES[0], volume: 100 };
+const options = { voice: recordedVoices[0], distance: DISTANCES[0], volume: 100 };
 try {
   const voice = localStorage.getItem('tram.announcementVoice');
   const distance = localStorage.getItem('tram.announcementDistance');
   const volume = localStorage.getItem('tram.announcementVolume');
-  if (VOICES.includes(voice) || voice === BROWSER_VOICE) options.voice = voice;
+  if (voice) options.voice = voice;
   if (distance !== null && DISTANCES.includes(+distance)) options.distance = +distance;
   if (volume !== null && +volume >= 0 && +volume <= 100) options.volume = +volume;
 } catch { /* storage unavailable */ }
@@ -119,7 +121,27 @@ function czechSpeechVoice() {
 }
 
 function selectedAnnouncementVoice() {
-  return options.voice === BROWSER_VOICE && !czechSpeechVoice() ? VOICES[0] : options.voice;
+  const { voice } = options;
+  if (voice === 'off' || (voice === BROWSER_VOICE && czechSpeechVoice()) || recordedVoices.includes(voice)) return voice;
+  return recordedVoices[0];
+}
+
+function announcementCatalogue() {
+  catalogueRequest ??= fetch(PACK).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).then(pack => {
+    if (!pack.lines || !pack.segments || !pack.voices?.length ||
+        !pack.voices.every(voice => pack.packs?.[voice]?.opus && pack.packs?.[voice]?.mp3)) {
+      throw new Error('Invalid announcement catalogue');
+    }
+    recordedVoices = pack.voices;
+    return pack;
+  }).catch(error => {
+    catalogueRequest = null;
+    throw error;
+  });
+  return catalogueRequest;
 }
 
 export function initAnnouncementMenu(getLang, onLangChange) {
@@ -127,10 +149,11 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   const voice = document.getElementById('optAnnouncementVoice');
   const distance = document.getElementById('optAnnouncementDistance');
   const volume = document.getElementById('optAnnouncementVolume');
-  for (const value of VOICES) voice.add(new Option(value, value));
   for (const value of DISTANCES) distance.add(new Option(String(value), String(value)));
-  const off = voice.options[VOICES.indexOf('off')];
+  const off = new Option('', 'off');
   const browser = new Option('', BROWSER_VOICE);
+  const addRecorded = () => voice.replaceChildren(...recordedVoices.map(value => new Option(value, value)), off);
+  addRecorded();
   distance.value = String(options.distance);
   volume.value = String(options.volume);
   const rows = [voice.closest('label'), distance.closest('label'), volume.closest('label')];
@@ -165,6 +188,7 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   });
   showVolume();
   translate();
+  announcementCatalogue().then(() => { addRecorded(); translate(); }).catch(() => {});
   onLangChange(translate);
   globalThis.speechSynthesis?.addEventListener('voiceschanged', translate);
   visibility();
@@ -173,20 +197,22 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   line.addEventListener('change', visibility);
 }
 
-function callsForRun(pack, line, stops) {
+function callsForRun(pack, line, stops, terminus) {
   const verified = pack.lines[line];
   if (verified?.length === stops.length && verified.every((stop, i) =>
     stop.name === stops[i].name && stop.request === !!stops[i].request)) return verified.map(stop => stop.segments);
   // A changed itinerary can reuse known names. Directional notes require a verified platform sequence.
-  const names = new Map(Object.values(pack.lines).flatMap(calls => calls.map(stop => [stop.name, stop.segments[0]])));
+  const names = pack.names ? new Map(Object.entries(pack.names)) :
+    new Map(Object.values(pack.lines).flatMap(calls => calls.map(stop => [stop.name, stop.segments[0]])));
+  const clipFor = stop => names.get(stop.name) ?? names.get(pack.platformNames?.[stop.id]);
   return stops.map((stop, i) => {
-    const name = names.get(stop.name);
+    const name = clipFor(stop);
     if (!name) return [];
     const segments = stop.request ? [name, 'request'] : [name];
     const next = stops[i + 1];
-    if (!next) segments.push('terminus');
-    else if (names.has(next.name)) {
-      segments.push('next', names.get(next.name));
+    if (line === 'city' ? terminus != null && stop.id === terminus : !next) segments.push('terminus');
+    else if (next && clipFor(next)) {
+      segments.push('next', clipFor(next));
       if (next.request) segments.push('next-request');
     }
     return segments;
@@ -205,6 +231,16 @@ async function openClipCache(version) {
   } catch { return null; }
 }
 
+function trimAnnouncement(buffer) {
+  // Keep a margin around spoken audio for quiet consonants.
+  const samples = buffer.getChannelData(0);
+  const audible = x => Math.abs(x) >= 0.005;
+  const first = samples.findIndex(audible);
+  if (first < 0) return samples;
+  const margin = Math.round(buffer.sampleRate * 0.065);
+  return samples.subarray(Math.max(0, first - margin), samples.findLastIndex(audible) + margin + 1);
+}
+
 export class StopAnnouncements {
   constructor() {
     this.run = null;
@@ -218,10 +254,38 @@ export class StopAnnouncements {
     this.stopSpeech();
     this.current = null;
     this.run = stops[startStop] ? {
-      line: String(line), stops, startStop, queue: [], seen: new Set(), segments: new Map(), preloads: new Map(),
-      through: startStop + 1, loadedThrough: startStop - 1,
+      line: String(line), stops, startStop, queue: [], seen: new Set(), preloads: new Map(),
+      through: startStop + 1, progress: startStop, started: false,
     } : null;
     if (this.active) this.startRun();
+  }
+
+  prepareRide(stops, nextStop, terminus) {
+    let run = this.run;
+    if (run?.line !== 'city') {
+      this.prepareRun('city', stops, nextStop);
+      run = this.run;
+    }
+    if (!run) return;
+    // The free ride keeps its metres when it extends or diverts. Carry forward only calls
+    // for the same visit, and make the queued calls and preloads follow the new way.
+    const visit = stop => stop.id + ':' + Math.round(stop.target);
+    const seen = new Set([...run.seen].map(i => run.stops[i]).filter(Boolean).map(visit));
+    const currentStop = run.stops[this.current?.i];
+    if (currentStop) {
+      const currentIndex = stops.findIndex(stop => visit(stop) === visit(currentStop));
+      if (currentIndex < 0) {
+        this.stopSource();
+        this.stopSpeech();
+        this.current = null;
+      } else this.current.i = currentIndex;
+    }
+    run.seen = new Set(stops.map((stop, i) => seen.has(visit(stop)) ? i : -1)
+      .filter(i => i >= 0));
+    Object.assign(run, { stops, terminus, queue: [], progress: nextStop, through: nextStop + 1 });
+    run.preloads.clear();
+    if (run.pack) run.calls = callsForRun(run.pack, run.line, stops, terminus);
+    this.preload(run.through);
   }
 
   setAudio(ctx, active, finishing, muted) {
@@ -259,16 +323,18 @@ export class StopAnnouncements {
 
   startRun() {
     const run = this.run;
-    if (!run || run.seen.has(run.startStop)) return;
-    this.announce(run.startStop);
-    fetch(PACK).then(response => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json();
-    }).then(pack => {
+    if (!run || run.started) return;
+    run.started = true;
+    announcementCatalogue().then(pack => {
       if (this.run !== run) return;
-      if (!pack.lines || !pack.segments) throw new Error('Invalid announcement catalogue');
-      run.calls = callsForRun(pack, run.line, run.stops);
+      run.calls = callsForRun(pack, run.line, run.stops, run.terminus);
       run.pack = pack;
+      if (this.reader?.manifest !== pack) {
+        this.reader = new AnnouncementPacks(pack, PACK, openClipCache(pack.audioVersion),
+          bytes => this.ctx.decodeAudioData(bytes).then(trimAnnouncement));
+      }
+      run.reader = this.reader;
+      if (run.line !== 'city') this.announce(run.startStop);
       this.preload(run.through);
       this.play();
     }).catch(error => {
@@ -285,51 +351,38 @@ export class StopAnnouncements {
     run.through = Math.min(Math.max(run.through, i), run.stops.length - 1);
     const voice = selectedAnnouncementVoice();
     if (!run.pack || voice === BROWSER_VOICE || voice === 'off') return;
-    // Load all three voices at the previous stop so a voice change needs no new request on approach.
-    for (let j = run.loadedThrough + 1; j <= run.through; j++) {
-      const segments = run.calls[j].map(key => run.pack.segments[key]);
-      if (!segments.length) continue;
-      const voices = new Map(run.pack.voices.map(voice => [voice,
-        Promise.all(segments.map(segment => this.loadSegment(run, segment.clips[voice], segment.fallbacks?.[voice]))).catch(error => {
-          if (this.run === run) console.warn('Could not preload the stop announcement', error);
-          return null;
-        }),
-      ]));
+    const pending = [];
+    for (let j = run.progress; j <= run.through; j++) {
+      const keys = run.calls[j];
+      if (keys?.length && !run.preloads.get(j)?.has(voice)) pending.push([j, keys]);
+    }
+    if (!pending.length) return;
+    const keys = [...new Set(pending.flatMap(([, keys]) => keys))];
+    const clips = run.reader.load(voice, keys);
+    const indexed = clips.then(parts => new Map(keys.map((key, i) => [key, parts[i]]))).catch(error => {
+      if (this.run === run) console.warn('Could not preload the stop announcement', error);
+      return null;
+    });
+    for (const [j, keys] of pending) {
+      const voices = run.preloads.get(j) ?? new Map();
+      const preload = indexed.then(parts => {
+        if (!parts && voices.get(voice) === preload) voices.delete(voice);
+        return parts && keys.map(key => parts.get(key));
+      });
+      voices.set(voice, preload);
       run.preloads.set(j, voices);
     }
-    run.loadedThrough = run.through;
   }
 
-  loadSegment(run, path, fallback) {
-    if (!run.segments.has(path)) {
-      run.cache ??= openClipCache(run.pack.audioVersion);
-      const url = new URL(path, PACK);
-      url.searchParams.set('v', run.pack.audioVersion);
-      let decoded = run.cache.then(async cache => {
-        const cached = await cache?.match(url.href).catch(() => null);
-        if (cached) return cached.arrayBuffer();
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        if (cache) void cache.put(url.href, response.clone()).catch(() => {});
-        return response.arrayBuffer();
-      }).then(bytes => this.ctx.decodeAudioData(bytes)).then(buffer => {
-        // Chirp leaves uneven silence around separately recorded phrases. Keep a margin for quiet consonants.
-        const samples = buffer.getChannelData(0);
-        const audible = x => Math.abs(x) >= 0.005;
-        const first = samples.findIndex(audible);
-        if (first < 0) return samples;
-        const margin = Math.round(buffer.sampleRate * 0.065);
-        return samples.subarray(Math.max(0, first - margin), samples.findLastIndex(audible) + margin + 1);
-      });
-      if (fallback) decoded = decoded.catch(() => this.loadSegment(run, fallback));
-      run.segments.set(path, decoded);
-    }
-    return run.segments.get(path);
+  updateVoice() {
+    if (this.menuVoice === options.voice) return;
+    this.menuVoice = options.voice;
+    if (this.run) this.preload(this.run.through);
   }
 
   approach(i, ahead, at) {
     const run = this.run;
-    if (!this.active || !run || i <= run.startStop || run.seen.has(i)) return;
+    if (!this.active || !run?.pack || (run.line !== 'city' && i <= run.startStop) || run.seen.has(i)) return;
     if (!at && (options.distance === 0 || ahead < 0 || ahead > options.distance)) return;
     this.announce(i);
   }
@@ -337,6 +390,8 @@ export class StopAnnouncements {
   announce(i) {
     const run = this.run;
     run.seen.add(i);
+    run.progress = Math.max(run.progress, i);
+    this.preload(i);
     const voice = selectedAnnouncementVoice();
     if (voice === 'off' || (voice === BROWSER_VOICE && this.muted)) return;
     run.queue.push({ i, voice });
@@ -615,6 +670,7 @@ export class TramAudio {
     this.watchEquipment(tram.eq);
     const edges = this.contactorEvents.splice(0);
     if (!this.ctx || !this.active) return;
+    this.announcements.updateVoice();
     for (const edge of edges) this.emit(edge.closed ? 'lineContactor.close' : 'lineContactor.open', { current: edge.current });
     const t = this.ctx.currentTime;
     const v = Math.abs(tram.v);

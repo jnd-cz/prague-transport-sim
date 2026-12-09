@@ -1556,6 +1556,61 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   hill inside the corridor is the portal's masonry: within 15 m of the corridor all of it lies at the rails' level
   (`ground_mesh.portal_masonry`). Street View of September 2025 (the maintainer's links): a flat road, kerbs
   and sidewalks, a stone gate and a wing wall about 6 m tall; nothing draws a portal's masonry yet.
+- **Tunnels by rule** (#1152, measured 2026-12-08 on batch M's data; `tools/tile_tunnels.py`, `tools/graph_structures.py`).
+  - *What OSM's tags say.* Of the city's tram ways in a tunnel by the old rule (`tunnel`, `covered`, a layer under 0),
+    21 are `tunnel=yes` (1,540 m), 87 `covered=yes` (8.6 km) and 86 `tunnel=covered` or `building_passage` (8.1 km):
+    the depots' halls; and 7 have a layer alone (530 m), all of them Barrandov's cuttings (`cutting=right`,
+    `layer=-1`), the stop Chaplinovo náměstí in one. `tunnel_kinds` names each run `tube` or `hall`; a layer under 0
+    on a cutting is no tunnel. On the graph: 25 tube runs, 1,406 m; 37 hall runs, 1,416 m.
+  - *OSM's ways lie 3-5 m off the graph's tracks underground* (drawn with no picture; `graph_structures` matches within
+    2 m): the runs break (2-3 m apart at edge 229's 1066-1069 and 1163-1165) and edge 230 has none for 103 m under
+    Barrandov's roundabout. A tunnel is its runs joined (6 m) and the stretches beside its longest (8 m).
+  - *OSM's portals are right, the survey's and the lidar's steps are not.* At the west tunnel's two mouths the
+    orthophoto has the track going under at OSM's ends within 2 m (edge 229 s 638.7 and 797.8); the survey's
+    underground area ends at 635.0 and 789.2, the tiles' ground stepped at 803.5 at the east one and sloped over 6 m
+    (s 644-650) at the west one.
+  - *The survey tells a tunnel from an underpass.* The 9 structures: 4 have the survey's floor under them (level -1,
+    over 86-100 % of their length) and no deck over: Barrandov's two (214 m and 163 m; the tram's area with a walkway
+    either side, 11.4 and 12.1 m across), Třebenická (90 m under the roundabout of Střelničná, 8.3 m) and Vyšehrad
+    (38 m, 8.7 m); 5 have a deck over 91-100 % of them and the ground's floor under: Těšnov and Hlavní nádraží under
+    Wilsonova, Seifertova under the railway, Na Veselí under 5. května, Nádraží Zahradní Město. Those are underpasses,
+    a bridge's to roof (#449).
+  - *The shape.* No source has it. The rule: `round` under 12 m of ground or more at the middle of its length
+    (Vyšehrad: 20 m), else `square` (Barrandov 6-8 m, Třebenická 6.6 m); the ground over the cut and covered ones
+    reaches 11 m, so the old 8 m took the 94 m under Barrandov's roundabout for rock. Whether Barrandov's and
+    Třebenická's tubes are boxes is the rule's guess, not a fact.
+  - *The ground.* The tiles' ground over a tunnel is the street over it. Before: the rock tunnel's rule
+    (`ground_mesh.off_the_hill`) laid the survey's corners 8.5 m either side of that 94 m at the rails' level, a
+    trench where the roundabout is (4,573 corners of tile e-1493_n-2097), and the ground sloped into the mouths. With
+    `ground_mesh.tube_ground` (square tubes; Vyšehrad keeps the rock tunnel's rules) the metres of track with ground
+    inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
+    Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
+  - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
+    stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. At 5.34 m the wire ran
+    over Třebenická's roof, where the street leaves 4.6 m; under a box it now hangs under the roof
+    (`tools/edge_wire.py` reads `tile_tunnels.roof`): 5.2-5.34 m in Barrandov's west tunnel, 4.6-5.34 m in the east
+    one, 4.4-4.7 m under Třebenická's roundabout. Vyšehrad's vault is left as it was.
+  - *The top of rail in a tube* (measured 2026-12-09 on `data/city.heights.json` of graph dd3fa0d9: 606 samples every
+    2 m on the survey's 52 underground areas, the floor filled from its corners' heights). The rails lie within
+    -0.18 ... +0.29 m of their floor in Barrandov's two tunnels and Vyšehrad's and on one of Třebenická's tracks (edge
+    1608: DI's even 2 %, 290.47 -> 292.25 m). The other (edge 1605, DI alone; the six records' accuracy classes alike)
+    sagged to 290.06 m, up to 1.09 m under the floor over 85 m, the two tracks agreeing within 2 cm at both mouths:
+    the maintainer saw them at two heights in the tube. `height_answers.snap_to_neighbour` did not see it (the sag
+    is longer than `SMOOTH_WAVELENGTH`); `off_the_floor` gives such a stretch the neighbour's heights where the
+    neighbour keeps to the floor (14 bins of 5 m, all at Třebenická; after: -0.15 ... -0.01 m). The floor's last
+    corners at a mouth carry the street's height (1.8-2.4 m over both tracks) and two lone samples lie 0.55-0.70 m
+    off elsewhere: the rule leaves them.
+  - *The mouths' openings* (measured 2026-12-09 on graph 5aebb959; `tile_tunnels.opened`). Barrandov's four mouths
+    open along a wall round the cutting's end, a U in plan (the maintainer's marked orthophotos, #1152), not on a line
+    across. The survey has that wall as a line (level 0) at the east tunnel's two mouths: closed by the line across
+    its two ends 12 m out, it holds 110 and 127 m². At the west tunnel's its walls end 9 m or more short of the
+    mouth; the U is traced from the orthophoto along the parapet's outer edge, where the survey draws it (data/truth.json
+    `tunnels`, 134 and 157 m²; traced the same way at the east tunnel's west mouth, the line lies within 0.3 m of the
+    survey's). The U's rounded end crosses the tracks up to 2 m inside OSM's portal: it is the roof's edge over them.
+    At three mouths its sides stand 0.5-1.1 m from a track on the portal's line, where a wall down to the rails would
+    stand in the tram's way; the box reaches 2.0, 1.0 and 2.5 m further out under it, to where they stand `CLEAR`
+    (1.7 m) or more off every track, and only from there out are they the cutting's walls. Třebenická's survey has no
+    wall across a track by its mouths; they stay lines across.
 - **A street under a deck** (#761, measured 2026-11-20 on the batch's first build). The street surface follows the
   tracks onto a deck, so under the deck it has the deck's level. A level-0 street area on a span keeps its own
   outline for that reason, but one whose outline lies on two levels (`climbs`) cannot, and since #762 took the street

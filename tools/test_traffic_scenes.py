@@ -149,6 +149,40 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNotNone(r['e'])
         self.assertLess(max(r['a'], r['e']), 50)
 
+    def test_a_circle_through_a_walker_holding_our_tram_is_broken(self):
+        # (#1160, line 22 s 11379, seed 2: our tram waited for a car across its track, the car for a walker, the walker for
+        # a second car standing where its next step went, that car for our tram; among trams and cars alone no circle was
+        # found and the tram stood for good. The waits as the traffic's step notes them, _tramCircles stepped on them:
+        # after TRAM_CIRCLE (30 s) the car our tram waits for leaves, also when another walker takes the first's place
+        # (the circle is the same by its trams and cars); a walker walking on is no circle)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const make = (walking) => {
+            const T = Object.create(Traffic.prototype);
+            const tram = { id: 0, v: 0, s: 100 };
+            const car = (id) => ({ id, kind: 'road', active: true, vNow: 0, why: 'lead' });
+            const walker = () => ({ walk: {}, v: 1.2, waitKerb: !walking, why: 'car' });
+            const a = car(1), b = car(2), w = walker(), w2 = walker();
+            tram.waitFor = a; tram.why = 'car'; a.waitFor = w; w.waitFor = b; w2.waitFor = b; b.waitFor = tram;
+            T.game = { tram, clock: 0 }; T.ahead = []; T.oncoming = []; T.cars = [a, b]; T.slots = [null, w, w2];
+            let left = null;
+            for (let k = 0; k < 400 && left === null; k++) {
+              T.game.clock += 0.1;
+              if (k === 150) { a.waitFor = w2; w.waitKerb = false; w.waitFor = null; }   // (another walker in its place)
+              T._tramCircles(0.1);
+              if (!a.active) left = +T.game.clock.toFixed(1);
+            }
+            return { left, other: b.active, broken: T.cyclesBroken || 0, reasons: T.game.trafficCycles?.[0]?.reasons ?? null };
+          };
+          return { ring: make(false), walking: make(true) };
+        }''')
+        self.assertEqual(r['ring']['broken'], 1)
+        self.assertGreater(r['ring']['left'], 30)
+        self.assertLess(r['ring']['left'], 31)
+        self.assertTrue(r['ring']['other'])
+        self.assertEqual(sorted(r['ring']['reasons']), ['car', 'car', 'lead', 'lead'])
+        self.assertEqual(r['walking'], {'left': None, 'other': True, 'broken': 0, 'reasons': None})
+
     def test_a_car_on_the_opposite_track_waits_there_for_our_tram(self):
         # (#602: past the group's first band it went on over ours, stopping only for a tram's body there; our tram hit it,
         # 3 m deep)

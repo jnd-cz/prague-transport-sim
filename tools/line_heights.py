@@ -1795,6 +1795,7 @@ def main():
                                                'moved_m': {'p50': q(.5), 'p90': q(.9), 'p99': q(.99)},
                                                'held_over_60m': held,
                                                'neighbour_snaps': [[round(float(v), 5) for v in F.ll(*xy)] + [z] for xy, z in ha.NEIGHBOUR_LOG],
+                                               'floor_snaps': [[round(float(v), 5) for v in F.ll(*xy)] + [z] for xy, z in ha.FLOOR_LOG],
                                                'held_settled': [[round(float(v), 5) for v in F.ll(*xy)] + [rule, z] for xy, rule, z in ha.LIDAR_LOG],
                                                'dropped_by_answers': [[round(float(v), 5) for v in F.ll(*xy)]
                                                                       for c in chs for xy in c.dropped]}, 'lines': {}}

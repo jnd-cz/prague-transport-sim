@@ -117,6 +117,9 @@ def main():
     ap.add_argument("--list", action="store_true", help="show what would run, how, and stop")
     ap.add_argument("--timeout", type=int, default=900, help="seconds per test (default 900)")
     a = ap.parse_args()
+    # (a failed test's last lines go out as they are: redirected to a file on Windows the stream is cp1252, and a
+    # Czech letter in them ended the whole run at the first failure, the tests after it not run, batch N 2026-12-08)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     rows = plan(a.pattern)
     if a.list:
         for t, kind, ext in rows:

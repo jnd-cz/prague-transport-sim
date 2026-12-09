@@ -577,6 +577,17 @@ each with its MP3 as `fallback` and its master as `master`, and every file's siz
 as it is (`tools/test_sound_encode.py` runs it on the shipped one). The format:
 [docs/vehicles.md](docs/vehicles.md#sound-packs).
 
+The built-in Czech stop announcements (#894) are packed by `python -I tools/announcements.py`.
+The contributor builder `tools/announcement_pack.py` is described in the
+[announcement pack authoring guide](docs/announcement-packs.md).
+Fetch the published city and line files first. The announcement manifest records the pinned PID
+name inventory separately from the timetable snapshot used to build the game's routes.
+Pass `--inventory-gtfs PATH --inventory-only` to preview a new archive, then omit
+`--inventory-only` to use it. A run without `--inventory-gtfs` reuses the recorded inventory.
+Keep the `--cache` directory of lossless Chirp WAV masters between builds. Missing masters use
+`--project` and Google Cloud application default credentials. FFmpeg encodes both pack formats
+from the WAVs. The manifest indexes each complete clip by byte offset and length.
+
 ### Performance on players' machines
 
 **Performance on players' machines** (#350): every drawn frame of a shift goes into a 1 ms histogram of frame

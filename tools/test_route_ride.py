@@ -59,7 +59,8 @@ DRIVE = """async (driven) => {
   // a switch thrown against the route: the ride leaves it and takes the thrown leg
   const n = R.nextSwitch(2000);
   if (n && n.piece <= L.last) {
-    const k = n.legs.findIndex((l) => l !== R.route.pieces[n.piece].leg), want = n.legs[k], wrong0 = R.place.log.wrong;
+    // (a way out of the switch's corner, src/freeRide.js: its first switch to another leg than the route's)
+    const k = n.paths.findIndex((q) => q.steps[0][1] !== R.route.pieces[n.piece].leg), want = n.paths[k].steps[0][1], wrong0 = R.place.log.wrong;
     out.thrown = { ok: R.throwNext(k, 2000), left: R.left && R.left.why, following: R.following };
     for (let i = 0; i < 40000 && !(R.place.i > n.piece && R.s > n.s + 25); i++) { T.eq.setLever(T.v < 6 ? 5 : T.v > 8 ? -3 : 0); A.step(0.05); }
     out.thrown.took = R.route.pieces[n.piece + 1].entry === want && n.sw.set === want;
