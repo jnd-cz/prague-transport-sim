@@ -30,6 +30,14 @@ SET = {"schema": 1, "issue": 1107, "line": "city", "findings": [
                           {"key": "lidar", "name": "lidar ground", "color": "#bbbbbb", "dots": True, "y": [233.12, None, 233.2, 220.0, 233.1]}]}},
     {"kind": "track radius", "id": "edge-radius-other", "x": AT[0] + 40, "y": AT[1], "z": 240.0, "mag": 100, "status": "review",
      "options": ["hold 500 m", "keep as built", "unsure"], "info": "a card without a chart"}]}
+# (#1168: a card 2 km off, whose tiles are not held when the page opens: its marks, one of them with its own height, and
+# a mark of the address there)
+FAR = (AT[0] - 2000, AT[1] + 300)
+MARKS = {"schema": 1, "issue": 1168, "line": "city", "findings": [
+    {"kind": "loop track", "id": "here", "x": AT[0], "y": AT[1], "mag": 2, "options": ["a", "b"]},
+    {"kind": "loop track", "id": "far", "x": FAR[0], "y": FAR[1], "mag": 1, "options": ["a", "b"],
+     "marks": [{"x": FAR[0] + 3, "y": FAR[1], "label": "a", "color": "#e8452c"},
+               {"x": FAR[0] - 3, "y": FAR[1], "z": 250.0, "label": "b", "color": "#2c7be8"}]}]}
 
 
 class Quiet(serve.NoCache):
@@ -135,6 +143,27 @@ def main():
             page.click('#rvCard button[data-v="1"]')
             page.wait_for_function("() => window.review.cur === 1", timeout=20000)
             r["second"] = page.evaluate("() => ({ chart: !!document.getElementById('heightProfile'), count: window.review.$('rvCount').textContent })")
+            # (#1168: the far card's marks, and the address's mark there, on their tiles' ground once the tiles come)
+            page.route("**/test-marks.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(MARKS)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&review=test-marks.json&mark={FAR[0] + 6},{FAR[1]}:there", timeout=120000)
+            page.wait_for_function("() => window.review", timeout=120000)
+            r["marks"] = page.evaluate("""async () => {
+              const R = window.review, G = window.groundTiles;
+              await R.ready;
+              const wait = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
+              const far = R.list.find((f) => f.id === 'far'), k = G.keyAt(far.x, far.y), before = G.lookups.has(k);
+              R.select(R.list.indexOf(far));
+              const held = await wait(() => G.lookups.has(k) && !R.hlSoon && !R.views.marksSoon);
+              await new Promise((ok) => setTimeout(ok, 200));
+              const pins = R.hl.children.filter((o) => o.geometry.type === 'CylinderGeometry').map((o) => [o.position.x, -o.position.z, o.position.y]);
+              const view = (R.views.markGroup || R.views.group).children.filter((o) => o.isPoints).map((o) => { const a = o.geometry.attributes.position.array; return [a[0], -a[2], a[1]]; });
+              const ground = (p) => G.lookup.height(p[0], p[1]);
+              // (the track sources' layer on the rails' own heights, an edge 2 km off included: its first point 0.3 m over its rail)
+              R._trackSources();
+              const a = R.sourceLines.geometry.attributes.position.array, t0 = R.data.tracks[0];
+              return { before, held, pins: pins.map((p) => [p[2], ground(p)]), view: view.map((p) => [p[2], ground(p)]), card: [far.z, ground([far.x, far.y])],
+                       sources: [a[1], t0.zs?.[0]] };
+            }""")
             # (a set named without its folder is read from the review folder; one that is not there says so on the card)
             page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&review=city-track-radius.json", timeout=120000)
             page.wait_for_function("() => window.review", timeout=120000)
@@ -152,6 +181,11 @@ def main():
             if not ok:
                 fails.append(what)
         check(r["head"] == "Review · city", f"the panel's head: {r['head']!r}")
+        m = r["marks"]
+        check(not m["before"] and m["held"] and len(m["pins"]) == 2 and abs(m["pins"][0][0] - m["pins"][0][1]) < 0.1 and m["pins"][1][0] == 250.0
+              and abs(m["card"][0] - m["card"][1]) < 0.1, f"the far card's marks on their tile's ground (want the first on it, the second at its own 250 m): {m}")
+        check(m["sources"][1] is not None and abs(m["sources"][0] - m["sources"][1] - 0.3) < 0.01, f"the track sources' first point {m['sources'][0]} over its rail {m['sources'][1]}")
+        check(len(m["view"]) == 1 and abs(m["view"][0][0] - m["view"][0][1]) < 0.1, f"the address's mark on its tile's ground: {m['view']}")
         check(r["route"] is None, "a route in the city's review")
         check(not line_files, f"a line's file read: {line_files[:3]}")
         check(r["held"] and r["tiles"] >= 1, f"the card's tile not drawn: {r['tiles']} tiles drawn of {r['index']}")
