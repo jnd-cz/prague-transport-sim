@@ -311,9 +311,27 @@ def build_records(index, net, heights):
 OWN = {"kind", "src", "on", "n", "q", "id", "idPrefix", "onId", "xy", "z", "zNone", "h", "turned", "arrays", "at"}
 # an id as a prefix and a number (`dtmp:1354617`, `osm:node/8598496988`); a number with leading zeros stays text
 NUMBERED = re.compile(r"^(.*?\D|)([1-9]\d{0,17}|0)$")
-FORMS = ("json", "json, cm", "arrays", "differences", "differences, mm", "differences, no stand-in ids",
+FORMS = ("json", "json, cm", "arrays", "differences", "differences, mm", "differences, cm", "differences, no stand-in ids",
          "differences, no ids")
 STAND_INS = {"tree", "building", "bridge_model", "retaining_wall"}   # the kinds whose ids are stand_in()s
+
+
+def id_family(r):
+    """Where a record's id comes from, for the ids' shares."""
+    i = r["id"]
+    if r["kind"] in STAND_INS:
+        return "stand-ins for the trees', models' and walls' ids"
+    if i.startswith("dtmp:"):
+        return "dtmp: the archive survey's objectid (dtmp: and dtmp:ads:)"
+    if ":ti:" in i:
+        return "ti: the overhead-line supports' survey id"
+    if i.startswith("osm:"):
+        return "osm: OSM's node"
+    if r["kind"] in ("tram_head", "car_head", "walk_head"):
+        return "heads: OSM node and edge, way and node, crossing"
+    if r["src"].startswith("rule") or "@" in i:
+        return "a rule's: kind and place"
+    return "others (" + r["src"] + ")"
 
 
 def lattice(kind):
@@ -353,7 +371,7 @@ def section(records, x0, y0, form="differences"):
     - differences: the tile container's form (docs/decisions/2026-11-06-tile-container.md): each group on its own
       lattice (`q`, lattice()), its records row by row, x, y and z as zigzag varints of the difference to the record
       before, the heading as a varint (0 none), and the ids, where they share a prefix and end in a number, as that
-      number's differences; "differences, mm" every group on the mm; "differences, no stand-in ids" without the
+      number's differences; "differences, mm" and ", cm" every group on one lattice; "differences, no stand-in ids" without the
       stand-ins' ids (STAND_INS), "differences, no ids" without any, for their shares."""
     head, pay = [], []
     for (kind, src, on), rs in groups_of(records):
@@ -378,18 +396,27 @@ def section(records, x0, y0, form="differences"):
                 if turned:
                     g["h"] = hh
         else:
-            q = g["q"] = 0.001 if form == "differences, mm" else lattice(kind)
+            q = g["q"] = {"differences, mm": 0.001, "differences, cm": 0.01}.get(form) or lattice(kind)
             X = np.array([round((r["x"] - x0) / q) for r in rs], np.int64)
             Y = np.array([round((r["y"] - y0) / q) for r in rs], np.int64)
             o = np.lexsort((X, Y))
             rs, X, Y, H = [rs[i] for i in o], X[o], Y[o], [H[i] for i in o]
             Z = np.array([round(r["z"] / q) if r["z"] is not None else 0 for r in rs], np.int64)
-            if form in ("differences", "differences, mm") or form == "differences, no stand-in ids" and kind not in STAND_INS:
+            ids = form in ("differences", "differences, mm", "differences, cm")
+            if ids or form == "differences, no stand-in ids" and kind not in STAND_INS:
                 m = [NUMBERED.match(r["id"]) for r in rs]
-                pre = {x.group(1) for x in m if x}
-                if all(m) and len(pre) == 1:
-                    g["idPrefix"] = pre.pop()
-                    pay.append(varint(zigzag(np.diff(np.array([int(x.group(2)) for x in m], np.int64), prepend=0))))
+                if all(m):   # (a prefix table; with more than one, each record's prefix index first, and each number
+                    # the difference to the number before it of the same prefix: `dtmp:` and `dtmp:ads:` are two
+                    # layers of the archive, numbered apart, in one group)
+                    pre = sorted({x.group(1) for x in m})
+                    g["idPrefix"] = pre[0] if len(pre) == 1 else pre
+                    k = [pre.index(x.group(1)) for x in m] if len(pre) > 1 else [0] * len(m)
+                    last, d = [0] * len(pre), []
+                    for i, x in zip(k, m):
+                        v = int(x.group(2))
+                        d.append(v - last[i])
+                        last[i] = v
+                    pay.append((varint(k) if len(pre) > 1 else b"") + varint(zigzag(d)))
                 else:
                     g["id"] = [r["id"] for r in rs]
             g["zNone"] = [i for i, r in enumerate(rs) if r["z"] is None] or None
@@ -466,10 +493,19 @@ def measure_record(records, index, pool):
     for k, fs in fut.items():
         rs = [f.result() for f in fs]
         per_kind_bytes[k] = (sum(a for a, _ in rs), sum(b for _, b in rs))
+    # what each family's ids cost: the tiles' sections (differences, brotli) with that family's ids left out
+    whole = sum(tiles[t]["differences br"] for t in tiles)
+    id_share = {}
+    for f in sorted({id_family(r) for rs in by_tile.values() for r in rs}):
+        bs = [section([dict(r, id="") if id_family(r) == f else r for r in rs], e * T - geo.ORIGIN[0], n * T - geo.ORIGIN[1])
+              for (e, n), rs in by_tile.items()]
+        nf = sum(1 for rs in by_tile.values() for r in rs if id_family(r) == f)
+        ex = next(r["id"] for rs in by_tile.values() for r in rs if id_family(r) == f)
+        id_share[f] = {"records": nf, "example": ex, "brotli": whole - sum(pool.map(brot, bs))}
     E = edge_cut(records)
     ek = Counter(r["kind"] for r in records if "e" in CUTS.get(r["kind"], "t"))
     return {"kinds": dict(kinds.most_common()), "kindBytes": {k: list(v) for k, v in per_kind_bytes.items()},
-            "tiles": tiles, "edge": {"records": sum(ek.values()), "kinds": dict(ek), "bytes": len(E), "brotli": brot(E)},
+            "tiles": tiles, "idShare": id_share, "edge": {"records": sum(ek.values()), "kinds": dict(ek), "bytes": len(E), "brotli": brot(E)},
             "offTile": off, "notIndexed": sorted(set(tiles) - {t["name"] for t in index["tiles"]})}
 
 
@@ -743,6 +779,10 @@ def main():
         print("| form | bytes | brotli |\n|---|---|---|")
         for f in FORMS:
             print(f"| {f} | {tot[f]:,} | {tot[f + ' br']:,} |")
+        print("\nThe ids' shares (the sections without that family's ids, against all; differences, brotli):\n")
+        print("| ids | records | e.g. | brotli | B each |\n|---|---|---|---|---|")
+        for f, v in sorted(m["idShare"].items(), key=lambda kv: -kv[1]["brotli"]):
+            print(f"| {f} | {v['records']:,} | `{v['example']}` | {v['brotli']:,} | {v['brotli'] / v['records']:.2f} |")
         bb = [v["differences br"] for v in tl]
         out["record"]["tileBr"] = {"tiles": len(bb), "median": statistics.median(bb), "p95": pct(bb, 0.95), "max": max(bb)}
         nr, nd = [v["records"] for v in tl], [v["differences"] for v in tl]

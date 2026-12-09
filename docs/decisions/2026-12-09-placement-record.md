@@ -1,6 +1,7 @@
 # The placement record: one layer of where everything stands, cut by tile and by edge, edited through overlays (#1150)
 
-Status: **proposed** (PR #1171). Part 2 of the order (#1147). It decides with #1149 what a tile's objects file holds,
+Status: **proposed**, its questions answered (PR #1171, 2026-12-09); measured again on batch N's data before
+acceptance. Part 2 of the order (#1147). It decides with #1149 what a tile's objects file holds,
 and builds on [the city data model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is
 the city's and what lies in a tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed
 object) and [the tile container](2026-11-06-tile-container.md) (integer differences for a tile's placed things).
@@ -82,10 +83,10 @@ records to it; it applies the facts (§4), gives each record its height (§3) an
   the lattice in the header): groups by kind, source and what they stand on; in a group the records row by row, their
   x, y and z as differences to the record before on **the group's own lattice** (the centimetre for the sources'
   points, which come in whole centimetres; the millimetre for what a rule places by the track and at the junctions,
-  the data model §1), the heading in tenths of a degree, the ids as a prefix and a number's differences where they
-  have one; the kind's own fields as JSON columns in the header. The meshes, rails, decks, tunnels and zebra bars are
-  the file's other sections, each as its layer is written today. A thing that reaches over the border is its anchor's
-  tile's, as a building is today.
+  the data model §1), the heading in tenths of a degree, the ids as a prefix table and each number's difference to
+  the one before of its prefix, where they have one; the kind's own fields as JSON columns in the header. The
+  meshes, rails, decks, tunnels and zebra bars are the file's other sections, each as its layer is written today. A
+  thing that reaches over the border is its anchor's tile's, as a building is today.
 - **By edge and junction, for the rules:** only the kinds a rule reads (the maintainer, #1150, 2026-12-08), in a city
   file the page and a server load whole (`city.placement.json`, format 2): per kind, its records in the order of
   their edge and the metre along it, each with its id, (edge, m, dir) on its graph and the rule's fields, so a reader
@@ -112,21 +113,36 @@ walkers' (`heads`' `stop`). A head, its pole, the furniture, a tree, a building:
   | JSON columns, places in mm (today's features layer, widened) | 19,764,928 | 5,100,690 |
   | the same on the cm | 18,586,760 | 5,060,093 |
   | places, heights and headings as int32 and int16 arrays (mm) | 16,135,638 | 5,553,048 |
-  | integer differences, every group on the mm | 11,739,929 | 5,085,663 |
-  | **integer differences, each group on its own lattice** | 11,236,144 | **4,649,264** |
-  | the same without the stand-ins' ids (trees, models, walls) | 10,740,189 | 4,193,384 |
+  | integer differences, every group on the mm | 8,877,852 | 4,824,406 |
+  | integer differences, every group on the cm | 8,360,985 | 4,482,298 |
+  | **integer differences, each group on its own lattice** | 8,374,219 | **4,494,241** |
+  | the same without the stand-ins' ids (trees, models, walls) | 7,878,000 | 4,062,680 |
   | the same without any ids | 6,130,429 | 3,088,372 |
 
-  The differences on each group's own lattice are 8.9 % smaller than the JSON, and 4 % over today's layers for 14 %
-  more records, every one with an id. The lattice does it together with the differences: either alone gains about
-  1 % (the JSON on the cm, the differences on the mm). Plain arrays are 8.9 % larger than the JSON. A tile's section
-  is a median 4.3 kB brotli, 95th percentile 21.0 kB, largest 34.4 kB, decoded from 10.2, 51.2 and 79.5 kB.
-- **The ids are a third of the bytes** (1.56 of 4.65 MB, of it 0.46 MB the stand-ins for the trees', models' and
-  walls' ids, distinct and unordered, the most real ones could cost). They stay in the tile: an overlay finds its
-  record by id as the tile comes in, and finds it again after the build has moved it (§4).
-- **A record costs** 9-12 B brotli where it is a place and little else (a valve cap 8.8, a manhole 9.4, a light on a
-  pole 10.4, a gutter inlet 11.7), 14-16 B with a stand-in id and a few fields (a tree 14.4, a building's row 15.6),
-  25-106 B with a kind's own fields (a catenary support 24.7, a car head 43.3, a tram head 74.3, a shelter 106.0).
+  The differences are 11.9 % smaller than the JSON, and 0.6 % over today's layers for 14 % more records, every one
+  with an id. On the mm everywhere they are 7.3 % more: the sources' places are whole centimetres, so on the mm every
+  value is a multiple of ten and every difference ten times larger, about 3.3 bits more for each of x, y and z, which
+  brotli does not win back from the varints. Plain arrays are 8.9 % larger than the JSON. A tile's section is a
+  median 4.2 kB brotli, 95th percentile 20.6 kB, largest 32.5 kB, decoded from 7.6, 38.3 and 64.5 kB.
+- **The ids are a third of the bytes** (1.41 of 4.49 MB). Each is its source's own: a prefix naming the source and
+  the source's number, or where there is none, the kind and the place. Measured by leaving one family's ids out:
+
+  | ids | records | e.g. | brotli | B each |
+  |---|---|---|---|---|
+  | the archive survey's `objectid`, two layers numbered apart (`dtmp:`, `dtmp:ads:`) | 290,534 | `dtmp:172597` | 757,261 | 2.61 |
+  | stand-ins for the trees', models' and walls' ids (none today) | 101,300 | `tree:131293397` | 418,972 | 4.14 |
+  | a rule's: kind and place | 9,772 | `signal_pole@9887.5,731.4` | 68,213 | 6.98 |
+  | heads: OSM node and edge, way and node, crossing | 6,457 | `car@35458162+>251237` | 42,146 | 6.53 |
+  | the overhead-line supports' survey id | 7,095 | `catenary_pole:ti:1000424939919` | 14,090 | 1.99 |
+  | OSM's node | 3,921 | `osm:node/8710622942` | 7,134 | 1.82 |
+
+  They cost because the records go row by row for their places, and a source's numbers do not follow the place (the
+  archive's `objectid` is its service's row number): each id's difference to the one before is a jump. They stay in
+  the tile: an overlay finds its record by id as the tile comes in, and again after the build has moved it (§4). The
+  ids a rule makes from the kind and place could be left out and made again from the record (68 kB).
+- **A record costs** 8-12 B brotli where it is a place and little else (a valve cap 8.3, a manhole 8.9, a light on a
+  pole 9.8, a gutter inlet 11.7), 14-16 B with a stand-in id and a few fields (a tree 14.4, a building's row 15.6),
+  25-108 B with a kind's own fields (a catenary support 25.1, a car head 44.4, a tram head 74.3, a shelter 108.2).
 - **The edge cut:** 15,146 records of 8 kinds (crossings of the track 5,688, walkers' stop lines 3,868, cars' 1,927,
   stop signs 926, tram stop lines 716, indicators 696, contacts 691, stop points 634), 1.82 MB, **234 kB brotli**,
   against 3.48 MB and 403 kB of `city.placement.json` with `city.heads.json` today: the heads' drawn half (poles,
@@ -252,8 +268,8 @@ buildings, its signalled nodes for the heads; the tram's own kinds stay.
 - **The trees are the least known:** the register is fetched along the tracks only (`tools/geoportal.py`, cells of
   the corridor), so its whole count is not in the snapshot. By the area round the tracks they are 495,466, by the
   road length 236,922; the street trees follow the roads, the parks' the area. The table takes the area, the larger.
-- **The tiles' record sections:** 4.65 MB brotli today, about **16.6 MB for the city** (the kinds' sections
-  grow 3.57×). The buildings' meshes grow with the buildings (×4.95; 12.2 MB brotli today); the ground is #1149's.
+- **The tiles' record sections:** 4.49 MB brotli today, about **16.1 MB for the city** (the kinds' sections
+  grow 3.59×). The buildings' meshes grow with the buildings (×4.95; 12.2 MB brotli today); the ground is #1149's.
 - **The edge cut:** 15,146 records today, about **16,209 for the city, about 250 kB brotli**: it grows with the
   track and the signalled junctions, not with the furniture, so the browser and a server keep it whole. Buses and
   trolleybuses add their stop points and stop lines (OSM has 2,968 bus stops in Prague).
@@ -277,11 +293,11 @@ record is accepted.
    every record of today's files is in it under its id and place (a check listing each difference with its reason),
    the city's page draws the same (pictures at three places), and the five lines' seeded `stops,u3` on the city's
    lists are as before.
-2. **What a record stands on, decided by the build** (§3): `on` and `dz` per record, its height from them; the deck
-   rule calibrated on the 456 supports and a review set by rule and sample of the survey's points inside decks. It
-   can go before 1, on today's feature layer (`tile_features.py` `gz`), since the city's page draws these heights now
-   and the line game will with #1145. Done when no support stands more than 2 m under its own rail without a reason
-   logged, and the pictures at Trojský most and the Barrandov viaduct show the supports and the covers on the deck.
+2. **What a record stands on, decided by the build** (§3): opened as #1174 and put first, on today's feature layer
+   (the maintainer, question 4; the order's step 1 beside #1145): `on` per record, its height from it; the deck rule
+   calibrated on the 456 supports and a review set by rule and sample of the survey's points inside decks. Done when
+   no support stands more than 2 m under its own rail without a reason logged, and the pictures at Trojský most and
+   the Barrandov viaduct show the supports and the covers on the deck.
 3. **The facts that place a thing in the one change shape**: `stopSigns` (126), `tramSignals` (111), `streetHeads`
    (102), `tractionPoles` (198) and `features` (1) become changes of §4 in `placement`, each with its `was`, read by
    the record's step; the review importers write that shape (`city_stops_review.py`, `signal_review.py`,
@@ -318,17 +334,17 @@ record is accepted.
 
 ## Questions for the maintainer
 
-1. **A record a rule makes is named by what it serves** (a contact by its switch, a stop point by its stop, a tram's
-   stop line by its signal), not by where the rule put it, so that an edit still finds it when a better rule moves it.
-   Only a record that serves nothing (a catenary pole by the rule) is named by its kind and place, as the feature
-   layer names it today. Recommended: yes.
-2. **A stale change still applies.** A change whose record the build has moved since (over 1 m, 10°, or another
-   model) puts it where the editor put it, since a place is absolute, and is marked stale at its place; only a change
-   whose record is gone is dropped. Recommended: apply and mark, rather than hold it until someone looks.
-3. **The accepted edits stay one section of `data/truth.json`** (`placement`, which `features` becomes), not a file a
-   tile, until players send packages or the section passes about 5,000 facts (the five sections that place a thing
-   hold 538 today). Recommended: one section now.
-4. **What stands on a deck, first** (issue 2 above): 456 catenary supports stand on the ground under their bridges,
-   and covers, grates and lights inside deck outlines lie a median 8 m under the deck, on the city's page today and in
-   the line game once #1145 draws its world from the tiles. Recommended: fix it on today's feature layer before the
-   record is written, as its own issue in the world lane's tools slot.
+Answered (the maintainer, PR #1171, 2026-12-09: "Agree with the recommended answers").
+
+1. ~~**A record a rule makes is named by what it serves**, not by where the rule put it.~~ **Answered:** yes. A
+   contact by its switch, a stop point by its stop, a tram's stop line by its signal; only a record that serves
+   nothing (a catenary pole by the rule) by its kind and place, as the feature layer names it today.
+2. ~~**A stale change still applies.**~~ **Answered:** yes. A change whose record the build has moved since (over
+   1 m, 10°, or another model) puts it where the editor put it and is marked stale at its place; only a change whose
+   record is gone is dropped.
+3. ~~**The accepted edits stay one section of `data/truth.json`.**~~ **Answered:** yes: `placement`, which `features`
+   becomes, until players send packages or it passes about 5,000 facts (the five sections that place a thing hold 538
+   today).
+4. ~~**What stands on a deck, first.**~~ **Answered:** yes, as its own issue on today's feature layer, before the
+   record is written: #1174, on the order's step 1 beside #1145, since it comes with the switch from line files to
+   the city's tiles (the maintainer, 2026-12-09).

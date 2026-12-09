@@ -52,8 +52,15 @@ def read_differences(blob):
     for g in h["groups"]:
         n, q = g["n"], g["q"]
         if "idPrefix" in g:
+            pre = g["idPrefix"] if isinstance(g["idPrefix"], list) else [g["idPrefix"]]
+            k = [0] * n
+            if len(pre) > 1:
+                k, at = unvarint(pay, at, n)
             d, at = unvarint(pay, at, n)
-            ids = [g["idPrefix"] + str(v) for v in np.cumsum(unzigzag(d)).tolist()]
+            last, ids = [0] * len(pre), []
+            for i, v in zip(k, unzigzag(d)):
+                last[i] += v
+                ids.append(pre[i] + str(last[i]))
         else:
             ids = g.get("id", [None] * n)
         cols = []
@@ -100,6 +107,14 @@ class Record(unittest.TestCase):
         self.assertEqual(got["tram_head"], [("signal@1", 12.0, 22.0, 201.0, 45.0)])
         self.assertEqual(pr.lattice("tram_head"), 0.001)
         self.assertEqual(pr.lattice("manhole"), 0.01)
+
+    def test_two_prefixes_in_a_group_number_apart(self):
+        recs = [pr.rec("dtmp:500", "manhole", "dtmpoints", 1.0, 1.0, 1.0), pr.rec("dtmp:ads:7", "manhole", "dtmpoints", 2.0, 1.0, 1.0),
+                pr.rec("dtmp:502", "manhole", "dtmpoints", 3.0, 1.0, 1.0), pr.rec("dtmp:ads:5", "manhole", "dtmpoints", 4.0, 1.0, 1.0)]
+        blob = pr.section(recs, 0.0, 0.0, "differences")
+        self.assertEqual(tile_file.unpack(blob)[0]["groups"][0]["idPrefix"], ["dtmp:", "dtmp:ads:"])
+        got = read_differences(blob)
+        self.assertEqual([r[0] for r in got["manhole"]], ["dtmp:500", "dtmp:ads:7", "dtmp:502", "dtmp:ads:5"])
 
     def test_an_id_with_leading_zeros_stays_text(self):
         recs = [pr.rec("dtmp:007", "manhole", "dtmpoints", 1.0, 1.0, 1.0), pr.rec("dtmp:8", "manhole", "dtmpoints", 2.0, 1.0, 1.0)]
