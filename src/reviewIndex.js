@@ -5,7 +5,7 @@
 // mode reads them (src/reviewFindings.js). A set's answers are stored under the line it was opened with,
 // so every line's store is read. A kerb list lies in the line's survey data, read by review mode (src/review.js):
 // its entry carries the findings' ids and its link opens the line's review mode, which starts on the kerbs.
-import { fileFindings, fid, answerOf, setClasses } from './reviewFindings.js';
+import { fileFindings, fid, storedOf, answerOf, setClasses } from './reviewFindings.js';
 import { readLineAnswers } from './verdicts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +34,7 @@ export async function count(set, items) {
   }
   let answered = 0, unsure = 0, noted = 0;
   for (const { id, f } of found) {
-    const a = f ? answerOf(f, items[id]) : items[id];
+    const a = f ? answerOf(f, storedOf(items, f)) : items[id];
     if (a?.v) { answered++; if (a.v === 'unsure') unsure++; }
     if (a?.note) noted++;
   }

@@ -48,6 +48,9 @@ FILE = {"options": ["right", "wrong"],
                                         "place_options": {"the poles: place each": "many"},
                                         # (#1046: the gap's track, drawn with the card)
                                         "lines": [{"pts": [[140.0, 0.0], [160.0, 0.0]], "color": "#ff9e31"}, {"pts": [[1, 2]]}]}]}}}
+# (#1164: one terminus's lines on one point, answered by card id)
+SHARED = {"answer_key": "id", "options": ["inner", "outer", "unsure"],
+          "findings": [{"id": f"T|{n}", "kind": "loop track", "x": 10.0, "y": 0.0, "info": f"line {n}"} for n in (1, 2, 3)]}
 HEIGHT = {'findings':[{'kind':'trackheight','id':'bridge-test','x':0,'y':0,'mag':10,'status':'review',
     'info':'test bridge','decision':{'span_ids':['span-test'],'structure':{'kind':'bridge'}},
     'options':['archive profile ok','follows survey surface','other level (deck / under)','unsure'],
@@ -440,6 +443,26 @@ def main():
                 cardScrolls:getComputedStyle(card).overflowY==='auto', bottom:R.box.getBoundingClientRect().bottom, vh:innerHeight,
                 preview:preview?.style.display !== 'none'};
             }''')
+            # (#1164: a set answered by card id, three lines' cards on one point; an answer stored under the place
+            # before, carrying the second card's id)
+            page.route("**/shared-findings.json", lambda q: q.fulfill(status=200, content_type="application/json", body=json.dumps(SHARED)))
+            got = json.load(open(saved, encoding="utf-8"))
+            got.setdefault("items", {})["file|loop track|10.0,0.0"] = {"v": "outer", "id": "T|2", "t": 1}
+            with open(saved, "w", encoding="utf-8") as out:
+                json.dump(got, out)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line={args.line}&review=shared-findings.json", timeout=180000)
+            page.wait_for_function("() => window.review?.verdicts?.state === 'saved'", timeout=180000)
+            r["shared"] = page.evaluate("""async () => {
+              const R = window.review; await R.ready;
+              R.$('rvFilter').value = 'file|'; R._fill();
+              const v = () => Object.fromEntries(['T|1', 'T|2', 'T|3'].map((id) => [id, R._answer(R.findings.find((f) => f.id === id))?.v || null]));
+              const before = v();
+              R.select(R.list.findIndex((f) => f.id === 'T|1'));
+              R.verdict('inner');
+              return { before, after: v(), count: R.$('rvCount').textContent };
+            }""")
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
+            r["shared"]["keys"] = sorted(k for k in json.load(open(saved, encoding="utf-8"))["items"] if "loop track" in k)
             browser.close()
     finally:
         server.shutdown()
@@ -479,6 +502,10 @@ def main():
         fails.append("no seam findings from the survey")
     if r["look"] > 30:
         fails.append(f"camera looks {r['look']:.0f} m from the finding")
+    s = r["shared"]
+    if (s["before"] != {"T|1": None, "T|2": "outer", "T|3": None} or s["after"] != {"T|1": "inner", "T|2": "outer", "T|3": None}
+            or not s["count"].startswith("2 / 3") or s["keys"] != ["file|loop track|#T|1", "file|loop track|10.0,0.0"]):
+        fails.append(f"cards on one point of a set answered by id share an answer (#1164): {s}")
     la, lo = f"{r['lat']:.6f}", f"{r['lon']:.6f}"
     if len(r["links"]) < 4 or not all(la in h and lo in h for h in r["links"]):
         fails.append("the imagery links do not carry the finding's lat/lon")

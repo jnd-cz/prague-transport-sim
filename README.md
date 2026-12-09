@@ -294,8 +294,9 @@ Podrobně:
   pro hybrid, T2R 6004 – částečné zvuky: zvonek, výstraha dveří a stykače zrychlovače TR37 nahrané ve voze T2R 6004;
   ostatní zvuky zůstávají vestavěné. Hra si volbu pamatuje pro každý model a hraje ji od začátku další směny.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
-  hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Nahrávky se
-  načítají u předchozí zastávky. Hlášení je slyšet i v kabině.
+  hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
+  celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
+  [Jak vytvořit vlastní hlas hlášení](docs/announcement-packs.md).
 - Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
   složky nebo z adresy, i celý komplet v jednom archivu. Hra každý před nabídnutím zkontroluje (soubory, licenci,
   rozměry modelu a jeho náročnost); odmítnutý ukáže s důvody. Instalované zůstávají jen v tomto prohlížeči a jdou
