@@ -131,17 +131,18 @@ class City(unittest.TestCase):
         self.assertEqual(self.line("Sídliště Petřiny", "1")[0], "outer")
         self.assertEqual(self.line("Sídliště Petřiny", "2")[0], "inner")
 
-    def test_a_way_round_by_a_track_off_the_others_is_none(self):
-        # (Slivenec: two tracks side by side, 6.9 m apart; a third, 23-29 m off them, is no resting track)
-        import json
-        import track_graph
-        from shapely.geometry import LineString
-        with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
-            g = json.load(f)
+    def test_slivenecs_three_tracks(self):
+        # (the maintainer, #1161: three tracks, the outer one 23-29 m off the other two, which run 6.9 m apart; SIDE
+        # dropped it before)
         p = self.by[("Slivenec", None)]
-        a, b = (LineString(track_graph.edge_points(g, t["edge"])) for t in p["tracks"] if t["name"] != LR.PLATFORM)
-        apart = [b.distance(a.interpolate(k / 20, normalized=True)) for k in range(21)]
-        self.assertLess(sum(apart) / len(apart), 10.0)
+        self.assertEqual(sorted(t["name"] for t in p["tracks"] if t["name"] != LR.PLATFORM), ["inner", "middle", "outer"])
+
+    def test_two_places_of_two_tracks_one_after_the_other(self):
+        # (Nádraží Podbaba: 556 and 557, then round the loop 551 and 554, the maintainer, #1161)
+        p = self.by[("Nádraží Podbaba", None)]
+        got = {t["name"]: t["edge"] for t in p["tracks"] if t["name"] != LR.PLATFORM}
+        self.assertEqual(len(got), 4)
+        self.assertEqual({n.split(" ")[0] for n in got}, {"first", "second"})   # (each place by its order along the way)
 
     def test_bílá_labuť_rests_on_its_loop_between_the_zebras(self):
         # (the maintainer, #1161: in the single-track loop nearer Florenc between its two zebras, not on the street; the
