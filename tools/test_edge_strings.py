@@ -107,6 +107,11 @@ class Streets(unittest.TestCase):
         c = out[0]
         self.assertEqual((c["highway"], len(c["s"])), ("tracks", 40))   # (inside the road: x 0-39)
         self.assertTrue(np.allclose((*c["p"][5], c["track_z"][5], c["tilt"][5], c["half"][5]), (5.0, 1.5, 200.03, 0.02, 1.5)))
+        # (a track in a tunnel of its own, under the road and not in it, governs no street there, #1152)
+        tube = shapely.box(-1, -3, 25, 6)
+        out = SP.track_streets({"line": SP.CITY, "strings": S, "tubes": tube}, road, [(-100, -100), (100, 100)])
+        self.assertEqual([len(c["s"]) for c in out], [15])                    # (x 25-39)
+        self.assertEqual(SP.track_streets({"line": SP.CITY, "strings": S, "tubes": road.buffer(5)}, road, [(-100, -100), (100, 100)]), [])
 
     def test_a_square_reads_the_citys_survey_round_it_only(self):
         import json

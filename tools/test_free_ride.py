@@ -19,6 +19,7 @@ import serve  # noqa: E402
 
 # (50.0768 N 14.4895 E: the junction by the Černokostelecká depot, 520 m from the nearest of the five lines' routes)
 AT = (4673.84, -1830.48)
+TOP = 65   # km/h: the T3's top speed (src/tram.js vMax), the highest limit
 
 
 # (#1123) the pedals of the advanced controls, by the same keys: a tap of W is a step of the drive pedal
@@ -153,12 +154,13 @@ DRIVE = """async () => {
   const n2 = R.nextSwitch(4000);
   out.second = n2 && { dist: n2.dist, legs: n2.legs.length, set: n2.set };
   if (!n2) return out;
-  const want = n2.legs[(n2.set + 1) % n2.legs.length];
+  // (its corner's next way out, src/freeRide.js: at a junction's corner every switch of it; its first switch's leg)
+  const way2 = n2.paths[(Math.max(0, n2.at) + 1) % n2.paths.length], want = way2.steps[0][1];
   // (thrown by the ride's key where it is within the key's reach, else asked of the ride)
   const before = R.thrown;
   if (n2.dist < 400) { tap('Tab', 'Tab'); out.byKey = true; }
   out.thrown = R.thrown > before || R.throwNext(null, 4000);
-  out.routed = R.route.pieces[n2.piece + 1].entry === want;
+  out.routed = way2.steps.every(([w, leg]) => R.route.pieces.find((p, j) => j >= n2.piece && p.facing === w)?.leg === leg);
   past(n2);
   out.took2 = { edge: R.route.pieces[n2.piece + 1].edge, leg: want >> 1, lies: n2.sw.set === want, at: here(), wrong: R.place.log.wrong, passed: R.place.log.passed };
   // braked to a stand
@@ -327,7 +329,8 @@ def main():
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
             check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
-            check(li["floor"] <= li["lo"] and li["hi"] <= li["general"] and li["floor"] <= li["start"] <= li["general"], f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{li['general']})")
+            # (the build's limits, #1056: a posted speed may lie over the general one, up to the car's 65 km/h)
+            check(li["floor"] <= li["lo"] and li["hi"] <= TOP and li["floor"] <= li["start"] <= TOP, f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{TOP})")
             check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")
             check(li["made"][0] == li["made"][1], f"the lists of route {li['made'][0]}, the ride's {li['made'][1]}")
             for d in (r.get("desk"), r.get("deskStanding")):

@@ -11,6 +11,13 @@
 // so it takes the timetabled way through every junction. It leaves the route where the player throws a switch against
 // it (Tab), and at the route's end: from there it rides free as without one (`left` says where and why).
 //
+// A junction's corner is set as one (#1146, maintainer 2026-12-08): the radio sends left, straight or right, and the
+// junction's controller sets every switch of that corner for it. Here a corner is the next facing switch and the
+// facing switches that stand within GROUP m behind one of its legs, none on a depot's or a siding's track (`yard`,
+// depotEdges: the timetable's tracks, loops and connecting tracks are a corner's); Tab takes the corner to its next way
+// out, left to right. In a depot the driver sets each switch by itself, and the switch iron and a contact in the wire
+// work one switch everywhere.
+//
 // The track's shape under the tram comes from the city's per-edge files as src/cityTracks.js reads them: the edge's
 // points (the graph's) and its top of rail every `step` m from its first node (data/city.heights.json).
 import { endKey } from './trackGraph.js';
@@ -22,6 +29,12 @@ const MORE = 1500;           // m left ahead at which it is made longer
 const LEAN_MAX = 0.1, RAIL_BASE = 1.5; // m: the most the rails lean, over what (tools/cant.py CANT_MAX, src/route.js rollAt)
 const LEG_LOOK = 14;         // m along a switch's leg for the side it leads to (src/graphRoute.js ALT_LOOK)
 export const REQUEST = 120;  // m ahead a tram on a route asks the switches it faces for the route's leg
+// m: a facing switch this near the one before (along its leg), neither on a depot's track, is of the same corner.
+// On the graph (dd3fa0d9) 48 pairs of such switches on the timetable's tracks stand under 30 m apart (Palmovka,
+// Palackého náměstí, Flora, Strossmayerovo náměstí, Anděl's double switches at 4.7 m), 3 at 30-40 m, then a thin run
+// on to loops and termini (the maintainer found 30 m adequate on the next ten, 2026-12-08); loops and connecting
+// tracks add 19 pairs (Spojovací, Královka, Levského, Malovanka, Slivenec, Sídliště Barrandov, Sídliště Ďáblice ...)
+export const GROUP = 30;
 const STOP_MATCH = 60;       // m between a route's stop (its `s`) and the placement's stop of that id found along the ride
 
 // The timetable's route a ride follows (data/city.routes.json `routes`): `key` a shape's id (`shape`, as L22V5), or a
@@ -80,6 +93,25 @@ export function nearestEdge(graph, x, y, room = 60) {
   return { edge: best, off: Math.min(graph.length[best], at * graph.length[best] / (off || 1)), d: bd };
 }
 
+// The depots' and sidings' track: the edges off the timetable's (`routed`, a Set of edges) whose part of such track,
+// joined by the graph's passes, has a track end (a depot's hall, a siding's stub). A part without one joins the
+// timetable's track at both ends: a loop or a connecting track (Spojovací's loop), whose corners are set as one as a
+// street junction's (maintainer, 2026-12-08). On the graph (dd3fa0d9): of the 1,115 edges off the timetable 703 are
+// a depot's or a siding's, 412 loops and connecting tracks; of the 477 facing switches off it, 364 and 113.
+export function depotEdges(graph, routed) {
+  const E = graph.edgeCount, up = Int32Array.from({ length: E }, (_, i) => i);
+  const find = (a) => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; };
+  for (let k = 0; k < 2 * E; k++) {
+    if (routed.has(k >> 1)) continue;
+    for (const y of graph.next(k)) if (!routed.has(y >> 1)) up[find(k >> 1)] = find(y >> 1);
+  }
+  const ends = new Set();
+  for (let k = 0; k < 2 * E; k++) if (!routed.has(k >> 1) && !graph.next(k).length) ends.add(find(k >> 1));
+  const out = new Set();
+  for (let e = 0; e < E; e++) if (!routed.has(e) && ends.has(find(e))) out.add(e);
+  return out;
+}
+
 export class FreeRide {
   // `graph`: TrackGraph; `tracks`: src/cityTracks.js records (each with `e` and `zs`); `step`: m between an edge's
   // heights; `start`: { edge, off, dir }; `length`: the tram's (m); `drive`: data/city.drive.json (tools/edge_drive.py:
@@ -99,12 +131,16 @@ export class FreeRide {
     this.line = null;   // the timetable's route followed: { rec, s0, s1 (where it begins and ends on the ride's route), last (its last piece's index), stops }
     this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'end' }
     this.thrown = 0;
+    this.yard = null;   // the depots' and sidings' edges (a Set, depotEdges, src/cityDrive.js), or null: every switch by itself
     if (line) { this._follow(line, length, names); return; }
-    // (the tram's rear stands on the start's edge: the route begins a tram's length and a little behind its front)
-    const back = length + 10;
-    const from = start.dir > 0 ? Math.max(0, start.off - back) : Math.min(graph.length[start.edge], start.off + back);
-    this._make(walk(graph, start.edge, start.dir, from, AHEAD));
-    this.place = new TrackPlace(this.route, Math.abs(start.off - from), length, true);
+    // (the route begins a tram's length and a little behind its front: the track behind walked back as the switches
+    // lie, turned round, so a front at a platform near an edge's start has its body on the edge before, #1146)
+    const back = walk(graph, start.edge, -start.dir, start.off, length + 10).map(([e, d, a, b]) => [e, -d, b, a]).reverse();
+    const ahead = walk(graph, start.edge, start.dir, start.off, AHEAD);
+    const s0 = back.reduce((t, p) => t + Math.abs(p[3] - p[2]), 0);
+    ahead[0] = [start.edge, start.dir, back[back.length - 1][2], ahead[0][3]]; // (the last piece walked back is the start's edge)
+    this._make([...back.slice(0, -1), ...ahead]);
+    this.place = new TrackPlace(this.route, s0, length, true);
   }
 
   // the ride on a timetable's route: the track behind its first piece for the tram's body (walked back from it as the
@@ -250,7 +286,10 @@ export class FreeRide {
     return { x: p[0] - h[1] * lateral, y: p[1] + h[0] * lateral, z: p[2], hx: h[0], hy: h[1] };
   }
 
-  // The next switch the tram faces within `reach` m: { sw, s, dist, legs (left to right), set (index into legs) }, or null
+  // The next switch the tram faces within `reach` m: { sw, s, dist, piece, legs (its legs, left to right), set (index
+  // into legs), paths, at, corner }, or null. `paths`: the ways out of its corner, left to right, each { steps:
+  // [[switch, leg], ...], name: 'left' | 'straight' | 'right' }; `at`: the path the switches lie in; `corner`: the
+  // switches of the corner (1: a switch by itself, its paths its legs)
   nextSwitch(reach = 400) {
     const P = this.route.pieces, g = this.graph;
     for (let i = this.place.i; i < P.length - 1; i++) {
@@ -260,20 +299,75 @@ export class FreeRide {
       const here = this.at(p.s1), h = this.heading(p.s1 - 3);
       const side = (leg) => { const t = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK); return h[0] * (t[1] - here[1]) - h[1] * (t[0] - here[0]); };
       const legs = this.legs?.get(p.facing.trunk) ?? [...p.facing.legs].sort((a, b) => side(b) - side(a));
-      return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i };
+      let paths = this._corner(p.facing);
+      const corner = new Set(paths.flatMap((q) => q.steps.map((x) => x[0]))).size;
+      if (corner < 2) paths = legs.map((leg) => ({ steps: [[p.facing, leg]], out: leg }));
+      else {
+        // (left to right by where each way out heads: LEG_LOOK m along its last leg, seen from the first switch)
+        const turn = (q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1]); };
+        for (const q of paths) q.turn = turn(q);
+        paths.sort((a, b) => b.turn - a.turn);
+      }
+      // (the way most in line is straight, those left of it left, the others right: src/rideGame.js's names; a second
+      // way on one side, as a loop's two tracks both off to the left at Spojovací, is the far one there)
+      const off = paths.map((q) => { const t = g.pointAlong(q.out >> 1, q.out & 1, LEG_LOOK), v = [t[0] - here[0], t[1] - here[1]]; return Math.abs(Math.atan2(h[0] * v[1] - h[1] * v[0], h[0] * v[0] + h[1] * v[1])); });
+      const k = off.indexOf(Math.min(...off));
+      paths.forEach((q, j) => { q.name = j < k - 1 ? 'farLeft' : j < k ? 'left' : j > k + 1 ? 'farRight' : j > k ? 'right' : 'straight'; });
+      const at = paths.findIndex((q) => q.steps.every(([w, leg]) => w.set === leg));
+      return { sw: p.facing, s: p.s1, dist: p.s1 - this.s, legs, set: legs.indexOf(p.facing.set), piece: i, paths, at, corner };
     }
     return null;
   }
 
-  // throw the next switch faced: to the leg `to` (an index into its legs, left to right), or on to its next leg.
-  // False where there is none, a tram stands over it or another's request holds it. Against a timetable's route the
+  // The ways out of the corner faced at switch `sw`: [{ steps: [[switch, leg], ...], out (the last leg) }]; one per
+  // leg where the switch stands by itself (on a depot's or a siding's track, or no other within GROUP m)
+  _corner(sw, seen = new Set()) {
+    const g = this.graph, Y = this.yard, out = [];
+    seen.add(sw);
+    for (const leg of sw.legs) {
+      // (along the leg through the nodes with one way on: crossings, joints; to the next switch faced within GROUP m)
+      let y = leg, d = 0, next = null;
+      for (let n = 0; n < 12; n++) {
+        d += g.length[y >> 1];
+        if (d > GROUP) break;
+        const x = y ^ 1, on = g.next(x);
+        if (on.length > 1) { next = g.switchAt(x); break; }
+        if (on.length !== 1) break;
+        y = on[0];
+      }
+      const corner = Y && !Y.has(sw.trunk >> 1) && next && !seen.has(next) && !Y.has(next.trunk >> 1);
+      if (!corner) { out.push({ steps: [[sw, leg]], out: leg }); continue; }
+      for (const q of this._corner(next, seen)) out.push({ steps: [[sw, leg], ...q.steps], out: q.out });
+    }
+    seen.delete(sw);
+    return out;
+  }
+
+  // Throw the next corner faced to its way out `to` (an index into its paths, left to right), or on to its next way;
+  // `one`: its first switch alone (the switch iron, a contact in the wire), `to` then an index into its legs. False
+  // where there is none, a tram stands over a switch or another's request holds one. Against a timetable's route the
   // ride leaves it.
-  throwNext(to = null, reach = 400) {
+  throwNext(to = null, reach = 400, one = false) {
     const n = this.nextSwitch(reach);
     if (!n) return false;
-    const leg = n.legs[to === null ? (n.set + 1) % n.legs.length : Math.max(0, Math.min(n.legs.length - 1, to))];
-    if (!n.sw.request(leg, this.place)) return false;
-    if (this.following && n.piece <= this.line.last && leg !== this.route.pieces[n.piece].leg) this._leave('thrown');
+    let steps;
+    if (one || n.corner < 2) {
+      steps = [[n.sw, n.legs[to === null ? (n.set + 1) % n.legs.length : Math.max(0, Math.min(n.legs.length - 1, to))]]];
+    } else {
+      const q = n.paths[to === null ? (Math.max(0, n.at) + 1) % n.paths.length : Math.max(0, Math.min(n.paths.length - 1, to))];
+      steps = q.steps;
+    }
+    // (all of the corner or none: a switch a tram stands over or another tram holds keeps the corner as it lies)
+    if (steps.some(([w, leg]) => w.set !== leg && (w.over > 0 || (w.lock && w.lock !== this.place)))) return false;
+    for (const [w, leg] of steps) if (!w.request(leg, this.place)) return false;
+    if (this.following) {
+      const P = this.route.pieces;
+      for (const [w, leg] of steps) {
+        const i = P.findIndex((p, j) => j >= n.piece && p.facing === w);
+        if (i >= 0 && i <= this.line.last && P[i].leg !== leg) { this._leave('thrown'); break; }
+        if (i < 0) break;
+      }
+    }
     this.thrown++;
     this.remake();
     return true;

@@ -5,7 +5,19 @@
 
 // (a finding's place and kind: the same after a rebuild that leaves it where it was; the answers are
 // stored under it, src/verdicts.js)
-export const fid = (f) => f.kind === 'trackheight' ? `${f.src}|trackheight|${f.id}` : `${f.src}|${f.kind}|${f.x.toFixed(1)},${f.y.toFixed(1)}`;
+const placeKey = (f) => `${f.src}|${f.kind}|${f.x.toFixed(1)},${f.y.toFixed(1)}`;
+// (a set whose cards share a place says "answer_key": "id" and its answers go by the card's id: one terminus's
+// lines on one point shared one answer, #1164)
+export const fid = (f) => f.kind === 'trackheight' ? `${f.src}|trackheight|${f.id}` : f.byId ? `${f.src}|${f.kind}|#${f.id}` : placeKey(f);
+
+// a finding's stored record in {key: record}: under its key, or, for a set answered by id, one stored under its
+// place before the set said so, if it carries the card's id (the other cards on that point get none, #1164)
+export function storedOf(items, f) {
+  const r = items[fid(f)];
+  if (r || !f.byId) return r;
+  const old = items[placeKey(f)];
+  return old?.id === f.id ? old : undefined;
+}
 
 // a finding's answer: the page's, or the one data/truth.json records for it (`recorded`, what the import
 // reads: a track-height decision renamed by a rebuilt queue keeps its answer, #379), the newer of the two
@@ -27,7 +39,7 @@ export function setClasses(json) {
 export function fileFindings(json, label) {
   const out = [], skip = new Set(['places', 'checks', 'result', 'review', 'findings', 'bad', 'classes']);
   const opts = Array.isArray(json?.options) ? json.options.map(String) : undefined;
-  const ruled = setClasses(json);
+  const ruled = setClasses(json), byId = json?.answer_key === 'id';
   const walk = (o, kind) => {
     if (Array.isArray(o)) { for (const v of o) walk(v, kind); return; }
     if (!o || typeof o !== 'object') return;
@@ -51,7 +63,7 @@ export function fileFindings(json, label) {
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
-        ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id) } : {}),
+        ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id), ...(byId ? { byId } : {}) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}),
         // (z: the place's own height, a rail's top from the build: the pin stands on it, not on the ground read later)
         ...(typeof o.z === 'number' ? { z: o.z, ownZ: true } : {}),

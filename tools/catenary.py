@@ -573,10 +573,31 @@ def runs(a, b, pts, turn=TURN):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None):
+def tube_runs(structures, join=6.0):
+    """Each edge's stretches in a tunnel of its own, [[from, to]] m along it (data/city.structures.json `tunnels` whose
+    `tunnel_kinds` say `tube`; runs `join` m or nearer end to end as one, as tools/tile_tunnels.py joins them)."""
+    kinds = structures.get('tunnel_kinds')
+    out = []
+    for e, ts in enumerate(structures.get('tunnels') or []):
+        runs = []
+        for k, (u, v) in enumerate(ts):
+            if kinds is None or kinds[e][k] != 'tube':
+                continue
+            if runs and u - runs[-1][1] <= join:
+                runs[-1][1] = max(runs[-1][1], v)
+            else:
+                runs.append([u, v])
+        out.append(runs)
+    return out
+
+
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=()):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
-    [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`)."""
+    [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`); tubes:
+    the tunnels per edge (tube_runs): in one the rule stands no support, the wire hangs from the tube's roof (a pole of
+    the rule's stood on the street over Barrandov's tunnels, 44 of them, #1152); a support a source has there stays, a
+    rosette on the tunnel's wall (Trebenicka's 9)."""
     import track_graph
     a, b = graph['edges']['a'], graph['edges']['b']
     pts = [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)] for e in range(len(a))]
@@ -621,6 +642,8 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
             kind = 'wall_rosette' if wall else 'catenary_pole'
             m = meta[0] if meta else None
+            if not m and tubes and any(u <= pos <= v for u, v in tubes[e]):
+                continue
             fid = f"{kind}:{m['sid']}" if m else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
             if fid in at:   # (one support at one place: it carries this span too)
                 at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])

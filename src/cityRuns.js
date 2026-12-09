@@ -61,10 +61,14 @@ class Heap {
 // The ways a tram drives between two places of the graph, as segments of pieces [[edge, dir, from, to], ...] (a new
 // segment after each reversal), or null
 export class Ways {
-  // `graph`: TrackGraph; `way`: per edge the way trams run on it (1, -1, 0 both); `depots`: [{ name, x, y }] (their stops)
-  constructor(graph, way, depots) {
+  // `graph`: TrackGraph; `way`: per edge the way trams run on it (1, -1, 0 both); `depots`: [{ name, x, y }] (their stops);
+  // `deadEnds`: reversing at a track's dead end (false: nowhere but in the depots' yards, as the player's one-ended
+  // tram drives, src/ridePlan.js); `bound`: the longest way searched (m)
+  constructor(graph, way, depots, { deadEnds = true, bound = BOUND } = {}) {
     this.g = graph;
     this.way = way;
+    this.deadEnds = deadEnds;
+    this.bound = bound;
     this.yards = new Map();  // depot -> the end keys of its yard's track ends
     this.rev = new Set();    // the nodes where reversing is permitted besides the dead ends
     const g = graph, ends = [];
@@ -101,7 +105,7 @@ export class Ways {
     if (to.yard !== undefined && !goalYard) return null;
     const best = new Map(), prev = new Map(), heap = new Heap();
     const enter = (y, c, p, rev) => {
-      if (c > BOUND || (best.has(y) && best.get(y) <= c)) return;
+      if (c > this.bound || (best.has(y) && best.get(y) <= c)) return;
       best.set(y, c);
       prev.set(y, [p, rev]);
       heap.push(c, y);
@@ -110,7 +114,7 @@ export class Ways {
     const leave = (x, c, p) => {
       const n = g.nodeAt(x);
       for (const y of g.next(x)) if (this._allowed(y, n)) enter(y, c, p, false);
-      if (this.rev.has(n) || !g.next(x).length) enter(x, c + TURN_COST, p, true);
+      if (this.rev.has(n) || (this.deadEnds && !g.next(x).length)) enter(x, c + TURN_COST, p, true);
     };
     if (from.yard !== undefined) {
       const ys = this.yards.get(from.yard);

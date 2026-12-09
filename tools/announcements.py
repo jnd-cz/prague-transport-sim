@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Render announcements for all playable runs from the built routes and pinned PID timetable."""
+"""Build citywide announcement packs from PCM masters and the pinned PID and game stop catalogues."""
 import argparse
 import base64
 from collections import defaultdict
@@ -13,18 +13,24 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+import wave
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from announcement_pack import CODECS, encode, load_json, write_packs  # noqa: E402
 from atomic import replacing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "assets/announcements"
 VOICES = ("Aoede", "Algieba", "Sulafat")
 RATE = 0.85
+MASTER_ENCODING = "LINEAR16"
+PID_URL = "https://data.pid.cz/PID_GTFS.zip"
+PILOT = ("next", "terminus", "Nákladové nádraží Žižkov", "Strossmayerovo náměstí")
 ICONS = {"Ma": "metro", "Mb": "metro", "Mc": "metro", "Md": "metro", "Ra": "train", "Sb": "train"}
 CLAUSES = {"metro": "Přestup na metro.", "train": "Přestup na vlak.", "road": "Výstup do vozovky."}
 PHRASES = {**CLAUSES, "request": "Zastávka na znamení.", "next": "Příští zastávka...",
@@ -32,9 +38,8 @@ PHRASES = {**CLAUSES, "request": "Zastávka na znamení.", "next": "Příští z
            "terminus": "Konečná zastávka, prosíme, vystupte."}
 
 
-def pinned_gtfs():
+def pinned_gtfs(snapshot):
     snapshots = ROOT / "snapshots"
-    snapshot = (snapshots / "CURRENT").read_text(encoding="utf-8").strip()
     manifest = json.loads((snapshots / f"{snapshot}.json").read_text(encoding="utf-8"))
     entry = next(f for g in manifest["groups"] if g["name"] == "gtfs" for f in g["files"])
     local = ROOT / entry["path"]
@@ -42,8 +47,8 @@ def pinned_gtfs():
         local = Path(cache) / "sources" / entry["sha256"]
     with local.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != entry["sha256"]:
-            raise ValueError("PID GTFS does not match snapshots/CURRENT")
-    return local, snapshot, entry["sha256"]
+            raise ValueError(f"PID GTFS does not match snapshot {snapshot}")
+    return local, entry["sha256"]
 
 
 def seconds(timestamp):
@@ -51,18 +56,19 @@ def seconds(timestamp):
     return (h * 60 + m) * 60 + s
 
 
+def gtfs_rows(archive, filename):
+    with io.TextIOWrapper(archive.open(filename + ".txt"), encoding="utf-8-sig", newline="") as source:
+        yield from csv.DictReader(source)
+
+
 def read_timetable(archive, lines):
     """Read the pinned stop occurrences once, including both halves of a through run."""
     with zipfile.ZipFile(archive) as z:
-        def rows(filename):
-            with io.TextIOWrapper(z.open(filename + ".txt"), encoding="utf-8-sig", newline="") as source:
-                yield from csv.DictReader(source)
-
-        stop_names = {r["stop_id"]: r["stop_name"] for r in rows("stops")}
+        stop_names = {r["stop_id"]: r["stop_name"] for r in gtfs_rows(z, "stops")}
         gtfs_routes = {f"L{line}" for line in lines}
-        trip_ids = {r["trip_id"]: r for r in rows("trips") if r["route_id"] in gtfs_routes}
+        trip_ids = {r["trip_id"]: r for r in gtfs_rows(z, "trips") if r["route_id"] in gtfs_routes}
         trips = defaultdict(list)
-        for row in rows("stop_times"):
+        for row in gtfs_rows(z, "stop_times"):
             if row["trip_id"] in trip_ids:
                 trips[row["trip_id"]].append(row)
     by_line = defaultdict(list)
@@ -122,12 +128,23 @@ def timetable_pattern(data, stop_names, by_line):
     return pattern
 
 
+def stop_key(name):
+    return "stop-" + hashlib.sha256(name.encode()).hexdigest()[:16]
+
+
+def stop_text(name, pronunciations):
+    segment = {"text": name + "."}
+    if name in pronunciations:
+        segment["spoken"] = pronunciations[name]["spoken"] + "."
+    return segment
+
+
 def announcement_plan(names, pattern, stop_facts, pronunciations):
     clips = dict(PHRASES)
     spoken = {}
     name_ids = {}
     for name in names:
-        key = name_ids.setdefault(name, "stop-" + hashlib.sha256(name.encode()).hexdigest()[:16])
+        key = name_ids.setdefault(name, stop_key(name))
         clips[key] = name + "."
         if name in pronunciations:
             spoken[key] = pronunciations[name]["spoken"] + "."
@@ -154,8 +171,7 @@ def announcement_plan(names, pattern, stop_facts, pronunciations):
             segments.append("terminus")
         entries.append({"id": stop_id, "name": name, "request": request, "segments": segments})
     used = {key for stop in entries for key in stop["segments"]}
-    segments = {key: {"text": text, "clips": {v: f"{v.lower()}/{key}.ogg" for v in VOICES}}
-                for key, text in clips.items() if key in used}
+    segments = {key: {"text": text} for key, text in clips.items() if key in used}
     if "next" in segments:
         segments["next"]["androidSpoken"] = "Příští zastávka:"
     for key, text in spoken.items():
@@ -181,7 +197,7 @@ def synthesize(project, token, voice, text):
     body = {
         "input": {"text": text},
         "voice": {"name": f"cs-CZ-Chirp3-HD-{voice}", "languageCode": "cs-CZ"},
-        "audioConfig": {"audioEncoding": "OGG_OPUS", "speakingRate": RATE},
+        "audioConfig": {"audioEncoding": MASTER_ENCODING, "speakingRate": RATE},
     }
     request = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize",
                                      data=json.dumps(body).encode("utf-8"), headers={
@@ -200,91 +216,159 @@ def synthesize(project, token, voice, text):
             time.sleep(delay)
 
 
-def recording_jobs(segments, previous):
-    jobs = []
-    for key, segment in segments.items():
-        text = segment.get("spoken", segment["text"])
-        old = previous.get(key)
-        for voice, path in segment["clips"].items():
-            if old and old.get("spoken", old["text"]) == text:
-                primary = old["clips"].get(voice)
-                fallback = old.get("fallbacks", {}).get(voice)
-                if primary and (OUTPUT / primary).is_file() and (not fallback or (OUTPUT / fallback).is_file()):
-                    segment["clips"][voice] = primary
-                    if fallback:
-                        segment.setdefault("fallbacks", {})[voice] = fallback
-                    continue
-            fallback = Path(path).with_suffix(".mp3").as_posix()
-            segment.setdefault("fallbacks", {})[voice] = fallback
-            jobs.append((voice, text, path, fallback))
-    return jobs
+def inventory(archive):
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    with zipfile.ZipFile(archive) as feed:
+        info = next(gtfs_rows(feed, "feed_info"))
+        trams = {r["route_id"] for r in gtfs_rows(feed, "routes") if r["route_type"] == "0"}
+        trips = {r["trip_id"] for r in gtfs_rows(feed, "trips") if r["route_id"] in trams}
+        ids = {s["stop_id"] for s in gtfs_rows(feed, "stop_times") if s["trip_id"] in trips
+               and (s["pickup_type"], s["drop_off_type"]) != ("1", "1")}
+        names = {s["stop_name"] for s in gtfs_rows(feed, "stops") if s["stop_id"] in ids}
+    if not names:
+        raise ValueError(f"No tram passenger calls in {archive.name}")
+    return {"url": PID_URL, "sha256": digest, "licence": "CC BY 4.0, ROPID",
+            "from": info["feed_start_date"], "through": info["feed_end_date"],
+            "names": sorted(names)}
 
 
-def mp3_fallback(ffmpeg, opus):
-    return subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-                           "-c:a", "libmp3lame", "-b:a", "64k", "-ar", "24000", "-ac", "1",
-                           "-f", "mp3", "pipe:1"], input=opus, capture_output=True, check=True).stdout
+def extend_catalogue(lines, segments, city, placement, routes, timetable, source, pronunciations):
+    platforms = {s["id"]: s["name"] for s in city["stops"]}
+    platforms.update((s["id"], s["name"]) for s in placement["stops"] if s.get("point"))
+    missing = {stop[0] for route in routes["routes"] for stop in route["stops"]} - platforms.keys()
+    with zipfile.ZipFile(timetable) as feed:
+        aliases = {s["stop_id"]: s["stop_name"] for s in gtfs_rows(feed, "stops") if s["stop_id"] in missing}
+    if aliases.keys() != missing:
+        raise ValueError(f"No stop names for the city's route platforms {sorted(missing - aliases.keys())}")
+    platforms.update(aliases)
+    names = {stop["name"] for run in lines.values() for stop in run} | set(platforms.values()) | set(source["names"])
+    # Keep neighbouring clips together on the most frequently used patterns.
+    ordered = {}
+    for route in sorted(routes["routes"], key=lambda r: -r.get("trips", 0)):
+        for stop in route["stops"]:
+            if stop[0] in platforms:
+                ordered[platforms[stop[0]]] = None
+    ordered.update(dict.fromkeys(sorted(names - ordered.keys())))
+    stops = {name: stop_key(name) for name in ordered}
+    for name, key in stops.items():
+        segments.setdefault(key, stop_text(name, pronunciations))
+    for key, text in PHRASES.items():
+        segments.setdefault(key, {"text": text})
+    segments["next"]["androidSpoken"] = "Příští zastávka:"
+    return stops, aliases
+
+
+def pcm_master(cache, voice, text):
+    request = json.dumps([voice, RATE, MASTER_ENCODING, text], ensure_ascii=False).encode()
+    return cache / voice.lower() / (hashlib.sha256(request).hexdigest() + ".wav")
+
+
+def render_masters(jobs, project, gcloud, pool):
+    missing = {path: (path, voice, text) for path, voice, text in jobs if not path.is_file()}.values()
+    if not missing:
+        return
+    if not project:
+        raise ValueError("--project is required for missing WAV masters")
+    token = subprocess.run([gcloud, "auth", "application-default", "print-access-token"],
+                           check=True, capture_output=True, text=True).stdout.strip()
+    lock = threading.Lock()
+    last_request = 0.0
+
+    def render(job):
+        nonlocal last_request
+        path, voice, text = job
+        with lock:
+            time.sleep(max(0, last_request + 0.36 - time.monotonic()))
+            last_request = time.monotonic()
+        wav = synthesize(project, token, voice, text)
+        with wave.open(io.BytesIO(wav), "rb") as source:
+            if source.getsampwidth() != 2 or source.getnchannels() != 1 or source.getnframes() < 1000:
+                raise ValueError(f"Invalid PCM for {voice}, {text}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with replacing(path, "wb") as stream:
+            stream.write(wav)
+
+    print(f"Requesting {len(missing)} LINEAR16 masters", flush=True)
+    for i, _ in enumerate(pool.map(render, missing), 1):
+        if i % 50 == 0 or i == len(missing):
+            print(f"WAV masters saved: {i}/{len(missing)}", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", required=True, help="Google Cloud quota project with Text-to-Speech enabled")
+    parser.add_argument("--project", help="Google Cloud quota project with Text-to-Speech enabled")
     parser.add_argument("--gcloud", default="gcloud", help="path to the authenticated Google Cloud CLI")
-    parser.add_argument("--ffmpeg", default="ffmpeg", help="path to FFmpeg for local MP3 fallbacks")
+    parser.add_argument("--ffmpeg", default="ffmpeg", help="path to FFmpeg with libopus and libmp3lame")
+    parser.add_argument("--cache", type=Path, default=ROOT / "reports/announcement-wav")
+    parser.add_argument("--inventory-gtfs", type=Path, help="official PID archive to pin for the stop-name inventory")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inventory-only", action="store_true", help="print coverage and new names without synthesis")
+    mode.add_argument("--masters-only", action="store_true", help="cache WAV masters without encoding packs")
+    mode.add_argument("--pilot", action="store_true", help="save a small set of WAV masters and audition files")
     args = parser.parse_args()
-    archive, snapshot, source_hash = pinned_gtfs()
     data_dir = ROOT / "data"
+    snapshot = json.loads((data_dir / "MANIFEST.json").read_text(encoding="utf-8"))["snapshot"]
+    archive, source_hash = pinned_gtfs(snapshot)
     index = json.loads((data_dir / "lines.json").read_text(encoding="utf-8"))
     routes = [json.loads((data_dir / f"line{item['line']}.json").read_text(encoding="utf-8")) for item in index]
     truth = json.loads((ROOT / "data/truth.json").read_text(encoding="utf-8"))
     lines, segments = assemble(archive, routes, truth)
+    target = OUTPUT / "manifest.json"
+    previous = load_json(target) if target.exists() else {}
+    source = inventory(args.inventory_gtfs) if args.inventory_gtfs else previous.get("source", {}).get("inventory")
+    if source is None:
+        parser.error("--inventory-gtfs is required to pin the first stop-name inventory")
+    city_data = [json.loads((data_dir / f"city.{kind}.json").read_text(encoding="utf-8"))
+                 for kind in ("stops", "placement", "routes")]
+    names, aliases = extend_catalogue(lines, segments, *city_data, data_dir / "tram.gtfs.zip",
+                                     source, truth["announcementPronunciations"])
     manifest = {
-        "voices": list(VOICES), "speakingRate": RATE,
-        "source": {"snapshot": snapshot, "gtfsSha256": source_hash,
+        "voices": list(VOICES), "speakingRate": RATE, "masterEncoding": MASTER_ENCODING,
+        "source": {"snapshot": snapshot, "gtfsSha256": source_hash, "inventory": source,
                    "timetable": "https://pid.cz/en/opendata/",
                    "roadway": "data/truth.json stops (maintainer, 2026-10-23 and 2026-11-28)",
                    "pronunciations": "data/truth.json announcementPronunciations (maintainer, 2026-11-28)"},
         "synthesis": "Google Cloud Czech Chirp 3 HD",
         "outputTerms": "https://cloud.google.com/text-to-speech/docs/basics",
         "lines": lines,
+        "names": names,
+        "platformNames": aliases,
         "segments": segments,
     }
-    target = OUTPUT / "manifest.json"
-    previous = {}
-    if target.exists():
-        old = json.loads(target.read_text(encoding="utf-8"))
-        if old["speakingRate"] == RATE and old["synthesis"] == manifest["synthesis"]:
-            previous = old["segments"]
-    pending = recording_jobs(segments, previous)
-    if pending:
-        token = subprocess.run([args.gcloud, "auth", "application-default", "print-access-token"],
-                               check=True, capture_output=True, text=True).stdout.strip()
-
-        def render(job):
-            voice, text, path, fallback = job
-            audio = synthesize(args.project, token, voice, text)
-            if len(audio) < 1000 or not audio.startswith(b"OggS") or b"OpusHead" not in audio[:128]:
-                raise ValueError(f"Invalid Ogg Opus from Chirp for {path}")
-            return ((path, audio), (fallback, mp3_fallback(args.ffmpeg, audio)))
-
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            recordings = list(pool.map(render, pending))
-        for pair in recordings:
-            for name, content in pair:
-                path = OUTPUT / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with replacing(path, "wb") as stream:
-                    stream.write(content)
-    digest = hashlib.sha256()
-    for segment in segments.values():
-        for path in (*segment["clips"].values(), *segment.get("fallbacks", {}).values()):
-            digest.update((OUTPUT / path).read_bytes())
-    manifest["audioVersion"] = digest.hexdigest()[:16]
-    with replacing(target, encoding="utf-8") as stream:
-        json.dump(manifest, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-    print(f"{len(lines)} runs, {len(segments)} segments × {len(VOICES)} voices; "
-          f"synthesized {len(pending)} clips.")
+    chars = sum(len(segment.get("spoken", segment["text"])) for segment in segments.values())
+    print(f"{len(names)} stop names, {len(segments)} segments, {chars} characters per voice", flush=True)
+    if args.inventory_only:
+        print(json.dumps({"feed": source, "cityOnly": sorted(names.keys() - set(source["names"])),
+                          "newNames": sorted(name for name, key in names.items()
+                                             if key not in previous.get("segments", {}))}, ensure_ascii=False))
+        return
+    keys = [names.get(text, text) for text in PILOT] if args.pilot else list(segments)
+    jobs = {}
+    for voice in VOICES:
+        for key in keys:
+            text = segments[key].get("spoken", segments[key]["text"])
+            jobs[voice, key] = (pcm_master(args.cache, voice, text), voice, text)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        render_masters(jobs.values(), args.project, args.gcloud, pool)
+        if args.masters_only:
+            return
+        if args.pilot:
+            directory = args.cache / "pilot"
+            directory.mkdir(parents=True, exist_ok=True)
+            for (voice, key), (master, _, _) in jobs.items():
+                for codec in CODECS:
+                    suffix = "ogg" if codec == "opus" else "mp3"
+                    (directory / f"{voice.lower()}-{key}.{suffix}").write_bytes(encode(args.ffmpeg, master, codec))
+            print(f"Pilot clips: {directory}", flush=True)
+            return
+        # Preserve the shared phrases first, followed by the stable stop-name order.
+        manifest["segments"] = {key: segments[key] for key in (*PHRASES, *names.values())}
+        write_packs(manifest, OUTPUT, [
+            (voice, voice.lower(), lambda key, codec, v=voice: encode(args.ffmpeg, jobs[v, key][0], codec))
+            for voice in VOICES
+        ], pool)
+    print(f"{len(lines)} verified running schedules, {len(segments)} segments × {len(VOICES)} voices")
 
 
 if __name__ == "__main__":
