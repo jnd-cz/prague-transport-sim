@@ -479,7 +479,29 @@ def bridge_cutter(ground, root=ROOT, log=print):
     def levels(xs, ys):
         a, b = ground.levels(xs, ys), decks.levels(xs, ys)
         return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
-    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
+    not_over = not_crossed(graph, root, log)
+    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck, not_over)
+
+
+def not_crossed(graph, root=ROOT, log=print):
+    """[(x, y, reach, {edge, ...})]: the tracks a place's structure does not cross (data/truth.json
+    `measuredClearances`, a place's `notOver`, DI records) as the graph's edges that carry them."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        places = (json.load(f).get("measuredClearances") or {}).get("places") or []
+    by = {}
+    for e, recs in enumerate(graph["edges"].get("records") or []):
+        for r in recs or ():
+            by.setdefault(str(r), set()).add(e)
+    out = []
+    for p in places:
+        if not p.get("notOver"):
+            continue
+        edges = set().union(*(by.get(str(r), set()) for r in p["notOver"]))
+        if not edges:
+            raise SystemExit(f"data/truth.json measuredClearances {p['id']}: none of its notOver records {p['notOver']} is on a track of the graph")
+        out.append((p["x"], p["y"], p["reach"], edges))
+        log(f"  {p['id']}: the model not over edges {sorted(edges)} within {p['reach']} m")
+    return out
 
 
 def tree_planter(ground, root=ROOT, log=print):

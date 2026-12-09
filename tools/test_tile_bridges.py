@@ -51,6 +51,22 @@ def cutter(levels=no_ground, lifted=(), wire_h=N, on_deck=None):
     return tb.Cutter(tracks(wire_h), tb.Lifts(list(lifted)), levels, on_deck)
 
 
+class NotOver(unittest.TestCase):
+    def test_nothing_of_a_model_over_a_track_its_structure_does_not_cross(self):
+        # (a landing 4 m wide across track 7, from y -6 to 6 at 6.5 m over the rails, and a deck beside it at x 30: within
+        # the place's reach the part over the track goes at any height, the rest stays; past the reach nothing goes)
+        c = tb.Cutter(tracks(), tb.Lifts([]), no_ground, None, [(0.0, 0.0, 15.0, {7})])
+        out = c.cut(slab(-2, 2, -6, 6, 206.5)).reshape(-1, 3, 3)
+        mid = out.mean(axis=1)
+        self.assertGreater(c.counts["over a track not crossed"], 0)
+        self.assertFalse((np.abs(mid[:, 1]) < STRAIGHT + tb.MODEL_SIDE - 0.3).any())
+        self.assertAlmostEqual(area(out), 4 * 12 - 4 * 2 * (STRAIGHT + tb.MODEL_SIDE), delta=1.0)
+        far = c.cut(slab(28, 32, -6, 6, 206.5))
+        self.assertAlmostEqual(area(far), 48.0, delta=1e-6)                      # (past the reach: the bridge's own)
+        low = c.cut(slab(-2, 2, -6, 6, 199.4)).reshape(-1, 3, 3)               # (0.6 m under the rails: not over it)
+        self.assertAlmostEqual(area(low), 48.0, delta=1e-6)
+
+
 class TramsSpace(unittest.TestCase):
     def test_the_half_width_is_the_cars_sweep_and_the_side(self):
         self.assertAlmostEqual(STRAIGHT, 1.25 + tb.MODEL_SIDE)

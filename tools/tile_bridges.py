@@ -21,6 +21,12 @@ each model, `k` 1), against what the tiles draw: the edges with their top of rai
 3. **The trams' space clipped out** along the model's own faces: over each track the car body's box (the half width a
    T3 sweeps there and MODEL_SIDE m, from just over the rails to BODY_TOP m) and the collector's (COLLECTOR m a side,
    from there to COLLECTOR_OVER m over the wire); what a straight cut leaves inside goes by its middle.
+3a. **Not over a track its structure does not cross** (data/truth.json `measuredClearances`, a place's `notOver`: the
+   tracks by their DI records): within the place's reach a piece whose middle lies over one of them, within the trams'
+   half width and MODEL_SIDE m of its axis, at any height over its rails less NOT_UNDER m, goes. No source says where a
+   structure crosses a track: of the city's 875 model triangles over a track with neither the survey's deck, OSM's
+   bridge outline nor an OSM way on a bridge crossing it, all but Královka's 153 lie under real structures (Zahradní
+   Město's station, Holešovice's viaduct, Bubenská's bridge, a footbridge at Jižní spojka), so it is a fact per place.
 4. **The vehicles' space over a deck's carriageway**: a triangle whose middle stands up to ROAD_CLEAR m over the
    ground's road, parking or cycle surface where the survey has that as a deck (an area of level 1 or more) goes.
 5. **The top under the drawn ground**: a corner from MODEL_UNDER m under a street's, a deck's or a track bed's
@@ -40,6 +46,7 @@ MODEL_UNDER = 0.05      # m: a model's top lies this far under the ground's surf
 REACH = 1.5             # m over the surface: a corner up to here comes down (src/buildings.js MODEL_REACH, STREET_REACH)
 MODEL_NEAR = 40.0       # m from a track: the model's triangles are split this near
 MODEL_SIDE = 0.1        # m: the trams' space is this much wider a side than the car sweeps
+NOT_UNDER = 0.5         # m under the rails: a piece over a track its structure does not cross goes from here up (3a)
 BODY_TOP = wire.WIRE_FROM
 COLLECTOR_OVER = 0.1    # m over the wire the collector's box ends
 LIFT_FROM = 3.0         # m over the rails: a lower corner is an abutment or a pier's foot, not an underside
@@ -340,13 +347,31 @@ def under_ground(T, levels, on_deck=None):
 class Cutter:
     """`cut(P)`: a bridge model's corners (n, 3), three a triangle, as the tiles draw it. `counts` sums what was done."""
 
-    def __init__(self, tracks, lifts, levels, on_deck=None):
+    def __init__(self, tracks, lifts, levels, on_deck=None, not_over=()):
+        """`not_over`: [(x, y, reach, {edge, ...})], the tracks a place's structure does not cross (3a)."""
         import shapely
-        self.tracks, self.lifts, self.levels, self.on_deck = tracks, lifts, levels, on_deck
+        self.tracks, self.lifts, self.levels, self.on_deck, self.not_over = tracks, lifts, levels, on_deck, list(not_over)
         self.tree = shapely.STRtree(tracks.lines())
         self.counts = {"models": 0, "triangles in": 0, "pieces asked": 0, "pieces changed": 0, "underside corners lifted": 0, "clipped": 0,
-                       "in the trams' space": 0, "corners under the bed": 0, "over a deck's carriageway": 0, "corners under the ground": 0, "wholly under the ground": 0,
+                       "in the trams' space": 0, "over a track not crossed": 0, "corners under the bed": 0, "over a deck's carriageway": 0, "corners under the ground": 0, "wholly under the ground": 0,
                        "triangles out": 0}
+
+    def _not_over(self, x, y, z):
+        """Whether a point lies over a track a place's structure does not cross, within the trams' half width there and
+        MODEL_SIDE m, over its rails less NOT_UNDER m (3a)."""
+        for px, py, reach, edges in self.not_over:
+            if math.hypot(x - px, y - py) > reach:
+                continue
+            for e, (d, i, t) in self.tracks.near(x, y, 3.0).items():
+                if e not in edges:
+                    continue
+                E = self.tracks.E[e]
+                k = min(i + 1, len(E["z"]) - 1)
+                hw = E["hw"][i] + (E["hw"][k] - E["hw"][i]) * t
+                zr = E["z"][i] + (E["z"][k] - E["z"][i]) * t
+                if d <= hw + MODEL_SIDE and z > zr - NOT_UNDER:
+                    return True
+        return False
 
     def _within(self, geoms, r):
         hit = np.zeros(len(geoms), bool)
@@ -421,6 +446,17 @@ class Cutter:
                     else:
                         kept.append(q)
                         kpid.append(pid[j])
+            kids, pid = kept, kpid
+        # 3a. not over a track the place's structure does not cross (a fact: data/truth.json `notOver`)
+        if kids and self.not_over:
+            kept, kpid = [], []
+            for j, t in enumerate(kids):
+                if self._not_over(*np.asarray(t, float).mean(axis=0)):
+                    C["over a track not crossed"] += 1
+                    changed[pid[j]] = True
+                else:
+                    kept.append(t)
+                    kpid.append(pid[j])
             kids, pid = kept, kpid
         # 3b. under the trams' space the model lies under the bed (the page's rule, src/buildings.js `under`): on a
         # bridge the tiles' ground is the ground under it, the bed the tracks' own, and the model's top stood 0.06-0.09 m
