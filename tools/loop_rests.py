@@ -19,14 +19,15 @@ others; a platform's: its edge behind it), `length` (m: the stretch between the 
 the others and meet them again; a platform's: its room), `name`.
 
 Each line's track (the departing trip's line): data/truth.json loopTracks where it names one (a track within
-graph_routes.REST_NEAR m of its point), else the maintainer's rule (2026-12-09, #1161): single cars with long intervals
+graph_routes.REST_NEAR m of its point; a fact whose points lie on several tracks gives the line all of them, `tracks`,
+and the page takes the emptiest first: the user, 2026-12-09, #1161, line 19 at Depo Hostivař), else the maintainer's rule (2026-12-09, #1161): single cars with long intervals
 and short stays on the shortest track, frequent lines and long waits on the longest. It is measured as `need`, the
 metres of track the line's waiting trams fill on average over its hours there (each turn's wait times its tram's
 length: SINGLE m for a single car, data/truth.json singleCars, DOUBLE m for a pair), the place's lines ranked by it
 onto its tracks ranked by room, the least on the shortest and the most on the longest, evenly between; a line alone at
 a place of several tracks takes the shortest where its most waiting at once fit, else the longest. A default only,
 until a review card answers (the maintainer); the log compares it with the recorded facts. `lines`: per line its
-`track` (an index into `tracks`), `by` (fact, rule, or only: its turns reach one), `need`, `most`, `car` (m), `wait`,
+`track` (an index into `tracks`; `tracks` where a fact gives it several, `track` the first), `by` (fact, rule, or only: its turns reach one), `need`, `most`, `car` (m), `wait`,
 `interval` (medians, s) and `turns` (its keys).
 """
 import argparse
@@ -263,7 +264,8 @@ def most_at_once(iv):
 
 # ------------------------------------------------------------------ the facts and the rule
 def facts_at(place, tracks, lines, frame, truth):
-    """{line: track index} data/truth.json loopTracks gives at a place (its departure name, its arrival name)."""
+    """{line: [track index]} data/truth.json loopTracks gives at a place (its departure name, its arrival name): of each
+    of a fact's points, the nearest track within REST_NEAR (loop tracks lie 3.5-5 m apart: one point names one)."""
     from shapely.geometry import Point
     out = {}
     for p in truth.get("loopTracks", {}).get("places", []):
@@ -272,11 +274,13 @@ def facts_at(place, tracks, lines, frame, truth):
         regular = {str(v) for t in p["tracks"] for v in t.get("lines", ())}
         for t in p["tracks"]:
             pts = [Point(*map(float, frame.xy(la, lo))) for la, lo in t.get("at", ())]
-            hit = [i for i, k in enumerate(tracks) if k["name"] != PLATFORM and any(lines[k["edge"]].distance(q) <= R.REST_NEAR for q in pts)]
+            loop = [i for i, k in enumerate(tracks) if k["name"] != PLATFORM]
+            hit = sorted({i for q in pts for i in [min(loop, key=lambda j: lines[tracks[j]["edge"]].distance(q), default=None)]
+                          if i is not None and lines[tracks[i]["edge"]].distance(q) <= R.REST_NEAR})
             if not hit:
                 continue
             for ln in [str(v) for v in t.get("lines", ())] + [str(v["line"]) for v in t.get("diverted", ()) if str(v["line"]) not in regular]:
-                out[ln] = hit[0]
+                out[ln] = hit
     return out
 
 
@@ -385,15 +389,17 @@ def build(root=ROOT, gtfs=None):
         rule = by_rule({ln: s for ln, s in stats.items() if ln not in fact}, tracks, cands)
         per = {}
         for ln, s in sorted(stats.items(), key=lambda kv: kv[0].zfill(3)):
-            if ln in fact and fact[ln] in cands[ln]:
-                i, by = fact[ln], "fact"
+            own = [i for i in fact.get(ln, ()) if i in cands[ln]]
+            if own:
+                i, by = own[0], "fact"
             elif ln in rule:
                 i, by = rule[ln], "rule"
             else:   # (one track for its turns: a platform, or a loop track the line alone reaches)
                 i, by = min(cands[ln], key=lambda k: (tracks[k]["name"] == PLATFORM, -tracks[k]["room"], k)), "only"
-            per[ln] = {"track": i, "by": by, **s, "turns": sorted(place["keys"][ln])}
+            per[ln] = {"track": i, **({"tracks": own} if len(own) > 1 else {}), "by": by, **s, "turns": sorted(place["keys"][ln])}
             if ln in fact:
-                calib.append((place["name"], ln, tracks[fact[ln]]["name"], tracks[rule_all[ln]]["name"] if ln in rule_all else None))
+                calib.append((place["name"], ln, " or ".join(tracks[j]["name"] for j in fact[ln]),
+                              tracks[rule_all[ln]]["name"] if ln in rule_all else None))
         out.append({"name": place["name"], **({"arrive": place["arrive"]} if "arrive" in place else {}),
                     "tracks": tracks, "turns": {k: sorted(v) for k, v in sorted(place["turns"].items())}, "lines": per})
     return {"format": 1, "graph": g["build"], "approach": truth.get("loopTracks", {}).get("approach", 60),
@@ -415,7 +421,7 @@ def main(argv=None):
           + ", ".join(f"{k} {n}" for k, n in sorted(by.items())))
     for p in multi:
         tr = ", ".join(f"{t['name']} {t['length']:.0f} m (room {t['room']:.0f})" for t in p["tracks"] if t["name"] != PLATFORM)
-        ls = ", ".join(f"{ln} {p['tracks'][v['track']]['name']} ({v['by']}, need {v['need']:.0f} m)" for ln, v in
+        ls = ", ".join(f"{ln} {' or '.join(p['tracks'][i]['name'] for i in v.get('tracks', [v['track']]))} ({v['by']}, need {v['need']:.0f} m)" for ln, v in
                        sorted(p["lines"].items(), key=lambda kv: kv[0].zfill(3)))
         print(f"  {p['name']}{' < ' + p['arrive'] if 'arrive' in p else ''}: {tr}; {ls}")
     print("calibration (the recorded facts against the rule alone):")

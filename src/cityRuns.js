@@ -16,7 +16,8 @@
 //   (data/city.rests.json, tools/loop_rests.py: its line's by the facts or the maintainer's rule, else the first stop
 //   itself), behind the trams waiting there before it (GAP m apart, each its length: a single car or a pair, data/truth.json
 //   singleCars), moving up as each before it leaves, and on to the first stop `approach` s before its departure (the
-//   maintainer, #940). A dispatcher's choice where the line's track will not do: a tram that would wait behind one
+//   maintainer, #940). A line the facts give several tracks takes the emptiest of them (the user, #1161: line 19 at
+//   Depo Hostivař). A dispatcher's choice where the line's track will not do: a tram that would wait behind one
 //   leaving after it, or find the track full, takes another track of the loop that has neither; where there is none
 //   it waits on its own (a single track: the one behind leaves after the one in front, late if it must; the
 //   maintainer, #1161). A terminus the file does not know (another day's feed) or no way onto its tracks: the first stop.
@@ -383,7 +384,7 @@ export class Fleet {
     const plain = this._way(`${r.shape}>${nx.shape}`, tail(r), head(nx));
     const direct = plain ? plain.reduce((x, R) => x + R.length, 0) : Infinity;
     const len = v.cars === 1 ? this.rests.single : this.rests.double, L0 = trip.dep - this.rests.approach;
-    const want = p.lines?.[String(trip.line)]?.track;
+    const pl = p.lines?.[String(trip.line)], want = pl?.track, own = pl?.tracks || (want === undefined ? [] : [want]);
     let best = null;
     for (const k of cand) {
       const w = this._restWay(r, nx, pi, k, tracks[k]);
@@ -392,16 +393,16 @@ export class Fleet {
       const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
       const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
       const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
-      // (the least wait behind trams leaving later; then a track with room for it on its way in; the line's own; the
-      // most room)
-      const full = used + len > Math.min(tracks[k].room, w.sFront) ? 1 : 0;
-      const o = { k, w, ahead, used, rank: [wait, full, k === want ? 0 : 1, -tracks[k].room, k] };
+      // (the least wait behind trams leaving later; then a track with room for it on its way in; the line's own, the
+      // emptiest of its own; the most room)
+      const full = used + len > Math.min(tracks[k].room, w.sFront) ? 1 : 0, mine = own.includes(k);
+      const o = { k, w, ahead, used, rank: [wait, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
       if (!best || before(o.rank, best.rank)) best = o;
     }
     if (!best) { S.plain++; return null; }
     const { k, w, ahead, used } = best, tr = tracks[k], key = trackKey(tr);
     S.stands++;
-    if (k === want) S.preferred++; else if (want !== undefined) S.moved++;
+    if (own.includes(k)) S.preferred++; else if (want !== undefined) S.moved++;
     // onto the track: the moves before a reversal, then the stand on C
     let t = end;
     for (const R of w.pre) { v._moves.push({ kind: 'turn', segs: [R], t0: t, t1: t + slowTime(R.length) }); t += slowTime(R.length); }

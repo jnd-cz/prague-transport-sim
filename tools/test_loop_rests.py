@@ -96,6 +96,9 @@ class City(unittest.TestCase):
         self.assertEqual(self.line("Spojovací", "30"), ("middle", "fact"))
         self.assertEqual(self.line("Spojovací", "31"), ("inner", "fact"))
         self.assertEqual(self.line("Depo Hostivař", "19")[1], "fact")
+        # (its fact's points lie on both tracks to the east: both its, the emptiest first, the user, 2026-12-09)
+        p = self.by[("Depo Hostivař", None)]
+        self.assertEqual(sorted(p["tracks"][i]["name"] for i in p["lines"]["19"]["tracks"]), ["inner", "outer"])
 
     def test_lines_arriving_on_tracks_of_their_own_rest_there(self):
         # (Sídliště Petřiny: line 1 arrives at B on the outer track, line 2 at D on the inner, #1161)

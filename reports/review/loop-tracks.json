@@ -36,9 +36,13 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 3 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 41 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "info": "Line 3 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: inner (as recorded). Write \"diverted\" in the note for a diversion's line.",
    "z": 286.19,
-   "arrive": "Kobylisy"
+   "arrive": "Kobylisy",
+   "recorded": {
+    "v": "inner",
+    "t": 0
+   }
   },
   {
    "id": "Kobylisy>Březiněveská|17",
@@ -70,9 +74,13 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 17 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 39 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "info": "Line 17 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
    "z": 286.19,
-   "arrive": "Kobylisy"
+   "arrive": "Kobylisy",
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
   },
   {
    "id": "Kobylisy>Březiněveská|92",
@@ -138,7 +146,7 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 94 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "info": "Line 94 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
    "z": 286.19,
    "arrive": "Kobylisy"
   },
@@ -172,12 +180,8 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 19 at Depo Hostivař: on which track do its trams rest between arriving and leaving again? They arrive at Depo Hostivař C and leave from Depo Hostivař B; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
-   "z": 237.18,
-   "recorded": {
-    "v": "inner",
-    "t": 0
-   }
+   "info": "Line 19 at Depo Hostivař: on which track do its trams rest between arriving and leaving again? They arrive at Depo Hostivař C and leave from Depo Hostivař B; the tracks are marked where the first one waiting stands. Our guess: outer or inner, the emptiest first (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 237.18
   },
   {
    "id": "Dědina|20",
@@ -209,8 +213,12 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 20 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 49 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
-   "z": 363.89
+   "info": "Line 20 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: inner (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 363.89,
+   "recorded": {
+    "v": "inner",
+    "t": 0
+   }
   },
   {
    "id": "Dědina|26",
@@ -242,8 +250,12 @@
     "outer",
     "unsure"
    ],
-   "info": "Line 26 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 40 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
-   "z": 363.89
+   "info": "Line 26 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 363.89,
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
   },
   {
    "id": "Kotlářka|7",
@@ -940,7 +952,7 @@
    "info": "Line 30 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: middle (as recorded). Write \"diverted\" in the note for a diversion's line.",
    "z": 249.77,
    "recorded": {
-    "v": "inner",
+    "v": "middle",
     "t": 0
    }
   },
@@ -1032,7 +1044,7 @@
    "info": "Line 37 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
    "z": 249.77,
    "recorded": {
-    "v": "middle",
+    "v": "outer",
     "t": 0
    }
   },
@@ -1210,7 +1222,7 @@
    "info": "Line 8 at Starý Hloubětín: on which track do its trams rest between arriving and leaving again? They arrive at Starý Hloubětín V and leave from Starý Hloubětín F; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
    "z": 203.54,
    "recorded": {
-    "v": "inner",
+    "v": "outer",
     "t": 0
    }
   },

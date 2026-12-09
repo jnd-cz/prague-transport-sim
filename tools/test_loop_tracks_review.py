@@ -124,6 +124,17 @@ class Cards(unittest.TestCase):
         self.assertEqual(tracks[0].get("diverted"), [{"line": "30", "since": "2026-12"}])   # (the note: diverted)
         self.assertEqual(tracks[1]["lines"], [])
 
+    def test_answers_on_tracks_side_by_side_stay_apart(self):
+        # (Březiněveská's marks 3.5 m apart: line 17's outer went onto the inner track a point 3.5 m off it had, #1161)
+        f = PlainFrame()
+        marks = [{"x": 0.0, "y": 0.0, "label": "outer"}, {"x": 0.0, "y": 3.5, "label": "inner"}]
+        card = lambda ln: {"id": f"Konec|{ln}", "terminus": "Konec", "route": ln, "options": ["outer", "inner", "unsure"], "marks": marks}
+        truth = {"loopTracks": {"places": []}}
+        L.apply(truth, card("3"), "inner", "", "2026-12-09", f)
+        L.apply(truth, card("17"), "outer", "", "2026-12-09", f)
+        tracks = truth["loopTracks"]["places"][0]["tracks"]
+        self.assertEqual([(t["name"], t["lines"]) for t in tracks], [("inner", ["3"]), ("outer", ["17"])])
+
     def test_the_newest_answer_from_any_pages_file(self):
         found = {"Konec|9": {"options": ["inner", "outer", "unsure"]}}
         with tempfile.TemporaryDirectory() as d:

@@ -10294,7 +10294,7 @@
       ]
      }
     ],
-    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B"
+    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B; the points lie one on each. The user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 19 on \"both according to free capacity, the most empty track first\""
    },
    {
     "terminus": "Spojovací",
@@ -10369,6 +10369,71 @@
        "8"
       ],
       "source": "user, review of loop tracks (reports/review/loop-tracks-*.json), 2026-12-04: line 8"
+     }
+    ],
+    "source": ""
+   },
+   {
+    "terminus": "Březiněveská",
+    "tracks": [
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.1266561,
+        14.457775
+       ]
+      ],
+      "lines": [
+       "3"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 3"
+     },
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.1266751,
+        14.4577714
+       ]
+      ],
+      "lines": [
+       "17"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 17"
+     }
+    ],
+    "source": "",
+    "arrive": "Kobylisy"
+   },
+   {
+    "terminus": "Dědina",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.0897147,
+        14.3013586
+       ]
+      ],
+      "lines": [
+       "26"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 26"
+     },
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.0897314,
+        14.3013797
+       ]
+      ],
+      "lines": [
+       "20"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 20"
      }
     ],
     "source": ""

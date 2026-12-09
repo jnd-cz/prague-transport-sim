@@ -43,8 +43,17 @@ def platforms():
         return {r["stop_id"]: r["platform_code"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), encoding="utf-8-sig"))}
 
 
-def recorded(truth, terminus, arrive, line, marks, frame):
-    """The track name data/truth.json loopTracks gives a line at a terminus: its track's point nearest a card's mark."""
+def owner(marks, x, y, on=None):
+    """The card's mark a fact's point (x, y) belongs to, and how far: the mark whose track it lies nearest (`on(edge, x,
+    y)`: m off the edge), else the nearest mark (side by side 3.5-5 m apart, a point along the track can lie nearer
+    the other's mark: Starý Hloubětín's, #1161)."""
+    d = (lambda m: on(m["edge"], x, y)) if on else (lambda m: math.hypot(x - m["x"], y - m["y"]))
+    m = min(marks, key=d)
+    return m, d(m)
+
+
+def recorded(truth, terminus, arrive, line, marks, frame, on=None):
+    """The track name data/truth.json loopTracks gives a line at a terminus: the card's mark its track's point belongs to."""
     for place in truth.get("loopTracks", {}).get("places", []):
         if place["terminus"] != terminus or place.get("arrive", terminus) != arrive:
             continue
@@ -52,13 +61,14 @@ def recorded(truth, terminus, arrive, line, marks, frame):
             names = {str(v) for v in t.get("lines", ())} | {str(v["line"]) for v in t.get("diverted", ())}
             if line in names and t.get("at"):
                 x, y = map(float, frame.xy(*t["at"][0]))
-                return min(marks, key=lambda m: math.hypot(m["x"] - x, m["y"] - y))["label"]
+                return owner(marks, x, y, on)[0]["label"]
     return None
 
 
-def cards(rests, at, truth, frame, codes=None):
+def cards(rests, at, truth, frame, codes=None, on=None):
     """The city's cards: each line at each terminus whose turns there reach two loop tracks or more (`at(edge, off)`:
-    the point (x, y) of a track, or (x, y, z) with its rail's height: the marks and the pin stand on it, #1168)."""
+    the point (x, y) of a track, or (x, y, z) with its rail's height: the marks and the pin stand on it, #1168; `on`: as
+    owner's)."""
     codes = codes or {}
     out = []
     for p in rests["places"]:
@@ -78,7 +88,8 @@ def cards(rests, at, truth, frame, codes=None):
                 marks.append(mark)
             arr, dep = (v["turns"][0].split(">") + [""])[:2] if v.get("turns") else ("", "")
             where = p["name"] if arrive == p["name"] else f"{arrive} → {p['name']}"
-            guess = tracks[v["track"]]["name"]
+            several = len(v.get("tracks", ())) > 1   # (a fact gives it several: the emptiest first)
+            guess = " or ".join(tracks[i]["name"] for i in v.get("tracks", [v["track"]])) + (", the emptiest first" if several else "")
             why = {"rule": (f"the rule: single cars, long intervals and short stays on the shortest track, frequent lines "
                             f"and long waits on the longest; its waiting trams fill {v['need']:.0f} m on average, "
                             f"{v['most']} at once at most"),
@@ -95,7 +106,7 @@ def cards(rests, at, truth, frame, codes=None):
                 card["z"] = round(sum(m["z"] for m in marks) / len(marks), 2)
             if arrive != p["name"]:
                 card["arrive"] = arrive
-            was = recorded(truth, p["name"], arrive, ln, marks, frame)
+            was = None if several else recorded(truth, p["name"], arrive, ln, marks, frame, on)
             if was:
                 card["recorded"] = {"v": was, "t": 0}
             out.append(card)
@@ -115,10 +126,21 @@ def rail(heights, e, off):
     return (pair[0] + (pair[1] - pair[0]) * u) / 1000
 
 
-def write_set(root=ROOT):
-    from shapely.geometry import LineString
-    from geo import Frame
+def edge_lines(g):
+    """line(e): the graph's edge e as a LineString; on(e, x, y): m from (x, y) to it."""
+    from shapely.geometry import LineString, Point
     import track_graph
+    lines = {}
+
+    def line(e):
+        if e not in lines:
+            lines[e] = LineString(track_graph.edge_points(g, e))
+        return lines[e]
+    return line, lambda e, x, y: line(e).distance(Point(x, y))
+
+
+def write_set(root=ROOT):
+    from geo import Frame
     rests = json.load(open(root / "data" / "city.rests.json", encoding="utf-8"))
     g = json.load(open(root / "data" / "city.graph.json", encoding="utf-8"))
     if rests["graph"] != g["build"]:
@@ -127,14 +149,12 @@ def write_set(root=ROOT):
     heights = json.load(open(root / "data" / "city.heights.json", encoding="utf-8"))
     if heights["graph"] != g["build"]:
         sys.exit("data/city.heights.json is of another graph: tools/rebuild.py's city phase first")
-    lines = {}
+    line, on = edge_lines(g)
 
     def at(e, off):
-        if e not in lines:
-            lines[e] = LineString(track_graph.edge_points(g, e))
-        q = lines[e].interpolate(off)
+        q = line(e).interpolate(off)
         return q.x, q.y, rail(heights, e, off)
-    found = cards(rests, at, truth, Frame(), platforms())
+    found = cards(rests, at, truth, Frame(), platforms(), on)
     path = root / "reports" / "review" / SET
     from atomic import replacing
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:   # (LF on every system, as the repository keeps it)
@@ -149,7 +169,7 @@ def write_set(root=ROOT):
           + "; ".join(f"{k} {', '.join(v)}" for k, v in by.items()))
 
 
-def apply(truth, card, answer, note, day, frame):
+def apply(truth, card, answer, note, day, frame, on=None):
     """data/truth.json `loopTracks` with a card's answer: the line on the answered track (regular, or diverted when the
     note says so), off the terminus's other tracks; the track made where the facts have none near its mark."""
     sec = truth.setdefault("loopTracks", {"note": "", "approach": 60, "places": []})
@@ -169,11 +189,11 @@ def apply(truth, card, answer, note, day, frame):
         t["diverted"] = [v for v in t.get("diverted", []) if str(v["line"]) != ln]
         if not t["diverted"]:
             t.pop("diverted")
-    near = None
+    near = None   # (the fact's track with a point that belongs to this mark: owner's)
     for t in place["tracks"]:
         for la, lo in t.get("at", []):
-            x, y = map(float, frame.xy(la, lo))
-            if math.hypot(x - mark["x"], y - mark["y"]) <= R.REST_NEAR + 1.0:
+            m, d = owner(card["marks"], *map(float, frame.xy(la, lo)), on)
+            if m is mark and d <= R.REST_NEAR + (0.0 if on else 1.0):
                 near = t
     if near is None:
         la, lo = frame.ll(mark["x"], mark["y"])
@@ -215,12 +235,13 @@ def do_import(reviews, truth_p=None, folder=None):
     found = {c["id"]: c for c in json.loads(cp.read_text(encoding="utf-8"))["findings"]} if cp.exists() else {}
     reviews = Path(reviews) if Path(reviews).is_absolute() else ROOT / reviews
     truth = json.loads(truth_p.read_text(encoding="utf-8"))
+    on = edge_lines(json.load(open(ROOT / "data" / "city.graph.json", encoding="utf-8")))[1]
     n = 0
     for i, r in sorted(newest(str(reviews), found).items(), key=lambda kv: kv[1].get("t", 0)):
         if found[i].get("recorded", {}).get("v") == r["v"] and not r.get("note"):
             continue   # (the answer the facts already give)
         day = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "?"
-        apply(truth, found[i], r["v"], r.get("note"), day, frame)
+        apply(truth, found[i], r["v"], r.get("note"), day, frame, on)
         n += 1
     import stairs_review
     stairs_review.write_truth(truth_p, truth["loopTracks"], "loopTracks")
