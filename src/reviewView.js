@@ -130,6 +130,7 @@ export class ReviewView {
       this.group.remove(this.markGroup);
     }
     this.markGroup = new THREE.Group();
+    this.markGroup.renderOrder = this.group.renderOrder; // (a group's order is its contents': 0 drew them under the height layer)
     this.group.add(this.markGroup);
     const redo = () => {
       if (this.marksSoon) return;
