@@ -218,11 +218,11 @@ class Shape(unittest.TestCase):
         self.assertAlmostEqual(float(wall[:, 2].min()), 199.7)                       # (beside the mouth from the walls' feet)
 
 
-def u_wall(apex=3.0, low=-1.5, high=4.5, out=-12.0, z=207.0):
+def u_wall(apex=3.0, low=-2.0, high=5.0, out=-12.0, z=207.0, start=0.0):
     """A wall round mouth a's cutting (the tube runs along x from 0, its tracks at y 0 and 3): its arms at y low and
-    high from x out to 0, a half circle between them whose apex is `apex` m into the tube."""
+    high from x out to start, a half ellipse between them whose apex is `apex` m into the tube."""
     c, r = (low + high) / 2, (high - low) / 2
-    arc = [(apex * math.cos(a), c + r * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, 19)]
+    arc = [(start + (apex - start) * math.cos(a), c + r * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, 19)]
     return [(out, low, z)] + [(x, y, z) for x, y in arc] + [(out, high, z)]
 
 
@@ -236,8 +236,8 @@ class Opening(unittest.TestCase):
         p = tt.opened(made(ground=hill(207.0)), (), self.walls)
         self.assertEqual(p.opening_from, ["survey", None])
         q = p.openings[0]
-        half = math.pi * 3.0 * 3.0 / 2
-        self.assertAlmostEqual(q.area, 12.0 * 6.0 + half, delta=0.2)
+        half = math.pi * 3.0 * 3.5 / 2
+        self.assertAlmostEqual(q.area, 12.0 * 7.0 + half, delta=0.2)
         w = 3.0 + 2 * tt.SIDE
         self.assertAlmostEqual(p.outline().area, 40.0 * w - half, delta=0.2)       # (no roof over its end in the tube)
         self.assertAlmostEqual(p.whole().area, 40.0 * w, places=6)
@@ -268,6 +268,20 @@ class Opening(unittest.TestCase):
         both = tt.opened(made(ground=hill(207.0)), [fact], self.walls)
         self.assertEqual(both.opening_from, ["survey", None])                      # (the survey's first)
 
+    def test_the_box_reaches_out_under_a_rounded_end_over_the_tracks(self):
+        # (the half ellipse starts 2 m out of OSM's portal: at the portal its sides stand 1.53 m from the tracks, 0.5 m
+        # further out 1.74 m, CLEAR or more: the box reaches out to there, and its end beside the opening is clear)
+        U = u_wall(apex=2.0, low=-2.0, high=5.0, start=-2.0)
+        p = tt.opened(made(ground=hill(207.0)), (), lambda box: [np.asarray(U)])
+        self.assertEqual((p.opening_from, p.ext), (["survey", None], [0.5, 0.0]))
+        self.assertAlmostEqual(float(p.A.p[0, 0]), -0.5)
+        self.assertAlmostEqual(p.whole().area, 40.5 * (3.0 + 2 * tt.SIDE), places=6)
+        face = pts_of(tt.tunnel(p, hill(207.0)), tt.HEADWALL)
+        end = face[np.abs(face[:, 0] + 0.5) < 1e-6]
+        self.assertTrue(len(end) and np.all((end[:, 1] <= -1.7 + 1e-6) | (end[:, 1] >= 4.7 - 1e-6)))
+        narrow = u_wall(low=-1.5, high=4.5)                                          # (never CLEAR of them: no cutting's end)
+        self.assertEqual(tt.opened(made(ground=hill(207.0)), (), lambda box: [np.asarray(narrow)]).opening_from, [None, None])
+
     def test_in_the_opening_the_cutting_round_it_the_box(self):
         import shapely
         p = tt.opened(made(ground=hill(207.0)), (), self.walls)
@@ -289,7 +303,7 @@ class Opening(unittest.TestCase):
         self.assertAlmostEqual(float(on_u[:, 2].max()), 207.05)
         end = face[np.abs(face[:, 0]) < 1e-6]
         self.assertAlmostEqual(float(end[:, 2].min()), 199.7)                      # (the box's end beside it, from the floor)
-        self.assertTrue(np.all((end[:, 1] < -1.4) | (end[:, 1] > 4.4)))
+        self.assertTrue(np.all((end[:, 1] < -1.9) | (end[:, 1] > 4.9)))
         tri = np.asarray(tt.roof(p), float)
         self.assertFalse(any(q.contains(shapely.Point(*t[:, :2].mean(0))) for t in tri))
 

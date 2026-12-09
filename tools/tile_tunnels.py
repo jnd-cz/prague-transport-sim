@@ -33,7 +33,9 @@ structure of its own, whatever stands over it:
 - **An opening** (`opened`): a box's mouth whose cutting ends in a wall round it, a U in plan (Barrandov's four: the
   maintainer, #1152), opens along that wall and not along a line across: inside it the roof, the floor and the walls
   give way to the cutting's, the ground lies at the rails' (the approach), and the portal's face stands on the wall from
-  the roof up; across the tube's end beside it the box is closed. The wall is the survey's (level 0, data/city.zps.json
+  the roof up; across the tube's end beside it the box is closed. The opening's rounded end is the roof's edge over the
+  tracks: the box reaches out of OSM's portal under it until its sides leave every track CLEAR m (`clear_from`, `ext`),
+  and from there out they are the cutting's walls. The wall is the survey's (level 0, data/city.zps.json
   `lines`) where one crosses the axis's track within OPEN_IN m in or 4 m out of the mouth and closes, with the line across
   its ends, round OPEN_LEAST m² or more; else a fact's (data/truth.json `tunnels`: `opening`, traced from the
   orthophoto); else the mouth is the line across.
@@ -191,6 +193,7 @@ class Plan:
         self.before, self.after = (group[0][5], group[0][6]) if len(group[0]) > 6 else (None, None)
         # (each mouth's opening, a polygon, and where it comes from: `opened`)
         self.openings, self.opening_from = [None, None], [None, None]
+        self.ext = [0.0, 0.0]   # (m each end reaches out of OSM's portal under an opening's rounded end)
 
     @property
     def middle(self):
@@ -411,15 +414,67 @@ def opened(p, facts=(), walls=None):
                     best = q
         if best is not None:
             p.openings[k], p.opening_from[k] = best, "survey"
-            continue
         ring = shapely.Point(p.A.p[i])
-        for f in facts:
+        for f in facts if best is None else ():
             if len(f.get("opening") or ()) > 2 and shapely.LineString(f["opening"]).distance(ring) <= OPEN_NEAR:
                 q = shapely.Polygon(f["opening"])
                 q = q if q.is_valid else q.buffer(0)
                 if q.area >= OPEN_LEAST and q.contains(inside):
                     p.openings[k], p.opening_from[k] = q, "fact"
+        if p.openings[k] is not None:
+            # (the box reaches out of OSM's portal under the opening's rounded end as far as that comes within CLEAR m
+            # of a track: there it is the roof's edge over the tracks, further out its sides are the cutting's walls)
+            d = clear_from(p, k, p.openings[k])
+            if d is None:
+                p.openings[k], p.opening_from[k] = None, None
+            else:
+                extend(p, k, d)
     return p
+
+
+def clear_from(p, k, q):
+    """How far out of mouth k's ring (m, 0 or more) the opening q first leaves every track of the tube CLEAR m or more
+    to its sides; None if it does not within OPEN_OUT m."""
+    import shapely
+    i, at = mouth_frame(p, k)
+    lo, hi = float(p.lo[i]), float(p.hi[i])
+    (hx, hy), (x0, y0) = p.A.h[i], p.A.p[i]
+
+    def lat(x, y):
+        return -(x - x0) * hy + (y - y0) * hx
+    ring = shapely.LineString([at(0.0, lo - 1.0), at(0.0, hi + 1.0)])
+    # (the tracks that reach the mouth: a stretch of the tube's other end is none of its)
+    near = [shapely.shortest_line(shapely.LineString(g[3]), ring) for g in p.group if len(g[3]) > 1]
+    lats = [lat(*s.coords[0]) for s in near if s.length <= OPEN_IN]
+    for j in range(int(OPEN_OUT / 0.5) + 1):
+        across = shapely.LineString([at(-0.5 * j, lo - 1.0), at(-0.5 * j, hi + 1.0)])
+        span = [lat(*c) for g in shapely.get_parts(q.intersection(across)) for c in g.coords]
+        if span and all(min(span) + CLEAR <= v <= max(span) - CLEAR for v in lats):
+            return 0.5 * j
+    return None
+
+
+def extend(p, k, d):
+    """Mouth k's end of the tube d m further out, on its last ring's heading, width and roof, its rails on its grade."""
+    if d <= 0:
+        return
+    A = p.A
+    i, j = (0, 1) if k == 0 else (len(A.p) - 1, len(A.p) - 2)
+    out = A.p[i] - A.p[j]
+    L = float(np.hypot(*out)) or 1.0
+    u, grade = out / L, (A.z[i] - A.z[j]) / L
+    m = max(1, math.ceil(d / STEP))
+    far = [d * t / m for t in range(1, m + 1)]
+    P, Z = np.array([A.p[i] + u * t for t in far]), np.array([A.z[i] + grade * t for t in far])
+    H = np.repeat(A.h[i][None, :], m, axis=0)
+    ends = (np.full(m, p.lo[i]), np.full(m, p.hi[i]), np.full(m, p.top[i]))
+    if k == 0:
+        A.p, A.z, A.h = np.vstack([P[::-1], A.p]), np.concatenate([Z[::-1], A.z]), np.vstack([H, A.h])
+        p.lo, p.hi, p.top = (np.concatenate([e, v]) for e, v in zip(ends, (p.lo, p.hi, p.top)))
+    else:
+        A.p, A.z, A.h = np.vstack([A.p, P]), np.concatenate([A.z, Z]), np.vstack([A.h, H])
+        p.lo, p.hi, p.top = (np.concatenate([v, e]) for e, v in zip(ends, (p.lo, p.hi, p.top)))
+    p.ext[k] = d
 
 
 def plans(graph, heights, structures, under=(), decks=(), log=None):
@@ -492,8 +547,8 @@ def measure(p, ground):
         B = Axis(*part)
         o = over(B, np.nanmax)
         sb = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(B.p, axis=0).T))])
-        # (the last INWARD m by the portal are the step's own)
-        keep = (sb <= sb[-1] - INWARD) if part is p.before else (sb >= INWARD)
+        # (the last INWARD m by the portal are the step's own; under an opening's end the box reaches further out, `ext`)
+        keep = (sb <= sb[-1] - INWARD - p.ext[0]) if part is p.before else (sb >= INWARD + p.ext[1])
         out += float(np.gradient(sb)[keep & np.isfinite(o) & (o >= RAILS_UNDER)].sum()) if len(sb) > 1 else 0.0
     return {"inside": round(float(step[k].sum()), 1), "outside": round(out, 1)}
 

@@ -1606,9 +1606,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     its two ends 12 m out, it holds 110 and 127 m². At the west tunnel's its walls end 9 m or more short of the
     mouth; the U is traced from the orthophoto along the parapet's outer edge, where the survey draws it (data/truth.json
     `tunnels`, 134 and 157 m²; traced the same way at the east tunnel's west mouth, the line lies within 0.3 m of the
-    survey's). The U's end lies 0.3-3.0 m into the tube from OSM's portal, and on that portal's line the opening
-    spans 2-9 m of the tube's 11.4-12.1 m: the rest is roofed. Třebenická's survey has no wall across a track by its
-    mouths; they stay lines across.
+    survey's). The U's rounded end crosses the tracks up to 2 m inside OSM's portal: it is the roof's edge over them.
+    At three mouths its sides stand 0.5-1.1 m from a track on the portal's line, where a wall down to the rails would
+    stand in the tram's way; the box reaches 2.0, 1.0 and 2.5 m further out under it, to where they stand `CLEAR`
+    (1.7 m) or more off every track, and only from there out are they the cutting's walls. Třebenická's survey has no
+    wall across a track by its mouths; they stay lines across.
 - **A street under a deck** (#761, measured 2026-11-20 on the batch's first build). The street surface follows the
   tracks onto a deck, so under the deck it has the deck's level. A level-0 street area on a span keeps its own
   outline for that reason, but one whose outline lies on two levels (`climbs`) cannot, and since #762 took the street

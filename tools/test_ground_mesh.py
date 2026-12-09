@@ -2028,9 +2028,9 @@ class Tubes(unittest.TestCase):
         self.assertEqual(on.tolist(), [False, False, True, True, False, False])
 
     def test_an_opening_is_the_cuttings_and_its_edge_in_the_tube_the_mouth(self):
-        # (the west mouth opens along a half circle 1.5 m into the tube, its arms at y -1.5 and 1.5 out to x -12)
-        arc = [(1.5 * np.cos(a), 1.5 * np.sin(a)) for a in np.linspace(-np.pi / 2, np.pi / 2, 13)]
-        U = np.array([(-12.0, -1.5)] + arc + [(-12.0, 1.5)])
+        # (the west mouth opens along a half circle 1.9 m into the tube, its arms at y -1.9 and 1.9 out to x -12)
+        arc = [(1.9 * np.cos(a), 1.9 * np.sin(a)) for a in np.linspace(-np.pi / 2, np.pi / 2, 13)]
+        U = np.array([(-12.0, -1.9)] + arc + [(-12.0, 1.9)])
         p = self.tt.opened(self.p, (), lambda box: [U])
         self.assertEqual(p.opening_from, ["survey", None])
         # (a face in the opening inside the tube's end lies at the rails; one beside it in the tube's end stands over the roof)
@@ -2041,7 +2041,7 @@ class Tubes(unittest.TestCase):
         need = 200.0 + self.tt.BOX + self.tt.ROOF_UNDER
         self.assertEqual(z.tolist(), [200.0] * 3 + [max(207.0, need)] * 3)
         # (a face over the roof with a corner on the half circle: that one stands apart)
-        on = gm.tube_ground([p], np.array([1.5, 3.0, 3.0]), np.array([0.0, 0.5, -0.5]), np.full(3, 207.0))[3]
+        on = gm.tube_ground([p], np.array([1.9, 3.0, 3.0]), np.array([0.0, 0.5, -0.5]), np.full(3, 207.0))[3]
         self.assertEqual(on.tolist(), [True, False, False])
 
 
