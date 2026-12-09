@@ -263,6 +263,17 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&controls=advanced", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             r["pedals"] = page.evaluate(PEDALS)
+            # the dev overlay (#1166): on from the start with `debug`, then F8 off and on again
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&trams=0&debug", timeout=120000)
+            page.wait_for_function("() => window.ride", timeout=120000)
+            page.evaluate("async () => { await window.ride.overlay.ready; }")
+            page.wait_for_function("() => window.tileObjects?.settled !== false && window.ride.overlay.counts.tiles >= window.groundTiles.drawn.size", timeout=60000)
+            page.wait_for_timeout(500)  # (a frame or two: the tiles' markers made again with their objects)
+            r["overlay"] = page.evaluate("() => window.ride.overlay.counts")
+            page.keyboard.press("F8")
+            r["overlayOff"] = page.evaluate("() => window.ride.overlay.on")
+            page.keyboard.press("F8")
+            r["overlayAgain"] = page.evaluate("() => window.ride.overlay.counts")
             browser.close()
         line_files = [u for u in asked if "/data/line" in u and "lines.json" not in u]
 
@@ -274,6 +285,10 @@ def main():
             check(150 < h["z"] < 400, f"{what}: the rail at {h['z']} m")
             check(h["ground"] is None or abs(h["z"] - h["ground"]) < 0.6, f"{what}: the rail at {h['z']:.2f} m, the ground {h['ground']}")
         check(not line_files, f"a line's file read: {line_files[:3]}")
+        o = r["overlay"]
+        check(all(o.get(k, 0) > 0 for k in ("track", "height", "signal", "conflict", "stop", "carHead", "carStop", "placeholder")),
+              f"the dev overlay (?debug) lacks a layer round the start: {o}")
+        check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
         check(1 <= r["opened"]["tiles"] <= 4, f"the page opened on {r['opened']['tiles']} tiles (the tram's, four at most)")
         check(abs(r["start"]["x"] - AT[0]) < 80 and abs(r["start"]["y"] - AT[1]) < 80, f"the tram starts at {r['start']}")
         on_rail(r["start"], "the start")
