@@ -211,11 +211,12 @@ def clip(tri, tracks):
 
 class Lifts:
     """The wire rule's lifted points (data/city.wire.json `lifted`: [x, y, the rail, the height asked for, the height
-    it came to] in `unit`), one a square metre: the nearest within LIFT_REACH m, as src/wire.js liftAt."""
+    it came to, the whole model's shift where a clearance was measured] in `unit`), one a square metre: the nearest within
+    LIFT_REACH m, as src/wire.js liftAt. A point is (x, y, rail, asked, shift) in m."""
 
     def __init__(self, lifted, unit=0.001):
         self.cells = {}
-        self.pts = [(p[0], p[1], p[2] * unit, p[3] * unit) for p in lifted or []]
+        self.pts = [(p[0], p[1], p[2] * unit, p[3] * unit, (p[5] if len(p) > 5 else 0) * unit) for p in lifted or []]
         for p in self.pts:
             self.cells.setdefault((wire.cell(p[0], wire.LIFT_CELL), wire.cell(p[1], wire.LIFT_CELL)), []).append(p)
         self.box = ((min(p[0] for p in self.pts) - wire.LIFT_REACH, min(p[1] for p in self.pts) - wire.LIFT_REACH,
@@ -235,11 +236,13 @@ class Lifts:
 
 def lift_undersides(tris, lifts):
     """The model's corners between LIFT_FROM m over the rails and the height asked for, near a lifted place, brought
-    up to it or to SLAB_LEFT m under the model's own top there: (triangles, how many corners moved)."""
+    up to it or to SLAB_LEFT m under the model's own top there; near a place a clearance was measured, every corner from
+    LIFT_FROM m over the rails up by the shift (its underside and its top: tools/wire.py Ceilings.lift): (triangles, how
+    many corners moved)."""
     if not lifts.pts:
         return tris, 0
     L = [[lifts.at(p[0], p[1]) for p in t] for t in tris]
-    L = [[q if q and p[2] >= q[2] + LIFT_FROM and p[2] < q[3] else None for p, q in zip(t, ls)] for t, ls in zip(tris, L)]
+    L = [[q if q and p[2] >= q[2] + LIFT_FROM and (q[4] > 0 or p[2] < q[3]) else None for p, q in zip(t, ls)] for t, ls in zip(tris, L)]
     if not any(q for ls in L for q in ls):
         return tris, 0
     tops = wire.Ceilings()    # (the model's own points near the lifted places, every 0.3 m)
@@ -256,7 +259,10 @@ def lift_undersides(tris, lifts):
     for t, ls in zip(tris, L):
         new = []
         for p, q in zip(t, ls):
-            if q:
+            if q and q[4] > 0:
+                p = (p[0], p[1], p[2] + q[4])
+                moved += 1
+            elif q:
                 top = tops.highest(p[0], p[1], wire.TOP_NEAR)
                 z = min(q[3], (top if top is not None else p[2]) - wire.SLAB_LEFT)
                 if z > p[2]:

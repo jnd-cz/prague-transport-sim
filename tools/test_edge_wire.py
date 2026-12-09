@@ -74,6 +74,23 @@ class Heights(unittest.TestCase):
         self.assertAlmostEqual(self.W.over(3.0, 0.0, 200.0), 4.8 - wire.WIRE_UNDER, places=6)
         self.assertEqual(self.W.over(299.0, 0.0, 200.0), edge_wire.NORMAL)
 
+    def test_a_measured_clearance_lifts_the_underside_to_it_and_no_further(self):
+        # (a footbridge 3.65 m over the rails in the model, 1 m thick; measured at 4.15 m: data/truth.json measuredClearances)
+        measured = wire.measured_at([{"x": 3.0, "y": 0.0, "reach": 15.0, "rail": 4.15}])
+        self.assertEqual((measured(3.0, 10.0), measured(3.0, 20.0)), (4.15, 0))
+        C = ceilings(slab(0, 6, -8, 8, 203.65) + slab(0, 6, -8, 8, 204.65))
+        lifted = C.lift(lambda x, y: 0, measured)
+        # (the whole model comes up 0.5 m: its underside to the height measured, its top with it)
+        self.assertTrue(lifted and all(abs(p["shift"] - 0.5) < 1e-9 and p["mh"] == 4.15 for p in lifted))
+        self.assertEqual(sorted({round(p["z"], 3) for p in lifted}), [204.15, 205.15])
+        W = wire.make_wire([TRACK], C, edge_wire.NORMAL)
+        self.assertAlmostEqual(W.over(3.0, 0.0, 200.0), 4.15 - wire.WIRE_UNDER, places=6)
+        self.assertFalse(W.impossible)
+        # (without it the legal clearance asks more than the model's slab leaves: the underside to SLAB_LEFT under its top)
+        C = ceilings(slab(0, 6, -8, 8, 203.65) + slab(0, 6, -8, 8, 204.65))
+        C.lift(lambda x, y: 0)
+        self.assertAlmostEqual(wire.make_wire([TRACK], C, edge_wire.NORMAL).over(3.0, 0.0, 200.0), 4.65 - wire.SLAB_LEFT - wire.WIRE_UNDER, places=6)
+
 
 class Tracks(unittest.TestCase):
     def test_a_track_gets_a_point_every_step_at_most_with_its_height_between(self):

@@ -10,15 +10,18 @@ every track of the city: what the tiles' overhead line hangs at, where a bridge 
 high the trams' space in a model reaches (the tiles' bridge models, the next step of #1059).
 
 **From** the bridge models (Mosty 3D: data/city.geo.json and data/city.bld.bin, `k` 1), the graph's edges with their top
-of rail (data/city.graph.json, data/city.heights.json) and the clearances posted near the tracks
-(data/city.structures.json `headroom`, tools/headroom.py).
+of rail (data/city.graph.json, data/city.heights.json), the clearances posted near the tracks
+(data/city.structures.json `headroom`, tools/headroom.py) and those measured over the rails (data/truth.json
+`measuredClearances`: the model there comes up as a whole until its underside is at the height measured,
+tools/wire.py Ceilings.lift).
 
 **The file:** `normal` (the wire's height where nothing is over it, src/models.js CONTACT_WIRE), `step` and `unit`;
 `h`, by edge number, the wire's height over the rail head every `step` m from the edge's first node, for the edges
 where it is anywhere lower than normal (the others have none: normal all along); `drops`, `lifts` and `impossible`,
 the places as the page logs them ({x, y, under or from/to, wire, reach}); `lifted`, the models' lifted points [x, y, the
 rail under it, the height asked for] in `unit`, one a square metre, for the tools that lift the models' corners;
-`low`, the low points the rule found along the tracks [x, y, the rail, the wire over it] in `unit`, and `roofs`, the
+a sixth value, the whole model's `shift` there in `unit` where a clearance was measured (0 elsewhere: tools/wire.py
+Ceilings.lift); `low`, the low points the rule found along the tracks [x, y, the rail, the wire over it] in `unit`, and `roofs`, the
 tracks' points [x, y] every `step` m where a structure stands in a span's or a pole's way (ROOF): a line's page makes
 the same wire from these two and reads no bridge model for it (src/wire.js wireFromFile, #1145: on line 17 the same
 within 1 mm at 20,060 points along the route and beside it, on line 9 at all but one of 28,540).
@@ -118,7 +121,9 @@ def build(root=ROOT, log=print):
     C = wire.Ceilings()
     for a, b, c in tris.tolist():
         wire.scan(C, own, near, tuple(a), tuple(b), tuple(c))
-    lifted = C.lift(wire.headroom_at(structures.get("headroom")))
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        measured = (json.load(f).get("measuredClearances") or {}).get("places") or []
+    lifted = C.lift(wire.headroom_at(structures.get("headroom")), wire.measured_at(measured))
     W = wire.make_wire([t for _, t in tracks], C, NORMAL)
     log(f"{C.count} points of the models over a collector, {len(lifted)} lifted; {len(W.low)} low points along the tracks ({time.time() - t0:.0f} s)")
     step, h, lowered = heights["step"], {}, 0.0
@@ -137,8 +142,8 @@ def build(root=ROOT, log=print):
             h[str(e)] = [int(round(x * 1000)) for x in v.tolist()]
             lowered += float((v < NORMAL - 0.005).sum()) * step
     prov = sources.stamp("edge_wire.py", {"h": sources.single("structures", "mosty3d", len(h), "edges")})
-    one = [[round(p["x"], 2), round(p["y"], 2), int(round(p["zr"] * 1000)), int(round(p["to"] * 1000)), int(round(p["z"] * 1000))]
-           for cellp in W._near.values() for p in cellp]
+    one = [[round(p["x"], 2), round(p["y"], 2), int(round(p["zr"] * 1000)), int(round(p["to"] * 1000)), int(round(p["z"] * 1000)),
+            int(round(p.get("shift", 0) * 1000))] for cellp in W._near.values() for p in cellp]
     # (what a line's page makes the same wire from without the bridge models, #1145: the low points the rule found
     # along the tracks, and where a structure stands in a span's or a pole's way over a track, src/catenary.js)
     low = sorted([round(p["x"], 2), round(p["y"], 2), int(round(p["zr"] * 1000)), int(round(p["h"] * 1000))] for p in W.low)

@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059)",
   "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
@@ -18515,6 +18516,15 @@
     "by": "scheme",
     "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
    }
+  ]
+ },
+ "measuredClearances": {
+  "note": "Clearances measured over the tracks, keyed by place: `rail` the structure's underside over the top of rail (m), `kerb` over the kerb or platform beside it where measured, `x`, `y` in the city frame (tools/geo.py) and `reach` (m) the structure's extent round it. `model`: what the bridge model (Mosty 3D) gave there in the build the measurement was compared with.",
+  "places": [
+   {"id": "kralovka-footbridge", "what": "the footbridge over Královka's loop, measured from the middle track; a metal structure, its deck thin; the surfaces under it are being rebuilt",
+    "x": -2948.0, "y": 112.0, "reach": 15.0, "rail": 4.15, "kerb": 3.93,
+    "model": {"underside": [3.61, 3.66], "build": "batch N (#1141): the model's lowest points over the rails within 25 m; the place listed as lower than a collector reaches"},
+    "source": "maintainer, laser distance meter, 2026-12-08 (#1059)"}
   ]
  }
 }

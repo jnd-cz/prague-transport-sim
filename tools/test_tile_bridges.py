@@ -151,6 +151,16 @@ class Undersides(unittest.TestCase):
         out = cutter(lifted=lifted).cut(thin).reshape(-1, 3)
         self.assertEqual(sorted(set(np.round(out[:, 2], 3).tolist())), [204.2, 204.5])   # (SLAB_LEFT m of slab stay)
 
+    def test_near_a_measured_clearance_the_whole_model_comes_up_by_its_shift(self):
+        # (data/truth.json measuredClearances: the wire rule shifted the model 0.5 m; its underside and its top come up,
+        # its pier's foot stays)
+        lifted = [[2.0, 0.0, 200000, 204150, 204150, 500]]
+        thin = slab(0, 4, 3, 9, 203.65) + slab(0, 4, 3, 9, 204.15)
+        out = cutter(lifted=lifted).cut(thin).reshape(-1, 3)
+        self.assertEqual(sorted(set(np.round(out[:, 2], 3).tolist())), [204.15, 204.65])
+        foot = cutter(lifted=lifted).cut(slab(0, 4, 3, 9, 202.0)).reshape(-1, 3)
+        self.assertTrue(np.allclose(foot[:, 2], 202.0))
+
     def test_a_pier_s_foot_and_a_far_model_are_not_lifted(self):
         lifted = [[2.0, 0.0, 200000, 204450, 204450]]
         foot = cutter(lifted=lifted).cut(slab(0, 4, 3, 9, 202.0)).reshape(-1, 3)      # (lower than LIFT_FROM over the rails)
