@@ -3,6 +3,7 @@
 import faulthandler
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 from urllib.parse import urlsplit
@@ -22,8 +23,10 @@ FIXTURE = """<!doctype html><html lang="en"><button id="start">Start</button>
 <label hidden><span></span><input id="optAnnouncementVolume" type="range" min="0" max="100" step="5"><output></output></label>
 <script type="module">
 import { TramAudio, initAnnouncementMenu } from '/src/audio.js';
+import { RideGame } from '/src/rideGame.js';
 initAnnouncementMenu(() => 'en', () => {});
 window.audio = new TramAudio();
+window.RideGame = RideGame;
 document.querySelector('#start').onclick = () => {
   audio.start();
   audio.setActive(true);
@@ -54,7 +57,7 @@ APPROACH = """i => {
 
 
 def is_recording(request):
-    return urlsplit(request.url).path.endswith((".mp3", ".ogg"))
+    return urlsplit(request.url).path.endswith(".pack")
 
 
 class AnnouncementPlayback(unittest.TestCase):
@@ -137,6 +140,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page = browser.new_page()
             path = "/announcement-cache"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            cold = []
+            page.on("request", lambda r: cold.append((urlsplit(r.url).path.split("/")[-1], r.headers.get("range")))
+                    if is_recording(r) else None)
             page.goto(self.url + path)
             page.wait_for_function("() => window.audio")
             page.click("#start")
@@ -145,19 +151,24 @@ class AnnouncementPlayback(unittest.TestCase):
                               [number, stops])
                 page.wait_for_function("() => audio.announcements.source")
                 self.assertEqual(page.evaluate("audio.announcements.run.calls.at(-1).at(-1)"), "terminus")
-                page.wait_for_function("""async () => {
+                page.evaluate("""async () => {
                     const run = audio.announcements.run;
-                    const cache = await run.cache;
-                    if (!cache) return false;
-                    const keys = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
-                    return [...run.segments.keys()].every(path => keys.has('/assets/announcements/' + path));
+                    await Promise.all(run.reader.clips.values());
                 }""")
+            self.assertEqual(cold, [("aoede.opus.pack", None)])
+            urls = page.evaluate("""async () => {
+                const cache = await audio.announcements.run.reader.cache;
+                return (await cache.keys()).map(request => request.url);
+            }""")
+            self.assertEqual(len(urls), 1)
+            self.assertTrue(urls[0].split("?")[0].endswith("/aoede.opus.pack"))
             page.reload()
             page.wait_for_function("() => window.audio")
             page.click("#start")
             requests = []
             page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
-            page.evaluate("stops => audio.announcements.prepareRun('diversion', stops, 0)", self.stops[-2:])
+            page.evaluate("""audio.announcements.prepareRun('diversion',
+                [{name: 'Biskupcova'}, {name: 'Zvonařka'}], 0)""")
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.run.calls[0].includes('next')"), True)
             self.assertEqual(requests, [])
@@ -169,7 +180,14 @@ class AnnouncementPlayback(unittest.TestCase):
             page = browser.new_page()
             path = "/announcement-mp3-fallback"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
-            page.route("**/announcements/**/*.ogg?*", lambda route: route.fulfill(body="unsupported audio"))
+            def undecodable_opus(route):
+                name = urlsplit(route.request.url).path.split("/")[-1]
+                route.fulfill(body=bytes((OUTPUT / name).stat().st_size))
+
+            page.route(re.compile(r"/assets/announcements/[^/]+\.opus\.pack\?"), undecodable_opus)
+            requests = []
+            page.on("request", lambda r: requests.append(urlsplit(r.url).path.split("/")[-1])
+                    if is_recording(r) else None)
             page.goto(self.url + path)
             page.wait_for_function("() => window.audio")
             page.click("#start")
@@ -181,11 +199,136 @@ class AnnouncementPlayback(unittest.TestCase):
                   throw new Error('MP3 fallbacks did not decode');
             }""")
             page.wait_for_function("() => audio.announcements.source")
-            paths = page.evaluate("[...audio.announcements.run.segments.keys()]")
-            for voice in ("aoede", "algieba", "sulafat"):
-                self.assertIn(f"{voice}/next.mp3", paths)
-                self.assertIn(f"{voice}/terminus.ogg", paths)
-                self.assertIn(f"{voice}/terminus.mp3", paths)
+            self.assertEqual(requests, ["aoede.opus.pack", "aoede.mp3.pack"])
+            browser.close()
+
+    def test_city_ride_replans_from_the_whole_pack(self):
+        requests = []
+
+        def pack_request(route):
+            name = urlsplit(route.request.url).path.split("/")[-1]
+            binary = (OUTPUT / name).read_bytes()
+            header = route.request.headers.get("range")
+            requests.append((name, header))
+            route.fulfill(body=binary)
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            path = "/announcements-city-ride"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.route(re.compile(r"/assets/announcements/[^/]+\.pack\?"), pack_request)
+            page.goto(self.url + path)
+            page.wait_for_function("() => window.RideGame")
+            page.click("#start")
+            page.evaluate("""() => {
+                const stops = [
+                    {id: 'a', name: 'Anděl', target: 0},
+                    {id: 'b', name: 'Újezd', target: 280},
+                ];
+                const ride = {made: 1, route: {length: 400, pieces: []}, at: s => [s, 0]};
+                const lists = {made: 1, switches: [], stops};
+                window.rideGame = new RideGame({ride, lists, tram: {s: 0, v: 0}, audio, tracks: []});
+            }""")
+            page.wait_for_function("() => audio.announcements.run?.pack")
+            page.evaluate("rideGame._announce()")
+            page.wait_for_function("() => audio.announcements.source")
+            page.evaluate("""async () => {
+                const g = rideGame, a = audio.announcements;
+                a.stopSource();
+                a.current = null;
+                g.ride.made++;
+                g.lists.made++;
+                g.lists.stops = [g.lists.stops[0], {id: 'U1121Z1P', name: 'U1121Z1P', target: 300}];
+                g.sync();
+                g._announce();
+                const run = a.run;
+                if (run.calls[1].length !== 1 || run.pack.segments[run.calls[1][0]].text !== 'Zvonařka.')
+                    throw new Error('Diverted city stop or terminus was wrong');
+                if (!await run.preloads.get(1).get('Aoede')) throw new Error('Diverted stop was not preloaded');
+            }""")
+            self.assertEqual(requests, [("aoede.opus.pack", None)])
+            requests.clear()
+            page.context.set_offline(True)
+            page.evaluate("""() => {
+                rideGame.tram.s = 10;
+                rideGame._announce();
+                rideGame.tram.s = 201;
+                rideGame._announce();
+            }""")
+            page.wait_for_function("() => audio.announcements.current?.i === 1 && audio.announcements.source")
+            self.assertEqual(requests, [])
+            browser.close()
+
+    def test_authored_catalogue_controls_the_voice_menu(self):
+        manifest = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
+        user_voice = "Hlas od Jany"
+        manifest["voices"] = [user_voice]
+        manifest["packs"] = {user_voice: manifest["packs"]["Aoede"]}
+        for segment in manifest["segments"].values():
+            segment["clips"] = {user_voice: segment["clips"]["Aoede"]}
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            path = "/announcement-author-voice"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.route("**/assets/announcements/manifest.json", lambda route: route.fulfill(json=manifest))
+            page.goto(self.url + path)
+            page.locator("#optAnnouncementVoice").select_option(user_voice)
+            page.reload()
+            page.wait_for_function("voice => document.querySelector('#optAnnouncementVoice').value === voice",
+                                   arg=user_voice)
+            page.click("#start")
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, 0)", self.stops)
+            page.wait_for_function("() => audio.announcements.source")
+            self.assertEqual(page.evaluate("audio.announcements.current.voice"), user_voice)
+            browser.close()
+
+    def test_every_clip_decodes(self):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            path = "/announcements-decode"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.goto(self.url + path)
+            decoded = page.evaluate("""async () => {
+                const base = '/assets/announcements/';
+                const pack = await fetch(base + 'manifest.json').then(r => r.json());
+                const ctx = new OfflineAudioContext(1, 1, 48000);
+                let count = 0;
+                const entries = Object.entries(pack.segments);
+                for (const [voice, codecs] of Object.entries(pack.packs)) {
+                    for (const [codec, file] of Object.entries(codecs)) {
+                        const bytes = await fetch(base + file.path).then(r => r.arrayBuffer());
+                        for (let i = 0; i < entries.length; i += 24) {
+                            await Promise.all(entries.slice(i, i + 24).map(async ([key, segment]) => {
+                                const [start, length] = segment.clips[voice][codec];
+                                const audio = await ctx.decodeAudioData(bytes.slice(start, start + length));
+                                if (!audio.getChannelData(0).some(sample => Math.abs(sample) > 0.005))
+                                    throw new Error('Silent clip ' + key);
+                                count++;
+                            }));
+                        }
+                    }
+                }
+                return count;
+            }""")
+            segments = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))["segments"]
+            self.assertEqual(decoded, len(segments) * 3 * 2)
+            browser.close()
+
+    @unittest.skipUnless((ROOT / "data/city.placement.json").exists(), "needs the built city")
+    def test_rendered_free_ride_starts_with_platform_announcement(self):
+        with sync_playwright() as pw:
+            browser = gpu.launch(pw)[0]
+            page = browser.new_page(viewport={"width": 960, "height": 600})
+            page.goto(self.url + "/?line=city&from=U1040Z1P", timeout=120000)
+            page.wait_for_function("() => window.ride?.opened && ride.platform?.name === 'Anděl'", timeout=120000)
+            page.keyboard.press("Shift")
+            page.wait_for_function("""() => {
+                const a = ride.audio.announcements;
+                return a.source && a.run.stops[a.current.i].name === 'Anděl';
+            }""", timeout=15000)
             browser.close()
 
     def test_audio_lifecycle_and_settings(self):
@@ -203,7 +346,7 @@ class AnnouncementPlayback(unittest.TestCase):
                 const a = audio.announcements;
                 a.preload(3);  // reached stop 2's platform
                 await Promise.all([...a.run.preloads.get(2).values(), ...a.run.preloads.get(3).values()]);
-                const prepared = await a.run.preloads.get(3).get('Algieba');
+                const prepared = await a.run.preloads.get(3).get('Aoede');
                 if (prepared.length !== a.run.calls[3].length) throw new Error('Incomplete preload');
             }""")
             requests = []
@@ -225,7 +368,13 @@ class AnnouncementPlayback(unittest.TestCase):
             page.evaluate("audio.setMuted(true)")
             self.assertEqual(page.evaluate("audio.announcements.output.gain.value"), 0)
             page.evaluate("audio.setMuted(false)")
+            self.assertEqual(requests, [])
+            page.context.set_offline(False)
             menu_ui.select(page, "#optAnnouncementVoice", "Algieba")
+            page.evaluate("audio.announcements.preload(3)")
+            page.evaluate("async () => { await audio.announcements.run.preloads.get(3).get('Algieba'); }")
+            requests.clear()
+            page.context.set_offline(True)
             menu_ui.select(page, "#optAnnouncementDistance", "0")
             page.evaluate("""() => {
                 const a = audio.announcements;

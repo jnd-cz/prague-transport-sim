@@ -305,7 +305,8 @@ In detail:
   next shift's start.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
-  The game loads recordings at the preceding stop. The driver can hear the announcements in the cab.
+  The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
+  can hear the announcements in the cab. [Make a stop announcement voice pack](docs/announcement-packs.md).
 - Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
   the model's size and how heavy it is to draw) and shows a refused one with its reasons. Installed packages stay
