@@ -299,17 +299,28 @@ export class Fleet {
     const A = this.rests.approach, len = (v) => (v.cars === 1 ? this.rests.single : this.rests.double), evs = [];
     for (const v of this.vehicles) {
       v._hint = new Map();
+      v._deep = null;
       for (let i = 0; i < v.trips.length - 1; i++) {
         const r = this.shapes.get(v.trips[i].shape), nx = this.shapes.get(v.trips[i + 1].shape);
         const at = r && nx && this.restAt.get(`${r.stops[r.stops.length - 1][0]}>${nx.stops[0][0]}`);
         if (!at) continue;
         const { p, cand } = at, pl = p.lines?.[String(v.trips[i + 1].line)];
-        evs.push({ v, i, arr: v.trips[i].arr, leave: v.trips[i + 1].dep - A, len: len(v),
+        evs.push({ v, i, turn: `${r.stops[r.stops.length - 1][0]}>${nx.stops[0][0]}`, arr: v.trips[i].arr, leave: v.trips[i + 1].dep - A, len: len(v),
           opts: cand.map((k) => ({ k, key: trackKey(p.tracks[k]), room: p.tracks[k].room + (p.tracks[k].pull || 0) })),
           own: pl?.tracks || (pl?.track === undefined ? [] : [pl.track]) });
       }
     }
     evs.sort((a, b) => a.arr - b.arr || a.leave - b.leave);
+    // (a dead-end track, the last in leaving first: a tram goes deep where one coming in after it leaves, at the first
+    // stop, `approach` s before it must move; the maintainer, #1161, Libuš)
+    for (let j = 0; j < evs.length; j++) {
+      const e = evs[j], k = e.opts.length === 1 ? e.opts[0] : null, tr = k && this.restAt.get(e.turn).p.tracks[k.k];
+      if (!tr?.stub) continue;
+      for (let q = j + 1; q < evs.length && evs[q].arr < e.leave; q++) {
+        const o = evs[q];
+        if (o.opts.length === 1 && o.opts[0].key === k.key && o.leave + A <= e.leave) { (e.v._deep ??= new Set()).add(e.i); break; }
+      }
+    }
     // (an option o for turn e on queue L [{ leave, len }]: the wait it would stand past its own leaving, then whether it
     // overfills the track, the line's own, the least slack to the last one leaving before it (the closest fit), the room)
     const rank = (e, o, L) => {
@@ -444,7 +455,7 @@ export class Fleet {
   }
 
   _stat(name) {
-    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, pulled: 0 });
+    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, pulled: 0, deep: 0 });
     return this.stats.get(name);
   }
 
@@ -456,6 +467,7 @@ export class Fleet {
     const { p, i: pi, cand } = at, tracks = p.tracks, end = v._end, S = this._stat(p.name);
     const plain = this._way(`${r.shape}>${nx.shape}`, tail(r), head(nx));
     const direct = plain ? plain.reduce((x, R) => x + R.length, 0) : Infinity;
+    if (direct < 0.5) return null; // (it leaves from where it arrived: a line's number changes at the stop, at once)
     const len = v.cars === 1 ? this.rests.single : this.rests.double, L0 = trip.dep - this.rests.approach;
     const pl = p.lines?.[String(trip.line)], want = pl?.track, own = pl?.tracks || (want === undefined ? [] : [want]);
     const hint = v._hint?.get(v._i); // (the track the runs' order gave it: `_reshuffle`)
@@ -467,15 +479,26 @@ export class Fleet {
       const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
       const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
       const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
-      // (the least wait behind trams leaving later; then a track with room for it on its way in; the line's own, the
-      // emptiest of its own; the most room)
+      // (the least wait behind trams leaving later; then the track the runs' order gave it, which keeps a track free for
+      // the ones coming to leave sooner, even where the queue reaches back past it for a while: Radlická's 4/5 behind
+      // 4/3 at 18:08, both long, the inner track for 4/1 and 4/4; then a track with room for it on its way in; the
+      // line's own, the emptiest of its own; the most room)
       const pull = tracks[k].pull || 0;
       const full = used + len > Math.min(tracks[k].room, w.sFront) + pull ? 1 : 0, mine = own.includes(k);
-      const o = { k, w, ahead, used, rank: [wait, full, k === hint ? 0 : 1, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
+      const o = { k, w, ahead, used, rank: [wait, k === hint ? 0 : 1, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
       if (!best || before(o.rank, best.rank)) best = o;
     }
     if (!best) { S.plain++; return null; }
-    const { k, w, ahead, used } = best, tr = tracks[k], key = trackKey(tr);
+    const { k, w } = best, tr = tracks[k], key = trackKey(tr);
+    let { ahead, used } = best;
+    // (a dead end: one going deep stands a pair's length back of the front; one coming in after a deep one that leaves
+    // before that one must move passes in front of it, the deep one not before it)
+    const deep = !!(tr.stub && v._deep?.has(v._i)), DEEP = this.rests.double + GAP;
+    if (tr.stub && !deep) {
+      ahead = ahead.filter((a) => !(a.deep && trip.dep <= a.free));
+      used = ahead.reduce((x, a) => x + (a.free > end ? a.len + GAP + (a.deep ? DEEP : 0) : 0), 0);
+    }
+    if (deep) S.deep++;
     S.stands++;
     if (own.includes(k)) S.preferred++; else if (want !== undefined) S.moved++;
     // onto the track: the moves before a reversal, then the stand on C
@@ -488,7 +511,8 @@ export class Fleet {
     // not completely to the stop sign: `pull` m at most, the maintainer, #1161; `S` the queue's pull when it is in)
     const S0 = Math.max(0, ...ahead.filter((a) => a.free > t).map((a) => a.pull));
     let Sq = Math.min(tr.pull || 0, Math.max(S0, used + len - Math.min(tr.room, w.sFront)));
-    if (Sq > S0 + 0.5) {
+    if (deep) Sq = -DEEP;
+    else if (Sq > S0 + 0.5) {
       const ups = ahead.filter((a) => a.free > t && Sq - a.pull > 1e-6).map((a) => [a, this._pullUp(a, t, Sq)]);
       if (ups.every(([, l]) => l)) { for (const [a, l] of ups) { a.move.legs = l; a.pull = Sq; } S.pulled++; } else Sq = S0;
     } else Sq = S0;
@@ -511,7 +535,7 @@ export class Fleet {
     const L = Math.max(L0, ...ahead.map((a) => a.free));
     const target = (tau, S) => {
       let q = 0, g = 0;
-      for (const a of ahead) { if (a.free > tau) q += a.len + GAP; if (a.gone > tau) g += a.len + GAP; }
+      for (const a of ahead) { if (a.free > tau) q += a.len + GAP + (a.deep ? DEEP : 0); if (a.gone > tau) g += a.len + GAP; }
       return Math.max(0, Math.min(sStop - g, tau >= L ? sStop : sFront + S - q));
     };
     const times = [...new Set([L, ...ahead.flatMap((a) => [a.free, a.gone])])].filter((u) => u > t).sort((u, z) => u - z);
@@ -539,7 +563,7 @@ export class Fleet {
     // (a platform track whose trams wait behind the platform, `stop` its stop: as a loop track, free as it moves on)
     const atStop = tr.name === 'platform' && tr.stop === undefined;
     const stand = { v, len, free: atStop ? Infinity : Math.max(L, ta), gone: Infinity, platform: atStop, ready,
-      pull: Sq, move: v._moves[v._moves.length - 1], sStop, pullMax: tr.pull || 0, legsFrom };
+      pull: Sq, move: v._moves[v._moves.length - 1], sStop, pullMax: tr.pull || 0, legsFrom, deep };
     if (!this.queues.has(key)) this.queues.set(key, []);
     this.queues.get(key).push(stand);
     return stand;

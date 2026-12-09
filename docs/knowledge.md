@@ -3121,10 +3121,21 @@ Review these when realism matters; most move into the build in M2.
   with its tram while it is out of its depot, the maintainer). 769 of the 1,486 overtakes of the plan's day are
   between trams of the same arrival and departure platforms. Before the day is planned the turns are played through
   in arrival order, each onto the track that, with the queues played on until it leaves, holds the fewest behind one
-  leaving later. On 2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 676 on
-  another track than the line's, 148 stopping short of a full terminus before their last stop, 48 held behind one
-  leaving later (503 min; before the look ahead 49): the termini where the graph has fewer tracks than the passing
-  needs (Nádraží Hostivař's line 22 11, Slivenec 7, Libuš 6, Řepy 4, Ústřední dílny, Radlická, Petřiny and Dědina 3).
+  leaving later; placing it, that track comes before one with room for it (Radlická's long 4/5 behind 4/3, the other
+  track for the short 4/1 and 4/4). The maintainer's review of the termini (#1161, 2026-12-09): a loop's tracks may
+  part before or after its platforms (Slivenec three, its outer one 23-29 m off the others; Nádraží Podbaba two
+  pairs one after the other); a track off the timetable's platforms (`off`, a spare) passes a platform and runs the
+  loop's way (Nádraží Hostivař's third track, Královka's middle, where line 23 was seen), not yet used: a tram
+  resting there would arrive or leave at another platform. On a platform track the first one waits behind its
+  platform, its car clear of the switch before it (OSM's platform, the placement's rear end), and where the queue
+  runs out of room the ones waiting pull up onto it, short of the stop sign (`pull`, 5 m short: a guess). Libuš's dead
+  end lets the last in leave first: a tram that one coming after it will overtake goes a pair's length deep. Where a
+  run's next trip leaves from where the last ended (a line's number changing at Nádraží Holešovice, Nákladové nádraží
+  Žižkov) it does so at once. On 2026-10-21's feed: 40 termini, 26 with tracks side by side (61 tracks); 6,077
+  waits, 585 on another track than the line's, 192 stopping short of a full terminus before their last stop, 28 held
+  behind one leaving later (332 min; 48 and 503 before the review): nearly all where one track serves the turn
+  (Nádraží Hostivař's line 22 11, Řepy 4, Petřiny, Ústřední dílny 3, Vozovna Pankrác's 18 two for 60 min behind one
+  staying 51 min, Lehovec 2; Dědina and Spořilov one each).
   `restStats()`
   and the free ride's console
   give the counts.

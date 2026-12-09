@@ -760,6 +760,9 @@ def build(root=ROOT, gtfs=None):
                         place["tracks"].append({"edge": e, "dir": d, "front": round(front, 2), "room": round(room, 1),
                                                 **({"stop": round(tr[3], 2), "pull": round(max(0.0, abs(tr[3] - front) - PULL_SHORT), 1)}
                                                    if name == PLATFORM and abs(front - tr[3]) > 0.5 else {}),
+                                                # (a dead end behind it: the last in leaves first, Libuš, the maintainer,
+                                                # #1161: the tram held longer stays back, the one overtaking it at the stop)
+                                                **({"stub": True} if name == PLATFORM and not passes.get((e, 0 if d > 0 else 1)) else {}),
                                                 "length": round(length, 1), "name": name,
                                                 **({"_stretch": tr[4]} if len(tr) > 4 else {})})
                         i = len(place["tracks"]) - 1
