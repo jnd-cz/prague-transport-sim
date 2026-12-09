@@ -2,7 +2,7 @@
  "schema": 1,
  "issue": 1161,
  "line": "city",
- "graph": "dd3fa0d9",
+ "graph": "5aebb959",
  "answer_key": "id",
  "title": "Terminus loops: on which track each line's trams rest",
  "findings": [
@@ -19,7 +19,7 @@
      "y": 3973.87,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1602,
+     "edge": 1694,
      "z": 286.19
     },
     {
@@ -27,7 +27,7 @@
      "y": 3976.0,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1601,
+     "edge": 1693,
      "z": 286.2
     }
    ],
@@ -57,7 +57,7 @@
      "y": 3973.87,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1602,
+     "edge": 1694,
      "z": 286.19
     },
     {
@@ -65,7 +65,7 @@
      "y": 3976.0,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1601,
+     "edge": 1693,
      "z": 286.2
     }
    ],
@@ -95,7 +95,7 @@
      "y": 3973.87,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1602,
+     "edge": 1694,
      "z": 286.19
     },
     {
@@ -103,7 +103,7 @@
      "y": 3976.0,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1601,
+     "edge": 1693,
      "z": 286.2
     }
    ],
@@ -129,7 +129,7 @@
      "y": 3973.87,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1602,
+     "edge": 1694,
      "z": 286.19
     },
     {
@@ -137,7 +137,7 @@
      "y": 3976.0,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1601,
+     "edge": 1693,
      "z": 286.2
     }
    ],
@@ -163,7 +163,7 @@
      "y": -2067.05,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2054,
+     "edge": 2186,
      "z": 237.18
     },
     {
@@ -171,7 +171,7 @@
      "y": -2064.71,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2055,
+     "edge": 2187,
      "z": 237.18
     }
    ],
@@ -270,7 +270,7 @@
      "y": -1352.7,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 238,
+     "edge": 286,
      "z": 240.58
     },
     {
@@ -278,7 +278,7 @@
      "y": -1350.43,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 237,
+     "edge": 285,
      "z": 240.65
     }
    ],
@@ -303,7 +303,7 @@
      "y": -2492.37,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1671,
+     "edge": 1763,
      "z": 213.9
     },
     {
@@ -311,7 +311,7 @@
      "y": -2492.91,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1663,
+     "edge": 1755,
      "z": 213.88
     }
    ],
@@ -336,7 +336,7 @@
      "y": -2492.37,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1671,
+     "edge": 1763,
      "z": 213.9
     },
     {
@@ -344,7 +344,7 @@
      "y": -2492.91,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1663,
+     "edge": 1755,
      "z": 213.88
     }
    ],
@@ -369,7 +369,7 @@
      "y": 974.49,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2389,
+     "edge": 2578,
      "z": 239.21
     },
     {
@@ -377,7 +377,7 @@
      "y": 976.76,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2390,
+     "edge": 2579,
      "z": 239.14
     }
    ],
@@ -402,7 +402,7 @@
      "y": 974.49,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2389,
+     "edge": 2578,
      "z": 239.21
     },
     {
@@ -410,7 +410,7 @@
      "y": 976.76,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2390,
+     "edge": 2579,
      "z": 239.14
     }
    ],
@@ -435,7 +435,7 @@
      "y": -9218.46,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 919,
+     "edge": 986,
      "z": 286.19
     },
     {
@@ -443,7 +443,7 @@
      "y": -9220.3,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 904,
+     "edge": 971,
      "z": 286.22
     },
     {
@@ -451,7 +451,7 @@
      "y": -9232.0,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 905,
+     "edge": 972,
      "z": 286.15
     }
    ],
@@ -478,7 +478,7 @@
      "y": -9218.46,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 919,
+     "edge": 986,
      "z": 286.19
     },
     {
@@ -486,7 +486,7 @@
      "y": -9220.3,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 904,
+     "edge": 971,
      "z": 286.22
     },
     {
@@ -494,7 +494,7 @@
      "y": -9232.0,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 905,
+     "edge": 972,
      "z": 286.15
     }
    ],
@@ -521,7 +521,7 @@
      "y": -9218.46,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 919,
+     "edge": 986,
      "z": 286.19
     },
     {
@@ -529,7 +529,7 @@
      "y": -9220.3,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 904,
+     "edge": 971,
      "z": 286.22
     },
     {
@@ -537,7 +537,7 @@
      "y": -9232.0,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 905,
+     "edge": 972,
      "z": 286.15
     }
    ],
@@ -564,7 +564,7 @@
      "y": -9218.46,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 919,
+     "edge": 986,
      "z": 286.19
     },
     {
@@ -572,7 +572,7 @@
      "y": -9220.3,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 904,
+     "edge": 971,
      "z": 286.22
     },
     {
@@ -580,7 +580,7 @@
      "y": -9232.0,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 905,
+     "edge": 972,
      "z": 286.15
     }
    ],
@@ -607,7 +607,7 @@
      "y": -6330.14,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 378,
+     "edge": 445,
      "z": 194.52
     },
     {
@@ -615,7 +615,7 @@
      "y": -6331.7,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 375,
+     "edge": 442,
      "z": 194.53
     }
    ],
@@ -640,15 +640,15 @@
      "y": 3048.04,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 484,
-     "z": 186.12
+     "edge": 551,
+     "z": 186.06
     },
     {
      "x": -1572.98,
      "y": 3078.78,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 489,
+     "edge": 556,
      "z": 186.58
     },
     {
@@ -656,7 +656,7 @@
      "y": 3078.01,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 490,
+     "edge": 557,
      "z": 186.52
     }
    ],
@@ -667,7 +667,7 @@
     "unsure"
    ],
    "info": "Line 8 at Nádraží Podbaba: on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Podbaba C and leave from Nádraží Podbaba B; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 45 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
-   "z": 186.41
+   "z": 186.39
   },
   {
    "id": "Nádraží Podbaba|18",
@@ -682,15 +682,15 @@
      "y": 3048.04,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 484,
-     "z": 186.12
+     "edge": 551,
+     "z": 186.06
     },
     {
      "x": -1572.98,
      "y": 3078.78,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 489,
+     "edge": 556,
      "z": 186.58
     },
     {
@@ -698,7 +698,7 @@
      "y": 3078.01,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 490,
+     "edge": 557,
      "z": 186.52
     }
    ],
@@ -709,7 +709,7 @@
     "unsure"
    ],
    "info": "Line 18 at Nádraží Podbaba: on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Podbaba C and leave from Nádraží Podbaba B; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 48 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
-   "z": 186.41
+   "z": 186.39
   },
   {
    "id": "Radlická|4",
@@ -724,7 +724,7 @@
      "y": -2852.02,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 269,
+     "edge": 317,
      "z": 243.95
     },
     {
@@ -732,7 +732,7 @@
      "y": -2853.45,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 270,
+     "edge": 318,
      "z": 243.99
     }
    ],
@@ -757,7 +757,7 @@
      "y": -2986.2,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1987,
+     "edge": 2119,
      "z": 230.28
     },
     {
@@ -765,7 +765,7 @@
      "y": -2987.15,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1981,
+     "edge": 2113,
      "z": 230.32
     }
    ],
@@ -791,7 +791,7 @@
      "y": -6394.51,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 164,
+     "edge": 212,
      "z": 353.77
     },
     {
@@ -799,7 +799,7 @@
      "y": -6411.5,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 162,
+     "edge": 210,
      "z": 353.67
     }
    ],
@@ -824,7 +824,7 @@
      "y": -6394.51,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 164,
+     "edge": 212,
      "z": 353.77
     },
     {
@@ -832,7 +832,7 @@
      "y": -6411.5,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 162,
+     "edge": 210,
      "z": 353.67
     }
    ],
@@ -857,7 +857,7 @@
      "y": -6394.51,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 164,
+     "edge": 212,
      "z": 353.77
     },
     {
@@ -865,7 +865,7 @@
      "y": -6411.5,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 162,
+     "edge": 210,
      "z": 353.67
     }
    ],
@@ -890,7 +890,7 @@
      "y": -6394.51,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 164,
+     "edge": 212,
      "z": 353.77
     },
     {
@@ -898,7 +898,7 @@
      "y": -6411.5,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 162,
+     "edge": 210,
      "z": 353.67
     }
    ],
@@ -923,7 +923,7 @@
      "y": -278.84,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2000,
+     "edge": 2132,
      "z": 249.87
     },
     {
@@ -931,7 +931,7 @@
      "y": -276.49,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 2001,
+     "edge": 2133,
      "z": 249.9
     },
     {
@@ -939,7 +939,7 @@
      "y": -272.04,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1995,
+     "edge": 2127,
      "z": 249.54
     }
    ],
@@ -969,7 +969,7 @@
      "y": -278.84,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2000,
+     "edge": 2132,
      "z": 249.87
     },
     {
@@ -977,7 +977,7 @@
      "y": -276.49,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 2001,
+     "edge": 2133,
      "z": 249.9
     },
     {
@@ -985,7 +985,7 @@
      "y": -272.04,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1995,
+     "edge": 2127,
      "z": 249.54
     }
    ],
@@ -1015,7 +1015,7 @@
      "y": -278.84,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2000,
+     "edge": 2132,
      "z": 249.87
     },
     {
@@ -1023,7 +1023,7 @@
      "y": -276.49,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 2001,
+     "edge": 2133,
      "z": 249.9
     },
     {
@@ -1031,7 +1031,7 @@
      "y": -272.04,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1995,
+     "edge": 2127,
      "z": 249.54
     }
    ],
@@ -1061,7 +1061,7 @@
      "y": -278.84,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2000,
+     "edge": 2132,
      "z": 249.87
     },
     {
@@ -1069,7 +1069,7 @@
      "y": -276.49,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 2001,
+     "edge": 2133,
      "z": 249.9
     },
     {
@@ -1077,7 +1077,7 @@
      "y": -272.04,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1995,
+     "edge": 2127,
      "z": 249.54
     }
    ],
@@ -1103,7 +1103,7 @@
      "y": -4643.05,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1685,
+     "edge": 1777,
      "z": 233.22
     },
     {
@@ -1111,7 +1111,7 @@
      "y": -4641.36,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1679,
+     "edge": 1771,
      "z": 233.23
     }
    ],
@@ -1136,7 +1136,7 @@
      "y": -4643.05,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1685,
+     "edge": 1777,
      "z": 233.22
     },
     {
@@ -1144,7 +1144,7 @@
      "y": -4641.36,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1679,
+     "edge": 1771,
      "z": 233.23
     }
    ],
@@ -1169,7 +1169,7 @@
      "y": -4643.05,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1685,
+     "edge": 1777,
      "z": 233.22
     },
     {
@@ -1177,7 +1177,7 @@
      "y": -4641.36,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1679,
+     "edge": 1771,
      "z": 233.23
     }
    ],
@@ -1202,7 +1202,7 @@
      "y": 822.11,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2330,
+     "edge": 2489,
      "z": 203.52
     },
     {
@@ -1210,7 +1210,7 @@
      "y": 823.93,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2320,
+     "edge": 2475,
      "z": 203.56
     }
    ],
@@ -1239,7 +1239,7 @@
      "y": -5632.35,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 224,
+     "edge": 272,
      "z": 319.53
     },
     {
@@ -1247,7 +1247,7 @@
      "y": -5627.67,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 219,
+     "edge": 267,
      "z": 319.5
     },
     {
@@ -1255,7 +1255,7 @@
      "y": -5629.73,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 221,
+     "edge": 269,
      "z": 319.52
     }
    ],
@@ -1281,7 +1281,7 @@
      "y": -5632.35,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 224,
+     "edge": 272,
      "z": 319.53
     },
     {
@@ -1289,7 +1289,7 @@
      "y": -5627.67,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 219,
+     "edge": 267,
      "z": 319.5
     },
     {
@@ -1297,7 +1297,7 @@
      "y": -5629.73,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 221,
+     "edge": 269,
      "z": 319.52
     }
    ],
@@ -1323,7 +1323,7 @@
      "y": 757.98,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 176,
+     "edge": 224,
      "z": 365.93
     },
     {
@@ -1331,7 +1331,7 @@
      "y": 760.15,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 179,
+     "edge": 227,
      "z": 365.93
     }
    ],
@@ -1356,7 +1356,7 @@
      "y": 4475.89,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1984,
+     "edge": 2116,
      "z": 301.34
     },
     {
@@ -1364,7 +1364,7 @@
      "y": 4477.79,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 1986,
+     "edge": 2118,
      "z": 301.29
     },
     {
@@ -1372,7 +1372,7 @@
      "y": 4470.74,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1983,
+     "edge": 2115,
      "z": 301.03
     }
    ],
@@ -1398,7 +1398,7 @@
      "y": 4475.89,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1984,
+     "edge": 2116,
      "z": 301.34
     },
     {
@@ -1406,7 +1406,7 @@
      "y": 4477.79,
      "label": "middle",
      "color": "#2c7be8",
-     "edge": 1986,
+     "edge": 2118,
      "z": 301.29
     },
     {
@@ -1414,7 +1414,7 @@
      "y": 4470.74,
      "label": "outer",
      "color": "#22a35a",
-     "edge": 1983,
+     "edge": 2115,
      "z": 301.03
     }
    ],
@@ -1506,7 +1506,7 @@
      "y": -3536.59,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1037,
+     "edge": 1104,
      "z": 248.31
     },
     {
@@ -1514,7 +1514,7 @@
      "y": -3538.33,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1038,
+     "edge": 1105,
      "z": 248.35
     }
    ],
@@ -1539,7 +1539,7 @@
      "y": -107.24,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 187,
+     "edge": 235,
      "z": 363.73
     },
     {
@@ -1547,7 +1547,7 @@
      "y": -109.0,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 185,
+     "edge": 233,
      "z": 363.7
     }
    ],
@@ -1572,7 +1572,7 @@
      "y": 1759.92,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1157,
+     "edge": 1249,
      "z": 193.74
     },
     {
@@ -1580,7 +1580,7 @@
      "y": 1757.8,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1125,
+     "edge": 1213,
      "z": 193.75
     }
    ],
@@ -1605,7 +1605,7 @@
      "y": 1759.92,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1157,
+     "edge": 1249,
      "z": 193.74
     },
     {
@@ -1613,7 +1613,7 @@
      "y": 1757.8,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1125,
+     "edge": 1213,
      "z": 193.75
     }
    ],
@@ -1638,7 +1638,7 @@
      "y": 1759.92,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1157,
+     "edge": 1249,
      "z": 193.74
     },
     {
@@ -1646,7 +1646,7 @@
      "y": 1757.8,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1125,
+     "edge": 1213,
      "z": 193.75
     }
    ],
@@ -1671,7 +1671,7 @@
      "y": 1759.92,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1157,
+     "edge": 1249,
      "z": 193.74
     },
     {
@@ -1679,7 +1679,7 @@
      "y": 1757.8,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1125,
+     "edge": 1213,
      "z": 193.75
     }
    ],
@@ -1704,7 +1704,7 @@
      "y": -3740.29,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2008,
+     "edge": 2140,
      "z": 237.92
     },
     {
@@ -1712,7 +1712,7 @@
      "y": -3741.96,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2010,
+     "edge": 2142,
      "z": 237.91
     }
    ],
@@ -1737,7 +1737,7 @@
      "y": -3740.29,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 2008,
+     "edge": 2140,
      "z": 237.92
     },
     {
@@ -1745,7 +1745,7 @@
      "y": -3741.96,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 2010,
+     "edge": 2142,
      "z": 237.91
     }
    ],
@@ -1770,7 +1770,7 @@
      "y": -1500.71,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1573,
+     "edge": 1665,
      "z": 269.88
     },
     {
@@ -1778,7 +1778,7 @@
      "y": -1502.14,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1581,
+     "edge": 1673,
      "z": 269.85
     }
    ],
@@ -1804,7 +1804,7 @@
      "y": -1500.71,
      "label": "inner",
      "color": "#e8452c",
-     "edge": 1573,
+     "edge": 1665,
      "z": 269.88
     },
     {
@@ -1812,7 +1812,7 @@
      "y": -1502.14,
      "label": "outer",
      "color": "#2c7be8",
-     "edge": 1581,
+     "edge": 1673,
      "z": 269.85
     }
    ],
