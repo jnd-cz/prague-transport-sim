@@ -75,6 +75,9 @@ LANE = 3.25      # m: a lane, for a road's half width where it crosses (at least
 SHORTEST = 40.0  # m: a resting track's stretch at least this long (a crossover's legs 10-20 m)
 PLATFORM = "platform"
 REAR_NEAR = 5.0  # m: a platform reaching this near a stop point is the stop's
+MOVE_BACK = 3.0  # m: a front moved back less than this from the stop stays at the stop
+PULL_SHORT = 5.0  # m: where its track runs out of room the first waiting tram pulls up onto its platform, but not
+                  # completely to the stop sign (the maintainer, #1161); how far short is not given: a guess
 BEHIND = 1.0     # m: a tram waiting for its platform stands this far behind it (the maintainer, #1161: behind the
                  # platform's end, onto it when it is time to leave)
 ORDER = ["first", "second", "third"]
@@ -695,7 +698,7 @@ def build(root=ROOT, gtfs=None):
         plats.setdefault(q["edge"], []).append(q)
     placed = {q["id"]: q for q in json.load(open(os.path.join(root, "data", "city.placement.json"), encoding="utf-8"))["stops"]}
 
-    places = {}
+    places, cars = {}, {}   # (cars: the longest car of each turn, by its stops)
     for t in turns:   # (the places, their turns by their stops and their shapes, and the waits)
         a, b = routes.get(t["a"]), routes.get(t["b"])
         if a is None or b is None:
@@ -708,6 +711,8 @@ def build(root=ROOT, gtfs=None):
         place["keys"][t["line"]].add(f"{sa}>{sb}")
         place["pairs"][sb][(t["a"], t["b"])] = f"{sa}>{sb}"
         place["waits"][t["line"]].append((t["arr"], t["dep"], SINGLE if t["single"] else DOUBLE))
+        k2 = f"{sa}>{sb}"
+        cars[k2] = max(cars.get(k2, 0.0), SINGLE if t["single"] else DOUBLE)
     for place in places.values():   # (the tracks, over the ways round onto each first stop)
         for sb, by in place["pairs"].items():
             pairs = list(by)
@@ -734,20 +739,27 @@ def build(root=ROOT, gtfs=None):
                             rear = platform_rear(placed.get(sb), e, d, tr[3], plats, lines)
                             # (the trams arriving at it already, either way: a stub's, Libuš's, they leave the way they came)
                             arrived_on = za[0] == e and rear is not None and (za[3] - rear) * d > -REAR_NEAR
-                            # (and one car fits behind it on its own edge, clear of the switch before: not Bílá Hora's
-                            # 22, its platform 6 m past one)
-                            fits = rear is not None and (rear if d > 0 else lengths[e] - rear) >= CLEAR + SINGLE + BEHIND
-                            if rear is not None and fits and not arrived_on and 0 < (tr[3] - rear) * d < room:
-                                stop_at = tr[3]
-                                front = rear - d * BEHIND
-                                room -= abs(stop_at - front)
+                            if rear is not None and not arrived_on and 0 < (tr[3] - rear) * d < room:
+                                # (no farther back than its longest car standing clear of the switch it comes over, where
+                                # its edge begins at one: Vozovna Kobylisy's 17 stands 18 m short of its stop, its
+                                # platform's rear 41 m; Bílá Hora's 22 at its stop, its platform 6 m past a switch)
+                                car = max(cars.get(k2, SINGLE) for k2 in by.values())
+                                want = rear - d * BEHIND
+                                if len(passes.get((e, 0 if d > 0 else 1), ())) != 1:
+                                    lim = CLEAR + car if d > 0 else lengths[e] - CLEAR - car
+                                    want = max(want, lim) if d > 0 else min(want, lim)
+                                if (tr[3] - want) * d >= MOVE_BACK:
+                                    stop_at = tr[3]
+                                    front = want
+                                    room -= abs(stop_at - front)
                         else:
                             front, room = track_room(lengths, e, d, head[2] if head[0] == e and head[1] == d else None, tr[3])
                             length = tr[3] + lengths[e]
                             if len(tr) > 5 and tr[5] is not None and room < SINGLE:
                                 continue   # (off the platforms and too short for a car)
                         place["tracks"].append({"edge": e, "dir": d, "front": round(front, 2), "room": round(room, 1),
-                                                **({"stop": round(tr[3], 2)} if name == PLATFORM and abs(front - tr[3]) > 0.5 else {}),
+                                                **({"stop": round(tr[3], 2), "pull": round(max(0.0, abs(tr[3] - front) - PULL_SHORT), 1)}
+                                                   if name == PLATFORM and abs(front - tr[3]) > 0.5 else {}),
                                                 "length": round(length, 1), "name": name,
                                                 **({"_stretch": tr[4]} if len(tr) > 4 else {})})
                         i = len(place["tracks"]) - 1
