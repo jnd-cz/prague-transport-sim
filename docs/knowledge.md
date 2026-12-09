@@ -37,8 +37,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Layer registration** (`tools/registration.py --line 17|22`, against the DTM survey; 2026-10-29): IPR LOD2
   buildings 0.04–0.10 m, OSM buildings 0.06–0.10 m, trees 0.2–0.3 m, tree rows 0.16 m from the trees.
   IPR's hosted feature layers are stored in Web Mercator, and each was loaded from S-JTSK with its own
-  datum shift: the **tree register's lat/lon is ~10 m off** (ask its service for S-JTSK, `outSR=5514`,
-  which `geoportal.py` does), while the tree rows and the archived DTM street points are right as
+  datum shift: the **tree register's lat/lon was ~10 m off** and `geoportal.py` asked its service for S-JTSK
+  (`outSR=5514`), which gave the shift back. **The layer was published anew between 2026-11-06 and 12-03** (its
+  object IDs changed) with its lat/lon right, and the S-JTSK answer became the one 10 m off, (-6.3, -7.5) m: the
+  40,711 trees fetched on 12-03 for the city's other tracks went into batches M and N 17 % on their rows (74 % for
+  those of 11-06), 3,385 register trees on the survey's carriageways, seen in the free ride (#1155, 2026-12-08;
+  orthophotos of Na Maninách, Rohanské nábřeží, Kardašovská). Since #1155 the register is asked for lat/lon and
+  **every build of the trees holds them to the tree rows** (`tools/tree_fit.py`: a build whose trees fit the rows
+  better at a shift stops). The tree rows and the archived DTM street points are right as
   lat/lon (asking those for S-JTSK puts them 6–10 m off: −6.24, −7.67 m at Trojanova; naming a
   `datumTransformation` makes it 170–300 m, 2026-11-05, #258). A new Geoportál layer gets measured both ways
   before use. The current DTM's JVF packages (DI, TI, ZPS) are S-JTSK natively.
