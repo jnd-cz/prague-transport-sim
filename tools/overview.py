@@ -258,7 +258,9 @@ def step_secs(log, cache):
 def rebuild_progress(root, since, cache=None, home=None, table=None):
     """How far a running rebuild is, from its checkout's reports/rebuild (None without a timeline of this run): the
     steps ended by reports/rebuild/timeline.jsonl (ran, skipped, the failed ones' names, the last LAST that ran with
-    their seconds) and the steps running now: the step logs written since the run began that no ended step names. The
+    their seconds) and the steps running now: the starts the timeline holds that no end answers, each with its real
+    start (tools/rebuild.py writes a line as a step starts since #1157, where the city's steps run side by side);
+    for a timeline without starts (an older checkout's), the step logs written since the run began that no ended step names. The
     lines' steps run side by side, so each such log is one; the city's and the heights' run one after another, so only
     the newest log written after the last of them ended is. Each with the time of its last output, that output's last
     line (tail_line), its start (the end of the step before it; for a line's step beside other lines' the latest end of
@@ -280,6 +282,26 @@ def rebuild_progress(root, since, cache=None, home=None, table=None):
     except OSError:
         return None
     end = lambda r: r["start"] + (r.get("secs") or 0)  # noqa: E731
+    starts, rows = [r for r in rows if r.get("exit") == "start"], [r for r in rows if r.get("exit") != "start"]
+    if starts:
+        ended = {(r.get("where"), r.get("step"), r["start"]) for r in rows}
+        running = []
+        for r in starts:
+            if (r.get("where"), r.get("step"), r["start"]) in ended:
+                continue
+            names = sorted(log_names(r, table))
+            n = next((x for x in names if x in logs), names[0])
+            try:
+                m = os.path.getmtime(os.path.join(d, n))
+            except OSError:
+                m = r["start"]
+            running.append({"step": n[:-4], "out": max(m, r["start"]), "tail": tail_line(os.path.join(d, n), home),
+                            "expect": step_secs(n, cache), "since": r["start"], "least": False})
+        ran = [r for r in rows if r.get("exit") == 0]
+        return {"ran": len(ran), "skipped": sum(r.get("exit") == "skip" for r in rows),
+                "failed": [f"{r.get('where')} {r.get('step')}" for r in rows if r.get("exit") not in (0, "skip")],
+                "last": [{"where": r.get("where"), "step": r.get("step"), "secs": r.get("secs"), "end": end(r)} for r in ran[-LAST:]],
+                "running": sorted(running, key=lambda e: e["since"])}
     named = set().union(*(log_names(r, table) for r in rows)) if rows else set()
     ran = [r for r in rows if r.get("exit") == 0]
     # (a city or heights step runs alone, after every step before it, a line's too: the heights phase runs the lines'

@@ -281,11 +281,12 @@ VP_KIND = {71: "tree", 61: "tree", 81: "tree", 51: 2, 41: 2, 131: 2, 21: 3}
 
 def trees():
     out, kinds = [], {}
-    # The tree register is stored in Web Mercator by the service, converted from the survey's S-JTSK with
-    # a poor datum shift: its lat/lon lies ~10 m off the survey (the service gives the same shift back
-    # when asked for S-JTSK). Asked for S-JTSK, the trees sit 0.3 m from the surveyed tree pits; the tree
-    # rows and the other layers are right as lat/lon (tools/registration.py, #8).
-    for ft in query(TREES, "trees", "*", out_sr=5514):
+    # The tree register as lat/lon, like the tree rows and the other layers (#1155). Until November 2026 its lat/lon
+    # lay ~10 m off the survey and it was asked for as S-JTSK, which gave the shift back (#8); the layer was published
+    # anew by 2026-12-03 with its lat/lon right, and the S-JTSK answer was then the one 10 m off. The check below
+    # (tools/tree_fit.py) holds the trees to the rows at every build: the service may change again.
+    reg = []
+    for ft in query(TREES, "trees", "*"):
         g = ft.get("geometry") or {}
         pts = g.get("points") or ([[g["x"], g["y"]]] if "x" in g else [])  # multipoint or point
         a = ft["attributes"]
@@ -294,11 +295,13 @@ def trees():
             continue
         if kind == "tree":
             kind = 1 if a.get("kod_drevin") == 1 else 0
-        for e, n in pts:
-            x, y = (float(v) for v in F.from_jtsk(e, n))
+        for lon, lat in pts:
+            x, y = to_local(lat, lon)
             if route_dist(x, y) <= CORRIDOR:
                 out.append([round(x, 1), round(y, 1), kind])
                 kinds[kind] = kinds.get(kind, 0) + 1
+                if kind in (0, 1):
+                    reg.append((x, y))
     rows = 0
     for ft in query(TREE_ROWS, "treerows", "*"):
         for part in (ft.get("geometry") or {}).get("paths", []):
@@ -310,6 +313,8 @@ def trees():
                     if route_dist(x, y) <= CORRIDOR:
                         out.append([round(x, 1), round(y, 1), 4]); rows += 1
     print(f"trees: {len(out)} ({rows} from tree rows), register kinds {dict(sorted(kinds.items()))}")
+    import tree_fit
+    tree_fit.check(reg, [t[:2] for t in out if t[2] == 4])   # (stops the build where the register's frame is not the rows')
     return out
 
 
