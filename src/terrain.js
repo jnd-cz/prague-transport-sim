@@ -461,8 +461,9 @@ export class DtmSurface {
     this._split(m, q, r, ground, out, depth + 1, maxEdge);
   }
   // top of a surveyed surface on a structure (bridge deck, level 1+) over (x, y), or null: the one
-  // nearest to `ref` (within `tol`) when given, else the highest level-1 surface (then any level)
-  deckAt(x, y, ref = null, tol = Infinity, cls = null) {
+  // nearest to `ref` (within `tol`) when given, else the highest level-1 surface (then any level); with `min`, only
+  // a surface at or over it that is no roof (the deck a way on a bridge lies on, makeGround().way)
+  deckAt(x, y, ref = null, tol = Infinity, cls = null, min = null) {
     const ix = this.deckGrid, k = ix.at(x, y);
     if (k < 0) return null;
     let best = null, score = Infinity;
@@ -480,6 +481,7 @@ export class DtmSurface {
         const w3 = 1 - w1 - w2;
         if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
         const z = w1 * f[o + 6] + w2 * f[o + 7] + w3 * f[o + 8];
+        if (min !== null && (z < min || ix.classOf(id) === 'roof')) continue;
         const sc = ref !== null ? Math.abs(z - ref) : (l === 1 ? 0 : 1e4) - z;
         if (sc < score && (ref === null || sc <= tol)) { best = z; score = sc; }
       }
@@ -495,6 +497,7 @@ export class DtmSurface {
       const w3 = 1 - w1 - w2;
       if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
       const z = w1 * p[2] + w2 * q[2] + w3 * r[2];
+      if (min !== null && (z < min || ix.classOf(id) === 'roof')) continue;
       const sc = ref !== null ? Math.abs(z - ref) : (l === 1 ? 0 : 1e4) - z;
       if (sc < score && (ref === null || sc <= tol)) { best = z; score = sc; }
     }
@@ -692,7 +695,10 @@ export function makeGround(route, terrain, profile, dtm = null) {
       if (!isBridge) return (x, y) => this.at(x, y);
       // a bridge (line: the whole chain of its ways): a span along its length between the ground at
       // its abutments, and on it the surveyed deck near that height, else the Mosty 3D model's top
-      // (footways on bridge pieces sagged towards the river: the span of the piece ended mid-river)
+      // (footways on bridge pieces sagged towards the river: the span of the piece ended mid-river).
+      // A line that reads no models (the tiles draw them, #1145) takes the survey's own deck by the models' rule: the
+      // lowest from 3 m under the span to 15 m over it, 1.5 m or more over the ground (a road lay 2 m over the tracks
+      // under its bridge on line 9, s 21032: the span between its ends, 4.6 m under the deck the survey has there)
       const acc = [0];
       for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       const L = acc[acc.length - 1] || 1, a = line[0], b = line[line.length - 1];
@@ -715,7 +721,8 @@ export function makeGround(route, terrain, profile, dtm = null) {
           if (d < best) { best = d; s = acc[i - 1] + (acc[i] - acc[i - 1]) * t; }
         }
         const span = ha + ((hb - ha) * s) / L, zg = this.at(x, y);
-        const m = model?.deckAt(x, y, span, zg + 1.5) ?? null;
+        const lo = Math.max(span - 3, zg + 1.5);
+        const m = model?.size ? model.deckAt(x, y, span, zg + 1.5) : dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
         const d = this.deckSurface(x, y, (m ?? span) + 0.12);
         if (d !== null) return d - 0.12;
         return m !== null ? m : Math.max(span, zg); // (never under the ground)
