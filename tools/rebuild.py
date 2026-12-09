@@ -350,6 +350,7 @@ WAITS = {
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
     "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
+    "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots"),   # (vehicle_runs reads the depots)
     "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
     "edge_drive": ("track_graph", "graph_routes"),
     "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),

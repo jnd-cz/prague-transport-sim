@@ -106,9 +106,16 @@ class City(unittest.TestCase):
         self.assertEqual(self.line("Sídliště Petřiny", "2")[0], "inner")
 
     def test_a_way_round_by_a_track_off_the_others_is_none(self):
-        # (Slivenec: 164 and 162 side by side, 6.9 m apart; 163, 23-29 m off them, is no resting track)
+        # (Slivenec: two tracks side by side, 6.9 m apart; a third, 23-29 m off them, is no resting track)
+        import json
+        import track_graph
+        from shapely.geometry import LineString
+        with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
+            g = json.load(f)
         p = self.by[("Slivenec", None)]
-        self.assertEqual(sorted(t["edge"] for t in p["tracks"] if t["name"] != LR.PLATFORM), [162, 164])
+        a, b = (LineString(track_graph.edge_points(g, t["edge"])) for t in p["tracks"] if t["name"] != LR.PLATFORM)
+        apart = [b.distance(a.interpolate(k / 20, normalized=True)) for k in range(21)]
+        self.assertLess(sum(apart) / len(apart), 10.0)
 
     def test_starý_hloubětín_by_the_rule_as_the_review_answered(self):
         # (the maintainer's answer on the card, 2026-12: line 8 on the outer track; our first guess was the inner)
