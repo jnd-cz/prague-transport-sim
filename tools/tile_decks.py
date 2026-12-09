@@ -58,6 +58,7 @@ SLAB_OVER, SLAB_MIN = 0.15, 0.1   # m: an underside over the wire, the thinnest 
 TRACK_NEAR = 1.5     # m of a track: an area over it is thinned
 TRACK_OVER = 3.0     # m over the rails: an area this high is over the track, lower it carries it or lies beside
 ENVELOPE, RAIL_OVER = 3.0, 0.4    # m: the trams' space either side of a track, and from this far over the rails
+SIDE_PIECE = 1.0     # m: an outline's side over a track is held against the trams' space in pieces this long
 OUTLINE_REACH, OUTLINE_EDGE = 3.0, 1.0   # m: a bridge's outline under another area; its triangles cut to this
 COVERED = 0.12       # m: the tiles' ground this near a deck's top is that surface already
 STREET_BELOW = 0.052  # m: a street beside a track under its rails' heads (src/heights.js STREET_BELOW)
@@ -296,7 +297,7 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
     """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts."""
     out = {}
     n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
-         "sides": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
+         "sides": 0, "sides in space": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
 
     def put(tri, c):
         mx, my = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3
@@ -353,10 +354,21 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
         for ring in decks.rings[j]:
             ring = decks.cap_all(ring.copy(), j)
             for p, q in zip(ring, np.roll(ring, -1, axis=0)):
-                a, b = (float(p[0]), float(p[1]), float(p[2]) + LIFT), (float(q[0]), float(q[1]), float(q[2]) + LIFT)
-                a0, b0 = (a[0], a[1], a[2] - thin), (b[0], b[1], b[2] - thin)
-                put([a0, b0, b], c)
-                put([a0, b, a], c)
+                # (in pieces of at most SIDE_PIECE m, those in the trams' space left out: an outline crossing a track
+                # under the wire stood across it, Královka's footbridge 3.6-3.7 m over the south track, #1145)
+                k = max(1, math.ceil(math.dist(p[:2], q[:2]) / SIDE_PIECE)) if tracks is not None else 1
+                for i in range(k):
+                    u, w = i / k, (i + 1) / k
+                    a = tuple(float(p[m] + (q[m] - p[m]) * u) + (LIFT if m == 2 else 0.0) for m in range(3))
+                    b = tuple(float(p[m] + (q[m] - p[m]) * w) + (LIFT if m == 2 else 0.0) for m in range(3))
+                    if tracks is not None:
+                        mx, my, mz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+                        if any(zr + RAIL_OVER < mz < zr + wh + SLAB_OVER for zr, wh in over_track(tracks, mx, my, ENVELOPE)):
+                            n["sides in space"] += 1
+                            continue
+                    a0, b0 = (a[0], a[1], a[2] - thin), (b[0], b[1], b[2] - thin)
+                    put([a0, b0, b], c)
+                    put([a0, b, a], c)
                 n["sides"] += 1
     return out, n
 
@@ -464,7 +476,7 @@ def main():
     sizes = write(out, graph, index)
     print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
           f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
-          f"{n['sides']} sides, {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")
+          f"{n['sides']} sides ({n['sides in space']} pieces in the trams' space left out), {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")
     if sizes:
         s = sorted(sizes)
         print(f"  files: {sum(s) / 1e6:.2f} MB over {len(s)} tiles, a tile {s[len(s) // 2] / 1e3:.1f} kB median, {s[-1] / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")

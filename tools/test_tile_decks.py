@@ -127,6 +127,15 @@ class Over_a_track(unittest.TestCase):
         # (the deck the track runs on stays)
         out, n = build([area("tram", 0, 40, -4, 4, lambda x, y: 199.87)], track())
         self.assertEqual(n["in space"], 0)
+        # (a walkway's outline across the track 3.7 m over its rails, the wire 4.0 m: no side stands over the track,
+        # the rest of its sides do; Královka's footbridge over the south track, #1145)
+        out, n = build([area("sidewalk", 0, 40, -4, 4, lambda x, y: 203.7)], track(wire=4.0))
+        self.assertGreater(n["sides in space"], 0)
+        S = corners(out, "sidewalk")
+        S = S[(S[:, :, 2].max(axis=1) - S[:, :, 2].min(axis=1)) > 1e-6]         # (the sides: upright)
+        mid = S.mean(axis=1)
+        self.assertTrue((np.abs(mid[:, 0] - 20.0) >= td.ENVELOPE - td.SIDE_PIECE).all())
+        self.assertTrue((np.abs(mid[:, 0] - 20.0) > 10).any())
 
     def test_a_deck_at_a_track_lies_no_higher_than_the_street_beside_it(self):
         street = 200.0 - td.STREET_BELOW
