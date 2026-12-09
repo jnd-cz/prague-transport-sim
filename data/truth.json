@@ -2,6 +2,7 @@
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
   "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
+  "tunnels": "tools/tile_tunnels.py facts_of: a tunnel's shape and name over the rule, a mouth's opening where the survey has none (opened); tools/ground_mesh.py tubes_of reads the same (#1152)",
   "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
@@ -18527,6 +18528,30 @@
     "source": "maintainer, laser distance meter, 2026-12-08 (#1059)",
     "notOver": ["100045786873", "100045787404", "100045790707"],
     "notOverSource": "maintainer, 2026-12-09 (#1145): no bridge crosses the northernmost track; the model's north landing stood over it, 0.5-5.2 m over its rail, where the orthophoto has the deck end over the middle platform and the stairs land on the islands (#732, 2026-12-09)"}
+  ]
+ },
+ "tunnels": {
+  "note": "What the maintainer or a cited source says of a tunnel, over the rule (tools/tile_tunnels.py, #1152): by a point on the tunnel (`at`, x, y in the city frame, within 20 m of its axis), `name`, `shape` (`round`: a vault springing low; `square`: a box), `source`. A tunnel with no fact takes the rule's shape: round under 12 m of ground or more, else square. `opening`: a box's mouth opens along a wall round its cutting's end, the wall's line in plan [[x, y], ...] from one side's far end round to the other's (within 6 m of the mouth's ring), where the survey's wall lines do not close round it (tools/tile_tunnels.py opened).",
+  "facts": [
+   {
+    "name": "Vyšehradský tunel",
+    "at": [
+     -725.1,
+     -2580.0
+    ],
+    "shape": "round",
+    "source": "maintainer's photo of the portal, a stone semicircle springing low (src/structures.js, #771); OSM ways 462183789, 462183790"
+   },
+   {
+    "at": [-4093.3, -5381.9],
+    "opening": [[-4105.3, -5385.9], [-4101.9, -5384.4], [-4100.5, -5383.8], [-4099.1, -5383.1], [-4097.7, -5382.4], [-4096.3, -5381.9], [-4095.0, -5381.6], [-4093.6, -5381.5], [-4092.2, -5381.5], [-4091.4, -5381.7], [-4090.8, -5381.9], [-4090.2, -5382.4], [-4089.9, -5383.0], [-4089.7, -5383.7], [-4089.6, -5384.5], [-4089.7, -5385.4], [-4089.8, -5386.2], [-4090.1, -5387.0], [-4090.5, -5387.8], [-4091.1, -5388.8], [-4091.6, -5389.8], [-4092.3, -5390.8], [-4093.0, -5391.7], [-4093.7, -5392.6], [-4094.3, -5393.1], [-4097.3, -5396.5]],
+    "source": "Barrandov's west tunnel, west mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
+   },
+   {
+    "at": [-3953.1, -5309.2],
+    "opening": [[-3940.8, -5307.6], [-3943.3, -5307.3], [-3945.4, -5307.1], [-3947.5, -5306.9], [-3948.9, -5306.9], [-3950.3, -5306.9], [-3951.7, -5307.1], [-3952.8, -5307.3], [-3953.7, -5307.8], [-3954.6, -5308.3], [-3955.2, -5309.0], [-3955.8, -5309.8], [-3956.2, -5310.7], [-3956.4, -5311.5], [-3956.5, -5312.3], [-3956.3, -5313.1], [-3956.1, -5314.0], [-3955.7, -5314.7], [-3955.2, -5315.4], [-3954.6, -5316.1], [-3953.9, -5316.7], [-3953.0, -5317.2], [-3951.9, -5317.6], [-3950.5, -5318.1], [-3948.9, -5318.6], [-3946.8, -5319.0], [-3944.7, -5319.4], [-3943.3, -5319.7], [-3942.5, -5319.8]],
+    "source": "Barrandov's west tunnel, east mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
+   }
   ]
  }
 }

@@ -6,7 +6,11 @@
 For every edge of data/city.graph.json (tools/track_graph.py), from the city's OSM extract (tools/osm_local.py):
 - `bridges`, `tunnels`: the runs along the edge [from, to] in metres from its first node where an OSM tram way lies
   along it tagged as on a bridge (`bridge` not "no"), or in a tunnel (`tunnel` not "no", `covered=yes` or a layer
-  under 0), as tools/build_line.py reads a line's; runs under BRIDGE_MIN / TUNNEL_MIN m left out, as there.
+  under 0 that is no cutting's), as tools/build_line.py reads a line's; runs under BRIDGE_MIN / TUNNEL_MIN m left out,
+  as there.
+- `tunnel_kinds`: what each of the edge's `tunnels` runs is, from the tags of the ways along it (#1152): `tube`, a
+  tunnel of its own (`tunnel=yes`: Vysehrad, Barrandov's two), or `hall`, a track under a roof or inside a building
+  (`covered=yes`, `tunnel=covered`, `tunnel=building_passage`: the depots' halls), which is its building's to draw.
 - `under`: the roads crossing under the edge with their clearance, as tools/clearances.py lists a line's: a road
   that posts `maxheight` (`maxheight:physical` first) or crosses on one of the edge's bridges; the posted metres, or
   4.2 m on car roads and 2.5 m on footways where there is no sign (`default`, untagged), null for `below_default`.
@@ -41,9 +45,20 @@ def on_bridge(t):
 
 
 def in_tunnel(t):
+    # (a layer under 0 alone is a tunnel only off a cutting: Barrandov's cuttings, `cutting=right` and `layer=-1`,
+    # the stop Chaplinovo namesti in one, were tunnels, the only 7 ways of the city's trams a layer alone decided, #1152)
     layer = t.get("layer", "0")
     return (t.get("tunnel") not in (None, "no") or t.get("covered") == "yes"
-            or (layer.lstrip("-").isdigit() and int(layer) < 0))
+            or (layer.lstrip("-").isdigit() and int(layer) < 0 and t.get("cutting") in (None, "no")))
+
+
+HALL = {"covered", "building_passage"}  # (`tunnel`'s values of a track under a roof or through a building)
+
+
+def tunnel_kind(t):
+    """What a way in a tunnel is: `tube`, a tunnel of its own, or `hall`, under a roof or inside a building."""
+    v = t.get("tunnel")
+    return "tube" if v not in (None, "no") and v not in HALL else "hall" if v in HALL or t.get("covered") == "yes" else "tube"
 
 
 def _grid(ways, xy):
@@ -55,7 +70,7 @@ def _grid(ways, xy):
         for a, b in zip(pts, pts[1:]):
             for ix in range(int(min(a[0], b[0]) // CELL), int(max(a[0], b[0]) // CELL) + 1):
                 for iy in range(int(min(a[1], b[1]) // CELL), int(max(a[1], b[1]) // CELL) + 1):
-                    grid.setdefault((ix, iy), []).append((a, b, kind))
+                    grid.setdefault((ix, iy), []).append((a, b, kind, tunnel_kind(w["tags"]) if kind == "tunnel" else None))
     return grid
 
 
@@ -119,19 +134,19 @@ def runs(g, trams, xy):
     from shapely.geometry import LineString
     grid = _grid(trams, xy)
     ends = _structure_ends(trams, xy)
-    bridges, tunnels = [], []
+    bridges, tunnels, kinds = [], [], []
     for i in range(len(g["edges"]["a"])):
         line = LineString(track_graph.edge_points(g, i))
         n = max(1, math.ceil(line.length / SAMPLE - 1e-9))
-        flags = []
+        flags, subs = [], []
         for k in range(n + 1):
             t = min(line.length, k * SAMPLE)
             p, q = line.interpolate(t), line.interpolate(min(line.length, t + 0.5))
             o = line.interpolate(max(0.0, t - 0.5))
             hx, hy = q.x - o.x, q.y - o.y
             hl = math.hypot(hx, hy) or 1
-            best, bd = None, NEAR
-            for a, b, kind in grid.get((int(p.x // CELL), int(p.y // CELL)), []):
+            best, bd, sub = None, NEAR, None
+            for a, b, kind, tk in grid.get((int(p.x // CELL), int(p.y // CELL)), []):
                 sx, sy = b[0] - a[0], b[1] - a[1]
                 l2 = sx * sx + sy * sy or 1e-9
                 u = ((p.x - a[0]) * sx + (p.y - a[1]) * sy) / l2
@@ -141,11 +156,18 @@ def runs(g, trams, xy):
                 # (at a structure's end its way and the one before it are as near: the structure's, so a run begins at
                 # its node, as a line's span does)
                 if (d < bd or (d == bd and kind)) and abs((sx * hx + sy * hy) / (math.sqrt(l2) * hl)) > ALONG:
-                    best, bd = kind, d
+                    best, bd, sub = kind, d, tk
             flags.append(best)
+            subs.append(sub if best == "tunnel" else None)
         bridges.append(_snap(line, _runs(flags, SAMPLE, "bridge", BRIDGE_MIN), ends, "bridge", SAMPLE))
         tunnels.append(_snap(line, _runs(flags, SAMPLE, "tunnel", TUNNEL_MIN), ends, "tunnel", SAMPLE))
-    return bridges, tunnels
+        # (a run's kind: that of most of its samples)
+        ks = []
+        for a, b in tunnels[-1]:
+            got = [s for s in subs[max(0, math.floor(a / SAMPLE)):math.ceil(b / SAMPLE) + 1] if s]
+            ks.append("hall" if got and 2 * got.count("hall") > len(got) else "tube")
+        kinds.append(ks)
+    return bridges, tunnels, kinds
 
 
 def under(g, roads, xy, bridges):
@@ -191,8 +213,8 @@ def under(g, roads, xy, bridges):
 
 
 def build(g, trams, roads, xy):
-    bridges, tunnels = runs(g, trams, xy)
-    return {"bridges": bridges, "tunnels": tunnels, "under": under(g, roads, xy, bridges),
+    bridges, tunnels, kinds = runs(g, trams, xy)
+    return {"bridges": bridges, "tunnels": tunnels, "tunnel_kinds": kinds, "under": under(g, roads, xy, bridges),
             "headroom": headroom.posted(roads + trams, [track_graph.edge_points(g, i) for i in range(len(g["edges"]["a"]))], xy)}
 
 

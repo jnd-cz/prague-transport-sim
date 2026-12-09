@@ -845,7 +845,7 @@ def city_supports(root, roads):
             raise SystemExit(f"data/city.{name}.json is of graph {files[name].get('graph')}, the graph is {files['graph']['build']}")
     survey = survey_of(root)
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
-                                 files['structures']['bridges'], survey=survey)
+                                 files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']))
 
 
 def check(city, line, inside=None):

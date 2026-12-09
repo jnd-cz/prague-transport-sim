@@ -44,6 +44,19 @@ class Structures(unittest.TestCase):
         self.assertEqual(self.out["bridges"][1], [[70.0, 100.0]])
         self.assertEqual(self.out["tunnels"][0], [])
         self.assertEqual(self.out["tunnels"][1], [[30.0, 70.0]])
+        self.assertEqual(self.out["tunnel_kinds"], [[], ["tube"]])
+
+    def test_a_cutting_is_no_tunnel_and_a_hall_is_said(self):
+        # (#1152: Barrandov's cuttings, `layer=-1` with `cutting`, were tunnels; a depot's hall is a tunnel run of its own kind)
+        self.assertFalse(G.in_tunnel({"layer": "-1", "cutting": "right"}))
+        self.assertTrue(G.in_tunnel({"layer": "-1"}))
+        self.assertEqual([G.tunnel_kind(t) for t in ({"tunnel": "yes"}, {"tunnel": "covered"}, {"tunnel": "building_passage"}, {"covered": "yes"}, {"layer": "-1"})],
+                         ["tube", "hall", "hall", "hall", "tube"])
+        trams = [way(1, [(0, 0), (40, 0)], layer="-1", cutting="right"), way(2, [(40, 0), (100, 0)], covered="yes"),
+                 way(3, [(100, 0), (200, 0)])]
+        out = G.build(GRAPH, trams, [], xy)
+        self.assertEqual(out["tunnels"][0], [[40.0, 100.0]])
+        self.assertEqual(out["tunnel_kinds"][0], ["hall"])
 
     def test_roads_under_each_edge(self):
         under0 = [(c[0], c[1], c[2], c[4], c[5]) for c in self.out["under"][0]]
