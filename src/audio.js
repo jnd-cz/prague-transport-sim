@@ -96,15 +96,16 @@ function railImpactBuffer(ctx, noise, [body, rail, ring], offset) {
 // The shared Czech announcement catalogue (#894).
 const PACK = new URL('../assets/announcements/manifest.json', import.meta.url);
 const CLIP_CACHE = 'tram-announcement-audio-';
-const VOICES = ['Aoede', 'Algieba', 'Sulafat', 'off'];
+let recordedVoices = ['Aoede', 'Algieba', 'Sulafat'];
+let catalogueRequest;
 const BROWSER_VOICE = 'browser';
 const DISTANCES = [100, 50, 0];
-const options = { voice: VOICES[0], distance: DISTANCES[0], volume: 100 };
+const options = { voice: recordedVoices[0], distance: DISTANCES[0], volume: 100 };
 try {
   const voice = localStorage.getItem('tram.announcementVoice');
   const distance = localStorage.getItem('tram.announcementDistance');
   const volume = localStorage.getItem('tram.announcementVolume');
-  if (VOICES.includes(voice) || voice === BROWSER_VOICE) options.voice = voice;
+  if (voice) options.voice = voice;
   if (distance !== null && DISTANCES.includes(+distance)) options.distance = +distance;
   if (volume !== null && +volume >= 0 && +volume <= 100) options.volume = +volume;
 } catch { /* storage unavailable */ }
@@ -120,7 +121,27 @@ function czechSpeechVoice() {
 }
 
 function selectedAnnouncementVoice() {
-  return options.voice === BROWSER_VOICE && !czechSpeechVoice() ? VOICES[0] : options.voice;
+  const { voice } = options;
+  if (voice === 'off' || (voice === BROWSER_VOICE && czechSpeechVoice()) || recordedVoices.includes(voice)) return voice;
+  return recordedVoices[0];
+}
+
+function announcementCatalogue() {
+  catalogueRequest ??= fetch(PACK).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).then(pack => {
+    if (!pack.lines || !pack.segments || !pack.voices?.length ||
+        !pack.voices.every(voice => pack.packs?.[voice]?.opus && pack.packs?.[voice]?.mp3)) {
+      throw new Error('Invalid announcement catalogue');
+    }
+    recordedVoices = pack.voices;
+    return pack;
+  }).catch(error => {
+    catalogueRequest = null;
+    throw error;
+  });
+  return catalogueRequest;
 }
 
 export function initAnnouncementMenu(getLang, onLangChange) {
@@ -128,10 +149,11 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   const voice = document.getElementById('optAnnouncementVoice');
   const distance = document.getElementById('optAnnouncementDistance');
   const volume = document.getElementById('optAnnouncementVolume');
-  for (const value of VOICES) voice.add(new Option(value, value));
   for (const value of DISTANCES) distance.add(new Option(String(value), String(value)));
-  const off = voice.options[VOICES.indexOf('off')];
+  const off = new Option('', 'off');
   const browser = new Option('', BROWSER_VOICE);
+  const addRecorded = () => voice.replaceChildren(...recordedVoices.map(value => new Option(value, value)), off);
+  addRecorded();
   distance.value = String(options.distance);
   volume.value = String(options.volume);
   const rows = [voice.closest('label'), distance.closest('label'), volume.closest('label')];
@@ -166,6 +188,7 @@ export function initAnnouncementMenu(getLang, onLangChange) {
   });
   showVolume();
   translate();
+  announcementCatalogue().then(() => { addRecorded(); translate(); }).catch(() => {});
   onLangChange(translate);
   globalThis.speechSynthesis?.addEventListener('voiceschanged', translate);
   visibility();
@@ -231,7 +254,7 @@ export class StopAnnouncements {
     this.stopSpeech();
     this.current = null;
     this.run = stops[startStop] ? {
-      line: String(line), stops, startStop, queue: [], seen: new Set(), segments: new Map(), preloads: new Map(),
+      line: String(line), stops, startStop, queue: [], seen: new Set(), preloads: new Map(),
       through: startStop + 1, progress: startStop, started: false,
     } : null;
     if (this.active) this.startRun();
@@ -302,20 +325,16 @@ export class StopAnnouncements {
     const run = this.run;
     if (!run || run.started) return;
     run.started = true;
-    if (run.line !== 'city') this.announce(run.startStop);
-    fetch(PACK).then(response => {
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.json();
-    }).then(pack => {
+    announcementCatalogue().then(pack => {
       if (this.run !== run) return;
-      if (!pack.lines || !pack.segments) throw new Error('Invalid announcement catalogue');
       run.calls = callsForRun(pack, run.line, run.stops, run.terminus);
       run.pack = pack;
-      if (pack.packs) {
-        run.cache = openClipCache(pack.audioVersion);
-        run.reader = new AnnouncementPacks(pack, PACK, run.cache,
+      if (this.reader?.manifest !== pack) {
+        this.reader = new AnnouncementPacks(pack, PACK, openClipCache(pack.audioVersion),
           bytes => this.ctx.decodeAudioData(bytes).then(trimAnnouncement));
       }
+      run.reader = this.reader;
+      if (run.line !== 'city') this.announce(run.startStop);
       this.preload(run.through);
       this.play();
     }).catch(error => {
@@ -339,10 +358,7 @@ export class StopAnnouncements {
     }
     if (!pending.length) return;
     const keys = [...new Set(pending.flatMap(([, keys]) => keys))];
-    const clips = run.reader ? run.reader.load(voice, keys) : Promise.all(keys.map(key => {
-      const segment = run.pack.segments[key];
-      return this.loadSegment(run, segment.clips[voice], segment.fallbacks?.[voice]);
-    }));
+    const clips = run.reader.load(voice, keys);
     const indexed = clips.then(parts => new Map(keys.map((key, i) => [key, parts[i]]))).catch(error => {
       if (this.run === run) console.warn('Could not preload the stop announcement', error);
       return null;
@@ -364,28 +380,9 @@ export class StopAnnouncements {
     if (this.run) this.preload(this.run.through);
   }
 
-  loadSegment(run, path, fallback) {
-    if (!run.segments.has(path)) {
-      run.cache ??= openClipCache(run.pack.audioVersion);
-      const url = new URL(path, PACK);
-      url.searchParams.set('v', run.pack.audioVersion);
-      let decoded = run.cache.then(async cache => {
-        const cached = await cache?.match(url.href).catch(() => null);
-        if (cached) return cached.arrayBuffer();
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        if (cache) void cache.put(url.href, response.clone()).catch(() => {});
-        return response.arrayBuffer();
-      }).then(bytes => this.ctx.decodeAudioData(bytes)).then(trimAnnouncement);
-      if (fallback) decoded = decoded.catch(() => this.loadSegment(run, fallback));
-      run.segments.set(path, decoded);
-    }
-    return run.segments.get(path);
-  }
-
   approach(i, ahead, at) {
     const run = this.run;
-    if (!this.active || !run || (run.line !== 'city' && i <= run.startStop) || run.seen.has(i)) return;
+    if (!this.active || !run?.pack || (run.line !== 'city' && i <= run.startStop) || run.seen.has(i)) return;
     if (!at && (options.distance === 0 || ahead < 0 || ahead > options.distance)) return;
     this.announce(i);
   }

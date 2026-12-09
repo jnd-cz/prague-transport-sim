@@ -21,6 +21,7 @@ import wave
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from announcement_pack import CODECS, encode, load_json, write_packs  # noqa: E402
 from atomic import replacing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,10 +30,6 @@ VOICES = ("Aoede", "Algieba", "Sulafat")
 RATE = 0.85
 MASTER_ENCODING = "LINEAR16"
 PID_URL = "https://data.pid.cz/PID_GTFS.zip"
-CODECS = {
-    "opus": ("-c:a", "libopus", "-b:a", "32k", "-vbr", "on", "-f", "ogg"),
-    "mp3": ("-c:a", "libmp3lame", "-b:a", "64k", "-ar", "24000", "-write_xing", "0", "-f", "mp3"),
-}
 PILOT = ("next", "terminus", "Nákladové nádraží Žižkov", "Strossmayerovo náměstí")
 ICONS = {"Ma": "metro", "Mb": "metro", "Mc": "metro", "Md": "metro", "Ra": "train", "Sb": "train"}
 CLAUSES = {"metro": "Přestup na metro.", "train": "Přestup na vlak.", "road": "Výstup do vozovky."}
@@ -298,44 +295,6 @@ def render_masters(jobs, project, gcloud, pool):
             print(f"WAV masters saved: {i}/{len(missing)}", flush=True)
 
 
-def encode(ffmpeg, master, codec):
-    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(master),
-               "-map_metadata", "-1", "-ac", "1", "-fflags", "+bitexact", *CODECS[codec], "pipe:1"]
-    return subprocess.run(command, capture_output=True, check=True).stdout
-
-
-def write_packs(manifest, cache, ffmpeg, pool):
-    segments = manifest["segments"]
-    for segment in segments.values():
-        segment["clips"] = {}
-    pack_index = manifest["packs"] = {}
-    files = {}
-    for voice in VOICES:
-        pack_index[voice] = {}
-        for group, keys in (("common", tuple(PHRASES)), ("stops", tuple(manifest["names"].values()))):
-            masters = [pcm_master(cache, voice, segments[k].get("spoken", segments[k]["text"])) for k in keys]
-            for codec in CODECS:
-                name = f"{voice.lower()}.{group}.{codec}.pack"
-                stream = io.BytesIO()
-                encoded = pool.map(lambda m, c=codec: encode(ffmpeg, m, c), masters)
-                for key, audio in zip(keys, encoded, strict=True):
-                    if not audio:
-                        raise ValueError(f"Empty {codec} clip for {voice}, {key}")
-                    clips = segments[key]["clips"].setdefault(voice, {})
-                    clips[codec] = [stream.tell(), len(audio)]
-                    stream.write(audio)
-                files[name] = stream.getvalue()
-                length = stream.tell()
-                pack_index[voice].setdefault(group, {})[codec] = {"path": name, "size": length}
-                print(f"{name}: {length} bytes", flush=True)
-    digest = hashlib.sha256(json.dumps(manifest, ensure_ascii=False).encode())
-    for path, content in sorted(files.items()):
-        digest.update(content)
-        with replacing(OUTPUT / path, "wb") as stream:
-            stream.write(content)
-    manifest["audioVersion"] = digest.hexdigest()[:16]
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", help="Google Cloud quota project with Text-to-Speech enabled")
@@ -356,7 +315,7 @@ def main():
     truth = json.loads((ROOT / "data/truth.json").read_text(encoding="utf-8"))
     lines, segments = assemble(archive, routes, truth)
     target = OUTPUT / "manifest.json"
-    previous = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
+    previous = load_json(target) if target.exists() else {}
     source = inventory(args.inventory_gtfs) if args.inventory_gtfs else previous.get("source", {}).get("inventory")
     if source is None:
         parser.error("--inventory-gtfs is required to pin the first stop-name inventory")
@@ -403,10 +362,12 @@ def main():
                     (directory / f"{voice.lower()}-{key}.{suffix}").write_bytes(encode(args.ffmpeg, master, codec))
             print(f"Pilot clips: {directory}", flush=True)
             return
-        write_packs(manifest, args.cache, args.ffmpeg, pool)
-    with replacing(target, encoding="utf-8") as stream:
-        json.dump(manifest, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
+        # Preserve the shared phrases first, followed by the stable stop-name order.
+        manifest["segments"] = {key: segments[key] for key in (*PHRASES, *names.values())}
+        write_packs(manifest, OUTPUT, [
+            (voice, voice.lower(), lambda key, codec, v=voice: encode(args.ffmpeg, jobs[v, key][0], codec))
+            for voice in VOICES
+        ], pool)
     print(f"{len(lines)} verified running schedules, {len(segments)} segments × {len(VOICES)} voices")
 
 

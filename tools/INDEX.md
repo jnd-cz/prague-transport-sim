@@ -6,6 +6,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 
 ## tools/
 
+- `announcement_pack.py` (-I): Make an authoring template, check recordings, or build a local stop announcement pack. · DEVELOPING.md › Sound packs' files
 - `announcements.py` (-I): Build citywide announcement packs from PCM masters and the pinned PID and game stop catalogues. · DEVELOPING.md › Sound packs' files
 - `atomic.py` (-I): Writing a file whole: to a temporary name next to it, then renamed over it (#77). · AGENTS.md › Data
 - `audit_run_timetable.py` (-I): Independently audit a rebuilt two-line timetable against its pinned GTFS and build log. · DEVELOPING.md › Baselines

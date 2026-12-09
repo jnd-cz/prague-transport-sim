@@ -572,6 +572,8 @@ as it is (`tools/test_sound_encode.py` runs it on the shipped one). The format:
 [docs/vehicles.md](docs/vehicles.md#sound-packs).
 
 The built-in Czech stop announcements (#894) are packed by `python -I tools/announcements.py`.
+The contributor builder `tools/announcement_pack.py` is described in the
+[announcement pack authoring guide](docs/announcement-packs.md).
 Fetch the published city and line files first. The announcement manifest records the pinned PID
 name inventory separately from the timetable snapshot used to build the game's routes.
 Pass `--inventory-gtfs PATH --inventory-only` to preview a new archive, then omit

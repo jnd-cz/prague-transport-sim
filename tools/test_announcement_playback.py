@@ -140,6 +140,9 @@ class AnnouncementPlayback(unittest.TestCase):
             page = browser.new_page()
             path = "/announcement-cache"
             page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            cold = []
+            page.on("request", lambda r: cold.append((urlsplit(r.url).path.split("/")[-1], r.headers.get("range")))
+                    if is_recording(r) else None)
             page.goto(self.url + path)
             page.wait_for_function("() => window.audio")
             page.click("#start")
@@ -152,12 +155,20 @@ class AnnouncementPlayback(unittest.TestCase):
                     const run = audio.announcements.run;
                     await Promise.all(run.reader.clips.values());
                 }""")
+            self.assertEqual(cold, [("aoede.opus.pack", None)])
+            urls = page.evaluate("""async () => {
+                const cache = await audio.announcements.run.reader.cache;
+                return (await cache.keys()).map(request => request.url);
+            }""")
+            self.assertEqual(len(urls), 1)
+            self.assertTrue(urls[0].split("?")[0].endswith("/aoede.opus.pack"))
             page.reload()
             page.wait_for_function("() => window.audio")
             page.click("#start")
             requests = []
             page.on("request", lambda request: requests.append(request.url) if is_recording(request) else None)
-            page.evaluate("stops => audio.announcements.prepareRun('diversion', stops, 0)", self.stops[-2:])
+            page.evaluate("""audio.announcements.prepareRun('diversion',
+                [{name: 'Biskupcova'}, {name: 'Zvonařka'}], 0)""")
             page.wait_for_function("() => audio.announcements.source")
             self.assertEqual(page.evaluate("audio.announcements.run.calls[0].includes('next')"), True)
             self.assertEqual(requests, [])
@@ -188,11 +199,10 @@ class AnnouncementPlayback(unittest.TestCase):
                   throw new Error('MP3 fallbacks did not decode');
             }""")
             page.wait_for_function("() => audio.announcements.source")
-            self.assertEqual(set(requests), {f"aoede.{group}.{codec}.pack"
-                                            for group in ("common", "stops") for codec in ("opus", "mp3")})
+            self.assertEqual(requests, ["aoede.opus.pack", "aoede.mp3.pack"])
             browser.close()
 
-    def test_city_ride_replans_and_preloads_ranges(self):
+    def test_city_ride_replans_from_the_whole_pack(self):
         requests = []
 
         def pack_request(route):
@@ -200,12 +210,7 @@ class AnnouncementPlayback(unittest.TestCase):
             binary = (OUTPUT / name).read_bytes()
             header = route.request.headers.get("range")
             requests.append((name, header))
-            if not header:
-                route.fulfill(body=binary)
-                return
-            start, end = map(int, header.removeprefix("bytes=").split("-"))
-            route.fulfill(status=206, headers={"Content-Range": f"bytes {start}-{end}/{len(binary)}"},
-                          body=binary[start:end + 1])
+            route.fulfill(body=binary)
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
@@ -224,8 +229,9 @@ class AnnouncementPlayback(unittest.TestCase):
                 const ride = {made: 1, route: {length: 400, pieces: []}, at: s => [s, 0]};
                 const lists = {made: 1, switches: [], stops};
                 window.rideGame = new RideGame({ride, lists, tram: {s: 0, v: 0}, audio, tracks: []});
-                rideGame._announce();
             }""")
+            page.wait_for_function("() => audio.announcements.run?.pack")
+            page.evaluate("rideGame._announce()")
             page.wait_for_function("() => audio.announcements.source")
             page.evaluate("""async () => {
                 const g = rideGame, a = audio.announcements;
@@ -241,8 +247,7 @@ class AnnouncementPlayback(unittest.TestCase):
                     throw new Error('Diverted city stop or terminus was wrong');
                 if (!await run.preloads.get(1).get('Aoede')) throw new Error('Diverted stop was not preloaded');
             }""")
-            self.assertTrue(any(header for _, header in requests))
-            self.assertEqual({name for name, _ in requests}, {"aoede.common.opus.pack", "aoede.stops.opus.pack"})
+            self.assertEqual(requests, [("aoede.opus.pack", None)])
             requests.clear()
             page.context.set_offline(True)
             page.evaluate("""() => {
@@ -253,6 +258,30 @@ class AnnouncementPlayback(unittest.TestCase):
             }""")
             page.wait_for_function("() => audio.announcements.current?.i === 1 && audio.announcements.source")
             self.assertEqual(requests, [])
+            browser.close()
+
+    def test_authored_catalogue_controls_the_voice_menu(self):
+        manifest = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
+        user_voice = "Hlas od Jany"
+        manifest["voices"] = [user_voice]
+        manifest["packs"] = {user_voice: manifest["packs"]["Aoede"]}
+        for segment in manifest["segments"].values():
+            segment["clips"] = {user_voice: segment["clips"]["Aoede"]}
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            path = "/announcement-author-voice"
+            page.route(self.url + path, lambda route: route.fulfill(body=FIXTURE, content_type="text/html"))
+            page.route("**/assets/announcements/manifest.json", lambda route: route.fulfill(json=manifest))
+            page.goto(self.url + path)
+            page.locator("#optAnnouncementVoice").select_option(user_voice)
+            page.reload()
+            page.wait_for_function("voice => document.querySelector('#optAnnouncementVoice').value === voice",
+                                   arg=user_voice)
+            page.click("#start")
+            page.evaluate("stops => audio.announcements.prepareRun('17', stops, 0)", self.stops)
+            page.wait_for_function("() => audio.announcements.source")
+            self.assertEqual(page.evaluate("audio.announcements.current.voice"), user_voice)
             browser.close()
 
     def test_every_clip_decodes(self):
@@ -267,21 +296,18 @@ class AnnouncementPlayback(unittest.TestCase):
                 const pack = await fetch(base + 'manifest.json').then(r => r.json());
                 const ctx = new OfflineAudioContext(1, 1, 48000);
                 let count = 0;
-                for (const [voice, groups] of Object.entries(pack.packs)) {
-                    for (const [group, codecs] of Object.entries(groups)) {
-                        const entries = Object.entries(pack.segments)
-                            .filter(([key]) => key.startsWith('stop-') === (group === 'stops'));
-                        for (const [codec, file] of Object.entries(codecs)) {
-                            const bytes = await fetch(base + file.path).then(r => r.arrayBuffer());
-                            for (let i = 0; i < entries.length; i += 24) {
-                                await Promise.all(entries.slice(i, i + 24).map(async ([key, segment]) => {
-                                    const [start, length] = segment.clips[voice][codec];
-                                    const audio = await ctx.decodeAudioData(bytes.slice(start, start + length));
-                                    if (!audio.getChannelData(0).some(sample => Math.abs(sample) > 0.005))
-                                        throw new Error('Silent clip ' + key);
-                                    count++;
-                                }));
-                            }
+                const entries = Object.entries(pack.segments);
+                for (const [voice, codecs] of Object.entries(pack.packs)) {
+                    for (const [codec, file] of Object.entries(codecs)) {
+                        const bytes = await fetch(base + file.path).then(r => r.arrayBuffer());
+                        for (let i = 0; i < entries.length; i += 24) {
+                            await Promise.all(entries.slice(i, i + 24).map(async ([key, segment]) => {
+                                const [start, length] = segment.clips[voice][codec];
+                                const audio = await ctx.decodeAudioData(bytes.slice(start, start + length));
+                                if (!audio.getChannelData(0).some(sample => Math.abs(sample) > 0.005))
+                                    throw new Error('Silent clip ' + key);
+                                count++;
+                            }));
                         }
                     }
                 }

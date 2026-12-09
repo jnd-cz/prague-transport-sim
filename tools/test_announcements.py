@@ -94,25 +94,24 @@ class AnnouncementPack(unittest.TestCase):
                 self.assertTrue({platforms[stop[0]] for stop in route["stops"]} <= pack["names"].keys())
         paths = set()
         for voice in VOICES:
-            for group, keys in (("common", PHRASES), ("stops", pack["names"].values())):
-                for codec in CODECS:
-                    file = pack["packs"][voice][group][codec]
-                    self.assertNotIn(file["path"], paths)
-                    paths.add(file["path"])
-                    audio = (OUTPUT / file["path"]).read_bytes()
-                    self.assertEqual(len(audio), file["size"])
-                    end = 0
-                    for key in keys:
-                        offset, length = pack["segments"][key]["clips"][voice][codec]
-                        self.assertEqual(offset, end, (voice, codec, key))
-                        self.assertGreater(length, 500, (voice, codec, key))
-                        if codec == "opus":
-                            self.assertEqual(audio[offset:offset + 4], b"OggS")
-                            self.assertIn(b"OpusHead", audio[offset:offset + 128])
-                        else:
-                            self.assertEqual(audio[offset:offset + 3], b"ID3")
-                        end = offset + length
-                    self.assertEqual(end, len(audio))
+            for codec in CODECS:
+                file = pack["packs"][voice][codec]
+                self.assertNotIn(file["path"], paths)
+                paths.add(file["path"])
+                audio = (OUTPUT / file["path"]).read_bytes()
+                self.assertEqual(len(audio), file["size"])
+                end = 0
+                for key in pack["segments"]:
+                    offset, length = pack["segments"][key]["clips"][voice][codec]
+                    self.assertEqual(offset, end, (voice, codec, key))
+                    self.assertGreater(length, 500, (voice, codec, key))
+                    if codec == "opus":
+                        self.assertEqual(audio[offset:offset + 4], b"OggS")
+                        self.assertIn(b"OpusHead", audio[offset:offset + 128])
+                    else:
+                        self.assertEqual(audio[offset:offset + 3], b"ID3")
+                    end = offset + length
+                self.assertEqual(end, len(audio))
         self.assertEqual(paths, {p.name for p in OUTPUT.glob("*.pack")})
 
 
