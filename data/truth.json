@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "tunnels": "tools/tile_tunnels.py facts_of: a tunnel's shape and name over the rule, a mouth's opening where the survey has none (opened); tools/ground_mesh.py tubes_of reads the same (#1152)",
   "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
   "platformsBothWays": "tools/city_platforms.py: the platforms that get the other direction's stop point (tools/stop_points.py); a place on no platform is reported",
   "cityPlatforms": "tools/city_platforms.py: a platform of the world beside OSM's, the stops bound to it as to OSM's; one OSM draws since is reported (#967); tools/city_stops_review.py --import writes it",
@@ -38,13 +39,14 @@
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
-  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet",
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); tools/loop_rests.py: each line's resting track at a terminus and `approach` into data/city.rests.json, where src/cityRuns.js reads them (#1161); tools/loop_tracks_review.py --import writes it",
   "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
   "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
   "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it",
   "streetJunctions": "tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; tools/junction_review.py --import writes it (#16)",
   "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
-  "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
+  "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
+  "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)"
  },
  "t3PhotoModel": [
   {
@@ -10293,7 +10295,7 @@
       ]
      }
     ],
-    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B"
+    "source": "maintainer, #940 (2026-11-30): \"Trams between end stop and start stop must complete full circle and in between run they sit on the tracks to the east.\" The two tracks east of the bus station, between the arrival platform C (inner ring) and the switches round to the middle ring's B; the points lie one on each. The user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 19 on \"both according to free capacity, the most empty track first\""
    },
    {
     "terminus": "Spojovací",
@@ -10352,6 +10354,144 @@
      }
     ],
     "source": "maintainer, #940 (2026-11-30): three tracks; the outer one usually line 9's, now diverted line 37's; the middle one line 11's, diverted 30's; the inner one 31's, a long-term diversion, where line 1 would rest with the tracks over Libeňský most open (closed, the bridge being rebuilt). The trams rest on their own track before the switch merges the three before the starting stop A. The tracks named on the orthophoto with the graph's edges (2004 outer, 2010 middle, 2009 inner, #940)"
+   },
+   {
+    "terminus": "Starý Hloubětín",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.1041731,
+        14.5309095
+       ]
+      ],
+      "lines": [
+       "8"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks-*.json), 2026-12-04: line 8"
+     }
+    ],
+    "source": ""
+   },
+   {
+    "terminus": "Březiněveská",
+    "tracks": [
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.1266561,
+        14.457775
+       ]
+      ],
+      "lines": [
+       "3"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 3"
+     },
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.1266751,
+        14.4577714
+       ]
+      ],
+      "lines": [
+       "17"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 17"
+     }
+    ],
+    "source": "",
+    "arrive": "Kobylisy"
+   },
+   {
+    "terminus": "Dědina",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.0897147,
+        14.3013586
+       ]
+      ],
+      "lines": [
+       "26"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 26"
+     },
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.0897314,
+        14.3013797
+       ]
+      ],
+      "lines": [
+       "20"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks.json), 2026-12-09: line 20"
+     }
+    ],
+    "source": ""
+   },
+   {
+    "terminus": "Bílá labuť",
+    "tracks": [
+     {
+      "name": "loop",
+      "at": [
+       [
+        50.0911875,
+        14.437109
+       ]
+      ],
+      "lines": [
+       "7",
+       "23"
+      ]
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): the trams wait in the single-track loop nearer Florenc, between its two zebra crossings, not on the street (the point: edge 1421 of graph 5aebb959, 30 m past the zebra at the park's corner; the other zebra is east of the flyover)"
+   },
+   {
+    "terminus": "Královka",
+    "tracks": [
+     {
+      "name": "inner and middle",
+      "at": [
+       [
+        50.0847375,
+        14.3801076
+       ],
+       [
+        50.0847091,
+        14.3802834
+       ]
+      ],
+      "lines": [
+       "23"
+      ]
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): line 23's trams seen resting on both the inner track (its platform) and the middle one the weekend before (2026-12-05/06); the outer track a spare. The points lie one on each, at their middles."
+   },
+   {
+    "terminus": "Vozovna Pankrác",
+    "crossings": [
+     {
+      "at": [
+       50.0566838,
+       14.4376005
+      ],
+      "kind": "footway"
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): the trams hold a bit back behind the zebra at the loop's west end, where its two tracks meet; OSM draws no crossing over the tracks there. The point from the stripes on the 2025 aerial (the switch 14-15 m ahead of it along both tracks)."
    }
   ]
  },
@@ -18514,6 +18654,42 @@
     "drawn": "embedded",
     "by": "scheme",
     "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   }
+  ]
+ },
+ "singleCars": {
+  "note": "Which timetable trams run as single cars (one T3, not a pair): a line's whole day (`lines`), and every run going into or out of the night (`nightRuns`: a run whose trips are of day and night lines both, tools/vehicle_runs.py and src/gtfsRuns.js `night`; their real run numbers are 50-70, not the day runs'). `sometimes`: lines with single cars on some runs only, counted as pairs. The rest run as pairs.",
+  "lines": [
+   "23",
+   "31"
+  ],
+  "sometimes": [
+   "2"
+  ],
+  "nightRuns": true,
+  "source": "maintainer, #1161 (2026-12-09): lines 31 and 23 are single cars, line 2 can be sometimes; the cars going into and from the night are single (the run numbers 50 through 70, not regular day runs); at Náměstí Bratří Synků at night only single cars, so the five waiting there fit"
+ },
+ "tunnels": {
+  "note": "What the maintainer or a cited source says of a tunnel, over the rule (tools/tile_tunnels.py, #1152): by a point on the tunnel (`at`, x, y in the city frame, within 20 m of its axis), `name`, `shape` (`round`: a vault springing low; `square`: a box), `source`. A tunnel with no fact takes the rule's shape: round under 12 m of ground or more, else square. `opening`: a box's mouth opens along a wall round its cutting's end, the wall's line in plan [[x, y], ...] from one side's far end round to the other's (within 6 m of the mouth's ring), where the survey's wall lines do not close round it (tools/tile_tunnels.py opened).",
+  "facts": [
+   {
+    "name": "Vyšehradský tunel",
+    "at": [
+     -725.1,
+     -2580.0
+    ],
+    "shape": "round",
+    "source": "maintainer's photo of the portal, a stone semicircle springing low (src/structures.js, #771); OSM ways 462183789, 462183790"
+   },
+   {
+    "at": [-4093.3, -5381.9],
+    "opening": [[-4105.3, -5385.9], [-4101.9, -5384.4], [-4100.5, -5383.8], [-4099.1, -5383.1], [-4097.7, -5382.4], [-4096.3, -5381.9], [-4095.0, -5381.6], [-4093.6, -5381.5], [-4092.2, -5381.5], [-4091.4, -5381.7], [-4090.8, -5381.9], [-4090.2, -5382.4], [-4089.9, -5383.0], [-4089.7, -5383.7], [-4089.6, -5384.5], [-4089.7, -5385.4], [-4089.8, -5386.2], [-4090.1, -5387.0], [-4090.5, -5387.8], [-4091.1, -5388.8], [-4091.6, -5389.8], [-4092.3, -5390.8], [-4093.0, -5391.7], [-4093.7, -5392.6], [-4094.3, -5393.1], [-4097.3, -5396.5]],
+    "source": "Barrandov's west tunnel, west mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
+   },
+   {
+    "at": [-3953.1, -5309.2],
+    "opening": [[-3940.8, -5307.6], [-3943.3, -5307.3], [-3945.4, -5307.1], [-3947.5, -5306.9], [-3948.9, -5306.9], [-3950.3, -5306.9], [-3951.7, -5307.1], [-3952.8, -5307.3], [-3953.7, -5307.8], [-3954.6, -5308.3], [-3955.2, -5309.0], [-3955.8, -5309.8], [-3956.2, -5310.7], [-3956.4, -5311.5], [-3956.5, -5312.3], [-3956.3, -5313.1], [-3956.1, -5314.0], [-3955.7, -5314.7], [-3955.2, -5315.4], [-3954.6, -5316.1], [-3953.9, -5316.7], [-3953.0, -5317.2], [-3951.9, -5317.6], [-3950.5, -5318.1], [-3948.9, -5318.6], [-3946.8, -5319.0], [-3944.7, -5319.4], [-3943.3, -5319.7], [-3942.5, -5319.8]],
+    "source": "Barrandov's west tunnel, east mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
    }
   ]
  }

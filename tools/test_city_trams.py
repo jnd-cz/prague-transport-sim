@@ -2,9 +2,11 @@
 """The timetable's trams on the free ride's page (?line=city, src/cityRuns.js, src/cityTrams.js; #35):
 python -P -E tools/test_city_trams.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles, data/tram.gtfs.zip and the city's
-routes, speeds, stops and depots). Every vehicle of the pinned feed's first day gets its way over the graph: out of its
-depot, its trips, round each terminus to its next trip, into its depot. One run is followed through a terminus turn
-into its next trip and one run's end into its depot's yard; every vehicle's place is sampled over its day for jumps;
+routes, speeds, stops, depots and resting tracks). Every vehicle of the pinned feed's first day gets its way over the
+graph: out of its depot, its trips, onto a terminus's resting track and on to its next trip, into its depot. One run is
+followed through a terminus into its next trip and one run's end into its depot's yard; every vehicle's place is sampled
+over its day for jumps; the waiting trams every 30 s for two standing on one another (#1161: none but a tram fresh out of
+its depot at the first stop, which does not queue yet), with what the resting rule decided (src/cityRuns.js restStats);
 the trams near the player drive on the graph's edges for a minute, as the timetable has them."""
 import faulthandler
 import json
@@ -39,36 +41,65 @@ RUN = """async (speed) => {
   const xy = (w) => { const p = w.R.placeAt(Math.min(w.R.length, Math.max(0, w.s))); return g.pointAlong(p.edge, 0, p.off); };
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const yardEnd = (name, p) => Math.min(...[...(ways.yards.get(name) || [])].map((k) => { const n = g.nodeAt(k); return Math.hypot(g.nodeX[n] - p[0], g.nodeY[n] - p[1]); }));
-  const out = { vehicles: F.vehicles.length, planned: 0, why: [], late: 0, lateMax: 0, moves: {} };
+  const out = { vehicles: F.vehicles.length, planned: 0, why: [], late: 0, lateHeld: 0, lateMax: 0, moves: {}, rest: F.restStats().all };
   for (const v of F.vehicles) {
     const p = F.plan(v);
     if (!p) { out.why.push(v.why); continue; }
     out.planned++;
-    if (v.late > 60) out.late++;
+    if (v.late > 60) { if (v.held > 1) out.lateHeld++; else out.late++; }
     out.lateMax = Math.max(out.lateMax, v.late);
     for (const m of p) out.moves[m.kind] = (out.moves[m.kind] || 0) + 1;
   }
-  // one run through a terminus turn into its next trip, the layover 3 min or more and the turn 50 m or more
+  // one run through a terminus onto a loop's resting track and on into its next trip, the layover 10 min or more
   let pick = null;
   for (const v of F.vehicles) {
     const p = v.plan;
     if (!p) continue;
     for (let i = 0; i + 2 < p.length && !pick; i++) {
-      if (p[i].kind !== 'trip' || p[i + 1].kind !== 'turn') continue;
-      let j = i + 1; while (p[j].kind === 'turn') j++;
-      if (p[j].kind === 'trip' && p[j].t0 - p[i].t1 >= 180 && p.slice(i + 1, j).reduce((a, m) => a + m.segs[0].length, 0) >= 50) pick = { v, a: p[i], turn: p.slice(i + 1, j), b: p[j] };
+      const r = p[i + 1];
+      if (p[i].kind === 'trip' && r.kind === 'rest' && r.track !== 'platform' && v.held <= 1 && p[i + 2].kind === 'trip' && p[i + 2].t0 - p[i].t1 >= 600
+        && r.legs[0].s1 - r.legs[0].s0 >= 30) pick = { v, a: p[i], rest: r, b: p[i + 2] };
     }
     if (pick) break;
   }
   if (pick) {
-    const { v, a, turn, b } = pick, at = (t) => F.where(v, t);
-    const endA = at(a.t1 - 0.5), t0 = turn[0], startB = b.segs[0].placeAt(0);
-    const midT = (t0.t0 + t0.t1) / 2, mid = at(midT), standB = at(b.t0 - 5), goneB = at(b.t0 + 90);
-    out.turn = { run: v.run, line: v.line, a: a.trip.id, b: b.trip.id, layover: b.t0 - a.t1, metres: Math.round(turn.reduce((x, m) => x + m.segs[0].length, 0)),
-      endA: endA.move === a && endA.standing, joinA: d2(xy(endA), xy({ R: t0.segs[0], s: 0 })),
-      mid: mid.move.kind === 'turn' && !mid.standing,
-      standB: standB.move.kind === 'turn' && standB.standing, atB: d2(xy(standB), g.pointAlong(startB.edge, 0, startB.off)),
+    const { v, a, rest, b } = pick, at = (t) => F.where(v, t), L = rest.legs, last = L[L.length - 1];
+    let gap = [L[0].t1, last.t0];   // (the longest stand between its legs)
+    for (let i = 0; i + 1 < L.length; i++) if (L[i + 1].t0 - L[i].t1 > gap[1] - gap[0]) gap = [L[i].t1, L[i + 1].t0];
+    const endA = at(a.t1 - 0.5), startB = b.segs[0].placeAt(0), mid = at((L[0].t0 + L[0].t1) / 2), wait = at((gap[0] + gap[1]) / 2);
+    const standB = at(b.t0 - 5), goneB = at(b.t0 + 90);
+    out.turn = { run: v.run, line: v.line, place: rest.place, track: rest.track, a: a.trip.id, b: b.trip.id, layover: b.t0 - a.t1,
+      metres: Math.round(rest.segs[0].length), endA: endA.move === a && endA.standing, joinA: d2(xy(endA), xy({ R: rest.segs[0], s: 0 })),
+      mid: mid.move === rest && !mid.standing, waits: wait.move === rest && wait.standing && wait.s < rest.segs[0].length - 1,
+      pulls: b.t0 - last.t0 >= 30 && b.t0 - last.t0 <= 120,
+      standB: standB.move === rest && standB.standing, atB: d2(xy(standB), g.pointAlong(startB.edge, 0, startB.off)),
       goneB: goneB.move === b && goneB.s > b.knots[0][0] + 20 };
+  }
+  // the waiting trams every 30 s: two standing on one another (their bodies' points within 1.2 m)
+  const len = (v) => (v.cars === 1 ? F.rests?.single ?? 15.2 : F.rests?.double ?? 30.4);
+  const pts = (v, w) => { const q = []; for (let d = 0; d <= len(v) + 1e-6; d += 5) { const s = Math.min(w.R.length, w.s) - d; if (s < 0) break; const p = w.R.placeAt(s); if (p) q.push(g.pointAlong(p.edge, 0, p.off)); } return q; };
+  out.waits = { samples: 0, on: 0, pullOut: 0, ex: [] };
+  for (let t = 4 * 3600; t <= 25 * 3600; t += 30) {
+    const grid = new Map(), seen = new Set();
+    for (const v of F.at(t)) {
+      const w = F.where(v, t);
+      if (!w || !w.standing || !['rest', 'trip', 'turn'].includes(w.move.kind) || (w.move.kind === 'trip' && t > w.move.knots[0][1])) continue;
+      out.waits.samples++;
+      for (const p of pts(v, w)) {
+        const gx = Math.floor(p[0] / 4), gy = Math.floor(p[1] / 4);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const o of grid.get(`${gx + dx},${gy + dy}`) || []) {
+          const k = `${[v.run, o.v.run].join()}${v.line}${o.v.line}${t}`;
+          if (o.v === v || seen.has(k) || Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) > 1.2) continue;
+          seen.add(k);
+          const fresh = (x) => x.move.kind === 'trip' && x.move === x.v.plan.find((m) => m.kind === 'trip');  // (a trip out of the depot)
+          if (fresh({ v, move: w.move }) || fresh(o)) out.waits.pullOut++;
+          else { out.waits.on++; if (out.waits.ex.length < 5) out.waits.ex.push([t, `${v.line}/${v.run}`, w.move.place || w.move.kind, `${o.v.line}/${o.v.run}`, o.move.place || o.move.kind]); }
+        }
+        const k = `${gx},${gy}`;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push({ v, p, move: w.move });
+      }
+    }
   }
   // one run's end into its depot's yard, and its start out of one
   const vin = (pick && pick.v) || F.vehicles.find((v) => v.plan);
@@ -108,7 +139,7 @@ RUN = """async (speed) => {
 
 def main():
     faulthandler.dump_traceback_later(600, exit=True)
-    for f in ("tiles.json", "tram.gtfs.zip", "city.routes.json", "city.speeds.json", "city.depots.json", "city.stops.json"):
+    for f in ("tiles.json", "tram.gtfs.zip", "city.routes.json", "city.speeds.json", "city.depots.json", "city.stops.json", "city.rests.json"):
         if not os.path.exists(os.path.join(serve.ROOT, "data", f)):
             print(f"no data/{f}: python -I tools/snapshot.py data-fetch (skipped)")
             return 0
@@ -134,11 +165,24 @@ def main():
         check(r.get("vehicles", 0) >= 400, f"{r.get('vehicles')} vehicles of the day")
         check(r["planned"] == r["vehicles"], f"{r['planned']} of {r['vehicles']} vehicles with a way: {r['why'][:3]}")
         check(r["late"] <= 2, f"{r['late']} vehicles whose turn does not fit its layover")
+        rest = r["rest"]
+        print("the resting rule (src/cityRuns.js restStats):", json.dumps(rest))
+        check(rest["stands"] >= 6000 and rest["plain"] == 0, f"waits on the termini's tracks: {rest}")
+        # (held behind a tram that leaves after it: the timetable plans trams arriving later to leave first, which the real
+        # termini let pass where the graph has no track for it, #1161: 46 trams, 489 min on 2026-10-21's feed; 28, 332
+        # min with the tracks chosen ahead, Libuš's dead end last in first out and the chosen track before a full one;
+        # 3, 12 min with the spare tracks; 1 with the trams leaving within SETTLE s not counted against the room; more
+        # points at a rule gone wrong)
+        check(rest["held"] <= 4 and r["lateHeld"] <= 6, f"{rest['held']} trams held behind one leaving later, {r['lateHeld']} late for it")
+        w = r["waits"]
+        check(w["samples"] > 100000 and w["on"] == 0, f"{w['on']} times two waiting trams on one another over {w['samples']} samples: {w['ex']}")
+        check(w["pullOut"] <= 5, f"{w['pullOut']} times a tram fresh out of its depot on a waiting one")
         t = r.get("turn")
-        check(t, "no run turns at a terminus with 3 min or more and 50 m or more")
+        check(t, "no run rests on a loop's track with 10 min or more")
         if t:
-            check(t["endA"] and t["joinA"] < 0.5, f"the trip's end and the turn's start: {t}")
-            check(t["mid"] and t["standB"] and t["atB"] < 0.5 and t["goneB"], f"round the loop to the next trip's first stop, standing, then gone: {t}")
+            check(t["endA"] and t["joinA"] < 0.5, f"the trip's end and the rest's start: {t}")
+            check(t["mid"] and t["waits"] and t["pulls"], f"onto the resting track, waiting there, on to the first stop 30-120 s before it departs: {t}")
+            check(t["standB"] and t["atB"] < 0.5 and t["goneB"], f"standing at the next trip's first stop, then gone: {t}")
         d = r["depot"]
         check(d["inMoves"] >= 1 and d["inKind"] == "in" and d["inYard"] < 0.5 and d["after"] is None, f"the run's end into its depot's yard: {d}")
         check(d["outMoves"] >= 1 and d["outYard"] < 0.5 and d["before"] is None, f"the run's start out of its depot's yard: {d}")

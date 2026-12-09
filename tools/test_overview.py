@@ -350,6 +350,27 @@ class RebuildProgress(unittest.TestCase):
         self.assertEqual(p["running"], [{"step": "city_features", "out": NOW - 30, "tail": "400 of 900 shelters", "expect": 329.1,
                                          "since": s + 302, "least": False}])
 
+    def test_steps_side_by_side_by_their_start_lines(self):
+        """#1157: the city's steps run side by side; a step's line as it starts says what runs now and since when."""
+        s = self.since
+        self.timeline([{"where": "city", "step": "track_graph", "args": [], "start": s + 1, "exit": "start"},
+                       {"where": "city", "step": "track_graph", "args": [], "start": s + 1, "secs": 60, "exit": 0},
+                       {"where": "city", "step": "tram_feed", "args": [], "start": s + 1.5, "secs": 0.1, "exit": "skip"},
+                       {"where": "city", "step": "features", "args": ["--city"], "start": s + 61, "exit": "start"},
+                       {"where": "city", "step": "dtm", "args": ["--city"], "start": s + 62, "exit": "start"},
+                       {"where": "city", "step": "city_terrain", "args": [], "start": s + 70, "exit": "start"}])
+        self.log("track_graph.log", s + 60, "done\n")
+        self.log("city_features.log", NOW - 30, "  400 of 900 shelters\n")
+        self.log("city_dtm.log", NOW - 5, "reading\n")
+        self.record("city.features.0123456789.json", 329.1)
+        p = self.progress()
+        self.assertEqual((p["ran"], p["skipped"], p["failed"]), (1, 1, []))
+        self.assertEqual([(r["step"], r["secs"]) for r in p["last"]], [("track_graph", 60)])
+        self.assertEqual(p["running"], [
+            {"step": "city_features", "out": NOW - 30, "tail": "400 of 900 shelters", "expect": 329.1, "since": s + 61, "least": False},
+            {"step": "city_dtm", "out": NOW - 5, "tail": "reading", "expect": None, "since": s + 62, "least": False},
+            {"step": "city_terrain", "out": s + 70, "tail": "", "expect": None, "since": s + 70, "least": False}])   # (no log yet)
+
     def test_the_lines_side_by_side_and_a_failed_step(self):
         s = self.since
         self.timeline([{"where": "city", "step": "junctions", "args": [], "start": s + 1, "secs": 9, "exit": 0},

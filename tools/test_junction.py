@@ -45,7 +45,9 @@ SIM = """async ([rec, plan]) => {
     while (ai < asks.length && asks[ai].t <= J.clock + 1e-9) {
       const a = asks[ai++];
       J.request(a.id, a.ready ?? J.clock);
-      const x = { id: a.id, asked: +J.clock.toFixed(2), ready: a.ready ?? +J.clock.toFixed(2) };
+      // (change: the s a change of stage under way at the call still takes, until the last group it starts goes)
+      const x = { id: a.id, asked: +J.clock.toFixed(2), ready: a.ready ?? +J.clock.toFixed(2),
+        change: J.next === null ? 0 : +Math.max(0, ...[...J.starting.values()].map((v) => v - J.clock)).toFixed(2) };
       if (J.green.has(a.id)) { out.served.push({ ...x, go: x.asked }); went(a.id, x.asked); } // (asked while it goes)
       else pending.push(x);
     }
@@ -306,6 +308,24 @@ class Controller(unittest.TestCase):
         r = self.run_plan(rec, t=600, asks=ask, checkout=False)
         self.assertEqual(r["greens"]["tSW"], 1)
 
+    def test_a_tram_calling_on_and_on_starves_no_stage(self):
+        # (#1160, line 9 s 20296, seed 2: a tram that cannot use its go, behind a car held at its stop line, calls again
+        # every 10 s by hand and never checks out. A tram stage and three car stages, every two groups meeting: the turn
+        # goes on after the stage each call cut, so every car group goes within two cycles all through; before, from the
+        # tram's stage, only the first car stage ran)
+        ids = ["t", "c1", "c2", "c3"]
+        rec = {"ctl": "jtest", "groups": [{"id": g, "kind": "tram" if g == "t" else "car", "heads": [g]} for g in ids],
+               "conflicts": [[a, b, 10.0, 10.0] for i, a in enumerate(ids) for b in ids[i + 1:]]}
+        r = self.run_plan(rec, t=600, asks=[{"t": t, "id": "t"} for t in range(30, 600, 10)], leaves=[])
+        self.assertEqual(r["overlap"][:5], [])
+        self.assertEqual(r["ig"][:5], [])
+        self.assertEqual(len(r["stages"]), 4)
+        for g in ids[1:]:
+            goes = [30] + [t for t in r["goes"].get(g, []) if t > 30] + [600]
+            self.assertLess(max(b - a for a, b in zip(goes, goes[1:])), 2 * 75, (g, goes))
+        # (and the tram keeps its priority: a go to each call within the running stage's minimum and the change)
+        self.assertGreaterEqual(r["greens"]["t"], 10)
+
     def test_two_trams_one_after_the_other(self):
         rec = crossroads()
         # (a second tram checks in 10 s after the first, before the first has checked out)
@@ -403,7 +423,10 @@ class Controller(unittest.TestCase):
         with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
             recs = json.load(f)["junctions"]
         # (a call waits at most for the running stage's minimum and a committed tram's hold, then the change: its
-        # longest intergreen; under BOUND s besides that)
+        # longest intergreen; under BOUND s besides that. A call during a change of stage waits for that to end first,
+        # its stage's minimum counted from there: j2525014052's call 0.1 s into a change whose walkers start 13.1 s later
+        # waited 28.2 s, 21.2 s less its intergreen, once the turn went on after the stage a tram cut, #1160; the calls'
+        # times are fixed, so which fall into a change moves with the program)
         BOUND = 8 + 10 + 2
         worst, over = (0.0, ""), (0.0, "")
         for rec in recs:
@@ -413,7 +436,8 @@ class Controller(unittest.TestCase):
             with self.subTest(ctl=rec["ctl"]):
                 self.safe(r)
             worst = max([worst] + [(x["go"] - x["asked"], rec["ctl"]) for x in r["served"]])
-            over = max([over] + [(x["go"] - x["asked"] - r["igIn"][x["id"]], rec["ctl"]) for x in r["served"]])
+            over = max([over] + [(x["go"] - x["asked"] - x["change"] - r["igIn"][x["id"]], rec["ctl"])
+                                 for x in r["served"]])
         print(f"\n  every controller: the longest wait {worst[0]:.1f} s ({worst[1]}), "
               f"less its longest intergreen {over[0]:.1f} s ({over[1]})", file=sys.stderr)
         self.assertLess(over[0], BOUND, over)

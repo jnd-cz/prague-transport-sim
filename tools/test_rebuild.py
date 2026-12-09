@@ -13,6 +13,8 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -498,7 +500,9 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_landmarks": (["data/city.graph.json", "raw/in.txt"], "data/city.landmarks.json", True),  # (data/tiles/landmarks.bin)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
+    "loop_rests": (["data/city.routes.json", "data/city.depots.json", "raw/in.txt"], "data/city.rests.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
+    "edge_limits": (["data/city.curvature.json", "data/city.cant.json", "data/city.speeds.json", "data/city.placement.json", "data/city.heights.json"], "data/city.limits.json", True),
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
@@ -550,7 +554,7 @@ class ChainTest(unittest.TestCase):
     def chain(self):
         """The city's steps and the line's three phases as rebuild.main runs them: their summaries."""
         with contextlib.redirect_stdout(io.StringIO()):
-            return [rebuild.city(), rebuild.rebuild("9"), rebuild.heights(["9"]), rebuild.ground(["9"])]
+            return [rebuild.city(), rebuild.rebuild("9"), *rebuild.after_lines(["9"])]
 
     def files(self):
         d = os.path.join(self.root, "data")
@@ -566,7 +570,8 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         [f"all {len(rebuild.CITY)} steps skipped", "all 12 steps skipped", "all 11 steps skipped", "all 3 steps skipped"])
+                         [f"all {len(rebuild.CITY)} steps skipped", "all 12 steps skipped", "all 6 steps skipped",
+                          f"all {len(rebuild.CITY_AFTER) - 1} steps skipped", "all 1 steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -574,12 +579,14 @@ class ChainTest(unittest.TestCase):
         self.chain()
         self.mesh = "k2"
         r = self.chain()
-        self.assertTrue(r[3].endswith("ran ground_mesh; 2 skipped"), r)  # (the same ground: the network and the ID stand)
+        self.assertTrue(r[-1].endswith("ran ground_mesh; 2 skipped"), r)  # (the same ground: the network and the ID stand)
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[2].endswith("ran street_profile, street_profile; 9 skipped"), r)  # (its tool changed: the line's step and the city's)
-        self.assertTrue(r[3].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
+        self.assertTrue(r[2].endswith("ran street_profile; 5 skipped"), r)  # (its tool changed: the line's step and the city's)
+        self.assertTrue(r[4].endswith("ran street_profile"), r)   # (the city's street surface, after the ground)
+        self.assertTrue(r[3].endswith(f"all {len(rebuild.CITY_AFTER) - 1} steps skipped"), r)
+        self.assertTrue(r[-1].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
     def test_a_line_file_changed_stamps_every_file_again(self):
@@ -631,7 +638,8 @@ class StepsTest(unittest.TestCase):
 
     def test_the_citys_world_before_the_lines_and_what_reads_the_heights_after_them(self):
         """#715 step 4: the platforms before the city's survey (it names the shelters' stops from them), the survey before
-        the styles; the structures and the cross level of the edges read the top of rail the lines' heights write."""
+        the styles; the structures and the cross level of the edges read the top of rail the lines' heights write, the
+        limits' gradient boards the heights (#1056)."""
         first = [" ".join(st) for st, _, _ in rebuild.CITY]
         self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
@@ -642,9 +650,103 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
         self.assertLess(first.index("city_heads.py"), first.index("junctions.py"))   # (the heads' groups, #33)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER],
-                         ["deck_fit.py", "edge_structures.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py"])
+                         ["deck_fit.py", "edge_structures.py", "edge_limits.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
         self.assertEqual(len({log for _, log, _ in rebuild.CITY + rebuild.CITY_AFTER}), len(rebuild.CITY + rebuild.CITY_AFTER))
+
+
+class ByNeedTest(unittest.TestCase):
+    """#1157: the city's steps start when what they read stands, side by side where they read nothing of each other."""
+    STEPS = [([f"{n}.py"], f"{n}.log", n) for n in "abcd"]
+    WAITS = {"a": (), "b": ("a",), "c": ("a",), "d": ("b", "c")}
+
+    def run_all(self, fail=(), **kw):
+        log, lock, now, most = [], threading.Lock(), [0], [0]
+
+        def run(st, _):
+            with lock:
+                log.append(("start", st[0][:-3]))
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+            time.sleep(0.05)
+            with lock:
+                log.append(("end", st[0][:-3]))
+                now[0] -= 1
+            return (st[0], 0, 1 if st[0][:-3] in fail else 0, "", None, None, True)
+        res, failed = rebuild.by_need(self.STEPS, self.WAITS, run, **kw)
+        return log, most[0], res, failed
+
+    def test_a_step_starts_after_what_it_waits_for_and_beside_the_rest(self):
+        log, most, res, failed = self.run_all(most=4)
+        self.assertIsNone(failed)
+        self.assertEqual([r[0] for r in res], ["a.py", "b.py", "c.py", "d.py"])   # (the list's order, whatever ended first)
+        at = {e: k for k, e in enumerate(log)}
+        for n, ws in self.WAITS.items():
+            for w in ws:
+                self.assertLess(at[("end", w)], at[("start", n)])
+        self.assertEqual(most, 2)   # (b and c side by side)
+        self.assertLess(at[("start", "c")], at[("end", "b")])
+
+    def test_as_many_as_the_cores_and_the_memory_hold(self):
+        self.assertEqual(self.run_all(most=1)[1], 1)
+        self.assertEqual(self.run_all(most=4, gb=lambda st: 3.0, room=5.0)[1], 1)   # (two would take 6 of 5 GB)
+        self.assertEqual(self.run_all(most=4, gb=lambda st: 9.0, room=5.0)[1], 1)   # (larger than the room: alone, not never)
+        self.assertEqual(self.run_all(most=4, gb=lambda st: 2.0, room=5.0)[1], 2)
+
+    def test_after_a_failure_no_other_starts(self):
+        log, _, res, failed = self.run_all(fail={"b"}, most=4)
+        self.assertEqual(failed[2], "b")
+        self.assertNotIn(("start", "d"), log)
+        self.assertIn(("end", "c"), log)   # (what ran beside it ends)
+
+    def test_a_step_that_waits_for_one_the_list_does_not_hold_is_refused(self):
+        with self.assertRaises(AssertionError):
+            rebuild.by_need(self.STEPS[1:], self.WAITS, lambda st, log: None)
+        res, failed = rebuild.by_need(self.STEPS[1:], self.WAITS, lambda st, log: (st[0], 0, 0, "", None, None, True), ended=["a"])
+        self.assertEqual((len(res), failed), (3, None))   # (an earlier call's step: the street surface after the rest)
+
+    def test_every_step_names_what_it_waits_for_and_stands_after_it(self):
+        for sts, waits in ((rebuild.CITY, rebuild.WAITS), (rebuild.CITY_AFTER, rebuild.WAITS_AFTER)):
+            names = [st[0][:-3] for st, _, _ in sts]
+            self.assertEqual(sorted(names), sorted(waits))
+            for k, n in enumerate(names):
+                self.assertLessEqual(set(waits[n]), set(names[:k]), n)   # (full_time's chain reads the list in order)
+        self.assertLessEqual(set(rebuild.ALONE), set(rebuild.WAITS_AFTER))
+
+    def test_no_step_read_a_file_of_a_step_it_does_not_wait_for(self):
+        """Against the machine's step cache: what each city step read in its last recorded run. A file two steps of a
+        list write is its last writer's before the reader. Skipped where the machine holds no records."""
+        try:
+            cache = stepcache.Cache(rebuild.ROOT, stepcache.machine_dir())
+        except Exception as e:
+            self.skipTest(f"no step cache: {e}")
+        seen = 0
+        for sts, waits in ((rebuild.CITY, rebuild.WAITS), (rebuild.CITY_AFTER, rebuild.WAITS_AFTER)):
+            recs = {}
+            for st, _, _ in sts:
+                r = cache.records(cache.name("city", st[0], st[1:]))
+                if r:
+                    recs[st[0][:-3]] = r[0]
+            order = [st[0][:-3] for st, _, _ in sts]
+
+            def all_waits(n, waits=waits):
+                out, todo = set(), list(waits[n])
+                while todo:
+                    w = todo.pop()
+                    if w not in out:
+                        out.add(w)
+                        todo += waits[w]
+                return out
+            for n, rec in recs.items():
+                for f in rec["inputs"]:
+                    writers = [w for w in order[:order.index(n)] if w in recs and f in recs[w]["outputs"]]
+                    later = [w for w in order[order.index(n) + 1:] if w in recs and f in recs[w]["outputs"]]
+                    self.assertFalse(later and not writers, f"{n} read {f}, which {later} writes after it in the list")
+                    if writers:
+                        seen += 1
+                        self.assertIn(writers[-1], all_waits(n), f"{n} read {f} of {writers[-1]} and does not wait for it")
+        if not seen:
+            self.skipTest("the step cache holds no record of the city's steps")
 
 
 class ArgsTest(unittest.TestCase):
@@ -680,34 +782,40 @@ class ExpectTest(unittest.TestCase):
                   mock.patch.object(rebuild, "CITY_AFTER", [(["edge_structures.py"], "", "")]),
                   mock.patch.object(rebuild, "DTM", {"9": ()}), mock.patch.object(rebuild, "HOLD", {}),
                   mock.patch.object(rebuild, "ground_steps", lambda n: [["ground_mesh.py"]]),
+                  mock.patch("sysinfo.workers", lambda gb, most=4: 1),   # (expect() counts the lines side by side by free memory)
                   mock.patch.object(rebuild, "CACHE", Records({("line17", "build_line.py"): 600.0}))):
             p.start()
             self.addCleanup(p.stop)
 
     def test_the_phases_in_the_order_they_run(self):
-        # (city 120; a line 120 before, the longer group 120, 60 after: 300, line 17 840 with its 600 s build_line;
-        # heights: ipr_pits, line_heights, edge_structures 180, each line's structures and cross level 120, line 9's
-        # street surfaces 60: 480; ground 60 a line)
-        self.assertEqual(rebuild.full_time(["9", "17"], False), (120 + 300 + 840 + 480 + 120, []))
-        self.assertEqual(rebuild.full_time(["9", "17"], True, 2), (120 + 840 + 480 + 120, []))  # (the longest line)
-        self.assertEqual(rebuild.full_time(["9", "17"], True, 1), (120 + 1140 + 480 + 120, []))  # (one at a time)
+        # (city 120: the survey waits for the graph; a line 120 before, the longer group 120, 60 after: 300, line 17 840
+        # with its 600 s build_line; heights: ipr_pits, line_heights 120, each line's structures and cross level 120,
+        # line 9's street surfaces 60: 420; then the longer of edge_structures 60 and the ground, 60 a line, #1157)
+        self.assertEqual(rebuild.full_time(["9", "17"], False), (120 + 300 + 840 + 420 + 120, []))
+        self.assertEqual(rebuild.full_time(["9", "17"], False, gside=2), (120 + 300 + 840 + 420 + 60, []))  # (both grounds at once)
+        self.assertEqual(rebuild.full_time(["9", "17"], True, 2), (120 + 840 + 420 + 120, []))  # (the longest line)
+        self.assertEqual(rebuild.full_time(["9", "17"], True, 1), (120 + 1140 + 420 + 120, []))  # (one at a time)
+        with mock.patch.object(rebuild, "CITY", [(["track_graph.py"], "", ""), (["tram_feed.py"], "", ""), (["dtm.py", "--city"], "", "")]):
+            self.assertEqual(rebuild.full_time(["9"], False)[0], 120 + 300 + 300 + 60)   # (the feed beside the chain)
+        with mock.patch.object(rebuild, "CITY_AFTER", [(["edge_structures.py"], "", ""), (["street_profile.py", "--city"], "", "")]):
+            self.assertEqual(rebuild.full_time(["9"], False)[0], 120 + 300 + 300 + 60 + 60)   # (the street surface after both)
 
     def test_a_rebuild_of_every_line_builds_the_citys_tiles_too(self):
         # (#715 stage D: a batch's rebuild publishes the city's tiles last; one line's run builds none)
         with mock.patch.object(rebuild, "ALL_LINES", ("9", "17")):
-            self.assertEqual(rebuild.full_time(["17", "9"], False)[0], 120 + 300 + 840 + 480 + 120 + rebuild.CITY_TILES_S)
-            self.assertEqual(rebuild.full_time(["17"], False)[0], 120 + 840 + 300 + 60)   # (no street surfaces: not in DTM)
+            self.assertEqual(rebuild.full_time(["17", "9"], False)[0], 120 + 300 + 840 + 420 + 120 + rebuild.CITY_TILES_S)
+            self.assertEqual(rebuild.full_time(["17"], False)[0], 120 + 840 + 240 + 60)   # (no street surfaces: not in DTM)
 
     def test_steps_without_a_record_take_at_least_the_historys_time(self):
         rebuild.CACHE.none = {("line17", "geoportal.py"), ("heights", "line_heights.py")}
-        self.assertEqual(rebuild.full_time(["9", "17"], False), (1800, ["line17 geoportal", "heights line_heights"]))
+        self.assertEqual(rebuild.full_time(["9", "17"], False), (1740, ["line17 geoportal", "heights line_heights"]))
         out = io.StringIO()
         self.assertEqual(rebuild.expect(["9", "17"], False, 3600.0, out=out), 3600.0)
         self.assertIn("rebuild: expected 60 min, a full run of 9 17 by the step cache's last runs; 2 steps without a "
                       "record (line17 geoportal, heights line_heights), so at least the history's 60 min", out.getvalue())
-        self.assertEqual(rebuild.expect(["9", "17"], False, 600.0, out=out), 1800.0)  # (more than the history's)
+        self.assertEqual(rebuild.expect(["9", "17"], False, 600.0, out=out), 1740.0)  # (more than the history's)
         rebuild.CACHE.none = {("line9", "build_line.py")}
-        self.assertEqual(rebuild.expect(["9"], False, None, out=out), 120 + 240 + 360 + 60)  # (no history: what is known)
+        self.assertEqual(rebuild.expect(["9"], False, None, out=out), 120 + 240 + 300 + 60)  # (no history: what is known)
 
     def test_without_raw_the_historys_time(self):
         out = io.StringIO()
@@ -728,6 +836,10 @@ class Timeline(unittest.TestCase):
         self.assertEqual([(r["where"], r["step"], r["args"], r["cpu"], r["peak_gb"], r["exit"]) for r in rows],
                          [("line17", "ground_mesh", ["--line", "17"], 812.5, 7.31, 0), ("city", "track_graph", [], None, None, "skip")])
         self.assertEqual(rows[0]["start"], 100.0)
+        buf = io.StringIO()
+        with mock.patch.object(rebuild, "TIMELINE", buf):   # (#1157: a line as a step starts, for what runs now)
+            rebuild.timeline("city", ["dtm.py", "--city"], 70.0, None, "start")
+        self.assertEqual(json.loads(buf.getvalue()), {"where": "city", "step": "dtm", "args": ["--city"], "start": 70.0, "exit": "start"})
         with mock.patch.object(rebuild, "TIMELINE", None):   # (no file: nothing written, nothing raised)
             rebuild.timeline("city", ["track_graph.py"], 50.0, None, "skip")
 

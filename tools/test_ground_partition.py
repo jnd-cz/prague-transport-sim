@@ -100,6 +100,21 @@ class Beds(unittest.TestCase):
         self.assertEqual(len(shapely.get_parts(B)), 1)
         self.assertGreater(B.area, 4 * 30 - 1)
 
+    def test_a_track_in_a_tunnel_of_its_own_has_no_bed_on_the_ground(self):
+        # (#1152: the tube's outline cut out of the bed, for a square tube; a round one keeps the rock tunnel's rules)
+        import tile_tunnels as tt
+        L = self.line([track([[0, 0], [40, 0]], 21)])
+        whole, _ = gp.bed_pieces(L, shapely.box(-100, -100, 100, 100), Ipr(lambda x, y: x * 0), Frame())
+        p = tt.shaped(tt.plan([(1, 10.0, 30.0, [(10.0, 0.0), (30.0, 0.0)], [0.0, 0.0])]), lambda xs, ys: np.full(len(np.asarray(xs)), 7.0))
+        B, _ = gp.bed_pieces({**L, "tubes": [p]}, shapely.box(-100, -100, 100, 100), Ipr(lambda x, y: x * 0), Frame())
+        self.assertAlmostEqual(B.area, whole.area - whole.intersection(p.outline()).area, places=6)
+        self.assertLess(B.intersection(p.outline()).area, 1e-9)
+        self.assertEqual(len(shapely.get_parts(B)), 2)                   # (the bed before each mouth)
+        tt.shaped(p, lambda xs, ys: np.full(len(np.asarray(xs)), 20.0))
+        self.assertEqual(p.shape, "round")
+        R, _ = gp.bed_pieces({**L, "tubes": [p]}, shapely.box(-100, -100, 100, 100), Ipr(lambda x, y: x * 0), Frame())
+        self.assertAlmostEqual(R.area, whole.area, places=6)
+
     def test_a_gap_of_mm_between_two_beds_is_closed_a_wide_one_stays(self):
         L = self.line([track([[0, 0], [20, 0]], 11), track([[0, 4.005], [20, 4.005]], 11),
                        track([[0, 8.5], [20, 8.5]], 11)])

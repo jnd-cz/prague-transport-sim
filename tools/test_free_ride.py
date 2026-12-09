@@ -19,6 +19,7 @@ import serve  # noqa: E402
 
 # (50.0768 N 14.4895 E: the junction by the Černokostelecká depot, 520 m from the nearest of the five lines' routes)
 AT = (4673.84, -1830.48)
+TOP = 65   # km/h: the T3's top speed (src/tram.js vMax), the highest limit
 
 
 # (#1123) the pedals of the advanced controls, by the same keys: a tap of W is a step of the drive pedal
@@ -343,7 +344,8 @@ def main():
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
             check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
-            check(li["floor"] <= li["lo"] and li["hi"] <= li["general"] and li["floor"] <= li["start"] <= li["general"], f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{li['general']})")
+            # (the build's limits, #1056: a posted speed may lie over the general one, up to the car's 65 km/h)
+            check(li["floor"] <= li["lo"] and li["hi"] <= TOP and li["floor"] <= li["start"] <= TOP, f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{TOP})")
             check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")
             check(li["made"][0] == li["made"][1], f"the lists of route {li['made'][0]}, the ride's {li['made'][1]}")
             for d in (r.get("desk"), r.get("deskStanding")):

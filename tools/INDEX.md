@@ -63,6 +63,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `edge_cross_level.py` (-P -E): The cross level of street track on every edge of the city's graph (#715 step 4; · DEVELOPING.md › The city's steps
 - `edge_drive.py` (-P -E): What a tram driving over the city's track graph reads of each edge and switch, from the build (#715,… · DEVELOPING.md › Review mode
 - `edge_lift.py` (-P -E): The rails' height over their bed on every edge of the city's graph, from the edges' styles (#715… · DEVELOPING.md › The city's steps
+- `edge_limits.py` (-P -E): The speed limits on every edge of the city's track graph, per direction (#1056): what the page worked out along a
+- `edge_limits_ref.js` (page): The page's speed limit and sign rules as they were until #1056 (src/route.js speedLimits and… · DEVELOPING.md › The city's steps
 - `edge_lists.py` (-I): A line's lists at `s` read from the city graph's edges (#715 step 2, the city data model's §7): the r… · DEVELOPING.md › A line's route
 - `edge_radius_review.py` (-P -E): The city's track edges whose built heights curve tighter than the floor: cards for review mod… · DEVELOPING.md › Review mode
 - `edge_strings.py` (-P -E): The city's tracks as the strings that govern its streets (#715 step 4, stage C): what tools/st… · DEVELOPING.md › The city's steps
@@ -111,7 +113,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests
-- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#715, #940): on which track of a loop of sev… · DEVELOPING.md › Review mode
+- `loop_rests.py` (-P -E): Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rests.jso… · DEVELOPING.md › Review mode
+- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which track… · DEVELOPING.md › Review mode
 - `make_dist.py` (-I): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · DEVELOPING.md › Deploy
 - `make_icons.py` (-P -E): The site's icons (#485): python -P -E tools/make_icons.py [--out DIR] · DEVELOPING.md › The site's icons
 - `menu_ui.py` (-I): The game menu's controls from a page test or a tool (#896): the menu is in tabs, and Playwright acts only on a
@@ -190,7 +193,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `tile_objects.py` (-P -E): The city's buildings, retaining walls and trees cut to its 500 m tiles, with their heights from the… · DEVELOPING.md › Review mode
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean from t… · DEVELOPING.md › Review mode
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/trees.j… · DEVELOPING.md › Review mode
-- `tile_tunnels.py` (-P -E): The trams' tunnels through rock for the city's tiles: the vault, the floor and the portal faces (#1… · DEVELOPING.md › Review mode
+- `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by r… · DEVELOPING.md › Review mode
 - `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (… · DEVELOPING.md › Review mode
 - `tools_index.py` (-P -E, browser): The tools' index (#913): tools/INDEX.md, one line per tool, and DEVELOPING.md's contents, both gener… · AGENTS.md › AGENTS
 - `track_beds.py` (-P -E): Every drawn track's bed width, each side, by its style and the survey (#547). · DEVELOPING.md › The city's steps
@@ -212,6 +215,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the real… · DEVELOPING.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut to its tram routes,
+- `tree_fit.py` (-P -E): Whether the tree register's trees lie in the frame the tree rows lie in (#1155): used by tools/geoportal.py at every
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.zip, #7… · DEVELOPING.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
 - `vehicle_runs.py` (-P -E): Vehicle runs from a PID GTFS feed (#985): the trams' trips chained into each vehicle's day, its run number and depot.

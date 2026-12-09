@@ -17,7 +17,8 @@
 //   warning; the one that starts reaches it at its entering speed. At least ALL_RED s of red between.
 // - **Cycle:** the stages in turn, each its share of `cycle` s and at least its groups' MIN_GREEN.
 // - **Tram priority:** a tram's request (its call, 140 m before the head today, src/game.js) cuts the stage running
-//   once it had its minimum and jumps to the tram's stage. A tram at the stop before the junction asks with the time it
+//   once it had its minimum and jumps to the tram's stage; the turn then goes on after the stage that was cut, so a
+//   tram calling again and again starves no stage (#1160). A tram at the stop before the junction asks with the time it
 //   will be ready to leave (its departure, the maintainer on #33, 2026-11-26: "let the tram go as soon as it closes door
 //   and would start moving"; a tram late or off its timetable leaves once its passengers are off and on, a fixed
 //   delay, the maintainer on #33, 2026-12-08): the cut waits until the change-over ends at that time, not before, so the
@@ -91,6 +92,7 @@ export class Junction {
     this.ending = new Map();   // group id -> the clock its green ended, while its amber or warning lasts
     this.starting = new Map(); // group id -> the clock it goes green
     this.stage = 0;
+    this.turn = 0;             // the stage that last ran in its turn (a tram's cut-in leaves it where it was, #1160)
     this.stageSince = clock;
     this.until = clock;        // the running stage lasts at least till then (a group started in it had its minimum)
     this.next = null;          // the stage changed to
@@ -330,12 +332,18 @@ export class Junction {
       if (ran >= this._minGreen(st) && now + this._changeTime(k, now) >= ready) { want = k; break; }
     }
     if (want === null && ran >= this.share[this.stage]) {
-      for (let i = 1; i < this.stages.length; i++) {
-        const k = (this.stage + i) % this.stages.length;
-        if (this._wanted(k)) { want = k; break; }
+      // (in turn from the stage whose turn it last was, not from the running one: a tram's cut-in is no turn. From the
+      // tram's stage, a tram that could not use its go, behind a car held at the same stop line, cut each next stage
+      // again with its call still open, and the program ran its first two stages only; the car's stage, the seventh,
+      // never came: line 9 s 20296, seed 2, the tram stood for good, #1160)
+      const n = this.stages.length;
+      for (let i = 1; i <= n; i++) {
+        const k = (this.turn + i) % n;
+        if (k !== this.stage && this._wanted(k)) { want = k; break; }
       }
       // (none: back to the first stage, unless this one is still wanted)
       if (want === null && this.stage !== 0 && !this._wanted(this.stage)) want = 0;
+      this.turn = want ?? this.stage;
     }
     if (want !== null && want !== this.stage) this._begin(want, now);
   }
