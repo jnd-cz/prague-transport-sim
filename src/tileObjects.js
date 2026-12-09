@@ -129,9 +129,13 @@ export class TileObjects {
   // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
   // `lookup`: the ground's (src/groundFile.js: kind, survey, hitZ), for the fallen leaves; without it there are none
   // `rails` false: the tracks' layer for the overhead line over them only, the rails being a line's own (#1145)
-  constructor(group, index, tiles, { layers = null, lookup = null, rails = true } = {}) {
+  // `near`: the world's NearBatches (src/nearbatch.js): the street detail and furniture drawn near the camera only, by
+  // the line world's rule (without it every instance of a held tile is drawn: 22 tiles' of line 17 at Národní divadlo
+  // were 290 draw calls and 0.6 M triangles more than the line's own, #1145)
+  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null } = {}) {
     this.layers = layers && new Set(layers);
     this.rails = rails;
+    this.near = near;
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -272,7 +276,7 @@ export class TileObjects {
   // nothing asked for is still on its way (the page's tests wait for it)
   get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
-  _drop(ms) { for (const m of ms) { this.group.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
+  _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
 
   async _file(t, layer) {
     const r = await fetch(`data/tiles/${t.name}.${layer}.bin?d=${t[layer].digest}`);
@@ -319,8 +323,9 @@ export class TileObjects {
     const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
-    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground), buildShelters(data, ground)]) {
-      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
+    // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
+    for (const g of [buildStreetDetail(data, ground, this.near), await buildFurniture(data, ground, this.near), buildShelters(data, ground)]) {
+      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
     return out;

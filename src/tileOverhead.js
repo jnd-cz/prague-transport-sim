@@ -147,6 +147,7 @@ export function buildOverhead(tracks, supports) {
     roses.forEach(([x, h, y], i) => { m.makeTranslation(x, h, -y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }
-  for (const o of out) { o.userData.part = 'catenary'; o.frustumCulled = false; }
+  // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
+  for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); }
   return { meshes: out, spans: drawn, arms, poles: poles.size, rosettes: roses.length, elsewhere, under };
 }
