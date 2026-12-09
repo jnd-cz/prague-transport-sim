@@ -1,6 +1,6 @@
 # The placement record: one layer of where everything stands, cut by tile and by edge, edited through overlays (#1150)
 
-Status: **proposed** (PR «PR»). Part 2 of the order (#1147). It decides with #1149 what a tile's objects file holds, and
+Status: **proposed** (PR #1171). Part 2 of the order (#1147). It decides with #1149 what a tile's objects file holds, and
 builds on [the city data model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is the
 city's and what lies in a tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed object)
 and [the tile container](2026-11-06-tile-container.md).
