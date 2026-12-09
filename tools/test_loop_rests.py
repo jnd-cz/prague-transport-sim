@@ -144,6 +144,33 @@ class City(unittest.TestCase):
         self.assertEqual(len(got), 4)
         self.assertEqual({n.split(" ")[0] for n in got}, {"first", "second"})   # (each place by its order along the way)
 
+    def test_vozovna_pankrác_holds_behind_its_zebra(self):
+        # (the maintainer, #1161: a zebra OSM lacks, 14-15 m along both tracks from the switch, given in loopTracks)
+        p = self.by[("Vozovna Pankrác", None)]
+        at = {1104: 14.3, 1105: 15.4}   # (m along each from the switch)
+        for t in p["tracks"]:
+            self.assertGreater(t["front"], at[t["edge"]] + LR.FOOT_HALF + LR.MARGIN - 0.2, t)
+
+    def test_ústřední_dílny_waits_on_the_opposite_loop(self):
+        # (the maintainer, #1161: line 11 on 95's loop where its own would hold it, passengers off at 95's stop, on at
+        # 11's other, U807Z7P on 2390)
+        p = self.by[("Ústřední dílny DP", None)]
+        rec = next(iter(p["off"]["U807Z4P>U807Z3P"].values()))
+        self.assertEqual(rec["miss"], "arrival and departure")
+        self.assertEqual(rec["board"][0], 2390)
+        self.assertEqual(rec["alight"][0], p["tracks"][int(next(iter(p["off"]["U807Z4P>U807Z3P"])))]["edge"])
+
+    def test_platforms_wait_behind_their_platform(self):
+        # (the maintainer, #1161: Čechovo náměstí's D, its platform drawn by the next edge; Sídliště Řepy's C, its stop
+        # past its platform's end; Vysočanská's A, a street stop with none: a tram's length back)
+        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6), ("Vysočanská", 2145)):
+            t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
+            self.assertGreater(abs(t["stop"] - t["front"]), 10.0, (name, t))
+            self.assertGreater(t["pull"], 0.0, (name, t))
+
+    def test_libuš_is_a_dead_end(self):
+        self.assertTrue(any(t.get("stub") for t in self.by[("Libuš", None)]["tracks"]))
+
     def test_bílá_labuť_rests_on_its_loop_between_the_zebras(self):
         # (the maintainer, #1161: in the single-track loop nearer Florenc between its two zebras, not on the street; the
         # flyover over it is no crossing, the switch to 1442 that no line runs is stood over)

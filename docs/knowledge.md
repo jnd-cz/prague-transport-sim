@@ -3124,18 +3124,20 @@ Review these when realism matters; most move into the build in M2.
   leaving later; placing it, that track comes before one with room for it (Radlická's long 4/5 behind 4/3, the other
   track for the short 4/1 and 4/4). The maintainer's review of the termini (#1161, 2026-12-09): a loop's tracks may
   part before or after its platforms (Slivenec three, its outer one 23-29 m off the others; Nádraží Podbaba two
-  pairs one after the other); a track off the timetable's platforms (`off`, a spare) passes a platform and runs the
-  loop's way (Nádraží Hostivař's third track, Královka's middle, where line 23 was seen), not yet used: a tram
-  resting there would arrive or leave at another platform. On a platform track the first one waits behind its
-  platform, its car clear of the switch before it (OSM's platform, the placement's rear end), and where the queue
-  runs out of room the ones waiting pull up onto it, short of the stop sign (`pull`, 5 m short: a guess). Libuš's dead
-  end lets the last in leave first: a tram that one coming after it will overtake goes a pair's length deep. Where a
-  run's next trip leaves from where the last ended (a line's number changing at Nádraží Holešovice, Nákladové nádraží
-  Žižkov) it does so at once. On 2026-10-21's feed: 40 termini, 26 with tracks side by side (61 tracks); 6,077
-  waits, 585 on another track than the line's, 192 stopping short of a full terminus before their last stop, 28 held
-  behind one leaving later (332 min; 48 and 503 before the review): nearly all where one track serves the turn
-  (Nádraží Hostivař's line 22 11, Řepy 4, Petřiny, Ústřední dílny 3, Vozovna Pankrác's 18 two for 60 min behind one
-  staying 51 min, Lehovec 2; Dědina and Spořilov one each).
+  pairs one after the other). Where the turn's own tracks would hold a tram a minute or more it takes a spare
+  (`off`): another line's track of the terminus (Vozovna Pankrác, Petřiny), the opposite loop (Ústřední dílny DP's
+  11 on 95's), one no line rests on (Nádraží Hostivař's inner loop, its own platform), each passing a platform and run
+  the loop's way; its trip in leaves its route after the stop before its last for the spare's platform, its next trip
+  starts at the platform it boards at and joins its route at its second stop. On a platform track the first one
+  waits behind its platform, its car clear of the switch before it (the placement's rear end, the stop's platform in
+  `city.stops.json`, OSM's; a street stop's a tram's length back), and where the queue runs out of room the ones
+  waiting pull up onto it, short of the stop sign (`pull`, 5 m short: a guess). Crossings OSM lacks come from
+  `loopTracks` (Vozovna Pankrác's zebra). Libuš's dead end lets the last in leave first: a tram that one coming after
+  it will overtake goes a pair's length deep. Where a run's next trip leaves from where the last ended (a line's
+  number changing at Nádraží Holešovice, Nákladové nádraží Žižkov) it does so at once. On 2026-10-21's feed: 40
+  termini, 26 with tracks side by side (61 tracks); 6,077 waits, 610 on another track than the line's, 25 on a spare,
+  178 stopping short of a full terminus before their last stop, 3 held behind one leaving later (12 min; 48 and 503
+  before the review): Dědina 7, Spořilov 4 (two arriving in one minute) and Vozovna Kobylisy 1.
   `restStats()`
   and the free ride's console
   give the counts.

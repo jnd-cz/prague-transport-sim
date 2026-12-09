@@ -170,9 +170,9 @@ def main():
         check(rest["stands"] >= 6000 and rest["plain"] == 0, f"waits on the termini's tracks: {rest}")
         # (held behind a tram that leaves after it: the timetable plans trams arriving later to leave first, which the real
         # termini let pass where the graph has no track for it, #1161: 46 trams, 489 min on 2026-10-21's feed; 28, 332
-        # min with the tracks chosen ahead, Libuš's dead end last in first out and the chosen track before a full one,
-        # nearly all at termini with one track for the turn; more points at a rule gone wrong)
-        check(rest["held"] <= 35 and r["lateHeld"] <= 6, f"{rest['held']} trams held behind one leaving later, {r['lateHeld']} late for it")
+        # min with the tracks chosen ahead, Libuš's dead end last in first out and the chosen track before a full one;
+        # 3, 12 min with the spare tracks; more points at a rule gone wrong)
+        check(rest["held"] <= 8 and r["lateHeld"] <= 6, f"{rest['held']} trams held behind one leaving later, {r['lateHeld']} late for it")
         w = r["waits"]
         check(w["samples"] > 100000 and w["on"] == 0, f"{w['on']} times two waiting trams on one another over {w['samples']} samples: {w['ex']}")
         check(w["pullOut"] <= 5, f"{w['pullOut']} times a tram fresh out of its depot on a waiting one")

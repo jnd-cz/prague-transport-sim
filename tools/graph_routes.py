@@ -462,8 +462,8 @@ def loop_tracks(truth=None):
     facts = json.load(open(path, encoding="utf-8")).get("loopTracks", {}).get("places", [])
     f, out = Frame(), []
     for x in facts:
-        regular = {str(v) for t in x["tracks"] for v in t.get("lines", ())}
-        for t in x["tracks"]:
+        regular = {str(v) for t in x.get("tracks", ()) for v in t.get("lines", ())}
+        for t in x.get("tracks", ()):   # (a place may give only crossings OSM lacks, tools/loop_rests.py)
             lines = {str(v) for v in t.get("lines", ())} | {str(v["line"]) for v in t.get("diverted", ())
                                                             if str(v["line"]) not in regular}
             out.append({"terminus": x["terminus"], "arrive": x.get("arrive", x["terminus"]), "lines": lines,

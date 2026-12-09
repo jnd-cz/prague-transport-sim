@@ -10479,6 +10479,19 @@
      }
     ],
     "source": "maintainer, #1161 (2026-12-09): line 23's trams seen resting on both the inner track (its platform) and the middle one the weekend before (2026-12-05/06); the outer track a spare. The points lie one on each, at their middles."
+   },
+   {
+    "terminus": "Vozovna Pankrác",
+    "crossings": [
+     {
+      "at": [
+       50.0566838,
+       14.4376005
+      ],
+      "kind": "footway"
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): the trams hold a bit back behind the zebra at the loop's west end, where its two tracks meet; OSM draws no crossing over the tracks there. The point from the stripes on the 2025 aerial (the switch 14-15 m ahead of it along both tracks)."
    }
   ]
  },
