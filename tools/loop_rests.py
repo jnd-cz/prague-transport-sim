@@ -74,6 +74,9 @@ FOOT_HALF = 2.0  # m: a footway's crossing half as wide (a zebra 3-4 m)
 LANE = 3.25      # m: a lane, for a road's half width where it crosses (at least 3 m)
 SHORTEST = 40.0  # m: a resting track's stretch at least this long (a crossover's legs 10-20 m)
 PLATFORM = "platform"
+REAR_NEAR = 5.0  # m: a platform reaching this near a stop point is the stop's
+BEHIND = 1.0     # m: a tram waiting for its platform stands this far behind it (the maintainer, #1161: behind the
+                 # platform's end, onto it when it is time to leave)
 ORDER = ["first", "second", "third"]
 SIDES = set(ORDER)
 
@@ -280,7 +283,17 @@ def end_of(lines, r, i):
     return (p.x, p.y)
 
 
-def loop_tracks(lengths, passes, oneway, lines, pairs):
+def heading(lines, e, d, q):
+    """The unit heading (x, y) a tram runs edge e the way d (1 along its points, -1 against) at the point nearest q."""
+    ln = lines[e]
+    t = ln.project(q)
+    a, b = ln.interpolate(max(0.0, t - 2.0)), ln.interpolate(min(ln.length, t + 2.0))
+    dx, dy = (b.x - a.x) * d, (b.y - a.y) * d
+    m = math.hypot(dx, dy) or 1.0
+    return dx / m, dy / m
+
+
+def loop_tracks(lengths, passes, oneway, lines, pairs, plat=frozenset()):
     """{k: [(edge, dir, name, behind, stretch, off)]} for each pair k of `pairs` ([(route a, route b)], the turns onto
     one first stop): the tracks its trams may rest on between a's end and b's first stop, found over the ways round of
     all the pairs (lines arriving on tracks of their own, Sídliště Petřiny's 1 on the outer and 2 on the inner, have a
@@ -288,10 +301,14 @@ def loop_tracks(lengths, passes, oneway, lines, pairs):
     before a's end to FORWARD m past b's first stop. Each the last edge of its stretch (the edges next to the named one
     on its way that the same ways run, and no other), the way it is run, the track's name, the metres of the stretch
     before that edge, the stretch [(edge, dir)] and `off`: None, or the platforms a tram resting there misses, "arrival"
-    (its way leaves a's before a's last stop), "departure" (it joins b's past b's first stop) or both."""
+    (its way leaves a's before a's last stop), "departure" (it joins b's past b's first stop) or both. A track off the
+    platforms is one only where a platform (`plat`: the edges platforms lie along) lies on a way through it between a's
+    and b's routes, and where it runs the way the nearest track found runs: a track with no platform, or one run against
+    the loop, is no place for a tram in service (Spořilov's middle track, Starý Hloubětín's inner one: the maintainer,
+    #1161)."""
     from shapely.geometry import Point
     dirs, ways, whose = {}, [], []
-    xways, xwhose, rems, deps = [], [], [], []
+    xways, xwhose, rems, deps, own = [], [], [], [], []
     for k, (a, b) in enumerate(pairs):
         fs = from_stop(b)
         for w in ways_round(lengths, passes, oneway, a["edges"], fs, dirs):
@@ -299,6 +316,7 @@ def loop_tracks(lengths, passes, oneway, lines, pairs):
             whose.append(k)
         rem, on = cut_route(a["edges"], BACK), past(fs, FORWARD)
         rems.append(rem)
+        own.append({e for e, *_ in a["edges"]} | {e for e, *_ in b["edges"]})
         deps.append(None if fs[0][0] == on[0][0] else fs[0][0])   # (the first stop's edge, unless the ways end on it)
         for w in ways_round(lengths, passes, oneway, [rem[0][:3] + (rem[0][2],)], on, dirs):
             xways.append(w)
@@ -324,8 +342,18 @@ def loop_tracks(lengths, passes, oneway, lines, pairs):
     inner = {e for w in ways for e in w}
     xnamed = tracks_of(xways, lines, dirs)
     base = set(named) or set(xnamed)   # (beside platforms only: beside another of the longer ways' tracks)
+    def served(x):   # (a platform on a way through x, off the arriving and departing routes)
+        return any(plat & (set(w) - own[xwhose[i]]) for i, w in enumerate(xways) if x in w)
+
+    def along(x):   # (run the way the nearest track beside it runs)
+        y = min((y for y in base if y != x), key=lambda y: lines[y].distance(mid(x)), default=None)
+        if y is None:
+            return True
+        q = mid(x)
+        (ax, ay), (bx, by) = heading(lines, x, dirs.get(x, 1), q), heading(lines, y, dirs.get(y, 1), q)
+        return ax * bx + ay * by > 0
     extra = [x for x in xnamed if x not in inner and min(mid(x).distance(p) for p in ends) <= NEAR
-             and any(y != x and side_by_side((x, y), lines) <= SIDE for y in base)]
+             and any(y != x and side_by_side((x, y), lines) <= SIDE for y in base) and served(x) and along(x)]
     if extra and not named:   # (beside platforms only: named among all the longer ways' tracks)
         named = {x: xnamed[x] for x in extra}
     elif extra:
@@ -509,6 +537,24 @@ def single_track(lengths, passes, oneway, lines, way_pairs, pt, cross, used=None
              "_stretch": edges}, ks)
 
 
+def platform_rear(stop, e, d, off, plats, lines):
+    """Where along edge e a stop's platform begins, for a tram running it the way d towards its stop point `off`: the
+    placement's rear end (`p0`) where it gives one, else the rear of the platform OSM draws along e whose front end lies
+    nearest the stop, within REAR_NEAR m (Vozovna Kobylisy's B: 33-65 m along its track, beside one of 21-169 m); None
+    where none is known."""
+    from shapely.geometry import Point
+    if stop and stop.get("p0") and stop["p0"][0] == e:
+        return stop["p0"][1]
+    best = None
+    for q in plats.get(e, ()):
+        ts = [lines[e].project(Point(x, y)) for x, y in q["p"]]
+        lo, hi = min(ts), max(ts)
+        head, rear = (hi, lo) if d > 0 else (lo, hi)
+        if abs(head - off) <= REAR_NEAR and (best is None or abs(head - off) < best[0]):
+            best = (abs(head - off), rear)
+    return best and best[1]
+
+
 def platform_room(lengths, passes, e, d, off):
     """A platform's room: its edge behind the stop, and the edge before that where only one leads into it."""
     room = off if d > 0 else lengths[e] - off
@@ -563,7 +609,7 @@ def facts_at(place, tracks, lines, frame, truth):
         regular = {str(v) for t in p["tracks"] for v in t.get("lines", ())}
         for t in p["tracks"]:
             pts = [Point(*map(float, frame.xy(la, lo))) for la, lo in t.get("at", ())]
-            loop = [i for i, k in enumerate(tracks) if k["name"] != PLATFORM]
+            loop = list(range(len(tracks)))   # (a platform too: Královka's 23 rests on its inner track, its platform)
             near = lambda j, q: min(lines[x].distance(q) for x, _ in tracks[j].get("_stretch") or [(tracks[j]["edge"], 0)])  # noqa: E731
             hit = sorted({i for q in pts for i in [min(loop, key=lambda j: near(j, q), default=None)]
                           if i is not None and near(i, q) <= R.REST_NEAR})
@@ -644,6 +690,10 @@ def build(root=ROOT, gtfs=None):
     routes = {r["shape"]: r for r in rs["routes"] if r["status"] == "covered" and r["edges"] and r["stops"]}
     turns, names = turns_of(gtfs or R.GTFS, truth.get("singleCars", {}))
     cross = crossings_of(json.load(open(os.path.join(root, "data", "city.roads.json"), encoding="utf-8")))
+    plats = {}
+    for q in json.load(open(os.path.join(root, "data", "city.platforms.json"), encoding="utf-8"))["platforms"]:
+        plats.setdefault(q["edge"], []).append(q)
+    placed = {q["id"]: q for q in json.load(open(os.path.join(root, "data", "city.placement.json"), encoding="utf-8"))["stops"]}
 
     places = {}
     for t in turns:   # (the places, their turns by their stops and their shapes, and the waits)
@@ -661,7 +711,7 @@ def build(root=ROOT, gtfs=None):
     for place in places.values():   # (the tracks, over the ways round onto each first stop)
         for sb, by in place["pairs"].items():
             pairs = list(by)
-            found = loop_tracks(lengths, passes, oneway, lines, [(routes[x], routes[y]) for x, y in pairs])
+            found = loop_tracks(lengths, passes, oneway, lines, [(routes[x], routes[y]) for x, y in pairs], frozenset(plats))
             for k, (x, y) in enumerate(pairs):
                 b, idx = routes[y], place["turns"].setdefault(by[(x, y)], [])
                 head = b["edges"][0]
@@ -674,21 +724,34 @@ def build(root=ROOT, gtfs=None):
                 for tr in trs:
                     e, d, name = tr[0], tr[1], tr[2]
                     i = next((j for j, q in enumerate(place["tracks"]) if q["edge"] == e and q["dir"] == d
-                              and (name != PLATFORM or abs(q["front"] - tr[3]) <= 5.0)), None)
+                              and (name != PLATFORM or abs(q.get("stop", q["front"]) - tr[3]) <= 5.0)), None)
                     if i is None:
                         if name == PLATFORM:
                             front, room = tr[3], platform_room(lengths, passes, e, d, tr[3])
                             length = room
+                            # (behind its platform where the trams arrive elsewhere: they move onto it to leave)
+                            za = routes[x]["edges"][-1]
+                            rear = platform_rear(placed.get(sb), e, d, tr[3], plats, lines)
+                            # (the trams arriving at it already, either way: a stub's, Libuš's, they leave the way they came)
+                            arrived_on = za[0] == e and rear is not None and (za[3] - rear) * d > -REAR_NEAR
+                            # (and one car fits behind it on its own edge, clear of the switch before: not Bílá Hora's
+                            # 22, its platform 6 m past one)
+                            fits = rear is not None and (rear if d > 0 else lengths[e] - rear) >= CLEAR + SINGLE + BEHIND
+                            if rear is not None and fits and not arrived_on and 0 < (tr[3] - rear) * d < room:
+                                stop_at = tr[3]
+                                front = rear - d * BEHIND
+                                room -= abs(stop_at - front)
                         else:
                             front, room = track_room(lengths, e, d, head[2] if head[0] == e and head[1] == d else None, tr[3])
                             length = tr[3] + lengths[e]
                             if len(tr) > 5 and tr[5] is not None and room < SINGLE:
                                 continue   # (off the platforms and too short for a car)
                         place["tracks"].append({"edge": e, "dir": d, "front": round(front, 2), "room": round(room, 1),
+                                                **({"stop": round(tr[3], 2)} if name == PLATFORM and abs(front - tr[3]) > 0.5 else {}),
                                                 "length": round(length, 1), "name": name,
                                                 **({"_stretch": tr[4]} if len(tr) > 4 else {})})
                         i = len(place["tracks"]) - 1
-                    elif name == PLATFORM and (tr[3] - place["tracks"][i]["front"]) * d < 0:
+                    elif name == PLATFORM and "stop" not in place["tracks"][i] and (tr[3] - place["tracks"][i]["front"]) * d < 0:
                         place["tracks"][i]["front"] = tr[3]   # (the rearmost of the first stops on one edge: none behind it)
                     q, z = place["tracks"][i], routes[x]["edges"][-1]
                     if name != PLATFORM and z[0] == e and z[1] == d and (z[3] - q["front"]) * d > 0:
@@ -710,6 +773,12 @@ def build(root=ROOT, gtfs=None):
     out, calib = [], []
     for pk, place in sorted(places.items()):
         tracks = place["tracks"]
+        fact = facts_at(place, tracks, lines, frame, truth)
+        for ln, idx in fact.items():   # (a spare the facts give a line: one of its turns' tracks)
+            for key in place["keys"].get(ln, ()):
+                for i in idx:
+                    if i in place["off"].get(key, {}) and i not in place["turns"][key]:
+                        place["turns"][key].append(i)
         cands = {ln: {i for key in keys for i in place["turns"][key]} for ln, keys in place["keys"].items()}
         stats = {}
         for ln, w in place["waits"].items():
@@ -721,7 +790,6 @@ def build(root=ROOT, gtfs=None):
                          "car": round(max(c for _, _, c in w), 1),
                          "wait": round(statistics.median(b - a for a, b, _ in w)),
                          "interval": round(statistics.median(gaps)) if gaps else None, "turns": len(w)}
-        fact = facts_at(place, tracks, lines, frame, truth)
         rule_all = by_rule(stats, tracks, cands)
         rule = by_rule({ln: s for ln, s in stats.items() if ln not in fact}, tracks, cands)
         per = {}

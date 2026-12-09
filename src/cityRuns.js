@@ -25,7 +25,10 @@
 //   the run stays with the tram while it is out of its depot, and a terminus lets the trams pass each other by its
 //   tracks): before the day is planned, the timetable's turns are played through in the order the trams arrive, each
 //   onto the track of its terminus that, with the queues played on until it leaves, holds the fewest trams behind one
-//   leaving after them (`_reshuffle`), the line's own among equals. That track is the plan's first choice.
+//   leaving after them (`_reshuffle`), the line's own among equals. That track is the plan's first choice. A platform
+//   track whose trams wait behind their platform (`stop` in the file: they move onto it `approach` s before leaving,
+//   the maintainer, #1161) frees its place as a loop track does; one whose trams wait at the stop, when they leave.
+//   The file's spare tracks (`off`) are not used: a tram resting there would leave from another platform.
 // - **The times between stops:** the feed's departures (`calls`), whole minutes, a run of stops sharing one spread by
 //   their metres; the tram stands DWELL s before each where the time leaves it, accelerating and braking at ACC up to
 //   VMAX between. Where the feed's time is shorter than that, the tram runs late until the next slack gives it back,
@@ -516,7 +519,9 @@ export class Fleet {
     const ready = Math.max(cur, ta);
     v._moves.push({ kind: 'rest', segs: [C], t0: t, t1: ready, legs, place: p.name, track: tr.name });
     // (`free`: when it leaves the track, the first stop's own when it departs; `gone`: when it departs, set with its trip)
-    const stand = { v, len, free: tr.name === 'platform' ? Infinity : Math.max(L, ta), gone: Infinity, platform: tr.name === 'platform', ready };
+    // (a platform track whose trams wait behind the platform, `stop` its stop: as a loop track, free as it moves on)
+    const atStop = tr.name === 'platform' && tr.stop === undefined;
+    const stand = { v, len, free: atStop ? Infinity : Math.max(L, ta), gone: Infinity, platform: atStop, ready };
     if (!this.queues.has(key)) this.queues.set(key, []);
     this.queues.get(key).push(stand);
     return stand;

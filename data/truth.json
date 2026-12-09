@@ -10457,6 +10457,28 @@
      }
     ],
     "source": "maintainer, #1161 (2026-12-09): the trams wait in the single-track loop nearer Florenc, between its two zebra crossings, not on the street (the point: edge 1421 of graph 5aebb959, 30 m past the zebra at the park's corner; the other zebra is east of the flyover)"
+   },
+   {
+    "terminus": "Královka",
+    "tracks": [
+     {
+      "name": "inner and middle",
+      "at": [
+       [
+        50.0847375,
+        14.3801076
+       ],
+       [
+        50.0847091,
+        14.3802834
+       ]
+      ],
+      "lines": [
+       "23"
+      ]
+     }
+    ],
+    "source": "maintainer, #1161 (2026-12-09): line 23's trams seen resting on both the inner track (its platform) and the middle one the weekend before (2026-12-05/06); the outer track a spare. The points lie one on each, at their middles."
    }
   ]
  },
