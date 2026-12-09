@@ -269,6 +269,7 @@ async function buildCity() {
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
+  if (objects && (params.has('bot') || params.has('keepgeo'))) await objects.whole(); // (the checks read the whole line)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
   // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
   if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));

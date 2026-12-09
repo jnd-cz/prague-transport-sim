@@ -51,12 +51,13 @@ STATE = """async () => {
   const snow = crowns();
   window.world.userData.setWeather('dry');
   const again = crowns();
-  const litHidden = [];
+  const litHidden = [], decks = [0, 0];
+  for (const ms of O.held.values()) for (const m of ms) if (m.userData.part === 'decks') { decks[0]++; if (m.userData.surface === 'dtm') decks[1]++; }
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
     wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo,
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
-    dry, leaves, snow, again, lit, litHidden, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
+    dry, leaves, snow, again, lit, litHidden, decks, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
 }"""
 
 
@@ -124,6 +125,8 @@ def main():
         check(not [u for u in fetched if u.endswith((".geo.json", ".bld.bin"))], f"nor fetched: {[u for u in fetched if u.endswith(('.geo.json', '.bld.bin'))]}")
     if index["layers"].get("buildings", {}).get("bridges") == 1:
         check(t["buildings"] < 50 and r["lineBuildings"] == 0, f"nor a bridge model: 'buildings' {t['buildings']:.0f} ms, {r['lineBuildings']} meshes")
+    if "decks" in more:   # (what carries the rails on a bridge, to the checks: tools/lint.js railSupport)
+        check(r["decks"][0] > 0 and r["decks"][0] == r["decks"][1], f"the tiles' decks are surveyed surfaces to the checks: {r['decks'][1]} of {r['decks'][0]} meshes marked")
     check(r["times"]["trees"] == 0 and not r["treeLog"] and r["lineTrees"] == 0, f"the page builds no tree ({r['times']['trees']} ms, {r['lineTrees']} of its own meshes)")
     check((drawn & has) <= held, f"every tile the ground draws has its objects: missing {sorted((drawn & has) - held)[:4]}")
     check(want <= held and len(held) > len(drawn & has), f"and every tile to the fog's end round the camera: {len(held)} held, {len(drawn & has)} of them drawn in detail")

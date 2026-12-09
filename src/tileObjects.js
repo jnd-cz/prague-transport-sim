@@ -48,6 +48,7 @@ import { buildOverhead, pieces } from './tileOverhead.js';
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
+const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (a tile's files, as _load reads them)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
@@ -254,6 +255,17 @@ export class TileObjects {
     }
   }
 
+  // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
+  // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
+  // the decks of the tiles round the start only: the crossing check 0 rail samples on line 23, #1145)
+  async whole() {
+    for (;;) {
+      this.tick();
+      if (this.settled) return;
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+  }
+
   // nothing asked for is still on its way (the page's tests wait for it)
   get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
@@ -336,6 +348,15 @@ export class TileObjects {
       m.updateMatrix();
       m.matrixAutoUpdate = false;
       Object.assign(m.userData, { part, own: true });
+      // (a deck is a surveyed surface to the checks, as a line's own was, src/groundDraw.js buildDtm: tools/lint.js
+      // reads what carries the rails; with ?keepgeo each run's class, the level 1, for tools/bench/crossingSlab.js)
+      if (part === 'decks') {
+        m.userData.surface = 'dtm';
+        if (KEEP && header.classes) {
+          let f = 0;
+          m.userData.surfaceRanges = header.runs.map(([n], k) => [f, (f += n / 3), header.classes[k], 1, null]);
+        }
+      }
       out.push(m);
     }
     this.fetched[part] += 1;
