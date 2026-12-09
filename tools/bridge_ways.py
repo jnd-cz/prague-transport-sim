@@ -27,6 +27,12 @@ own points (those within 1 m of its line) and of them within 1.5 m the lowest fa
 builtWays), as the models' rule takes it at the point: a footbridge at 190 m a metre beside a deck at 197 m (line 17,
 Troja) finds its own.
 Where no model answers there is no point: the survey's deck or the span between the ends answers there.
+
+**The survey's decks** (data/city.dtm.json, as the tiles draw them: tools/tile_decks.py) are exact, the models coarse:
+a face within SNAP m of a deck of the way's kind at the point (a road's, CAR_DECKS; a footway's, FOOT_DECKS) takes the
+deck's height. The models lie a median 1.07 m off the survey's road decks at the roads' points (6,295 points; 0.84 m
+with the slab rule), and a page reads the survey only along its own line: line 37's roads on a bridge ran 1.1 m under
+the deck the tiles draw (#1145).
 """
 import json
 import math
@@ -44,6 +50,10 @@ OUT = os.path.join(ROOT, "data", "city.bridgeways.json")
 STEP = 2.0          # m between a chain's points
 UNDER, OVER, FLOOR = 3.0, 15.0, 1.5   # m: the deck from this far under the span to this far over it, this far over the ground
 LEVEL = 0.8         # a face whose normal is this near upright is a deck's (src/terrain.js bridgeModel)
+SLAB = 1.2          # m: under a road, a face with another this near over it is a slab's underside (`faces`)
+SNAP = 2.0          # m: a face this near the survey's deck of the way's kind at the point is that deck (`snap`)
+CAR_DECKS = ("road", "parking")
+FOOT_DECKS = ("paved", "sidewalk", "stairs", "cycle", "island", "median")
 CELL = 10.0
 
 
@@ -81,17 +91,53 @@ class Models:
         zs = [z for z in self.surfaces(x, y) if max(span - UNDER, floor) < z < span + OVER]
         return min(zs) if zs else None
 
-    def faces(self, x, y, floor=-math.inf):
+    def faces(self, x, y, floor=-math.inf, slab=0.0):
         """The level faces' heights at (x, y) over `floor`, lowest first, one within 5 cm of another left out. (Both a
         slab's top and its underside: the models' faces are wound either way, and a footbridge's box runs from its
         walkway to its handrail, so which is the deck is the page's rule, the lowest in the window, as with the line's
-        models. Taking the top of two within 1.2 m put line 9's roads on a bridge 0.5 m up onto the survey's deck, but
-        Královka's footway 0.5 m over the survey's walkway and a footbridge of line 22 on a face 0.6 m over its walkway.)"""
+        models.) With `slab` (a road's chain) of faces stacked each within `slab` m of the next only the top is kept:
+        the lowest was a deck slab's underside, and the road ran under its own deck (lint deckClip, 7 places on lines
+        17 / 22 / 37, 0.19-1.15 m; line 9's roads 0.5 m under the survey's deck). Not a footway's: Královka's footway
+        came 0.5 m over the survey's walkway, a footbridge of line 22 0.6 m over its own (#1145)."""
         out = []
         for z in sorted(z for z in self.surfaces(x, y) if z > floor):
             if not out or z - out[-1] > 0.05:
                 out.append(z)
+        if slab > 0:
+            tops = []
+            for z in out:
+                if tops and z - tops[-1] <= slab:
+                    tops[-1] = z
+                else:
+                    tops.append(z)
+            out = tops
         return out
+
+
+def snap(points, decks, classes, r=SNAP):
+    """(the points with each face within r m of the survey's deck of `classes` there at that deck's height, how many
+    points took one): `points` [(x, y, [z, ...])], `decks` tools/tile_decks.Decks."""
+    if not points or decks is None:
+        return points, 0
+    pi, di, z = decks.hits([p[0] for p in points], [p[1] for p in points])
+    sv = {}
+    for i, j, h in zip(pi.tolist(), di.tolist(), z.tolist()):
+        if decks.cls[j] in classes:
+            sv.setdefault(i, []).append(h)
+    out, n = [], 0
+    for i, (x, y, zs) in enumerate(points):
+        if i in sv:
+            got = []
+            for f in zs:
+                s = min(sv[i], key=lambda v: abs(v - f))
+                got.append(s if abs(s - f) <= r else f)
+            n += got != list(zs)
+            zs = []
+            for f in sorted(got):
+                if not zs or f - zs[-1] > 0.05:
+                    zs.append(f)
+        out.append((x, y, zs))
+    return out, n
 
 
 def tile_bridges(index, root=ROOT):
@@ -112,9 +158,10 @@ def tile_bridges(index, root=ROOT):
     return np.concatenate(out).reshape(-1, 3, 3) if out else np.zeros((0, 3, 3))
 
 
-def chain_points(line, ground, models):
+def chain_points(line, ground, models, slab=0.0):
     """A chain's points every STEP m where the models have a level face FLOOR m or more over the ground, each with those
-    faces: [(x, y, [z, ...])]; `ground(xs, ys)` heights. The window between the chain's ends is the page's to apply,
+    faces (a road's: `slab`, Models.faces): [(x, y, [z, ...])]; `ground(xs, ys)` heights. The window between the chain's
+    ends is the page's to apply,
     with its own chain's ends (the city's roads branch where a line's do not: a chain of the build ended lower than
     line 17's on Barrandovský most, and its window passed under the deck the line's road lies on)."""
     acc = [0.0]
@@ -127,7 +174,7 @@ def chain_points(line, ground, models):
     ys = np.interp(s, acc, [p[1] for p in line])
     out = []
     for x, y, g in zip(xs.tolist(), ys.tolist(), np.asarray(ground(xs, ys), float).tolist()):
-        zs = models.faces(x, y, g + FLOOR if math.isfinite(g) else -math.inf)
+        zs = models.faces(x, y, g + FLOOR if math.isfinite(g) else -math.inf, slab)
         if zs:
             out.append((x, y, zs))
     return out
@@ -137,6 +184,7 @@ def build(root=ROOT, log=print):
     import city_osm
     import ground_at
     import sources
+    import tile_decks
     from tile_objects import CityGround
     t0 = time.time()
     index = tile_file.load_index(root)
@@ -147,14 +195,22 @@ def build(root=ROOT, log=print):
     chains = ground_at.chain_ways(roads, "b")
     log(f"{len(models.T)} level faces of the tiles' bridge models, {len(chains)} chains of ways on bridges ({time.time() - t0:.0f} s)")
     ground = CityGround(index, root)
-    pts, carried = [], 0
-    for line, _, _ in chains:
-        p = chain_points(line, ground, models)
+    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as fh:
+        decks = tile_decks.Decks(json.load(fh)["areas"], tile_decks.city_tracks(root))
+    pts, carried, snapped = [], 0, 0
+    for line, _, ways in chains:
+        # (a chain of roads alone: its deck the top of a slab, on the survey's road deck; a footway's the lowest face,
+        # on the survey's footway deck; one of both on either)
+        car = [bool(roads[k].get("c")) for k in ways]
+        p = chain_points(line, ground, models, SLAB if all(car) else 0.0)
+        p, k = snap(p, decks, CAR_DECKS if all(car) else FOOT_DECKS if not any(car) else CAR_DECKS + FOOT_DECKS)
         carried += bool(p)
+        snapped += k
         pts += [[round(x, 2), round(y, 2), *(round(z, 2) for z in zs)] for x, y, zs in p]
     prov = sources.stamp("bridge_ways.py", {"points": sources.single("structures", "mosty3d", len(pts), "points")}, root=root)
     out = {"format": 3, "graph": graph, "step": STEP, "points": sorted(pts), "provenance": prov, "attribution": sources.attribution(prov)}
-    log(f"{len(pts)} points of {carried} of the {len(chains)} chains under a model's level face ({time.time() - t0:.0f} s)")
+    log(f"{len(pts)} points of {carried} of the {len(chains)} chains under a model's level face, {snapped} of them on the survey's deck "
+        f"({time.time() - t0:.0f} s)")
     return out
 
 

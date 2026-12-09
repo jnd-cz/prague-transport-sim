@@ -43,6 +43,14 @@ class Faces(unittest.TestCase):
         m = bw.Models(slab(0, 30, -2, 2, 190.0) + slab(0, 30, -2, 2, 190.02) + slab(0, 30, -2, 2, 197.0) + slab(0, 30, -2, 2, 185.5))
         self.assertEqual([round(z, 2) for z in m.faces(15, 0, 186.0)], [190.0, 197.0])
 
+    def test_under_a_road_a_slab_is_its_top(self):
+        # (a road bridge's slab from 206.0 to 207.1 with a face at 206.4 inside it, a gantry's top at 212: under a road's
+        # chain the slab's top, 207.1, and the gantry; a footway's keeps every face)
+        m = bw.Models(slab(0, 30, -2, 2, 206.0) + slab(0, 30, -2, 2, 206.4) + slab(0, 30, -2, 2, 207.1) + slab(0, 30, -2, 2, 212.0))
+        self.assertEqual([round(z, 2) for z in m.faces(15, 0, 201.5, bw.SLAB)], [207.1, 212.0])
+        self.assertEqual([round(z, 2) for z in m.faces(15, 0, 201.5)], [206.0, 206.4, 207.1, 212.0])
+        self.assertEqual(bw.chain_points([[0.0, 0.0], [30.0, 0.0]], ground(), m, bw.SLAB)[0][2][0], 207.1)
+
 
 class Chain(unittest.TestCase):
     def test_a_chain_s_points_where_a_model_stands_over_it_with_its_faces(self):
@@ -62,6 +70,22 @@ class Chain(unittest.TestCase):
         # between its own ends decides)
         m = bw.Models(slab(0, 30, -2, 2, 202.7))
         self.assertEqual(len(bw.chain_points([[-10.0, 0.0], [40.0, 0.0]], ground(187.0), m)), 16)
+
+
+class Snap(unittest.TestCase):
+    def test_a_face_near_the_surveys_deck_of_its_kind_is_that_deck(self):
+        # (a road's points over a surveyed road deck at 208.3 and a footway's at 203.0 beside it: a face 1.1 m under the
+        # road deck takes it, one 2.5 m off does not, the footway's deck is no road's; past the decks the faces stay)
+        import tile_decks
+        def area(x0, x1, z, c):
+            return {"l": 1, "c": c, "r": [[x0, -5, z], [x1, -5, z], [x1, 5, z], [x0, 5, z]]}
+        decks = tile_decks.Decks([area(0, 20, 208.3, "road"), area(20, 40, 203.0, "sidewalk")])
+        pts = [(10.0, 0.0, [207.2]), (12.0, 0.0, [205.8, 207.25]), (30.0, 0.0, [203.4]), (50.0, 0.0, [206.0])]
+        out, n = bw.snap(pts, decks, bw.CAR_DECKS)
+        self.assertEqual(n, 2)
+        self.assertEqual([[round(z, 2) for z in p[2]] for p in out], [[208.3], [205.8, 208.3], [203.4], [206.0]])
+        out, n = bw.snap(pts, decks, bw.FOOT_DECKS)
+        self.assertEqual((n, round(out[2][2][0], 2)), (1, 203.0))
 
 
 if __name__ == "__main__":

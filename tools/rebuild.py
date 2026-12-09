@@ -62,7 +62,7 @@ mesh of the current inputs is not there, city_terrain.py builds it first (13 min
 the buildings, walls and trees per tile on that ground, data/tiles/TILE.{buildings,trees,walls}.bin, step 5, and
 tile_tracks.py the tracks per tile, TILE.tracks.bin, tile_zebras.py the crossings' paint per tile, TILE.zebras.bin, tile_tunnels.py the tunnels through rock,
 TILE.tunnels.bin, tile_decks.py the survey's decks over the ground, TILE.decks.bin,
-bridge_ways.py the ways on bridges on the decks the tiles' models carry them at, data/city.bridgeways.json,
+bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
 TILE.features.bin, #31; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
