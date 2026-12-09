@@ -32,7 +32,9 @@ export class GameView {
     // over a track)
     this.platformGaps = [];
     // (the surveyed shelters first: a rule's shelter near one gives way; this.shelters: what was placed and why, #889)
+    // (with the city's tiles drawing them, their places from the city's placement: data.cityShelters, #1145)
     const surveyed = buildSurveyedShelters({ data: g.data, ground: route.ground, group: this.objects, log: this });
+    if (!g.data.features && g.data.cityShelters) surveyed.push(...g.data.cityShelters);
     buildPlatforms({ data: g.data, route, platforms: g.platforms, group: this.objects, log: this, surveyed });
     this.stopSigns = new Map(); // our stop -> its sign
     for (const st of g.stops) this.stopSigns.set(st, buildStop({ stop: st, data: g.data, route, group: this.objects, log: this, surveyed }));

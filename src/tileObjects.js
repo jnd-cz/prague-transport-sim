@@ -128,8 +128,10 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false) {
 export class TileObjects {
   // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
   // `lookup`: the ground's (src/groundFile.js: kind, survey, hitZ), for the fallen leaves; without it there are none
-  constructor(group, index, tiles, { layers = null, lookup = null } = {}) {
+  // `rails` false: the tracks' layer for the overhead line over them only, the rails being a line's own (#1145)
+  constructor(group, index, tiles, { layers = null, lookup = null, rails = true } = {}) {
     this.layers = layers && new Set(layers);
+    this.rails = rails;
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -147,6 +149,7 @@ export class TileObjects {
     // (a point's values in the tracks' files, in their order: x, y, z, tilt, lift, and the wire's height where the
     // build has it, tools/tile_tracks.py)
     this.trackFields = index.layers.tracks?.fields || ['x', 'y', 'z', 'tilt', 'lift'];
+    this.trackRoofs = !!index.layers.tracks?.roofs; // (the pieces' stretches under a structure: src/tileOverhead.js)
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
@@ -287,13 +290,13 @@ export class TileObjects {
     const placed = ft ? await this._features(ft.header) : [];
     const t0 = performance.now();
     out.push(...placed);
-    if (rails) out.push(...this._tracks(rails));
+    if (rails && this.rails) out.push(...this._tracks(rails));
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
       const feats = ft ? new Features(ft.header) : null;
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
-      const oh = buildOverhead(pieces(rails.header, A, this.trackFields), supports);
+      const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;

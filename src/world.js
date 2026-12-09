@@ -121,7 +121,8 @@ function styleOn(route, ground, n, x, y) {
 
 // `tileObjects`: what the city's tiles draw in this world's place (src/tileObjects.js, #1145), a set of 'buildings'
 // (with the trees), 'bridges' (the bridge models as the build cut them for the tiles), 'zebras' and 'decks' (the
-// survey's decks and roofs); false: the line's own, built here.
+// survey's decks and roofs), 'features' and 'overhead' (the street detail, furniture and shelters, the overhead line);
+// false: the line's own, built here.
 export async function buildWorld(scene, data, route, ground, onPart = null, { tileObjects = false } = {}) {
   const tiled = (part) => !!tileObjects && tileObjects.has(part);
   const group = new THREE.Group();
@@ -429,7 +430,8 @@ export async function buildWorld(scene, data, route, ground, onPart = null, { ti
 
   const trees = tiled('buildings') ? { setWeather() {} } : buildTrees(group, data, ground, trackDist);
   await mark('trees');
-  buildCatenary(group, data, route, ground, trackDist);
+  // (the city's tiles draw the overhead line: the spans along the route from the city's supports, for the signs, #1145)
+  buildCatenary(group, data, route, ground, trackDist, tiled('overhead') ? { supports: data.citySupports, draw: false } : {});
   await mark('catenary');
   window.worldTimes = times;
   console.log('world build (ms)', times);

@@ -89,7 +89,7 @@ const tiled = params.get('ground') === 'tiles'; // (the ground from the city's t
 // holds them, not built from the line's files at the start, #1145)
 const tileObjects = tiled && params.get('objects') === 'tiles';
 // (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
-for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin']), 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin', 'features.json']), 'dtm.json', 'signals.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
 if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/city.bridgeways.json'); }
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
@@ -171,7 +171,7 @@ ground.styles = styles;
 // the Mosty 3D decks anywhere (bridge ways off the route); with the tiles' models the decks the build found on them
 ground.model = data.bridgeWays ? builtWays(data.bridgeWays) : bridgeModel(data.geo);
 if (data.wire) ground.wire = wireFromFile(data.wire, data.tracks); // (the build's wire: no bridge model read for it, #1145)
-window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo, builtWays: !!ground.model?.fromBuild }; // (tools/test_line_tile_objects.py)
+window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo, builtWays: !!ground.model?.fromBuild, features: !!data.features }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
 route.ground = ground;
 
@@ -254,14 +254,20 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(WORLD_PARTS);
-  if (data.features) loadFurniturePack();
+  if (data.features || tileObjects) loadFurniturePack(); // (the tiles draw the furniture too, #1145)
   // (what the tiles of this build hold in the line's place: the bridge models where the build cut them for the tiles,
-  // the zebras' paint and the survey's decks where the index names their layers; the tunnels stay the line's, #1152)
+  // the zebras' paint and the survey's decks where the index names their layers; the street detail, furniture, shelters
+  // and the overhead line over the tracks where the city's placement has the supports, the line's feature layer not
+  // read, #1145; the tunnels stay the line's, #1152)
   const L = tileObjects ? groundFile.index.layers : {};
-  const fromTiles = tileObjects && new Set(['buildings', ...(L.buildings?.bridges === 1 ? ['bridges'] : []), ...['zebras', 'decks'].filter((l) => l in L)]);
+  const placed = tileObjects && !data.features && data.citySupports && L.features && L.tracks;
+  const fromTiles = tileObjects && new Set(['buildings', ...(L.buildings?.bridges === 1 ? ['bridges'] : []), ...['zebras', 'decks'].filter((l) => l in L),
+    ...(placed ? ['features', 'overhead'] : [])]);
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
+  window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   if (tileObjects) {
-    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l))], lookup: groundTiles.lookup });
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false });
     const setWeather = world.userData.setWeather;
     world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   }

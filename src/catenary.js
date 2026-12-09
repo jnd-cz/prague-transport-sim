@@ -11,10 +11,13 @@ import { FootprintIndex, SegmentIndex } from './worldMesh.js';
 // track. Where one side has no place for an anchor (a square, a junction) a single pole with
 // a bracket arm carries the wires. Poles are closer together on curves.
 const DELTA_RISE = 0.45, DELTA_HALF = 1.0; // m: a delta's top over the contact wire, and its legs' ends fore and aft of it
-export function buildCatenary(group, data, route, ground, trackDist) {
+// `supports`: the city's spans along the route ([{ s, side, wall, lat, x, y }], src/placementAlong.js supports, #1145) in
+// place of the line's feature layer's; `draw` false: the city's tiles draw the overhead line (src/tileOverhead.js), and
+// here only the spans the game hangs its signs from (route.catenary) and the kerb finder are made
+export function buildCatenary(group, data, route, ground, trackDist, { supports = null, draw = true } = {}) {
   const wire = [], W = ground.wire;
   const wireAt = (x, y, zr) => (W ? W.over(x, y, zr) : CONTACT_WIRE);
-  for (const t of data.tracks) {
+  for (const t of draw ? data.tracks : []) {
     const line = t.smooth, z = t.z;
     // (a piece every second vertex, 3 m; every vertex where the wire is lower than normal, so that it follows the rails
     // closely under a structure)
@@ -59,7 +62,11 @@ export function buildCatenary(group, data, route, ground, trackDist) {
   // #14): each span's anchors by its route position, the bracket arms already chosen. The rule runs here only for a
   // line whose layer has none, and for kerbAt below (the signals and signs still mount at run time)
   const built = new Map();
-  for (const kind of ['catenary_pole', 'wall_rosette']) {
+  for (const o of supports || []) {
+    if (!built.has(o.s)) built.set(o.s, { L: null, R: null });
+    built.get(o.s)[o.side > 0 ? 'L' : 'R'] = { wall: o.wall, lat: o.lat, sl: Math.sign(o.side) * o.lat, x: o.x, y: o.y };
+  }
+  for (const kind of supports ? [] : ['catenary_pole', 'wall_rosette']) {
     for (const o of data.features?.of(kind) || []) {
       // (a support carrying further spans lists them in `also`, [[span, side, lat], ...]: one support at one place)
       for (const [span, side, lat] of [[o.span, o.side, o.lat], ...(o.also || [])]) {
@@ -169,6 +176,10 @@ export function buildCatenary(group, data, route, ground, trackDist) {
         }
       }
     }
+  }
+  if (!draw) {
+    console.log(`catenary: ${route.catenary.length} spans along the route from the city's supports, drawn by the tiles`);
+    return;
   }
   const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.17, 7.4, 6), new THREE.MeshLambertMaterial({ color: 0x4b5a4f }), Math.max(1, poles.length));
   poles.forEach((pm, i) => poleMesh.setMatrixAt(i, pm));

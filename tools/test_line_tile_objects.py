@@ -56,6 +56,9 @@ STATE = """async () => {
   for (const ms of O.held.values()) for (const m of ms) if (m.userData.litter) litHidden.push(m.visible);
   return { settled: O.settled, held: [...O.held.keys()], drawn: [...window.groundTiles.drawn.keys()], want: [...(O.want || [])],
     wireFromFile: !!window.lineStart?.wireFromFile, geo: !!window.lineStart?.geo, builtWays: !!window.lineStart?.builtWays,
+    lineFeatures: !!window.lineStart?.features, spans: window.lineStart?.spans ?? 0,
+    tileFeatures: O.fetched.features, tilePoles: O.fetched.poles, tileSpans: O.fetched.spans,
+    railsDrawn: [...O.held.values()].flat().filter((m) => m.userData.part === 'rail').length,
     layers: O.layers && [...O.layers], fetched: O.fetched, times: window.worldTimes, lineBuildings, lineTrees, treeLog: !!window.world.userData.treeLog,
     dry, leaves, snow, again, lit, litHidden, decks, leafy: leafy().length, patches: O.fetched.litter || 0, fog: window.scene ? window.scene.fog.far : null };
 }"""
@@ -106,9 +109,12 @@ def main():
             fails.append(what)
     held, drawn, want = set(r["held"]), set(r["drawn"]), set(r["want"])
     has = {f"{t['e']},{t['n']}" for t in index["tiles"] if t.get("buildings") or t.get("trees")}
-    # (the zebras' paint and the survey's decks too where the build's index names their layers, batch N on; no tunnels,
-    # no rails, no placed objects: those stay the line's)
-    more = [x for x in ("zebras", "decks") if x in index["layers"]]
+    # (the zebras' paint and the survey's decks too where the build's index names their layers, batch N on; the placed
+    # objects and the overhead line over the tracks' layer where the city's placement has the supports, #1145; no
+    # tunnels, no rails: those stay the line's)
+    with open(os.path.join(serve.ROOT, "data", "city.placement.json"), encoding="utf-8") as fh:
+        placed = "supports" in json.load(fh)
+    more = [x for x in ("zebras", "decks") if x in index["layers"]] + (["features", "tracks"] if placed and "features" in index["layers"] else [])
     check(r["settled"] and r["layers"] == ["buildings", "trees", *more], f"the tiles' buildings, trees and {more or 'no more'}, settled ({r['layers']})")
     t = r["times"]
     for layer, part in (("zebras", "zebras"), ("decks", "DTM streets")):
@@ -123,6 +129,13 @@ def main():
     if "low" in wire_file:   # (a build with the wire's low points, #1145: the line's Geoportál files are not read)
         check(r["wireFromFile"] and not r["geo"], f"the wire is the build's file's and the line's geo.json is not read: {r['wireFromFile']}, {r['geo']}")
         check(not [u for u in fetched if u.endswith((".geo.json", ".bld.bin"))], f"nor fetched: {[u for u in fetched if u.endswith(('.geo.json', '.bld.bin'))]}")
+    if "features" in more:
+        check(not r["lineFeatures"] and not [u for u in fetched if u.endswith(".features.json")],
+              "the line's feature layer is not read: the tiles draw the placed objects and the overhead line")
+        check(r["tileFeatures"] > 0 and r["tilePoles"] > 0 and r["tileSpans"] > 0,
+              f"the tiles' placed objects ({r['tileFeatures']}), poles ({r['tilePoles']}) and spans ({r['tileSpans']})")
+        check(r["railsDrawn"] == 0, f"no rails of the tiles' ({r['railsDrawn']} meshes): the line's own")
+        check(r["spans"] > 0, f"the spans the game hangs its signs from, from the city's supports: {r['spans']}")
     if os.path.exists(os.path.join(serve.ROOT, "data", "city.bridgeways.json")):
         # (the ways on bridges on the decks the build found on the tiles' models, tools/bridge_ways.py, #1145)
         check(r["builtWays"], "the ways on bridges take the build's decks (data/city.bridgeways.json)")
@@ -135,10 +148,12 @@ def main():
     check(want <= held and len(held) > len(drawn & has), f"and every tile to the fog's end round the camera: {len(held)} held, {len(drawn & has)} of them drawn in detail")
     print("     the world's parts, ms: " + ", ".join(f"{k} {v:.0f}" for k, v in r["times"].items() if isinstance(v, (int, float))), flush=True)
     f = r["fetched"]
-    check(f["buildings"] > 0 and f["trees"] > 0 and not (f["pieces"] or f["features"] or f["tunnels"])
-          and all(f[x] > 0 for x in more) and not any(f[x] for x in ("zebras", "decks") if x not in more),
+    # (the tracks' layer by the overhead line's spans over it: its rails are the line's own)
+    got = {x: f["spans" if x == "tracks" else x] for x in ("zebras", "decks", "features", "tracks")}
+    check(f["buildings"] > 0 and f["trees"] > 0 and not f["tunnels"]
+          and all(got[x] > 0 for x in more) and not any(v for x, v in got.items() if x not in more),
           f"buildings, trees and {more or 'no more'} fetched, no other layer: {f['buildings']} buildings, {f['trees']} plants, "
-          f"{f['zebras']} zebra bars, {f['decks']} deck triangles in {f['tiles']} tiles")
+          f"{f['zebras']} zebra bars, {f['decks']} deck triangles, {f['features']} placed objects, {f['spans']} spans in {f['tiles']} tiles")
     recs = tile_trees(serve.ROOT, index, held)
     # (a crown's place is a 32-bit float's: each within 5 cm of a record no other crown took)
     cells = {}

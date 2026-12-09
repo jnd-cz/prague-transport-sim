@@ -122,8 +122,10 @@ export async function loadLine(load, lineId, params) {
     if (r.ok) { data.osmSignals = await r.json(); built[`line${lineId}.signals.json`] = data.osmSignals; }
   } catch { /* none for this line */ }
   // the feature layer (#14, tools/features.py): the line's placed objects, each with its source's id, kind, place,
-  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints)
-  try {
+  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints). With the
+  // tiles' objects and the city's placement holding the overhead line's supports the tiles draw them, and the game reads
+  // the supports and the shelters from the placement (#1145): not read.
+  if (!(params?.get('ground') === 'tiles' && params.get('objects') === 'tiles' && data.citySupports)) try {
     const r = await load.get(`data/line${lineId}.features.json`);
     if (r.ok) {
       const j = await r.json();
