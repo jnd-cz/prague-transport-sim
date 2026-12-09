@@ -174,6 +174,41 @@ def sv(*pts):
     return C.Survey([(x, y, w, {"sid": sid, "source": "dtm-ti-wms", **({"label": lab[0]} if lab else {})}) for x, y, w, sid, *lab in pts])
 
 
+class Fold(unittest.TestCase):
+    def test_a_rules_support_beside_another_is_that_one(self):
+        # (a surveyed pole carrying edge 1's span, a rule's 0.3 m off for edge 2's run, a placed one with a rule's 0.8 m
+        # off, two rule's 0.5 m apart, a rule's 1.5 m from the surveyed one, a rosette 0.2 m from a pole)
+        def rec(x, y, source, edge, kind="catenary_pole"):
+            return {"id": f"{kind}:{x},{y}", "kind": kind, "x": x, "y": y, "source": source, "edge": edge, "span": 10.0, "side": 1, "lat": 3.0}
+        recs = [rec(0.3, 0, "rule:placement", 2), rec(0, 0, "dtm-ti-wms", 1), rec(50, 0, "truth", 3), rec(50.8, 0, "rule:placement", 4),
+                rec(100, 0, "rule:placement", 5), rec(100.5, 0, "rule:placement", 6), rec(0, 1.5, "rule:placement", 7),
+                rec(0.2, 0, "dtmpoints", 8, "wall_rosette")]
+        out, n = C.fold(recs)
+        self.assertEqual(n, 3)
+        self.assertEqual([o["edge"] for o in out], [1, 3, 5, 7, 8])
+        self.assertEqual(out[0]["also"], [[2, 10.0, 1, 3.0]])                  # (the rule's span hangs from the surveyed one)
+        self.assertEqual(out[1]["also"], [[4, 10.0, 1, 3.0]])                  # (and from the placed one)
+        self.assertEqual(out[2]["also"], [[6, 10.0, 1, 3.0]])                  # (two rule's: the run's first keeps it)
+        self.assertNotIn("also", out[3])
+
+
+class Cross(unittest.TestCase):
+    def test_a_span_is_every_track_it_passes(self):
+        # (two tracks along x, edge 0 on y 0 and edge 1 on y -3, edge 1 drawn the other way; a span of edge 0 at 10 m
+        # between poles on y 5 and y -8; a lone pole's arm at 40 m from y 5 to 0.8 m past edge 0; a span of edge 0 at 70 m
+        # where edge 1 has its own 0.5 m off, at 29.5 m along it)
+        pts = [[(0, 0), (100, 0)], [(100, -3), (0, -3)]]
+        def rec(x, y, edge, span, side, lat):
+            return {"id": f"p:{x},{y}", "kind": "catenary_pole", "x": x, "y": y, "source": "rule:placement", "edge": edge, "span": span, "side": side, "lat": lat}
+        recs = [rec(10, 5, 0, 10.0, 1, 5.0), rec(10, -8, 0, 10.0, -1, 8.0), rec(40, 5, 0, 40.0, 1, 5.0),
+                rec(70, 5, 0, 70.0, 1, 5.0), rec(70, -8, 0, 70.0, -1, 8.0), rec(70.5, -6, 1, 29.5, 1, 3.0)]
+        self.assertEqual(C.cross(recs, pts), 1)
+        self.assertEqual(recs[0]["also"], [[1, 90.0, -1, 8.0]])     # (edge 1 runs the other way: the y 5 pole on its right)
+        self.assertEqual(recs[1]["also"], [[1, 90.0, 1, 5.0]])
+        self.assertNotIn("also", recs[2])                          # (the arm ends 0.8 m past edge 0: edge 1 is 3 m off)
+        self.assertNotIn("also", recs[3])                          # (edge 1's own span 0.5 m off)
+
+
 class Surveyed(unittest.TestCase):
     # (#277: the spans hang from the supports a source has; the rule fills where none stands)
     def test_the_supports_along_the_route(self):
