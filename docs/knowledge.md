@@ -1586,8 +1586,20 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     inside a tube, read across the tram's width (`tile_tunnels.measure`): Barrandov east 135.4 -> 0, west 41.0 -> 0,
     Třebenická 16.6 -> 0 (five tiles built locally; Vyšehrad's 3.8 m as before).
   - *The overhead line.* The rule stood 44 poles inside Barrandov's two plans, on the street over them; in a tube it
-    stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. The wire's own height
-    in a tube is not set yet: 5.34 m, over Třebenická's roof where the street leaves 4.6 m.
+    stands none now. Třebenická's 9 and Vyšehrad's 4 rosettes are the archive's, on the walls. At 5.34 m the wire ran
+    over Třebenická's roof, where the street leaves 4.6 m; under a box it now hangs under the roof
+    (`tools/edge_wire.py` reads `tile_tunnels.roof`): 5.2-5.34 m in Barrandov's west tunnel, 4.6-5.34 m in the east
+    one, 4.4-4.7 m under Třebenická's roundabout. Vyšehrad's vault is left as it was.
+  - *The top of rail in a tube* (measured 2026-12-09 on `data/city.heights.json` of graph dd3fa0d9: 606 samples every
+    2 m on the survey's 52 underground areas, the floor filled from its corners' heights). The rails lie within
+    -0.18 ... +0.29 m of their floor in Barrandov's two tunnels and Vyšehrad's and on one of Třebenická's tracks (edge
+    1608: DI's even 2 %, 290.47 -> 292.25 m). The other (edge 1605, DI alone; the six records' accuracy classes alike)
+    sagged to 290.06 m, up to 1.09 m under the floor over 85 m, the two tracks agreeing within 2 cm at both mouths:
+    the maintainer saw them at two heights in the tube. `height_answers.snap_to_neighbour` did not see it (the sag
+    is longer than `SMOOTH_WAVELENGTH`); `off_the_floor` gives such a stretch the neighbour's heights where the
+    neighbour keeps to the floor (14 bins of 5 m, all at Třebenická; after: -0.15 ... -0.01 m). The floor's last
+    corners at a mouth carry the street's height (1.8-2.4 m over both tracks) and two lone samples lie 0.55-0.70 m
+    off elsewhere: the rule leaves them.
 - **A street under a deck** (#761, measured 2026-11-20 on the batch's first build). The street surface follows the
   tracks onto a deck, so under the deck it has the deck's level. A level-0 street area on a span keeps its own
   outline for that reason, but one whose outline lies on two levels (`climbs`) cannot, and since #762 took the street
