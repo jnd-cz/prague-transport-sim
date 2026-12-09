@@ -8,6 +8,7 @@ import faulthandler
 import json
 import os
 import shutil
+import re
 import sys
 import tempfile
 import threading
@@ -195,7 +196,8 @@ def main():
         check(abs(r["at"][0] - AT[0]) < 0.1 and abs(r["at"][1] - AT[1]) < 0.1, f"the first card's place: {r['at']}")
         check(r["edges"] > 2000 and r["rails"] > (500 if r["tileRails"] else 10000) and r["ribbon"] > 5000, f"the city's edges: {r['edges']}, rails {r['rails']}, ribbon {r['ribbon']} triangles")
         check(r["low"] > 150, f"the lowest rail at {r['low']} m")
-        check("edge 1971" in r["placed"] and "m along it" in r["placed"], f"the card's place: {r['placed']!r}")
+        # (an edge's number is the graph build's: batch N's graph of 2,582 edges numbers this one 2103, batch M's 1971)
+        check(re.search(r"edge \d+, \d+ m along it", r["placed"]), f"the card's place: {r['placed']!r}")
         check(not r["names"] or "Hostiva" in r["placed"] or "Stra" in r["placed"] or "·" in r["placed"].split("edge")[0], f"no street or quarter in {r['placed']!r} with {r['names']} names")
         check(abs(r["panel"][0] - r["panel"][1]) < 1 and r["panel"][2] > r["panel"][1] - 2, f"the panel and its list do not reach the window's foot: {r['panel']}")
         check(r["chart"] and r["series"] == ["built", "held", "lidar"], f"the card's chart: {r['chart']}, {r['series']}")

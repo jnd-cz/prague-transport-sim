@@ -112,9 +112,19 @@ def build(root=ROOT, log=print):
     C = wire.Ceilings()
     for a, b, c in tris.tolist():
         wire.scan(C, own, near, tuple(a), tuple(b), tuple(c))
+    # (and the tunnels' roofs, tools/tile_tunnels.py: in a tube the wire hangs under the roof, lower where the street over
+    # a box leaves it less than the wire's height. Under Trebenicka's roundabout, 4.6-5.7 m of street over the rails, the
+    # wire at 5.34 m ran over the roof and through the ground, #1152. Read on IPR's raster, as the ground's build reads it.)
+    import tile_tunnels
+    lidar = tile_tunnels.lidar_or_none() if os.path.exists(os.path.join(root, "data", "city.dtm.json")) else None
+    # (the boxes: a vault's wire, Vysehrad's, is left as it is until its real height is known)
+    tubes = [p for p in tile_tunnels.city_plans(lidar, root)[0] if p.shape == "square"] if lidar is not None else []
+    for p in tubes:
+        for a, b, c in tile_tunnels.roof(p):
+            wire.scan(C, own, near, a, b, c)
     lifted = C.lift(wire.headroom_at(structures.get("headroom")))
     W = wire.make_wire([t for _, t in tracks], C, NORMAL)
-    log(f"{C.count} points of the models over a collector, {len(lifted)} lifted; {len(W.low)} low points along the tracks ({time.time() - t0:.0f} s)")
+    log(f"{C.count} points of the models and of {len(tubes)} tunnels' roofs over a collector, {len(lifted)} lifted; {len(W.low)} low points along the tracks ({time.time() - t0:.0f} s)")
     step, h, lowered = heights["step"], {}, 0.0
     import tile_tracks
     import track_graph

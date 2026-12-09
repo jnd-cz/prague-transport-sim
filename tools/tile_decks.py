@@ -10,9 +10,12 @@ its rails by the build (tools/zps_decks.py, #1106). Per area:
 
 - **the top**: its outline triangulated and cut to MESH m, each corner's height read from the outline's points as the
   page reads a deck (zps_decks.PageDecks: RING_STEP m apart, by inverse distance to the fourth power), LIFT over it;
-- **under the rails**: the build fits a deck to its rails' heads (#1106); a corner within LAY_FULL m of a track at
-  the deck's level lies STREET_BELOW under them, as a street beside a track (src/heights.js), fading out by LAY_END m
-  (src/groundDraw.js flushDtm), so the rails stand out of the deck they run on;
+  a deck a track drives (`trk`, #1134) in the build's own triangles, which hold its rails (`tri` with the points `p`
+  on the tracks' axes), read linear in them;
+- **at a track**: a corner within CAP_REACH m of a track's axis that stands over the level a street beside that track
+  lies at (STREET_BELOW under the rails' heads, src/heights.js) is laid there: a track's deck whole (up to CAP_OVER
+  m over), another deck only up to CAP_NEAR m, which leaves a kerb standing (src/groundDraw.js capDecks), so the
+  rails stand out of the deck they run on;
 - **the underside and the sides**: a slab SLAB m thick (the build's `t` where it says, a roof ROOF), as thin over a
   track as leaves SLAB_OVER m between the wire (data/city.wire.json) and its underside, to SLAB_MIN;
 - nothing inside the trams' space (within ENVELOPE m of a track, from RAIL_OVER over the rails to the wire);
@@ -51,8 +54,10 @@ TRACK_OVER = 3.0     # m over the rails: an area this high is over the track, lo
 ENVELOPE, RAIL_OVER = 3.0, 0.4    # m: the trams' space either side of a track, and from this far over the rails
 OUTLINE_REACH, OUTLINE_EDGE = 3.0, 1.0   # m: a bridge's outline under another area; its triangles cut to this
 COVERED = 0.12       # m: the tiles' ground this near a deck's top is that surface already
-STREET_BELOW = 0.052 + LIFT   # m: a deck's top under its rails' heads (src/heights.js STREET_BELOW, and the top's lift)
-LAY_FULL, LAY_END, LAY_NEAR = 8.0, 15.0, 2.5   # m from a track: laid whole, not at all; and this near the rails in height
+STREET_BELOW = 0.052  # m: a street beside a track under its rails' heads (src/heights.js STREET_BELOW)
+CAP_REACH, CAP_OVER, CAP_NEAR = 1.85, 0.5, 0.12   # m: src/groundDraw.js capDecks' reach from a track's axis, and how far
+#                                                    over the street's level a track's deck and another deck are laid from
+CAP_CLASSES = {"deck", "road", "tram", "paved", "cycle", "parking"}
 RING_STEP = 2.0      # m between an outline's points a height is read from (tools/zps_decks.py RING_STEP)
 NORMAL = 5.34        # m: the wire over the rails where the build's file has none lower
 # (src/groundDraw.js DTM_COLORS)
@@ -112,13 +117,14 @@ def split2(tris, limit):
 
 
 class Decks:
-    """The areas of level 1 or more with a height at every corner: `polys`, `cls`, `rings`, `dense`, `t`. With
-    `tracks` (tile_bridges.Tracks) a deck lies under its rails' heads (`lay`)."""
+    """The areas of level 1 or more with a height at every corner: `polys`, `cls`, `rings`, `dense`, `t`, and `tin`,
+    a track's deck's own triangles ({'v': corners (n, 3), 'i': (m, 3)}, None for another deck). With `tracks`
+    (tile_bridges.Tracks) a deck at a track lies no higher than the street beside it (`cap`)."""
 
     def __init__(self, areas, tracks=None):
         import shapely
-        self.tracks, self.laid = tracks, {}
-        self.polys, self.cls, self.rings, self.dense, self.t, self.ids = [], [], [], [], [], []
+        self.tracks, self.tops = tracks, {}
+        self.polys, self.cls, self.rings, self.dense, self.t, self.ids, self.tin = [], [], [], [], [], [], []
         for k, a in enumerate(areas):
             if (a.get("l") or 0) < 1 or len(a.get("r") or ()) < 3:
                 continue
@@ -135,32 +141,75 @@ class Decks:
             self.dense.append(dense(rings))
             self.t.append(ROOF if a["c"] == "roof" else float(a.get("t") or SLAB))
             self.ids.append(k)
+            self.tin.append(self._tin(a, rings))
         self.tree = shapely.STRtree(self.polys) if self.polys else None
+        for j, T in enumerate(self.tin):   # (a track's deck's corners at the level they are drawn at)
+            if T is not None:
+                self.cap_all(T["v"], j)
 
-    def lay(self, x, y, z):
-        """A deck's height at a place, under the rails' heads of a track it carries."""
+    @staticmethod
+    def _tin(a, rings):
+        """A track's deck's triangles as the build wrote them (tools/zps_decks.py: `tri`, corner numbers three by
+        three over the outline's corners, its holes' and the points `p`); None for another deck, or one without them."""
+        if not a.get("trk") or not a.get("tri"):
+            return None
+        v = np.asarray([q for r in rings for q in r] + list(a.get("p") or ()), float)
+        i = np.asarray(a["tri"], int).reshape(-1, 3)
+        if not len(i) or i.max() >= len(v) or np.isnan(v).any():
+            return None
+        return {"v": v, "i": i}
+
+    def street(self, x, y):
+        """The level a street lies at beside the nearest track within CAP_REACH m of a place, or None."""
         if self.tracks is None:
-            return z
+            return None
         key = (round(x, 2), round(y, 2))
-        if key not in self.laid:
-            near = []
-            for e, (d, i, t) in self.tracks.near(x, y, LAY_END).items():
+        if key not in self.tops:
+            best = None
+            for e, (d, i, t) in self.tracks.near(x, y, CAP_REACH).items():
                 E = self.tracks.E[e]
-                near.append((d, E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t))
-            self.laid[key] = near
-        best = 0.0
-        for d, zr in self.laid[key]:
-            if abs(z - zr) <= LAY_NEAR:
-                k = max(0.0, min(1.0, (d - LAY_FULL) / (LAY_END - LAY_FULL)))
-                best = max(best, STREET_BELOW * (1 - k * k * (3 - 2 * k)))
-        return z - best
+                if best is None or d < best[0]:
+                    best = (d, E["z"][i] + (E["z"][i + 1] - E["z"][i]) * t - STREET_BELOW)
+            self.tops[key] = best[1] if best else None
+        return self.tops[key]
 
-    def lay_all(self, P):
-        """(n, 3) corners laid, in place."""
-        if self.tracks is not None:
+    def cap(self, x, y, z, j):
+        """Deck j's height at a place as it is drawn: laid to the street's level beside a track where it stands over it."""
+        if self.cls[j] not in CAP_CLASSES:
+            return z
+        top = self.street(x, y)
+        if top is None:
+            return z
+        over = z - top
+        return top if 1e-4 < over <= (CAP_OVER if self.tin[j] is not None else CAP_NEAR) else z
+
+    def cap_all(self, P, j):
+        """(n, 3) corners of deck j laid, in place."""
+        if self.tracks is not None and self.cls[j] in CAP_CLASSES:
             for k in range(len(P)):
-                P[k, 2] = self.lay(float(P[k, 0]), float(P[k, 1]), float(P[k, 2]))
+                P[k, 2] = self.cap(float(P[k, 0]), float(P[k, 1]), float(P[k, 2]), j)
         return P
+
+    def lin(self, j, xy):
+        """Heights at xy (n, 2) on a track's deck j, linear in the triangle that holds each point (the nearest one a
+        hair off its edge)."""
+        T = self.tin[j]
+        A, B, C = (T["v"][T["i"][:, k]] for k in range(3))
+        d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1])
+        ok = np.abs(d) > 1e-12
+        A, B, C, d = A[ok], B[ok], C[ok], d[ok]
+        xy = np.asarray(xy, float).reshape(-1, 2)
+        out = np.empty(len(xy))
+        for a in range(0, len(xy), 2048):
+            q = xy[a:a + 2048]
+            w0 = ((B[:, 1] - C[:, 1])[None] * (q[:, 0, None] - C[None, :, 0]) + (C[:, 0] - B[:, 0])[None] * (q[:, 1, None] - C[None, :, 1])) / d[None]
+            w1 = ((C[:, 1] - A[:, 1])[None] * (q[:, 0, None] - C[None, :, 0]) + (A[:, 0] - C[:, 0])[None] * (q[:, 1, None] - C[None, :, 1])) / d[None]
+            w2 = 1 - w0 - w1
+            k = np.argmax(np.minimum(np.minimum(w0, w1), w2), axis=1)     # (inside: every weight 0 or more)
+            r = np.arange(len(q))
+            u, v = np.clip(w0[r, k], -0.2, 1.2), np.clip(w1[r, k], -0.2, 1.2)
+            out[a:a + 2048] = u * A[k, 2] + v * B[k, 2] + (1 - u - v) * C[k, 2]
+        return out
 
     def hits(self, xs, ys, skip=("roof",)):
         """(the point's index, the deck's, its height there) for every deck a point lies in, arrays."""
@@ -174,9 +223,13 @@ class Decks:
         z = np.empty(len(pi))
         for j in np.unique(di).tolist():
             m = di == j
-            z[m] = read_z(self.dense[j], np.column_stack([xs[pi[m]], ys[pi[m]]]))
-        if self.tracks is not None:
-            z = np.array([self.lay(float(xs[i]), float(ys[i]), float(v)) for i, v in zip(pi.tolist(), z.tolist())]).reshape(-1)
+            q = np.column_stack([xs[pi[m]], ys[pi[m]]])
+            if self.tin[j] is not None:
+                z[m] = self.lin(j, q)
+            else:
+                z[m] = read_z(self.dense[j], q)
+                if self.tracks is not None and self.cls[j] in CAP_CLASSES:
+                    z[m] = [self.cap(float(x), float(y), float(v), j) for (x, y), v in zip(q.tolist(), z[m].tolist())]
         return pi, di, z
 
     def levels(self, xs, ys):
@@ -188,8 +241,11 @@ class Decks:
 
     def top(self, j, mesh=MESH):
         """Deck j's top: (n, 3, 3) triangles of `mesh` m (a bridge's outline OUTLINE_EDGE along another area's border),
-        at their surveyed heights; with no `mesh`, its outline's own triangles (the underside's)."""
+        at the heights they are drawn at; with no `mesh`, its outline's own triangles (the underside's). A track's
+        deck: the build's triangles as they are."""
         import shapely
+        if self.tin[j] is not None:
+            return self.tin[j]["v"][self.tin[j]["i"]].copy()
         tris = []
         poly = self.polys[j]
         for g in getattr(poly, "geoms", [poly]):
@@ -215,7 +271,7 @@ class Decks:
         P = np.asarray(tris, float).reshape(-1, 2)
         uniq, inv = np.unique(np.round(P, 3), axis=0, return_inverse=True)
         z = read_z(self.dense[j], uniq)[inv.reshape(-1)]
-        return self.lay_all(np.concatenate([P, z[:, None]], axis=1)).reshape(-1, 3, 3)
+        return self.cap_all(np.concatenate([P, z[:, None]], axis=1), j).reshape(-1, 3, 3)
 
 
 def over_track(tracks, x, y, r):
@@ -231,7 +287,7 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
     """{(e, n): {class: [corner, ...]}} of the decks' triangles by tile, and the counts."""
     out = {}
     n = {"areas": 0, "top": 0, "in space": 0, "outline under another area": 0, "own": 0,
-         "sides": 0, "thinned": 0}
+         "sides": 0, "thinned": 0, "tin": sum(1 for t in decks.tin if t is not None)}
 
     def put(tri, c):
         mx, my = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3
@@ -251,7 +307,7 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
             own = (kind == "survey") & (np.abs(z - mid[pt, 2]) <= COVERED)
             keep[np.unique(pt[own])] = False
             n["own"] += int((~keep).sum())
-        if c == "deck":
+        if c == "deck" and decks.tin[j] is None:   # (a track's own deck is drawn whole)
             pi, di, z = decks.hits(mid[:, 0], mid[:, 1], skip=("roof", "deck"))
             under = np.abs(z - mid[pi, 2]) <= OUTLINE_REACH
             cut = np.zeros(len(tris), bool)
@@ -286,7 +342,7 @@ def build(decks, tracks, ground, T, E0, N0, log=print):
                 p, q, r = (tuple(map(float, v)) for v in t)
                 put([(p[0], p[1], p[2] - thin), (r[0], r[1], r[2] - thin), (q[0], q[1], q[2] - thin)], c)
         for ring in decks.rings[j]:
-            ring = decks.lay_all(ring.copy())
+            ring = decks.cap_all(ring.copy(), j)
             for p, q in zip(ring, np.roll(ring, -1, axis=0)):
                 a, b = (float(p[0]), float(p[1]), float(p[2]) + LIFT), (float(q[0]), float(q[1]), float(q[2]) + LIFT)
                 a0, b0 = (a[0], a[1], a[2] - thin), (b[0], b[1], b[2] - thin)
@@ -387,7 +443,7 @@ def main():
     sizes = write(out, graph, index)
     print(f"decks: {n['areas']} areas of level 1 or more, {n['top']} triangles on top ({n['outline under another area']} of a bridge's outline "
           f"under another area, {n['in space']} in the trams' space, {n['own']} the ground's own left out), "
-          f"{n['sides']} sides, {n['thinned']} areas thinned over a track")
+          f"{n['sides']} sides, {n['thinned']} areas thinned over a track, {n['tin']} tracks' decks in the build's triangles")
     if sizes:
         s = sorted(sizes)
         print(f"  files: {sum(s) / 1e6:.2f} MB over {len(s)} tiles, a tile {s[len(s) // 2] / 1e3:.1f} kB median, {s[-1] / 1e3:.1f} kB at most; {time.time() - t0:.1f} s")

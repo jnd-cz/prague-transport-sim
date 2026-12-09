@@ -322,6 +322,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
 # The city's steps after the lines' heights (line_heights writes data/city.heights.json with the lines'): they read it.
 CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks laid to their ways"),  # (the rails first, #1018)
               (["edge_structures.py"], "edge_structures.log", "the structures under every edge"),
+              # (the curvature, the cant, the speeds, the routes, the placement's stops, the heights' gradients; #1056)
+              (["edge_limits.py"], "edge_limits.log", "the speed limits and boards per edge and direction"),
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
               # (the built top of rail, the bridge models, the posted clearances; #1059)

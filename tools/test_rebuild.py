@@ -499,6 +499,7 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json"], "data/city.placement.json", True),
+    "edge_limits": (["data/city.curvature.json", "data/city.cant.json", "data/city.speeds.json", "data/city.placement.json", "data/city.heights.json"], "data/city.limits.json", True),
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
@@ -566,7 +567,7 @@ class ChainTest(unittest.TestCase):
         built = self.files()
         again = self.chain()
         self.assertEqual([r.rsplit(", ", 1)[1] for r in again],
-                         [f"all {len(rebuild.CITY)} steps skipped", "all 12 steps skipped", "all 11 steps skipped", "all 3 steps skipped"])
+                         [f"all {len(rebuild.CITY)} steps skipped", "all 12 steps skipped", f"all {6 + len(rebuild.CITY_AFTER)} steps skipped", "all 3 steps skipped"])
         self.assertEqual(self.files(), built)  # (each step's output put back, build_id's stamped files last)
         self.assertEqual(build_id.check("9", self.root), (want, {}))
 
@@ -578,7 +579,7 @@ class ChainTest(unittest.TestCase):
         self.assertIn("city mesh k1 → k2", open(os.path.join(self.root, "reports", "rebuild", "ground.summary.log"), encoding="utf-8").read())
         self.write("tools/street_profile.py", FAKE.format(name="street_profile", reads=[L], writes="data/line9.streets.json", fresh=True))
         r = self.chain()
-        self.assertTrue(r[2].endswith("ran street_profile, street_profile; 9 skipped"), r)  # (its tool changed: the line's step and the city's)
+        self.assertTrue(r[2].endswith(f"ran street_profile, street_profile; {4 + len(rebuild.CITY_AFTER)} skipped"), r)  # (its tool changed: the line's step and the city's)
         self.assertTrue(r[3].endswith("ran ground_mesh, network, build_id"), r)  # (a new ground, a new network on it)
         self.assertEqual(build_id.check("9", self.root)[1], {})
 
@@ -631,7 +632,8 @@ class StepsTest(unittest.TestCase):
 
     def test_the_citys_world_before_the_lines_and_what_reads_the_heights_after_them(self):
         """#715 step 4: the platforms before the city's survey (it names the shelters' stops from them), the survey before
-        the styles; the structures and the cross level of the edges read the top of rail the lines' heights write."""
+        the styles; the structures and the cross level of the edges read the top of rail the lines' heights write, the
+        limits' gradient boards the heights (#1056)."""
         first = [" ".join(st) for st, _, _ in rebuild.CITY]
         self.assertLess(first.index("graph_routes.py"), first.index("city_platforms.py"))
         self.assertLess(first.index("city_platforms.py"), first.index("dtm.py --city"))
@@ -642,7 +644,7 @@ class StepsTest(unittest.TestCase):
         self.assertLess(first.index("dtm.py --city"), first.index("features.py --city"))   # (the survey's shelters, #973)
         self.assertLess(first.index("city_heads.py"), first.index("junctions.py"))   # (the heads' groups, #33)
         self.assertEqual([st[0] for st, _, _ in rebuild.CITY_AFTER],
-                         ["deck_fit.py", "edge_structures.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py"])
+                         ["deck_fit.py", "edge_structures.py", "edge_limits.py", "edge_cross_level.py", "street_profile.py", "edge_wire.py"])
         self.assertTrue({"city_platforms", "edge_styles", "edge_structures", "edge_cross_level", "track_graph"} <= rebuild.names())
         self.assertEqual(len({log for _, log, _ in rebuild.CITY + rebuild.CITY_AFTER}), len(rebuild.CITY + rebuild.CITY_AFTER))
 

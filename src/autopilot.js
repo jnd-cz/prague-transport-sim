@@ -34,7 +34,8 @@ const MILD_FLOOR = 20 / 3.6;         // m/s: the lowest target time in hand take
 const UNDER_LATE = 0.2, UNDER = 0.4; // m/s: where the target sits under the limit
 const HOLD_LATE = 0.6, HOLD = 1.0;   // m/s under the target that brake step 1 holds down a descent (src/tr37.js holdUnder)
 const HOLD_SAG = 0.2;                // of the target speed: how far it sags coasting before the next drive press (0.35-1.0 m/s; src/tr37.js holdSag)
-const GENTLE_A = 0.8;                // m/s²: the curves' unbalanced lateral acceleration with time in hand (src/route.js A_LAT, the cant's comfort)
+// (the curves at GENTLE_A with time in hand, 0.8 m/s² unbalanced, the cant's comfort: the build's `gentle` limits,
+// tools/edge_limits.py GENTLE_A, read along the route by the game as `gentleLimits`)
 const DWELL = 15; // s at a stop, doors open to closed [assumed]
 const RUN_A = 0.8, RUN_D = 0.9; // m/s²: the quickest run's start and braking, for the run time to the next stop
 // the run there takes this many times the quickest run: on the five lines (seed 1, 169 stretches) the autopilot's took 1.20 times it
@@ -78,9 +79,8 @@ export class Autopilot {
 
   // the limits it drives to: the game's, their curves eased towards GENTLE_A with time in hand (one profile a route)
   _limits(g, mild) {
-    if (mild <= 0 || !g.limits || !g.route?.speedLimits || !g.limitUnder) return g.limits;
-    if (this._gentleRoute !== g.route) { this._gentle = g.route.speedLimits([], g.opts?.speedFacts?.past ?? 0, GENTLE_A); this._gentleRoute = g.route; }
-    const full = g.limits, gentle = this._gentle;
+    if (mild <= 0 || !g.limits || !g.gentleLimits || !g.limitUnder) return g.limits;
+    const full = g.limits, gentle = g.gentleLimits;
     return { at: (s) => { const v = full.at(s); return v - mild * Math.max(0, v - gentle.at(s)); } };
   }
 
