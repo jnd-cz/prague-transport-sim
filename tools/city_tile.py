@@ -318,7 +318,8 @@ def tubes(city, box):
             under, decks = tile_tunnels.survey_levels(city.file("city.dtm.json"))
             ps = tile_tunnels.plans(city.graph, city.file("city.heights.json"), city.file("city.structures.json"), under, decks)[0]
             lidar, facts = wall_lines.ipr_lidar(), tile_tunnels.facts_of(city.root)
-            city._kept["tubes"] = [tile_tunnels.shaped(p, lidar, facts) for p in ps]
+            walls = tile_tunnels.survey_walls(city.root)
+            city._kept["tubes"] = [tile_tunnels.opened(tile_tunnels.shaped(p, lidar, facts), facts, walls) for p in ps]
         else:
             city._kept["tubes"] = []
     b = shapely.box(*box)
