@@ -3042,6 +3042,18 @@ Review these when realism matters; most move into the build in M2.
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
   Chotkovy sady. The loops DI does not draw yet (Libuš, Nádraží Holešovice …) are missing
   ([decision record](decisions/2026-11-07-speed-limits-and-signs.md)).
+- **Where the timetable's trams rest at a terminus** (#1161; `tools/loop_rests.py` → `data/city.rests.json`,
+  `src/cityRuns.js`): the feed has no layover places, and each vehicle's waits between its trips are its own (the
+  operator's vehicle schedules: Náměstí Bratří Synků holds five at 22:46, single cars, as a real-time map showed the
+  maintainer). A terminus's tracks are those its lines' ways round part over side by side near its stops, each line's
+  track the facts' (`loopTracks`) or the maintainer's rule: the room its waiting trams take (waits × a single car's or a
+  pair's length, `singleCars`), least on the shortest, most on the longest. A default until reviewed: of the five
+  recorded lines it agrees on Starý Hloubětín only (Spojovací's middle and inner tracks differ by 1 m of room). On
+  2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 592 on another track where the
+  line's would hold the tram behind one leaving later or is full, 148 stopping short of a full terminus before their
+  last stop, 46 held behind one leaving later with no other track free (489 min; the timetable plans those orders, so
+  the real place has room the graph lacks: Nádraží Hostivař 11, Slivenec 8, Libuš 6). `restStats()` and the free ride's console
+  give the counts.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.

@@ -1,0 +1,400 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rests.json, read by
+src/cityRuns.js.
+
+    python -P -E tools/loop_rests.py   # data/city.{graph,routes,speeds}.json, truth.json, raw/PID_GTFS.zip -> data/city.rests.json
+
+A place is where the pinned feed's vehicles (tools/vehicle_runs.py) turn between two trips, named by the stop they
+leave from again (and the one they arrive at, where another). A turn is keyed by the arriving route's last stop and
+the departing one's first (GTFS stop IDs, `ARR>DEP`; the routes are data/city.routes.json's by the trips' shapes): the
+page finds a turn's place by it on any day's feed.
+
+A turn's tracks: where its ways round (never reversing, up to SLACK times the shortest: tools/graph_routes.py way_on)
+part over tracks side by side (SIDE) near the stops (NEAR), the edge each way has to itself (its longest), named by its
+distance from the loop's middle (outer, middle, inner); where they do not (one way round, or ways by other streets), the
+departing route's first stop ("platform"). A track: `edge`, `dir` (the way the trams run it), `front` (m along the edge
+where the first waiting tram's front stands: CLEAR before the switch where the track meets the others, or the first
+stop where that lies on it), `room` (m of the track behind the front, to CLEAR past the switch where it leaves the
+others; a platform's: its edge behind it), `length` (m: the stretch between the switches where its ways part from
+the others and meet them again; a platform's: its room), `name`.
+
+Each line's track (the departing trip's line): data/truth.json loopTracks where it names one (a track within
+graph_routes.REST_NEAR m of its point), else the maintainer's rule (2026-12-09, #1161): single cars with long intervals
+and short stays on the shortest track, frequent lines and long waits on the longest. It is measured as `need`, the
+metres of track the line's waiting trams fill on average over its hours there (each turn's wait times its tram's
+length: SINGLE m for a single car, data/truth.json singleCars, DOUBLE m for a pair), the place's lines ranked by it
+onto its tracks ranked by room, the least on the shortest and the most on the longest, evenly between; a line alone at
+a place of several tracks takes the shortest where its most waiting at once fit, else the longest. A default only,
+until a review card answers (the maintainer); the log compares it with the recorded facts. `lines`: per line its
+`track` (an index into `tracks`), `by` (fact, rule, or only: its turns reach one), `need`, `most`, `car` (m), `wait`,
+`interval` (medians, s) and `turns` (its keys).
+"""
+import argparse
+import collections
+import csv
+import io
+import json
+import math
+import os
+import statistics
+import sys
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+from atomic import replacing  # noqa: E402
+import graph_routes as R  # noqa: E402
+import track_graph  # noqa: E402
+import vehicle_runs as VR  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "data", "city.rests.json")
+SLACK, EXTRA, CAP, MOST = 1.8, 100.0, 2000.0, 12   # the ways round: up to SLACK x the shortest + EXTRA m, CAP m, MOST of them
+NEAR = 250.0     # m: a loop's tracks lie this near the stops the line turns between (22-154 m at the 14 loops of 2026-11-30;
+                 # line 5's way round from Nádraží Holešovice, which has no loop, runs through Výstaviště's 862 m on)
+SIDE = 22.0      # m: a loop's tracks run side by side, each one's points this near each other track on average (6-19 m at
+                 # the 14 loops; 29 m round Vozovna Motol's hall, 272 m by other streets)
+CLEAR = 15.0     # m: a waiting tram's front this far before the switch where its track meets another, and the track behind
+                 # it from this far past the one where it left: loop tracks 3 m apart on curves of 25-50 m radius part
+                 # 2.9 m (a T3 is 2.5 m wide) 12-17 m from the switch (x = sqrt(2 R y)); not measured on the ground
+SINGLE, DOUBLE = 15.2, 30.4   # m: a T3 over its couplers (src/tram.js), and a pair
+QUEUE_GAP = 3.0  # m between two trams waiting one behind the other
+DAY = (7 * 3600, 19 * 3600)   # s: the hours a line's interval is measured over
+NAMES = {1: ["the track"], 2: ["outer", "inner"], 3: ["outer", "middle", "inner"]}
+PLATFORM = "platform"
+
+
+# ------------------------------------------------------------------ the ways round and their tracks
+def ways_round(lengths, passes, oneway, a, b, dirs=None):
+    """The ways a tram runs, never reversing, from route a's end onto route b's first edge (its way), each a list of
+    edges, up to SLACK times the shortest (graph_routes.way_on) and at most MOST; `dirs` ({edge: the way it is run}) is
+    filled where given."""
+    s0 = R.way_on(lengths, passes, oneway, a, b)
+    if s0 is None:
+        return []
+    bound = min(CAP, s0 * SLACK + EXTRA)
+    e, d, _, t = a[-1]
+    f, fd = b[0][0], b[0][1]
+    out = []
+    if dirs is not None:
+        dirs[e] = d
+
+    def walk(x, end, dist, trail):
+        if len(out) >= MOST or dist > bound:
+            return
+        for (y, yend) in sorted(passes.get((x, end), ())):
+            yd = 1 if yend == 0 else -1
+            if oneway[y] and oneway[y] != yd:
+                continue
+            if y == f and yd == fd:
+                out.append(trail)
+                continue
+            if y in trail:
+                continue
+            if dirs is not None:
+                dirs.setdefault(y, yd)
+            walk(y, 1 - yend, dist + lengths[y], trail + [y])
+    walk(e, 1 if d > 0 else 0, (lengths[e] - t) if d > 0 else t, [e])
+    return out
+
+
+def tracks_of(ways, lines):
+    """{edge: name}: the edges that tell the ways apart (in some, not all), one a way (its longest such edge), named by
+    their middles' distance from the middle of all the ways (the farthest outer)."""
+    if len(ways) < 2:
+        return {}
+    common = set.intersection(*(set(w) for w in ways))
+    picks = []
+    for w in ways:
+        own = [e for e in w if e not in common]
+        if own:
+            picks.append(max(own, key=lambda e: lines[e].length))
+    picks = list(dict.fromkeys(picks))
+    if len(picks) < 2:
+        return {}
+    # (the loop's middle from the tracks alone, sampled evenly: the way's long edges before and after would pull it off,
+    # Spojovací's arrival edge reaching 1.7 km west; the outer track's points lie farthest from it on the whole)
+    samples = {e: [lines[e].interpolate(k / 10, normalized=True) for k in range(11)] for e in picks}
+    pts = [p for s in samples.values() for p in s]
+    cx, cy = sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts)
+    spread = {e: sum(math.hypot(p.x - cx, p.y - cy) for p in s) / len(s) for e, s in samples.items()}
+    order = sorted(picks, key=lambda e: -spread[e])
+    names = NAMES.get(len(order)) or [f"track {i + 1}" for i in range(len(order))]
+    return dict(zip(order, names))
+
+
+def side_by_side(named, lines):
+    """How far apart a loop's tracks run (m): the most, over each track and each other, of the mean distance of its points
+    from the other."""
+    return max((sum(lines[y].distance(lines[x].interpolate(k / 10, normalized=True)) for k in range(11)) / 11
+                for x in named for y in named if x != y), default=0.0)
+
+
+def end_of(lines, r, i):
+    """A route's start (i 0) or end (1) as (x, y)."""
+    e, _, t0, t1 = r["edges"][-1] if i else r["edges"][0]
+    p = lines[e].interpolate(t1 if i else t0)
+    return (p.x, p.y)
+
+
+def loop_tracks(lengths, passes, oneway, lines, pairs):
+    """{k: [(edge, dir, name, behind)]} for each pair k of `pairs` ([(route a, route b)], the turns onto one first stop):
+    the tracks side by side its trams may rest on between a's end and b's start, found over the ways round of all the
+    pairs (lines arriving on tracks of their own, Sídliště Petřiny's 1 on the outer and 2 on the inner, have a track
+    each), or none. Each the last edge of its stretch (the edges next to the named one on its way that the same ways
+    run, and no other), the way it is run, the track's name and the metres of the stretch before that edge."""
+    from shapely.geometry import Point
+    dirs, ways, whose = {}, [], []
+    for k, (a, b) in enumerate(pairs):
+        for w in ways_round(lengths, passes, oneway, a["edges"], b["edges"], dirs):
+            ways.append(w)
+            whose.append(k)
+    named = tracks_of(ways, lines)
+    ends = [Point(end_of(lines, a, 1)) for a, _ in pairs] + [Point(end_of(lines, b, 0)) for _, b in pairs]
+    mid = lambda x: lines[x].interpolate(0.5, normalized=True)  # noqa: E731
+    # (near the stops: a way round through a loop farther on is another terminus's; side by side with another of them:
+    # a way round by a track off the others is not one, Slivenec's 163 23-29 m off its 164 and 162 (6.9 m apart); none,
+    # ways round by other streets, junction legs or a depot's hall)
+    near = [x for x in named if min(mid(x).distance(p) for p in ends) <= NEAR]
+    kept = [x for x in near if any(y != x and side_by_side((x, y), lines) <= SIDE for y in near)]
+    if len(kept) < 2:
+        return {}
+    if len(kept) < len(named):   # (named again in their order from the loop's middle)
+        named = dict(zip(kept, NAMES.get(len(kept)) or [f"track {i + 1}" for i in range(len(kept))]))
+    # (the track a tram stands on: the named edge's stretch, between the switches where its ways part from the others
+    # and meet them again; an edge between is the stretch's where the same ways run it: a crossover's leg is not)
+    sig = lambda e: frozenset(k for k, w in enumerate(ways) if e in w)  # noqa: E731
+    out = {}
+    for x, name in named.items():
+        w = next(w for w in ways if x in w)
+        lo = hi = w.index(x)
+        while lo > 0 and sig(w[lo - 1]) == sig(x):
+            lo -= 1
+        while hi + 1 < len(w) and sig(w[hi + 1]) == sig(x):
+            hi += 1
+        tr = (w[hi], dirs[w[hi]], name, sum(lengths[e] for e in w[lo:hi]))
+        for k in sorted({whose[i] for i, v in enumerate(ways) if x in v}):
+            out.setdefault(k, []).append(tr)
+    return out
+
+
+def track_room(lengths, x, d, head=None, behind=0.0):
+    """A loop track's front and room (m): CLEAR before its last edge's far end the way it runs, or the departing route's
+    first stop where that lies on it (head: its offset), and from CLEAR past its stretch's start (`behind`: the metres of
+    the stretch before the last edge)."""
+    L = lengths[x]
+    if d > 0:
+        front = L - CLEAR if head is None else min(L - CLEAR, head)
+        return max(0.0, front), max(0.0, front + behind - CLEAR)
+    front = CLEAR if head is None else max(CLEAR, head)
+    return min(L, front), max(0.0, L - front + behind - CLEAR)
+
+
+def platform_room(lengths, passes, e, d, off):
+    """A platform's room: its edge behind the stop, and the edge before that where only one leads into it."""
+    room = off if d > 0 else lengths[e] - off
+    back = passes.get((e, 0 if d > 0 else 1), ())
+    if len(back) == 1:
+        (y, _), = back
+        room += lengths[y]
+    return room
+
+
+# ------------------------------------------------------------------ the feed's turns
+def shapes_of(gtfs):
+    """{trip ID: shape ID} of the feed's trips."""
+    with zipfile.ZipFile(gtfs) as z:
+        return {r["trip_id"]: r["shape_id"] for r in csv.DictReader(io.TextIOWrapper(z.open("trips.txt"), encoding="utf-8-sig"))}
+
+
+def turns_of(gtfs, facts):
+    """The pinned feed's turns: [{line (the departing trip's), arr, dep (s), a, b (shape IDs), single (a single car)}]."""
+    trips, stops, _ = VR.load(gtfs)
+    result, *_ = VR.runs(trips, stops, VR.places(stops), VR.read_facts())
+    shape = shapes_of(gtfs)
+    single = {str(x) for x in facts.get("lines", ())}
+    out = []
+    for r in result:
+        for v in r["vehicles"]:
+            ts = v["trips"]
+            for a, b in zip(ts, ts[1:]):
+                out.append({"line": b.line, "arr": a.arr, "dep": b.dep, "a": shape.get(a.id), "b": shape.get(b.id),
+                            "single": r["night"] or b.line in single, "night": r["night"]})
+    return out, {s: v[0] for s, v in stops.items()}
+
+
+def most_at_once(iv):
+    ev = sorted([(a, 1) for a, b in iv] + [(b, -1) for a, b in iv])
+    n = m = 0
+    for _, k in ev:
+        n += k
+        m = max(m, n)
+    return m
+
+
+# ------------------------------------------------------------------ the facts and the rule
+def facts_at(place, tracks, lines, frame, truth):
+    """{line: track index} data/truth.json loopTracks gives at a place (its departure name, its arrival name)."""
+    from shapely.geometry import Point
+    out = {}
+    for p in truth.get("loopTracks", {}).get("places", []):
+        if p["terminus"] != place["name"] or p.get("arrive", p["terminus"]) != place.get("arrive", place["name"]):
+            continue
+        regular = {str(v) for t in p["tracks"] for v in t.get("lines", ())}
+        for t in p["tracks"]:
+            pts = [Point(*map(float, frame.xy(la, lo))) for la, lo in t.get("at", ())]
+            hit = [i for i, k in enumerate(tracks) if k["name"] != PLATFORM and any(lines[k["edge"]].distance(q) <= R.REST_NEAR for q in pts)]
+            if not hit:
+                continue
+            for ln in [str(v) for v in t.get("lines", ())] + [str(v["line"]) for v in t.get("diverted", ()) if str(v["line"]) not in regular]:
+                out[ln] = hit[0]
+    return out
+
+
+def by_rule(stats, tracks, cands):
+    """{line: track index} by the rule (the module's docstring) for the lines of `stats` ({line: {need, most}}) over the
+    loop tracks among `cands` ({line: [track index]})."""
+    multi = sorted({i for c in cands.values() for i in c if tracks[i]["name"] != PLATFORM}, key=lambda i: (tracks[i]["room"], i))
+    out = {}
+    if len(multi) < 2:
+        return out
+    order = sorted(stats, key=lambda ln: (stats[ln]["need"], ln.zfill(3)))
+    N, K = len(order), len(multi)
+    for n, ln in enumerate(order):
+        if N == 1:
+            fits = [i for i in multi if stats[ln]["most"] * (stats[ln]["car"] + QUEUE_GAP) <= tracks[i]["room"]]
+            want = fits[0] if fits else multi[-1]
+        elif N <= K:
+            want = multi[round(n * (K - 1) / (N - 1))]
+        else:
+            want = multi[n * K // N]
+        ok = [i for i in cands[ln] if tracks[i]["name"] != PLATFORM]
+        if ok:   # (the line's own ways reach the one it wants, or the nearest of those they reach)
+            out[ln] = want if want in ok else min(ok, key=lambda i: abs(multi.index(i) - multi.index(want)))
+    return out
+
+
+# ------------------------------------------------------------------ the places
+def build(root=ROOT, gtfs=None):
+    from shapely.geometry import LineString
+    from geo import Frame
+    frame = Frame()
+    g = json.load(open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8"))
+    rs = json.load(open(os.path.join(root, "data", "city.routes.json"), encoding="utf-8"))
+    sp = json.load(open(os.path.join(root, "data", "city.speeds.json"), encoding="utf-8"))
+    if rs["graph"] != g["build"] or sp["graph"] != g["build"]:
+        sys.exit("data/city.routes.json or city.speeds.json is of another graph: tools/rebuild.py's city phase first")
+    truth = json.load(open(os.path.join(root, "data", "truth.json"), encoding="utf-8"))
+    lines = [LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
+    lengths = [x.length for x in lines]
+    passes, oneway = R.passes_of(g), sp["dir"]
+    routes = {r["shape"]: r for r in rs["routes"] if r["status"] == "covered" and r["edges"] and r["stops"]}
+    turns, names = turns_of(gtfs or R.GTFS, truth.get("singleCars", {}))
+
+    places = {}
+    for t in turns:   # (the places, their turns by their stops and their shapes, and the waits)
+        a, b = routes.get(t["a"]), routes.get(t["b"])
+        if a is None or b is None:
+            continue
+        sa, sb = a["stops"][-1][0], b["stops"][0][0]
+        pk = (names.get(sb, sb), names.get(sa, sa))
+        place = places.setdefault(pk, {"name": pk[0], **({"arrive": pk[1]} if pk[1] != pk[0] else {}),
+                                       "tracks": [], "turns": {}, "waits": collections.defaultdict(list),
+                                       "keys": collections.defaultdict(set), "pairs": collections.defaultdict(dict)})
+        place["keys"][t["line"]].add(f"{sa}>{sb}")
+        place["pairs"][sb][(t["a"], t["b"])] = f"{sa}>{sb}"
+        place["waits"][t["line"]].append((t["arr"], t["dep"], SINGLE if t["single"] else DOUBLE))
+    for place in places.values():   # (the tracks, over the ways round onto each first stop)
+        for sb, by in place["pairs"].items():
+            pairs = list(by)
+            found = loop_tracks(lengths, passes, oneway, lines, [(routes[x], routes[y]) for x, y in pairs])
+            for k, (x, y) in enumerate(pairs):
+                b, idx = routes[y], place["turns"].setdefault(by[(x, y)], [])
+                head = b["edges"][0]
+                # (no track side by side: the departing route's first stop)
+                for tr in found.get(k) or [(head[0], head[1], PLATFORM, round(head[2], 2))]:
+                    e, d, name = tr[0], tr[1], tr[2]
+                    i = next((j for j, q in enumerate(place["tracks"]) if q["edge"] == e and q["dir"] == d
+                              and (name != PLATFORM or abs(q["front"] - tr[3]) <= 5.0)), None)
+                    if i is None:
+                        if name == PLATFORM:
+                            front, room = tr[3], platform_room(lengths, passes, e, d, tr[3])
+                            length = room
+                        else:
+                            front, room = track_room(lengths, e, d, head[2] if head[0] == e and head[1] == d else None, tr[3])
+                            length = tr[3] + lengths[e]
+                        place["tracks"].append({"edge": e, "dir": d, "front": round(front, 2), "room": round(room, 1),
+                                                "length": round(length, 1), "name": name})
+                        i = len(place["tracks"]) - 1
+                    elif name == PLATFORM and (tr[3] - place["tracks"][i]["front"]) * d < 0:
+                        place["tracks"][i]["front"] = tr[3]   # (the rearmost of the first stops on one edge: none behind it)
+                    q, z = place["tracks"][i], routes[x]["edges"][-1]
+                    if name != PLATFORM and z[0] == e and z[1] == d and (z[3] - q["front"]) * d > 0:
+                        # (a track the trams arrive on, their stop past where its front would be: none waits behind
+                        # where it arrived, Vozovna Pankrác's B; the room shrinks by as much)
+                        q["room"] = round(max(0.0, q["room"] - abs(z[3] - q["front"])), 1)
+                        q["front"] = round(z[3], 2)
+                    if i not in idx:
+                        idx.append(i)
+
+    out, calib = [], []
+    for pk, place in sorted(places.items()):
+        tracks = place["tracks"]
+        cands = {ln: {i for key in keys for i in place["turns"][key]} for ln, keys in place["keys"].items()}
+        stats = {}
+        for ln, w in place["waits"].items():
+            span = max(b for _, b, _ in w) - min(a for a, _, _ in w)
+            deps = sorted(b for _, b, _ in w)
+            gaps = [y - x for x, y in zip(deps, deps[1:]) if DAY[0] <= x < DAY[1]]
+            stats[ln] = {"need": round(sum((b - a) * c for a, b, c in w) / span, 1) if span > 0 else 0.0,
+                         "most": most_at_once([(a, b) for a, b, _ in w]),
+                         "car": round(max(c for _, _, c in w), 1),
+                         "wait": round(statistics.median(b - a for a, b, _ in w)),
+                         "interval": round(statistics.median(gaps)) if gaps else None, "turns": len(w)}
+        fact = facts_at(place, tracks, lines, frame, truth)
+        rule_all = by_rule(stats, tracks, cands)
+        rule = by_rule({ln: s for ln, s in stats.items() if ln not in fact}, tracks, cands)
+        per = {}
+        for ln, s in sorted(stats.items(), key=lambda kv: kv[0].zfill(3)):
+            if ln in fact and fact[ln] in cands[ln]:
+                i, by = fact[ln], "fact"
+            elif ln in rule:
+                i, by = rule[ln], "rule"
+            else:   # (one track for its turns: a platform, or a loop track the line alone reaches)
+                i, by = min(cands[ln], key=lambda k: (tracks[k]["name"] == PLATFORM, -tracks[k]["room"], k)), "only"
+            per[ln] = {"track": i, "by": by, **s, "turns": sorted(place["keys"][ln])}
+            if ln in fact:
+                calib.append((place["name"], ln, tracks[fact[ln]]["name"], tracks[rule_all[ln]]["name"] if ln in rule_all else None))
+        out.append({"name": place["name"], **({"arrive": place["arrive"]} if "arrive" in place else {}),
+                    "tracks": tracks, "turns": {k: sorted(v) for k, v in sorted(place["turns"].items())}, "lines": per})
+    return {"format": 1, "graph": g["build"], "approach": truth.get("loopTracks", {}).get("approach", 60),
+            "clear": CLEAR, "single": SINGLE, "double": DOUBLE, "places": out}, calib
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", default=OUT)
+    a = ap.parse_args(argv)
+    d, calib = build()
+    with replacing(a.out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+    ps = d["places"]
+    multi = [p for p in ps if sum(t["name"] != PLATFORM for t in p["tracks"]) >= 2]
+    by = collections.Counter(v["by"] for p in ps for v in p["lines"].values())
+    print(f"graph {d['graph']}: {len(ps)} places where the trams turn, {len(multi)} with loop tracks side by side "
+          f"({sum(sum(t['name'] != PLATFORM for t in p['tracks']) for p in multi)} tracks); the lines' tracks by "
+          + ", ".join(f"{k} {n}" for k, n in sorted(by.items())))
+    for p in multi:
+        tr = ", ".join(f"{t['name']} {t['length']:.0f} m (room {t['room']:.0f})" for t in p["tracks"] if t["name"] != PLATFORM)
+        ls = ", ".join(f"{ln} {p['tracks'][v['track']]['name']} ({v['by']}, need {v['need']:.0f} m)" for ln, v in
+                       sorted(p["lines"].items(), key=lambda kv: kv[0].zfill(3)))
+        print(f"  {p['name']}{' < ' + p['arrive'] if 'arrive' in p else ''}: {tr}; {ls}")
+    print("calibration (the recorded facts against the rule alone):")
+    for name, ln, f, r in calib:
+        print(f"  {name} line {ln}: fact {f}, rule {r or '-'}{'  ok' if f == r else ''}")
+    print(f"{os.path.getsize(a.out) / 1e3:.0f} kB: {os.path.relpath(a.out, ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())

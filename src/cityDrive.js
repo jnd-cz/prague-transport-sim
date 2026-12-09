@@ -170,7 +170,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const hm = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get('time') || '');
   let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : 8 * 3600;
   let trams = null;
-  if (new URLSearchParams(location.search).get('trams') !== '0') try { trams = await timetableTrams(load, graph, ride, world, tram.length); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+  if (new URLSearchParams(location.search).get('trams') !== '0') try { const pair = new Tram(2).length; trams = await timetableTrams(load, graph, ride, world, (cars) => (cars > 1 ? pair : tram.length)); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
   let guide = null;
@@ -379,7 +379,17 @@ async function timetableTrams(load, graph, ride, world, length) {
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
   const day = await readRuns(await zip.arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
-  const fleet = new Fleet(new Ways(graph, speeds.dir, places), routes.routes, day);
-  console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms)`);
+  // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
+  let rests = null;
+  const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
+  if (rr.ok) {
+    rests = await rr.json();
+    if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
+  } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
+  const fleet = new Fleet(new Ways(graph, speeds.dir, places), routes.routes, day, { rests, single: truth.singleCars });
+  const t0 = performance.now(), w = fleet.restStats().all;
+  console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms, planned in ${Math.round(performance.now() - t0)} ms); ` +
+    `${w.stands} waits on the termini's tracks: ${w.preferred} on their line's, ${w.moved} moved to another, ${w.held} held behind one leaving later ` +
+    `(${Math.round(w.heldS / 60)} min), ${w.over} stopped short behind a queue past the track (${w.short} on another), ${w.plain} at the first stop`);
   return new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length);
 }

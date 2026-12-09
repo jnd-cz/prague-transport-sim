@@ -110,7 +110,8 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network, writte… · DEVELOPING.md › The single steps
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, which s… · DEVELOPING.md › The single steps
 - `lint.js` (page): Dev tool: lints for the loaded line. Each check counts one kind of problem over the · DEVELOPING.md › Page checks and tests
-- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#715, #940): on which track of a loop of sev… · DEVELOPING.md › Review mode
+- `loop_rests.py` (-P -E): Where the city's timetable trams rest at the termini between their trips (#1161): data/city.rests.jso… · DEVELOPING.md › Review mode
+- `loop_tracks_review.py` (-P -E): The resting tracks of terminus loops for review (#1161; before it #715, #940): on which track… · DEVELOPING.md › Review mode
 - `make_dist.py` (-I): Pack the playable static site into dist/tatra-t3-prague.zip (no build tools, caches or tests). · DEVELOPING.md › Deploy
 - `make_icons.py` (-P -E): The site's icons (#485): python -P -E tools/make_icons.py [--out DIR] · DEVELOPING.md › The site's icons
 - `menu_ui.py` (-I): The game menu's controls from a page test or a tool (#896): the menu is in tabs, and Playwright acts only on a

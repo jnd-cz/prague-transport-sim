@@ -38,13 +38,14 @@
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
-  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); `approach` for the simulation's layovers at the termini (#35), read by none yet",
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); tools/loop_rests.py: each line's resting track at a terminus and `approach` into data/city.rests.json, where src/cityRuns.js reads them (#1161); tools/loop_tracks_review.py --import writes it",
   "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
   "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
   "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it",
   "streetJunctions": "tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; tools/junction_review.py --import writes it (#16)",
   "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
-  "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
+  "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
+  "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)"
  },
  "t3PhotoModel": [
   {
@@ -10352,6 +10353,25 @@
      }
     ],
     "source": "maintainer, #940 (2026-11-30): three tracks; the outer one usually line 9's, now diverted line 37's; the middle one line 11's, diverted 30's; the inner one 31's, a long-term diversion, where line 1 would rest with the tracks over Libeňský most open (closed, the bridge being rebuilt). The trams rest on their own track before the switch merges the three before the starting stop A. The tracks named on the orthophoto with the graph's edges (2004 outer, 2010 middle, 2009 inner, #940)"
+   },
+   {
+    "terminus": "Starý Hloubětín",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.1041731,
+        14.5309095
+       ]
+      ],
+      "lines": [
+       "8"
+      ],
+      "source": "user, review of loop tracks (reports/review/loop-tracks-*.json), 2026-12-04: line 8"
+     }
+    ],
+    "source": ""
    }
   ]
  },
@@ -18516,5 +18536,17 @@
     "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
    }
   ]
+ },
+ "singleCars": {
+  "note": "Which timetable trams run as single cars (one T3, not a pair): a line's whole day (`lines`), and every run going into or out of the night (`nightRuns`: a run whose trips are of day and night lines both, tools/vehicle_runs.py and src/gtfsRuns.js `night`; their real run numbers are 50-70, not the day runs'). `sometimes`: lines with single cars on some runs only, counted as pairs. The rest run as pairs.",
+  "lines": [
+   "23",
+   "31"
+  ],
+  "sometimes": [
+   "2"
+  ],
+  "nightRuns": true,
+  "source": "maintainer, #1161 (2026-12-09): lines 31 and 23 are single cars, line 2 can be sometimes; the cars going into and from the night are single (the run numbers 50 through 70, not regular day runs); at Náměstí Bratří Synků at night only single cars, so the five waiting there fit"
  }
 }

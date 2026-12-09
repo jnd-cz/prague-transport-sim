@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The terminus loops' resting tracks for review (tools/loop_tracks_review.py, #715, #940):
-python -P -E tools/test_loop_tracks_review.py"""
+"""The terminus loops' resting tracks for review (tools/loop_tracks_review.py, #1161; the tracks are
+tools/loop_rests.py's, tools/test_loop_rests.py): python -P -E tools/test_loop_tracks_review.py"""
+import json
 import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import graph_routes as R  # noqa: E402
+import loop_rests as LR  # noqa: E402
 import loop_tracks_review as L  # noqa: E402
 
 
@@ -26,45 +30,27 @@ def loop():
 class Tracks(unittest.TestCase):
     def test_the_ways_round_and_their_tracks_named_from_the_outer(self):
         lines, lengths, passes = loop()
-        ways = L.ways_round(lengths, passes, [0] * 5, [[0, 1, 0.0, 90.0]], [[4, 1, 5.0, 100.0]])
+        ways = LR.ways_round(lengths, passes, [0] * 5, [[0, 1, 0.0, 90.0]], [[4, 1, 5.0, 100.0]])
         self.assertEqual(sorted(ways), [[0, 1], [0, 2], [0, 3]])
-        self.assertEqual(L.tracks_of(ways, lines), {3: "outer", 2: "middle", 1: "inner"})
+        self.assertEqual(LR.tracks_of(ways, lines), {3: "outer", 2: "middle", 1: "inner"})
 
     def test_one_way_round_is_no_card(self):
-        lines, lengths, passes = loop()
-        self.assertEqual(L.tracks_of([[0, 1]], lines), {})
+        lines, _, _ = loop()
+        self.assertEqual(LR.tracks_of([[0, 1]], lines), {})
 
     def test_a_loops_tracks_run_side_by_side_and_other_streets_do_not(self):
         from shapely.geometry import LineString
         lines, _, _ = loop()
-        self.assertLess(L.side_by_side([1, 2, 3], lines), L.SIDE)
+        self.assertLess(LR.side_by_side([1, 2, 3], lines), LR.SIDE)
         far = lines + [LineString([(100, 0), (100, -200), (400, -200), (400, 10), (100, 10)])]   # (round a block)
-        self.assertGreater(L.side_by_side([1, 5], far), L.SIDE)
+        self.assertGreater(LR.side_by_side([1, 5], far), LR.SIDE)
 
-
-class Pairs(unittest.TestCase):
-    def route(self, line, direction, first, last, trips, start, end, **kw):
-        r = {"route": line, "direction": direction, "status": "covered", "edges": [[0, 1, 0.0, 1.0]], "trips": trips,
-             "stops": [[first, 0, 0], [last, 0, 0]], "_at": (start, end)}
-        r.update(kw)
-        return r
-
-    def test_an_arrival_turns_to_the_departure_the_other_way_by_name_else_nearby(self):
-        names = {"M2": "Sídliště Modřany", "L1": "Levského", "K1": "Kobylisy", "K2": "Kobylisy", "R1": "Řepy", "R2": "Řepy",
-                 "X": "Kotlářka"}
-        routes = [
-            self.route("17", 0, "K1", "M2", 80, (0, 5000), (0, 0)),      # (arrives at Sídliště Modřany)
-            self.route("17", 1, "L1", "K2", 81, (200, 0), (0, 5000)),    # (leaves from Levského, 200 m on)
-            self.route("9", 0, "X", "R2", 300, (0, 900), (0, 0)),        # (arrives at Řepy)
-            self.route("9", 1, "R1", "X", 290, (5, 0), (0, 900)),        # (and leaves from Řepy the other way)
-            self.route("9", 0, "R1", "X", 20, (5, 0), (0, 900)),         # (the same way: no turn)
-            self.route("9", 1, "R1", "X", 9, (5, 0), (0, 900), pullOut=1.0)]   # (out of the depot: no loop)
-        end = lambda r, i: r["_at"][i]  # noqa: E731
-        got = L.pairs(routes, names, end)
-        self.assertEqual({k: (a["trips"], b["trips"]) for k, (a, b) in got.items()},
-                         {("Sídliště Modřany", "Levského", "17"): (80, 81), ("Kobylisy", "Kobylisy", "17"): (81, 80),
-                          ("Řepy", "Řepy", "9"): (300, 290),
-                          ("Kotlářka", "Kotlářka", "9"): (290, 300)})
+    def test_the_lines_ways_find_the_loops_tracks(self):
+        lines, lengths, passes = loop()
+        a = {"edges": [[0, 1, 0.0, 90.0]]}
+        b = {"edges": [[4, 1, 5.0, 100.0]]}
+        got = LR.loop_tracks(lengths, passes, [0] * 5, lines, [(a, b)])
+        self.assertEqual(sorted((e, name) for e, _, name, _ in got[0]), [(1, "inner"), (2, "middle"), (3, "outer")])
 
 
 class PlainFrame:
@@ -76,25 +62,52 @@ class PlainFrame:
         return y, x
 
 
-class Import(unittest.TestCase):
-    def card(self):
-        return {"id": "Spojovací|30", "terminus": "Spojovací", "route": "30", "options": ["outer", "middle", "inner", "unsure"],
-                "marks": [{"x": 5652.0, "y": -278.0, "label": "outer"}, {"x": 5653.0, "y": -303.0, "label": "middle"},
-                          {"x": 5645.0, "y": -307.0, "label": "inner"}]}
+def rests():
+    tracks = [{"edge": 1, "dir": 1, "front": 40.0, "room": 50.0, "length": 80.0, "name": "inner"},
+              {"edge": 3, "dir": 1, "front": 90.0, "room": 120.0, "length": 150.0, "name": "outer"},
+              {"edge": 7, "dir": 1, "front": 5.0, "room": 30.0, "length": 30.0, "name": LR.PLATFORM}]
+    lines = {"9": {"track": 1, "by": "rule", "need": 60.0, "most": 3, "turns": ["A>D"]},
+             "31": {"track": 0, "by": "fact", "need": 10.0, "most": 1, "turns": ["A>D"]},
+             "5": {"track": 2, "by": "only", "need": 20.0, "most": 1, "turns": ["B>E"]}}
+    return {"graph": "test", "places": [{"name": "Konec", "tracks": tracks, "turns": {"A>D": [0, 1], "B>E": [2]}, "lines": lines}]}
+
+
+class Cards(unittest.TestCase):
+    def test_a_card_for_each_line_reaching_two_loop_tracks_the_rules_guess_and_the_fact_given(self):
+        truth = {"loopTracks": {"places": [{"terminus": "Konec", "tracks": [{"name": "inner", "at": [[0.0, 40.0]], "lines": ["31"]}]}]}}
+        got = L.cards(rests(), lambda e, off: (float(off), float(e)), truth, PlainFrame(), {"A": "B", "D": "A"})
+        self.assertEqual([c["id"] for c in got], ["Konec|9", "Konec|31"])
+        nine, one = got
+        self.assertEqual(nine["options"], ["inner", "outer", L.UNSURE])
+        self.assertIn("Our guess: outer (the rule", nine["info"])
+        self.assertIn("arrive at Konec B and leave from Konec A", nine["info"])
+        self.assertEqual(one["recorded"], {"v": "inner", "t": 0})
+        self.assertNotIn("recorded", nine)
 
     def test_an_answer_puts_the_line_on_its_track_and_off_the_others(self):
         f = PlainFrame()   # (the real frame needs raw/'s grid, which CI has not)
+        card = {"id": "Spojovací|30", "terminus": "Spojovací", "route": "30", "options": ["outer", "middle", "inner", "unsure"],
+                "marks": [{"x": 5652.0, "y": -278.0, "label": "outer"}, {"x": 5653.0, "y": -303.0, "label": "middle"},
+                          {"x": 5645.0, "y": -307.0, "label": "inner"}]}
         la, lo = map(float, f.ll(5652.0, -278.0))
         truth = {"loopTracks": {"places": [{"terminus": "Spojovací", "tracks": [
             {"name": "outer", "at": [[la, lo]], "lines": ["30", "9"]}], "source": "x"}]}}
-        L.apply(truth, self.card(), "middle", "", "2026-12-01", f)
+        L.apply(truth, card, "middle", "", "2026-12-01", f)
         tracks = truth["loopTracks"]["places"][0]["tracks"]
         self.assertEqual(tracks[0]["lines"], ["9"])                     # (off the outer track)
         self.assertEqual((tracks[1]["name"], tracks[1]["lines"]), ("middle", ["30"]))   # (a new track at the mark)
-        L.apply(truth, self.card(), "outer", "odklon přes Spojovací", "2026-12-02", f)
+        L.apply(truth, card, "outer", "odklon přes Spojovací", "2026-12-02", f)
         tracks = truth["loopTracks"]["places"][0]["tracks"]
         self.assertEqual(tracks[0].get("diverted"), [{"line": "30", "since": "2026-12"}])   # (the note: diverted)
         self.assertEqual(tracks[1]["lines"], [])
+
+    def test_the_newest_answer_from_any_pages_file(self):
+        found = {"Konec|9": {"options": ["inner", "outer", "unsure"]}}
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "line17.json").write_text(json.dumps({"items": {"k": {"id": "Konec|9", "kind": L.KIND, "v": "inner", "t": 5}}}), encoding="utf-8")
+            Path(d, "city.json").write_text(json.dumps({"items": {"k": {"id": "Konec|9", "kind": L.KIND, "v": "outer", "t": 9},
+                                                                  "u": {"id": "Konec|9", "kind": L.KIND, "v": "unsure", "t": 12}}}), encoding="utf-8")
+            self.assertEqual(L.newest(d, found)["Konec|9"]["v"], "outer")
 
 
 if __name__ == "__main__":
