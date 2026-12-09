@@ -13,9 +13,13 @@ data/tiles.json, its files, bytes and records, and the bytes of a tile's objects
 (x, y in the city frame, z the build's height), a heading, what it stands on, the source and the kind's own fields.
 Cut two ways: by the tile the place lies in (the tile's objects file: the records, with the buildings' meshes, the
 rails, decks, tunnels and zebra bars beside them as today's payloads) and by (edge, m, dir) for the kinds a rule
-reads. A record section is measured written two ways: all JSON as today's features layer, and its numbers as
-little-endian arrays after a JSON header (`binary`). Buildings and trees carry no id today (tools/geoportal.py drops
-the models' and the register's): they get a stand-in of ID_DIGITS digits, said so in the output.
+reads (sorted by edge and m). A tile's record section is written in each of FORMS (`section`): all JSON as today's
+features layer, numbers as little-endian arrays, and the tile container's integer differences with each group on its
+own lattice, with and without its ids. Buildings, trees and walls carry no id today (tools/geoportal.py drops the
+models' and the register's): they get distinct stand-ins of ID_DIGITS digits, the most real ids could cost.
+
+**Heights** (`heights`): the drawn records inside a deck's outline (the survey's areas of level 1 or more) against the
+deck, and the catenary supports against the rail of the track each carries.
 
 **The city** (`city`, needs the OSM extract: --osm, default raw/osm/praha.osm.pbf, else the main checkout's): Prague's
 boundary (OSM relation PRAHA_REL), the 500 m tiles over it, and per kind group a proxy counted within the group's
@@ -26,9 +30,11 @@ signalled nodes (car and walkers' heads). The tram's own kinds stay as they are.
 --quick skips brotli of today's tile layers (the slow part, ~2 min); --json writes every number.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import struct
 import sys
@@ -175,6 +181,13 @@ def rec(_id, _kind, _src, _x, _y, _z=None, _h=None, _on="ground", _edge=None, **
     return {"id": _id, "kind": _kind, "src": _src, "x": _x, "y": _y, "z": _z, "h": _h, "on": _on, "edge": _edge, "p": p}
 
 
+def stand_in(x, y):
+    """A stand-in for a source's id the build drops (a tree's, a model's): ID_DIGITS digits from a hash of the place,
+    as distinct and as unordered as real ids could be, so that they cost what real ids would at most."""
+    h = hashlib.sha256(f"{float(x):.2f},{float(y):.2f}".encode()).digest()
+    return str(10 ** (ID_DIGITS - 1) + int.from_bytes(h[:8], "little") % (9 * 10 ** (ID_DIGITS - 1)))
+
+
 def heading_of(net, e, m, d):
     ux, uy = net.heading(e, m)
     if d < 0:
@@ -216,7 +229,7 @@ def build_records(index, net, heights):
         if "trees" in t:
             h, _ = tile_file.unpack(open(tile_file.path(t["name"], "trees"), "rb").read())
             for x, y, k, gz, *rest in h["trees"]:
-                R.append(rec("tree:" + "9" * ID_DIGITS, "tree", "trees", x, y, gz, None, "ground", None, form=k, size=rest))
+                R.append(rec("tree:" + stand_in(x, y), "tree", "trees", x, y, gz, None, "ground", None, form=k, size=rest))
         if "buildings" in t:
             h, pay = tile_file.unpack(open(tile_file.path(t["name"], "buildings"), "rb").read())
             P = np.frombuffer(pay, dtype="<i2").reshape(-1, 3).astype(float) * h["q"] + np.asarray(h["o"])
@@ -224,7 +237,7 @@ def build_records(index, net, heights):
             for bi, cnt in enumerate(h["b"]):
                 c = P[v:v + cnt].mean(axis=0)
                 k = (h.get("k") or [0] * len(h["b"]))[bi]
-                R.append(rec("lod2:" + "9" * ID_DIGITS, "bridge_model" if k == 1 else "building", "mosty3d" if k == 1 else "lod2",
+                R.append(rec("lod2:" + stand_in(*c[:2]), "bridge_model" if k == 1 else "building", "mosty3d" if k == 1 else "lod2",
                              round(float(c[0]), 2), round(float(c[1]), 2), round(float(P[v:v + cnt, 2].min()), 2), None,
                              "ground", None, cls=h["c"][bi], lift=h["lift"][bi], mesh=[v, cnt]))
                 v += cnt
@@ -232,7 +245,7 @@ def build_records(index, net, heights):
             h, _ = tile_file.unpack(open(tile_file.path(t["name"], "walls"), "rb").read())
             for w in h["walls"]:
                 x, y, z = w["p"][0]
-                R.append(rec("wall:" + "9" * ID_DIGITS, "retaining_wall", "walls", x, y, z, None, "ground", None,
+                R.append(rec("wall:" + stand_in(x, y), "retaining_wall", "walls", x, y, z, None, "ground", None,
                              line=[[round(a - x, 2), round(b - y, 2), round(c - z, 2)] for a, b, c in w["p"]], height=w["h"]))
     # the placement (city.placement.json): the markers the rules read, at their places on the track
     pl = load("placement")
@@ -295,47 +308,112 @@ def build_records(index, net, heights):
 
 
 # ------------------------------------------------------------------------------------------------ writing the cuts
-OWN = {"kind", "src", "on", "n", "id", "onId", "xy", "z", "h", "arrays", "at"}   # a group's own keys
+OWN = {"kind", "src", "on", "n", "q", "id", "idPrefix", "onId", "xy", "z", "zNone", "h", "turned", "arrays", "at"}
+# an id as a prefix and a number (`dtmp:1354617`, `osm:node/8598496988`); a number with leading zeros stays text
+NUMBERED = re.compile(r"^(.*?\D|)([1-9]\d{0,17}|0)$")
+FORMS = ("json", "json, cm", "arrays", "differences", "differences, mm", "differences, no stand-in ids",
+         "differences, no ids")
+STAND_INS = {"tree", "building", "bridge_model", "retaining_wall"}   # the kinds whose ids are stand_in()s
 
 
-def section(records, x0, y0, binary):
-    """A tile's record section: the records in groups by (kind, src, on), column by column, places in mm from the
-    tile's south-west corner, z in mm, heading in tenths of a degree. Returns bytes."""
+def lattice(kind):
+    """A group's lattice, m: the millimetre for what a rule places on or by the track and at the junctions (the data
+    model §1), the centimetre for the sources' points, which come in whole centimetres (the survey, OSM's to 1 cm here)."""
+    return 0.001 if kind in CUTS else 0.01
+
+
+def zigzag(a):
+    a = np.asarray(a, dtype=np.int64)
+    return ((a << 1) ^ (a >> 63)).astype(np.uint64)
+
+
+def varint(a):
+    out = bytearray()
+    for v in np.asarray(a, dtype=np.uint64).tolist():
+        while v >= 0x80:
+            out.append(v & 0x7F | 0x80)
+            v >>= 7
+        out.append(v)
+    return bytes(out)
+
+
+def groups_of(records):
+    """[((kind, src, on), records)], `on` "record" where a record stands on another one."""
     groups = defaultdict(list)
     for r in records:
         groups[(r["kind"], r["src"], r["on"] if isinstance(r["on"], str) and ":" not in r["on"] else "record")].append(r)
-    head, arrays = [], []
-    for (kind, src, on), rs in sorted(groups.items()):
-        g = {"kind": kind, "src": src, "on": on, "n": len(rs), "id": [r["id"] for r in rs]}
+    return sorted(groups.items())
+
+
+def section(records, x0, y0, form="differences"):
+    """A tile's record section (FORMS): the records in groups by (kind, src, on), column by column, places from the
+    tile's south-west corner, z over 0, a heading in tenths of a degree; the kind's own fields as JSON columns.
+    - json: every column JSON, places and z in mm (today's features layer, widened to every kind); "json, cm" on the cm;
+    - arrays: places, z and headings as little-endian int32 and int16 after the JSON header, in mm;
+    - differences: the tile container's form (docs/decisions/2026-11-06-tile-container.md): each group on its own
+      lattice (`q`, lattice()), its records row by row, x, y and z as zigzag varints of the difference to the record
+      before, the heading as a varint (0 none), and the ids, where they share a prefix and end in a number, as that
+      number's differences; "differences, mm" every group on the mm; "differences, no stand-in ids" without the
+      stand-ins' ids (STAND_INS), "differences, no ids" without any, for their shares."""
+    head, pay = [], []
+    for (kind, src, on), rs in groups_of(records):
+        g = {"kind": kind, "src": src, "on": on, "n": len(rs)}
+        H = [r["h"] for r in rs]
+        turned = any(h is not None for h in H)
+        if form in ("json", "json, cm", "arrays"):
+            g["id"] = [r["id"] for r in rs]
+            u = 100 if form == "json, cm" else 1000
+            if u == 100:
+                g["q"] = 0.01
+            xy = [round((r["x"] - x0) * u) for r in rs] + [round((r["y"] - y0) * u) for r in rs]
+            z = [round(r["z"] * u) if r["z"] is not None else -2**31 for r in rs]
+            hh = [round(h * 10) if h is not None else -1 for h in H]
+            if form == "arrays":
+                g["arrays"] = ["xy:i4", "z:i4"] + (["h:i2"] if turned else [])
+                pay.append(struct.pack(f"<{len(xy)}i", *xy) + struct.pack(f"<{len(z)}i", *z))
+                if turned:
+                    pay.append(struct.pack(f"<{len(hh)}h", *hh))
+            else:
+                g["xy"], g["z"] = xy, z
+                if turned:
+                    g["h"] = hh
+        else:
+            q = g["q"] = 0.001 if form == "differences, mm" else lattice(kind)
+            X = np.array([round((r["x"] - x0) / q) for r in rs], np.int64)
+            Y = np.array([round((r["y"] - y0) / q) for r in rs], np.int64)
+            o = np.lexsort((X, Y))
+            rs, X, Y, H = [rs[i] for i in o], X[o], Y[o], [H[i] for i in o]
+            Z = np.array([round(r["z"] / q) if r["z"] is not None else 0 for r in rs], np.int64)
+            if form in ("differences", "differences, mm") or form == "differences, no stand-in ids" and kind not in STAND_INS:
+                m = [NUMBERED.match(r["id"]) for r in rs]
+                pre = {x.group(1) for x in m if x}
+                if all(m) and len(pre) == 1:
+                    g["idPrefix"] = pre.pop()
+                    pay.append(varint(zigzag(np.diff(np.array([int(x.group(2)) for x in m], np.int64), prepend=0))))
+                else:
+                    g["id"] = [r["id"] for r in rs]
+            g["zNone"] = [i for i, r in enumerate(rs) if r["z"] is None] or None
+            pay.append(varint(zigzag(np.diff(X, prepend=0))) + varint(zigzag(np.diff(Y, prepend=0))) +
+                       varint(zigzag(np.diff(Z, prepend=0))))
+            if turned:
+                g["turned"] = 1   # (the headings follow the places)
+                pay.append(varint([0 if h is None else round(h * 10) + 1 for h in H]))
         if on == "record":
             g["onId"] = [r["on"] for r in rs]
-        xy = [round(((r["x"] if r["x"] is not None else x0) - x0) * 1000) for r in rs] + \
-             [round(((r["y"] if r["y"] is not None else y0) - y0) * 1000) for r in rs]
-        z = [round(r["z"] * 1000) if r["z"] is not None else -2**31 for r in rs]
-        hh = [round(r["h"] * 10) if r["h"] is not None else -1 for r in rs]
-        params = sorted({k for r in rs for k in r["p"]})
-        for k in params:   # (a kind's own field named as a group's key is written with a `_` before it)
+        for k in sorted({k for r in rs for k in r["p"]}):   # (a kind's own field named as a group's key: `_` before it)
             g[k if k not in OWN else "_" + k] = [r["p"].get(k) for r in rs]
-        if binary:
-            g["arrays"] = ["xy:i4", "z:i4"] + (["h:i2"] if any(v >= 0 for v in hh) else [])
-            arrays.append(struct.pack(f"<{len(xy)}i", *xy) + struct.pack(f"<{len(z)}i", *z))
-            if any(v >= 0 for v in hh):
-                arrays.append(struct.pack(f"<{len(hh)}h", *hh))
-        else:
-            g["xy"], g["z"] = xy, z
-            if any(v >= 0 for v in hh):
-                g["h"] = hh
-        head.append(g)
-    return tile_file.pack({"groups": head}, b"".join(arrays))
+        head.append({k: v for k, v in g.items() if v is not None})
+    return tile_file.pack({"groups": head}, b"".join(pay))
 
 
 def edge_cut(records):
-    """The index the rules read: per kind, its records' id, (edge, m, dir) and the rule's fields; a marker off the
-    track graph (a walkers' stop) keeps its place."""
+    """The index the rules read: per kind, its records in the order of their edge and m along it, each with its id,
+    (edge, m in cm, dir) and the rule's fields; a marker off the graphs' edges (a walkers' stop at its crossing's end)
+    keeps its place (mm) and the build's order, its crossing's two ends together (sorted by place they are 2 % more)."""
     out = defaultdict(lambda: defaultdict(list))
-    for r in records:
-        if "e" not in CUTS.get(r["kind"], "t"):
-            continue
+    rs = [r for r in records if "e" in CUTS.get(r["kind"], "t")]
+    rs.sort(key=lambda r: (r["kind"],) + ((0, r["edge"][0], r["edge"][1]) if r["edge"] else (1, 0, 0)))
+    for r in rs:
         g = out[r["kind"]]
         g["id"].append(r["id"])
         if r["edge"]:
@@ -368,12 +446,15 @@ def measure_record(records, index, pool):
     jobs = []
     for (e, n), rs in by_tile.items():
         x0, y0 = e * T - geo.ORIGIN[0], n * T - geo.ORIGIN[1]
-        J, B = section(rs, x0, y0, False), section(rs, x0, y0, True)
-        tiles[geo.tile_name(e, n)] = {"records": len(rs), "json": len(J), "binary": len(B)}
-        jobs.append((geo.tile_name(e, n), pool.submit(brot, J), pool.submit(brot, B)))
-    for name, fj, fb in jobs:
-        tiles[name]["json_br"], tiles[name]["binary_br"] = fj.result(), fb.result()
-    # bytes per kind: each kind's records alone, one section per tile, summed (JSON, brotli)
+        name = geo.tile_name(e, n)
+        tiles[name] = {"records": len(rs)}
+        for f in FORMS:
+            b = section(rs, x0, y0, f)
+            tiles[name][f] = len(b)
+            jobs.append((name, f, pool.submit(brot, b)))
+    for name, f, fut in jobs:
+        tiles[name][f + " br"] = fut.result()
+    # bytes per kind: each kind's records alone, one section per tile, summed (differences, brotli)
     by_kind_tile = defaultdict(lambda: defaultdict(list))
     for (e, n), rs in by_tile.items():
         for r in rs:
@@ -381,7 +462,7 @@ def measure_record(records, index, pool):
     fut = {}
     for k, tl in by_kind_tile.items():
         fut[k] = [pool.submit(lambda rs=rs, e=e, n=n: (lambda b: (len(b), brot(b)))(
-            section(rs, e * T - geo.ORIGIN[0], n * T - geo.ORIGIN[1], False))) for (e, n), rs in tl.items()]
+            section(rs, e * T - geo.ORIGIN[0], n * T - geo.ORIGIN[1]))) for (e, n), rs in tl.items()]
     for k, fs in fut.items():
         rs = [f.result() for f in fs]
         per_kind_bytes[k] = (sum(a for a, _ in rs), sum(b for _, b in rs))
@@ -390,6 +471,72 @@ def measure_record(records, index, pool):
     return {"kinds": dict(kinds.most_common()), "kindBytes": {k: list(v) for k, v in per_kind_bytes.items()},
             "tiles": tiles, "edge": {"records": sum(ek.values()), "kinds": dict(ek), "bytes": len(E), "brotli": brot(E)},
             "offTile": off, "notIndexed": sorted(set(tiles) - {t["name"] for t in index["tiles"]})}
+
+
+# ------------------------------------------------------------------------------------------------ heights (§3)
+def deck_z(ring, x, y):
+    """A deck's height at (x, y) from its outline's corners, by inverse distance to the fourth power (as the page reads
+    a deck, tools/zps_decks.py PageDecks)."""
+    d = np.hypot(ring[:, 0] - x, ring[:, 1] - y)
+    if d.min() < 0.05:
+        return float(ring[d.argmin(), 2])
+    w = 1 / d ** 4
+    return float((w * ring[:, 2]).sum() / w.sum())
+
+
+def heights_check(records, net, heights):
+    """What the build's height (the tiles' ground under a record, `gz`) does where a deck stands over the ground: the
+    drawn records inside an outline of the survey's areas of level 1 or more (data/city.dtm.json), each against the
+    highest deck there; and the catenary supports against the rail of the track each one carries (its `edge`), the one
+    check with an answer of its own."""
+    dtm = load("dtm")
+    decks = [(a["c"], np.asarray(a["r"], float)) for a in dtm["areas"] if a.get("l", 0) >= 1 and len(a["r"]) >= 3]
+    polys = [shapely.Polygon(r[:, :2]) for _, r in decks]
+    keep = [i for i, p in enumerate(polys) if p.is_valid and p.area > 0]
+    decks, polys = [decks[i] for i in keep], [polys[i] for i in keep]
+    tree = shapely.STRtree(polys)
+    recs = [r for r in records if r["x"] is not None and r["z"] is not None and "t" in CUTS.get(r["kind"], "t")]
+    pi, ai = tree.query(shapely.points(np.array([[r["x"], r["y"]] for r in recs])), predicate="within")
+    over = defaultdict(list)
+    for p, a in zip(pi.tolist(), ai.tolist()):
+        over[p].append(a)
+    under, near, cls = Counter(), 0, Counter()
+    gaps = []
+    for p, aa in over.items():
+        r = recs[p]
+        a = max(aa, key=lambda a: deck_z(decks[a][1], r["x"], r["y"]))
+        d = deck_z(decks[a][1], r["x"], r["y"]) - r["z"]
+        if d > 2:
+            under[r["kind"]] += 1
+            cls[decks[a][0]] += 1
+            gaps.append(d)
+        elif d >= -2:
+            near += 1
+    out = {"records": len(recs), "decks": len(decks), "inside": len(over), "near": near, "under": sum(under.values()),
+           "underKinds": dict(under.most_common()), "underClasses": dict(cls.most_common()),
+           "underMedian": round(float(np.median(gaps)), 1) if gaps else None}
+    # the catenary supports against their own track's rail
+    n, low, low5, high, src, cells = 0, 0, 0, 0, Counter(), Counter()
+    for r in records:
+        if r["kind"] != "catenary_pole" or r["z"] is None or r["p"].get("edge") is None:
+            continue
+        e = int(r["p"]["edge"])
+        z = heights["z"][e] if heights else None
+        if not z:
+            continue
+        rail = z[min(len(z) - 1, int(round(net.project(e, r["x"], r["y"]) / heights["step"])))] / 1000.0
+        n += 1
+        d = rail - r["z"]
+        if d > 2:
+            low += 1
+            low5 += d > 5
+            src[r["src"]] += 1
+            cells[(round(r["x"] / 500) * 500, round(r["y"] / 500) * 500)] += 1
+        elif d < -2:
+            high += 1
+    out["supports"] = {"n": n, "under2": low, "under5": low5, "over2": high, "underSources": dict(src.most_common()),
+                       "underWhere": [[x, y, c] for (x, y), c in cells.most_common(8)]}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ the whole city
@@ -504,6 +651,8 @@ def city_estimate(osm, net, records):
         else:
             how, f = "road length", road_city / max(1.0, float(seg_len[road_in & (road_d <= reach)].sum()))
         est[k] = {"today": n, "reach": reach, "proxy": how, "factor": round(f, 2), "city": round(n * f)}
+        if k == "tree":   # (the other proxy, for the range)
+            est[k]["byRoad"] = round(road_city / max(1.0, float(seg_len[road_in & (road_d <= reach)].sum())), 2)
     ins, _ = node["bus_stop"]
     return {"area_km2": round(poly.area / 1e6, 1), "tiles": ntiles, "road_km": round(road_city / 1000),
             "buildings_osm": int(len(bld_in)), "kinds": est, "extra": {"OSM bus stops in Prague": int(np.count_nonzero(ins))},
@@ -578,7 +727,7 @@ def main():
         out["record"] = {k: v for k, v in m.items() if k != "tiles"}
         out["record"]["notes"] = dict(notes)
         print(f"\n## The record: {len(records):,} records, {len(m['kinds'])} kinds\n")
-        print("| kind | records | cuts | tile section bytes (JSON) | brotli | B/record brotli |\n|---|---|---|---|---|---|")
+        print("| kind | records | cuts | tile section bytes (differences) | brotli | B/record brotli |\n|---|---|---|---|---|---|")
         for k, c in m["kinds"].items():
             b = m["kindBytes"].get(k, (0, 0))
             print(f"| {k} | {c:,} | {CUTS.get(k, 't')} | {b[0]:,} | {b[1]:,} | {b[1] / c:.1f} |")
@@ -586,19 +735,22 @@ def main():
             print(f"- {k}: {v:,}")
         print(f"- records with no place in the city frame (car stop lines on the road graph): {m['offTile']:,}")
         print(f"- tiles with records that data/tiles.json does not list: {len(m['notIndexed'])}")
+        print(f"- the stand-in ids (trees, buildings, walls): {ID_DIGITS} digits from a hash of the place, distinct and unordered")
         tl = m["tiles"].values()
-        tot = {k: sum(v[k] for v in tl) for k in ("records", "json", "binary", "json_br", "binary_br")}
+        tot = {k: sum(v[k] for v in tl) for k in ("records",) + FORMS + tuple(f + " br" for f in FORMS)}
         out["record"]["tileTotals"] = tot
-        bb = [v["json_br"] for v in tl]
-        out["record"]["tileJsonBr"] = {"tiles": len(bb), "median": statistics.median(bb), "p95": pct(bb, 0.95), "max": max(bb)}
-        print(f"\nThe tile cut: {len(m['tiles'])} tiles, {tot['records']:,} records; JSON {tot['json']:,} B ({tot['json_br']:,} brotli),"
-              f" binary {tot['binary']:,} B ({tot['binary_br']:,} brotli); a tile's section: median"
-              f" {statistics.median(bb):,.0f} B, 95th {pct(bb, 0.95):,}, largest {max(bb):,} (JSON, brotli).")
-        nr, nj = [v["records"] for v in tl], [v["json"] for v in tl]
+        print(f"\nThe tile cut: {len(m['tiles'])} tiles, {tot['records']:,} records. Its sections, all tiles:\n")
+        print("| form | bytes | brotli |\n|---|---|---|")
+        for f in FORMS:
+            print(f"| {f} | {tot[f]:,} | {tot[f + ' br']:,} |")
+        bb = [v["differences br"] for v in tl]
+        out["record"]["tileBr"] = {"tiles": len(bb), "median": statistics.median(bb), "p95": pct(bb, 0.95), "max": max(bb)}
+        nr, nd = [v["records"] for v in tl], [v["differences"] for v in tl]
         out["record"]["tileRecords"] = {"median": statistics.median(nr), "p95": pct(nr, 0.95), "max": max(nr)}
-        print(f"Records a tile: median {statistics.median(nr):,.0f}, 95th {pct(nr, 0.95):,}, largest {max(nr):,};"
-              f" its section's JSON, as the page decodes it: median {statistics.median(nj):,.0f} B, 95th {pct(nj, 0.95):,},"
-              f" largest {max(nj):,}.")
+        print(f"\nA tile's section (differences): brotli median {statistics.median(bb):,.0f} B, 95th {pct(bb, 0.95):,},"
+              f" largest {max(bb):,}; decoded from median {statistics.median(nd):,.0f} B, 95th {pct(nd, 0.95):,},"
+              f" largest {max(nd):,}. Records a tile: median {statistics.median(nr):,.0f}, 95th {pct(nr, 0.95):,},"
+              f" largest {max(nr):,}.")
         rep = {L: layers.get(L, {}) for L in ("features", "trees", "walls")}
         rb = sum(d.get("bytes", 0) for d in rep.values())
         rbr = sum(d.get("brotli", 0) for d in rep.values())
@@ -609,6 +761,18 @@ def main():
         print(f"The edge cut: {e['records']:,} records ({', '.join(f'{k} {v:,}' for k, v in e['kinds'].items())}),"
               f" {e['bytes']:,} B, {e['brotli']:,} brotli; today city.placement.json and city.heads.json are"
               f" {pl['bytes'] + hd['bytes']:,} B, {pl['brotli'] + hd['brotli']:,} brotli.")
+
+        h = heights_check(records, net, load("heights"))
+        out["heights"] = h
+        s = h["supports"]
+        print(f"\n## Heights: the build's ground under a record where a deck stands over it\n\n"
+              f"Of the {h['records']:,} drawn records with a height, inside an outline of the survey's {h['decks']:,} areas"
+              f" of level 1 or more: {h['inside']:,}; within 2 m of the deck {h['near']:,}, more than 2 m under it"
+              f" {h['under']:,} (median {h['underMedian']} m), by kind {h['underKinds']}, by the deck's class"
+              f" {h['underClasses']}.\n"
+              f"Catenary supports against the rail of the track each carries: {s['n']:,}; more than 2 m under it"
+              f" {s['under2']:,} (over 5 m: {s['under5']:,}; by source {s['underSources']}), more than 2 m over it {s['over2']:,}."
+              f" Where those under stand (500 m cells, city frame: x, y, supports): {s['underWhere']}.")
 
     osm = None if a.osm == "none" else a.osm or next((p for p in (os.path.join(ROOT, "raw", "osm", "praha.osm.pbf"),
                                      os.path.join(os.path.dirname(ROOT), "transport-game", "raw", "osm", "praha.osm.pbf"))
@@ -637,7 +801,7 @@ def main():
         if left:
             print(f"(in no group: {', '.join(left)})")
         tot = out["record"]["tileTotals"]
-        whole = round(tot["json_br"] * cb / max(1, tb))   # (a kind alone compresses worse than the tile's whole section)
+        whole = round(tot["differences br"] * cb / max(1, tb))   # (a kind alone compresses worse than a whole section)
         # (a car's stop line has no place in the city frame, only on the road graph: its head's factor)
         fe = {k: c["kinds"].get(k, c["kinds"].get(k.replace("_stop_line", "_head"), {"factor": 1.0}))["factor"]
               for k in m["edge"]["kinds"]}
@@ -645,10 +809,14 @@ def main():
         ec = round(sum(n * fe[k] for k, n in m["edge"]["kinds"].items()))
         print(f"\nRecords: {sum(v['today'] for v in c['kinds'].values()):,} today, {sum(v['city'] for v in c['kinds'].values()):,}"
               f" for the city. The kinds' sections alone {tb:,} B brotli today, about {round(cb):,} for the city"
-              f" ({cb / max(1, tb):.2f}×); the tiles' whole sections {tot['json_br']:,} B today, about {whole:,} for the city."
+              f" ({cb / max(1, tb):.2f}×); the tiles' whole sections {tot['differences br']:,} B today, about {whole:,} for the city."
               f" The edge cut's kinds: {er:,} records today ({m['edge']['brotli']:,} B brotli), about {ec:,} for the city"
               f" (about {round(m['edge']['brotli'] * ec / max(1, er)):,} B). {c['extra']}")
-        out["city"]["sectionsBrotli"] = {"kindsToday": tb, "kindsCity": round(cb), "today": tot["json_br"], "city": whole}
+        out["city"]["sectionsBrotli"] = {"kindsToday": tb, "kindsCity": round(cb), "today": tot["differences br"], "city": whole}
+        if "tree" in c["kinds"]:
+            v = c["kinds"]["tree"]
+            print(f"Trees by the road length at their reach instead of the area: × {v['byRoad']}, {round(v['today'] * v['byRoad']):,}"
+                  f" (by the area: {v['city']:,}): the register is fetched along the tracks only, so its whole count is not known.")
         out["city"]["edge"] = {"today": er, "city": ec, "brotliCity": round(m["edge"]["brotli"] * ec / max(1, er))}
     else:
         print("\n(no OSM extract: the whole city's estimate left out; --osm PATH)")
