@@ -1,0 +1,1829 @@
+{
+ "schema": 1,
+ "issue": 1161,
+ "line": "city",
+ "graph": "5aebb959",
+ "answer_key": "id",
+ "title": "Terminus loops: on which track each line's trams rest",
+ "findings": [
+  {
+   "id": "Kobylisy>Březiněveská|3",
+   "kind": "loop track",
+   "terminus": "Březiněveská",
+   "route": "3",
+   "x": 3184.87,
+   "y": 3969.36,
+   "marks": [
+    {
+     "x": 3177.61,
+     "y": 3973.87,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1694,
+     "z": 286.19
+    },
+    {
+     "x": 3192.13,
+     "y": 3964.86,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1693,
+     "z": 286.2
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 3 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: inner (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Kobylisy",
+   "recorded": {
+    "v": "inner",
+    "t": 0
+   }
+  },
+  {
+   "id": "Kobylisy>Březiněveská|17",
+   "kind": "loop track",
+   "terminus": "Březiněveská",
+   "route": "17",
+   "x": 3184.87,
+   "y": 3969.36,
+   "marks": [
+    {
+     "x": 3177.61,
+     "y": 3973.87,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1694,
+     "z": 286.19
+    },
+    {
+     "x": 3192.13,
+     "y": 3964.86,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1693,
+     "z": 286.2
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 17 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Kobylisy",
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
+  },
+  {
+   "id": "Kobylisy>Březiněveská|92",
+   "kind": "loop track",
+   "terminus": "Březiněveská",
+   "route": "92",
+   "x": 3184.87,
+   "y": 3969.36,
+   "marks": [
+    {
+     "x": 3177.61,
+     "y": 3973.87,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1694,
+     "z": 286.19
+    },
+    {
+     "x": 3192.13,
+     "y": 3964.86,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1693,
+     "z": 286.2
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 92 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Kobylisy"
+  },
+  {
+   "id": "Kobylisy>Březiněveská|94",
+   "kind": "loop track",
+   "terminus": "Březiněveská",
+   "route": "94",
+   "x": 3184.87,
+   "y": 3969.36,
+   "marks": [
+    {
+     "x": 3177.61,
+     "y": 3973.87,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1694,
+     "z": 286.19
+    },
+    {
+     "x": 3192.13,
+     "y": 3964.86,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1693,
+     "z": 286.2
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 94 at Kobylisy → Březiněveská: on which track do its trams rest between arriving and leaving again? They arrive at Kobylisy B and leave from Březiněveská A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Kobylisy"
+  },
+  {
+   "id": "Depo Hostivař|19",
+   "kind": "loop track",
+   "terminus": "Depo Hostivař",
+   "route": "19",
+   "x": 6653.43,
+   "y": -2080.62,
+   "marks": [
+    {
+     "x": 6651.13,
+     "y": -2080.02,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2186,
+     "z": 237.22
+    },
+    {
+     "x": 6655.74,
+     "y": -2081.22,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2187,
+     "z": 237.24
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 19 at Depo Hostivař: on which track do its trams rest between arriving and leaving again? They arrive at Depo Hostivař C and leave from Depo Hostivař B; the tracks are marked where the first one waiting stands. Our guess: outer or inner, the emptiest first (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 237.23
+  },
+  {
+   "id": "Dědina|20",
+   "kind": "loop track",
+   "terminus": "Dědina",
+   "route": "20",
+   "x": -8466.73,
+   "y": 1436.13,
+   "marks": [
+    {
+     "x": -8465.85,
+     "y": 1436.95,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 11,
+     "z": 363.89
+    },
+    {
+     "x": -8467.6,
+     "y": 1435.32,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 10,
+     "z": 363.89
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 20 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: inner (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 363.89,
+   "recorded": {
+    "v": "inner",
+    "t": 0
+   }
+  },
+  {
+   "id": "Dědina|26",
+   "kind": "loop track",
+   "terminus": "Dědina",
+   "route": "26",
+   "x": -8466.73,
+   "y": 1436.13,
+   "marks": [
+    {
+     "x": -8465.85,
+     "y": 1436.95,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 11,
+     "z": 363.89
+    },
+    {
+     "x": -8467.6,
+     "y": 1435.32,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 10,
+     "z": 363.89
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 26 at Dědina: on which track do its trams rest between arriving and leaving again? They arrive at Dědina B and leave from Dědina A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 363.89,
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
+  },
+  {
+   "id": "Kotlářka|7",
+   "kind": "loop track",
+   "terminus": "Kotlářka",
+   "route": "7",
+   "x": -4423.61,
+   "y": -1351.57,
+   "marks": [
+    {
+     "x": -4423.79,
+     "y": -1352.7,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 286,
+     "z": 240.58
+    },
+    {
+     "x": -4423.44,
+     "y": -1350.43,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 285,
+     "z": 240.65
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 7 at Kotlářka: on which track do its trams rest between arriving and leaving again? They arrive at Kotlářka D and leave from Kotlářka C; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 62 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 240.62
+  },
+  {
+   "id": "Kubánské náměstí|6",
+   "kind": "loop track",
+   "terminus": "Kubánské náměstí",
+   "route": "6",
+   "x": 3738.28,
+   "y": -2494.49,
+   "marks": [
+    {
+     "x": 3737.45,
+     "y": -2493.5,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1763,
+     "z": 213.87
+    },
+    {
+     "x": 3739.12,
+     "y": -2495.49,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1755,
+     "z": 213.81
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 6 at Kubánské náměstí: on which track do its trams rest between arriving and leaving again? They arrive at Kubánské náměstí B and leave from Kubánské náměstí C; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 48 m on average, 5 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 213.84
+  },
+  {
+   "id": "Kubánské náměstí|21",
+   "kind": "loop track",
+   "terminus": "Kubánské náměstí",
+   "route": "21",
+   "x": 3738.28,
+   "y": -2494.49,
+   "marks": [
+    {
+     "x": 3737.45,
+     "y": -2493.5,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1763,
+     "z": 213.87
+    },
+    {
+     "x": 3739.12,
+     "y": -2495.49,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1755,
+     "z": 213.81
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 21 at Kubánské náměstí: on which track do its trams rest between arriving and leaving again? They arrive at Kubánské náměstí B and leave from Kubánské náměstí C; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 42 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 213.84
+  },
+  {
+   "id": "Lehovec|37",
+   "kind": "loop track",
+   "terminus": "Lehovec",
+   "route": "37",
+   "x": 9317.21,
+   "y": 975.62,
+   "marks": [
+    {
+     "x": 9317.65,
+     "y": 974.49,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2578,
+     "z": 239.21
+    },
+    {
+     "x": 9316.77,
+     "y": 976.76,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2579,
+     "z": 239.14
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 37 at Lehovec: on which track do its trams rest between arriving and leaving again? They arrive at Lehovec B and leave from Lehovec A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 41 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 239.18
+  },
+  {
+   "id": "Lehovec|94",
+   "kind": "loop track",
+   "terminus": "Lehovec",
+   "route": "94",
+   "x": 9317.21,
+   "y": 975.62,
+   "marks": [
+    {
+     "x": 9317.65,
+     "y": 974.49,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2578,
+     "z": 239.21
+    },
+    {
+     "x": 9316.77,
+     "y": 976.76,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2579,
+     "z": 239.14
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 94 at Lehovec: on which track do its trams rest between arriving and leaving again? They arrive at Lehovec B and leave from Lehovec A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 18 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 239.18
+  },
+  {
+   "id": "Sídliště Modřany>Levského|3",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "3",
+   "x": -142.26,
+   "y": -9223.59,
+   "marks": [
+    {
+     "x": -144.61,
+     "y": -9218.46,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 986,
+     "z": 286.19
+    },
+    {
+     "x": -146.31,
+     "y": -9220.3,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 971,
+     "z": 286.22
+    },
+    {
+     "x": -135.87,
+     "y": -9232.0,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 972,
+     "z": 286.15
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 3 at Sídliště Modřany → Levského: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 22 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|17",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "17",
+   "x": -142.26,
+   "y": -9223.59,
+   "marks": [
+    {
+     "x": -144.61,
+     "y": -9218.46,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 986,
+     "z": 286.19
+    },
+    {
+     "x": -146.31,
+     "y": -9220.3,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 971,
+     "z": 286.22
+    },
+    {
+     "x": -135.87,
+     "y": -9232.0,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 972,
+     "z": 286.15
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 17 at Sídliště Modřany → Levského: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 49 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|20",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "20",
+   "x": -142.26,
+   "y": -9223.59,
+   "marks": [
+    {
+     "x": -144.61,
+     "y": -9218.46,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 986,
+     "z": 286.19
+    },
+    {
+     "x": -146.31,
+     "y": -9220.3,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 971,
+     "z": 286.22
+    },
+    {
+     "x": -135.87,
+     "y": -9232.0,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 972,
+     "z": 286.15
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 20 at Sídliště Modřany → Levského: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 49 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Sídliště Modřany>Levského|92",
+   "kind": "loop track",
+   "terminus": "Levského",
+   "route": "92",
+   "x": -142.26,
+   "y": -9223.59,
+   "marks": [
+    {
+     "x": -144.61,
+     "y": -9218.46,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 986,
+     "z": 286.19
+    },
+    {
+     "x": -146.31,
+     "y": -9220.3,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 971,
+     "z": 286.22
+    },
+    {
+     "x": -135.87,
+     "y": -9232.0,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 972,
+     "z": 286.15
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 92 at Sídliště Modřany → Levského: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Modřany B and leave from Levského A; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 10 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 286.19,
+   "arrive": "Sídliště Modřany"
+  },
+  {
+   "id": "Nádraží Braník|3",
+   "kind": "loop track",
+   "terminus": "Nádraží Braník",
+   "route": "3",
+   "x": -2031.58,
+   "y": -6330.92,
+   "marks": [
+    {
+     "x": -2032.82,
+     "y": -6330.14,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 445,
+     "z": 194.52
+    },
+    {
+     "x": -2030.34,
+     "y": -6331.7,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 442,
+     "z": 194.53
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 3 at Nádraží Braník: on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Braník V and leave from Nádraží Braník D; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 28 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 194.53
+  },
+  {
+   "id": "Nádraží Podbaba|8",
+   "kind": "loop track",
+   "terminus": "Nádraží Podbaba",
+   "route": "8",
+   "x": -1575.17,
+   "y": 3068.28,
+   "marks": [
+    {
+     "x": -1581.72,
+     "y": 3048.04,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 551,
+     "z": 186.06
+    },
+    {
+     "x": -1572.98,
+     "y": 3078.78,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 556,
+     "z": 186.58
+    },
+    {
+     "x": -1570.81,
+     "y": 3078.01,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 557,
+     "z": 186.52
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 8 at Nádraží Podbaba: on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Podbaba C and leave from Nádraží Podbaba B; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 45 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 186.39
+  },
+  {
+   "id": "Nádraží Podbaba|18",
+   "kind": "loop track",
+   "terminus": "Nádraží Podbaba",
+   "route": "18",
+   "x": -1575.17,
+   "y": 3068.28,
+   "marks": [
+    {
+     "x": -1581.72,
+     "y": 3048.04,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 551,
+     "z": 186.06
+    },
+    {
+     "x": -1572.98,
+     "y": 3078.78,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 556,
+     "z": 186.58
+    },
+    {
+     "x": -1570.81,
+     "y": 3078.01,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 557,
+     "z": 186.52
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 18 at Nádraží Podbaba: on which track do its trams rest between arriving and leaving again? They arrive at Nádraží Podbaba C and leave from Nádraží Podbaba B; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 48 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 186.39
+  },
+  {
+   "id": "Radlická|4",
+   "kind": "loop track",
+   "terminus": "Radlická",
+   "route": "4",
+   "x": -2718.47,
+   "y": -2852.73,
+   "marks": [
+    {
+     "x": -2719.34,
+     "y": -2852.02,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 317,
+     "z": 243.95
+    },
+    {
+     "x": -2717.6,
+     "y": -2853.45,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 318,
+     "z": 243.99
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 4 at Radlická: on which track do its trams rest between arriving and leaving again? They arrive at Radlická D and leave from Radlická C; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 57 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 243.97
+  },
+  {
+   "id": "Staré Strašnice>Radošovická|91",
+   "kind": "loop track",
+   "terminus": "Radošovická",
+   "route": "91",
+   "x": 4892.09,
+   "y": -2986.68,
+   "marks": [
+    {
+     "x": 4891.32,
+     "y": -2986.2,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2119,
+     "z": 230.28
+    },
+    {
+     "x": 4892.87,
+     "y": -2987.15,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2113,
+     "z": 230.32
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 91 at Staré Strašnice → Radošovická: on which track do its trams rest between arriving and leaving again? They arrive at Staré Strašnice B and leave from Radošovická C; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 11 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 230.3,
+   "arrive": "Staré Strašnice"
+  },
+  {
+   "id": "Slivenec|5",
+   "kind": "loop track",
+   "terminus": "Slivenec",
+   "route": "5",
+   "x": -5910.9,
+   "y": -6404.69,
+   "marks": [
+    {
+     "x": -5910.7,
+     "y": -6397.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 212,
+     "z": 353.74
+    },
+    {
+     "x": -5911.1,
+     "y": -6411.5,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 210,
+     "z": 353.67
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 5 at Slivenec: on which track do its trams rest between arriving and leaving again? They arrive at Slivenec B and leave from Slivenec A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 47 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 353.71
+  },
+  {
+   "id": "Slivenec|21",
+   "kind": "loop track",
+   "terminus": "Slivenec",
+   "route": "21",
+   "x": -5910.9,
+   "y": -6404.69,
+   "marks": [
+    {
+     "x": -5910.7,
+     "y": -6397.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 212,
+     "z": 353.74
+    },
+    {
+     "x": -5911.1,
+     "y": -6411.5,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 210,
+     "z": 353.67
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 21 at Slivenec: on which track do its trams rest between arriving and leaving again? They arrive at Slivenec B and leave from Slivenec A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 75 m on average, 5 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 353.71
+  },
+  {
+   "id": "Slivenec|94",
+   "kind": "loop track",
+   "terminus": "Slivenec",
+   "route": "94",
+   "x": -5910.9,
+   "y": -6404.69,
+   "marks": [
+    {
+     "x": -5910.7,
+     "y": -6397.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 212,
+     "z": 353.74
+    },
+    {
+     "x": -5911.1,
+     "y": -6411.5,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 210,
+     "z": 353.67
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 94 at Slivenec: on which track do its trams rest between arriving and leaving again? They arrive at Slivenec B and leave from Slivenec A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 18 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 353.71
+  },
+  {
+   "id": "Slivenec|98",
+   "kind": "loop track",
+   "terminus": "Slivenec",
+   "route": "98",
+   "x": -5910.9,
+   "y": -6404.69,
+   "marks": [
+    {
+     "x": -5910.7,
+     "y": -6397.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 212,
+     "z": 353.74
+    },
+    {
+     "x": -5911.1,
+     "y": -6411.5,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 210,
+     "z": 353.67
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 98 at Slivenec: on which track do its trams rest between arriving and leaving again? They arrive at Slivenec B and leave from Slivenec A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 353.71
+  },
+  {
+   "id": "Spojovací|30",
+   "kind": "loop track",
+   "terminus": "Spojovací",
+   "route": "30",
+   "x": 5623.66,
+   "y": -275.79,
+   "marks": [
+    {
+     "x": 5641.09,
+     "y": -278.84,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2132,
+     "z": 249.87
+    },
+    {
+     "x": 5641.69,
+     "y": -276.49,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2133,
+     "z": 249.9
+    },
+    {
+     "x": 5588.19,
+     "y": -272.04,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2127,
+     "z": 249.54
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 30 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: middle (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 249.77,
+   "recorded": {
+    "v": "middle",
+    "t": 0
+   }
+  },
+  {
+   "id": "Spojovací|31",
+   "kind": "loop track",
+   "terminus": "Spojovací",
+   "route": "31",
+   "x": 5623.66,
+   "y": -275.79,
+   "marks": [
+    {
+     "x": 5641.09,
+     "y": -278.84,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2132,
+     "z": 249.87
+    },
+    {
+     "x": 5641.69,
+     "y": -276.49,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2133,
+     "z": 249.9
+    },
+    {
+     "x": 5588.19,
+     "y": -272.04,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2127,
+     "z": 249.54
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 31 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: inner (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 249.77,
+   "recorded": {
+    "v": "inner",
+    "t": 0
+   }
+  },
+  {
+   "id": "Spojovací|37",
+   "kind": "loop track",
+   "terminus": "Spojovací",
+   "route": "37",
+   "x": 5623.66,
+   "y": -275.79,
+   "marks": [
+    {
+     "x": 5641.09,
+     "y": -278.84,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2132,
+     "z": 249.87
+    },
+    {
+     "x": 5641.69,
+     "y": -276.49,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2133,
+     "z": 249.9
+    },
+    {
+     "x": 5588.19,
+     "y": -272.04,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2127,
+     "z": 249.54
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 37 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 249.77,
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
+  },
+  {
+   "id": "Spojovací|90",
+   "kind": "loop track",
+   "terminus": "Spojovací",
+   "route": "90",
+   "x": 5623.66,
+   "y": -275.79,
+   "marks": [
+    {
+     "x": 5641.09,
+     "y": -278.84,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2132,
+     "z": 249.87
+    },
+    {
+     "x": 5641.69,
+     "y": -276.49,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2133,
+     "z": 249.9
+    },
+    {
+     "x": 5588.19,
+     "y": -272.04,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2127,
+     "z": 249.54
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 90 at Spojovací: on which track do its trams rest between arriving and leaving again? They arrive at Spojovací B and leave from Spojovací A; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 9 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 249.77
+  },
+  {
+   "id": "Spořilov|11",
+   "kind": "loop track",
+   "terminus": "Spořilov",
+   "route": "11",
+   "x": 3794.22,
+   "y": -4642.2,
+   "marks": [
+    {
+     "x": 3792.84,
+     "y": -4643.05,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1777,
+     "z": 233.22
+    },
+    {
+     "x": 3795.6,
+     "y": -4641.36,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1771,
+     "z": 233.23
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 11 at Spořilov: on which track do its trams rest between arriving and leaving again? They arrive at Spořilov B and leave from Spořilov A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 45 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 233.22
+  },
+  {
+   "id": "Spořilov|24",
+   "kind": "loop track",
+   "terminus": "Spořilov",
+   "route": "24",
+   "x": 3794.22,
+   "y": -4642.2,
+   "marks": [
+    {
+     "x": 3792.84,
+     "y": -4643.05,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1777,
+     "z": 233.22
+    },
+    {
+     "x": 3795.6,
+     "y": -4641.36,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1771,
+     "z": 233.23
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 24 at Spořilov: on which track do its trams rest between arriving and leaving again? They arrive at Spořilov B and leave from Spořilov A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 38 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 233.22
+  },
+  {
+   "id": "Spořilov|96",
+   "kind": "loop track",
+   "terminus": "Spořilov",
+   "route": "96",
+   "x": 3794.22,
+   "y": -4642.2,
+   "marks": [
+    {
+     "x": 3792.84,
+     "y": -4643.05,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1777,
+     "z": 233.22
+    },
+    {
+     "x": 3795.6,
+     "y": -4641.36,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1771,
+     "z": 233.23
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 96 at Spořilov: on which track do its trams rest between arriving and leaving again? They arrive at Spořilov B and leave from Spořilov A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 13 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 233.22
+  },
+  {
+   "id": "Starý Hloubětín|8",
+   "kind": "loop track",
+   "terminus": "Starý Hloubětín",
+   "route": "8",
+   "x": 7999.09,
+   "y": 823.02,
+   "marks": [
+    {
+     "x": 7999.14,
+     "y": 822.11,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2489,
+     "z": 203.52
+    },
+    {
+     "x": 7999.04,
+     "y": 823.93,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2475,
+     "z": 203.56
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 8 at Starý Hloubětín: on which track do its trams rest between arriving and leaving again? They arrive at Starý Hloubětín V and leave from Starý Hloubětín F; the tracks are marked where the first one waiting stands. Our guess: outer (as recorded). Write \"diverted\" in the note for a diversion's line.",
+   "z": 203.54,
+   "recorded": {
+    "v": "outer",
+    "t": 0
+   }
+  },
+  {
+   "id": "Sídliště Barrandov|12",
+   "kind": "loop track",
+   "terminus": "Sídliště Barrandov",
+   "route": "12",
+   "x": -4718.56,
+   "y": -5629.92,
+   "marks": [
+    {
+     "x": -4705.18,
+     "y": -5632.35,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 272,
+     "z": 319.53
+    },
+    {
+     "x": -4724.91,
+     "y": -5627.67,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 267,
+     "z": 319.5
+    },
+    {
+     "x": -4725.6,
+     "y": -5629.73,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 269,
+     "z": 319.52
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 12 at Sídliště Barrandov: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Barrandov B and leave from Sídliště Barrandov A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 47 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 319.52
+  },
+  {
+   "id": "Sídliště Barrandov|15",
+   "kind": "loop track",
+   "terminus": "Sídliště Barrandov",
+   "route": "15",
+   "x": -4718.56,
+   "y": -5629.92,
+   "marks": [
+    {
+     "x": -4705.18,
+     "y": -5632.35,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 272,
+     "z": 319.53
+    },
+    {
+     "x": -4724.91,
+     "y": -5627.67,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 267,
+     "z": 319.5
+    },
+    {
+     "x": -4725.6,
+     "y": -5629.73,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 269,
+     "z": 319.52
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 15 at Sídliště Barrandov: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Barrandov B and leave from Sídliště Barrandov A; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 41 m on average, 3 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 319.52
+  },
+  {
+   "id": "Sídliště Petřiny|96",
+   "kind": "loop track",
+   "terminus": "Sídliště Petřiny",
+   "route": "96",
+   "x": -5816.66,
+   "y": 759.07,
+   "marks": [
+    {
+     "x": -5816.48,
+     "y": 757.98,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 224,
+     "z": 365.93
+    },
+    {
+     "x": -5816.85,
+     "y": 760.15,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 227,
+     "z": 365.93
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 96 at Sídliště Petřiny: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Petřiny B and leave from Sídliště Petřiny A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 14 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 365.93
+  },
+  {
+   "id": "Sídliště Ďáblice|30",
+   "kind": "loop track",
+   "terminus": "Sídliště Ďáblice",
+   "route": "30",
+   "x": 4869.89,
+   "y": 4474.81,
+   "marks": [
+    {
+     "x": 4875.1,
+     "y": 4475.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2116,
+     "z": 301.34
+    },
+    {
+     "x": 4874.0,
+     "y": 4477.79,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2118,
+     "z": 301.29
+    },
+    {
+     "x": 4860.57,
+     "y": 4470.74,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2115,
+     "z": 301.03
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 30 at Sídliště Ďáblice: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Ďáblice B and leave from Sídliště Ďáblice A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 63 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 301.22
+  },
+  {
+   "id": "Sídliště Ďáblice|93",
+   "kind": "loop track",
+   "terminus": "Sídliště Ďáblice",
+   "route": "93",
+   "x": 4869.89,
+   "y": 4474.81,
+   "marks": [
+    {
+     "x": 4875.1,
+     "y": 4475.89,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2116,
+     "z": 301.34
+    },
+    {
+     "x": 4874.0,
+     "y": 4477.79,
+     "label": "middle",
+     "color": "#2c7be8",
+     "edge": 2118,
+     "z": 301.29
+    },
+    {
+     "x": 4860.57,
+     "y": 4470.74,
+     "label": "outer",
+     "color": "#22a35a",
+     "edge": 2115,
+     "z": 301.03
+    }
+   ],
+   "options": [
+    "inner",
+    "middle",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 93 at Sídliště Ďáblice: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Ďáblice B and leave from Sídliště Ďáblice A; the tracks are marked where the first one waiting stands. Our guess: middle (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 18 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 301.22
+  },
+  {
+   "id": "Sídliště Řepy|10",
+   "kind": "loop track",
+   "terminus": "Sídliště Řepy",
+   "route": "10",
+   "x": -9105.27,
+   "y": -1252.14,
+   "marks": [
+    {
+     "x": -9105.23,
+     "y": -1251.32,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 3,
+     "z": 358.52
+    },
+    {
+     "x": -9105.31,
+     "y": -1252.96,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 0,
+     "z": 358.54
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 10 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Řepy B and leave from Sídliště Řepy A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 66 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 358.53
+  },
+  {
+   "id": "Sídliště Řepy|98",
+   "kind": "loop track",
+   "terminus": "Sídliště Řepy",
+   "route": "98",
+   "x": -9105.27,
+   "y": -1252.14,
+   "marks": [
+    {
+     "x": -9105.23,
+     "y": -1251.32,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 3,
+     "z": 358.52
+    },
+    {
+     "x": -9105.31,
+     "y": -1252.96,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 0,
+     "z": 358.54
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 98 at Sídliště Řepy: on which track do its trams rest between arriving and leaving again? They arrive at Sídliště Řepy B and leave from Sídliště Řepy A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 16 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 358.53
+  },
+  {
+   "id": "Vozovna Pankrác|93",
+   "kind": "loop track",
+   "terminus": "Vozovna Pankrác",
+   "route": "93",
+   "x": 687.16,
+   "y": -3537.46,
+   "marks": [
+    {
+     "x": 686.47,
+     "y": -3536.59,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1104,
+     "z": 248.31
+    },
+    {
+     "x": 687.85,
+     "y": -3538.33,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1105,
+     "z": 248.35
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 93 at Vozovna Pankrác: on which track do its trams rest between arriving and leaving again? They arrive at Vozovna Pankrác B and leave from Vozovna Pankrác A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 17 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 248.33
+  },
+  {
+   "id": "Vypich|22",
+   "kind": "loop track",
+   "terminus": "Vypich",
+   "route": "22",
+   "x": -5495.56,
+   "y": -108.12,
+   "marks": [
+    {
+     "x": -5495.31,
+     "y": -107.24,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 235,
+     "z": 363.73
+    },
+    {
+     "x": -5495.81,
+     "y": -109.0,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 233,
+     "z": 363.7
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 22 at Vypich: on which track do its trams rest between arriving and leaving again? They arrive at Vypich B and leave from Vypich A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 64 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 363.72
+  },
+  {
+   "id": "Výstaviště|1",
+   "kind": "loop track",
+   "terminus": "Výstaviště",
+   "route": "1",
+   "x": 906.85,
+   "y": 1758.86,
+   "marks": [
+    {
+     "x": 907.13,
+     "y": 1759.92,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1249,
+     "z": 193.74
+    },
+    {
+     "x": 906.57,
+     "y": 1757.8,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1213,
+     "z": 193.75
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 1 at Výstaviště: on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 32 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 193.75
+  },
+  {
+   "id": "Výstaviště|25",
+   "kind": "loop track",
+   "terminus": "Výstaviště",
+   "route": "25",
+   "x": 906.85,
+   "y": 1758.86,
+   "marks": [
+    {
+     "x": 907.13,
+     "y": 1759.92,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1249,
+     "z": 193.74
+    },
+    {
+     "x": 906.57,
+     "y": 1757.8,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1213,
+     "z": 193.75
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 25 at Výstaviště: on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 32 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 193.75
+  },
+  {
+   "id": "Výstaviště|95",
+   "kind": "loop track",
+   "terminus": "Výstaviště",
+   "route": "95",
+   "x": 906.85,
+   "y": 1758.86,
+   "marks": [
+    {
+     "x": 907.13,
+     "y": 1759.92,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1249,
+     "z": 193.74
+    },
+    {
+     "x": 906.57,
+     "y": 1757.8,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1213,
+     "z": 193.75
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 95 at Výstaviště: on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 193.75
+  },
+  {
+   "id": "Výstaviště|98",
+   "kind": "loop track",
+   "terminus": "Výstaviště",
+   "route": "98",
+   "x": 906.85,
+   "y": 1758.86,
+   "marks": [
+    {
+     "x": 907.13,
+     "y": 1759.92,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1249,
+     "z": 193.74
+    },
+    {
+     "x": 906.57,
+     "y": 1757.8,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1213,
+     "z": 193.75
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 98 at Výstaviště: on which track do its trams rest between arriving and leaving again? They arrive at Výstaviště D and leave from Výstaviště C; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 15 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 193.75
+  },
+  {
+   "id": "Zahradní Město|22",
+   "kind": "loop track",
+   "terminus": "Zahradní Město",
+   "route": "22",
+   "x": 5657.72,
+   "y": -3741.12,
+   "marks": [
+    {
+     "x": 5658.51,
+     "y": -3740.29,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2140,
+     "z": 237.92
+    },
+    {
+     "x": 5656.93,
+     "y": -3741.96,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2142,
+     "z": 237.91
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 22 at Zahradní Město: on which track do its trams rest between arriving and leaving again? They arrive at Zahradní Město B and leave from Zahradní Město A; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 76 m on average, 4 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 237.91
+  },
+  {
+   "id": "Zahradní Město|99",
+   "kind": "loop track",
+   "terminus": "Zahradní Město",
+   "route": "99",
+   "x": 5657.72,
+   "y": -3741.12,
+   "marks": [
+    {
+     "x": 5658.51,
+     "y": -3740.29,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 2140,
+     "z": 237.92
+    },
+    {
+     "x": 5656.93,
+     "y": -3741.96,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 2142,
+     "z": 237.91
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 99 at Zahradní Město: on which track do its trams rest between arriving and leaving again? They arrive at Zahradní Město B and leave from Zahradní Město A; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 13 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 237.91
+  },
+  {
+   "id": "Olšanské hřbitovy>Želivského|7",
+   "kind": "loop track",
+   "terminus": "Želivského",
+   "route": "7",
+   "x": 3133.56,
+   "y": -1502.97,
+   "marks": [
+    {
+     "x": 3132.68,
+     "y": -1501.94,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1665,
+     "z": 269.9
+    },
+    {
+     "x": 3134.45,
+     "y": -1504.01,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1673,
+     "z": 269.87
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 7 at Olšanské hřbitovy → Želivského: on which track do its trams rest between arriving and leaving again? They arrive at Olšanské hřbitovy A and leave from Želivského D; the tracks are marked where the first one waiting stands. Our guess: inner (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 2 m on average, 1 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 269.88,
+   "arrive": "Olšanské hřbitovy"
+  },
+  {
+   "id": "Olšanské hřbitovy>Želivského|95",
+   "kind": "loop track",
+   "terminus": "Želivského",
+   "route": "95",
+   "x": 3133.56,
+   "y": -1502.97,
+   "marks": [
+    {
+     "x": 3132.68,
+     "y": -1501.94,
+     "label": "inner",
+     "color": "#e8452c",
+     "edge": 1665,
+     "z": 269.9
+    },
+    {
+     "x": 3134.45,
+     "y": -1504.01,
+     "label": "outer",
+     "color": "#2c7be8",
+     "edge": 1673,
+     "z": 269.87
+    }
+   ],
+   "options": [
+    "inner",
+    "outer",
+    "unsure"
+   ],
+   "info": "Line 95 at Olšanské hřbitovy → Želivského: on which track do its trams rest between arriving and leaving again? They arrive at Olšanské hřbitovy A and leave from Želivského D; the tracks are marked where the first one waiting stands. Our guess: outer (the rule: single cars, long intervals and short stays on the shortest track, frequent lines and long waits on the longest; its waiting trams fill 17 m on average, 2 at once at most). Write \"diverted\" in the note for a diversion's line.",
+   "z": 269.88,
+   "arrive": "Olšanské hřbitovy"
+  }
+ ]
+}
