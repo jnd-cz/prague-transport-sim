@@ -3115,13 +3115,17 @@ Review these when realism matters; most move into the build in M2.
   (`city.roads.json` crossings: OSM's shared nodes, so Bílá labuť's flyover is none), each its half width (lanes × 3.25
   m, two where untagged; a footway 2 m) and 1.5 m: a track's room is its first clear stretch from the front back that
   holds a pair (Depo Hostivař's 105 and 93 m to 72 and 68, Březiněveská's outer 86 to 57). The timetable plans trams
-  that arrive later to leave first (Nádraží Hostivař 120 such pairs a day: line 22's runs stay 16-27 min, 26's
-  6-9): before the day is planned the termini are played through as queues no tram overtakes, and where one would be
-  held on every track the trams of the queue with as many cars and the same first stop take the departures in the
-  order they stand, each going on with the other's run (of its line where that does, else of another). On
-  2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 108 swapped onto another's run,
-  655 on another track than the line's, 144 stopping short of a full terminus before their last stop, 6 held behind
-  one leaving later (94 min: a single car and a pair, which do not swap; before the swaps 46, 489 min). `restStats()`
+  that arrive later to leave first (Nádraží Hostivař 119 such pairs a day, line 22's runs staying 16-27 min, 26's
+  6-9), and they do: GTFS-Realtime of 8 Dec 2026 counts as many (Řepy 371 against the plan's 378, Slivenec 168
+  against 157, Nádraží Hostivař 112 against 117), with no tram changing its run at a terminus (504 trams: a run stays
+  with its tram while it is out of its depot, the maintainer). 769 of the 1,486 overtakes of the plan's day are
+  between trams of the same arrival and departure platforms. Before the day is planned the turns are played through
+  in arrival order, each onto the track that, with the queues played on until it leaves, holds the fewest behind one
+  leaving later. On 2026-10-21's feed: 40 termini, 25 with tracks side by side (55 tracks); 6,715 waits, 676 on
+  another track than the line's, 148 stopping short of a full terminus before their last stop, 48 held behind one
+  leaving later (503 min; before the look ahead 49): the termini where the graph has fewer tracks than the passing
+  needs (Nádraží Hostivař's line 22 11, Slivenec 7, Libuš 6, Řepy 4, Ústřední dílny, Radlická, Petřiny and Dědina 3).
+  `restStats()`
   and the free ride's console
   give the counts.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were

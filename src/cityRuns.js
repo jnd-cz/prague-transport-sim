@@ -21,12 +21,11 @@
 //   leaving after it, or find the track full, takes another track of the loop that has neither; where there is none
 //   it waits on its own (a single track: the one behind leaves after the one in front, late if it must; the
 //   maintainer, #1161). A terminus the file does not know (another day's feed) or no way onto its tracks: the first stop.
-// - **The runs' order at a terminus** (#1161; the maintainer: each tram arriving on time leaves on time): before the
-//   day is planned, each terminus's tracks are played through by the timetable's times as queues no tram overtakes
-//   (`_reshuffle`). Where an arriving tram would wait behind one leaving after it on every track, the trams of one
-//   queue that may take each other's next trip (as many cars and its first stop: of its line, else, where that does
-//   not do, of another line) take them in the order they stand: each goes on with the other's rest of the day, its run swapped as a dispatcher swaps them. The track the
-//   play gave each is the plan's first choice.
+// - **The tracks at a terminus** (#1161; the maintainer: each tram arriving on time leaves on time, keeping its run:
+//   the run stays with the tram while it is out of its depot, and a terminus lets the trams pass each other by its
+//   tracks): before the day is planned, the timetable's turns are played through in the order the trams arrive, each
+//   onto the track of its terminus that, with the queues played on until it leaves, holds the fewest trams behind one
+//   leaving after them (`_reshuffle`), the line's own among equals. That track is the plan's first choice.
 // - **The times between stops:** the feed's departures (`calls`), whole minutes, a run of stops sharing one spread by
 //   their metres; the tram stands DWELL s before each where the time leaves it, accelerating and braking at ACC up to
 //   VMAX between. Where the feed's time is shorter than that, the tram runs late until the next slack gives it back,
@@ -245,7 +244,6 @@ export class Fleet {
     this.queues = new Map(); // a track (trackKey: termini may share one) -> its stands in the order the trams came
     this.stats = new Map();  // place's name -> what the rule decided there (`restStats`)
     this.planned = false;
-    this.swaps = [];         // the runs swapped at the termini: { place, t, a, b } (`_reshuffle`)
   }
 
   // the vehicles on the way at time t (its pull-out begun, its pull-in not ended), their plans made
@@ -288,72 +286,65 @@ export class Fleet {
 
   _fail(v, why) { v.why = why; v.plan = null; v._moves = null; return false; }
 
-  // The runs' order at the termini (the module's header): the timetable's turns in the order the trams arrive, onto the
-  // terminus's tracks as queues; v._hint (its arriving trip's index -> the track) and the swapped trips
+  // The tracks at the termini (the module's header): the timetable's turns in the order the trams arrive, each onto the
+  // track of its terminus that, with the queues played on until it leaves, holds the fewest trams behind one leaving
+  // after them; v._hint (its arriving trip's index -> the track)
   _reshuffle() {
     if (!this.rests) return;
-    const heap = new Heap(), ver = new Map(), lanes = new Map(), A = this.rests.approach;
-    const len = (v) => (v.cars === 1 ? this.rests.single : this.rests.double);
-    const turnAt = (v, i) => {
-      const r = this.shapes.get(v.trips[i].shape), nx = this.shapes.get(v.trips[i + 1].shape);
-      return r && nx ? this.restAt.get(`${r.stops[r.stops.length - 1][0]}>${nx.stops[0][0]}`) : null;
-    };
-    const push = (v, i) => { // (its next turn onto a terminus's tracks, from trip i on)
-      const n = (ver.get(v) || 0) + 1;
-      ver.set(v, n);
-      for (; i < v.trips.length - 1; i++) if (turnAt(v, i)) { heap.push(v.trips[i].arr, [v, i, n]); return; }
-    };
-    // (who may take whose next trip: as many cars and the same first stop; `line`: of its line too, else of any)
-    const cls = (v, i, line) => `${v.cars}|${line ? v.trips[i + 1].line : ''}|${this.shapes.get(v.trips[i + 1].shape).stops[0][0]}`;
-    // (the waits in a queue [{ v, i, leave }] in the order they stand: each the most it stands past its own leaving)
-    const held = (L) => { let m = -Infinity, h = 0; for (const s of L) { h += Math.max(0, m - s.leave); m = Math.max(m, s.leave); } return h; };
-    // (a queue with its trams' next trips taken in the order they stand, within each class: [[entry, its new leave]])
-    const sorted = (L, line) => {
-      const by = new Map();
-      L.forEach((s, j) => { const c = cls(s.v, s.i, line); if (!by.has(c)) by.set(c, []); by.get(c).push(j); });
-      const leave = L.map((s) => s.leave), from = L.map((_, j) => j);
-      for (const js of by.values()) {
-        const order = js.slice().sort((x, y) => L[x].leave - L[y].leave);
-        js.forEach((j, q) => { from[j] = order[q]; leave[j] = L[order[q]].leave; });
+    const A = this.rests.approach, len = (v) => (v.cars === 1 ? this.rests.single : this.rests.double), evs = [];
+    for (const v of this.vehicles) {
+      v._hint = new Map();
+      for (let i = 0; i < v.trips.length - 1; i++) {
+        const r = this.shapes.get(v.trips[i].shape), nx = this.shapes.get(v.trips[i + 1].shape);
+        const at = r && nx && this.restAt.get(`${r.stops[r.stops.length - 1][0]}>${nx.stops[0][0]}`);
+        if (!at) continue;
+        const { p, cand } = at, pl = p.lines?.[String(v.trips[i + 1].line)];
+        evs.push({ v, i, arr: v.trips[i].arr, leave: v.trips[i + 1].dep - A, len: len(v),
+          opts: cand.map((k) => ({ k, key: trackKey(p.tracks[k]), room: p.tracks[k].room })),
+          own: pl?.tracks || (pl?.track === undefined ? [] : [pl.track]) });
       }
-      return { leave, from };
+    }
+    evs.sort((a, b) => a.arr - b.arr || a.leave - b.leave);
+    // (an option o for turn e on queue L [{ leave, len }]: the wait it would stand past its own leaving, then whether it
+    // overfills the track, the line's own, the least slack to the last one leaving before it (the closest fit), the room)
+    const rank = (e, o, L) => {
+      let last = -Infinity, used = 0;
+      for (const q of L) if (q.leave > e.arr) { last = Math.max(last, q.leave); used += q.len + GAP; }
+      const mine = e.own.includes(o.k);
+      return [Math.max(0, last - e.leave), used + e.len > o.room ? 1 : 0, mine ? 0 : 1, e.leave - last, -o.room, o.k];
     };
-    for (const v of this.vehicles) { v._hint = new Map(); if (v.trips.length > 1) push(v, 0); }
-    while (heap.size) {
-      const [t, [v, i, n]] = heap.pop();
-      if (ver.get(v) !== n) continue; // (its rest of the day changed since)
-      const { p, i: pi, cand } = turnAt(v, i), line = String(v.trips[i + 1].line), me = { v, i, leave: v.trips[i + 1].dep - A };
-      const pl = p.lines?.[line], own = pl?.tracks || (pl?.track === undefined ? [] : [pl.track]);
+    const lanes = new Map(), lane = (st, key) => (st.has(key) ? st.get(key) : lanes.get(key) || []); // (a copy reads through)
+    const onto = (st, key, e) => st.set(key, [...lane(st, key).filter((q) => q.leave > e.arr), { leave: e.leave, len: e.len }]);
+    // (the waits of the turns after j that arrive before `until` and share a queue of st, each taking its best option
+    // by rank alone, played on st)
+    const roll = (st, j, until) => {
+      let h = 0;
+      for (let q = j; q < evs.length && evs[q].arr < until; q++) {
+        const e = evs[q];
+        if (!e.opts.some((o) => st.has(o.key))) continue; // (another terminus's)
+        let b = null;
+        for (const o of e.opts) { const r = rank(e, o, lane(st, o.key)); if (!b || before(r, b.r)) b = { o, r }; }
+        h += b.r[0];
+        onto(st, b.o.key, e);
+      }
+      return h;
+    };
+    for (let j = 0; j < evs.length; j++) {
+      const e = evs[j];
       let best = null;
-      for (const k of cand) {
-        const key = `${pi}.${k}`, L = (lanes.get(key) || []).filter((s) => s.leave > t);
-        lanes.set(key, L);
-        const used = L.reduce((x, s) => x + len(s.v) + GAP, 0), Q = [...L, me], was = held(L);
-        const plain = held(Q) - was, wait = (so) => held(so.leave.map((leave) => ({ leave }))) - was;
-        let so = sorted(Q, true), after = wait(so);
-        if (after > 1) { const any = sorted(Q, false), a2 = wait(any); if (a2 < after) { so = any; after = a2; } } // (of any line, last)
-        const swap = plain > 1 && after < plain, mine = own.includes(k);
-        const o = { k, key, Q, so: swap ? so : null,
-          rank: [swap ? after : plain, used + len(v) > p.tracks[k].room ? 1 : 0, swap ? 1 : 0, mine ? 0 : 1, mine ? used : 0, -p.tracks[k].room, k] };
-        if (!best || before(o.rank, best.rank)) best = o;
+      for (const o of e.opts) {
+        const r = rank(e, o, lane(lanes, o.key));
+        let ahead = 0;
+        if (e.opts.length > 1) { // (the queues played on until it leaves: the waits this choice brings on)
+          const st = new Map(e.opts.map((x) => [x.key, lane(lanes, x.key)]));
+          onto(st, o.key, e);
+          ahead = roll(st, j + 1, e.leave);
+        }
+        const R = [r[0] + ahead, ...r.slice(1)];
+        if (!best || before(R, best.R)) best = { o, R };
       }
-      if (!best) { push(v, i + 1); continue; }
-      v._hint.set(i, best.k);
-      lanes.set(best.key, best.Q);
-      if (best.so) { // (the trams' next trips taken in the order they stand: their rests of the day swapped)
-        const Q = best.Q, tails = Q.map((s) => ({ trips: s.v.trips.slice(s.i + 1), depotIn: s.v.depotIn }));
-        Q.forEach((s, j) => {
-          const f = best.so.from[j];
-          if (f === j) return;
-          s.v.trips = s.v.trips.slice(0, s.i + 1).concat(tails[f].trips);
-          s.v.depotIn = tails[f].depotIn;
-          s.v.t1 = s.v.trips[s.v.trips.length - 1].arr;
-          this.swaps.push({ place: p.name, t, a: s.v, b: Q[f].v });
-          this._stat(p.name).swapped++;
-        });
-        Q.forEach((s, j) => { s.leave = best.so.leave[j]; if (s !== me && best.so.from[j] !== j) push(s.v, s.i + 1); });
-      }
-      push(v, i + 1);
+      e.v._hint.set(e.i, best.o.k);
+      onto(lanes, best.o.key, e);
     }
   }
 
@@ -448,7 +439,7 @@ export class Fleet {
   }
 
   _stat(name) {
-    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, swapped: 0 });
+    if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0 });
     return this.stats.get(name);
   }
 
@@ -537,7 +528,7 @@ export class Fleet {
   // per terminus
   restStats() {
     this.planAll();
-    const all = { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, swapped: 0 };
+    const all = { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0 };
     for (const s of this.stats.values()) for (const k in all) all[k] += s[k];
     return { all, places: Object.fromEntries(this.stats) };
   }
