@@ -998,6 +998,12 @@ its outline's heights, a slab under it as thin over a track as the wire asks, no
 outline only beside what it carries, nothing the ground already holds; 2,022 areas, 209 k triangles on top, 14.5 MB
 over 226 tiles, 93 s). The bridge models' tops go under these decks (`tools/tile_objects.py` `bridge_cutter`). Not
 written yet: the parapets, and a deck's kerbs.
+A way on a bridge the survey has no deck for stands on the tiles' model as the build found it
+(`data/city.bridgeways.json`, `python -P -E tools/bridge_ways.py`, after the tiles' decks, #1145): the page's rule
+(`src/terrain.js` `way`, the lowest level face from 3 m under the span between the ground at the chain's ends to 15 m
+over it, 1.5 m or more over the ground) on the tiles' models, every 2 m along each chain of ways on bridges near a
+track; a line's page with `objects=tiles` reads the nearest point within 2.5 m (`builtWays`), and past them the
+survey's deck.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of

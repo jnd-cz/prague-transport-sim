@@ -55,6 +55,33 @@ export class Terrain extends Grid {
 // alignment, with bridge decks bridged linearly between their abutments.
 // Surfaces of the IPR "Mosty 3D" bridges right above/below the track centre, every 2 m along
 // the route: Map 2 m bin -> list of z where a bridge triangle is crossed by the vertical line.
+// The decks the tiles' bridge models carry the ways on bridges at, as the build found them (data/city.bridgeways.json,
+// tools/bridge_ways.py, #1145): bridgeModel's deckAt where a line reads no model, the nearest point within NEAR m.
+export function builtWays(file) {
+  const grid = new Map(), cell = 4, NEAR = 2.5;
+  for (const p of file?.points || []) {
+    const k = Math.floor(p[0] / cell) * 100003 + Math.floor(p[1] / cell);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(p);
+  }
+  return {
+    size: grid.size,
+    fromBuild: true,
+    deckAt(x, y, span, floor = -Infinity) {
+      let best = null, bd = NEAR;
+      for (let i = Math.floor((x - NEAR) / cell); i <= Math.floor((x + NEAR) / cell); i++) {
+        for (let j = Math.floor((y - NEAR) / cell); j <= Math.floor((y + NEAR) / cell); j++) {
+          for (const p of grid.get(i * 100003 + j) || []) {
+            const d = Math.hypot(p[0] - x, p[1] - y);
+            if (d <= bd && p[2] > Math.max(span - 3, floor) && p[2] < span + 15) { bd = d; best = p; }
+          }
+        }
+      }
+      return best ? best[2] : null;
+    },
+  };
+}
+
 // The Mosty 3D bridge models as a surface lookup anywhere (not only along the route): topAt(x, y, ref,
 // tol) is the highest up-facing model surface at (x, y) within ref ± tol, or null.
 export function bridgeModel(geo) {
@@ -696,9 +723,10 @@ export function makeGround(route, terrain, profile, dtm = null) {
       // a bridge (line: the whole chain of its ways): a span along its length between the ground at
       // its abutments, and on it the surveyed deck near that height, else the Mosty 3D model's top
       // (footways on bridge pieces sagged towards the river: the span of the piece ended mid-river).
-      // A line that reads no models (the tiles draw them, #1145) takes the survey's own deck by the models' rule: the
-      // lowest from 3 m under the span to 15 m over it, 1.5 m or more over the ground (a road lay 2 m over the tracks
-      // under its bridge on line 9, s 21032: the span between its ends, 4.6 m under the deck the survey has there)
+      // A line that reads no models (the tiles draw them, #1145) takes the decks the build found on the tiles' models
+      // (builtWays), and where they carry nothing the survey's own deck by the models' rule: the lowest from 3 m under
+      // the span to 15 m over it, 1.5 m or more over the ground (a road lay 2 m over the tracks under its bridge on line
+      // 9, s 21032: the span between its ends, 4.6 m under the deck the survey has there)
       const acc = [0];
       for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       const L = acc[acc.length - 1] || 1, a = line[0], b = line[line.length - 1];
@@ -722,7 +750,9 @@ export function makeGround(route, terrain, profile, dtm = null) {
         }
         const span = ha + ((hb - ha) * s) / L, zg = this.at(x, y);
         const lo = Math.max(span - 3, zg + 1.5);
-        const m = model?.size ? model.deckAt(x, y, span, zg + 1.5) : dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
+        // (the build's decks, builtWays, where the models carry the way; past them the survey's)
+        let m = model?.size ? model.deckAt(x, y, span, zg + 1.5) : null;
+        if (m === null && !(model?.size && !model.fromBuild)) m = dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
         const d = this.deckSurface(x, y, (m ?? span) + 0.12);
         if (d !== null) return d - 0.12;
         return m !== null ? m : Math.max(span, zg); // (never under the ground)

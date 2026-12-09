@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
 import { Route } from './route.js';
-import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
+import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
 import { buildWorld, uploadWorld, WORLD_PARTS } from './world.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
@@ -90,7 +90,7 @@ const tiled = params.get('ground') === 'tiles'; // (the ground from the city's t
 const tileObjects = tiled && params.get('objects') === 'tiles';
 // (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
 for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin']), 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
-if (tileObjects) load.prefetch('data/city.wire.json');
+if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/city.bridgeways.json'); }
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
@@ -168,7 +168,8 @@ const ground = makeGround(route, terrain, profile, dtm);
 useGroundLookup(ground, groundLookup); // (src/terrain.js)
 ground.tiles = groundTiles;
 ground.styles = styles;
-ground.model = bridgeModel(data.geo); // the Mosty 3D decks anywhere (bridge ways off the route)
+// the Mosty 3D decks anywhere (bridge ways off the route); with the tiles' models the decks the build found on them
+ground.model = data.bridgeWays ? builtWays(data.bridgeWays) : bridgeModel(data.geo);
 if (data.wire) ground.wire = wireFromFile(data.wire, data.tracks); // (the build's wire: no bridge model read for it, #1145)
 window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
