@@ -39,6 +39,11 @@ class RoofsAndTracks(unittest.TestCase):
         self.assertEqual(t.dist(50, 80), math.inf)
         self.assertAlmostEqual(t.rail(50, 3), 255.0)
         self.assertIsNone(t.rail(50, 20))
+        # (a pair: the higher of the two at one level; a track on a bridge over them is another level)
+        pair = [shapely.LineString([(0, 0), (100, 0)]), shapely.LineString([(0, 3), (100, 3)]), shapely.LineString([(0, 6), (100, 6)])]
+        t = tt.Tracks(pair, [[230.0] * 51, [230.2] * 51, [236.0] * 51], 2.0)
+        self.assertAlmostEqual(t.rail(50, -4), 230.2)
+        self.assertAlmostEqual(t.rail(50, 2.5), 230.2)
 
 
 class Plant(unittest.TestCase):

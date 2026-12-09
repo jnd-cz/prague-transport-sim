@@ -141,9 +141,13 @@ class Roofs:
 
 
 class Tracks:
-    """The city's tracks for the trees: `dist(x, y)` to the nearest (inf past REACH), `rail(x, y)` its top of rail
-    there within 10 m, or None. `lines`: shapely lines, an edge each; `z`: an edge's heights (m) every `step` m, or None."""
+    """The city's tracks for the trees: `dist(x, y)` to the nearest (inf past REACH), `rail(x, y)` the top of rail
+    there within 10 m, or None: the highest of the tracks within 10 m that lie at the nearest one's level (within SAME
+    m of it), so a crown over one track of a pair clears the wire of both (three crowns on line 23 stood 6.3 m over
+    the far track of a pair 0.16-0.19 m higher than the near one, #1145). `lines`: shapely lines, an edge each; `z`: an
+    edge's heights (m) every `step` m, or None."""
     REACH = 30.0
+    SAME = 1.0
 
     def __init__(self, lines, z=None, step=2.0):
         import shapely
@@ -163,17 +167,28 @@ class Tracks:
         n = self._near(x, y, self.REACH)
         return n[0] if n else math.inf
 
+    def _rail(self, j, p):
+        zz = self.z[j]
+        if not zz:
+            return None
+        f = min(len(zz) - 1, self.lines[j].project(p) / self.step)
+        i = min(int(f), len(zz) - 1)
+        a, b = zz[i], zz[min(i + 1, len(zz) - 1)]
+        return None if a is None or b is None else a + (b - a) * (f - i)
+
     def rail(self, x, y):
         n = self._near(x, y, 10.0)
         if not n or self.z is None:
             return None
-        zz = self.z[n[1]]
-        if not zz:
+        z = self._rail(n[1], n[2])
+        if z is None:
             return None
-        f = min(len(zz) - 1, self.lines[n[1]].project(n[2]) / self.step)
-        i = min(int(f), len(zz) - 1)
-        a, b = zz[i], zz[min(i + 1, len(zz) - 1)]
-        return None if a is None or b is None else a + (b - a) * (f - i)
+        for j in self.tree.query(n[2].buffer(10.0)).tolist():
+            if j != n[1] and self.lines[j].distance(n[2]) <= 10.0:
+                o = self._rail(j, n[2])
+                if o is not None and z < o <= z + self.SAME:
+                    z = max(z, o)
+        return z
 
 
 def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
