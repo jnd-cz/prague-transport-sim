@@ -63,6 +63,14 @@ signals before the switch, and a signal's stop line on the way out: where walks 
 one of the most trips and `ways` holds the others by the leg they leave by (`leg`) or arrive by (`from`), as a signal's. A place before the walk's start
 is null.
 
+**The overhead line's supports** (`supports`, #1145): the feature layer's (data/city.features.json, tools/catenary.py
+city_records) as the game reads them along a route, each [x, y, 1 on a wall, [[edge, span, side, lat], ...]] (`span` m
+along the edge, `side` +1 left the edge's way, `lat` m off the track): the signs and signals hang from the spans
+(src/gameView.js), the catenary check reads them. The tiles draw them (tools/tile_features.py). **Shelters**
+(`shelters`): the surveyed ones' [x, y] (the feature layer's `shelter` records that src/platforms.js shelterOf takes:
+1 m long or more, over a metre wide): a rule's shelter gives way to one near it (src/platforms.js), and the tiles draw
+them.
+
 **Speeds** (`speeds`): the edges trams run both ways on whose OSM ways post a speed per direction
 (`maxspeed:forward` / `:backward`): {edge: [[from, to, km/h], ...] for the way back}; an edge not listed has one speed
 both ways (data/city.speeds.json `runs`).
@@ -1231,10 +1239,30 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags)}
 
 
-def write(res, g, dst=OUT, speeds=None):
+def overhead(feats):
+    """(supports, shelters, the supports' count per source) from the feature layer's file: the module's text."""
+    import features
+    supports, shelters, by = [], [], Counter()
+    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter")]):
+        if o["kind"] == "shelter":
+            if o.get("length", 0) >= 1 and o.get("width", 0) > 1:
+                shelters.append([r2(o["x"]), r2(o["y"])])
+            continue
+        if o.get("edge") is None:
+            continue
+        spans = [[o["edge"], r2(o["span"]), o["side"], r2(o["lat"])], *([e, r2(m), sd, r2(lt)] for e, m, sd, lt in o.get("also") or [])]
+        supports.append([r2(o["x"]), r2(o["y"]), int(o["kind"] == "wall_rosette"), spans])
+        by[o["source"]] += 1
+    return supports, shelters, by
+
+
+def write(res, g, dst=OUT, speeds=None, feats=None):
+    supports, shelters, by = overhead(feats)
     out = {"format": FORMAT, "graph": g["build"], "signals": res["signals"], "stops": res["stops"],
-           "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {}}
+           "switches": res.get("switches", []), "crossings": res["crossings"], "roads": res["roads"], "speeds": speeds or {},
+           "supports": supports, "shelters": shelters}
     out["provenance"] = sources.stamp("city_placement.py", {
+        "supports": sources.entry("furniture", [by.get(k, 0) for k in sources.LAYERS["furniture"]], "supports"),
         "signals": sources.entry("signals", [len(res["signals"]), 0], "junctions"),
         "stops": sources.entry("signs", [sum(1 for s in res["stops"] if s.get("signSrc") == k) for k in ("truth", "dtmpoints", "osm")]
                                + [sum(1 for s in res["stops"] if s["sign"] is None)], "stops"),
@@ -1265,10 +1293,16 @@ def main():
         return
     res = build(d, ins, areas, flags, net=net)
     speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
-    out = write(res, d["graph"], a.out, speeds)
+    # (the overhead line's supports and the surveyed shelters, the feature layer's: tools/features.py --city before this)
+    fp = os.path.join(ROOT, "data", "city.features.json")
+    feats = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else None
+    if feats and feats.get("graph") != d["graph"]["build"]:
+        raise SystemExit(f"data/city.features.json is of graph {feats.get('graph')}, the graph is {d['graph']['build']}: tools/features.py --city first")
+    out = write(res, d["graph"], a.out, speeds, feats)
     print(f"wrote {os.path.relpath(a.out, ROOT)}: {len(out['signals'])} signals, {len(out['stops'])} stops, "
           f"{len(out['switches'])} facing switches, "
-          f"{len(out['crossings'])} crossings, {len(out['roads'])} roads over the track, {len(speeds)} edges with a "
+          f"{len(out['crossings'])} crossings, {len(out['roads'])} roads over the track, {len(out['supports'])} supports of the "
+          f"overhead line, {len(out['shelters'])} surveyed shelters, {len(speeds)} edges with a "
           f"speed per direction (of {sum(1 for w in ins['tram_ways'] if any(k in w['tags'] for k in ('maxspeed:forward', 'maxspeed:backward')))} "
           f"OSM tram ways posting one) ({time.time() - t0:.0f} s)")
 

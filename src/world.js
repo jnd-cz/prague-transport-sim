@@ -108,6 +108,14 @@ export const WORLD_PARTS = [
   ['zebras', 120, 'roads'], ['bridges + tunnels', 20, 'roads'], ['buildings', 7300, 'buildings'],
   ['trees', 640, 'wires'], ['catenary', 180, 'wires'],
 ];
+// The same parts where the city's tiles draw the objects (the default, #1145): line 17, the median of 3 loads as a
+// player loads it (tools/bench/load_times.py --plain, 2026-12-09); the buildings, trees and zebras are the tiles', and
+// the catenary only the spans the game reads
+const TILED_MS = { 'tracks + tunnel roads': 1170, 'terrain mesh': 0, 'DTM streets': 40, 'OSM roads': 460, 'track bed + rails': 600,
+  'track support': 490, zebras: 0, 'bridges + tunnels': 20, buildings: 0, trees: 0, catenary: 60 };
+export function worldParts(tiled) {
+  return tiled ? WORLD_PARTS.map(([name, ms, label]) => [name, TILED_MS[name] ?? ms, label]) : WORLD_PARTS;
+}
 
 // onPart(name): called (and awaited) after each part, so a loading screen can show the progress.
 // The world is the same in every weather: group.userData.setWeather(w) sets it (src/weather.js).
@@ -119,7 +127,12 @@ function styleOn(route, ground, n, x, y) {
   return ground.profile.onBack(n.s, lateralOf(route, n, x, y)) ? ground.styles.atBack(n.s) : ground.styles.at(n.s);
 }
 
-export async function buildWorld(scene, data, route, ground, onPart = null) {
+// `tileObjects`: what the city's tiles draw in this world's place (src/tileObjects.js, #1145), a set of 'buildings'
+// (with the trees), 'bridges' (the bridge models as the build cut them for the tiles), 'zebras' and 'decks' (the
+// survey's decks and roofs), 'features' and 'overhead' (the street detail, furniture and shelters, the overhead line);
+// false: the line's own, built here.
+export async function buildWorld(scene, data, route, ground, onPart = null, { tileObjects = false } = {}) {
+  const tiled = (part) => !!tileObjects && tileObjects.has(part);
   const group = new THREE.Group();
   group.matrixAutoUpdate = false;
   group.userData.near = new NearBatches(); // the small things drawn near the camera only (src/nearbatch.js, #610)
@@ -346,8 +359,8 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   if (ground.dtm) fitDtmToMouths(ground.dtm, mouths);
   ground.dtm?.seal(); // (the survey's heights are final from here: its lookups from typed arrays, #244, #245)
   // (the contact wire's height under the bridge models first: the survey's slabs over a track hang no lower, #71)
-  if (data.geo?.buildings?.arr) bridgeWire(data, ground);
-  if (ground.dtm) buildDtm(group, ground);
+  if (!ground.wire && data.geo?.buildings?.arr) bridgeWire(data, ground);
+  if (ground.dtm && !tiled('decks')) buildDtm(group, ground);
   await mark('DTM streets');
 
   buildRoads(group, data, ground, trackDist, pedestrianCrossings, tunnelRoads);
@@ -410,7 +423,7 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   buildTrackSupport(group, route, ground);
   await mark('track support');
 
-  buildZebras(group, data, ground, trackDist);
+  if (!tiled('zebras')) buildZebras(group, data, ground, trackDist);
   await mark('zebras');
 
   buildBridges(group, data, route, ground);
@@ -418,13 +431,15 @@ export async function buildWorld(scene, data, route, ground, onPart = null) {
   buildRoadPortals(group, mouths, ground.terrain);
   await mark('bridges + tunnels');
 
-  if (data.geo?.buildings?.arr) buildLod2(group, data, route, ground);
-  else buildOsmBuildings(group, data, route, ground);
+  // (the tiles' buildings without their bridges, a build before batch N: the bridge models alone are built here)
+  if (data.geo?.buildings?.arr) { if (!tiled('bridges')) buildLod2(group, data, route, ground, tiled('buildings')); }
+  else if (!tiled('buildings')) buildOsmBuildings(group, data, route, ground);
   await mark('buildings');
 
-  const trees = buildTrees(group, data, ground, trackDist);
+  const trees = tiled('buildings') ? { setWeather() {} } : buildTrees(group, data, ground, trackDist);
   await mark('trees');
-  buildCatenary(group, data, route, ground, trackDist);
+  // (the city's tiles draw the overhead line: the spans along the route from the city's supports, for the signs, #1145)
+  buildCatenary(group, data, route, ground, trackDist, tiled('overhead') ? { supports: data.citySupports, draw: false } : {});
   await mark('catenary');
   window.worldTimes = times;
   console.log('world build (ms)', times);

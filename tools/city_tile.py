@@ -172,6 +172,7 @@ def areas(city, box):
         if got is not None:
             if got[0].get("graph") not in (None, city.graph["build"]):
                 raise SystemExit(f"data/{name} is of graph {got[0].get('graph')}, the graph is {city.graph['build']}")
+            city._kept["dtm head"] = got[0]   # (the file's other keys: its provenance, lowered())
             return got[1]
     key = "area boxes"
     if key not in city._kept:
@@ -181,6 +182,34 @@ def areas(city, box):
     hit = np.nonzero((b[:, 0] <= box[2]) & (b[:, 2] >= box[0]) & (b[:, 1] <= box[3]) & (b[:, 3] >= box[1]))[0]
     A = city.file("city.dtm.json")["areas"]
     return [(int(i), A[int(i)]) for i in hit]
+
+
+LOWERED_REACH = 6.0   # m round the box: a lowered stretch's reach (ground_mesh.lowered_heights: its 4 m width / 2 and
+                      # the 0.5 m its ramp of 1:8 climbs at most)
+
+
+def lowered(city, box):
+    """The city's kerb report's lowered stretches (tools/kerbs.py, #303) within LOWERED_REACH of the box, in the
+    provenance's shape tools/ground_mesh.py `lowered_kerbs` reads from a survey file."""
+    head = city._kept.get("dtm head")
+    if head is None and "city.dtm.json" not in city._kept:
+        areas(city, (np.inf, np.inf, -np.inf, -np.inf))   # (the boxed cut's head, no area parsed)
+        head = city._kept.get("dtm head")
+    if head is None:
+        head = city.file("city.dtm.json")
+    k = ((((head.get("provenance") or {}).get("lists") or {}).get("areas") or {}).get("checks") or {}).get("kerbs") or {}
+    lo = k.get("lowered") or {}
+    x0, y0, x1, y1 = box[0] - LOWERED_REACH, box[1] - LOWERED_REACH, box[2] + LOWERED_REACH, box[3] + LOWERED_REACH
+    st = [s for s in lo.get("stretches") or [] if x0 <= s["x"] <= x1 and y0 <= s["y"] <= y1]
+    return {"lists": {"areas": {"checks": {"kerbs": {"lowered": {"rule": lo.get("rule") or {}, "stretches": st}}}}}}
+
+
+def survey_of(city, sl):
+    """The survey a tile's ground reads in the place of a line's dtm.json (place_files.HELD): the slice's areas and the
+    lowered stretches round its box (lowered()). With the areas alone every kerb of a tile stood at its plain height
+    at the crossings, from the tiles' first ground (#1010) on: the city's survey holds 9,989 stretches with a height,
+    a tile read none (#1145)."""
+    return {"areas": [a for _, a in sl["areas"]], "provenance": lowered(city, sl["box"])}
 
 
 PLATFORM_SURVEY = 15.0   # m round a platform's points: the survey its stop type is read from (placement.vienna: 12 m out)

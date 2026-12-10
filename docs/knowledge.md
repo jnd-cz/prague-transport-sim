@@ -1417,6 +1417,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   marks the crossing. IPR's step at crossing ends with no `kerb=*` tag, +5.7 / +6.3 cm, is the lowered kerbs' (+5.8 /
   +6.2 cm), not plain kerb's (+12.0 / +11.0 cm). So `tools/kerbs.py` lowers every crossing end to ČSN 73 6110's 2 cm
   unless OSM tags it otherwise (`data/truth.json` kerbFacts.crossing).
+- **The lowered stretches live in the survey file's kerb report** (`provenance` … `checks.kerbs.lowered`), which
+  `ground_mesh.lowered_kerbs` reads. A city tile's ground held the survey's areas alone until #1145 (2026-12-09), so
+  from the tiles' first ground (#1010) every kerb at a crossing stood at its plain height there: the city's survey
+  holds 9,989 stretches with a height. A tile now takes those within 6 m of its box (`city_tile.survey_of`). Tile
+  e-1484_n-2084 against line 17's ground: 1,518 → 1,280 points over 5 cm apart, 4,552 → 4,110 of them from the street.
 - **Street surfaces from the survey**: smoothing fits through the outline vertices (on straight kerbs only
   the corners, tens of metres apart) wave by ±0.5–1 m over 15–30 m; linear between the surveyed vertices
   is the smoothest surface (line 17: 3.6 % of samples over 8 cm against 7.3 % for the old street

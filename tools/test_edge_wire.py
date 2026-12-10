@@ -74,6 +74,23 @@ class Heights(unittest.TestCase):
         self.assertAlmostEqual(self.W.over(3.0, 0.0, 200.0), 4.8 - wire.WIRE_UNDER, places=6)
         self.assertEqual(self.W.over(299.0, 0.0, 200.0), edge_wire.NORMAL)
 
+    def test_a_measured_clearance_lifts_the_underside_to_it_and_no_further(self):
+        # (a footbridge 3.65 m over the rails in the model, 1 m thick; measured at 4.15 m: data/truth.json measuredClearances)
+        measured = wire.measured_at([{"x": 3.0, "y": 0.0, "reach": 15.0, "rail": 4.15}])
+        self.assertEqual((measured(3.0, 10.0), measured(3.0, 20.0)), (4.15, 0))
+        C = ceilings(slab(0, 6, -8, 8, 203.65) + slab(0, 6, -8, 8, 204.65))
+        lifted = C.lift(lambda x, y: 0, measured)
+        # (the whole model comes up 0.5 m: its underside to the height measured, its top with it)
+        self.assertTrue(lifted and all(abs(p["shift"] - 0.5) < 1e-9 and p["mh"] == 4.15 for p in lifted))
+        self.assertEqual(sorted({round(p["z"], 3) for p in lifted}), [204.15, 205.15])
+        W = wire.make_wire([TRACK], C, edge_wire.NORMAL)
+        self.assertAlmostEqual(W.over(3.0, 0.0, 200.0), 4.15 - wire.WIRE_UNDER, places=6)
+        self.assertFalse(W.impossible)
+        # (without it the legal clearance asks more than the model's slab leaves: the underside to SLAB_LEFT under its top)
+        C = ceilings(slab(0, 6, -8, 8, 203.65) + slab(0, 6, -8, 8, 204.65))
+        C.lift(lambda x, y: 0)
+        self.assertAlmostEqual(wire.make_wire([TRACK], C, edge_wire.NORMAL).over(3.0, 0.0, 200.0), 4.65 - wire.SLAB_LEFT - wire.WIRE_UNDER, places=6)
+
 
 class Tracks(unittest.TestCase):
     def test_a_track_gets_a_point_every_step_at_most_with_its_height_between(self):
@@ -87,6 +104,72 @@ class Tracks(unittest.TestCase):
         got = edge_wire.models_near(models, [(0, TRACK)])
         self.assertEqual(len(got), 3)                                                       # (the slab's two and the wall on edge; no building)
         self.assertTrue(all(math.isfinite(v) for v in got.ravel().tolist()))
+
+
+class Share(unittest.TestCase):
+    @staticmethod
+    def edges(*tracks, step=2.0):
+        """{edge: [xs, ys, rails, wire]} of straight tracks along x: (y, rail, wire as f(x)), every `step` m."""
+        out = {}
+        for k, (y, z, w) in enumerate(tracks):
+            xs = np.arange(-200.0, 200.0 + 1e-9, step)
+            out[k] = [xs, np.full(len(xs), y), np.full(len(xs), z), np.array([w(x) for x in xs])]
+        return out
+
+    def test_side_by_side_the_wires_come_to_one_height_and_climb_back(self):
+        # (A lowered under a structure at x 0..4 to 4.2 m, back at 1 in 250; B 3.5 m beside it, its rails 0.2 m higher,
+        # with nothing over it; C 8 m off, past a track spacing)
+        low = lambda x: min(edge_wire.NORMAL, 4.2 + max(0.0, abs(x - 2) - 2) * wire.WIRE_GRADE)  # noqa: E731
+        E = self.edges((0.0, 200.0, low), (3.5, 200.2, lambda x: edge_wire.NORMAL), (8.0, 200.0, lambda x: edge_wire.NORMAL))
+        n, worst, before, after = edge_wire.share(E, 2.0)
+        A, B, C = (E[k][2] + E[k][3] for k in range(3))
+        self.assertTrue(np.allclose(A, 200.0 + np.array([low(x) for x in E[0][0]])))       # (A keeps its own)
+        self.assertTrue(np.allclose(B, A, atol=0.0006))                                     # (B at A's height above sea level)
+        self.assertAlmostEqual(float(E[1][3][100]), 4.0, places=3)                          # (4.0 m over its own rail at x 0)
+        self.assertTrue(np.allclose(E[2][3], edge_wire.NORMAL))                             # (C as it was)
+        self.assertGreater(n, 0)
+        self.assertLess(after, 0.001)
+
+    def test_no_lower_than_a_collector_reaches_and_a_loop_does_not_ratchet(self):
+        # (B's rails 0.3 m higher than A's at the structure: no lower than WIRE_MIN over them)
+        E = self.edges((0.0, 200.0, lambda x: 3.9 if abs(x) < 3 else edge_wire.NORMAL), (3.5, 200.3, lambda x: edge_wire.NORMAL))
+        edge_wire.share(E, 2.0)
+        self.assertGreaterEqual(float(E[1][3].min()), wire.WIRE_MIN - 1e-9)
+        # (two tracks whose rails differ by a cant changing along them: the wire comes down by the rails' difference
+        # at most, not lap by lap)
+        cant = lambda x: 0.1 * math.sin(x / 15)  # noqa: E731
+        E = self.edges((0.0, 200.0, lambda x: 4.6), (3.5, 200.0, lambda x: edge_wire.NORMAL))
+        E[1][2] = E[1][2] + np.array([cant(x) for x in E[1][0]])
+        edge_wire.share(E, 2.0)
+        self.assertGreater(float(E[1][3].min()), 4.6 - 0.1 - 0.01)
+
+
+class TheFile(unittest.TestCase):
+    """data/city.wire.json as built (skipped where the build is not there or is one before #1145's fields)."""
+    def test_the_low_points_and_the_roofs_a_lines_page_makes_its_wire_from(self):
+        import json
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "city.wire.json")
+        if not os.path.exists(path):
+            self.skipTest("no data/city.wire.json")
+        with open(path, encoding="utf-8") as f:
+            w = json.load(f)
+        if "low" not in w:
+            self.skipTest("a build before the low points (#1145)")
+        u, normal = w["unit"], w["normal"]
+        self.assertTrue(w["low"] and w["roofs"])
+        lows = [p[3] * u for p in w["low"]]
+        # (a low point is where the rule lowered the wire: under the normal height, never under what a collector reaches)
+        self.assertTrue(all(wire.WIRE_MIN - 1e-6 <= h < normal for h in lows), (min(lows), max(lows)))
+        self.assertEqual(w["low"], sorted(w["low"]))
+        # (the edges' heights are the same wire's: none lower than a collector reaches, the lowest no higher than the
+        # lowest low point; it may be lower, beside a structure where the rails stand higher than under it: 4.03 m
+        # against 4.10 in batch N's build)
+        lowest = min(min(v) for v in w["h"].values()) * u
+        self.assertTrue(wire.WIRE_MIN - 1e-6 <= lowest <= min(lows) + 0.005, (lowest, min(lows)))
+        # (every place the wire drops at has low points within the 60 m that make a place)
+        for d in w["drops"]:
+            self.assertTrue(any(abs(p[0] - d["x"]) < 61 and abs(p[1] - d["y"]) < 61 for p in w["low"]), d)
+        self.assertTrue(all(len(p) == 2 for p in w["roofs"]))
 
 
 if __name__ == "__main__":

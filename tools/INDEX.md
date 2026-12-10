@@ -17,6 +17,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · DEVELOPING.md › Review findings files
 - `board.py` (-I): Who works where, what clashes, what waits: the work in flight from git, GitHub and the heavy-job queue (… · AGENTS.md › Running and checking
 - `boxed.py` (-P -E): A file's list of records read by box (#715 stage C: the city's survey inputs cut once, read per tile).
+- `bridge_ways.py` (-P -E): The heights of the ways on bridges as the tiles' bridge models carry them (#1145, #13): where a page… · DEVELOPING.md › Review mode
 - `budovy3d.py` (-P -E): IPR Budovy 3D (the 3D buildings, LOD2) for the whole city: the layer's every leaf mesh, for the city's landmarks
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it, stam… · DEVELOPING.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · DEVELOPING.md › The single steps

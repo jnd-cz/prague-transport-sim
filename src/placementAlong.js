@@ -127,6 +127,22 @@ export class PlacementAlong {
     return out.sort((a, b) => a.s - b.s);
   }
 
+  // The overhead line's spans the route passes (data/city.placement.json `supports`, tools/catenary.py, #1145): each
+  // support's span on an edge the route takes, at the route's s, its side by the route's way (+1 left): [{ s, side, wall,
+  // lat, x, y }]. A route that takes an edge twice passes its spans twice, at each s.
+  supports(list) {
+    const out = [];
+    for (const [x, y, wall, spans] of list || []) {
+      for (const [e, m, side, lat] of spans) {
+        for (const d of [1, -1]) {
+          const s = this.sOf(e, m, d);
+          if (s !== null) out.push({ s: Math.round(s * 100) / 100, side: side * d, wall: !!wall, lat, x, y });
+        }
+      }
+    }
+    return out.sort((a, b) => a.s - b.s);
+  }
+
   // The facing switches the route faces, by s, as the build placed them (tools/city_placement.py walk_switches, #1057):
   // { id, s (the fork), contact, indicator, turn (null, or { side, to: where its indicators stop }), speed?: { number,
   // straight, diverging, plate, call, entry, frog } }, each

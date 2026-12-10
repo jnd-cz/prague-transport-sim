@@ -134,7 +134,8 @@ def options(argv, seconds):
 
 
 def stop(pid, force=False, out=sys.stderr, wait=15.0):
-    """Asks the job of that pid to end with everything it started (HeavyJob reads the request in its watch): one of
+    """Asks the job of that pid to end with everything it started (HeavyJob reads the request in its watch, and in its
+    wait while it waits for its turn or the night, #1172): one of
     this checkout's, another's only with force. 0 once it has ended, 1 when it is not there, refused or still runs."""
     import baseline_store as b
     jobs = {j["pid"]: j for j in b.queue()}

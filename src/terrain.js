@@ -55,6 +55,61 @@ export class Terrain extends Grid {
 // alignment, with bridge decks bridged linearly between their abutments.
 // Surfaces of the IPR "Mosty 3D" bridges right above/below the track centre, every 2 m along
 // the route: Map 2 m bin -> list of z where a bridge triangle is crossed by the vertical line.
+// The decks the tiles' bridge models carry the ways on bridges at, as the build found them (data/city.bridgeways.json,
+// tools/bridge_ways.py, #1145): bridgeModel's deckAt where a line reads no model. The points lie every 2 m along the ways
+// where a model carries them, each with the models' level faces there. `along(line)` keeps a chain's own, those within
+// ON m of its line, and its deckAt answers the lowest face in the window of them within NEAR m. (Any point near took
+// another way's: a footbridge a metre beside a deck 7 m over it took the deck's where its own points end, line 17 at
+// Troja; 2.5 m took an arch's top 1.9 m off the end of Troja's bridge, where the line's world has the ground.)
+export function builtWays(file) {
+  const grid = new Map(), cell = 4, NEAR = 1.5, ON = 1.0;
+  const index = (pts) => {
+    const g = new Map();
+    for (const p of pts) {
+      const k = Math.floor(p[0] / cell) * 100003 + Math.floor(p[1] / cell);
+      if (!g.has(k)) g.set(k, []);
+      g.get(k).push(p);
+    }
+    return g;
+  };
+  const lookup = (g) => ({
+    size: g.size,
+    fromBuild: true,
+    deckAt(x, y, span, floor = -Infinity) {
+      const lo = Math.max(span - 3, floor), hi = span + 15;
+      let best = Infinity;
+      for (let i = Math.floor((x - NEAR) / cell); i <= Math.floor((x + NEAR) / cell); i++) {
+        for (let j = Math.floor((y - NEAR) / cell); j <= Math.floor((y + NEAR) / cell); j++) {
+          for (const p of g.get(i * 100003 + j) || []) {
+            if (Math.hypot(p[0] - x, p[1] - y) > NEAR) continue;
+            for (let k = 2; k < p.length; k++) if (p[k] > lo && p[k] < hi && p[k] < best) best = p[k];
+          }
+        }
+      }
+      return best < Infinity ? best : null;
+    },
+  });
+  for (const [k, ps] of index(file?.points || [])) grid.set(k, ps);
+  return {
+    ...lookup(grid),
+    along(line) {
+      const own = new Set();
+      for (let s = 1; s < line.length; s++) {
+        const a = line[s - 1], b = line[s], ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey || 1e-9;
+        for (let i = Math.floor((Math.min(a[0], b[0]) - ON) / cell); i <= Math.floor((Math.max(a[0], b[0]) + ON) / cell); i++) {
+          for (let j = Math.floor((Math.min(a[1], b[1]) - ON) / cell); j <= Math.floor((Math.max(a[1], b[1]) + ON) / cell); j++) {
+            for (const p of grid.get(i * 100003 + j) || []) {
+              const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2));
+              if (Math.hypot(a[0] + ex * t - p[0], a[1] + ey * t - p[1]) <= ON) own.add(p);
+            }
+          }
+        }
+      }
+      return lookup(index(own));
+    },
+  };
+}
+
 // The Mosty 3D bridge models as a surface lookup anywhere (not only along the route): topAt(x, y, ref,
 // tol) is the highest up-facing model surface at (x, y) within ref ± tol, or null.
 export function bridgeModel(geo) {
@@ -461,8 +516,9 @@ export class DtmSurface {
     this._split(m, q, r, ground, out, depth + 1, maxEdge);
   }
   // top of a surveyed surface on a structure (bridge deck, level 1+) over (x, y), or null: the one
-  // nearest to `ref` (within `tol`) when given, else the highest level-1 surface (then any level)
-  deckAt(x, y, ref = null, tol = Infinity, cls = null) {
+  // nearest to `ref` (within `tol`) when given, else the highest level-1 surface (then any level); with `min`, only
+  // a surface at or over it that is no roof (the deck a way on a bridge lies on, makeGround().way)
+  deckAt(x, y, ref = null, tol = Infinity, cls = null, min = null) {
     const ix = this.deckGrid, k = ix.at(x, y);
     if (k < 0) return null;
     let best = null, score = Infinity;
@@ -480,6 +536,7 @@ export class DtmSurface {
         const w3 = 1 - w1 - w2;
         if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
         const z = w1 * f[o + 6] + w2 * f[o + 7] + w3 * f[o + 8];
+        if (min !== null && (z < min || ix.classOf(id) === 'roof')) continue;
         const sc = ref !== null ? Math.abs(z - ref) : (l === 1 ? 0 : 1e4) - z;
         if (sc < score && (ref === null || sc <= tol)) { best = z; score = sc; }
       }
@@ -495,6 +552,7 @@ export class DtmSurface {
       const w3 = 1 - w1 - w2;
       if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
       const z = w1 * p[2] + w2 * q[2] + w3 * r[2];
+      if (min !== null && (z < min || ix.classOf(id) === 'roof')) continue;
       const sc = ref !== null ? Math.abs(z - ref) : (l === 1 ? 0 : 1e4) - z;
       if (sc < score && (ref === null || sc <= tol)) { best = z; score = sc; }
     }
@@ -692,7 +750,11 @@ export function makeGround(route, terrain, profile, dtm = null) {
       if (!isBridge) return (x, y) => this.at(x, y);
       // a bridge (line: the whole chain of its ways): a span along its length between the ground at
       // its abutments, and on it the surveyed deck near that height, else the Mosty 3D model's top
-      // (footways on bridge pieces sagged towards the river: the span of the piece ended mid-river)
+      // (footways on bridge pieces sagged towards the river: the span of the piece ended mid-river).
+      // A line that reads no models (the tiles draw them, #1145) takes the decks the build found on the tiles' models
+      // (builtWays), and where they carry nothing the survey's own deck by the models' rule: the lowest from 3 m under
+      // the span to 15 m over it, 1.5 m or more over the ground (a road lay 2 m over the tracks under its bridge on line
+      // 9, s 21032: the span between its ends, 4.6 m under the deck the survey has there)
       const acc = [0];
       for (let i = 1; i < line.length; i++) acc.push(acc[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       const L = acc[acc.length - 1] || 1, a = line[0], b = line[line.length - 1];
@@ -705,7 +767,8 @@ export function makeGround(route, terrain, profile, dtm = null) {
         else if (!oa && !ob) ha = hb = Math.max(ha, hb); // (both: one of them is likely mid-river)
         return [ha, hb];
       });
-      const model = this.model;
+      // (the build's decks, builtWays: this chain's own points)
+      const built = !!this.model?.fromBuild, model = built ? this.model.along(line) : this.model;
       return (x, y) => {
         let best = Infinity, s = 0;
         for (let i = 1; i < line.length; i++) {
@@ -715,7 +778,10 @@ export function makeGround(route, terrain, profile, dtm = null) {
           if (d < best) { best = d; s = acc[i - 1] + (acc[i] - acc[i - 1]) * t; }
         }
         const span = ha + ((hb - ha) * s) / L, zg = this.at(x, y);
-        const m = model?.deckAt(x, y, span, zg + 1.5) ?? null;
+        const lo = Math.max(span - 3, zg + 1.5);
+        // (the build's decks where the models carry the way; past them the survey's)
+        let m = model?.size ? model.deckAt(x, y, span, zg + 1.5) : null;
+        if (m === null && (built || !model?.size)) m = dtm?.deckAt(x, y, lo, 18, null, lo) ?? null;
         const d = this.deckSurface(x, y, (m ?? span) + 0.12);
         if (d !== null) return d - 0.12;
         return m !== null ? m : Math.max(span, zg); // (never under the ground)

@@ -22,7 +22,11 @@ middle, the points' mean height) and `pieces` [[edge, points, sides, m]] (m: met
 first point); the payload Float32 x, y, z, tilt, lift per point of each piece in turn, x, y, z from `o` (lift: m
 the rails stand over their bed there), and `wire` after them where the build has the contact wire's height
 (data/city.wire.json, tools/edge_wire.py, #1059: m over the rail head there, lower under a structure). The index's
-`layers.tracks.fields` names a point's values in their order; the page reads as many.
+`layers.tracks.fields` names a point's values in their order; the page reads as many. With `layers.tracks.roofs` a
+piece's record has a fifth value where a structure stands in a span's or a pole's way over its track: [[from, to], ...]
+m along the edge (the wire file's `roofs`, the edge's points every `step` m that src/catenary.js's test hits, each
+`step` long): src/tileOverhead.js draws no span there. (The wire's height alone told it from the wire's slow way back
+to normal: 262 m round Slánská's bridge, where every span went, #1145.)
 """
 import argparse
 import json
@@ -42,6 +46,27 @@ HALF = 0.72          # m: a rail's centre from the track's line (src/world.js GA
 RAIL_BASE = 1.5      # m: what the lean is measured over (src/route.js rollAt)
 LEAN_MAX = 0.1       # m: the cant and the cross level together (tools/cant.py CANT_MAX)
 SIDES_FROM = 0.03    # m: rails this far over their bed get their sides (src/world.js)
+
+
+def roof_runs(pts, n, step, roofs):
+    """[[from, to]] m along an edge under a structure: its points every `step` m (n of them, as tools/edge_wire.py
+    walks them) whose place, to 0.1 m, is one of `roofs` (a set of (x, y)), each `step` m long, the touching ones one."""
+    acc = [0.0]
+    for i in range(1, len(pts)):
+        acc.append(acc[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+    s = np.minimum(np.arange(n) * step, acc[-1])
+    xs, ys = np.interp(s, acc, [p[0] for p in pts]), np.interp(s, acc, [p[1] for p in pts])
+    out = []
+    for m, x, y in zip(s.tolist(), xs.tolist(), ys.tolist()):
+        kx, ky = round(x, 1), round(y, 1)
+        if not any((round(kx + dx, 1), round(ky + dy, 1)) in roofs for dx in (-0.1, 0, 0.1) for dy in (-0.1, 0, 0.1)):
+            continue
+        a, b = max(0.0, m - step / 2), min(acc[-1], m + step / 2)
+        if out and a <= out[-1][1] + 1e-6:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return [[round(a, 1), round(b, 1)] for a, b in out]
 
 
 def along(values, step, unit, s):
@@ -101,12 +126,13 @@ def cut(points, T, E0, N0):
 
 
 def tracks_file(name, graph, pieces, box):
-    """A tile's file from its pieces [(edge, [(x, y, z, tilt, lift, m)])], or with the wire's height after m."""
-    zs = [p[2] for _, P in pieces for p in P]
+    """A tile's file from its pieces [(edge, [(x, y, z, tilt, lift, m)], the stretches under a structure?)], or with the
+    wire's height after m."""
+    zs = [p[2] for _, P, *_ in pieces for p in P]
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(sum(zs) / len(zs), 2)]
     head, rows = [], []
-    for e, P in pieces:
-        head.append([e, len(P), int(any(p[4] > SIDES_FROM for p in P)), round(P[0][5], 2)])
+    for e, P, *under in pieces:
+        head.append([e, len(P), int(any(p[4] > SIDES_FROM for p in P)), round(P[0][5], 2), *([under[0]] if under and under[0] else [])])
         rows.extend((p[0] - o[0], p[1] - o[1], p[2] - o[2], p[3], p[4], *p[6:7]) for p in P)
     header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "pieces": head}
     return tile_file.pack(header, np.asarray(rows, dtype="<f4").tobytes())
@@ -114,10 +140,12 @@ def tracks_file(name, graph, pieces, box):
 
 def build(graph, heights, crosslevel, cant, styles, T, E0, N0, wire=None):
     """{(e, n): [(edge, points)]} and what was left out. `wire`: data/city.wire.json; with it a point's seventh value
-    is the contact wire's height over its rail head."""
+    is the contact wire's height over its rail head, and with its `roofs` a piece is (edge, points, the stretches of the
+    edge under a structure that it holds)."""
     import track_graph
     L = styles.get("lift") or {}
     out, skipped, metres = {}, [], 0.0
+    roofs = {(round(x, 1), round(y, 1)) for x, y in wire["roofs"]} if wire is not None and "roofs" in wire else None
     for e in range(len(graph["edges"]["a"])):
         z = heights_of(heights["z"][e])
         pts = track_graph.edge_points(graph, e)
@@ -131,13 +159,18 @@ def build(graph, heights, crosslevel, cant, styles, T, E0, N0, wire=None):
             h = wire["h"].get(str(e))
             P = [(*p, along(h, wire["step"], wire["unit"], p[5]) if h else wire["normal"]) for p in P]
         metres += P[-1][5]
+        under = roof_runs(pts, len(z), wire["step"], roofs) if roofs else []
         for key, runs in cut(P, T, E0, N0).items():
             for a, b in runs:
-                out.setdefault(key, []).append((e, P[a:b + 1]))
+                if roofs is None:
+                    out.setdefault(key, []).append((e, P[a:b + 1]))
+                    continue
+                m0, m1 = P[a][5], P[b][5]
+                out.setdefault(key, []).append((e, P[a:b + 1], [r for r in under if r[1] >= m0 and r[0] <= m1]))
     return out, skipped, metres
 
 
-def write(out, graph, index, root=ROOT, wire=False):
+def write(out, graph, index, root=ROOT, wire=False, roofs=False):
     """The tiles' files and their part of data/tiles.json (the other layers' entries kept): [bytes a tile]."""
     from atomic import replacing
     from geo import tile_box
@@ -160,7 +193,7 @@ def write(out, graph, index, root=ROOT, wire=False):
     for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no track now: its old file)
         if f.endswith(f".{LAYER}.bin") and f not in keep:
             os.remove(os.path.join(root, "data", "tiles", f))
-    index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift", *(["wire"] if wire else [])]}
+    index.setdefault("layers", {})[LAYER] = {"half": HALF, "fields": ["x", "y", "z", "tilt", "lift", *(["wire"] if wire else [])], **({"roofs": 1} if roofs else {})}
     import sources
     index["provenance"] = sources.stamp("tile_tracks.py", prev=index.get("provenance"), lists={
         "tracks": sources.single("tracks", "dtm-di", sum(len(p) for p in out.values()), "pieces: the edges' points with "
@@ -199,12 +232,15 @@ def main():
     out, skipped, metres = build(graph, heights, crosslevel, cant, styles, T, E0, N0, wire)
     grounded = {(t["e"], t["n"]) for t in index["tiles"] if t.get("ground")}
     off = sorted(k for k in out if k not in grounded)
-    sizes = write(out, graph["build"], index, wire=wire is not None)
+    sizes = write(out, graph["build"], index, wire=wire is not None, roofs=wire is not None and "roofs" in wire)
     pieces = sum(len(p) for p in out.values())
-    points = sum(len(P) for p in out.values() for _, P in p)
-    cut_m = sum(P[-1][5] - P[0][5] for p in out.values() for _, P in p)
+    points = sum(len(P) for p in out.values() for _, P, *_ in p)
+    cut_m = sum(P[-1][5] - P[0][5] for p in out.values() for _, P, *_ in p)
     print(f"tracks: {len(graph['edges']['a']) - len(skipped)} edges ({metres / 1000:.1f} km) in {pieces} pieces over {len(out)} tiles, "
           f"{points} points; the pieces' metres {cut_m / 1000:.1f} km")
+    under = [r for p in out.values() for _, _, *u in p for r in (u[0] if u else [])]
+    if under:
+        print(f"  {len(under)} stretches of the pieces under a structure, {sum(t - f for f, t in under):.0f} m (a stretch across tiles in each)")
     if skipped:
         print(f"  {len(skipped)} edges without a height left out: {skipped[:10]}")
     if off:

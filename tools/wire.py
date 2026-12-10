@@ -63,6 +63,19 @@ def headroom_at(ways):
     return at
 
 
+def measured_at(places):
+    """The clearance measured over the rails at a place (data/truth.json `measuredClearances`, #1059): `places`
+    [{x, y, reach, rail}]; the answer the structure's underside over the rail (m) of the place within its reach, or 0."""
+    P = [(p["x"], p["y"], p.get("reach") or 15.0, p["rail"]) for p in places or () if (p.get("rail") or 0) > 0]
+
+    def at(x, y):
+        for px, py, r, h in P:
+            if math.hypot(px - x, py - y) <= r:
+                return h
+        return 0
+    return at
+
+
 class Ceilings:
     """The structures' points over the tracks by CELL m cell, each once to 0.1 m in plan and 5 cm in height. A point is
     [x, y, its height as lifted, the rail under it, its height in the model]."""
@@ -97,29 +110,46 @@ class Ceilings:
                     top = p[4]
         return top
 
-    def lift(self, posted):
+    def lift(self, posted, measured=None):
         """The undersides lifted to the clearance: one clearance for the points that touch (cells within 1 m of each
         other), the highest posted near any of them or CLEARANCE; a point lower over its rail than that, CLEAR_MARGIN
-        and the wire's gap comes up to it, or to SLAB_LEFT m under the model's top over it. Returns `lifted`."""
+        and the wire's gap comes up to it, or to SLAB_LEFT m under the model's top over it. Where a clearance was
+        measured near any of them (`measured(x, y)`: the underside over the rail, measured_at), the model is low there as
+        a whole: all its points come up by as much as brings its lowest over its rail to the height measured (`shift`),
+        the margin and the gap left out, and the wire hangs WIRE_UNDER under it (Královka's footbridge: the model's
+        underside 3.61 m over the rails and its top 4.13 m, measured 4.15 m, the survey's walkway on it 4.37 m; #1059).
+        Returns `lifted`."""
         self.lifted = []
         done = set()
         for k0 in list(self.cells):
             if k0 in done:
                 continue
             done.add(k0)
-            cells, stack, mh = [], [k0], 0
+            cells, stack, mh, me = [], [k0], 0, 0
             while stack:
                 k = stack.pop()
                 c = self.cells[k]
                 ix, iy = cell(c[0][0]), cell(c[0][1])
                 cells.append(c)
                 mh = max(mh, posted((ix + 0.5) * CELL, (iy + 0.5) * CELL))
+                if measured:
+                    me = max(me, measured((ix + 0.5) * CELL, (iy + 0.5) * CELL))
                 for dx in range(-2, 3):
                     for dy in range(-2, 3):
                         n = (ix + dx, iy + dy)
                         if n in self.cells and n not in done:
                             done.add(n)
                             stack.append(n)
+            if me:
+                shift = max((p[3] + me - p[4] for c in cells for p in c if p[3] == p[3]), default=0.0)
+                if shift > 0.005:
+                    for c in cells:
+                        for p in c:
+                            p[2] = p[4] + shift
+                            if p[3] == p[3]:
+                                self.lifted.append({"x": p[0], "y": p[1], "zr": p[3], "from": p[4], "z": p[2], "to": p[2],
+                                                    "mh": me, "shift": shift})
+                continue
             mh = mh or CLEARANCE
             for c in cells:
                 for p in c:

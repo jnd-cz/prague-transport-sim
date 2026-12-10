@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
 import { Route } from './route.js';
-import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, DtmSurface, chainTunnels } from './terrain.js';
-import { buildWorld, uploadWorld, WORLD_PARTS } from './world.js';
+import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, bridgeModel, builtWays, DtmSurface, chainTunnels } from './terrain.js';
+import { buildWorld, uploadWorld, worldParts } from './world.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGround, fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
+import { TileObjects } from './tileObjects.js';
+import { wireFromFile } from './wire.js';
 import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
@@ -81,9 +83,17 @@ if (params.get('line') === CITY) {
 let lineId = params.get('line');
 try { lineId = lineId || localStorage.getItem('tram.line'); } catch { /* storage unavailable */ }
 if (!lineId || (lines.length && !lines.some((l) => l.line === lineId))) lineId = lines[0]?.line || '22';
+// The city's tiles by default (#1145): their ground, and the objects on it as the window holds them, not built from
+// the line's files at the start. `?ground=line`: the line's own world as before; `?objects=line`: the line's own
+// objects on the tiles' ground (the checks compare them). (src/lineFiles.js reads the same two.)
+if (!params.has('ground')) params.set('ground', 'tiles');
+if (params.get('ground') === 'tiles' && !params.has('objects')) params.set('objects', 'tiles');
 // every file of the line at once (the optional ones may be missing); the T3 model alongside
 const tiled = params.get('ground') === 'tiles'; // (the ground from the city's tile files, src/groundFile.js fetchGroundTiles)
-for (const f of ['json', 'geo.json', 'bld.bin', 'dtm.json', 'signals.json', 'features.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+const tileObjects = tiled && params.get('objects') === 'tiles';
+// (with the tiles' objects the line's Geoportál files are read only where the build's wire file is an older one: src/lineFiles.js)
+for (const f of ['json', ...(tileObjects ? [] : ['geo.json', 'bld.bin', 'features.json']), 'dtm.json', 'signals.json', 'ground.json', ...(tiled ? [] : ['ground.bin'])]) load.prefetch(`data/line${lineId}.${f}`);
+if (tileObjects) { load.prefetch('data/city.wire.json'); load.prefetch('data/city.bridgeways.json'); }
 if (tiled) load.prefetch('data/tiles.json');
 load.prefetch('data/city.graph.json'); // (the city's track graph the trams run on, src/lineFiles.js, #32)
 load.prefetch('data/city.routes.json'); // (the timetable's routes over it, src/routeFile.js)
@@ -107,7 +117,8 @@ const SALOON = 'assets/passengers/t3-saloon.json';
 load.prefetch(SALOON);
 // (weights: the steps' usual milliseconds on line 17, measured with WORLD_PARTS' (src/world.js, #707: 2000, 500, 1500 and
 // 300 before); the bar shares them with the downloads by time)
-load.plan([['terrain', 850], ['profile', 40], ['world', WORLD_PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
+const PARTS = worldParts(tileObjects); // (the world's parts and their weights, the tiles' where they draw the objects)
+load.plan([['terrain', 850], ['profile', 40], ['world', PARTS.reduce((a, p) => a + p[1], 0)], ['gpu', 300], ['tram', 120]]);
 const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the line's files: src/lineFiles.js)
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
@@ -161,7 +172,10 @@ const ground = makeGround(route, terrain, profile, dtm);
 useGroundLookup(ground, groundLookup); // (src/terrain.js)
 ground.tiles = groundTiles;
 ground.styles = styles;
-ground.model = bridgeModel(data.geo); // the Mosty 3D decks anywhere (bridge ways off the route)
+// the Mosty 3D decks anywhere (bridge ways off the route); with the tiles' models the decks the build found on them
+ground.model = data.bridgeWays ? builtWays(data.bridgeWays) : bridgeModel(data.geo);
+if (data.wire) ground.wire = wireFromFile(data.wire, data.tracks); // (the build's wire: no bridge model read for it, #1145)
+window.lineStart = { wireFromFile: !!ground.wire?.fromFile, geo: !!data.geo, builtWays: !!ground.model?.fromBuild, features: !!data.features }; // (tools/test_line_tile_objects.py)
 ground.rock = rockTunnels(terrain, route, profile); // our tunnels through rock
 route.ground = ground;
 
@@ -234,7 +248,7 @@ window.addEventListener('resize', resize);
 resize();
 
 // ------------------------------------------------------------------ weather and the view
-let world = null, landmarks = null;
+let world = null, landmarks = null, objects = null; // (objects: what the tiles draw, src/tileObjects.js)
 // the sky, the light, the rain and the snow (src/weather.js)
 const weather = new Sky({ scene, camera, sky, sun, hemi });
 const view = makeView(); // (the cab's or the outside view, where the head is turned, the zoom: src/cameras.js)
@@ -243,14 +257,30 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // The world is built once (in the loading step 'world'); the weather only sets the sky, the light, the
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
-  await load.parts(WORLD_PARTS);
-  if (data.features) loadFurniturePack();
-  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
+  await load.parts(PARTS);
+  if (data.features || tileObjects) loadFurniturePack(); // (the tiles draw the furniture too, #1145)
+  // (what the tiles of this build hold in the line's place: the bridge models where the build cut them for the tiles,
+  // the zebras' paint and the survey's decks where the index names their layers; the street detail, furniture, shelters
+  // and the overhead line over the tracks where the city's placement has the supports, the line's feature layer not
+  // read, #1145; the tunnels stay the line's, #1152)
+  const L = tileObjects ? groundFile.index.layers : {};
+  const placed = tileObjects && !data.features && data.citySupports && L.features && L.tracks;
+  const fromTiles = tileObjects && new Set(['buildings', ...(L.buildings?.bridges === 1 ? ['bridges'] : []), ...['zebras', 'decks'].filter((l) => l in L),
+    ...(placed ? ['features', 'overhead'] : [])]);
+  world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part), { tileObjects: fromTiles });
+  window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
+  if (tileObjects) {
+    const layers = ['buildings', 'trees', ...['zebras', 'decks'].filter((l) => fromTiles.has(l)), ...(placed ? ['features', 'tracks'] : [])];
+    objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+    const setWeather = world.userData.setWeather;
+    world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
+  }
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
+  if (objects && (params.has('bot') || params.has('keepgeo'))) await objects.whole(); // (the checks read the whole line)
   if (data.features) world.add(buildStreetDetail(data, ground, world.userData.near));
   // (IPR's benches, bins, bicycle stands and bollards on the layer's records, #889: its pack fetched while the world builds)
   if (data.features) world.add(await buildFurniture(data, ground, world.userData.near));
@@ -958,6 +988,8 @@ function frame(now) {
   }
   if (review) review.update(dt);
   if (world) groundTiles.tick(now, camera, route, previewS ?? tram.s, scene.fog.far);
+  // (what stands on the tiles to the fog's end round the camera, as the line's own world stood)
+  objects?.tick(now, [camera.position.x, -camera.position.z], scene.fog.far);
   // (headless, once a second: every frame, the city drawn in software WebGL took most of a check's CPU,
   // about 9 cores for one page; nothing the checks read depends on drawing, #104)
   const lazy = idle();
