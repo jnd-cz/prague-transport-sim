@@ -1,7 +1,7 @@
 # The placement record: one layer of where everything stands, cut by tile and by edge, edited through overlays (#1150)
 
-Status: **proposed**, its questions answered (PR #1171, 2026-12-09 and 10), measured on batch N's data. Part 2 of
-the order (#1147). It decides with #1149 what a tile's objects file holds, and builds on [the city data
+Status: **accepted** (the maintainer, PR #1171, 2026-12-10), measured on batch N's data. Part 2 of the order
+(#1147). It decides with #1149 what a tile's objects file holds, and builds on [the city data
 model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is the city's and what lies in a
 tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed object) and [the tile
 container](2026-11-06-tile-container.md) (integer differences for a tile's placed things).
@@ -290,36 +290,34 @@ buildings, its signalled nodes for the heads; the tram's own kinds stay.
 
 ## What carries it out
 
-In order; the first is the feature layer and the placement written in the one shape. New issues are opened once this
-record is accepted.
+In order; the first is the feature layer and the placement written in the one shape.
 
-1. **The record written: the feature layer and the placement in one shape** (after #1149). The record's step and its
-   kinds table (each kind's cuts, lattice, drawer, and the fields the build derives from the place); the producers
-   hand it their records (`features.py --city`, `city_placement.py`, `city_heads.py`, the trees and walls of
-   `tile_objects.py`, the buildings' tables); a rule's record named by what it serves, and `city.junctions.json`
-   naming its members by those ids; the tile's `records` section in the objects file, in the differences form (the
-   `features`, `trees` and `walls` layers and the buildings' tables go into it), and `city.placement.json` format 2
-   in the order of the edges; `data/truth.json` `features` becomes `placement`. The page reads both
-   (`src/tileObjects.js` in its worker, `src/placementAlong.js`, `src/cityLists.js`, `src/ridePlan.js`). Done when
-   every record of today's files is in it under its id and place (a check listing each difference with its reason),
-   the city's page draws the same (pictures at three places), and the five lines' seeded `stops,u3` on the city's
-   lists are as before.
-2. **What a record stands on, decided by the build** (§3): opened as #1174 and put first, on today's feature layer
-   (the maintainer, question 4; the order's step 1 beside #1145): `on` per record, its height from it; the deck rule
-   calibrated on the 455 supports and a review set by rule and sample of the survey's points inside decks. Done when
-   no support stands more than 2 m under its own rail without a reason logged, and the pictures at Trojský most and
-   the Barrandov viaduct show the supports and the covers on the deck.
-3. **The facts that place a thing in the one change shape**: `stopSigns` (126), `tramSignals` (111), `streetHeads`
-   (102), `tractionPoles` (198) and `features` (1) become changes of §4 in `placement`, each with its `was`, read by
-   the record's step; the review importers write that shape (`city_stops_review.py`, `signal_review.py`,
+1. **The record written: the feature layer and the placement in one shape** (#1178, after #1149 and #1174). The record's
+   step and its kinds table (each kind's cuts, lattice, drawer, and the fields the build derives from the place); the
+   producers hand it their records (`features.py --city`, `city_placement.py`, `city_heads.py`, the trees and walls of
+   `tile_objects.py`, the buildings' tables); a rule's record named by what it serves, and `city.junctions.json` naming
+   its members by those ids; the tile's `records` section in the objects file, in the differences form (the `features`,
+   `trees` and `walls` layers and the buildings' tables go into it), and `city.placement.json` format 2 in the order of
+   the edges; `data/truth.json` `features` becomes `placement`. The page reads both (`src/tileObjects.js` in its worker,
+   `src/placementAlong.js`, `src/cityLists.js`, `src/ridePlan.js`). Done when every record of today's files is in it
+   under its id and place (a check listing each difference with its reason), the city's page draws the same (pictures at
+   three places), and the five lines' seeded `stops,u3` on the city's lists are as before.
+2. **What a record stands on, decided by the build** (§3): opened as #1174 and put first, on today's feature layer (the
+   maintainer, question 4; the order's step 1 beside #1145): `on` per record, its height from it; the deck rule
+   calibrated on the 455 supports and a review set by rule and sample of the survey's points inside decks. Done when no
+   support stands more than 2 m under its own rail without a reason logged, and the pictures at Trojský most and the
+   Barrandov viaduct show the supports and the covers on the deck.
+3. **The facts that place a thing in the one change shape** (#1179): `stopSigns` (126), `tramSignals` (111),
+   `streetHeads` (102), `tractionPoles` (198) and `features` (1) become changes of §4 in `placement`, each with its
+   `was`, read by the record's step; the review importers write that shape (`city_stops_review.py`, `signal_review.py`,
    `city_heads.py --street-import`, `pole_review.py`).
-4. **The sources' own ids kept**: `geoportal.py` keeps the LOD2 and Mosty 3D models' ids and the tree register's
+4. **The sources' own ids kept** (#1180): `geoportal.py` keeps the LOD2 and Mosty 3D models' ids and the tree register's
    (the data model §1 said it would; today a building and a tree have none, so an edit to one has nothing to hold to).
-5. **Overlay packages on the page** (§4): the format, applied as a tile comes in, a rule's kind bound to its graph,
-   the change list and the ghosts, stale and dropped changes, the GeoJSON export; the import of an accepted package
-   into `data/truth.json` and `fact_status.py` over it.
-6. **The editor's first cut** (§5) on #1107's page: pick, move, turn, remove, add from the catalogue, save and load a
-   package; the drawn kinds first.
+5. **Overlay packages on the page** (§4, #1181): the format, applied as a tile comes in, a rule's kind bound to its
+   graph, the change list and the ghosts, stale and dropped changes, the GeoJSON export; the import of an accepted
+   package into `data/truth.json` and `fact_status.py` over it.
+6. **The editor's first cut** (§5, #1182) on #1107's page: pick, move, turn, remove, add from the catalogue, save and
+   load a package; the drawn kinds first.
 
 **How the open issues change:**
 - **#973** (the city's feature layer): its records are the record's furniture kinds; what is open of it (the city's
