@@ -110,16 +110,29 @@ export function buildOverhead(tracks, supports) {
   const byEdge = new Map();
   for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
-  const tied = new Set();
+  // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
+  // at the highest of its tracks' span heights, each track's delta hung from it; it was a wire a track, a few cm apart,
+  // #1174)
+  const live = [], pairTop = new Map(), strung = new Set(), tied = new Set(), rosed = new Set();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
     if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
-    const top = t.z + SPAN_OVER, zw = t.z + t.wire;
+    const k = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null, top = t.z + SPAN_OVER;
+    if (k) pairTop.set(k, Math.max(pairTop.get(k) ?? -Infinity, top));
+    live.push([sp, t, top, k]);
+  }
+  for (const [sp, t, own, pair] of live) {
+    const top = pair ? pairTop.get(pair) : own, zw = t.z + t.wire;
     const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's and an air node's the span's)
     for (const a of [sp.L, sp.R]) {
       if (!a) continue;
-      if (a.wall) { roses.push([a.x, top, a.y]); hung.set(a, top); continue; }
+      if (a.wall) {
+        const k = `${a.x},${a.y},${top}`;
+        if (!rosed.has(k)) { rosed.add(k); roses.push([a.x, top, a.y]); }
+        hung.set(a, top);
+        continue;
+      }
       if (a.air) {
         // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
         // height; once a node, however many spans it carries)
@@ -144,7 +157,7 @@ export function buildOverhead(tracks, supports) {
       arms++;
     }
     const za = hung.get(a) ?? top, zb = b.end ? za - 0.25 : hung.get(b) ?? top;
-    wire.push(V(a.x, za, a.y), V(b.x, zb, b.y));
+    if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
     const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);
