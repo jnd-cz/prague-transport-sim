@@ -266,6 +266,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `object_container.html` (page): Object container bench
 - `object_container.py` (-P -E, browser): Tile container for a tile's objects: what the game has today, GLB with KHR_mesh_quantization, integer differences (#…
 - `paved_ipr.py` (-P -E): Paved track against IPR's ground, as built (#539). · DEVELOPING.md › Review mode
+- `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
 - `scenes.js` (page): Traffic scenes (#566): small street networks built in code and driven on the traffic core (src/traffic.… · DEVELOPING.md › Traffic scenes
 - `shift.js` (page): Dev helper (not part of the game): a shift started from the menu, as the player starts it. src/main.js start()
