@@ -5,7 +5,9 @@
 // has one anchor, as a line's world draws them (src/catenary.js), from the tile's own files alone:
 // - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
-//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`.
+//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`;
+//   a catenary_node is an air node between a bridge's poles (#1174): no pole, the span from it, and its `ties`, the two
+//   points the wire that holds it runs to.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
 // #1059: lower under a structure and near one), at its normal height on data without it. Where a structure stands in
 // a span's or a pole's way over the track (the pieces' stretches under one, tools/tile_tracks.py: the build's test of
@@ -22,6 +24,7 @@ const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
 const ARM_MAX = 9;        // m: a single anchor farther than this from its track carries no arm
 const POLE_H = 7.4;       // m: the pole's mesh
 const LOW = 0.3;          // m under its normal height: the wire there hangs from a structure
+const RISE = 1.5;         // m: a pole on ground over its span's height carries the span this far over its foot (#1174)
 
 let shared = null;
 function materials() {
@@ -75,13 +78,20 @@ export function spans(supports) {
       if (edge === undefined || span === undefined) continue;
       const key = `${edge}:${span}`;
       if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
-      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat };
+      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat,
+        ...(o.kind === 'catenary_node' ? { air: true, ties: o.ties || [] } : {}) };
     }
   }
   return out;
 }
 
-// The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole and wall_rosette records
+// The height a span hangs from at a pole standing at `zg`: the span's own `top`, and on ground over it (a pole on a slope
+// or a wall's top above its track, #1174: the build keeps the surveyed pole where it stands) RISE over the pole's foot,
+// so that the span does not start inside the hill
+export const anchorZ = (top, zg) => Math.max(top, zg + RISE);
+
+// The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
+// records
 export function buildOverhead(tracks, supports) {
   const M = materials(), wire = [], poles = new Map(), roses = [];
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
@@ -100,16 +110,41 @@ export function buildOverhead(tracks, supports) {
   const byEdge = new Map();
   for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
+  // (a span over several tracks is recorded once a track, tools/catenary.py cross: one wire between its two anchors,
+  // at the highest of its tracks' span heights, each track's delta hung from it; it was a wire a track, a few cm apart,
+  // #1174)
+  const live = [], pairTop = new Map(), strung = new Set(), tied = new Set(), rosed = new Set();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
     if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
-    const top = t.z + SPAN_OVER, zw = t.z + t.wire;
+    const k = sp.L && sp.R ? [`${sp.L.x},${sp.L.y}`, `${sp.R.x},${sp.R.y}`].sort().join('|') : null, top = t.z + SPAN_OVER;
+    if (k) pairTop.set(k, Math.max(pairTop.get(k) ?? -Infinity, top));
+    live.push([sp, t, top, k]);
+  }
+  for (const [sp, t, own, pair] of live) {
+    const top = pair ? pairTop.get(pair) : own, zw = t.z + t.wire;
+    const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's and an air node's the span's)
     for (const a of [sp.L, sp.R]) {
       if (!a) continue;
-      if (a.wall) roses.push([a.x, top, a.y]);
+      if (a.wall) {
+        const k = `${a.x},${a.y},${top}`;
+        if (!rosed.has(k)) { rosed.add(k); roses.push([a.x, top, a.y]); }
+        hung.set(a, top);
+        continue;
+      }
+      if (a.air) {
+        // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
+        // height; once a node, however many spans it carries)
+        hung.set(a, top);
+        const k = `${a.x},${a.y}`;
+        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, top, a.y), V(x, top, y)); }
+        continue;
+      }
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
-      else { const k = `${a.x},${a.y}`, zg = a.gz ?? t.z; poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, top + 0.4) }); }
+      const k = `${a.x},${a.y}`, zg = a.gz ?? t.z, z = anchorZ(top, zg);
+      hung.set(a, z);
+      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, z + 0.4) });
     }
     let a = sp.L, b = sp.R;
     if (!a || !b) {
@@ -121,8 +156,8 @@ export function buildOverhead(tracks, supports) {
       b = { x: t.x - t.hy * far, y: t.y + t.hx * far, end: true };
       arms++;
     }
-    const za = top, zb = b.end ? top - 0.25 : top;
-    wire.push(V(a.x, za, a.y), V(b.x, zb, b.y));
+    const za = hung.get(a) ?? top, zb = b.end ? za - 0.25 : hung.get(b) ?? top;
+    if (!pair || !strung.has(pair)) { wire.push(V(a.x, za, a.y), V(b.x, zb, b.y)); if (pair) strung.add(pair); }
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);
     const zs = za + (zb - za) * u, tz = Math.min(zw + DELTA_RISE, (zs + zw) / 2), apex = V(t.x, tz, t.y);

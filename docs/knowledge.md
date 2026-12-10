@@ -44,7 +44,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   those of 11-06), 3,385 register trees on the survey's carriageways, seen in the free ride (#1155, 2026-12-08;
   orthophotos of Na Maninách, Rohanské nábřeží, Kardašovská). Since #1155 the register is asked for lat/lon and
   **every build of the trees holds them to the tree rows** (`tools/tree_fit.py`: a build whose trees fit the rows
-  better at a shift stops). The tree rows and the archived DTM street points are right as
+  better at a shift stops). **The new publication holds a tree in several records** (fetched 2026-12-08; #1199): of
+  143,500 single-point tree records 94,232 pairs lie on one spot under different `objectid`, most differing in
+  `aktualizace` alone, some 2,500 more pairs 0.05–0.5 m apart; `id_strom` is no identity (none on 59,330 records,
+  3,407 ids on records 10 m or more apart). The build's one plant a 1.5 m cell takes out those on one spot, and since
+  #1199 two trees stand no nearer than half the larger one's crown radius (`tools/tile_trees.py` `thin`: the
+  register's before a row's sample before a wood's; bushes stand together): of the 102,847 trees of data 2026-12-09a
+  4,276 go (rebuilt: 98,571 trees), the pairs of trees under 2 m fall from 3,335 to 128 and the trees with another
+  within 2 m from 6,060 to 251 (the woods' trees, 45,985, were put in with no look at the register's: 792 pairs under
+  3 m, now 312). The tree rows and the archived DTM street points are right as
   lat/lon (asking those for S-JTSK puts them 6–10 m off: −6.24, −7.67 m at Trojanova; naming a
   `datumTransformation` makes it 170–300 m, 2026-11-05, #258). A new Geoportál layer gets measured both ways
   before use. The current DTM's JVF packages (DI, TI, ZPS) are S-JTSK natively.
@@ -3234,14 +3242,81 @@ Review these when realism matters; most move into the build in M2.
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
   service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+  **A support's height on the tiles** (#1174, `tools/tile_features.py` `stand`): the tiles' ground holds one level a
+  place, so under a bridge it is the ground below the deck. On batch N's data (2026-12-10) 455 of the city's 11,256
+  poles stood more than 2 m under their own rail, from the river or the valley up to the wire (351 by the rule, 94
+  surveyed, 10 facts; 144 of them on the two tracks of the Barrandov line's viaducts): they now stand on their track's
+  structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
+  from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
+  (no pole drawn there). They keep the ground's height; the page hangs the span 1.5 m over such a pole's foot
+  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill.
 - **A centre pole carries an arm to each side** (#1138, `src/catenary.js`): a pole with a track on its outer side gets an
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
   maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+  The tiles drew the build's records, which had no such arm: on the line game's default since #1145, Trojský most's
+  poles 147 04 to 08 held one track's wire only (the maintainer, 2026-12-10). The build now gives them (#1174,
+  `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
+  its own within 1 m along it, takes an arm from the pole, one a track (a switch's edges that run together are one).
+  On batch N's data 815 of the city's 11,256 poles take 964 arms.
+- **A bridge's poles stand at its parapet** (#1174, `tools/catenary.py` `deck_edge`, `bridge_lamps`): the rule stood
+  them 8.4 m from one track (`BRIDGE_LAT`), wherever the deck's edge was. On the eight river bridges with trams 160 of
+  196 poles within 20 m of each bridge's road were the rule's; on Mánesův most its 32 stood at 6.9 m (on the sidewalk)
+  and 9.9 m from the road's axis, the lamp posts on the parapet at 8.3 m. The survey's decks (`data/city.dtm.json` areas of level 1 and more) measure these
+  bridges within 0.5 m of OSM's outlines (15–33 m across): the rule's pole now stands 0.3 m inside the deck's edge,
+  walked out from the track. A bridge's lamp posts carry the wire (the maintainer, 2026-12-02, #277), and were no
+  support of the build: the archive's lamp posts (plain and decorative) within 12 m of a bridge's track with no support
+  of a source within 20 m are now (76 in the city; Trojský most's 104 lamps stay lamps beside its 12 DPP poles). On the
+  eight bridges the rule's poles fell from 160 to 115 and 36 lamp posts carry the wire. The pole review made no card on
+  a bridge (it counted the lamps as supports known); the maintainer's review of where they stand is
+  `tools/bridge_poles_review.py` (`reports/review/bridge-poles.json`, 53 cards over 8.4 km of bridges' track), its
+  answers poles in `data/truth.json` `tractionPoles`.
+- **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
+  poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
+  from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles
+  stand 42–46 m apart on most Legií and 33–36 m on Palackého most (the bridge pole review's first two cards), where the
+  rule stood its own every 25 m. A gap between two surveyed stations on one bridge over 1.2 intervals (30 m on the
+  straight), with a pole past the outer track at both its ends on both sides, gets evenly spaced nodes, no span over
+  1.2 intervals, two at most (a longer gap gets the rule's poles); a node stands a third of the way out from the outer
+  track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
+  arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
+  from 115 to 85 (with the 18 poles of those two cards).
+- **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
+  `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
+  over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up
+  one track and back down the other round a terminus' loop: Barrandov's line, 8 km apart along it) stood the rule's
+  poles on both passes, 1–2 m apart along the track (the maintainer saw them on the viaduct, 2026-12-10). A station now
+  hangs from one beside it, of another run or of its own more than 64 m along it, only where that one has a support on
+  both sides. Against the rule before: the rule's poles 11,203 → 10,942, rosettes 2,982 → 2,886, pole pairs under
+  2.5 m apart 201 → 100, gaps over 45 m between a track's spans outside the tunnels 167 → 46 (131 closed; 10 new, of
+  46–55 m on 8 edges).
+- **A run that comes by a place twice meets a surveyed support on both passes** (#1174, `tools/catenary.py`
+  `Survey.along`, `Rule.supports`): the 10 new gaps had three causes in the rule, none at their places. A support was a
+  station at its one nearest point of a run, so the other pass (the other track, more than 64 m further along the run)
+  saw none: it stood the rule's pole 1–2 m beside the real one, and where that pass's station was then left out the
+  real pole was in no record at all. A surveyed station left out beside a span lost its pole's arm with it, and the
+  track under the arm hung from nothing. And a far pole that holds no wire (over 9 m off, no place across) still
+  counted as a station, so the rule's own kept away and left two intervals bare, 47–53 m. Now each pass has the
+  support; a station left out keeps a pole alone within 9 m as an arm; a support that holds nothing is no station.
+  Against the rule before: the map service's poles in the records 6,926 → 7,184, the bridges' lamp posts 48 → 55, the
+  maintainer's poles 172 → 183, the rule's poles 3,796 → 3,230, pole pairs under 2.5 m 100 → 63 (a surveyed pole beside a rule's
+  46 → 9), air nodes 36 → 42, gaps over 45 m 46 → 37, all of 45–61 m. 8 of the 10 are closed. What is left is not
+  looked into: the 37 gaps lie mostly on both tracks of a pair where a station of the rule finds no place for a
+  support on either side, and 48 of the 63 pairs are two of the rule's poles, a fan of short tracks round
+  (−6340, 1420) among them. One more cause is known and left: surveyed supports on one side within 12 m along are one station, the
+  nearest the track carries and the rest stand by (3,274 such in the city, spread evenly from 0 to 12 m, 1,526 of
+  them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
+  beside one that stands by.
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
   river, 9 m under the deck. The city's tiles are not covered: their `gz` is the tiles' ground, which has no decks yet.
+  They are since #1174 (`tools/tile_features.py` `Decks`, `on_decks`): on batch N's data 1,999 placed records lie
+  inside a deck's outline more than 2 m under the deck (the deck a median 8.7 m up). 785 have the water or no surveyed
+  surface under the deck and lie on it by the same rule (covers 441, lights 315); 1,214 have a surveyed street under
+  the deck too (covers 768, lights 352) and keep the ground's until the maintainer's sample
+  (`tools/deck_points_review.py`, `reports/review/deck-points.json`, 76 cards) calibrates their rule; an answer is a fact
+  in `data/truth.json` `deckPoints` over any rule.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
   service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.
