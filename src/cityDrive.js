@@ -35,7 +35,7 @@
 // `&trams=0` leaves them out.
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
-import { makeT3, placeConsist, poseT3, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
@@ -47,7 +47,7 @@ import { runRoute, tripAt } from './cityRun.js';
 import { listTimetables, readTimetable, dayTimetable } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame } from './rideGame.js';
-import { Hud } from './hud.js';
+import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
 import { Controls } from './input.js';
 import { TouchControls } from './touch.js';
@@ -188,9 +188,22 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     obj.rotation.y = Math.atan2(-o.hx, o.hy);
     posts.add(obj);
   };
+  // (a platform's sign: its letter and the lines of the regular network stopping there, not the depot runs alone where
+  // others stop, as the line game's signs: data/city.stops.json, tools/city_platforms.py, tools/platform_match.py tram_lines)
+  let platformOf = new Map();
+  try {
+    const cs = dayCtx?.stops ?? await (await load.get('data/city.stops.json')).json();
+    platformOf = new Map(cs.stops.map((x) => [x.id, x]));
+  } catch (e) { console.warn('free ride: the platforms\' lines not read, the signs show none', e); }
   const setPosts = () => {
     posts.clear();
-    for (const st of lists.stops) stand(makeStopSign(st.name, st.request, [], null), st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+    let lined = 0;
+    for (const st of lists.stops) {
+      const p = platformOf.get(st.id);
+      if (p?.lines?.length) lined++;
+      stand(makeStopSign(st.name, st.request, p?.lines || [], p?.code || null), st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+    }
+    posts.userData.signs = { stops: lists.stops.length, lined }; // (for the page's test)
     for (const g of lists.signals) stand(makeTramSignal(), g.s, -2.4, 0);
   };
   if (lists) setPosts();
@@ -307,6 +320,27 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
   // (the pause's Settings open the menu, which this page never builds)
   for (const id of ['line', 'pax', ...(run ? [] : ['score']), 'btnSettings']) $(id).style.display = 'none'; // (a run's points shown)
+  // The top bar as the line game's (src/main.js showLine): on a timetable's route its line, beside it the direction and
+  // the run, and the tram's boards with them; on a run the trip's (in a terminus's turn the next one's); free, none
+  let tripKey = null;
+  const showRoute = () => {
+    const L = ride.following ? ride.line : null;
+    let line = null, dir = null;
+    if (L && run) {
+      const tr = tripAt(L.rec, ride.s - L.s0), nx = L.rec.trips[L.rec.trips.indexOf(tr) + 1];
+      const now = ride.s - L.s0 > tr.s1 + 1 && nx ? nx : tr;
+      line = now.line; dir = now.head || now.to;
+    } else if (L) { line = L.rec.route; dir = L.stops[L.stops.length - 1].name; }
+    const number = run?.run ? `${run.run.group}/${run.run.number}` : null;
+    const key = `${line}|${dir}`;
+    showTrip(dir, line ? number : null);
+    if (key === tripKey) return;
+    tripKey = key;
+    $('line').style.display = line ? '' : 'none';
+    if (line) $('line').textContent = line;
+    const digit = run?.vehicle?.digit ?? run?.run?.digit;
+    if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
+  };
   $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
   hud.show(true);
   $('mirror').classList.remove('hidden');
@@ -351,7 +385,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     // (a facing switch's contact in the wire ahead: what the pantograph under it does, #1057)
     const n = ride.nextSwitch(), c = contactAhead();
     const under = c && n && Math.abs(c.s - n.s) < 1 ? `switch in ${n.dist.toFixed(0)} m, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)\n` : '';
-    const clockText = `${clockOf(time)}${trams ? `   ${trams.count} trams on the way, ${trams.near.size} near` : ''}\n`;
+    // (the clock is the top bar's, the game's: the timetable's the trams run by)
+    const clockText = trams ? `${trams.count} trams on the way, ${trams.near.size} near\n` : '';
     return `${head}${clockText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   // the guide's lines: the end stop and how far, the next switch on the way and whether it lies so
@@ -389,7 +424,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     }
     audio.update(tram, game.currentLimit, dt);
     hudTimer -= dt;
-    if (hudTimer <= 0) { hudTimer = 1 / 30; hud.update(game, game.opts); box.textContent = text(); }
+    if (hudTimer <= 0) { hudTimer = 1 / 30; hud.update(game, game.opts); showRoute(); box.textContent = text(); }
     $('pausePanel').classList.toggle('show', game.paused);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     draw();

@@ -14,7 +14,7 @@ import { Landmarks } from './landmarks.js';
 import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
-import { Hud } from './hud.js';
+import { Hud, showTrip } from './hud.js';
 import { TramAudio } from './audio.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
@@ -677,7 +677,12 @@ async function start(extra = {}, o = menuOpts()) {
   pilot = run.pilot;
   perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, controls: tram.eq.mode, autopilot: o.autopilot });
   // the line number shown on the tram, the top bar and in messages follows the run
-  const showLine = (l) => { $('line').textContent = l; setLine(l); setConsistLine(tramModel, l, game.destination, runNumber(game.opts.tripIndex)); };
+  // (the line, and beside it the direction and the run where the timetable gives one: src/hud.js showTrip)
+  const showLine = (l) => {
+    $('line').textContent = l; setLine(l); setConsistLine(tramModel, l, game.destination, runNumber(game.opts.tripIndex));
+    const r = data.runs?.[game.opts.tripIndex];
+    showTrip(game.destination, r ? `${data.line}/${r.run}` : null); // (the run is its group's: 9 going on as 10 is 9's)
+  };
   showLine(game.line);
   game.onLineChange = showLine;
   debugOverlay.reset();

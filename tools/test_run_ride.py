@@ -89,8 +89,18 @@ RULES = """async () => {
     missed: R.missed('X'), zone: [R.stopZone({ target: 100 }, 30), R.stopZone({ target: 100, p0: 70, p1: 105 }, 30), R.stopZone({ target: 100, p0: 90, p1: 100 }, 30)] };
 }"""
 
+# (the top bar as the line game's, read after two frames: the line, the direction and run, the clock; the signs' lines)
+TOP = """const topBar = async () => {
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  const A = window.ride, L = A.ride.line, q = (id) => document.getElementById(id);
+  const tr = L.rec.trips.find((x, k, all) => A.ride.s - L.s0 >= x.s0 - 1 && (!all[k + 1] || A.ride.s - L.s0 < all[k + 1].s0 - 1));
+  return { top: { line: q('line').textContent, shown: q('line').style.display !== 'none', trip: q('trip').innerText, clock: q('clock').firstChild.textContent,
+    game: A.game.clock, want: tr && tr.line, head: tr && (tr.head || tr.to), bubble: q('rideBox').textContent }, signs: A.posts.userData.signs };
+};"""
+
 # the run on the autopilot from its first stop through `trips` trips' turns (src/autopilot.js on src/rideGame.js)
 AUTO = """async (trips) => {
+  """ + TOP + """
   const A = window.ride, G = A.game, R = A.ride, L = R.line;
   A.paused = true;
   const { Autopilot } = await import('/src/autopilot.js');
@@ -101,7 +111,7 @@ AUTO = """async (trips) => {
   return { at: R.s - L.s0, goal: goal - L.s0, onRun: G.onRun, left: R.left, score: G.score, penalties: G.penalties, wrong: R.place.log.wrong,
     passed: R.place.log.passed, log: G.log, served: st.filter((x) => x.done && x.served).length, done: st.filter((x) => x.done).length,
     needed: st.filter((x) => x.done && !x.request).length, timed: G.log.filter((x) => x.dev !== undefined).length,
-    worked: A.worked.length, pilot: !!A.pilot };
+    worked: A.worked.length, pilot: !!A.pilot, ...(await topBar()) };
 }"""
 
 
@@ -156,6 +166,14 @@ def main_test(base):
         assert not any(x.get("missed") for x in a["log"]), a["log"]
         assert a["timed"] >= a["needed"] - 3 and all(-5 <= x["dev"] <= 120 for x in a["log"] if "dev" in x), a["log"]
         assert a["penalties"] == {} and a["score"] > 0, (a["penalties"], a["score"])
+        # the top bar as the line game's (the user, 2026-12-10): the trip's line, its direction and the run, the game's
+        # clock (the bubble has none of its own); every stop sign along with its lines
+        top = a["top"]
+        assert top["shown"] and top["line"] == top["want"], top
+        assert top["head"] in top["trip"] and f"{b['group']}/{b['number']}" in top["trip"], top
+        h, m, sec = (int(x) for x in top["clock"].split(":"))
+        assert abs((h * 3600 + m * 60 + sec) - top["game"] % 86400) <= 1, top
+        assert a["signs"]["stops"] > 10 and a["signs"]["lined"] >= 0.9 * a["signs"]["stops"], a["signs"]
         browser.close()
     assert errors == [], errors
 

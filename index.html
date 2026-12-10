@@ -51,10 +51,15 @@
   /* the driver's panel (#dash): src/panel.css */
 
   /* top bar */
-  #top { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; pointer-events: none; }
+  #top { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; pointer-events: none;
+    width: max-content; max-width: calc(100vw - 20px); } /* (as wide as its boxes: left at 50% it would shrink to half the screen) */
   #top > div { background: rgba(15,20,17,.82); border: 1px solid #000; border-radius: 6px; padding: 6px 12px; }
   #line { background: #7a0603 !important; color: #fff; font: 800 24px/1.1 system-ui; display: flex; align-items: center; }
   #nextstop .name { font-weight: 700; font-size: 16px; }
+  /* the direction and the run beside the line, where the screen has room (src/hud.js showTrip) */
+  #trip .dir { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  #trip .sub { color: var(--dim); font-size: 12px; }
+  @media (max-width: 900px) { #trip { display: none; } }
   #nextstop .sub { color: var(--dim); font-size: 12px; }
   #clock { font: 700 20px/1.2 ui-monospace, monospace; text-align: center; }
   #clock .dev { font-size: 13px; }
@@ -241,6 +246,7 @@
 
 <div id="top" class="hidden">
   <div id="line">22</div>
+  <div id="trip" class="hidden"><div class="dir">&nbsp;</div><div class="sub">&nbsp;</div></div>
   <div id="nextstop"><div class="name">–</div><div class="sub">–</div></div>
   <div id="pax"><div class="n">0</div><div class="bar"><i></i><b></b></div><div class="sub">&nbsp;</div></div>
   <div id="clock">--:--:--<div class="dev">&nbsp;</div></div>
