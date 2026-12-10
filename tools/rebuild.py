@@ -611,7 +611,8 @@ CITY_TILES = ["city_ground.py", "--city", "--build", "--changed", "--publish"]
 CITY_TILES_S = 20 * 60   # s: the city's 866 tiles built whole (heavy.py --history, city_ground's two full runs: 18.7 min)
 TILE_OBJECTS = ["tile_objects.py"]   # (the buildings, walls and trees per tile, with their heights from the tiles' ground)
 TILE_TRACKS = ["tile_tracks.py"]     # (the tracks per tile, each point with its top of rail and lean: the page's rails, #31)
-TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31)
+TILE_FEATURES = ["tile_features.py"]  # (the placed objects per tile with the ground under each: street detail, furniture, #31;
+                                      # the supports on their track's structure where it is over the ground: #1174)
 TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile, each bar on the tiles' ground, #1059)
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)

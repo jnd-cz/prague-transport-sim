@@ -59,6 +59,8 @@ OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this
 FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
 ARM_PAST = 0.8  # m: a bracket arm reaches past its track (src/catenary.js, src/tileOverhead.js)
 CROSS_NEAR = 1.0  # m along a track: a span crossing it this near one of its own is that one (`cross`)
+OUTER = 6.0  # m: a track this near a pole on its side away from the pole's own track takes an arm from it (`outer`)
+SAME_TRACK = 1.0  # m: two edges' points this near are one track (a switch's two edges run together past its node)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 
@@ -657,7 +659,61 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
             out.append(at[fid])
     out = fold(out)[0]
     cross(out, pts)
+    outer(out, pts)
     return out
+
+
+def outer(recs, pts, reach=OUTER, near=CROSS_NEAR, same=SAME_TRACK):
+    """How many arms were added: a pole between two tracks (a centre pole) carries an arm outwards too, over the track
+    on its side away from its own track (`also`, with the pole as its one anchor: the page draws the arm to ARM_PAST m
+    past it). Its span or its one arm ran inwards only, and the outer track's hanger hung from nothing: Trojský most's
+    poles 147 04 to 08 carried edge 1468 alone, the other track none (src/catenary.js had it for a line's own world,
+    #1138; the tiles' records lacked it, #1174). A track within `reach` m of the pole, on the far side of the line from
+    the pole to its own track, with no span within `near` m along it, takes one; one arm a track: an edge whose point
+    lies within `same` m of a track the pole already serves is that track (at a switch the edges of both ways run
+    together, and a pole there took an arm over each, up to 6). `pts`: the edges' points."""
+    import shapely
+    lines = [shapely.LineString(p) if len(p) > 1 else None for p in pts]
+    ids = [e for e, g in enumerate(lines) if g is not None]
+    tree = shapely.STRtree([lines[e] for e in ids])
+    have = {}
+    for o in recs:
+        for e, m, _, _ in [[o.get("edge"), o.get("span"), None, None], *(o.get("also") or [])]:
+            if e is not None and m is not None:
+                have.setdefault(e, []).append(m)
+    n = 0
+    for o in recs:
+        if o.get("kind") != "catenary_pole" or o.get("edge") is None or o.get("span") is None or lines[o["edge"]] is None:
+            continue
+        P = shapely.Point(o["x"], o["y"])
+        own = lines[o["edge"]].interpolate(o["span"])
+        vx, vy = own.x - o["x"], own.y - o["y"]   # (inwards: from the pole to its own track)
+        mine = {o["edge"], *(a[0] for a in o.get("also") or ())}
+        served = [own, *(lines[a[0]].interpolate(a[1]) for a in o.get("also") or () if lines[a[0]] is not None)]
+        near_first = sorted(tree.query(P.buffer(reach), predicate="intersects").tolist(), key=lambda k: lines[ids[k]].distance(P))
+        for k in near_first:
+            e2 = ids[k]
+            if e2 in mine:
+                continue
+            m2 = lines[e2].project(P)
+            q = lines[e2].interpolate(m2)
+            dx, dy = q.x - o["x"], q.y - o["y"]
+            if math.hypot(dx, dy) > reach or dx * vx + dy * vy >= 0:   # (too far, or on the pole's inner side)
+                continue
+            if any(q.distance(s) < same for s in served):   # (a track it serves already, by another edge)
+                continue
+            if any(abs(m2 - v) <= near for v in have.get(e2, ())):
+                continue
+            ln = lines[e2].length
+            u, v = lines[e2].interpolate(max(0.0, m2 - 0.5)), lines[e2].interpolate(min(ln, m2 + 0.5))
+            hl = math.hypot(v.x - u.x, v.y - u.y) or 1.0
+            c = (v.x - u.x) / hl * (o["y"] - q.y) - (v.y - u.y) / hl * (o["x"] - q.x)
+            o.setdefault("also", []).append([e2, round(m2, 2), 1 if c > 0 else -1, round(abs(c), 3)])
+            have.setdefault(e2, []).append(m2)
+            mine.add(e2)
+            served.append(q)
+            n += 1
+    return n
 
 
 def cross(recs, pts, near=CROSS_NEAR, past=ARM_PAST):

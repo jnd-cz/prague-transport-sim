@@ -14,6 +14,17 @@ cover between the rails): `gz`, the height of the tiles' ground under the record
 of a paved track among them (so a cover between the rails lies on the bed with no rule of its own); null off the
 tiles' ground.
 
+**A support stands on its track's structure** (#1174): the tiles' ground holds one level a place, so under a bridge it is
+the ground below the deck, and a catenary pole there stood from the river or the valley up to the wire (456 of the
+city's 11,471 more than 2 m under their own rail on batch N's data, most on the Barrandov line's viaducts). A support
+carries a track (`edge`, `span`: m along it): where that track's top of rail (data/city.heights.json) stands more than
+STAND m over the ground under the support, the support stands on the track's structure, its foot FOOT m under the rail,
+and its `on` says so (`track`; `ground` where it stands on the ground). A support whose rail is more than STAND m *under*
+the ground there keeps the ground's height and is counted (110 on batch N's data, 75 of them surveyed: a pole on a
+slope or a wall's top above its track, or by a track under a structure, where no pole is drawn); the page hangs the
+span from such a pole (src/tileOverhead.js anchorZ). A wall rosette hangs at its
+span's height (src/tileOverhead.js), so its `gz` is the ground's.
+
 **A shelter's stop by name** (#1058): `name`, the timetable's name of its `stop` (data/city.stops.json), beside it,
 for the name on its fascia (src/platforms.js buildShelters): a tile has no line's platforms to look it up in.
 
@@ -39,6 +50,9 @@ import tile_file  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYER = "features"
 KEYS = ("kind", "source", "mount")   # a group's own; every other key that is a list as long as its `id` is a column
+SUPPORTS = ("catenary_pole",)        # the kinds that stand on their track's structure where it is over the ground
+STAND = 2.0     # m: a support's rail this far over the ground under it: it stands on the track's structure (#1174)
+FOOT = 0.5      # m: such a support's foot under its rail: inside the deck or the bed the track lies on
 
 
 def columns(group):
@@ -56,9 +70,49 @@ def stop_names(root=ROOT):
         return {s["id"]: s["name"] for s in json.load(f)["stops"] if s.get("id") and s.get("name")}
 
 
-def cut(features, ground, T, E0, N0, names=None):
+def rails(heights):
+    """rail(edge, m): the top of rail m metres along an edge (data/city.heights.json: every `step` m from the edge's
+    first node), None where the edge has none."""
+    import tile_tracks
+    step, Z, edges = heights["step"], heights["z"], {}
+
+    def rail(e, m):
+        if e is None or m is None or not 0 <= int(e) < len(Z):
+            return None
+        e = int(e)
+        if e not in edges:
+            edges[e] = tile_tracks.heights_of(Z[e])
+        z = edges[e]
+        if not z:
+            return None
+        k = max(m / step, 0.0)
+        i = int(k)
+        return z[-1] if i >= len(z) - 1 else z[i] + (z[i + 1] - z[i]) * (k - i)
+    return rail
+
+
+def stand(g, z, rail, log=None):
+    """A support group's heights where it stands on its track's structure (STAND, FOOT): (heights, its `on` column).
+    `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
+    z = np.array(z, float)
+    on = ["ground"] * len(z)
+    for i, (e, m) in enumerate(zip(g.get("edge") or [None] * len(z), g.get("span") or [None] * len(z))):
+        r = rail(e, m) if rail else None
+        if r is None or not math.isfinite(z[i]):
+            continue
+        if r - z[i] > STAND:
+            z[i], on[i] = r - FOOT, "track"
+            if log is not None:
+                log["track", g.get("source")] += 1
+        elif log is not None and z[i] - r > STAND:
+            log["over", g.get("source")] += 1
+    return z, on
+
+
+def cut(features, ground, T, E0, N0, names=None, rail=None, log=None):
     """{(e, n): [groups]}: each group's records by the tile of their point, in the group's order, with `gz`, and a
-    group with a `stop` column its stops' `name` from `names` ({id: name})."""
+    group with a `stop` column its stops' `name` from `names` ({id: name}). `rail`: rails(), so that a support stands
+    on its track's structure where the track is over the ground (stand(); `log` its decisions)."""
     out = defaultdict(list)
     # (the ground under every record asked once, tile by tile: a group at a time it read each tile's ground again for
     # each of the 35 groups, 407 s for the city)
@@ -71,6 +125,9 @@ def cut(features, ground, T, E0, N0, names=None):
         xy = np.asarray(g["xy"], float).reshape(-1, 2)
         z = zs[at:at + n]
         at += n
+        on = None
+        if g["kind"] in SUPPORTS:
+            z, on = stand(g, z, rail, log)
         ke = np.floor((xy[:, 0] + E0) / T).astype(int)
         kn = np.floor((xy[:, 1] + N0) / T).astype(int)
         cols = columns(g)
@@ -83,6 +140,8 @@ def cut(features, ground, T, E0, N0, names=None):
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
+            if on is not None:
+                part["on"] = [on[i] for i in idx]
             if "stop" in cols and names is not None:
                 part["name"] = [names.get(s) if s else None for s in part["stop"]]
             out[key].append(part)
@@ -139,7 +198,12 @@ def main():
     from tile_objects import CityGround
     T, (E0, N0) = index["tile"], index["origin"]
     names = stop_names()
-    out = cut(features, CityGround(index), T, E0, N0, names)
+    with open(os.path.join(ROOT, "data", "city.heights.json"), encoding="utf-8") as f:
+        heights = json.load(f)
+    if heights.get("graph") not in (None, index.get("graph")):
+        sys.exit(f"data/city.heights.json is of graph {heights.get('graph')}, data/tiles.json of {index.get('graph')}: python -P -E tools/rebuild.py")
+    log = Counter()
+    out = cut(features, CityGround(index), T, E0, N0, names, rails(heights), log)
     sizes = write(out, index.get("graph"), features["version"], index)
     kinds = Counter()
     off = Counter()
@@ -151,6 +215,10 @@ def main():
     s = sorted(sizes)
     print(f"features: {n} records of {len(kinds)} kinds over {len(out)} tiles; {sum(off.values())} off the tiles' ground "
           f"({', '.join(f'{k} {v}' for k, v in off.most_common(4))})")
+    for what, say in (("track", f"stand on their track's structure (its rail more than {STAND:g} m over the ground under them)"),
+                      ("over", f"stand more than {STAND:g} m over their rail, on the ground there")):
+        by = {s: c for (w, s), c in log.items() if w == what}
+        print(f"  supports: {sum(by.values())} {say} ({', '.join(f'{s} {c}' for s, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
     stops = [v for gs in out.values() for g in gs if "name" in g for v in zip(g["stop"], g["name"])]
     print(f"  stops named: {sum(1 for s, n in stops if n)} of the {sum(1 for s, _ in stops if s)} records with a stop "
           f"({len(names)} stops in data/city.stops.json)")

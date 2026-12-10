@@ -22,6 +22,7 @@ const DELTA_RISE = 0.45, DELTA_HALF = 1.0;
 const ARM_MAX = 9;        // m: a single anchor farther than this from its track carries no arm
 const POLE_H = 7.4;       // m: the pole's mesh
 const LOW = 0.3;          // m under its normal height: the wire there hangs from a structure
+const RISE = 1.5;         // m: a pole on ground over its span's height carries the span this far over its foot (#1174)
 
 let shared = null;
 function materials() {
@@ -81,6 +82,11 @@ export function spans(supports) {
   return out;
 }
 
+// The height a span hangs from at a pole standing at `zg`: the span's own `top`, and on ground over it (a pole on a slope
+// or a wall's top above its track, #1174: the build keeps the surveyed pole where it stands) RISE over the pole's foot,
+// so that the span does not start inside the hill
+export const anchorZ = (top, zg) => Math.max(top, zg + RISE);
+
 // The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole and wall_rosette records
 export function buildOverhead(tracks, supports) {
   const M = materials(), wire = [], poles = new Map(), roses = [];
@@ -105,11 +111,14 @@ export function buildOverhead(tracks, supports) {
     if (!t) { elsewhere++; continue; }
     if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
     const top = t.z + SPAN_OVER, zw = t.z + t.wire;
+    const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's the span's)
     for (const a of [sp.L, sp.R]) {
       if (!a) continue;
-      if (a.wall) roses.push([a.x, top, a.y]);
+      if (a.wall) { roses.push([a.x, top, a.y]); hung.set(a, top); continue; }
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
-      else { const k = `${a.x},${a.y}`, zg = a.gz ?? t.z; poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, top + 0.4) }); }
+      const k = `${a.x},${a.y}`, zg = a.gz ?? t.z, z = anchorZ(top, zg);
+      hung.set(a, z);
+      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, z + 0.4) });
     }
     let a = sp.L, b = sp.R;
     if (!a || !b) {
@@ -121,7 +130,7 @@ export function buildOverhead(tracks, supports) {
       b = { x: t.x - t.hy * far, y: t.y + t.hx * far, end: true };
       arms++;
     }
-    const za = top, zb = b.end ? top - 0.25 : top;
+    const za = hung.get(a) ?? top, zb = b.end ? za - 0.25 : hung.get(b) ?? top;
     wire.push(V(a.x, za, a.y), V(b.x, zb, b.y));
     // the delta under the span over this track: a hanger down to DELTA_RISE over the wire, two legs fore and aft
     const la = Math.hypot(t.x - a.x, t.y - a.y), lb = Math.hypot(t.x - b.x, t.y - b.y), u = la / ((la + lb) || 1);

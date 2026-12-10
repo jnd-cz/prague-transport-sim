@@ -216,6 +216,21 @@ class Cross(unittest.TestCase):
         self.assertNotIn("also", recs[2])                          # (the arm ends 0.8 m past edge 0: edge 1 is 3 m off)
         self.assertNotIn("also", recs[3])                          # (edge 1's own span 0.5 m off)
 
+    def test_a_centre_pole_carries_an_arm_over_the_track_on_its_outer_side_too(self):
+        # (#1174, as src/catenary.js since #1138: edge 0 along x on y 0, edge 1 on y 4.2, edge 2 on y 10.5; centre poles
+        # on y 2.1 with an arm over edge 0 at 10 m and at 50 m, where edges 1 and 2 have their own spans; a kerb pole on y -5)
+        # (edge 3 runs over edge 1's first 20 m, as a switch's two ways do past its node: one arm over both)
+        pts = [[(0, 0), (100, 0)], [(0, 4.2), (100, 4.2)], [(0, 10.5), (100, 10.5)], [(0, 4.2), (20, 4.2)]]
+        def rec(x, y, edge, span, side, lat):
+            return {"id": f"p:{x},{y}", "kind": "catenary_pole", "x": x, "y": y, "source": "dtm-ti-wms", "edge": edge, "span": span, "side": side, "lat": lat}
+        recs = [rec(10, 2.1, 0, 10.0, 1, 2.1), rec(50, 2.1, 0, 50.0, 1, 2.1), rec(50.5, 8, 1, 50.5, 1, 3.8), rec(30, -5, 0, 30.0, -1, 5.0),
+                rec(50, 14, 2, 50.0, 1, 3.5)]
+        self.assertEqual(C.outer(recs, pts), 1)
+        (arm,) = recs[0]["also"]                                   # (edge 1 or edge 3, one track; edge 2 is 8.4 m off)
+        self.assertEqual((arm[0] in (1, 3), arm[1:]), (True, [10.0, -1, 2.1]))   # (the pole on the track's right)
+        self.assertNotIn("also", recs[1])                          # (edge 1's own span 0.5 m off)
+        self.assertNotIn("also", recs[3])                          # (a kerb pole: no track on its outer side)
+
 
 class Surveyed(unittest.TestCase):
     # (#277: the spans hang from the supports a source has; the rule fills where none stands)

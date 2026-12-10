@@ -4,6 +4,7 @@ No data needed."""
 import os
 import sys
 import unittest
+from collections import Counter
 
 import numpy as np
 
@@ -44,6 +45,29 @@ class Cut(unittest.TestCase):
         g, = tf.cut(f, ground, T, E0, N0, {"U1Z1P": "Na Knížecí"})[(0, 0)]
         self.assertEqual((g["stop"], g["name"]), (["U1Z1P", None, "U9Z9P"], ["Na Knížecí", None, None]))
         self.assertNotIn("name", tf.cut(FEATURES, ground, T, E0, N0, {})[(0, 0)][0])    # (a group with no stop)
+
+    def test_a_support_stands_on_its_tracks_structure_where_the_rail_is_over_the_ground(self):
+        # (edge 0 a deck 12 m over the ground from 20 m along it, edge 1 in a cutting 3 m under it, edge 2 without heights)
+        heights = {"step": 10.0, "z": [[200000, 200000, 212000, 212000], [197000, 197000], None]}
+        f = {"version": 1, "groups": [
+            {"kind": "catenary_pole", "source": "rule:placement", "mount": "ground", "id": ["on", "deck", "half", "cut", "none", "x"],
+             "xy": [10.0, 20.0, 30.0, 20.0, 50.0, 20.0, 70.0, 20.0, 90.0, 20.0, 110.0, 20.0],
+             "edge": [0, 0, 0, 1, 2, None], "span": [5.0, 25.0, 15.0, 5.0, 5.0, None]},
+            {"kind": "manhole", "source": "dtmpoints", "mount": "ground", "id": ["m"], "xy": [30.0, 20.0]}]}
+        log = Counter()
+        poles, manhole = tf.cut(f, ground, T, E0, N0, rail=tf.rails(heights), log=log)[(0, 0)]
+        # (on the ground at 200 m; on the deck its foot FOOT under the 212 m rail; half way up the ramp the rail is 206 m,
+        # more than STAND over the ground: on the ramp; in the cutting on the ground, counted; no heights, no edge: the ground)
+        self.assertEqual(poles["gz"], [200.0, 212.0 - tf.FOOT, 206.0 - tf.FOOT, 200.0, 200.0, 200.0])
+        self.assertEqual(poles["on"], ["ground", "track", "track", "ground", "ground", "ground"])
+        self.assertEqual(log, Counter({("track", "rule:placement"): 2, ("over", "rule:placement"): 1}))
+        self.assertEqual((manhole["gz"], "on" in manhole), ([200.0], False))   # (not a support: the ground's, no `on`)
+        self.assertEqual(tf.cut(f, ground, T, E0, N0)[(0, 0)][0]["gz"], [200.0] * 6)   # (no heights given: the ground's)
+
+    def test_a_rails_height_between_its_samples(self):
+        rail = tf.rails({"step": 2.0, "z": [[100000, 101000, 103000], [150000], [], None]})
+        self.assertEqual((rail(0, 0), rail(0, 1), rail(0, 3), rail(0, 9)), (100.0, 100.5, 102.0, 103.0))
+        self.assertEqual((rail(1, 7), rail(2, 1), rail(3, 1), rail(9, 1), rail(None, 1), rail(0, None)), (150.0, None, None, None, None, None))
 
     def test_a_column_is_a_list_as_long_as_the_ids(self):
         g = {"kind": "x", "id": ["a", "b"], "xy": [0, 0, 1, 1], "heading": [1, 2], "headingFrom": ["s", "t"], "note": [1, 2, 3]}

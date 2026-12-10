@@ -3219,10 +3219,23 @@ Review these when realism matters; most move into the build in M2.
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
   service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+  **A support's height on the tiles** (#1174, `tools/tile_features.py` `stand`): the tiles' ground holds one level a
+  place, so under a bridge it is the ground below the deck. On batch N's data (2026-12-10) 455 of the city's 11,256
+  poles stood more than 2 m under their own rail, from the river or the valley up to the wire (351 by the rule, 94
+  surveyed, 10 facts; 144 of them on the two tracks of the Barrandov line's viaducts): they now stand on their track's
+  structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
+  from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
+  (no pole drawn there). They keep the ground's height; the page hangs the span 1.5 m over such a pole's foot
+  (`src/tileOverhead.js` `anchorZ`), where it started inside the hill.
 - **A centre pole carries an arm to each side** (#1138, `src/catenary.js`): a pole with a track on its outer side gets an
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
   maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+  The tiles drew the build's records, which had no such arm: on the line game's default since #1145, Trojský most's
+  poles 147 04 to 08 held one track's wire only (the maintainer, 2026-12-10). The build now gives them (#1174,
+  `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
+  its own within 1 m along it, takes an arm from the pole, one a track (a switch's edges that run together are one).
+  On batch N's data 815 of the city's 11,256 poles take 964 arms.
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
