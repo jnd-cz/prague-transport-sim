@@ -90,6 +90,24 @@ Within 420 m: Národní divadlo 9.8 lane-km without service roads, Karlovo nám�
 - 300 walkers within today's 260 m are 33 a km of footway (one every 30 m), 600 are 67 a km (one every 15 m). The
   bench's footways are denser than that (83 and 167 a km), so its walkers' cost is on the high side.
 
+**How many: by density, in three levels of one setting** (the maintainer, PR #1187, 2026-12-10). Cars and walkers
+are put in by the lane-km and the footway km within reach, up to a cap, so that a housing estate is not as full as
+Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap covers the whole area the cars fill.
+
+| level of "Traffic" in the menu | cars a lane-km, cap | walkers a km of footway, cap | at the median stop | ms a step at the caps |
+|---|---|---|---|---|
+| Low | 2, 30 | 10, 250 | 25 cars, 225 walkers | 0.50 |
+| Medium (default) | 5, 100 | 20, 500 | 64 cars, 450 walkers | 1.53 |
+| High | 10, 200 | 30, 800 | 127 cars, 675 walkers | 3.59 |
+
+- Low is alpha-6's cars. High is a moderately busy street: a car every 100 m of lane, a walker every 33 m of footway.
+- The step's cost is the bench's, run at each level's caps (`--cars 30,100,200 --walkers 250,500,800`); High's is
+  11 % of a step. What the levels cost to draw is not measured here: it is why there is a setting (#705; far figures
+  instanced, #251), and the frame-time run of §8's step 7 sets the default.
+- The setting changes how many are put in, never a rule. The seeded checks run at High.
+- A stop's crowd does not follow it: passengers come from the timetable and the run (§6).
+- Later the densities may follow the place and the hour, with the setting a factor over them; not in alpha-7.
+
 Not in these numbers: drawing them (#705's frame budget, #251's instanced figures), and the ground under the wheels,
 which #245 measured at four lookups a car a step; §4
 stores the lanes' heights so that it goes. What decides it:
@@ -279,7 +297,7 @@ change.
 | 3 | **The tiles' `network` layer:** footway pieces with sides and heights, crossings with their lanes and groups, doors, platforms' accesses, the lanes' heights | world | `tools/test_tile_*.py`; bytes a tile; the three platforms apart joined; a page test that a tile's walks join its neighbours' |
 | 4 | **`src/traffic.js` on the city's lanes**, cars kept in their strip's middle | sim | the scenes step for step as before; the five lines by §7's rule |
 | 5 | **Across the strip:** passing a stopped vehicle, clear of the tram's band (#602), lane changes | sim | a scene for each; `giveway`; the five lines |
-| 6 | **Walkers on the tiles' footways,** crossings by their groups and buttons; the 90's limit lifted | sim | the walkers' scenes and `tools/bench/walkers.js`; `traffic` |
+| 6 | **Walkers on the tiles' footways,** crossings by their groups and buttons; cars and walkers put in by density to the level's caps, the walkers' reach 420 m, the menu's "Traffic" setting of three levels (§1) | sim | the walkers' scenes and `tools/bench/walkers.js`; `traffic` |
 | 7 | **The free ride and the runs with traffic** (`src/cityDrive.js`): cars on the track by (edge, offset) | sim | the page tests of the free ride; `tools/bench/city_traffic.py` on the page; frame time (#705) |
 | 8 | **The line game on the same files;** `tools/network.py` and `data/lineN.network.json` go | world | `tools/test_line_junctions.py` with no stand-in lane; checkpoint `T1` stored |
 
@@ -294,6 +312,7 @@ Steps 1 to 3 need no rebuild of the lines; 2 and 3 are published with a batch by
 - **To 3 and 4: yes.** The traffic first in the strips' middle, then across; alpha-7 has passing a stopped vehicle,
   keeping clear of the tram's band and lane changes on streets of two lanes or more.
 - **To 2:** open.
+- **How many:** by density with caps, the walkers' reach lifted to the cars', three levels of one setting (§1).
 
 ## Questions for the maintainer
 
