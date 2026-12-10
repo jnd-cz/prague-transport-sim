@@ -165,6 +165,21 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.data()["k"], 22)
         self.assertEqual(self.build(), ["skip", "skip"])
 
+    def test_the_queues_modules_are_no_input_of_a_step(self):
+        # (#1208: a step imports the heavy jobs' queue to take its turn; a change there leaves the step skipped, by a
+        # record that names the module too, and a change in what the step computes with still runs it)
+        self.write("tools/heavy.py", "Q = 1\n")
+        self.write("tools/helper.py", "import heavy  # noqa: F401\nK = 1\n")
+        self.assertEqual(self.build(), [0, 0])
+        rec, why = rebuild.CACHE.match(rebuild.CACHE.name("line9", "a.py", ["--line", "9"]), env=rebuild.step_env("line"))
+        self.assertIsNone(why)
+        self.assertIn("tools/heavy.py", rec["modules"])
+        self.write("tools/heavy.py", "Q = 22  # (the queue changed)\n")
+        self.assertEqual(self.build(), ["skip", "skip"])
+        self.write("tools/helper.py", "import heavy  # noqa: F401\nK = 22\n")
+        self.assertEqual(self.build(), [0, 0])
+        self.assertEqual(self.data()["k"], 22)
+
     def test_same_output_stops_there(self):
         self.build()
         self.write("tools/helper.py", "K = 1  # (a comment)\n")

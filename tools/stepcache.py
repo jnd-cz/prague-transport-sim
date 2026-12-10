@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recorded, and the step
-skipped while its tool, the modules it imported and every file it read hash as in a recorded run. Its outputs are
+skipped while its tool, the modules it imported (but the heavy jobs' queue, QUEUE) and every file it read hash as in a
+recorded run. Its outputs are
 then put back from the store as that run left them: a file several steps rewrite in turn (data/lineN.json) comes
 back as this step wrote it, so the next step reads what it read before.
 
@@ -50,6 +51,11 @@ _stat, _replace = os.stat, os.replace  # (the tracer wraps os.stat; its own read
 _loads = json.loads  # (the tracer wraps json.load and json.loads; its own parses must not count)
 WAIT = 10.0  # s: how long a file another thread or process holds open is waited for
 SECTIONED = ("data/truth.json",)  # (files keyed by the top-level sections a step read, #816)
+# (the heavy jobs' queue, which a step imports to take its turn on the machine: nothing a step builds comes from it, so
+# it is no input of a step, of a ground tile or of a street square (tools/tile_keys.py), in the records from before
+# too. #1208: after #1173 changed both, 140 of a rebuild's 162 min built files that came out as they were.
+# tools/test_stepcache.py QueueTest holds what this rests on)
+QUEUE = ("tools/heavy.py", "tools/baseline_store.py")
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -720,10 +726,12 @@ class Cache:
                 return f"{n} {rec['packages'][n]} → {v}"
         st = self.hashes.state
         for r, h in rec["modules"].items():
-            if st(r) != h:
+            if r not in QUEUE and st(r) != h:
                 return f"{r} changed"
         out = rec["outputs"]
         for r, h in rec["inputs"].items():
+            if r in QUEUE:
+                continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)
                 if was is None or now is None:

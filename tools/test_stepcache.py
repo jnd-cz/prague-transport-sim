@@ -174,6 +174,51 @@ class Threads(unittest.TestCase):
             sys.modules.pop("madepkg797", None)
 
 
+class QueueTest(unittest.TestCase):
+    """What leaving the heavy jobs' queue out of the steps' keys rests on (stepcache.QUEUE, #1208)."""
+    # (what a tool may take from the queue: its turn, and the processes' accounting beside it)
+    TURN = {"HeavyJob", "turn", "processes", "usage"}
+    # (no build steps: the queue's own commands, the board, the measurements and the store, which read more of it)
+    NOT_STEPS = {"heavy.py", "baseline_store.py", "rebuild.py", "board.py", "headless.py", "autodeploy.py", "overview.py",
+                 "snapshot.py", "frametime.py"}
+
+    def tree(self, name):
+        import ast
+        with open(os.path.join(TOOLS, name), encoding="utf-8") as f:
+            return ast.parse(f.read(), name)
+
+    def test_the_queues_modules_import_only_the_standard_library_at_their_top(self):
+        """A module of the queue that imported a build's module would bring it into the step unkeyed by its user."""
+        import ast
+        for r in stepcache.QUEUE:
+            for node in self.tree(os.path.basename(r)).body:
+                names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                         else [node.module] if isinstance(node, ast.ImportFrom) else [])
+                for n in names:
+                    self.assertIn(n.split(".")[0], sys.stdlib_module_names, f"{r} imports {n} at its top")
+
+    def test_a_build_tool_takes_only_its_turn_from_the_queue(self):
+        """A tool that computed with something of the queue's would have an input no key holds."""
+        import ast
+        queue = {os.path.basename(r)[:-3] for r in stepcache.QUEUE}
+        seen = 0
+        for name in sorted(os.listdir(TOOLS)):
+            if not name.endswith(".py") or name.startswith("test_") or name in self.NOT_STEPS:
+                continue
+            tree, alias, took = self.tree(name), set(), set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module in queue:
+                    took.update(a.name for a in node.names)
+                elif isinstance(node, ast.Import):
+                    alias.update(a.asname or a.name for a in node.names if a.name in queue)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in alias:
+                    took.add(node.attr)
+            seen += bool(took or alias)
+            self.assertLessEqual(took, self.TURN, f"{name} takes {sorted(took - self.TURN)} from the heavy jobs' queue")
+        self.assertGreater(seen, 5)   # (the heavy steps were found)
+
+
 class Peak(unittest.TestCase):
     def test_a_traced_step_records_the_most_memory_it_and_its_children_held(self):
         """#1041: a step whose child holds 200 MB records a peak over 0.15 GB beside its seconds and CPU."""
