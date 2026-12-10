@@ -45,6 +45,7 @@ what it says of itself, and the section of AGENTS.md, DEVELOPING.md or DATA.md t
 - `datadiff.py` (-I): Compare working data with published cache blobs, per class and place (#158). · DEVELOPING.md › Compare a view or rebuilt data
 - `deck_drive.py` (-P -E): The city's car roads and tram tracks driven over the survey's decks every metre, the deck read as the page reads it
 - `deck_fit.py` (-P -E): The survey's decks laid to their ways, after the rails are solved (#1018): one… · DATA.md › Archived DTMP street lines at the bridges
+- `deck_points_review.py` (-P -E): The survey's points inside a deck's outline: on the deck, or on the street under it? (#1174 point 2)
 - `deploy.py` (-P -E): Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [… · DEVELOPING.md › The project overview
 - `di_network.py` (-P -E): DI's track network as a graph, and routes matched over it (#237). · DEVELOPING.md › The single steps
 - `di_tracks.py` (-P -E): DI's track records as chains (#20, #237): the current DTM transport layer (DI) and the archived DTMP axes.

@@ -3240,6 +3240,12 @@ Review these when realism matters; most move into the build in M2.
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
   river, 9 m under the deck. The city's tiles are not covered: their `gz` is the tiles' ground, which has no decks yet.
+  They are since #1174 (`tools/tile_features.py` `Decks`, `on_decks`): on batch N's data 1,999 placed records lie
+  inside a deck's outline more than 2 m under the deck (the deck a median 8.7 m up). 785 have the water or no surveyed
+  surface under the deck and lie on it by the same rule (covers 441, lights 315); 1,214 have a surveyed street under
+  the deck too (covers 768, lights 352) and keep the ground's until the maintainer's sample
+  (`tools/deck_points_review.py`, `reports/review/deck-points.json`, 76 cards) calibrates their rule; an answer is a fact
+  in `data/truth.json` `deckPoints` over any rule.
 - **DPP's pole numbers say tram or trolleybus** (#277, measured 2026-12-05): the tram's series are 0xx–2xx (6,572 of the
   archive's 6,609 numbered poles), the trolleybus's 6xx–8xx (832 of the 834 numbered poles along its routes). The map
   service describes both `JDCT (tram)`; `catenary.TROLLEYBUS_SERIES` keeps the trolleybus's from the tram's spans.

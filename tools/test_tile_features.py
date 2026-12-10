@@ -64,6 +64,25 @@ class Cut(unittest.TestCase):
         self.assertEqual((manhole["gz"], "on" in manhole), ([200.0], False))   # (not a support: the ground's, no `on`)
         self.assertEqual(tf.cut(f, ground, T, E0, N0)[(0, 0)][0]["gz"], [200.0] * 6)   # (no heights given: the ground's)
 
+    def test_a_point_lies_on_a_deck_over_the_water_or_by_the_answers(self):
+        # (a deck 210 m high over x 20-60 of the 200 m ground: water under it from x 20 to 40, a surveyed road from 40 to 60;
+        # the area at level 1 a road deck, at level 0 a water area and a road; a shelter's point and a support stay out)
+        sq = lambda x0, x1, z, l, c: {"l": l, "c": c, "r": [[x0, 0, z], [x1, 0, z], [x1, 40, z], [x0, 40, z]]}   # noqa: E731
+        decks = tf.Decks([sq(20, 60, 210.0, 1, "road"), sq(20, 40, 199.0, 0, "water"), sq(40, 60, 200.0, 0, "road")])
+        f = {"version": 1, "groups": [
+            {"kind": "manhole", "source": "dtmpoints", "mount": "ground", "id": ["off", "water", "street", "said", "low"],
+             "xy": [10.0, 20.0, 30.0, 20.0, 50.0, 20.0, 55.0, 20.0, 30.0, 20.0]},
+            {"kind": "catenary_pole", "source": "dtm-ti-wms", "mount": "ground", "id": ["p"], "xy": [30.0, 20.0]}]}
+        low = lambda xs, ys: np.where(np.asarray(xs) == 30, 209.0, 200.0)   # noqa: E731  (the 5th point: ground 1 m under the deck)
+        log = Counter()
+        cover, pole = tf.cut(f, ground, T, E0, N0, log=log, decks=decks, facts={"said": "deck"})[(0, 0)]
+        self.assertEqual(cover["gz"], [200.0, 210.02, 200.0, 210.02, 210.02])
+        self.assertEqual(cover["on"], ["ground", "deck", "ground", "deck", "deck"])
+        self.assertEqual(log, Counter({("deck", "open", "cover"): 2, ("ground", "street", "cover"): 1, ("deck", "fact", "cover"): 1}))
+        self.assertEqual((pole["gz"], "on" in pole), ([200.0], False))   # (a support has its own rule: none without heights)
+        near = tf.cut(f, low, T, E0, N0, decks=decks)[(0, 0)][0]
+        self.assertEqual(near["gz"][1], 209.0)   # (a deck within DECK_OVER of the ground there: the ground's)
+
     def test_a_rails_height_between_its_samples(self):
         rail = tf.rails({"step": 2.0, "z": [[100000, 101000, 103000], [150000], [], None]})
         self.assertEqual((rail(0, 0), rail(0, 1), rail(0, 3), rail(0, 9)), (100.0, 100.5, 102.0, 103.0))
