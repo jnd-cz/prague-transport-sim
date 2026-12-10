@@ -65,7 +65,9 @@ class Picker(unittest.TestCase):
             here = [o for o in options if " — " not in o[1]]
             # (line 37's 110 timetable trips Spojovací → Lehovec, driven here; the rest of the line's trips are not)
             self.assertEqual(len(here), 110, note)
-            self.assertTrue(any(o[2] for o in options), "a trip of a route not built is listed, disabled")
+            # (the line's other trips, pull-outs and short turns: on the city's page where the graph covers their
+            # route, else listed disabled with the reason)
+            self.assertTrue(all("on the city's page" in o[1] or o[2] for o in options if o not in here), options[:5])
             k = here[5][0]
             page.select_option("#pickList", k)
             want = page.evaluate("(k) => window.runCards.cards.findIndex(Boolean) >= 0 && document.getElementById('selTrip').value", k)
@@ -88,6 +90,21 @@ class Picker(unittest.TestCase):
             self.assertTrue(first)
             row0 = page.evaluate("""async (k) => (await (await fetch('/data/line17.json')).json()).timetable[k][0]""", got)
             self.assertEqual(row0, dep)
+            # a trip of a line not built opens the city's page on its run, at its first stop (#985 step 3)
+            page.evaluate("document.getElementById('pickBox').open = true")
+            page.select_option("#pickLine", "7")
+            options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")
+            city = [o for o in options if "on the city's page" in o[1]]
+            self.assertTrue(city, options[:5])
+            run, shown = city[2][1].split()[:2]
+            page.select_option("#pickList", city[2][0])
+            page.wait_for_url("**line=city**")
+            page.wait_for_function("() => window.ride && window.ride.opened")
+            opened = page.evaluate("window.ride.opened.run")
+            self.assertTrue(opened, page.evaluate("window.ride.opened"))
+            self.assertEqual(f"{opened['group']}/{opened['number']}", run)
+            dep = opened["dep"]
+            self.assertEqual(f"{dep // 3600 % 24:02d}:{dep // 60 % 60:02d}", shown)
             browser.close()
         self.assertEqual(errors, [])
 

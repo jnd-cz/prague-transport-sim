@@ -5,8 +5,9 @@
 //   'hour': by departure from the first stop;
 //   'stop': the trips calling at a stop, any line, by their time there.
 // Each says where it can be driven: here (the line's world has its route: the trip's timetable row), on another built
-// line (data/lines.json: the same line from the same first stop), or not yet (the decision record of 2026-11-29 §2:
-// a route the built world does not cover is listed with its reason). Pure: src/main.js draws it.
+// line (data/lines.json: the same line from the same first stop), on the city's page over the track graph (the trip and
+// its vehicle's next trips, src/cityRun.js), or not yet (the decision record of 2026-11-29 §2: a route the graph does not
+// cover is listed with its reason). Pure: src/main.js draws it.
 
 // the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
 // head, shape, group, run, digit, nth, of, night }]
@@ -48,19 +49,27 @@ function cmpLine(a, b) {
   return x[0] - y[0] || x[1].localeCompare(y[1]);
 }
 
-// where a trip is driven: { here: timetable row } on this page's line, { line } another built line's, or { not: true,
-// why? }. `here`: Map(`${line}|${first stop}|${dep}` -> row) of this page's timetable; `built`: data/lines.json's lines;
+// where a trip is driven: { here: timetable row } on this page's line, { line } another built line's, { city: true } on
+// the city's page over the track graph (src/cityRun.js: the trip and its vehicle's next ones), or { not: true, why? }.
+// `here`: Map(`${line}|${first stop}|${dep}` -> row) of this page's timetable; `built`: data/lines.json's lines;
 // `offDrawn(shape)`: null where the trip's route (its shape's, data/city.routes.json) runs along this line's drawn route,
 // else why not (src/routeFile.js along; #32): a trip of the timetable's row whose route leaves the built track is not
-// driven here.
-export function whereDriven(r, here, built, offDrawn = () => null) {
+// driven here; `onGraph(shape)`: null where the graph covers the shape's route, else why not (a page without the city's
+// routes: () => 'no city routes'). A built line's game comes first (it has the game's rules, #1183 question 2).
+export function whereDriven(r, here, built, offDrawn = () => null, onGraph = () => 'no city routes') {
+  const city = () => {
+    const why = r.shape ? onGraph(r.shape) : 'the trip has no shape';
+    return why ? { not: true, why } : { city: true };
+  };
   const k = here.get(`${r.line}|${r.from}|${r.dep}`);
   if (k !== undefined) {
     const why = r.shape ? offDrawn(r.shape) : null;
-    return why ? { not: true, why } : { here: k };
+    if (!why) return { here: k };
+    const c = city();
+    return c.city ? c : { not: true, why };
   }
   const l = built.find((b) => b.line === r.line && b.from === r.from && (b.then || b.to === r.to));
-  return l ? { line: l.line } : { not: true };
+  return l ? { line: l.line } : city();
 }
 
 export function hereIndex(line, firstStop, timetable) {

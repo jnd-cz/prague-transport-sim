@@ -241,9 +241,13 @@ class Page(unittest.TestCase):
           const here = P.hereIndex('1', 'Alfa', [[360 * 60, 0]]);
           const built = [{ line: '2', from: 'Alfa', to: 'Beta' }];
           const where = Object.fromEntries(rows.map((r) => [r.id, P.whereDriven(r, here, built)]));
+          // (the city's page: a trip whose shape the graph covers, also one of this line whose route leaves the drawn one)
+          const t1 = rows.find((r) => r.id === 't1'), t5 = rows.find((r) => r.id === 't5'), graph = (s) => (s === 'S' ? null : 'not covered');
+          const city = { t1: P.whereDriven({ ...t1, shape: 'S' }, here, built, () => null, graph), t1x: P.whereDriven({ ...t1, shape: 'X' }, here, built, () => null, graph),
+            t5: P.whereDriven({ ...t5, shape: 'S' }, here, built, () => 'leaves it', graph), t5x: P.whereDriven({ ...t5, shape: 'X' }, here, built, () => 'leaves it', graph) };
           return { line: ids('line'), hour: ids('hour'), beta: ids('stop', { stop: 'Beta' }), one: ids('line', { line: '2' }),
             at: P.pickRows(rows, day, { mode: 'stop', stop: 'Beta' }).map((r) => P.hm(r.at)), where,
-            t3: rows.find((r) => r.id === 't3'), names: P.stopNames(day) };
+            t3: rows.find((r) => r.id === 't3'), names: P.stopNames(day), city };
         }""", T.FACTS)
         # (group "1" holds lines 1 and 2; run 1 = t1-t4, run 3 (the observed gap) = t5, t6)
         self.assertEqual(got["line"], ["t1", "t2", "t3", "t4", "t5", "t6"])
@@ -253,7 +257,9 @@ class Page(unittest.TestCase):
         self.assertEqual(got["one"], ["t3"])
         self.assertEqual(got["where"]["t5"], {"here": 0})
         self.assertEqual(got["where"]["t3"], {"line": "2"})
-        self.assertEqual(got["where"]["t1"], {"not": True})  # (line 1 from the depot: no built line starts there)
+        self.assertEqual(got["where"]["t1"], {"not": True, "why": "the trip has no shape"})  # (line 1 from the depot: no built line starts there)
+        self.assertEqual(got["city"], {"t1": {"city": True}, "t1x": {"not": True, "why": "not covered"},
+                                       "t5": {"city": True}, "t5x": {"not": True, "why": "leaves it"}})
         self.assertEqual((got["t3"]["group"], got["t3"]["run"], got["t3"]["digit"], got["t3"]["nth"], got["t3"]["of"]),
                          ("1", 1, 3, 3, 4))
         self.assertEqual(got["names"], ["Alfa", "Beta", "Depo"])

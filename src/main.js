@@ -37,7 +37,8 @@ import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
 import { cardsFor, readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, timetableFor, daysOf } from './timetables.js';
+import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, dayTimetable, daysOf } from './timetables.js';
+import { runUrl } from './cityRun.js';
 import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
@@ -481,12 +482,7 @@ async function applyCards() {
   const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
   listGtfs(kept);
   const all = gameTimetable ? [...kept, gameTimetable] : kept;
-  const today = pragueToday();
-  let date = wantDay ?? today, pick = timetableFor(all, date);
-  if (!pick) {
-    pick = gameTimetable ?? kept[0] ?? null;
-    date = pick && isoDay(pick.start);
-  }
+  const { pick, date } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday());
   fillDays(all, date);
   if (!pick) { data.runs = undefined; day = null; renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
   gtfsMsg = ['data.gtfsBusy', {}];
@@ -509,7 +505,8 @@ async function applyCards() {
   showGtfs();
 }
 // The run picker (#985 step 3, src/runPicker.js): the day's trips by line and run, by time or by stop, each with where
-// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world.
+// it is driven; one of this line's sets the start stop and trip, one of another built line opens its world, one the
+// city's graph covers opens the city's page on it (src/cityRun.js; the day's timetable picked there as here).
 function fillDays(all, date) {
   const sel = $('pickDay');
   sel.replaceChildren();
@@ -536,16 +533,22 @@ function offDrawn(shape) {
   }
   return offDrawnOf.get(shape);
 }
+// null where the city's graph covers a shape's route (data/city.routes.json), else why not
+function onGraph(shape) {
+  if (!data.routeFile) return 'no data/city.routes.json';
+  const r = data.routeFile.route(shape);
+  return !r ? `no route of shape ${shape} in data/city.routes.json` : r.status === 'covered' ? null : `the route of shape ${shape}: ${r.status}`;
+}
 function renderPick() {
   const box = $('pickList'), mode = $('pickMode').value;
   $('pickStopBox').hidden = mode !== 'stop';
   box.replaceChildren();
   if (!day) { $('pickNote').textContent = t('pick.none'); pickShown = []; return; }
   const rows = pickRows(dayRows, day, { mode, line: $('pickLine').value, stop: $('pickStop').value.trim() });
-  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, not: 0 };
+  const here = hereIndex(data.line, data.stops[0].name, data.timetable), count = { here: 0, other: 0, city: 0, not: 0 };
   const where = rows.map((r) => {
-    const w = whereDriven(r, here, lines, offDrawn);
-    count[w.here !== undefined ? 'here' : w.line ? 'other' : 'not']++;
+    const w = whereDriven(r, here, lines, offDrawn, onGraph);
+    count[w.here !== undefined ? 'here' : w.line ? 'other' : w.city ? 'city' : 'not']++;
     return w;
   });
   pickShown = rows.slice(0, 500).map((r, n) => ({ r, w: where[n] }));
@@ -555,9 +558,9 @@ function renderPick() {
     const text = mode === 'line'
       ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
       : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
-    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : w.city ? ` — ${t('pick.city')}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
     const o = new Option(text + why, n);
-    if (w.why) o.title = w.why; // (where its route leaves the drawn one, src/routeFile.js)
+    if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
     o.disabled = !!w.not;
     box.add(o);
   }
@@ -579,7 +582,7 @@ $('pickList').addEventListener('change', () => {
   } else if (x.w.line) {
     try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
     location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
-  }
+  } else if (x.w.city) location.search = runUrl(x.r.id, day.date);
 });
 showGtfs();
 onLangChange(() => { showGtfs(); listGtfs(keptNow); if (day) fillPickLists(); renderPick(); });
