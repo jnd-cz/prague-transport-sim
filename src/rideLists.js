@@ -5,7 +5,7 @@
 // #1056) read along the route as a line's are (src/edgeLimits.js): the curves with their cant, the posted speeds, the
 // switches faced or trailed, the crossings, the loops and the places' rules. Made again with the route.
 //
-// Not here: a signal's aspect (no junction controller runs on this page yet, #33).
+// Not here: a signal's aspect, which is its junction's (src/cityJunctions.js, #1195).
 import { PlacementAlong } from './placementAlong.js';
 import { checkLimits, limitsAlong } from './edgeLimits.js';
 import { T3 } from './tram.js';

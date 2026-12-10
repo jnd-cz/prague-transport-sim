@@ -121,7 +121,7 @@ DRIVE = """async () => {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     let lo = Infinity, hi = 0;
     for (const v of L.limit) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.length, posts: A.posts.children.length,
+    out.lists = { stops: L.stops.length, names: L.stops.slice(0, 3).map((st) => st.name), signals: L.signals.filter((x) => !x.drop).length, lit: A.junctions ? A.heads.filter(([k]) => A.game.sigs.has(k)).length : null, posts: A.posts.children.length,
       ordered: L.stops.every((st, i) => !i || st.target >= L.stops[i - 1].target), start: L.limitAt(R.s), lo, hi,
       atSwitch: n1 ? L.limitAt(n1.s + 2) : null, facing: L.facts.facing, general: L.facts.general, floor: L.facts.smallRadius,
       next: L.nextStop(R.s)?.name ?? null, made: [L.made, R.made] };
@@ -348,7 +348,9 @@ def main():
         li = r.get("lists")
         if li:
             check(li["stops"] >= 1 and li["ordered"] and li["next"], f"the stops along the route: {li['stops']}, in order {li['ordered']}, the next {li['next']}")
+            # (a signal the build dropped stands no head; each head is one of a junction's, #1195)
             check(li["posts"] == li["stops"] + li["signals"], f"{li['posts']} posts for {li['stops']} stops and {li['signals']} signals")
+            check(li["lit"] is None or li["lit"] == li["signals"], f"{li['lit']} of {li['signals']} heads on a junction's controller")
             # (the build's limits, #1056: a posted speed may lie over the general one, up to the car's 65 km/h)
             check(li["floor"] <= li["lo"] and li["hi"] <= TOP and li["floor"] <= li["start"] <= TOP, f"the limits {li['lo']}-{li['hi']} km/h, {li['start']} at the start (the rules: {li['floor']}-{TOP})")
             check(li["atSwitch"] is None or li["atSwitch"] <= li["facing"], f"{li['atSwitch']} km/h at a faced switch, the rule {li['facing']}")

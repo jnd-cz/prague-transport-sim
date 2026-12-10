@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The city's junctions round the player (#1195, #33): every controller of data/city.junctions.json (tools/junctions.py)
+// with a tram group, within REACH m of the player, runs its program (src/junction.js), one for every tram through it:
+// ours and the timetable's, each on its own route over the graph. Apart from drawing (no Three.js); its randomness is
+// a stream per controller from the run's seed, so a controller's phase and its walkers' presses do not depend on which
+// others were made before it. src/lineJunctions.js is the line game's binding of the same controllers to one line.
+//
+// - **Which head:** a route's signals are the placement's read along it (src/placementAlong.js `signals`); a signal's
+//   `key` is a tram group's head. A signal the build dropped is no signal. A signal whose controller does not run (too
+//   far from the player) shows go: no tram is driven near it.
+// - **Calls:** a tram's pantographs (PANTO_FROM_FRONT behind its front, one a car, a T3's length apart) passing a
+//   trolley wire contact of the junction pulse it, each one call or check-out. A group with no contact on the route is
+//   called CALL m before its stop line and checked out CLEAR m past the junction's far side. A check-in with a stop
+//   between it and the stop line says when the tram is ready there (`ready`: its departure, or late, once its
+//   passengers are off and on; the maintainer on #33, 2026-11-26 and 2026-12-08); ready() brings it forward when the
+//   tram moves off sooner. A tram first seen, or a controller made after the tram passed its check-in, is called where
+//   the tram stands between a check-in and its check-out.
+// - **By hand:** a tram standing at its stop line LOCK s with no call registered calls by hand (`stand`).
+// - **Holds:** a tram committed to the junction holds its group (`hold`).
+// - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
+//   them: a car stage runs its share with nobody in it, and a walkers' group with a button is pressed about every
+//   BUTTON s from the controller's stream, as the line game's.
+import { Junction, AMBER, PHASE_HOLD } from './junction.js';
+import { PlacementAlong } from './placementAlong.js';
+import { PANTO_FROM_FRONT, T3 } from './tram.js';
+import { rng } from './random.js';
+import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
+
+export const REACH = 1100;  // m round the player a controller runs (past src/cityTrams.js LEAVE: every tram driven is in it)
+const AWAY = 1300;          // m at which it is forgotten
+const WARM = 75;            // s a controller runs before it is first read, a random share of it (its phase)
+const STOP_SEARCH = 30;     // m before a check-in a stop still counts as the stop before the junction (src/game.js)
+
+// a string's 32-bit hash (FNV-1a): a controller's own stream from its id
+function hash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h | 0;
+}
+
+export class CityJunctions {
+  // `file`: data/city.junctions.json; `placement`: data/city.placement.json; `graph`: src/trackGraph.js TrackGraph;
+  // `seed`: the run's
+  constructor(file, placement, graph, seed = 12345) {
+    if (file.graph !== graph.build) throw new Error(`data/city.junctions.json is of graph build ${file.graph}, data/city.graph.json is ${graph.build}: tools/rebuild.py's city phase`);
+    Object.assign(this, { placement, graph, seed });
+    this.byHead = new Map();   // a tram head's id -> [its controller's record, its group]
+    this.recs = [];            // the records with a tram group: { rec, x, y } (where its tram heads' stop lines lie)
+    const placed = new Map(placement.signals.map((d) => [keyOf(d), d]));
+    for (const rec of file.junctions) {
+      let n = 0, x = 0, y = 0;
+      for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) {
+        this.byHead.set(h, [rec, g.id]);
+        const d = placed.get(h);
+        if (!d) continue;
+        const p = graph.pointAlong(d.at[0], 0, d.at[1]);
+        x += p[0]; y += p[1]; n++;
+      }
+      if (n) this.recs.push({ rec, x: x / n, y: y / n });
+    }
+    this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
+    this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
+    this.routes = new WeakMap(); // a route -> { along, signals, points }
+    this.seen = new Map();       // who (a name) -> its memory
+    this.objs = new WeakMap();   // who (an object): the same, forgotten with it
+    this.clock = 0;
+  }
+
+  // the controllers within REACH m of (x, y) made, those past AWAY forgotten
+  look(x, y) {
+    for (const r of this.recs) {
+      const d = Math.hypot(r.x - x, r.y - y), has = this.ctl.has(r.rec.ctl);
+      if (!has && d < REACH) this._make(r.rec);
+      else if (has && d > AWAY) this.ctl.delete(r.rec.ctl);
+    }
+  }
+
+  // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
+  _make(rec) {
+    const rand = rng(this.seed ^ hash(rec.ctl));
+    const J = new Junction(rec);
+    for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
+    const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
+      trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id) };
+    for (const g of c.trams) if (J.aspect(g) === 'stop') c.since.set(g, this.clock - 60);
+    this.ctl.set(rec.ctl, c);
+    return c;
+  }
+
+  // the controllers one step on; the walkers' buttons pressed; when each tram group's stop began
+  step(dt) {
+    this.clock += dt;
+    for (const c of this.ctl.values()) {
+      c.J.update(dt);
+      for (const id of c.buttons) if (c.rand() < dt / BUTTON) c.J.request(id);
+      for (const g of c.trams) {
+        if (c.J.aspect(g) !== 'stop') c.since.delete(g);
+        else if (!c.since.has(g)) c.since.set(g, this.clock);
+      }
+    }
+  }
+
+  // A route's signals with a junction, by s: [{ s (the stop line), key, cross, goDir, distant, ctl, g }], and its
+  // check-in and check-out points; read once a route
+  bind(route) {
+    let b = this.routes.get(route);
+    if (b) return b;
+    const along = new PlacementAlong(route);
+    const signals = [], points = [];
+    for (const d of along.signals(this.placement.signals)) {
+      const hit = !d.drop && this.byHead.get(d.key);
+      if (!hit) continue;
+      const [rec, g] = hit;
+      const sig = { s: d.s, key: d.key, cross: d.cross ?? d.s + 10, goDir: d.goDir || 'straight', distant: d.distant ?? null, ctl: rec.ctl, g };
+      signals.push(sig);
+      this._points(points, along, rec, sig);
+    }
+    signals.sort((a, c) => a.s - c.s);
+    points.sort((a, c) => a.s - c.s);
+    b = { along, signals, points };
+    this.routes.set(route, b);
+    return b;
+  }
+
+  // (a signal's check-in and check-out points along a route: its group's contacts there, else CALL m before its stop
+  // line and CLEAR m past the junction's far side)
+  _points(list, along, rec, sig) {
+    let inn = null, out = null;
+    for (const c of rec.contacts || []) {
+      if (!c.groups.includes(sig.g)) continue;
+      const s = along.sOf(c.at[0], c.at[1] / 1000, c.at[2]);
+      if (s === null) continue;
+      if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
+      if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
+    }
+    list.push({ s: inn ? inn.s : sig.s - CALL, kind: 'in', cid: inn?.cid ?? null, sig });
+    list.push({ s: out ? out.s : Math.max(sig.cross, sig.s) + CLEAR, kind: 'out', cid: out?.cid ?? null, sig });
+  }
+
+  _mem(who) {
+    const by = typeof who === 'object' ? this.objs : this.seen;
+    let m = by.get(who);
+    if (!m) by.set(who, (m = { p: {}, epoch: 0, lock: {} }));
+    return m;
+  }
+
+  // the tram is on another route: where its pantographs were is forgotten (its calls stay the controllers')
+  forget(who) {
+    (typeof who === 'object' ? this.objs : this.seen).delete(who);
+  }
+
+  // Tram `who` of `cars` cars on `route`, its front at s: the contacts its pantographs passed since the last call
+  // pulsed. `ready(a, b)`: the s from now it is ready to leave a stop standing between route positions a and b (0: none).
+  pass(who, route, s, ready = null, cars = 1) {
+    const b = this.bind(route), mem = this._mem(who);
+    for (let k = 0; k < cars; k++) this._pass(b, mem, who, s - PANTO_FROM_FRONT - k * T3.length, k, ready);
+    mem.epoch = this.epoch;
+  }
+
+  _pass(b, mem, who, p, k, ready) {
+    const p0 = mem.p[k] ?? null;
+    mem.p[k] = p;
+    if (p0 === null || mem.epoch < this.epoch) {
+      // (first seen, or controllers made since: called where it stands between a check-in and its check-out)
+      const open = new Map();
+      for (const x of b.points) {
+        if (x.s > (p0 ?? p)) break;
+        const key = `${x.sig.ctl}|${x.sig.g}`;
+        if (x.kind === 'in') open.set(key, x); else open.delete(key);
+      }
+      for (const x of open.values()) {
+        const c = this.ctl.get(x.sig.ctl);
+        if (c && (p0 === null || c.born > mem.epoch)) this._pulse(c, x, who, ready);
+      }
+      if (p0 === null) return;
+    }
+    if (p <= p0) return;
+    const done = new Set();
+    for (const x of b.points) {
+      if (x.s <= p0) continue;
+      if (x.s > p) break;
+      const c = this.ctl.get(x.sig.ctl);
+      if (!c) continue;
+      const key = x.cid ? `${x.sig.ctl}|${x.cid}` : `${x.sig.ctl}|${x.sig.g}|${x.kind}`;
+      if (done.has(key)) continue;   // (one contact, several groups' point: one pulse)
+      done.add(key);
+      this._pulse(c, x, who, ready);
+    }
+  }
+
+  _pulse(c, x, who, ready) {
+    const J = c.J, r = J.clock + (x.kind === 'in' && ready ? Math.max(0, ready(x.s - STOP_SEARCH, x.sig.s + 5)) : 0);
+    if (x.cid) J.pulse(x.cid, r, who);
+    else if (x.kind === 'in') J.request(x.sig.g, r, who);
+    else J.leave(x.sig.g);
+  }
+
+  // the tram `who` is ready now (it moves off its stop): its waiting calls move here
+  ready(who) {
+    for (const c of this.ctl.values()) c.J.move(who, c.J.clock);
+  }
+
+  // tram `who` stood dt s at the signal's stop line: with no call of its group registered for LOCK s, it calls by hand
+  // (the contact lock on the pole, src/lineJunctions.js)
+  stand(sig, who, dt) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c) return;
+    const J = c.J, m = this._mem(who).lock, k = `${sig.ctl}|${sig.g}`;
+    if (J.called(sig.g) || J.open(sig.g) || J.starting.has(sig.g)) { delete m[k]; return; }
+    m[k] = (m[k] ?? 0) + dt;
+    if (m[k] >= LOCK) { J.request(sig.g, J.clock, who); delete m[k]; }
+  }
+
+  // a tram committed to the junction holds the signal's group
+  hold(sig) {
+    this.ctl.get(sig.ctl)?.J.hold(sig.g);
+  }
+
+  // the signal's aspect: 'go' | 'warn' | 'stop' (go where its controller does not run)
+  aspect(sig) {
+    const c = this.ctl.get(sig.ctl);
+    return c ? c.J.aspect(sig.g) : 'go';
+  }
+
+  // the s the signal has shown stop for (0 unless it does)
+  stopFor(sig) {
+    const t = this.ctl.get(sig.ctl)?.since.get(sig.g);
+    return t === undefined ? 0 : this.clock - t;
+  }
+
+  // the s until the signal's group goes (0 while it goes; Infinity while no change to it is under way)
+  toGo(sig) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c || c.J.green.has(sig.g)) return 0;
+    const at = c.J.starting.get(sig.g);
+    return at === undefined ? Infinity : Math.max(0, at - c.J.clock);
+  }
+
+  // the s its warning lasts yet (0 unless it shows one)
+  warnLeft(sig) {
+    const c = this.ctl.get(sig.ctl), at = c?.J.ending.get(sig.g);
+    return at === undefined ? 0 : Math.max(0, AMBER - (c.J.clock - at));
+  }
+
+  // whether the signal's call is registered (the head's call bar)
+  called(sig) {
+    return !!this.ctl.get(sig.ctl)?.J.called(sig.g);
+  }
+
+  // the s a committed tram can still be held for
+  holdLeft(sig) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c) return PHASE_HOLD;
+    const J = c.J;
+    return Math.max(0, PHASE_HOLD - (J.ending.has(sig.g) ? J.stretched.get(sig.g) ?? 0 : J.held));
+  }
+
+  // what a head shows (src/models.js makeTramSignal `set`): the aspect, its direction, the blinking end of go, the call bar
+  show(sig) {
+    const aspect = this.aspect(sig);
+    const blink = aspect === 'warn' && Math.floor(this.clock * 2) % 2 === 0;
+    let call = 'off';
+    if (aspect === 'stop' && this.called(sig)) call = this.toGo(sig) < 3 && Math.floor(this.clock * 3) % 2 ? 'off' : 'on';
+    return { aspect, goDir: sig.goDir, blink, call };
+  }
+
+  // a controller's state in a line, for the overlay and the logs
+  describe(sig) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c) return `${sig.ctl}: not run`;
+    const J = c.J, st = J.stages[J.stage];
+    return `${sig.ctl} stage ${J.stage + 1}/${J.stages.length}${J.next !== null ? `→${J.next + 1}` : ''} [${st.groups.map((id) => (id === sig.g ? 'this' : J.byId.get(id).kind)).join(' ')}], ` +
+      `${this.aspect(sig)}${J.waiting(sig.g) ? `, ${J.waiting(sig.g)} called` : ''}`;
+  }
+}
+
+// a placement signal's head id (src/placementAlong.js `signals`, tools/city_heads.py)
+export function keyOf(d) {
+  return `${String(d.id).split('/').pop()}@${d.at[0]}${d.dir > 0 ? '+' : '-'}`;
+}
+
+export { EXCHANGE };
