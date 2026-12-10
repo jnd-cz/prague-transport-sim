@@ -3157,6 +3157,12 @@ Review these when realism matters; most move into the build in M2.
   warned (the menu's ⚠ on 447 trips, the ride at its start and 800 m before): a one-ended car has no way back and
   driving in reverse is not implemented. The city's other trams reverse there as a stand-in (`Ways` `deadEnds`), and
   the shortest way with reversals also turned at Vysočanská (31, 13×), where the forward way round its loop is longer.
+  A run is driven by the line game's stop rules (`src/stopRules.js`, #1184): each stop's departure is the feed's call
+  matched to the route's stop in order (`callsOn`, as the other trams' times); a trip's last stop is not timed; with
+  no passengers yet a request stop is not needed. On the autopilot run 12/1 drives its first three trips (24.7 km,
+  Lehovec's and Sídliště Barrandov's turns) with 46 of 46 needed stops served, none early, 4-36 s after the
+  timetable, 0 points lost. A contact in the wire counts the switch button's and the heating's current as the line
+  game does: the autopilot passes a turn's contact on the button, which the ride did not count before.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.

@@ -10,7 +10,25 @@
 // implemented, so the run ends there for the player (`endAt`, the stop's name, for the warning). `why` says which; the
 // ride goes on free past the chain's end (src/freeRide.js).
 // Pure: no DOM. The record has the form of a route of data/city.routes.json, so src/freeRide.js follows it as it does
-// one, with the trips along it (`trips`, each its stretch [s0, s1] of the record).
+// one, with the trips along it (`trips`, each its stretch [s0, s1] of the record) and each stop's departure in the
+// timetable and trip (`stops` [[id, s, metres aside, departure or null, trip's index in `trips`], ...]; a route's
+// stops are [[id, s, metres aside], ...], tools/graph_routes.py).
+
+// The feed's calls of trip `i` (its index in day.trips; the worker's answer with ids: stopIds, callStops, calls)
+// matched in order to a route's stops ([[stop id, s], ...]): [[k (the route stop's index), departure s], ...]. A call
+// whose stop the route does not have next is skipped, as a route stop no call names (src/cityRuns.js _knots reads it too).
+export function callsOn(day, i, stops) {
+  const ids = day.stopIds, calls = day.callStops?.[i], times = day.calls?.[i], out = [];
+  if (!ids || !calls || !times) return out;
+  let j = 0;
+  for (let c = 0; c < calls.length; c++) {
+    const id = ids[calls[c]];
+    let k = j;
+    while (k < stops.length && stops[k][0] !== id) k++;
+    if (k < stops.length) { out.push([k, times[2 * c + 1]]); j = k + 1; }
+  }
+  return out;
+}
 
 // the trip `id`'s run in `day` (src/runCards.js readRuns with ids): { run, vehicle, k (its place in the vehicle) } or null
 export function runOf(day, id) {
@@ -29,10 +47,10 @@ export const forward = (Ways, graph, dir) => new Ways(graph, dir, [], { deadEnds
 // worker's answer (trips [[id, line, first, dep, last, arr, head, shape], ...]); `byShape`: Map(shape -> route of
 // data/city.routes.json); `ways`: `forward` (null: the first trip alone); `max`: the most trips chained. `endAt`: the
 // stop where the chain ends at a turn with no way forward, else null.
-const byId = new WeakMap(); // a day's trips by their id, made once a day
+const byId = new WeakMap(); // a day's trips and their indices by their id, made once a day
 export function runRoute(day, byShape, ways, id, max = Infinity) {
-  if (!byId.has(day)) byId.set(day, new Map(day.trips.map((t) => [t[0], t])));
-  const trip = byId.get(day);
+  if (!byId.has(day)) byId.set(day, { trip: new Map(day.trips.map((t) => [t[0], t])), index: new Map(day.trips.map((t, i) => [t[0], i])) });
+  const { trip, index } = byId.get(day);
   const t0 = trip.get(id);
   if (!t0) return { error: `no trip ${id} in the timetable of ${day.date}` };
   const at = runOf(day, id);
@@ -68,7 +86,9 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
     }
     const s0 = length;
     add(r.edges);
-    for (const [sid, s] of r.stops) stops.push([sid, s0 + s]);
+    // (each stop with its departure in the timetable where a call names it, and its trip's place in the chain)
+    const dep = new Map(callsOn(day, index.get(tid), r.stops));
+    r.stops.forEach(([sid, s, aside = null], q) => stops.push([sid, s0 + s, aside, dep.get(q) ?? null, trips.length]));
     trips.push({ id: tid, line: t[1], from: t[2], dep: t[3], to: t[4], arr: t[5], head: t[6], shape: t[7], s0, s1: length });
   }
   if (!why && at) why = 'the vehicle\'s last trip';

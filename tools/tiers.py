@@ -83,7 +83,7 @@ KINDS = [
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
     ("simulation", ("src/traffic.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
-                    "src/game.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js",
+                    "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/run.js",
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
