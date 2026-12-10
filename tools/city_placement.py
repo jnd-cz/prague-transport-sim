@@ -691,7 +691,7 @@ def stop_behind(net, T, w, st, target, pe, stops, places, plats, flags):
     return (cw, one, t) if t >= BEHIND else None
 
 
-def stop_things(w, srv, st, target, rec, P, plat, shelters):
+def stop_things(w, srv, st, target, rec, P, plat, shelters, said=None):
     """The stop's platform as the game reads it (tools/stop_platform.py, #1058), for its record `rec`: its widths, kind,
     band, walk lanes, its sign's pole and a rule's shelter, along the walk that placed it. `P`: its platform along the
     walk (platform_of), `plat` the platform's record."""
@@ -699,7 +699,7 @@ def stop_things(w, srv, st, target, rec, P, plat, shelters):
         e, m, _ = w.place(s)
         return [e, r2(m)]
     t = stop_platform.stop_things(w.R, srv, target, rec["vienna"], P, plat,
-                                  st.get("sign"), st.get("signOff"), shelters)
+                                  st.get("sign"), st.get("signOff"), shelters, said=said)
     out = stop_platform.record(t, at)
     if "signOff" in st:   # (the pole at the sign's own place, past the walk's end too)
         out["post"][0] = rec["sign"]
@@ -1208,7 +1208,9 @@ def load(root=ROOT):
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
             "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
-            "speedSwitches": speed_switches(rd("truth.json"))}
+            "speedSwitches": speed_switches(rd("truth.json")),
+            # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
+            "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])}}
 
 
 def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
@@ -1267,8 +1269,12 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
                 n_behind += 1
         bound = stops[s["k"]].get("platform")
         P = platform_of(s, bound)
-        out_stops.append(stop_record(w, s, t, vienna_of(w, srv, t, P), pe))
-        out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {}, d.get("shelters") or ()))
+        said, vienna = (d.get("stopPlatforms") or {}).get(sid), vienna_of(w, srv, t, P)
+        if said == "street" and vienna is None and stop_platform.own(P, t):
+            vienna = stop_platform.kerb(w.R, srv, P["s0"], P["s1"])
+        out_stops.append(stop_record(w, s, t, vienna, pe))
+        out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {},
+                                         d.get("shelters") or (), said))
     log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)

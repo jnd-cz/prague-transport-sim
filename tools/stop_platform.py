@@ -25,6 +25,9 @@ and their survey reads (tools/network.py `Stops`), along a walk of the graph in 
   stop's platform where the survey draws none, else the stand-in.
 - **A stop with no platform bound** has the timetable's: GTFS_LEN m back from 1 m past its point, its width by the
   point's offset (`gtfs_platform`).
+- **The maintainer's word** on a platform OSM draws and the survey does not (data/truth.json `stopPlatforms`, from
+  tools/city_stops_review.py's cards): `platform` keeps the strip, `ground` leaves it out (the survey's ground is the
+  platform), `street` makes the stop Vienna-type with the kerb the survey has (`kerb`).
 - **`shelterOuter`**: where a platform's shelter may stand out to: the platform's outer edge, no further than the
   survey's platform at the shelter's place (OSM's island at Palackého náměstí is 6.2 m out, the survey's 4.5 m).
 - **`band`** [from, to], m right of the track, where people stand; **`lane`**, **`wait`**: where those who got off walk
@@ -99,6 +102,21 @@ def gtfs_platform(s, off, side):
     return {"s0": s + 1 - GTFS_LEN, "s1": s + 1, "side": 1 if side == "left" else -1, "far": off, "gtfs": True}
 
 
+def kerb(R, survey, s0, s1):
+    """The kerb's offset along s0..s1, m right of the track: the first raised class out from 3.4 to 12 m, the mean over
+    the stretch, 6.0 where none (tools/placement.py vienna's measure, without its test of the lane)."""
+    found, s = [], s0 + 3
+    while s < s1 - 2:
+        off = 3.4
+        while off <= 12 + 1e-9:
+            if survey.class_at(*pl.offset(R, s, -off)) in pl.RAISED:
+                found.append(off)
+                break
+            off += 0.4
+        s += 4
+    return sum(found) / len(found) if found else 6.0
+
+
 def own(P, target):
     """Whether the platform along the walk is the stop's own: on the doors' side, over the stop zone."""
     return bool(P) and P["side"] < 0 and P["s0"] < target - ZONE[0] and P["s1"] > target - ZONE[1]
@@ -124,11 +142,12 @@ def near_shelter(shelters, x, y, hx, hy, lat):
     return False
 
 
-def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, shelters=(), tagged=None):
+def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, shelters=(), tagged=None, said=None):
     """One stop's things along the route `R` (tools/placement.py Route) at its stop point `target`: `vienna` its kerb's
     offset or None, `P` its bound platform along R (platform_along) or None, `plat` the platform's record ({area, w}),
     `sign`, `sign_off` its sign's s and its pole's offset where known, `shelters` the surveyed ones' [x, y], `tagged`
-    whether OSM tags the platform with a shelter (None: the platform's record says, `shelter`). Returns
+    whether OSM tags the platform with a shelter (None: the platform's record says, `shelter`), `said` the maintainer's
+    word on a platform the survey does not draw (data/truth.json stopPlatforms: "ground", no strip). Returns
     {inner, outer, surveyed, standIn, shelterOuter, strip, band, lane, wait, post: (s, off), shelter: (s, off, model) or None}
     (inner, outer, surveyed None where the stop has no platform of its own and is no Vienna type)."""
     cls = lambda s, lat: survey.class_at(*pl.offset(R, s, lat))  # noqa: E731
@@ -138,7 +157,7 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
         inner, outer, surveyed = vienna, vienna + 2, True
     elif osm:
         inner, outer = across(plat.get("area"), plat.get("w"), osm["far"], osm.get("gtfs"))
-        surveyed = cls((osm["s0"] + osm["s1"]) / 2, -(inner + outer) / 2) in SURVEYED
+        surveyed = said == "ground" or cls((osm["s0"] + osm["s1"]) / 2, -(inner + outer) / 2) in SURVEYED
     if osm:
         # (out to the survey's platform at the shelter's place, where it has one there)
         shelter_outer, lat, last = outer, inner + 0.5, None

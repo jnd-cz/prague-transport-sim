@@ -79,6 +79,13 @@ class Rules(unittest.TestCase):
         self.assertEqual((t["surveyed"], t["standIn"], t["strip"]), (False, False, (60.0, 100.0, 1.5, 4.5)))
         self.assertEqual(t["band"], [1.5, 4.5])
 
+    def test_the_maintainers_word_on_a_platform_the_survey_does_not_draw(self):
+        self.assertIsNone(things(Bands([]), said="ground")["strip"])               # the ground is the platform
+        self.assertTrue(things(Bands([]), said="ground")["surveyed"])
+        self.assertIsNotNone(things(Bands([]), said="platform")["strip"])
+        self.assertAlmostEqual(sp.kerb(R, Bands([(4.2, 8.0, "sidewalk")]), 60.0, 100.0), 4.2)   # a street-level stop's kerb
+        self.assertEqual(sp.kerb(R, Bands([]), 60.0, 100.0), 6.0)
+
     def test_a_vienna_type_stop_boards_from_the_sidewalk(self):
         t = things(Bands([(4.0, 8.0, "sidewalk")]), vienna=4.0, plat=None)
         self.assertEqual((t["inner"], t["outer"], t["surveyed"], t["standIn"], t["strip"]), (4.0, 6.0, True, False, None))
