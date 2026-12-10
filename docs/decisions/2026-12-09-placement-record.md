@@ -1,38 +1,40 @@
 # The placement record: one layer of where everything stands, cut by tile and by edge, edited through overlays (#1150)
 
-Status: **proposed**, its questions answered (PR #1171, 2026-12-09); measured again on batch N's data before
-acceptance. Part 2 of the order (#1147). It decides with #1149 what a tile's objects file holds,
-and builds on [the city data model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is
-the city's and what lies in a tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed
-object) and [the tile container](2026-11-06-tile-container.md) (integer differences for a tile's placed things).
+Status: **proposed**, its questions answered (PR #1171, 2026-12-09), measured on batch N's data (2026-12-10). Part 2 of
+the order (#1147). It decides with #1149 what a tile's objects file holds, and builds on [the city data
+model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is the city's and what lies in a
+tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed object) and [the tile
+container](2026-11-06-tile-container.md) (integer differences for a tile's placed things).
 
 ## Why
 
-Measured on main `aa078a8e` with snapshot 2026-12-08a (`python -P -E tools/bench/placement_record.py`, which prints
-every number here):
+Measured on main `4c71b1f8` with batch N's data (snapshot 2026-12-09a) (`python -P -E tools/bench/placement_record.py`,
+which prints every number here):
 
 - **What stands where is in eight city files, each with its own record and its own identity rule:**
 
   | file | bytes | brotli | records | identity |
   |---|---|---|---|---|
-  | `city.features.json` | 11,447,720 | 2,798,150 | 313,199 of 31 kinds (valve caps 89,480, manholes 82,294, lights on poles 59,898, inlets 26,796, catenary supports 11,471 …) | the source's, else kind, source and place to 2 m |
-  | `city.placement.json` | 1,223,396 | 167,829 | signals 716, stops 634, switches 699, crossings 5,688, roads over the track 5,380 | OSM node, GTFS stop; a switch by its trunk edge's number (`switch:2`) |
+  | `city.features.json` | 11,694,140 | 2,878,961 | 312,924 of 31 kinds (valve caps 89,480, manholes 82,294, lights on poles 59,898, inlets 26,796, catenary supports 11,256 …) | the source's, else kind, source and place to 2 m |
+  | `city.placement.json` | 2,135,330 | 407,639 | signals 716, stops 634, switches 699, crossings 5,688, roads over the track 5,380; since #1151 the overhead line's supports again, 14,238, and shelters 295 | OSM node, GTFS stop; a switch by its trunk edge's number (`switch:2`) |
   | `city.heads.json` | 2,254,723 | 235,361 | heads: tram 662, car 1,927, walkers' 3,868 | a tram head by OSM node and edge number (`9949179449@231+`); car and walkers' by OSM ways and nodes |
-  | `city.geo.json` + `city.bld.bin` | 1,623,641 + 47,310,642 | 352,459 + 9,973,394 | trees 76,737, retaining walls 42, building and bridge models 41,879 | none (the build drops the register's and the models' ids) |
+  | `city.geo.json` + `city.bld.bin` | 1,951,538 + 47,310,642 | 376,108 + 9,973,394 | trees 93,959, retaining walls 42, building and bridge models 41,879 | none (the build drops the register's and the models' ids) |
   | `city.platforms.json`, `city.stops.json` | 195,439, 91,104 | 38,617, 13,134 | platforms 677, stop points 780; stops 634 | OSM way or place; GTFS stop |
-  | `city.decks.json`, `city.structures.json` | 60,508, 64,158 | 4,874, 8,474 | intervals along edges (spans 84, tunnels 212, …), headroom 135 | edge number, OSM way |
+  | `city.decks.json`, `city.structures.json` | 60,508, 73,258 | 4,874, 8,695 | intervals along edges (spans 84, tunnels 214, …), headroom 135 | edge number, OSM way |
 
   An edge's number lives inside one build (the data model §1), so the 699 switches' and 662 tram heads' ids, and the
   111 `tramSignals` facts keyed by the heads' ids, hold only while the graph is numbered the same.
 - **The facts that place a thing are five sections of `data/truth.json` in five shapes:** `stopSigns` 126,
   `tramSignals` 111, `streetHeads` 102, `tractionPoles` 198, `features` 1 (538), each with its own importer and key.
 - **A tile brings up to eight files**, one a layer, each layer with its own layout (`tools/tile_*.py`,
-  `src/tileObjects.js`): of the 866 tiles, 285 have the ground alone, 170 seven files and 18 eight. The layers but
-  the ground are 96.8 MB (brotli: buildings 12.2 MB, features 3.76, decks 3.35, tracks 1.78, zebras 1.72, trees 0.70,
-  walls and tunnels 0.01). The page fetches each by itself.
-- **The page loads `city.placement.json` and `city.heads.json` whole** (403 kB brotli) for the rules, with the heads'
-  poles, sides and arms that only the drawing reads; the drawing has no tile of them.
-- **A record's height is the ground under it, whatever stands between:** 456 of the 11,471 catenary supports stand
+  `src/tileObjects.js`): of the 866 tiles, 278 have the ground alone, 172 seven files and 20 eight. The layers but
+  the ground are 113.8 MB (brotli: buildings 12.3 MB, decks 5.77, features 3.85, tracks 1.79, zebras 1.72, trees
+  1.30, tunnels 0.05, walls 0.01). The page fetches each by itself.
+- **The page loads `city.placement.json` and `city.heads.json` whole** (643 kB brotli) for the rules, with the heads'
+  poles, sides and arms that only the drawing reads (the drawing has no tile of them), and since #1151 the overhead
+  line's 14,238 supports, a copy of the feature layer's, for two decisions the page makes at each start: the span a
+  sign hangs from (`src/world.js:442`) and a rule's shelter kept off a surveyed one (`src/gameView.js:37`).
+- **A record's height is the ground under it, whatever stands between:** 455 of the 11,256 catenary supports stand
   more than 2 m under the rail of the track they carry, on the ground under its bridge (§3).
 
 ## 1. One record
@@ -80,13 +82,15 @@ records to it; it applies the facts (§4), gives each record its height (§3) an
 
 - **By tile, for drawing:** every record whose `at` lies in the tile, in the tile's objects file (#1149), as its
   `records` section, in the tile container's form ([its decision](2026-11-06-tile-container.md): integer differences,
-  the lattice in the header): groups by kind, source and what they stand on; in a group the records row by row, their
-  x, y and z as differences to the record before on **the group's own lattice** (the centimetre for the sources'
-  points, which come in whole centimetres; the millimetre for what a rule places by the track and at the junctions,
-  the data model §1), the heading in tenths of a degree, the ids as a prefix table and each number's difference to
-  the one before of its prefix, where they have one; the kind's own fields as JSON columns in the header. The
-  meshes, rails, decks, tunnels and zebra bars are the file's other sections, each as its layer is written today. A
-  thing that reaches over the border is its anchor's tile's, as a building is today.
+  the lattice in the header): groups by kind, source and what they stand on; in a group the records row by row, their x,
+  y and z as differences to the record before on **one lattice, the centimetre** (question 5): the sources' points come
+  in whole centimetres, and what a rule places by the track moves by at most 5 mm, which no one sees; the header names
+  the lattice, so a section that needs a finer one says so. A place that names something stays in mm (the data model §1:
+  a fact's place, a change's `was`), and the edge cut keeps its m along an edge. The heading in tenths of a degree, the
+  ids as a prefix table and each number's difference to the one before of its prefix, where they have one; the kind's
+  own fields as JSON columns in the header. The meshes, rails, decks, tunnels and zebra bars are the file's other
+  sections, each as its layer is written today. A thing that reaches over the border is its anchor's tile's, as a
+  building is today.
 - **By edge and junction, for the rules:** only the kinds a rule reads (the maintainer, #1150, 2026-12-08), in a city
   file the page and a server load whole (`city.placement.json`, format 2): per kind, its records in the order of
   their edge and the metre along it, each with its id, (edge, m, dir) on its graph and the rule's fields, so a reader
@@ -100,53 +104,58 @@ Which kinds the rules read, from what they read today: a tram's stop line (`sign
 (`stops`), a contact and an indicator (`switches`), a crossing of the track (`crossings`), a car's stop line and a
 walkers' (`heads`' `stop`). A head, its pole, the furniture, a tree, a building: drawn only.
 
-**Measured**, today's files written as the record (the bench's `build_records`): 438,199 records of 46 kinds.
+**Measured**, today's files written as the record (the bench's `build_records`): 487,543 records of 46 kinds.
 
-- **The tile cut:** 425,366 records in 638 tiles (3 of them outside the 866 of `data/tiles.json`: heads beyond the
-  tiles' reach). It stands for today's `features`, `trees` and `walls` layers (372,620 records, 4.47 MB brotli) and
-  holds 52,746 records more (the buildings' and bridge models' tables, 41,879; the heads, 6,457, with their 2,905
+- **The tile cut:** 474,710 records in 644 tiles (3 of them outside the 866 of `data/tiles.json`: heads beyond the
+  tiles' reach). It stands for today's `features`, `trees` and `walls` layers (421,965 records, 5.15 MB brotli) and
+  holds 52,745 records more (the buildings' and bridge models' tables, 41,878; the heads, 6,457, with their 2,905
   poles by rule; the stop signs, contacts and indicators) and an id for every tree, building and wall, which have
   none today. All tiles' sections in each form:
 
   | form | bytes | brotli |
   |---|---|---|
-  | JSON columns, places in mm (today's features layer, widened) | 19,764,928 | 5,100,690 |
-  | the same on the cm | 18,586,760 | 5,060,093 |
-  | places, heights and headings as int32 and int16 arrays (mm) | 16,135,638 | 5,553,048 |
-  | integer differences, every group on the mm | 8,877,852 | 4,824,406 |
-  | integer differences, every group on the cm | 8,360,985 | 4,482,298 |
-  | **integer differences, each group on its own lattice** | 8,374,219 | **4,494,241** |
-  | the same without the stand-ins' ids (trees, models, walls) | 7,878,000 | 4,062,680 |
-  | the same without any ids | 6,130,429 | 3,088,372 |
+  | JSON columns, places in mm (today's features layer, widened) | 22,910,488 | 5,902,017 |
+  | the same on the cm | 21,585,064 | 5,866,898 |
+  | places, heights and headings as int32 and int16 arrays (mm) | 18,861,146 | 6,404,358 |
+  | integer differences, every group on the mm | 10,747,759 | 5,651,238 |
+  | integer differences, every group on the cm | 10,161,423 | 5,267,238 |
+  | **integer differences, each group on its own lattice** | 10,174,585 | **5,281,675** |
+  | the same without the stand-ins' ids (trees, models, walls) | 9,443,041 | 4,627,312 |
+  | the same without any ids | 7,706,265 | 3,648,178 |
 
-  The differences are 11.9 % smaller than the JSON, and 0.6 % over today's layers for 14 % more records, every one
-  with an id. On the mm everywhere they are 7.3 % more: the sources' places are whole centimetres, so on the mm every
+  The differences are 10.5 % smaller than the JSON, and 2.5 % over today's layers for 12.5 % more records, every one
+  with an id. On the mm everywhere they are 7.0 % more: the sources' places are whole centimetres, so on the mm every
   value is a multiple of ten and every difference ten times larger, about 3.3 bits more for each of x, y and z, which
-  brotli does not win back from the varints. Plain arrays are 8.9 % larger than the JSON. A tile's section is a
-  median 4.2 kB brotli, 95th percentile 20.6 kB, largest 32.5 kB, decoded from 7.6, 38.3 and 64.5 kB.
-- **The ids are a third of the bytes** (1.41 of 4.49 MB). Each is its source's own: a prefix naming the source and
+  brotli does not win back from the varints. On the cm everywhere they are 0.3 % less than on each group's own lattice
+  (the cm for the sources' points, the mm for what a rule places), one lattice for the same bytes. Plain arrays are 8.5
+  % larger than the JSON. A tile's section is a median 5.9 kB brotli, 95th percentile 22.4 kB, largest 35.2 kB, decoded
+  from 11.2, 44.2 and 68.6 kB.
+- **The ids are near a third of the bytes** (1.56 of 5.28 MB). Each is its source's own: a prefix naming the source and
   the source's number, or where there is none, the kind and the place. Measured by leaving one family's ids out:
 
   | ids | records | e.g. | brotli | B each |
   |---|---|---|---|---|
-  | the archive survey's `objectid`, two layers numbered apart (`dtmp:`, `dtmp:ads:`) | 290,534 | `dtmp:172597` | 757,261 | 2.61 |
-  | stand-ins for the trees', models' and walls' ids (none today) | 101,300 | `tree:131293397` | 418,972 | 4.14 |
-  | a rule's: kind and place | 9,772 | `signal_pole@9887.5,731.4` | 68,213 | 6.98 |
-  | heads: OSM node and edge, way and node, crossing | 6,457 | `car@35458162+>251237` | 42,146 | 6.53 |
-  | the overhead-line supports' survey id | 7,095 | `catenary_pole:ti:1000424939919` | 14,090 | 1.99 |
-  | OSM's node | 3,921 | `osm:node/8710622942` | 7,134 | 1.82 |
+  | the archive survey's `objectid`, two layers numbered apart (`dtmp:`, `dtmp:ads:`) | 290,534 | `dtmp:172597` | 774,122 | 2.66 |
+  | stand-ins for the trees', models' and walls' ids (none today) | 150,919 | `tree:131293397` | 639,534 | 4.24 |
+  | a rule's: kind and place | 9,515 | `signal_pole@9887.5,731.4` | 64,136 | 6.74 |
+  | heads: OSM node and edge, way and node, crossing | 6,457 | `car@35458162+>251237` | 43,319 | 6.71 |
+  | the overhead-line supports' survey id | 7,095 | `catenary_pole:ti:1000424939919` | 17,060 | 2.40 |
+  | OSM's node | 3,921 | `osm:node/8710622942` | 10,326 | 2.63 |
 
   They cost because the records go row by row for their places, and a source's numbers do not follow the place (the
   archive's `objectid` is its service's row number): each id's difference to the one before is a jump. They stay in
   the tile: an overlay finds its record by id as the tile comes in, and again after the build has moved it (§4). The
-  ids a rule makes from the kind and place could be left out and made again from the record (68 kB).
+  ids a rule makes from the kind and place could be left out and made again from the record (64 kB).
 - **A record costs** 8-12 B brotli where it is a place and little else (a valve cap 8.3, a manhole 8.9, a light on a
-  pole 9.8, a gutter inlet 11.7), 14-16 B with a stand-in id and a few fields (a tree 14.4, a building's row 15.6),
-  25-108 B with a kind's own fields (a catenary support 25.1, a car head 44.4, a tram head 74.3, a shelter 108.2).
+  pole 9.8, a gutter inlet 11.7), 14-16 B with a stand-in id and a few fields (a tree 14.2, a building's row 15.6),
+  32-108 B with a kind's own fields (a catenary support 32.1 with the spans it carries, a car head 44.4, a tram head
+  74.3, a shelter 108.3).
 - **The edge cut:** 15,146 records of 8 kinds (crossings of the track 5,688, walkers' stop lines 3,868, cars' 1,927,
   stop signs 926, tram stop lines 716, indicators 696, contacts 691, stop points 634), 1.82 MB, **234 kB brotli**,
-  against 3.48 MB and 403 kB of `city.placement.json` with `city.heads.json` today: the heads' drawn half (poles,
-  sides, arms, faces) goes to the tiles. In the order of the edges it is 2 % smaller than in the build's order. The
+  against 4.39 MB and 643 kB of `city.placement.json` with `city.heads.json` today: the heads' drawn half (poles, sides,
+  arms, faces) and the supports go to the tiles. The page reads the supports today for the span a sign hangs from and a
+  rule's shelter: the build decides both, the span as the sign's `on`, the shelter as a record (#1057, #1058), so the
+  page needs no support along its route. In the order of the edges it is 2 % smaller than in the build's order. The
   5,380 roads over the track stay intervals of their edges beside it.
 
 ## 3. Heights
@@ -157,13 +166,13 @@ walkers' (`heads`' `stop`). A head, its pole, the furniture, a tree, a building:
 ground there). The ground holds one level a place, so under a bridge it is the ground below the bridge, and the page
 takes `gz` as it is: a cover or a grate lies on it (`src/streets.js:175`, where a line's own world asked
 `ground.deckOver` first, `:173`), a catenary support stands from it to the wire (`src/tileOverhead.js:107`).
-Measured: of the 416,666 drawn records with a height, 3,369 lie inside an outline of the survey's 2,229 areas of
-level 1 or more (decks, roofs, raised platforms); 2,854 of them more than 2 m under it (a median 8.1 m), 505 within
+Measured: of the 466,010 drawn records with a height, 3,345 lie inside an outline of the survey's 2,230 areas of
+level 1 or more (decks, roofs, raised platforms); 2,828 of them more than 2 m under it (a median 8.2 m), 507 within
 2 m. Some of those under are right (a manhole in the street under a viaduct, anything under a roof: 294); the
 survey's points carry no height to say which. The catenary supports answer for themselves, since each carries a
-track: **456 of 11,471 stand more than 2 m under the rail of their own track** (408 more than 5 m; 352 placed by the
+track: **455 of 11,256 stand more than 2 m under the rail of their own track** (408 more than 5 m; 351 placed by the
 rule, 94 surveyed, 10 by facts), most on the Barrandov line's viaducts (186 in the four 500 m cells round (-1750,
--4600)), on the river's bridges in the centre (73 in three cells) and near Libeňský most (27); 159 stand more than
+-4600)), on the river's bridges in the centre (73 in three cells) and near Libeňský most (27); 108 stand more than
 2 m over it. On the city's page at Trojský most's north end, the surveyed support `catenary_pole:ti:100045432804`
 (1415.7, 2649.9) is one mesh from 180.38 m, the river, to 201.33 m, with the rail at 194.22 m (the page's scene read,
 2026-12-09): from the deck it looks right, the deck hides the rest.
@@ -254,27 +263,27 @@ buildings, its signalled nodes for the heads; the tram's own kinds stay.
 
 | kinds | today | reach, m | proxy | × | the city |
 |---|---|---|---|---|---|
-| trees | 59,379 | 225 | area (road length: 3.99, 236,922) | 8.34 | 495,466 |
+| trees | 108,999 | 450 | area (road length: 2.63, 286,667) | 4.86 | 529,493 |
 | valve caps, manholes, lights on poles | 231,672 | 525 | road length | 2.43 | 563,882 |
-| buildings | 41,696 | 225 | OSM buildings | 4.95 | 206,245 |
+| buildings | 41,695 | 225 | OSM buildings | 4.95 | 206,240 |
 | gutter inlets, hydrant caps, signs, signals, poles | 52,706 | 425-525 | road length | 2.43-2.71 | 131,655 |
 | the survey's other points (transformers, hydrants, booths, clocks …) | 5,348 | 200-575 | road length | 2.33-4.31 | 14,199 |
 | OSM's benches, bins, stands, bollards, post boxes, columns | 3,921 | 75 | OSM's nodes of each kind | 1.83-7.06 | 23,257 |
-| railings, shelters, retaining walls | 4,291 | 100-125 | road length | 5.96-7.01 | 29,749 |
+| railings, shelters, retaining walls | 4,273 | 100-125 | road length | 5.96-7.01 | 29,623 |
 | heads, their poles, walkers' stop lines | 12,568 | 1,350-1,475 | OSM signalled nodes | 1.17-1.19 | 14,854 |
-| the tram's own (supports, rosettes, markers, heads, bridge models) | 24,691 | 25-225 | | 1 | 24,691 |
-| **all with a place** | **436,272** | | | | **1,503,998** |
+| the tram's own (supports, rosettes, markers, heads, bridge models) | 24,434 | 25-225 | | 1 | 24,434 |
+| **all with a place** | **485,616** | | | | **1,537,637** |
 
 - **The trees are the least known:** the register is fetched along the tracks only (`tools/geoportal.py`, cells of
-  the corridor), so its whole count is not in the snapshot. By the area round the tracks they are 495,466, by the
-  road length 236,922; the street trees follow the roads, the parks' the area. The table takes the area, the larger.
-- **The tiles' record sections:** 4.49 MB brotli today, about **16.1 MB for the city** (the kinds' sections
-  grow 3.59×). The buildings' meshes grow with the buildings (×4.95; 12.2 MB brotli today); the ground is #1149's.
+  the corridor), so its whole count is not in the snapshot. By the area round the tracks they are 529,493, by the
+  road length 286,667; the street trees follow the roads, the parks' the area. The table takes the area, the larger.
+- **The tiles' record sections:** 5.28 MB brotli today, about **17.0 MB for the city** (the kinds' sections
+  grow 3.22×). The buildings' meshes grow with the buildings (×4.95; 12.3 MB brotli today); the ground is #1149's.
 - **The edge cut:** 15,146 records today, about **16,209 for the city, about 250 kB brotli**: it grows with the
   track and the signalled junctions, not with the furniture, so the browser and a server keep it whole. Buses and
   trolleybuses add their stop points and stop lines (OSM has 2,968 bus stops in Prague).
 - **What the browser keeps** (#339): the edge cut whole, with the graph; the records of the tiles in its window, each
-  tile a median 386 records, 95th percentile 1,952, largest 3,042, decoded into typed arrays of their places (x, y,
+  tile a median 508 records, 95th percentile 2,042, largest 3,074, decoded into typed arrays of their places (x, y,
   z as Int32, 12 B a record: 37 kB for the largest tile) beside their ids and fields, and cached with its tile.
 
 ## What carries it out
@@ -295,7 +304,7 @@ record is accepted.
    lists are as before.
 2. **What a record stands on, decided by the build** (§3): opened as #1174 and put first, on today's feature layer
    (the maintainer, question 4; the order's step 1 beside #1145): `on` per record, its height from it; the deck rule
-   calibrated on the 456 supports and a review set by rule and sample of the survey's points inside decks. Done when
+   calibrated on the 455 supports and a review set by rule and sample of the survey's points inside decks. Done when
    no support stands more than 2 m under its own rail without a reason logged, and the pictures at Trojský most and
    the Barrandov viaduct show the supports and the covers on the deck.
 3. **The facts that place a thing in the one change shape**: `stopSigns` (126), `tramSignals` (111), `streetHeads`
@@ -317,9 +326,11 @@ record is accepted.
 - **#1057** (the signals and signs the page adds): each is a kind of the record (a distant signal, a contact, an
   indicator, a switch's signs and plates, a speed switch's registration, a feed section's end), written by
   `city_placement.py` into the record, named by the switch or signal it serves; the drawn ones in the tile, the read
-  ones in the edge cut too.
+  ones in the edge cut too. A sign hung from the overhead line names its span as `on`, decided by the build, so the
+  supports leave `city.placement.json` (#1151 put them there for the page to hang its signs at each start).
 - **#1058** (platforms and stops both ways): the stop points, signs, shelters with their model and the platforms'
   letters are records; the widths, sides and the walking band stay the platform's (an area of `city.platforms.json`).
+  A rule's shelter is placed by the build beside the surveyed ones, so `city.placement.json` `shelters` goes too.
 - **#1035** (heads where they stand): a head is three records, the head drawn on its pole, its pole (shared by the
   heads of one controller on one approach and side), its stop line read by the rules; `city.heads.json` goes into the
   record, and the junctions name their heads and stop lines by id.
@@ -334,7 +345,7 @@ record is accepted.
 
 ## Questions for the maintainer
 
-Answered (the maintainer, PR #1171, 2026-12-09: "Agree with the recommended answers").
+Questions 1-4 answered (the maintainer, PR #1171, 2026-12-09: "Agree with the recommended answers"); 5 open.
 
 1. ~~**A record a rule makes is named by what it serves**, not by where the rule put it.~~ **Answered:** yes. A
    contact by its switch, a stop point by its stop, a tram's stop line by its signal; only a record that serves
@@ -348,3 +359,8 @@ Answered (the maintainer, PR #1171, 2026-12-09: "Agree with the recommended answ
 4. ~~**What stands on a deck, first.**~~ **Answered:** yes, as its own issue on today's feature layer, before the
    record is written: #1174, on the order's step 1 beside #1145, since it comes with the switch from line files to
    the city's tiles (the maintainer, 2026-12-09).
+5. **One lattice for the tile cut, the centimetre** (§2; asked 2026-12-10, after the question whether the mm everywhere
+   would be simpler): one lattice is as simple either way; on the mm the sections are 7.0 % larger (5.65 against
+   5.28 MB brotli today, about 1.2 MB more for the city), since the sources' places are whole centimetres and every
+   difference grows tenfold; on the cm they are 0.3 % smaller than on each group's own, and a rule's place moves by
+   at most 5 mm. Recommended: the cm, the header naming it.

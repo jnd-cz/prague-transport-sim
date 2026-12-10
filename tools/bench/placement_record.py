@@ -96,7 +96,7 @@ def pct(v, q):
 def file_kinds(name, j):
     """{list: records} of a city file, as the placement record would count them."""
     if name == "placement":
-        return {k: len(j[k]) for k in ("signals", "stops", "switches", "crossings", "roads")}
+        return {k: len(j[k]) for k in ("signals", "stops", "switches", "crossings", "roads", "supports", "shelters") if k in j}
     if name == "features":
         c = Counter()
         for g in j["groups"]:
