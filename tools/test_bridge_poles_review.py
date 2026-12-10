@@ -45,6 +45,13 @@ class Cards(unittest.TestCase):
         self.assertEqual({q["label"] for q in c[1]["lines"]}, {"the bridge's track", "the deck's outline (the survey)"})
         self.assertEqual(c[0]["place_options"], {B.POLES: "many"})
 
+    def test_a_card_lies_at_its_bridges_rail(self):
+        # (#1174: the rail's height at the track point nearest the card's middle, the edge's samples every 2 m)
+        pieces = B.bridge_pieces(self.lines, [[[100.0, 260.0]]], edges=True)
+        cards = [{"x": 150.0, "y": 40.0}, {"x": 201.0, "y": 0.0}]
+        B.rail_heights(cards, pieces, {"step": 2, "z": [[200000 + 10 * k for k in range(201)]]})
+        self.assertEqual([c["z"] for c in cards], [200.75, 201.0])
+
     def test_a_right_answer_confirms_the_builds_guesses_only(self):
         card = {"id": "bridge@a", "x": 0, "y": 0, "supports": [[1, 2, "rule:placement"], [3, 4, "dtmpoints:lamp"],
                                                               [5, 6, "dtm-ti-wms"], [7, 8, "truth"], [9, 9, "dtmpoints"]]}

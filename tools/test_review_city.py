@@ -155,7 +155,7 @@ def main():
               R.select(R.list.indexOf(far));
               const held = await wait(() => G.lookups.has(k) && !R.hlSoon && !R.views.marksSoon);
               await new Promise((ok) => setTimeout(ok, 200));
-              const pins = R.hl.children.filter((o) => o.geometry.type === 'CylinderGeometry').map((o) => [o.position.x, -o.position.z, o.position.y]);
+              const pins = R.hl.children.filter((o) => o.geometry?.type === 'CylinderGeometry').map((o) => [o.position.x, -o.position.z, o.position.y]);
               const view = (R.views.markGroup || R.views.group).children.filter((o) => o.isPoints).map((o) => { const a = o.geometry.attributes.position.array; return [a[0], -a[2], a[1]]; });
               const ground = (p) => G.lookup.height(p[0], p[1]);
               // (the track sources' layer on the rails' own heights, an edge 2 km off included: its first point 0.3 m over its rail)

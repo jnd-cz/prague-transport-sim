@@ -63,15 +63,33 @@ SOURCES = {   # a support's source in data/city.features.json: its mark's colour
 LAMP = ("#806a00", "a lamp post (carrying nothing now)")
 
 
-def bridge_pieces(lines, spans, shortest=BRIDGE_MIN):
-    """The bridges' track as shapely lines: each edge's bridge runs of `shortest` m and more."""
+def bridge_pieces(lines, spans, shortest=BRIDGE_MIN, edges=False):
+    """The bridges' track as shapely lines: each edge's bridge runs of `shortest` m and more; with `edges`, (edge, m
+    along it where the piece starts, the line) each."""
     from shapely.ops import substring
     out = []
     for e, rs in enumerate(spans or ()):
         for u, v, *_ in rs or ():
             if v - u >= shortest and lines[e] is not None:
-                out.append(substring(lines[e], u, v))
+                q = substring(lines[e], u, v)
+                out.append((e, u, q) if edges else q)
     return out
+
+
+def rail_heights(cards, pieces, heights):
+    """Each card's `z`: the rail's height (data/city.heights.json) at the bridge's track point nearest its middle, so
+    that review mode lays the card's pins and its flat photo at the bridge's height, not at the ground under it (the
+    river under Palackého most, 11 m down, #1174). `pieces`: bridge_pieces(..., edges=True)."""
+    import shapely
+    for c in cards:
+        p = shapely.Point(c["x"], c["y"])
+        e, u, q = min(pieces, key=lambda t: t[2].distance(p))
+        z = heights["z"][e]
+        if not z:
+            continue
+        k = min(len(z) - 1, round((u + q.project(p)) / heights["step"]))
+        if z[k] is not None:
+            c["z"] = round(z[k] / 1000, 2)
 
 
 def bridge_names(frame):
@@ -190,11 +208,14 @@ def write_set(root=ROOT):
     lines, sources, F, _ = PR.load(root)
     with open(os.path.join(root, "data", "city.structures.json"), encoding="utf-8") as f:
         st = json.load(f)
-    pieces = bridge_pieces(lines, st["bridges"])
+    with_edges = bridge_pieces(lines, st["bridges"], edges=True)
+    pieces = [q for *_, q in with_edges]
     sup, lamps = supports(root)
     with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
         decks = catenary.Decks.of(json.load(f)["areas"])
     found = cards(pieces, sup, lamps, decks, F, PR.platform_names(root), bridges=bridge_names(F))
+    with open(os.path.join(root, "data", "city.heights.json"), encoding="utf-8") as f:
+        rail_heights(found, with_edges, json.load(f))
     # (the squares where the build guesses most first: the rule's poles and the lamp posts it lets carry the wire)
     found.sort(key=lambda c: -sum(1 for *_, s in c["supports"] if s in CONFIRMS))
     if os.path.exists(os.path.join(root, "raw", "ipr-dsm", "DSM", "DSM_1m_voda.tif")):
