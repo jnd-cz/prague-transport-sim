@@ -295,6 +295,12 @@ def versions(names):
 
 # ---- the traced run (a child process) ----
 
+# (a thread in a tracer's own bookkeeping: one flag for every tracer of the process, so that one tracer's reads of a
+# file, to hash it or to know its text, are no reads for another. A traced step's worker that traces what its squares
+# read, tools/street_profile.py city_square, has two, #1208)
+_BUSY = threading.local()
+
+
 class _Tracer:
     """What one process reads and writes under root, from its install() on; its multiprocessing children run under a
     tracer of their own (`child` below) and leave their part beside the step's record, merged at the end."""
@@ -303,7 +309,7 @@ class _Tracer:
         self.root, self.record = os.path.abspath(root), record
         self.hashes = Hashes(self.root, os.path.join(cache_dir(self.root), "hashes.json"))
         self.inputs, self.lists, self.written, self.removed, self.moved = {}, {}, set(), set(), set()
-        self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), threading.local(), True, False, []
+        self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
 
@@ -332,9 +338,12 @@ class _Tracer:
                         s["texts"].append(t)
 
     def parsed(self, src, obj):
-        """obj as json.loads(src) gave it: a Sections that notes its keys when src is a sectioned file's text."""
+        """obj as json.loads(src) gave it: a Sections that notes its keys when src is a sectioned file's text. One that
+        a tracer installed before this one made is wrapped again without being read, and hears every note of this
+        one's (#1208: two tracers in a process each keyed data/truth.json whole)."""
         if not isinstance(obj, dict) or not self.on or getattr(self.busy, "v", False):
             return obj
+        inner = obj._note if isinstance(obj, Sections) else None
         for s in self.sec.values():
             if any(len(t) == len(src) and t == src for t in s["texts"] if type(t) is type(src)):
                 with self.lock:
@@ -346,7 +355,10 @@ class _Tracer:
                             s["keys"].add(k)
                         else:
                             s["all"] = True
-                return Sections(obj, note)
+                    if inner is not None:
+                        inner(k)
+                # (its entries taken past its own methods: dict.copy and dict() go through keys(), a whole read)
+                return Sections(dict(dict.items(obj)) if inner is not None else obj, note)
         return obj
 
     def sections(self):
@@ -428,8 +440,10 @@ class _Tracer:
         for n in ("exists", "isfile", "isdir", "getsize", "getmtime"):
             setattr(os.path, n, probe(getattr(os.path, n)))
 
+        before = json.loads  # (the plain one, or a tracer's installed before this one: its parse is noted too)
+
         def loads(s, *a, **k):  # (json.load reads the file and calls loads: one parse, seen once)
-            return self.parsed(s, _loads(s, *a, **k))
+            return self.parsed(s, before(s, *a, **k))
 
         def load(fp, *a, **k):
             return loads(fp.read(), *a, **k)
