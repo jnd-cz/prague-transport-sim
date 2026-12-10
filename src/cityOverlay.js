@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The dev overlay on the city's page (F8, `?debug`; #1166): src/debugOverlay.js's markers, in its colours, from the city's
+// files instead of a line's. Drawn over everything (no depth test) but the placeholders, which stand in the world.
+//   along the ride's route (made again with it, src/rideLists.js):
+//     magenta ball / bar   tram signal head / where the tram stops for it (s − 3)
+//     white bar            a road, footway or crossing over the track (data/city.placement.json): its near edge
+//     green bars / ball    platform start and end / where the tram front stops for passengers
+//   every edge of the city's graph:
+//     orange / olive /     track not from the current DTM (DI): OpenStreetMap / the archived DTMP axes / the
+//       pink line          orthophoto (data/city.graph.json `src`), 0.4 m up
+//     cyan / blue /        heights not measured on the track (data/city.heights.json `src`): the curve across a short
+//       yellow / red line  hold / the maintainer's reviewed span / the lidar / the game's surface profile, 0.6 m up
+//   on each tile the ground holds (the city's junction heads fetched with the first toggle):
+//     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
+//       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
+//     yellow ball          a car's signal head (its pole)
+//     posts, boxes         the feature kinds no model draws yet (src/features.js PLACEHOLDER), as the line's overlay
+// Not here, the city's files having none yet: the lowered kerbs, OSM's stop-line nodes, what holds each standing car
+// (the free ride has no traffic), the diagnostic speed boards.
+import * as THREE from 'three';
+import { PLACEHOLDER, yaw } from './features.js';
+import { shelterOf } from './platforms.js';
+import { PlacementAlong } from './placementAlong.js';
+
+const MM = 1000;
+const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
+const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface: 0xff3030 };
+const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
+
+// a road edge's points (m) from data/city.roads.json (flat mm, each point after the first the difference from the one
+// before, as the track graph's: src/trackGraph.js)
+function roadPoints(roads, e) {
+  const f = roads.edges.xy[e], out = [];
+  let x = 0, y = 0;
+  for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; out.push([x / MM, y / MM]); }
+  return out;
+}
+// the point `d` m along points `p`, and the heading there
+function along(p, d) {
+  for (let i = 1; i < p.length; i++) {
+    const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay);
+    if (d <= l || i === p.length - 1) {
+      const u = l ? Math.min(1, Math.max(0, d / l)) : 0;
+      return { x: ax + (bx - ax) * u, y: ay + (by - ay) * u, hx: l ? (bx - ax) / l : 1, hy: l ? (by - ay) / l : 0 };
+    }
+    d -= l;
+  }
+  return null;
+}
+
+// `ctx`: { ride (src/freeRide.js), lists (src/rideLists.js, or null), placement (data/city.placement.json, or null), graph
+// (src/trackGraph.js), graphFile and heights (data/city.graph.json and data/city.heights.json as read), tiles (the
+// ground's GroundTiles), objects (src/tileObjects.js, or null), load (the page's loader: `get(url)`) }
+export function createCityOverlay(scene, ctx) {
+  const mats = {}, lineMats = {};
+  const mat = (c) => (mats[c] ||= new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, opacity: 0.9 }));
+  const lineMat = (c) => (lineMats[c] ||= new THREE.LineBasicMaterial({ color: c, depthTest: false }));
+  const geo = { ball: new THREE.SphereGeometry(0.9, 10, 8), bar: new THREE.BoxGeometry(3, 0.2, 0.6), wide: new THREE.BoxGeometry(5, 0.25, 0.6) };
+  const { ride, graph, tiles } = ctx;
+  let root = null, route = null, routeMade = -1, junctions = null, asked = false;
+  const perTile = new Map(); // ground tile key -> { group, feats: whether its features were drawn }
+  // (what is drawn, by layer: the route's and the edges' as last made, the tiles' summed over the tiles drawn)
+  let routeN = {}, edgeN = {};
+
+  const dispose = (g) => g.traverse((o) => o.userData.dispose?.());
+  const add = (g, shape, color, x, y, z, ry = 0) => {
+    const m = new THREE.Mesh(geo[shape], mat(color));
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    m.renderOrder = 999;
+    g.add(m);
+  };
+  // (a colour's polylines as one set of segments: one draw each, not one a stretch)
+  const segments = (g, byColor) => {
+    for (const [c, a] of byColor) {
+      const line = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(a, 3)), lineMat(+c));
+      line.renderOrder = 999;
+      line.frustumCulled = false;
+      line.userData.dispose = () => line.geometry.dispose();
+      g.add(line);
+    }
+  };
+
+  // what the ride's route meets: its signals, the roads and crossings over it, its stops
+  function buildRoute() {
+    const g = new THREE.Group(), L = ctx.lists, n = { signal: 0, conflict: 0, stop: 0 };
+    const across = (s, shape, color, lift) => {
+      const [x, y, z] = ride.at(s), [hx, hy] = ride.heading(s, 3);
+      add(g, shape, color, x, z + lift, -y, Math.atan2(-hx, hy));
+    };
+    for (const sg of L?.signals || []) {
+      const o = ride.offset(sg.s, -2.4); // (the head the page stands there, src/cityDrive.js setPosts)
+      add(g, 'ball', 0xff00ff, o.x, o.z + 1.5, -o.y);
+      across(sg.s - 3, 'wide', 0xff00ff, 0.3);
+      n.signal++;
+    }
+    if (ctx.placement) {
+      const A = new PlacementAlong(ride.route);
+      for (const r of A.roads(ctx.placement.roads)) { across(r.s - (r.half || 1.5), 'wide', 0xffffff, 0.15); n.conflict++; }
+      for (const s of A.crossings(ctx.placement.crossings)) { across(s - 2, 'wide', 0xffffff, 0.15); n.conflict++; }
+    }
+    for (const st of L?.stops || []) {
+      if (st.p0 !== undefined && st.p0 !== null) across(st.p0, 'wide', 0x22cc55, 0.5);
+      if (st.p1 !== undefined && st.p1 !== null) across(st.p1, 'wide', 0x22cc55, 0.5);
+      const [x, y, z] = ride.at(st.target);
+      add(g, 'ball', 0x22cc55, x, z + 2.5, -y);
+      n.stop++;
+    }
+    routeN = n;
+    return g;
+  }
+
+  // every edge's track not from DI, and its heights not measured on it
+  function buildEdges() {
+    const g = new THREE.Group(), src = ctx.graphFile?.edges.src || [], H = ctx.heights, n = { track: 0, height: 0 }, byColor = new Map();
+    // (a stretch of an edge, a point each 2 m at the track's height and `lift` over it, as segments of its colour)
+    const stretch = (e, from, to, lift, c) => {
+      const a = byColor.get(c) || byColor.set(c, []).get(c), k = Math.max(1, Math.ceil((to - from) / 2));
+      let prev = null, any = false;
+      for (let i = 0; i <= k; i++) {
+        const off = from + ((to - from) * i) / k, [x, y] = graph.pointAlong(e, 0, off), z = ride._z(e, off);
+        const q = Number.isFinite(z) ? [x, z + lift, -y] : null;
+        if (prev && q) { a.push(...prev, ...q); any = true; }
+        prev = q;
+      }
+      return any;
+    };
+    for (let e = 0; e < src.length; e++) {
+      const c = TRACK_SRC[src[e]];
+      if (c === undefined) continue;
+      if (stretch(e, 0, graph.length[e], 0.4, c)) n.track++;
+    }
+    for (let e = 0; H?.src && e < H.src.length; e++) {
+      for (const [from, to, s] of H.src[e] || []) {
+        const c = HEIGHT_SRC[s];
+        if (c === undefined) continue;
+        if (stretch(e, from, Math.min(to, graph.length[e]), 0.6, c)) n.height++;
+      }
+    }
+    segments(g, byColor);
+    edgeN = n;
+    return g;
+  }
+
+  // the junction heads and the roads their stop lines lie on: fetched once, with the first toggle
+  async function readJunctions() {
+    asked = true;
+    try {
+      const [h, r] = await Promise.all(['data/city.heads.json', 'data/city.roads.json'].map(async (u) => {
+        const res = await ctx.load.get(u);
+        if (!res.ok) throw new Error(`${u}: ${res.status}`);
+        return res.json();
+      }));
+      if (h.graph !== graph.build) throw new Error(`data/city.heads.json is of graph build ${h.graph}, data/city.graph.json is ${graph.build}`);
+      if (h.roads && r.build !== h.roads) console.warn(`debug overlay: data/city.heads.json is of roads ${h.roads}, data/city.roads.json is ${r.build}: the stop lines may stand off their roads`);
+      // (each car head by the ground tile of its pole and of its stop line)
+      const byTile = new Map(), put = (key, rec) => { if (!byTile.has(key)) byTile.set(key, []); byTile.get(key).push(rec); };
+      for (const hd of h.heads) {
+        if (hd.kind !== 'car') continue;
+        if (hd.pole) put(tiles.keyAt(hd.pole[0], hd.pole[1]), { pole: hd.pole });
+        if (hd.stop && r.edges.xy[hd.stop[0]]) {
+          const q = along(roadPoints(r, hd.stop[0]), hd.stop[1] / MM);
+          if (q) put(tiles.keyAt(q.x, q.y), { stop: q, src: hd.stopSrc });
+        }
+      }
+      junctions = byTile;
+      for (const [k, t] of perTile) { dispose(t.group); root?.remove(t.group); perTile.delete(k); } // (drawn again with them)
+    } catch (e) { console.warn('debug overlay: the city\'s junction heads not read', e); junctions = new Map(); }
+  }
+
+  // a ground tile's markers: its car heads and stop lines, and its placeholders where the tile's objects are read
+  function buildTile(key) {
+    const g = new THREE.Group(), ground = (x, y) => tiles.lookup.height(x, y), n = { carHead: 0, carStop: 0, placeholder: 0 };
+    for (const j of junctions?.get(key) || []) {
+      if (j.pole) {
+        const z = ground(j.pole[0], j.pole[1]);
+        if (z === null || z === undefined) continue;
+        add(g, 'ball', 0xffee00, j.pole[0], z + 3.2, -j.pole[1]);
+        n.carHead++;
+      } else {
+        const q = j.stop, z = ground(q.x, q.y);
+        if (z === null || z === undefined) continue;
+        add(g, 'bar', STOP_SRC[j.src] ?? 0xffffff, q.x, z + 0.3, -q.y, Math.atan2(-q.hx, q.hy));
+        n.carStop++;
+      }
+    }
+    const feats = ctx.objects?.feats?.get(key);
+    const m = new THREE.Matrix4(), rot = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (const kind of feats?.kinds() || []) {
+      const ph = PLACEHOLDER[kind], list = ph ? feats.of(kind) : [];
+      if (!list.length) continue;
+      const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
+      const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
+      const byShelter = kind === 'shelter'; // (src/platforms.js shelterOf: drawn cyan, ambiguous orange, rejected red)
+      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
+      list.forEach((o, i) => {
+        rot.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
+        const z = o.gz ?? ground(o.x, o.y) ?? 0;
+        m.compose(new THREE.Vector3(o.x, z, -o.y), rot, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
+        mesh.setMatrixAt(i, m);
+        if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : k.ambiguous ? 0xff9a00 : ph.color)); }
+      });
+      mesh.name = `placeholder:${kind}`;
+      mesh.computeBoundingSphere();
+      mesh.userData.dispose = () => { shape.dispose(); mesh.material.dispose(); };
+      g.add(mesh);
+      n.placeholder += list.length;
+    }
+    return { group: g, feats: !!feats, n };
+  }
+
+  // each frame while on: the route's markers where the route was made again, a tile's where it came or went
+  function update() {
+    if (!root) return;
+    const made = ctx.lists ? ctx.lists.made : ride.made;
+    if (made !== routeMade) {
+      if (route) { dispose(route); root.remove(route); }
+      route = buildRoute();
+      root.add(route);
+      routeMade = made;
+    }
+    if (!junctions) return; // (until the heads are read: the tiles' markers come with them)
+    for (const key of tiles.drawn.keys()) {
+      const t = perTile.get(key);
+      if (t && (t.feats || !ctx.objects?.feats?.has(key))) continue;
+      if (t) { dispose(t.group); root.remove(t.group); }
+      const n = buildTile(key);
+      root.add(n.group);
+      perTile.set(key, n);
+    }
+    for (const [key, t] of perTile) if (!tiles.drawn.has(key)) { dispose(t.group); root.remove(t.group); perTile.delete(key); }
+  }
+
+  const api = {
+    get on() { return !!root; },
+    // what is drawn, by layer (for the page's test and the console: window.ride.overlay.counts)
+    get counts() {
+      if (!root) return {};
+      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, tiles: perTile.size };
+      for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
+      return out;
+    },
+    toggle() {
+      if (root) {
+        dispose(root);
+        scene.remove(root);
+        root = route = null;
+        routeMade = -1;
+        perTile.clear();
+        return false;
+      }
+      root = new THREE.Group();
+      root.add(buildEdges());
+      scene.add(root);
+      if (!asked) api.ready = readJunctions();
+      update();
+      return true;
+    },
+    update,
+    ready: Promise.resolve(),
+  };
+  return api;
+}

@@ -49,6 +49,7 @@ import { keptValue } from './menu.js';
 import { cityPlatforms, PlayerWays } from './ridePlan.js';
 import { RideGuide } from './rideGuide.js';
 import { actionOf } from './keys.js';
+import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
 
 const STEP = 1 / 60;  // s: the simulation's step
@@ -66,8 +67,9 @@ function panel() {
   return d;
 }
 
-// `at`: [x, y] or null; `ground`: src/cityMain.js cityGround; `tick(now)`: the tiles' and landmarks' frame
-export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, at, dir = 0, draw }) {
+// `at`: [x, y] or null; `ground`: src/cityMain.js cityGround; `tick(now)`: the tiles' and landmarks' frame; `objects`: the
+// tiles' objects (src/tileObjects.js) or null; `files`: data/city.graph.json and data/city.heights.json as read
+export async function driveCity({ load, scene, camera, renderer, world, tiles, graph, tracks, step, at, dir = 0, draw, objects = null, files = {} }) {
   const tram = new Tram(1);
   // a timetable's route asked for (`&route=`): its record and its stops' names
   const asked = new URLSearchParams(location.search).get('route');
@@ -217,7 +219,10 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     e.preventDefault();
     if (!e.repeat && !game.paused) { game.throwSwitch(); remade(); }
   }, true);
-  const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle() {} } });
+  // the dev overlay (F8, `?debug`): the line game's markers from the city's files (src/cityOverlay.js, #1166)
+  const overlay = createCityOverlay(scene, { ride, graph, tiles, objects, load, graphFile: files.graph, heights: files.heights,
+    get lists() { return lists; }, get placement() { return placement; } });
+  const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => false, sheet: () => hud.panel.toggleSheet() });
   const pad = new Gamepad({
     onConnect: (id) => game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
@@ -292,6 +297,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     : platform ? `free ride: at platform ${platform.id} (${platform.name} ${platform.code}), edge ${start.edge}${guide ? `; to ${toName}: ${guide.way ? `${(guide.way.length / 1000).toFixed(1)} km, ${guide.way.switches} facing switches` : `no way (${guide.why})`}` : ''}; opened on ${opened.tiles} tiles`
     : `free ride: on edge ${start.edge}, ${start.d.toFixed(1)} m from the place asked for; opened on ${opened.tiles} tiles`);
   load.finish();
+  if (params.has('debug')) overlay.toggle();
 
   let then = performance.now(), owed = 0, clock = 0, hudTimer = 0;
   // the ride's line: on a timetable's route the line, where it goes and its next stop (off it, why); the clock and the
@@ -350,13 +356,14 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (hudTimer <= 0) { hudTimer = 1 / 30; hud.update(game, game.opts); box.textContent = text(); }
     $('pausePanel').classList.toggle('show', game.paused);
     tiles.tick(now, camera, null, 0, scene.fog.far);
+    overlay.update();
     draw();
     renderer.render(scene, camera);
     if (mirrorShown()) mirror.draw(now, !game.paused, poseOurMirror, model);
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
   window.ride = api;

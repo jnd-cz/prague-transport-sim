@@ -161,6 +161,7 @@ export class TileObjects {
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
     this.held = new Map();  // key -> the tile's meshes
+    this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
     this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
@@ -255,11 +256,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else this._drop(ms); })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -296,12 +297,13 @@ export class TileObjects {
     const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(LAYERS.map((layer) => (t[layer] && this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
+    const feats = ft ? new Features(ft.header) : null;
+    if (feats) this.feats.set(key, feats);
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
-      const feats = ft ? new Features(ft.header) : null;
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
       const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
