@@ -105,8 +105,16 @@ class Record(unittest.TestCase):
         self.assertEqual(got["bench"], [("osm:node/2", 11.0, 21.0, 200.6, 90.0)])
         # a rule's record by the track on the mm; an id with no number kept as text
         self.assertEqual(got["tram_head"], [("signal@1", 12.0, 22.0, 201.0, 45.0)])
-        self.assertEqual(pr.lattice("tram_head"), 0.001)
-        self.assertEqual(pr.lattice("manhole"), 0.01)
+
+    def test_a_group_is_on_the_cm_only_where_its_source_gives_the_cm(self):
+        survey = [pr.rec("dtmp:1", "manhole", "dtmpoints", 10.01, 20.02, 200.5), pr.rec("dtmp:2", "manhole", "dtmpoints", 30.0, 5.0, None)]
+        self.assertEqual(pr.lattice(survey), 0.01)
+        ruled = survey + [pr.rec("catenary_pole:rule:1", "manhole", "dtmpoints", 10.012, 20.02, 200.5)]
+        self.assertEqual(pr.lattice(ruled), 0.001)
+        self.assertEqual(pr.lattice([pr.rec("a", "manhole", "dtmpoints", 1.0, 2.0, 200.475)]), 0.001)
+        # a rule's support off the cm, of a kind the rules don't read, reads back to the mm (it was rounded to the cm)
+        pole = [pr.rec("catenary_pole:rule:-1.234,5.678", "catenary_pole", "rule:placement", 1.234, 5.678, 201.004)]
+        self.assertEqual(read_differences(pr.section(pole, 0.0, 0.0))["catenary_pole"][0][1:4], (1.234, 5.678, 201.004))
 
     def test_two_prefixes_in_a_group_number_apart(self):
         recs = [pr.rec("dtmp:500", "manhole", "dtmpoints", 1.0, 1.0, 1.0), pr.rec("dtmp:ads:7", "manhole", "dtmpoints", 2.0, 1.0, 1.0),

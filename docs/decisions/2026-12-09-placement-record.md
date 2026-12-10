@@ -1,6 +1,6 @@
 # The placement record: one layer of where everything stands, cut by tile and by edge, edited through overlays (#1150)
 
-Status: **proposed**, its questions answered (PR #1171, 2026-12-09), measured on batch N's data (2026-12-10). Part 2 of
+Status: **proposed**, its questions answered (PR #1171, 2026-12-09 and 10), measured on batch N's data. Part 2 of
 the order (#1147). It decides with #1149 what a tile's objects file holds, and builds on [the city data
 model](2026-11-29-city-data-model.md) (identity by place or a source's ID, §1; what is the city's and what lies in a
 tile, §3), [the feature layer](2026-11-28-feature-layer.md) (one record per placed object) and [the tile
@@ -83,14 +83,15 @@ records to it; it applies the facts (§4), gives each record its height (§3) an
 - **By tile, for drawing:** every record whose `at` lies in the tile, in the tile's objects file (#1149), as its
   `records` section, in the tile container's form ([its decision](2026-11-06-tile-container.md): integer differences,
   the lattice in the header): groups by kind, source and what they stand on; in a group the records row by row, their x,
-  y and z as differences to the record before on **one lattice, the centimetre** (question 5): the sources' points come
-  in whole centimetres, and what a rule places by the track moves by at most 5 mm, which no one sees; the header names
-  the lattice, so a section that needs a finer one says so. A place that names something stays in mm (the data model §1:
-  a fact's place, a change's `was`), and the edge cut keeps its m along an edge. The heading in tenths of a degree, the
-  ids as a prefix table and each number's difference to the one before of its prefix, where they have one; the kind's
-  own fields as JSON columns in the header. The meshes, rails, decks, tunnels and zebra bars are the file's other
-  sections, each as its layer is written today. A thing that reaches over the border is its anchor's tile's, as a
-  building is today.
+  y and z as differences to the record before on **the lattice its source gives** (the maintainer, question 5): the
+  centimetre where every place and height of the group comes in whole centimetres (the survey, the registers, the
+  models, OSM's as the build rounds it), else the millimetre (the data model §1: what a rule computes, or the build
+  moves, as a rosette put on its wall). The build reads it from the places, so nothing is rounded, and the header names
+  it. A place that names something stays in mm (a fact's place, a change's `was`), and the edge cut keeps its m along an
+  edge. The heading in tenths of a degree, the ids as a prefix table and each number's difference to the one before of
+  its prefix, where they have one; the kind's own fields as JSON columns in the header. The meshes, rails, decks,
+  tunnels and zebra bars are the file's other sections, each as its layer is written today. A thing that reaches over
+  the border is its anchor's tile's, as a building is today.
 - **By edge and junction, for the rules:** only the kinds a rule reads (the maintainer, #1150, 2026-12-08), in a city
   file the page and a server load whole (`city.placement.json`, format 2): per kind, its records in the order of
   their edge and the metre along it, each with its id, (edge, m, dir) on its graph and the rule's fields, so a reader
@@ -118,37 +119,38 @@ walkers' (`heads`' `stop`). A head, its pole, the furniture, a tree, a building:
   | the same on the cm | 21,585,064 | 5,866,898 |
   | places, heights and headings as int32 and int16 arrays (mm) | 18,861,146 | 6,404,358 |
   | integer differences, every group on the mm | 10,747,759 | 5,651,238 |
-  | integer differences, every group on the cm | 10,161,423 | 5,267,238 |
-  | **integer differences, each group on its own lattice** | 10,174,585 | **5,281,675** |
-  | the same without the stand-ins' ids (trees, models, walls) | 9,443,041 | 4,627,312 |
-  | the same without any ids | 7,706,265 | 3,648,178 |
+  | integer differences, every group on the cm (rounding 9,121 places) | 10,161,423 | 5,267,238 |
+  | **integer differences, each group on the lattice its source gives** | 10,175,003 | **5,280,660** |
+  | the same without the stand-ins' ids (trees, models, walls) | 9,443,395 | 4,625,709 |
+  | the same without any ids | 7,706,651 | 3,645,558 |
 
   The differences are 10.5 % smaller than the JSON, and 2.5 % over today's layers for 12.5 % more records, every one
   with an id. On the mm everywhere they are 7.0 % more: the sources' places are whole centimetres, so on the mm every
   value is a multiple of ten and every difference ten times larger, about 3.3 bits more for each of x, y and z, which
-  brotli does not win back from the varints. On the cm everywhere they are 0.3 % less than on each group's own lattice
-  (the cm for the sources' points, the mm for what a rule places), one lattice for the same bytes. Plain arrays are 8.5
-  % larger than the JSON. A tile's section is a median 5.9 kB brotli, 95th percentile 22.4 kB, largest 35.2 kB, decoded
-  from 11.2, 44.2 and 68.6 kB.
-- **The ids are near a third of the bytes** (1.56 of 5.28 MB). Each is its source's own: a prefix naming the source and
+  brotli does not win back from the varints. The lattice its source gives puts 465,589 records on the
+  cm and 9,121 on the mm (the rule's supports and rosettes 5,223, the rosettes put on their walls 1,756, contacts and
+  indicators 1,387, heads at a height off the cm, the stop signs placed by facts), and rounds none; the cm everywhere
+  would be 0.3 % less and move those 9,121 by up to 5 mm. Plain arrays are 8.5 % larger than the JSON. A tile's
+  section is a median 5.8 kB brotli, 95th percentile 22.3 kB, largest 35.3 kB, decoded from 11.2, 44.2 and 68.6 kB.
+- **The ids are near a third of the bytes** (1.57 of 5.28 MB). Each is its source's own: a prefix naming the source and
   the source's number, or where there is none, the kind and the place. Measured by leaving one family's ids out:
 
   | ids | records | e.g. | brotli | B each |
   |---|---|---|---|---|
-  | the archive survey's `objectid`, two layers numbered apart (`dtmp:`, `dtmp:ads:`) | 290,534 | `dtmp:172597` | 774,122 | 2.66 |
-  | stand-ins for the trees', models' and walls' ids (none today) | 150,919 | `tree:131293397` | 639,534 | 4.24 |
-  | a rule's: kind and place | 9,515 | `signal_pole@9887.5,731.4` | 64,136 | 6.74 |
-  | heads: OSM node and edge, way and node, crossing | 6,457 | `car@35458162+>251237` | 43,319 | 6.71 |
-  | the overhead-line supports' survey id | 7,095 | `catenary_pole:ti:1000424939919` | 17,060 | 2.40 |
-  | OSM's node | 3,921 | `osm:node/8710622942` | 10,326 | 2.63 |
+  | the archive survey's `objectid`, two layers numbered apart (`dtmp:`, `dtmp:ads:`) | 290,534 | `dtmp:172597` | 775,080 | 2.67 |
+  | stand-ins for the trees', models' and walls' ids (none today) | 150,919 | `tree:131293397` | 639,591 | 4.24 |
+  | a rule's: kind and place | 9,515 | `signal_pole@9887.5,731.4` | 68,134 | 7.16 |
+  | heads: OSM node and edge, way and node, crossing | 6,457 | `car@35458162+>251237` | 44,364 | 6.87 |
+  | the overhead-line supports' survey id | 7,095 | `catenary_pole:ti:1000424939919` | 14,628 | 2.06 |
+  | OSM's node | 3,921 | `osm:node/8710622942` | 10,198 | 2.60 |
 
   They cost because the records go row by row for their places, and a source's numbers do not follow the place (the
   archive's `objectid` is its service's row number): each id's difference to the one before is a jump. They stay in
   the tile: an overlay finds its record by id as the tile comes in, and again after the build has moved it (§4). The
-  ids a rule makes from the kind and place could be left out and made again from the record (64 kB).
+  ids a rule makes from the kind and place could be left out and made again from the record (68 kB).
 - **A record costs** 8-12 B brotli where it is a place and little else (a valve cap 8.3, a manhole 8.9, a light on a
   pole 9.8, a gutter inlet 11.7), 14-16 B with a stand-in id and a few fields (a tree 14.2, a building's row 15.6),
-  32-108 B with a kind's own fields (a catenary support 32.1 with the spans it carries, a car head 44.4, a tram head
+  32-108 B with a kind's own fields (a catenary support 32.7 with the spans it carries, a car head 43.3, a tram head
   74.3, a shelter 108.3).
 - **The edge cut:** 15,146 records of 8 kinds (crossings of the track 5,688, walkers' stop lines 3,868, cars' 1,927,
   stop signs 926, tram stop lines 716, indicators 696, contacts 691, stop points 634), 1.82 MB, **234 kB brotli**,
@@ -345,7 +347,8 @@ record is accepted.
 
 ## Questions for the maintainer
 
-Questions 1-4 answered (the maintainer, PR #1171, 2026-12-09: "Agree with the recommended answers"); 5 open.
+Answered by the maintainer on PR #1171: 1-4 on 2026-12-09 ("Agree with the recommended answers"), 5 on
+2026-12-10.
 
 1. ~~**A record a rule makes is named by what it serves**, not by where the rule put it.~~ **Answered:** yes. A
    contact by its switch, a stop point by its stop, a tram's stop line by its signal; only a record that serves
@@ -359,8 +362,7 @@ Questions 1-4 answered (the maintainer, PR #1171, 2026-12-09: "Agree with the re
 4. ~~**What stands on a deck, first.**~~ **Answered:** yes, as its own issue on today's feature layer, before the
    record is written: #1174, on the order's step 1 beside #1145, since it comes with the switch from line files to
    the city's tiles (the maintainer, 2026-12-09).
-5. **One lattice for the tile cut, the centimetre** (§2; asked 2026-12-10, after the question whether the mm everywhere
-   would be simpler): one lattice is as simple either way; on the mm the sections are 7.0 % larger (5.65 against
-   5.28 MB brotli today, about 1.2 MB more for the city), since the sources' places are whole centimetres and every
-   difference grows tenfold; on the cm they are 0.3 % smaller than on each group's own, and a rule's place moves by
-   at most 5 mm. Recommended: the cm, the header naming it.
+5. ~~**One lattice for the tile cut, the centimetre.**~~ **Answered:** "keep the cm records where source also
+   specifies cm" (the maintainer, PR #1171, 2026-12-10): a group is on the cm where its source gives every place in
+   whole centimetres, else on the mm. The mm everywhere was 7.0 % larger, the sources' places being whole
+   centimetres.

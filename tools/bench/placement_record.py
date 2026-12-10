@@ -14,8 +14,8 @@ data/tiles.json, its files, bytes and records, and the bytes of a tile's objects
 Cut two ways: by the tile the place lies in (the tile's objects file: the records, with the buildings' meshes, the
 rails, decks, tunnels and zebra bars beside them as today's payloads) and by (edge, m, dir) for the kinds a rule
 reads (sorted by edge and m). A tile's record section is written in each of FORMS (`section`): all JSON as today's
-features layer, numbers as little-endian arrays, and the tile container's integer differences with each group on its
-own lattice, with and without its ids. Buildings, trees and walls carry no id today (tools/geoportal.py drops the
+features layer, numbers as little-endian arrays, and the tile container's integer differences with each group on the
+lattice its source gives (`lattice`: the cm where all its places are whole cm, else the mm), with and without ids. Buildings, trees and walls carry no id today (tools/geoportal.py drops the
 models' and the register's): they get distinct stand-ins of ID_DIGITS digits, the most real ids could cost.
 
 **Heights** (`heights`): the drawn records inside a deck's outline (the survey's areas of level 1 or more) against the
@@ -334,10 +334,14 @@ def id_family(r):
     return "others (" + r["src"] + ")"
 
 
-def lattice(kind):
-    """A group's lattice, m: the millimetre for what a rule places on or by the track and at the junctions (the data
-    model §1), the centimetre for the sources' points, which come in whole centimetres (the survey, OSM's to 1 cm here)."""
-    return 0.001 if kind in CUTS else 0.01
+def lattice(records):
+    """A group's lattice, m: the centimetre where its source gives every place and height in whole centimetres (the
+    survey, the registers, the models, OSM's as the build rounds it), else the millimetre, the data model's (§1): what a
+    rule computes, or the build moves (a rosette put on its wall). From the places themselves, so nothing is rounded.
+    (The tiles' corners are whole metres: a place on the cm is on the cm from its corner too.)"""
+    def cm(v):
+        return v is None or abs(v * 100 - round(v * 100)) < 1e-6
+    return 0.01 if all(cm(r["x"]) and cm(r["y"]) and cm(r["z"]) for r in records) else 0.001
 
 
 def zigzag(a):
@@ -368,8 +372,8 @@ def section(records, x0, y0, form="differences"):
     tile's south-west corner, z over 0, a heading in tenths of a degree; the kind's own fields as JSON columns.
     - json: every column JSON, places and z in mm (today's features layer, widened to every kind); "json, cm" on the cm;
     - arrays: places, z and headings as little-endian int32 and int16 after the JSON header, in mm;
-    - differences: the tile container's form (docs/decisions/2026-11-06-tile-container.md): each group on its own
-      lattice (`q`, lattice()), its records row by row, x, y and z as zigzag varints of the difference to the record
+    - differences: the tile container's form (docs/decisions/2026-11-06-tile-container.md): each group on the
+      lattice its source gives (`q`, lattice()), its records row by row, x, y and z as zigzag varints of the difference to the record
       before, the heading as a varint (0 none), and the ids, where they share a prefix and end in a number, as that
       number's differences; "differences, mm" and ", cm" every group on one lattice; "differences, no stand-in ids" without the
       stand-ins' ids (STAND_INS), "differences, no ids" without any, for their shares."""
@@ -396,7 +400,7 @@ def section(records, x0, y0, form="differences"):
                 if turned:
                     g["h"] = hh
         else:
-            q = g["q"] = {"differences, mm": 0.001, "differences, cm": 0.01}.get(form) or lattice(kind)
+            q = g["q"] = {"differences, mm": 0.001, "differences, cm": 0.01}.get(form) or lattice(rs)
             X = np.array([round((r["x"] - x0) / q) for r in rs], np.int64)
             Y = np.array([round((r["y"] - y0) / q) for r in rs], np.int64)
             o = np.lexsort((X, Y))
@@ -481,6 +485,14 @@ def measure_record(records, index, pool):
             jobs.append((name, f, pool.submit(brot, b)))
     for name, f, fut in jobs:
         tiles[name][f + " br"] = fut.result()
+    # the lattices the differences form took: records by their group's lattice, and by source on the mm
+    lat, mm_by = Counter(), Counter()
+    for rs in by_tile.values():
+        for _, g in groups_of(rs):
+            q = lattice(g)
+            lat["cm" if q == 0.01 else "mm"] += len(g)
+            if q == 0.001:
+                mm_by[f"{g[0]['src']} {g[0]['kind']}"] += len(g)
     # bytes per kind: each kind's records alone, one section per tile, summed (differences, brotli)
     by_kind_tile = defaultdict(lambda: defaultdict(list))
     for (e, n), rs in by_tile.items():
@@ -505,7 +517,7 @@ def measure_record(records, index, pool):
     E = edge_cut(records)
     ek = Counter(r["kind"] for r in records if "e" in CUTS.get(r["kind"], "t"))
     return {"kinds": dict(kinds.most_common()), "kindBytes": {k: list(v) for k, v in per_kind_bytes.items()},
-            "tiles": tiles, "idShare": id_share, "edge": {"records": sum(ek.values()), "kinds": dict(ek), "bytes": len(E), "brotli": brot(E)},
+            "tiles": tiles, "idShare": id_share, "lattices": {"records": dict(lat), "mmBy": dict(mm_by.most_common())}, "edge": {"records": sum(ek.values()), "kinds": dict(ek), "bytes": len(E), "brotli": brot(E)},
             "offTile": off, "notIndexed": sorted(set(tiles) - {t["name"] for t in index["tiles"]})}
 
 
@@ -783,6 +795,10 @@ def main():
         print("| ids | records | e.g. | brotli | B each |\n|---|---|---|---|---|")
         for f, v in sorted(m["idShare"].items(), key=lambda kv: -kv[1]["brotli"]):
             print(f"| {f} | {v['records']:,} | `{v['example']}` | {v['brotli']:,} | {v['brotli'] / v['records']:.2f} |")
+        la = m["lattices"]
+        print(f"\nThe differences form's lattices (a group on the cm where its source gives every place in whole cm):"
+              f" records on the cm {la['records'].get('cm', 0):,}, on the mm {la['records'].get('mm', 0):,};"
+              f" on the mm by source and kind: {la['mmBy']}.")
         bb = [v["differences br"] for v in tl]
         out["record"]["tileBr"] = {"tiles": len(bb), "median": statistics.median(bb), "p95": pct(bb, 0.95), "max": max(bb)}
         nr, nd = [v["records"] for v in tl], [v["differences"] for v in tl]
