@@ -7,6 +7,7 @@ On a made-up straight line running east (the route's left is north): a pole at t
 rosette on a facade at the kerb or just behind the sidewalk, a pole at a retaining wall's foot, a pole on a bridge's
 parapet, a bracket arm in place of a long span, the spans' spacing by the curve's radius, and the records.
 """
+import math
 import os
 import sys
 import unittest
@@ -175,6 +176,23 @@ class City(unittest.TestCase):
         self.assertEqual(C.tube_runs(s), [[[0, 40]], []])
         on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
         self.assertEqual(on, [17, 17, 42, 42, 67, 67])  # (the run's 133, 158 and 183 m; within 4 m of the bridge's ends counts)
+
+    def test_a_run_passing_a_place_twice_hangs_its_second_pass_from_the_first(self):
+        # (#1174, Barrandov's line: up one track and back down the other round a loop, one run. Edge 0 out along y 0 to
+        # x 200 and round a loop of 10 m to x 180, y -20; edge 1 on from there, 23 degrees off, to y -3 by x 140 and along
+        # it to x 0: the way back hangs from the poles of the way out, their spans over its track too (cross), and no
+        # two poles stand within 3 m of each other; they stood 1-2 m apart)
+        out = [(x, 0) for x in range(0, 201, 10)]
+        out += [(200 + 10 * math.sin(a / 8 * math.pi), -10 + 10 * math.cos(a / 8 * math.pi)) for a in range(1, 9)] + [(180, -20)]
+        back = [(180, -20), (140, -3)] + [(x, -3) for x in range(130, -1, -10)]
+        g = graph((0, 1, out), (1, 2, back))
+        self.assertEqual(len(C.runs([0, 1], [1, 2], [out, back])), 1)
+        recs = C.city_records(g, flat(g), [])
+        poles = [o for o in recs if o["kind"] == "catenary_pole" and 10 < o["x"] < 125]
+        close = [(a["id"], b["id"]) for i, a in enumerate(poles) for b in poles[i + 1:] if math.hypot(a["x"] - b["x"], a["y"] - b["y"]) < 3]
+        self.assertEqual(close, [])
+        self.assertEqual({o["edge"] for o in poles}, {0})
+        self.assertTrue(all(any(q[0] == 1 for q in o.get("also") or ()) for o in poles))
 
     def test_on_a_bridge_the_rules_pole_stands_at_the_decks_edge(self):
         # (#1174: a deck from y -5 to y 7 over x 100-200, the track on y 0; without the deck, BRIDGE_LAT from the track)

@@ -19,9 +19,11 @@ record, the others in `also` [[span, side, lat], ...].
 
 The city's (#973, `city_records`): the same rule along every track of the graph, not a line's route. The edges are
 joined into runs through the nodes (`runs`: on into the edge that turns least, no more than TURN degrees), the longest
-edges first, and each run is a route of its own. A station beside one that a run before it carries (within BESIDE m
-across its heading and ALONG m along it: the other track of a pair, the first metres of a turnout's leg) hangs from
-that one's supports and gets none. A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
+edges first, and each run is a route of its own. A station beside one that a run before it carries with a support on
+both sides (within BESIDE m across its heading and ALONG m along it: the other track of a pair, the first metres of a
+turnout's leg) hangs from that one's span and gets none; beside one with an arm over its own track alone it has its own
+(#1174). So does a station beside one of its own run's more than PASS m along it (a run up one track and back down the
+other round a loop). A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
 `side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
 the city has no walls yet.
 
@@ -55,6 +57,7 @@ LAMP_REACH = 12.0  # m from a bridge's track: a lamp post there carries the wire
 LAMP_CLEAR = 20.0  # m: a lamp post with a support a source has this near is not one: the bridge's own poles carry it
 TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
 BESIDE, ALONG = 6.5, 16.0  # m across and along a station's heading: one a run before it carries there carries this one too
+PASS = 64.0  # m along a run: its own station beside one this far back or on is of another pass over the place (`free`)
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
 FACADE_REACH = 5.5  # m past the kerb a facade carries the span on a rosette (at most 16 m off the route)
 SURVEY_LAT = 22.0  # m off the route: a surveyed support this near carries the run's spans (as far as the rule looks)
@@ -780,22 +783,44 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
         rule = Rule({'path': path, 'curvature': {'path': cv or [0], 'unit': unit}, 'spans': bridges}, place=place)
 
         def free(s, rule=rule, ri=ri):
+            # (a station beside one a run before it carries, with a support on both sides, hangs from its span: it
+            # crosses this track too, `cross`; beside one with an arm over its own track alone it has its own)
             x, y, _, _ = rule.route.at(s)
             hx, hy = rule.route.heading(s, 3)
             ci, cj = math.floor(x / cell), math.floor(y / cell)
             for i in (ci - 1, ci, ci + 1):
                 for j in (cj - 1, cj, cj + 1):
-                    for qx, qy, qr in carried.get((i, j), ()):
+                    for qx, qy, qr, qa in carried.get((i, j), ()):
                         dx, dy = qx - x, qy - y
-                        if qr != ri and abs(dx * hx + dy * hy) <= ALONG and abs(dy * hx - dx * hy) <= BESIDE:
+                        if qr != ri and qa and abs(dx * hx + dy * hy) <= ALONG and abs(dy * hx - dx * hy) <= BESIDE:
                             return False
             return True
 
-        for s, side, (wall, lat, x, y, *meta) in rule.supports(free, survey, nodes=True):
+        sup = rule.supports(free, survey, nodes=True)
+        sides = {}
+        for s, side, _ in sup:
+            sides.setdefault(s, set()).add(side)
+        # (so does one beside this run's own station with a support on both sides, more than PASS m back along it: a run
+        # that passes a place twice, up one track and back down the other round a terminus' loop, stood the rule's
+        # poles on both passes 1-2 m apart along the track, on Barrandov's viaducts 8 km apart along the run, #1174)
+        own, drop = {}, set()
+        for s in sorted(sides):
+            x, y, _, _ = rule.route.at(s)
+            hx, hy = rule.route.heading(s, 3)
+            ci, cj = math.floor(x / cell), math.floor(y / cell)
+            if any(qa and abs(qs - s) > PASS and abs((qx - x) * hx + (qy - y) * hy) <= ALONG and abs((qy - y) * hx - (qx - x) * hy) <= BESIDE
+                   for i in (ci - 1, ci, ci + 1) for j in (cj - 1, cj, cj + 1) for qx, qy, qs, qa in own.get((i, j), ())):
+                drop.add(s)
+                continue
+            own.setdefault((ci, cj), []).append((x, y, s, len(sides[s]) == 2))
+
+        for s, side, (wall, lat, x, y, *meta) in sup:
+            if s in drop:
+                continue
             cx, cy, _, _ = rule.route.at(s)
-            key = (math.floor(cx / cell), math.floor(cy / cell))
-            if (cx, cy, ri) not in carried.get(key, ()):
-                carried.setdefault(key, []).append((cx, cy, ri))
+            key, across = (math.floor(cx / cell), math.floor(cy / cell)), len(sides[s]) == 2
+            if (cx, cy, ri, across) not in carried.get(key, ()):
+                carried.setdefault(key, []).append((cx, cy, ri, across))
             s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
             m = meta[0] if meta else None

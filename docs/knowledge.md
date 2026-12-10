@@ -3258,6 +3258,15 @@ Review these when realism matters; most move into the build in M2.
   track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
   arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
   from 115 to 85 (with the 18 poles of those two cards).
+- **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
+  `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
+  over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up
+  one track and back down the other round a terminus' loop: Barrandov's line, 8 km apart along it) stood the rule's
+  poles on both passes, 1–2 m apart along the track (the maintainer saw them on the viaduct, 2026-12-10). A station now
+  hangs from one beside it, of another run or of its own more than 64 m along it, only where that one has a support on
+  both sides. Against the rule before: the rule's poles 11,203 → 10,942, rosettes 2,982 → 2,886, pole pairs under
+  2.5 m apart 201 → 100, gaps over 45 m between a track's spans outside the tunnels 167 → 46 (131 closed; 10 new, of
+  46–55 m on 8 edges, not yet looked into).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
