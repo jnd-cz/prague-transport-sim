@@ -111,7 +111,23 @@ class Plant(unittest.TestCase):
         recs, log = tt.plant(a, FLAT, NO_ROOFS, track)
         self.assertTrue(recs and all(abs(r[1] - 130) >= tt.WOOD_TRACK and r[2] == tt.WOOD and len(r) == 7 for r in recs))
         self.assertEqual(log["a wood's trees"], len(recs))
-        self.assertEqual(log["a wood's tree by a track"], len(a) - len(recs))
+        self.assertEqual(log["a wood's tree by a track"] + log["a wood's tree too near another"], len(a) - len(recs))
+
+    def test_of_two_trees_too_near_each_other_one_goes_and_bushes_stand_together(self):
+        # (the maintainer, 2026-12-10: a larger tree needs more room, bushes stay together. Two register trees 1.55 m
+        # apart, in two cells of the 1.5 m grid: one goes, the larger crown stays; 6 m apart both stand; two bushes
+        # 1.6 m apart both stand; a wood's tree 1.55 m from a register tree goes, whichever comes first)
+        alone = {x: tt.plant([[x, 10, 0]], FLAT, NO_ROOFS, FAR)[0][0][6] for x in (10, 11.55)}
+        recs, log = tt.plant([[10, 10, 0], [11.55, 10, 0], [40, 10, 0], [46, 10, 0], [70, 10, 2], [71.6, 10, 2],
+                              [100, 10, tt.WOOD], [101.55, 10, 0]], FLAT, NO_ROOFS, FAR)
+        self.assertEqual(log["a second plant in its cell"], 0)
+        self.assertEqual([(r[0], r[2]) for r in recs if r[0] > 30], [(40, 0), (46, 0), (70, 2), (71.6, 2), (101.55, 0)])
+        (kept,) = [r for r in recs if r[0] < 30]
+        self.assertEqual(kept[6], max(alone.values()))
+        self.assertEqual((log["the register's tree too near another"], log["a wood's tree too near another"]), (1, 1))
+        self.assertEqual(log["trees by their place"], 4)   # (the trees that stand, not the ones that went)
+        # (the measure: the larger crown's radius times APART)
+        self.assertEqual(tt.thin([[0, 0, 0, 0, 0, 0, 4.0], [1.9, 0, 0, 0, 0, 0, 3.0], [2.1, 0, 0, 0, 0, 0, 3.0]], [0, 1, 2]), {1})
 
     def test_a_rows_sample_by_a_register_tree_goes_and_one_on_a_carriageway_moves_off_it(self):
         road = lambda x, y: "road" if 0 <= y <= 6 else "sidewalk"   # noqa: E731

@@ -362,10 +362,15 @@ export function vehicleRuns(feed, facts, opts = {}) {
   out.sort((a, b) => a.place - b.place);
   const seq = new Map();
   for (const r of out) { seq.set(r.group, (seq.get(r.group) || 0) + 1); r.order = seq.get(r.group); }
-  const observed = new Map((facts.observed || []).map((o) => [o.group, Object.keys(o.runs).map(Number).sort((a, b) => a - b)]));
+  // (a group may have one observed list per timetable, a weekday's and a weekend's: the one of the feed's count, #1200)
+  const observed = new Map();
+  for (const o of facts.observed || []) {
+    const nums = Object.keys(o.runs).map(Number).sort((a, b) => a - b);
+    if (nums.length === seq.get(o.group)) observed.set(o.group, nums);
+  }
   for (const r of out) {
     const nums = observed.get(r.group);
-    const by = nums && nums.length === seq.get(r.group);
+    const by = !!nums;
     r.number = by ? nums[r.order - 1] : r.order;
     r.numberBy = by ? 'observed' : 'order';
     r.digit = digit.get(r.depot) ?? null;

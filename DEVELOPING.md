@@ -1120,7 +1120,7 @@ Choosing one (a row, a tapped pin, N / B) moves the camera there. The card says:
 #### Layers
 
 **Layers** toggles the survey classes as colours, the wireframe of the survey triangles, the survey's own lines (**Source**), kerb edges, seam posts, pins, our track, the buildings and the trees.
-**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the ground around the target: 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
+**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the surface around the target (on the city's tiles the rails' height within 2 m of a track, else a deck's, else the ground's, `surfaceAt`: a bridge's photo lay on the river under it, #1174): 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
 **Track sources** draws the line's track centrelines as the build took them (`tracks[].src`): orange DI, violet OSM, yellow DTM points, green orthophoto. Over the orthophoto they show where a source lies against the rails, e.g. for `reports/review/track-sources-N.json`.
 The classes and the wireframe are the game's build of the survey (`tools/dtm.py`: merged areas,
 fitted heights). **Source** draws the survey's 3D lines as they come (`data/lineN.zps.json`,
@@ -1189,7 +1189,8 @@ point on the track is asked for the sign's place beside it, as is a stop whose p
 `py2`), or many (`"many"`, the poles of `tools/pole_review.py`, #277). Placing many starts from the points saved; one
 clicked again is taken away, and a point a source marks as placed (`#c070ff`) clicked is saved in `rm` to be taken
 away (#1046). A card's `lines` are drawn with it (a pole gap's track with no support known in its square: two end marks
-close together are often both tracks' gap ending, the stretch running out of the square). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
+close together are often both tracks' gap ending, the stretch running out of the square), `w` m wide (0.9 unless the
+card says), on the photo or the surface; the layer *Card lines* hides them (#1174). A card placing many points opens on the **flat photo** (the layer *Flat photo*): the orthophoto on a
 level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
 pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
 the photo and the pins stand on it.
