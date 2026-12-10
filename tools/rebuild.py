@@ -23,11 +23,12 @@ survey and the lidar as it is, before ipr_pits), the bed of every edge (edge_bed
 styles and the survey) and the placed objects round every track (features --city:
 data/city.features.json, #973; it reads the survey and the platforms), and the trams' part of the timetable for the page
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
-data/city.depots.json, #985) and the tracks where they rest at the termini between their trips (loop_rests:
-data/city.rests.json, #1161), and what stands on the track per edge and direction: the signals, stop points and
+data/city.depots.json, #985), and what stands on the track per edge and direction: the signals, stop points and
 crossings by the line's placement rules along every route and track (city_placement: data/city.placement.json,
 #1025), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
-(street_graph: data/city.roads.json, data/city.footways.json, #16), and the tram heads where they stand, each tied to
+(street_graph: data/city.roads.json, data/city.footways.json, #16), and the tracks where the timetable's trams rest at
+the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
+roads' crossings), and the tram heads where they stand, each tied to
 the crossings it guards and its pole (city_heads: data/city.heads.json, #1035), and each junction's controller: its
 signal groups, their conflicts and the trolley wire contacts (junctions: data/city.junctions.json, #33). After the lines' heights, which write the city's with them, the
 structures under every edge (edge_structures: data/city.decks.json) and its cross level (edge_cross_level:
@@ -315,12 +316,13 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["features.py", "--city"], "city_features.log", "the city's placed objects"),  # (the survey's shelters, the platforms; #973)
         (["tram_feed.py"], "tram_feed.log", "the trams' timetable package"),  # (the page's runs and run cards, #985)
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
-        # (the routes, the speeds, the feed's runs with the depots: where the trams rest at the termini; #1161)
-        (["loop_rests.py"], "loop_rests.log", "the termini's resting tracks"),
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
+        # (the routes, the speeds, the feed's runs with the depots, the placement's stops, the roads' crossings: where
+        # the trams rest at the termini; #1161)
+        (["loop_rests.py"], "loop_rests.log", "the termini's resting tracks"),
         # (the graph and the routes alone: an edge's way, its radii, the switches' sides, for the page's ride; #715)
         (["edge_drive.py"], "edge_drive.log", "the edges' driving facts"),
         # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
@@ -351,7 +353,8 @@ WAITS = {
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
     "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
-    "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots"),   # (vehicle_runs reads the depots)
+    "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
+                   "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
     "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
     "edge_drive": ("track_graph", "graph_routes"),
     "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),
@@ -364,10 +367,11 @@ WAITS = {
     "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
-# (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it; the
-# limits and the wire read neither the decks nor the cross level and run beside the street surface)
+# (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire
+# too: its tunnels are the survey's underground areas no deck covers, #1152; the limits read neither the decks nor the
+# cross level and run beside the street surface, as the wire does once the decks are fit)
 WAITS_AFTER = {
-    "deck_fit": (), "edge_limits": (), "edge_wire": (),
+    "deck_fit": (), "edge_limits": (), "edge_wire": ("deck_fit",),
     "edge_structures": ("deck_fit",), "edge_cross_level": ("deck_fit", "edge_structures"),
     "street_profile": ("deck_fit", "edge_structures", "edge_cross_level"),
 }

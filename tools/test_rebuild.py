@@ -500,10 +500,11 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "city_landmarks": (["data/city.graph.json", "raw/in.txt"], "data/city.landmarks.json", True),  # (data/tiles/landmarks.bin)
     "tram_feed": (["raw/in.txt"], "data/tram.gtfs.zip", True),
     "stop_depots": (["data/city.graph.json", "raw/in.txt"], "data/city.depots.json", True),
-    "loop_rests": (["data/city.routes.json", "data/city.depots.json", "raw/in.txt"], "data/city.rests.json", True),
     "city_placement": (["data/city.routes.json", "data/city.platforms.json", "data/city.dtm.json", "data/city.features.json"], "data/city.placement.json", True),
     "edge_limits": (["data/city.curvature.json", "data/city.cant.json", "data/city.speeds.json", "data/city.placement.json", "data/city.heights.json"], "data/city.limits.json", True),
     "street_graph": (["data/city.graph.json", "raw/in.txt"], "data/city.roads.json", True),
+    "loop_rests": (["data/city.routes.json", "data/city.depots.json", "data/city.placement.json", "data/city.roads.json",
+                    "raw/in.txt"], "data/city.rests.json", True),
     "city_names": (["data/city.graph.json", "raw/in.txt"], "data/city.names.json", True),
     "edge_drive": (["data/city.graph.json", "data/city.routes.json"], "data/city.drive.json", True),
     "city_heads": (["data/city.placement.json", "data/city.roads.json", "data/city.footways.json", "data/city.features.json", "data/city.dtm.json"], "data/city.heads.json", True),
@@ -514,7 +515,8 @@ CHAIN = {  # name: (what it reads, what it writes, a file of its own)
     "edge_cant": (["data/city.platforms.json", "data/city.routes.json"], "data/city.cant.json", True),
     "edge_structures": (["data/city.structures.json"], "data/city.decks.json", True),
     "edge_cross_level": (["data/city.styles.json", "data/city.decks.json", "data/city.dtm.json"], "data/city.crosslevel.json", True),
-    "edge_wire": (["data/city.heights.json", "data/city.structures.json", "data/city.geo.json"], "data/city.wire.json", True),
+    "edge_wire": (["data/city.heights.json", "data/city.structures.json", "data/city.geo.json", "data/city.dtm.json"],
+                  "data/city.wire.json", True),
     "ipr_pits": (["data/line9.dtm.json"], "data/ipr.fills.json", True),
     "line_heights": (["data/line9.dtm.json", "data/ipr.fills.json"], L, False), "line_structures": ([], L, False), "cross_level": ([], L, False),
     "deck_fit": ([L], "data/line9.dtm.json", False),  # (the survey's file again, in place, after the heights: #1018)
