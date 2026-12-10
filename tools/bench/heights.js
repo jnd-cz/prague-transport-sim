@@ -58,5 +58,50 @@ export function run(game = window.game) {
   const src = {};
   for (const v of game.profile.source || []) src[v] = (src[v] || 0) + game.profile.step;
   return { checks: { heights: { count, assembled: true, path: p, pathBack: b, junctions, onFill, apart: apart.slice(0, 50),
-                                apartCount: apart.length, profileSource: src } } };
+                                apartCount: apart.length, profileSource: src, roll: rollAgainstRails(game) } } };
+}
+
+const RAIL_BASE = 1.5, LEAN_MAX = 0.1; // m (src/route.js rollAt, src/freeRide.js)
+const ROLL_OFF = 0.01; // m of cross level: the tram's lean and its rails' this far apart is listed
+
+// The tram's own lean (src/route.js rollAt: the route's cant and cross level, tools/cant.py) against the lean of the
+// rails drawn under it, where those are the city's edges (`?tracks=city`, src/cityTracks.js `lean`: the edge's cant
+// and cross level, as its tile's bed): along our route's pieces over the graph (data.trackRoutes.path), every 2 m, as
+// the cross level in m (rail base 1.5 m). Reported, not counted: null where the drawn tracks are the line file's own.
+function rollAgainstRails(game) {
+  const d = game.data, pieces = d.trackRoutes?.path?.pieces;
+  const leans = new Map(d.tracks.filter((t) => t.e != null && t.lean).map((t) => [t.e, t.lean]));
+  if (!pieces || !leans.size) return null;
+  const leanAt = (L, off) => {
+    let c = 0;
+    for (const l of L || []) {
+      const n = l.v.length;
+      if (!n) continue;
+      const f = Math.max(0, Math.min(n - 1.001, off / l.step)), i = Math.floor(f), u = f - i;
+      c += (n < 2 ? l.v[0] : l.v[i] * (1 - u) + l.v[i + 1] * u) * l.unit;
+    }
+    return Math.max(-LEAN_MAX, Math.min(LEAN_MAX, c));
+  };
+  const diff = [], off = [];
+  let n = 0, tilted = 0;
+  for (const [e, dir, from, to, s0, s1] of pieces) {
+    if (!(s1 > s0)) continue;
+    for (let s = Math.ceil(s0 / 2) * 2; s <= s1; s += 2) {
+      const tram = RAIL_BASE * Math.tan(game.route.rollAt(s));
+      const rails = (dir > 0 ? 1 : -1) * leanAt(leans.get(e), from + (to - from) * (s - s0) / (s1 - s0));
+      const dz = Math.abs(tram - rails);
+      n++;
+      if (Math.abs(tram) > 0.002 || Math.abs(rails) > 0.002) tilted++;
+      diff.push(dz);
+      if (dz > ROLL_OFF) {
+        const o = game.route.at(s);
+        off.push({ x: +o.x.toFixed(1), y: +o.y.toFixed(1), s, edge: e, tram: +tram.toFixed(3), rails: +rails.toFixed(3), mag: +dz.toFixed(3) });
+      }
+    }
+  }
+  // (places: the worst of each 50 m of route)
+  const worst = new Map();
+  for (const p of off) { const k = Math.floor(p.s / 50); if (!worst.has(k) || worst.get(k).mag < p.mag) worst.set(k, p); }
+  return { n, tilted, p50: pct(diff, 0.5), p90: pct(diff, 0.9), p99: pct(diff, 0.99), max: pct(diff, 1), over: off.length,
+           places: [...worst.values()].sort((a, b) => b.mag - a.mag).slice(0, 20) };
 }
