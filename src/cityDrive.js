@@ -42,7 +42,7 @@ import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet } from './cityRuns.js';
 import { CityTrams } from './cityTrams.js';
 import { readRuns } from './runCards.js';
-import { runRoute, tripAt } from './cityRun.js';
+import { runRoute, tripAt, forward } from './cityRun.js';
 import { listTimetables, readTimetable, dayTimetable } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame } from './rideGame.js';
@@ -99,7 +99,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   if (tripId) {
     try {
       if (!dayCtx) throw new Error('no timetable read');
-      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), dayCtx.ways, tripId);
+      // (the turns as a one-ended car drives them: forward only)
+      run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId);
       if (run.error) throw new Error(run.error);
       line = run.rec;
       names = new Map(dayCtx.stops.stops.map((st) => [st.id, st.name]));
@@ -300,6 +301,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // (the pause's Settings open the menu, which this page never builds)
   for (const id of ['line', 'pax', 'score', 'btnSettings']) $(id).style.display = 'none';
   $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
+  // (a run ending at a track's end for two-way trams: the player told at the start, and again on the way there)
+  if (run?.endAt) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
   $('mirror').classList.remove('hidden');
   document.body.classList.add('shift');
@@ -314,7 +317,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
-    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
+    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
     from: platform ? { id: platform.id, name: platform.name, code: platform.code } : null, to: toName, way: guide ? (guide.way ? { length: guide.way.length, switches: guide.way.switches } : { why: guide.why }) : null };
   console.log(line ? `free ride: on route ${line.shape} (line ${line.route}, direction ${line.direction}), at its first stop; opened on ${opened.tiles} tiles`
     : platform ? `free ride: at platform ${platform.id} (${platform.name} ${platform.code}), edge ${start.edge}${guide ? `; to ${toName}: ${guide.way ? `${(guide.way.length / 1000).toFixed(1)} km, ${guide.way.switches} facing switches` : `no way (${guide.why})`}` : ''}; opened on ${opened.tiles} tiles`
@@ -337,6 +340,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       head = ride.following ? `line ${L.rec.route} → ${to}  (${L.rec.shape})\n`
         : `off line ${L.rec.route}'s route: ${LEFT[ride.left.why]}, the ride is free\n`;
     } else if (asked) head = `no route ${asked} in the timetable's routes: the ride is free\n`;
+    if (run?.endAt && ride.following && ride.line.s1 - ride.s < 800) head += `${t('run.stubEnd', { at: run.endAt })}\n`;
     const st = ride.line && ride.following ? ride.lineStops(lists, ride.s)[0] : null;
     if (st) head += `next stop ${st.name}: ${Math.max(0, st.target - ride.s).toFixed(0)} m\n`;
     if (guide) head += guideText();

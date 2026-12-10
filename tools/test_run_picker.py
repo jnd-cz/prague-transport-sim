@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The run picker in the game (#985 step 3): on line 37 the day's trips are listed with where each is driven; a trip of
-the line sets the start stop and trip, a trip of another built line opens its world with that trip chosen.
+"""The run picker in the game (#985 step 3): the day's trips listed with where each is driven, the city's page first
+wherever the graph covers the trip's route (the user, 2026-12-10): a trip of line 37 or of a line not built opens the
+city's page on its run at its time. The picker is on top and open; the line list has the free ride first and the built
+lines under the legacy group; a fresh visit without a line asked for opens on the free ride. The runs that end for a
+one-ended car at a track's end (Libuš) say so.
 
     python -P -E tools/test_run_picker.py    (serves the checkout on a free port; needs data/ and raw/PID_GTFS.zip)
 
@@ -33,7 +36,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", "line37.json")) and
                      (os.path.exists(PACKAGE) or os.path.exists(tram_feed.GTFS_ZIP)), "needs data/ and raw/PID_GTFS.zip")
 class Picker(unittest.TestCase):
-    def test_the_day_listed_and_a_trip_driven_here_or_on_its_line(self):
+    def test_the_day_listed_and_a_trip_driven_on_the_citys_page(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         package = PACKAGE
@@ -58,46 +61,33 @@ class Picker(unittest.TestCase):
                 # (the depots nearest by track reach the page: line 4's Radlická runs get Motol, #985 step 5)
                 track = page.evaluate("window.runCards.runs.filter((r) => r.how.includes('track')).map((r) => [r.group, r.depot])")
                 self.assertIn(["4", "Motol"], track)
-            page.evaluate("document.getElementById('pickBox').open = true")
+            # the city mode on top: the picker open above the line list; the free ride first, the lines legacy
+            menu = page.evaluate("""() => { const b = document.getElementById('pickBox'), l = document.getElementById('selLine');
+              return { open: b.open, above: !!(b.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), first: l.options[0].value,
+                group: l.querySelector('optgroup')?.label, lines: [...l.querySelectorAll('optgroup option')].map((o) => o.value), value: l.value }; }""")
+            self.assertTrue(menu["open"] and menu["above"], menu)
+            self.assertEqual(menu["first"], "city")
+            self.assertIn("Legacy", menu["group"] or "")
+            self.assertIn("37", menu["lines"])
+            self.assertEqual(menu["value"], "37")  # (a line asked for in the address: its legacy game picked)
             self.assertEqual(page.input_value("#pickLine"), "37")
             note = page.inner_text("#pickNote")
-            options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled])")
-            here = [o for o in options if " — " not in o[1]]
-            # (line 37's 110 timetable trips Spojovací → Lehovec, driven here; the rest of the line's trips are not)
-            self.assertEqual(len(here), 110, note)
-            # (the line's other trips, pull-outs and short turns: on the city's page where the graph covers their
-            # route, else listed disabled with the reason)
-            self.assertTrue(all("on the city's page" in o[1] or o[2] for o in options if o not in here), options[:5])
-            k = here[5][0]
-            page.select_option("#pickList", k)
-            want = page.evaluate("(k) => window.runCards.cards.findIndex(Boolean) >= 0 && document.getElementById('selTrip').value", k)
-            self.assertNotEqual(want, False)
-            # its trip in the trip select: the one leaving Spojovací at the time the picker shows
-            shown = here[5][1].split()[1]
-            trip = page.evaluate("document.getElementById('selTrip').selectedOptions[0].text")
-            self.assertIn(shown, trip)
-            # a line 17 trip opens line 17's world with that trip chosen
+            options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
+            city = [o for o in options if "on the city's page" in o[1]]
+            # (line 37's trips, its timetable's and the pull-outs: on the city's page wherever the graph covers them)
+            self.assertGreaterEqual(len(city), 110, note)
+            self.assertTrue(all(o in city or o[2] for o in options), [o for o in options if o not in city][:3])
+            # line 17's runs that end at Libuš for a one-ended car say so, the warning in their title
             page.select_option("#pickLine", "17")
-            options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")
-            elsewhere = [o for o in options if "on line 17" in o[1]]
-            self.assertTrue(elsewhere, options[:5])
-            page.select_option("#pickList", elsewhere[3][0])
-            page.wait_for_url("**line=17**")
-            page.wait_for_function(LOADED)
-            dep = int(page.evaluate("new URLSearchParams(location.search).get('dep')"))
-            got = page.evaluate("+document.getElementById('selTrip').value")
-            first = page.evaluate("(k) => window.runCards && document.getElementById('selTrip').options.length", got)
-            self.assertTrue(first)
-            row0 = page.evaluate("""async (k) => (await (await fetch('/data/line17.json')).json()).timetable[k][0]""", got)
-            self.assertEqual(row0, dep)
-            # a trip of a line not built opens the city's page on its run, at its first stop (#985 step 3)
-            page.evaluate("document.getElementById('pickBox').open = true")
-            page.select_option("#pickLine", "7")
+            options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
+            ends = [o for o in options if "⚠" in o[1]]
+            self.assertTrue(ends and all("Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
+            # a trip of line 37 opens the city's page on its run, at its first stop and time
+            page.select_option("#pickLine", "37")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")
             city = [o for o in options if "on the city's page" in o[1]]
-            self.assertTrue(city, options[:5])
-            run, shown = city[2][1].split()[:2]
-            page.select_option("#pickList", city[2][0])
+            run, shown = city[5][1].split()[:2]
+            page.select_option("#pickList", city[5][0])
             page.wait_for_url("**line=city**")
             page.wait_for_function("() => window.ride && window.ride.opened")
             opened = page.evaluate("window.ride.opened.run")
@@ -105,6 +95,11 @@ class Picker(unittest.TestCase):
             self.assertEqual(f"{opened['group']}/{opened['number']}", run)
             dep = opened["dep"]
             self.assertEqual(f"{dep // 3600 % 24:02d}:{dep // 60 % 60:02d}", shown)
+            # a fresh visit without a line asked for opens on the free ride (the city mode by default)
+            page.evaluate("localStorage.clear()")
+            page.goto(f"{base}/index.html")
+            page.wait_for_function(LOADED)
+            self.assertEqual(page.input_value("#selLine"), "city")
             browser.close()
         self.assertEqual(errors, [])
 

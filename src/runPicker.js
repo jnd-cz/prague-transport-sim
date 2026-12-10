@@ -4,10 +4,11 @@
 //   'line': by line, then run number, then departure (a run's trips one after another);
 //   'hour': by departure from the first stop;
 //   'stop': the trips calling at a stop, any line, by their time there.
-// Each says where it can be driven: here (the line's world has its route: the trip's timetable row), on another built
-// line (data/lines.json: the same line from the same first stop), on the city's page over the track graph (the trip and
-// its vehicle's next trips, src/cityRun.js), or not yet (the decision record of 2026-11-29 §2: a route the graph does not
-// cover is listed with its reason). Pure: src/main.js draws it.
+// Each says where it can be driven: on the city's page over the track graph (the trip and its vehicle's next trips,
+// src/cityRun.js) wherever the graph covers its route, the city mode first (the user, 2026-12-10, #1185); else, legacy,
+// here (the line's world has its route: the trip's timetable row) or on another built line (data/lines.json: the same
+// line from the same first stop); or not yet (the decision record of 2026-11-29 §2: a route the graph does not cover is
+// listed with its reason). Pure: src/main.js draws it.
 
 // the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
 // head, shape, group, run, digit, nth, of, night }]
@@ -55,21 +56,18 @@ function cmpLine(a, b) {
 // `offDrawn(shape)`: null where the trip's route (its shape's, data/city.routes.json) runs along this line's drawn route,
 // else why not (src/routeFile.js along; #32): a trip of the timetable's row whose route leaves the built track is not
 // driven here; `onGraph(shape)`: null where the graph covers the shape's route, else why not (a page without the city's
-// routes: () => 'no city routes'). A built line's game comes first (it has the game's rules, #1183 question 2).
+// routes: () => 'no city routes'). The city's page comes first wherever it can; the line games are legacy (the user,
+// 2026-12-10, #1185: they stay in the menu until the whole network has their rules, #1183 question 2).
 export function whereDriven(r, here, built, offDrawn = () => null, onGraph = () => 'no city routes') {
-  const city = () => {
-    const why = r.shape ? onGraph(r.shape) : 'the trip has no shape';
-    return why ? { not: true, why } : { city: true };
-  };
+  const why = r.shape ? onGraph(r.shape) : 'the trip has no shape';
+  if (!why) return { city: true };
   const k = here.get(`${r.line}|${r.from}|${r.dep}`);
   if (k !== undefined) {
-    const why = r.shape ? offDrawn(r.shape) : null;
-    if (!why) return { here: k };
-    const c = city();
-    return c.city ? c : { not: true, why };
+    const off = r.shape ? offDrawn(r.shape) : null;
+    return off ? { not: true, why: off } : { here: k };
   }
   const l = built.find((b) => b.line === r.line && b.from === r.from && (b.then || b.to === r.to));
-  return l ? { line: l.line } : city();
+  return l ? { line: l.line } : { not: true, why };
 }
 
 export function hereIndex(line, firstStop, timetable) {
