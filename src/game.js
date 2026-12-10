@@ -13,7 +13,7 @@ import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
 import { t } from './i18n.js';
-import { stopZone, arrived, missed, departed } from './stopRules.js';
+import { stopZone, arrived, missed, departed, needed as neededStop } from './stopRules.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0;
 // (#942) the doors are passable from this far open (0..1): those at the steps go up, those in the doorway down, before the leaves are
@@ -1481,7 +1481,7 @@ export class Game {
   _finishStop(st) {
     st.done = true;
     // (#249: whoever still waits for this tram stays on the platform; the counts and places checked once a stop)
-    const needed = !st.request || st.waiting > 0 || st.alightFrac > 0;
+    const needed = neededStop(st); // (src/stopRules.js)
     this.pax.hold(false);
     if (st.alightSet || st.crowdBound) {
       // (one who walked or ran in and was still at the doors: back on the platform, where their door was, the same figure)

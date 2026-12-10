@@ -7,6 +7,7 @@
 // headless rule tests (tools/autopilot.js).
 
 import { muSpeed, sandedMu } from './tram.js';
+import { needed } from './stopRules.js';
 
 const SIGHT = 200; // m: on slippery rail it can stop from within this on the grip down a descent (#265)
 const TRAM_GAP = 2; // m behind the tram ahead when stopping (D 1/2 § 27.6: at least 1 m)
@@ -163,7 +164,7 @@ export class Autopilot {
     // (why: what it stops for, for the track brakes' rule and the logs: stop, signal, junction, walker, tram, car)
     const consider = (s, still = false, why = null) => { if (still && (fixedAt === null || s < fixedAt)) fixedAt = s; if (stopAt === null || s < stopAt) { stopAt = s; fixed = still; stopWhy = why; } };
     if (st) {
-      const needStop = !st.request || st.waiting > 0 || st.alightFrac > 0;
+      const needStop = needed(st); // (src/stopRules.js: a request stop with nobody to board or alight is passed)
       if ((!st.served && needStop) || g.doorState !== 'closed') consider(st.target, true, 'stop');
     }
     // a signal: when its GO starts blinking, stop if that is comfortable (~0.9 m/s2), else clear the

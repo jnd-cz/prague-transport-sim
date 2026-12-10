@@ -23,7 +23,7 @@
 // works the switch at it as the pantograph passes).
 import { t } from './i18n.js';
 import { PANTO_FROM_FRONT, ADHESION } from './tram.js';
-import { stopZone, arrived, missed, departed } from './stopRules.js';
+import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { fmtDev } from './game.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0; // s (src/game.js)
@@ -186,9 +186,11 @@ export class RideGame {
   _finishStop(st) {
     st.done = true;
     if (!st.served) {
-      // (no passengers ride yet: a request stop is not needed, #1183 question 1)
-      this.log.push(st.request ? { name: st.name, skipped: true } : { name: st.name, missed: true });
-      if (!st.request) this.scored(missed(st.name));
+      // (as the line game: a request stop nobody boards or leaves at is passed; no passengers ride here yet, so nobody
+      // does: their `waiting` and `alightFrac` will say, #1183 piece 4)
+      const need = needed(st);
+      this.log.push(need ? { name: st.name, missed: true } : { name: st.name, skipped: true });
+      if (need) this.scored(missed(st.name));
       return;
     }
     if (st.last || st.sched === null) { this.log.push({ name: st.name, arr: st.arriveClock ?? this.clock }); return; }

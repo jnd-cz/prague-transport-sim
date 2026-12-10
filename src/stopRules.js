@@ -24,6 +24,11 @@ export function stopZone(st, length) {
   return [st.target - STOP_TOL_BEHIND, st.target + STOP_TOL_AHEAD];
 }
 
+// Whether the stop must be served: every stop but a request stop where nobody waits and nobody is to alight. The
+// stop's passengers are its `waiting` and `alightFrac` (src/game.js; a run on the city's page has none yet, #1183 piece
+// 4: passengers there come in by these two)
+export const needed = (st) => !st.request || st.waiting > 0 || st.alightFrac > 0;
+
 // the tram come to a stand in the zone, its front `err` m past the stop point
 export function arrived(err) {
   if (Math.abs(err) < 3) return { kind: 'bonus', key: 'precise', pts: 15, msg: 'msg.precise' };
