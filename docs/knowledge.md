@@ -294,6 +294,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   98 % and 96 %, and the observed numbers rise with the file order in 399 of 403 neighbouring pairs both times. Lines 5 and 6 share one sequence, as 9 and 10 do
   (together 1–25). Runs that go on as a night line are filed after the day runs and numbered above them: 37's as 10,
   but 13's and 31's in the 70s in an order the file does not give (31: 70 goes on as 98, 71 as 90, 72 as 92).
+  Against 72 h of GTFS realtime (Sun 2026-12-06 to Wed 12-09; each trip's run as the tram reports it), a day read from
+  a feed released on its own day type is exact: every day-run trip of Tue 12-08 (6540) and Wed 12-09 has its run's
+  number. The weekend's numbers have gaps of their own: on 11, 12, 17, 20 and 21 (17: runs 15–26 are 21–32), the same
+  on Saturday (19 readings of the page) and Sunday (realtime). So `observed` holds a weekend list for each of them
+  beside the weekday lists, and the list with the feed's count of runs applies (#1200): Sunday's 2307 day-run trips
+  all numbered right, against 2164 by order. Night runs report their night line and 50–79 number for the whole run.
 - **A run number spans a depot break; the tram does not** (the user, #985: a run that goes in after the morning peak
   and out again in the afternoon may get another tram, at the depot's choice). On 2026-10-21, 73 runs go into a depot
   and out again 3-7.5 h later (42 by op 8 then op 7), 67 at the same depot. Counted as runs of their own they would

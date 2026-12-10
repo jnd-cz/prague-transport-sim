@@ -20,7 +20,8 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    of 2026-10-21 and 2026-12-02 (#985).
 3. **Numbers and depots.** A run's group is its trips' line (9 and 10 share one, `data/truth.json` vehicleRuns); its
    number is its place among the group's runs in file order, mapped onto the observed numbers (with their gaps) when
-   the feed has as many runs as were observed. A run that goes on as a night line (routes.txt `is_night`) is filed
+   the feed has as many runs as were observed (a group may have one list per timetable, a weekday's and a weekend's:
+   the one of the feed's count applies, #1200). A run that goes on as a night line (routes.txt `is_night`) is filed
    after the day runs and numbered above them, but in the 70s on some lines in an order the file does not give
    (observed 2026-12-02, #985): it is numbered by order and marked `night`. Its depot is the pull-out's (op 7 or the first stop's gate), else the
    pull-in's, else (no depot in the feed at either end) the depot nearest by track to its first platform for a pull-out,
@@ -324,12 +325,11 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
     for r in out:
         seq[r["group"]] += 1
         r["order"] = seq[r["group"]]
-    observed = {o["group"]: o for o in facts.get("observed", [])}
     for r in out:
-        o = observed.get(r["group"])
-        nums = sorted(int(n) for n in o["runs"]) if o else None
-        r["number"] = nums[r["order"] - 1] if nums and len(nums) == seq[r["group"]] else r["order"]
-        r["numberBy"] = "observed" if nums and len(nums) == seq[r["group"]] else "order"
+        o = observed_for(facts, r["group"], seq[r["group"]])
+        nums = sorted(int(n) for n in o["runs"]) if o and len(o["runs"]) == seq[r["group"]] else None
+        r["number"] = nums[r["order"] - 1] if nums else r["order"]
+        r["numberBy"] = "observed" if nums else "order"
         r["night"] = any(t.night for t in r["trips"]) and not all(t.night for t in r["trips"])
         r["digit"] = depots.digit.get(r["depot"])
         for v in r["vehicles"]:
@@ -366,11 +366,19 @@ def checks(trips, result, pcs, depots):
             "trips": n_active, "placed": placed}
 
 
+def observed_for(facts, group, n):
+    """The group's observed list for this timetable: the one with as many runs as the feed has (a weekday's, a
+    weekend's), else the first (which then does not apply). None where the group has none."""
+    lists = [o for o in facts.get("observed", []) if o["group"] == group]
+    return next((o for o in lists if len(o["runs"]) == n), lists[0] if lists else None)
+
+
 def compare_observed(result, facts):
     """Per observed group: the depots of the feed's runs (by order, onto the observed numbers) against the observed."""
     out = {}
-    for o in facts.get("observed", []):
-        mine = [r for r in result if r["group"] == o["group"]]
+    for g in dict.fromkeys(o["group"] for o in facts.get("observed", [])):
+        mine = [r for r in result if r["group"] == g]
+        o = observed_for(facts, g, len(mine))
         nums = sorted(int(n) for n in o["runs"])
         digit = {d["name"]: d["digit"] for d in facts["depots"]}  # (by the card's digit: Ústřední dílny as Žižkov)
         agree = sum(digit.get(o["runs"][str(n)]) == r["digit"] for n, r in zip(nums, mine))
