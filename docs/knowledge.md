@@ -3281,7 +3281,24 @@ Review these when realism matters; most move into the build in M2.
   hangs from one beside it, of another run or of its own more than 64 m along it, only where that one has a support on
   both sides. Against the rule before: the rule's poles 11,203 → 10,942, rosettes 2,982 → 2,886, pole pairs under
   2.5 m apart 201 → 100, gaps over 45 m between a track's spans outside the tunnels 167 → 46 (131 closed; 10 new, of
-  46–55 m on 8 edges, not yet looked into).
+  46–55 m on 8 edges).
+- **A run that comes by a place twice meets a surveyed support on both passes** (#1174, `tools/catenary.py`
+  `Survey.along`, `Rule.supports`): the 10 new gaps had three causes in the rule, none at their places. A support was a
+  station at its one nearest point of a run, so the other pass (the other track, more than 64 m further along the run)
+  saw none: it stood the rule's pole 1–2 m beside the real one, and where that pass's station was then left out the
+  real pole was in no record at all. A surveyed station left out beside a span lost its pole's arm with it, and the
+  track under the arm hung from nothing. And a far pole that holds no wire (over 9 m off, no place across) still
+  counted as a station, so the rule's own kept away and left two intervals bare, 47–53 m. Now each pass has the
+  support; a station left out keeps a pole alone within 9 m as an arm; a support that holds nothing is no station.
+  Against the rule before: the map service's poles in the records 6,926 → 7,184, the bridges' lamp posts 48 → 55, the
+  maintainer's poles 172 → 183, the rule's poles 3,796 → 3,230, pole pairs under 2.5 m 100 → 63 (a surveyed pole beside a rule's
+  46 → 9), air nodes 36 → 42, gaps over 45 m 46 → 37, all of 45–61 m. 8 of the 10 are closed. What is left is not
+  looked into: the 37 gaps lie mostly on both tracks of a pair where a station of the rule finds no place for a
+  support on either side, and 48 of the 63 pairs are two of the rule's poles, a fan of short tracks round
+  (−6340, 1420) among them. One more cause is known and left: surveyed supports on one side within 12 m along are one station, the
+  nearest the track carries and the rest stand by (3,274 such in the city, spread evenly from 0 to 12 m, 1,526 of
+  them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
+  beside one that stands by.
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the

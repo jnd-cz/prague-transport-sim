@@ -23,7 +23,8 @@ edges first, and each run is a route of its own. A station beside one that a run
 both sides (within BESIDE m across its heading and ALONG m along it: the other track of a pair, the first metres of a
 turnout's leg) hangs from that one's span and gets none; beside one with an arm over its own track alone it has its own
 (#1174). So does a station beside one of its own run's more than PASS m along it (a run up one track and back down the
-other round a loop). A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
+other round a loop). Such a station still keeps a surveyed pole standing alone within a bracket arm of it: the pole
+holds this track by its arm as it holds the one beside (`supports`, `keep`). A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
 `side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
 the city has no walls yet.
 
@@ -380,15 +381,22 @@ class Rule:
         """[(s, side, (wall, lat, x, y[, meta]))]: the anchors each span hangs from, in the page's order; only the
         stations keep(s) passes, where given. With `survey` (a Survey), the spans hang from the surveyed supports where
         they stand (meta: their source), a side without one from the rule's anchor, and the rule's stations fill only
-        where no surveyed one stands within SURVEY_FILL of their interval. With `nodes`, a gap on a bridge between two
+        where no surveyed one stands within SURVEY_FILL of their interval. A surveyed station keep(s) refuses gives its
+        pole's arm alone; one that holds nothing (a far pole with no place across) is as if it were not there. With `nodes`, a gap on a bridge between two
         surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
         out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
-        marks = [q[0] for q in sv]
+        marks = []   # (the surveyed stations that hold the wire, here or from a span beside: the rule fills round them)
         for s, sides in sv:
-            if keep and not keep(s):
-                continue
             L, R = sides.get(1), sides.get(-1)
+            if keep and not keep(s):
+                # (beside a station whose span crosses this track too: the rule adds nothing, but a surveyed pole alone
+                # within a bracket arm of this track holds it by its arm as it does the track beside, #1174)
+                marks.append(s)
+                a = L or R
+                if not (L and R) and not a[0] and a[1] <= ARM:
+                    out.append((s, 1 if L else -1, a))
+                continue
             if not (L and R):   # (a pole alone near the tracks carries a bracket arm; a rosette or a far pole a span)
                 a = L or R
                 if a[0] or a[1] > ARM:
@@ -401,7 +409,11 @@ class Rule:
                 elif fr > 9 and fl < 5 and not L[0] and -1 not in sides:
                     R = None
             if not (L and R) and (L or R)[1] > ARM:
-                continue  # (too far for a bracket arm, and nothing across: the page draws none, nor does the rule)
+                # (too far for a bracket arm, and nothing across: the page draws none, nor does the rule; and it is no
+                # mark: it holds no wire, so the rule's stations fill past it as if it were not there. As a mark it
+                # left the track bare for two intervals, 47-53 m, #1174)
+                continue
+            marks.append(s)
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
@@ -453,8 +465,10 @@ class Survey:
 
     def along(self, route, reach):
         """[(s, lat (+ left), support)] of the supports within `reach` m of the route's points, each at its nearest
-        point of the route."""
-        best = {}
+        point of every pass of the route by it: a run that comes by a place twice, up one track and back down the
+        other, more than PASS m further along, meets the support on both passes. At its one nearest point alone, the
+        other pass saw none and stood the rule's pole 1-2 m beside the real one (#1174)."""
+        near = {}
         c, p, ss = self.cell, route.p, route.s
         for i in range(len(p) - 1):
             a, b = p[i], p[i + 1]
@@ -468,10 +482,20 @@ class Survey:
                         t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2))
                         px, py = a[0] + dx * t, a[1] + dy * t
                         d = math.hypot(q[0] - px, q[1] - py)
-                        if d <= reach and (id(q) not in best or d < best[id(q)][0]):
+                        if d <= reach:
                             cross = dx * (q[1] - a[1]) - dy * (q[0] - a[0])
-                            best[id(q)] = (d, ss[i] + (ss[i + 1] - ss[i]) * t, d if cross > 0 else -d, q)
-        return [(s, lat, q) for _, s, lat, q in best.values()]
+                            near.setdefault(id(q), (q, []))[1].append((ss[i] + (ss[i + 1] - ss[i]) * t, d, d if cross > 0 else -d))
+        out = []
+        for q, cand in near.values():
+            cand.sort()
+            best = cand[0]
+            for prev, v in zip(cand, cand[1:] + [None]):
+                if v is None or v[0] - prev[0] > PASS:   # (the pass ends: its nearest point)
+                    out.append((best[0], best[2], q))
+                    best = v
+                elif v[1] < best[1]:
+                    best = v
+        return out
 
 
 def ti_support(r):
@@ -803,12 +827,14 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
         # (so does one beside this run's own station with a support on both sides, more than PASS m back along it: a run
         # that passes a place twice, up one track and back down the other round a terminus' loop, stood the rule's
         # poles on both passes 1-2 m apart along the track, on Barrandov's viaducts 8 km apart along the run, #1174)
+        # (not a surveyed pole alone on its arm: it holds this pass's track as it holds the other's, `supports`)
+        arm = {s for s, _, (wall, _, _, _, *meta) in sup if len(sides[s]) == 1 and not wall and meta and meta[0].get('sid')}
         own, drop = {}, set()
         for s in sorted(sides):
             x, y, _, _ = rule.route.at(s)
             hx, hy = rule.route.heading(s, 3)
             ci, cj = math.floor(x / cell), math.floor(y / cell)
-            if any(qa and abs(qs - s) > PASS and abs((qx - x) * hx + (qy - y) * hy) <= ALONG and abs((qy - y) * hx - (qx - x) * hy) <= BESIDE
+            if s not in arm and any(qa and abs(qs - s) > PASS and abs((qx - x) * hx + (qy - y) * hy) <= ALONG and abs((qy - y) * hx - (qx - x) * hy) <= BESIDE
                    for i in (ci - 1, ci, ci + 1) for j in (cj - 1, cj, cj + 1) for qx, qy, qs, qa in own.get((i, j), ())):
                 drop.add(s)
                 continue
