@@ -24,15 +24,19 @@ division and its numbers), on our data and along the street, not at one cut:
    inside a junction keep OSM's line, its lanes and the class's width (SRC, a letter a station in the edge's `src`).
 3. **Parking** at each kerb, the first source that says so: the survey's parking area in the run (a bay), TSK's
    sections and reserved stalls (raw/ipr-layers, the polygon's reach across the station), OSM's parking areas, OSM's
-   `parking:<side>` tags, then the estimate by § 25 of act 361/2000 (`estimate`: a residential or unclassified street
-   outside the paid zones with 3 m left per direction and 3.5 m to a rail, at a kerb with a sidewalk). A strip leaves
-   MIN_LANE m to drive on.
+   `parking:<side>` tags, (not within JUNCTION_CLEAR m of a junction's end of the edge). The estimate by § 25 of act
+   361/2000 (`estimate`: a residential or unclassified street outside the paid zones with 3 m left per direction and
+   3.5 m to a rail, at a kerb with a sidewalk) is written and not applied (ESTIMATE_HOLDS: it was right at two of its
+   ten sampled stations). On a car park's aisle (the edge's line runs through a parking area of the survey, or OSM
+   tags the way service=parking_aisle) a lane is AISLE_LANE m at most and what is left beside the lanes is its
+   stalls (`lot_parking`). A strip leaves MIN_LANE m to drive on.
 4. **The tram space**: each of the track graph's axes in the share, not on a separate bed, ± TRAM_HALF m (data/truth.json
    `carriageway.tramHalf`, the maintainer's word); spaces under MIN_LANE m apart are one. A two-way edge's directions
    part at its middle.
 5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane) CYCLE m at their direction's kerb.
 6. **Driving lanes** per direction: OSM's count (one where it tags none), at most as many as fit beside the tram space
-   at MIN_LANE m; what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
+   at MIN_LANE m; a two-way carriageway with under SINGLE m to drive on and no track is one lane used both ways
+   (direction 0); what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
    edge has one count per direction from end to end: its stations' most common. A lane is an even share of its band,
    at most the class's cap (`cap`: 3.75 m on TSK's MK I, a motorway or a trunk; 4.5 m on residential, unclassified
    and service roads; else 4 m); what is left, from SHOULDER m, is a shoulder at the kerb. Bus lanes: OSM's
@@ -45,10 +49,12 @@ division and its numbers), on our data and along the street, not at one cut:
 parking strip's), `tram`, `srcs`, `edges`: per edge `e` its index, `n` stations, `src` a letter a station (s the
 survey's carriageway, the others OSM's line: o no carriageway under it, x outside the street surface, b a bridge or a
 tunnel, j inside a junction), `tram` a digit a station (TRAM), `kerb` [left, right] cm a station (null without the
-survey), `strips`: [kind, direction (1 a to b, -1 back, 0 none), number from the driver's left (for parking and
+survey), `strips`: [kind, direction (1 a to b, -1 back, 0 none; a driving lane's 0: used both ways), number from the driver's left (for parking and
 shoulders the side: -1 left, 1 right, 0 inside), [left edge cm a station], [right edge cm], extra] where extra is a
-parking strip's source a station (a digit of `sources`, `-` none) and a driving lane's `1` where it is on the rails; a
-strip absent at a station has null there.
+parking strip's source a station (a digit of `sources`, `-` none), a driving lane's `1` where it is on the rails and a
+bus lane's `t` where taxis may use it; a parking strip has a seventh, its orientation a station (p parallel, a angled,
+r perpendicular: TSK states none, so its sections' is orient_tsk's from their depth and length per stall); a strip
+absent at a station has null there.
 
 **The calibration** (--sample; AGENTS.md: calibrate before it holds): stations in classes by the rule that decided them
 (the tram's kind, the parking's source, how the lanes fit), tools/review_rule.py's sample of each drawn on the city's
@@ -86,6 +92,14 @@ PARALLEL = math.cos(math.radians(35))   # another line across a station runs alo
 MOUTH = 1.5         # m: a kerb this far from its neighbours' median takes the median (a junction's mouth, a driveway)
 WINDOW = 5          # stations of that median
 MIN_LANE = 2.5      # m: the narrowest lane that counts as fitting (rules.md 2)
+SINGLE = 2 * MIN_LANE   # m: a two-way carriageway with less than this to drive on is one lane used both ways (two
+# lanes do not fit; read on the orthophoto, 2026-12-10: all ten sampled streets of 2.4-4.8 m are one-lane roads)
+AISLE_LANE = 3.0    # m: the widest lane of a car park's aisle (read on the orthophoto, 2026-12-10: aisles of about 6 m
+# between stalls 5 m deep, where the class's 4.5 m a lane left the stalls 3 m)
+JUNCTION_CLEAR = 8.0   # m from an edge's end at a junction: no parking there by OSM's tag alone (§ 27: 5 m from a
+# junction's edge; the tag is the whole way's, and two of the sample's ten such strips lay across a junction's mouth)
+ESTIMATE_HOLDS = False   # § 25's estimate is not applied: of its ten sampled stations read on the orthophoto
+# (2026-12-10) two were right, six wrong (a junction's mouth, the other kerb's cars, a turning lane), two unreadable
 TRAM_HALF = 1.75    # m: a track's space either side of its axis (data/truth.json carriageway.tramHalf)
 SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
 CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
@@ -109,6 +123,9 @@ LANE_DEFAULT = 2.75
 KINDS = ("drive", "bus", "cycle", "parking", "shoulder", "tram", "median")
 SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate")
 TRAM = ("none", "bed", "reserved", "shared")
+# a parking strip's orientation (its letter in the file); a strip's `extra` in the division is source + 10 * orientation
+ORIENT = ("unknown", "parallel", "angled", "perpendicular")
+ORIENT_LETTER = "-par"
 # a station's source, a letter in the edge's `src`
 SRC = {"s": "the survey's carriageway", "o": "OSM's line: no carriageway under it on the street surface",
        "x": "OSM's line: outside the street surface", "b": "OSM's line: a bridge or a tunnel", "j": "OSM's line: inside a junction"}
@@ -123,6 +140,37 @@ COLORS = {"drive": "#e8e8e8", "rails": "#ff5a36", "bus": "#ffb000", "cycle": "#3
 
 # ---------------------------------------------------------------------------------------------------------------------
 # the division of one station: plain numbers in, strips out (tools/test_carriageway.py)
+
+def src_of(extra):
+    """A parking strip's source (SOURCES' index) from its `extra`."""
+    return extra % 10
+
+
+def orient_of(extra):
+    """A parking strip's orientation (ORIENT's index) from its `extra`."""
+    return extra // 10
+
+
+def orient_by_depth(depth):
+    """The orientation of parking `depth` m deep where no stall count says (rules.md: to 3.2 m parallel, to 4.6 m
+    angled, deeper perpendicular)."""
+    return 1 if depth <= 3.2 else 2 if depth <= 4.6 else 3
+
+
+def orient_tsk(area, length, stalls):
+    """The orientation of one of TSK's sections from its mean depth (area / length) and its length per stall
+    (rules.md, profily-ulic's orientFromStalls): from 4.9 m deep perpendicular, under 3 m parallel, between them by
+    the stalls: under 3.4 m each perpendicular, to 4.8 m angled, longer parallel. TSK states no orientation."""
+    depth = area / length if length > 0 else 0.0
+    if depth >= 4.9:
+        return 3
+    if depth < 3.0:
+        return 1
+    if not stalls:
+        return orient_by_depth(depth)
+    per = length / stalls
+    return 3 if per < 3.4 else 2 if per < 4.8 else 1
+
 
 def cap(cls, mk=0):
     """The widest lane of a road of OSM's class `cls`, TSK's class `mk` (1 to 4, 0 none)."""
@@ -175,7 +223,7 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
     that fit}, "dropped": lanes OSM counts that have no place, "narrow": a lane under MIN_LANE}."""
     strips, a0, b0 = [], lo, hi
     for side, (w, src) in ((-1, park[0]), (1, park[1])):
-        w = min(w, max(0.0, (b0 - a0) - MIN_LANE * (1 if oneway else 2))) if w else 0.0
+        w = min(w, max(0.0, (b0 - a0) - MIN_LANE)) if w else 0.0   # (one lane is left: a two-way street's both ways)
         if w >= PARK_MIN:
             if side < 0:
                 strips.append(("parking", 0, -1, a0, a0 + w, src))
@@ -193,9 +241,14 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
         if b - a >= PARK_MIN and not any(a < sb and sa < b for sa, sb, _ in spaces) and not any(a < y and x < b for x, y in rows):
             rows.append((a, b))
             strips.append(("parking", 0, 0, a, b, src))
-    dirs = (oneway,) if oneway else (1, -1)
-    want = {d: max(1, (lanes[0] if d > 0 else lanes[1]) or (lanes[0] if oneway else 0)) for d in dirs}
-    if oneway:
+    if force is not None and 0 in force and (oneway or spaces):   # (the edge is one lane both ways; a track here
+        force = {1: 1, -1: 1}                                      # parts the directions all the same)
+    single = not oneway and not spaces and (0 in force if force is not None else b0 - a0 < SINGLE)
+    dirs = (0,) if single else (oneway,) if oneway else (1, -1)
+    want = {d: max(1, (lanes[0] if d > 0 else lanes[1]) or (lanes[0] if oneway else 0)) if d else 1 for d in dirs}
+    if single:   # one lane for both directions (direction 0)
+        zones = {0: (a0, b0)}
+    elif oneway:
         zones = {oneway: (a0, b0)}
     elif spaces:
         g = min(spaces, key=lambda s: abs((s[0] + s[1]) / 2))
@@ -222,7 +275,8 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
         if zb - x > 0.05:
             bands.append([x, zb])
         # the cycle lane at its direction's kerb (a contraflow lane: the kerb its riders keep to, the other one)
-        kind = cyc[0 if d > 0 else 1]
+        kind = cyc[0 if d > 0 else 1] if d else 0
+        took = {}   # a band's end the cycle lane took: (band, end) -> its strip's index
         if oneway and not kind and cyc[1 if d > 0 else 0] == 5:
             kind, c_side = 5, -d
         else:
@@ -232,9 +286,11 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
             at_kerb = (bnd[1] >= b0 - 0.05 and kerb[1]) if c_side > 0 else (bnd[0] <= a0 + 0.05 and kerb[0])
             if at_kerb and bnd[1] - bnd[0] - CYCLE >= MIN_LANE:
                 if c_side > 0:
+                    took[(len(bands) - 1, 1)] = len(strips)
                     strips.append(("cycle", d if kind == 1 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
                     bnd[1] -= CYCLE
                 else:
+                    took[(0, 0)] = len(strips)
                     strips.append(("cycle", d if kind == 1 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
                     bnd[0] += CYCLE
         room = [int((b - a + 0.01) / MIN_LANE) for a, b in bands]
@@ -271,7 +327,7 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
             else:
                 dropped += rails
         fit[d] = sum(take) + sum(1 for p in placed if p[2])
-        for (a, b), k in zip(bands, take):
+        for bi, ((a, b), k) in enumerate(zip(bands, take)):
             if not k:
                 if b - a >= SHOULDER:
                     side = 1 if b >= b0 - 0.05 else -1 if a <= a0 + 0.05 else 0
@@ -279,16 +335,24 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
                 continue
             w = min(widest, (b - a) / k)
             rest = (b - a) - k * w
-            at_lim = [e for e, at in ((0, a <= a0 + 0.05), (1, b >= b0 - 0.05)) if at]
+            # (a band's end is at the share's limit also where the cycle lane lies between: the shoulder goes outside it)
+            at_lim = [e for e, at in ((0, a <= a0 + 0.05 or (bi, 0) in took), (1, b >= b0 - 0.05 or (bi, 1) in took)) if at]
             ends = [e for e in at_lim if kerb[e]] or at_lim   # (at a kerb first; else at the share's own limit)
             if rest >= SHOULDER and ends:
                 each = rest / len(ends)
-                if 0 in ends:
-                    strips.append(("shoulder", 0, -1, a, a + each, None))
-                    a += each
-                if 1 in ends:
-                    strips.append(("shoulder", 0, 1, b - each, b, None))
-                    b -= each
+                for e in ends:
+                    c = took.get((bi, e))
+                    shift = CYCLE if c is not None else 0.0
+                    if e == 0:
+                        strips.append(("shoulder", 0, -1, a - shift, a - shift + each, None))
+                        if c is not None:
+                            strips[c] = strips[c][:3] + (a - shift + each, a + each) + strips[c][5:]
+                        a += each
+                    else:
+                        strips.append(("shoulder", 0, 1, b + shift - each, b + shift, None))
+                        if c is not None:
+                            strips[c] = strips[c][:3] + (b - each, b + shift - each) + strips[c][5:]
+                        b -= each
             w = (b - a) / k
             if w < MIN_LANE - 0.01:
                 narrow = True
@@ -305,6 +369,8 @@ def on_line(cls, oneway, lanes, count=None):
     each the class's width (tools/bench/city_lanes.py lanes_of)."""
     w = LANE_W.get(cls.replace("_link", ""), LANE_DEFAULT)
     out = []
+    if count and 0 in count and not oneway:   # (the edge's surveyed stations are one lane for both ways)
+        return [("drive", 0, 0, -w / 2, w / 2, None)]
     if oneway:
         n = (count or {}).get(oneway) or max(1, (lanes[0] if oneway > 0 else lanes[1]) or lanes[0])
         xs = sorted(((i - n / 2) * w for i in range(n)), key=lambda a: a * oneway)
@@ -523,8 +589,9 @@ def to_frame(rings, F):
 
 
 def tsk_parking(F):
-    """TSK's parking sections and reserved stalls as polygons in the city frame; None without the snapshot's layers."""
-    polys = []
+    """TSK's parking sections and reserved stalls as (polygons in the city frame, each one's orientation: ORIENT's
+    index by orient_tsk); None without the snapshot's layers."""
+    polys, orient = [], []
     for name in TSK_PARKING:
         feats = tsk_layer(name)
         if feats is None:
@@ -534,8 +601,18 @@ def tsk_parking(F):
             if not rings or len(rings[0]) < 4:
                 continue
             g = shapely.Polygon(rings[0])
-            polys.append(g if g.is_valid else g.buffer(0))
-    return [g for g in polys if not g.is_empty]
+            g = g if g.is_valid else g.buffer(0)
+            if g.is_empty:
+                continue
+            box = shapely.get_coordinates(shapely.minimum_rotated_rectangle(g))
+            length = max(math.hypot(*(box[1] - box[0])), math.hypot(*(box[2] - box[1]))) if len(box) >= 4 else 0.0
+            try:
+                stalls = int(f["attributes"].get("ps_zps") or 0)
+            except ValueError:
+                stalls = 0
+            polys.append(g)
+            orient.append(orient_tsk(g.area, length, stalls))
+    return polys, orient
 
 
 def tsk_classes(F):
@@ -562,16 +639,18 @@ def side_tags(t, way, key):
 
 
 def osm_tags(F):
-    """Per OSM way what its tags say of parking and bus lanes: {way: {"park": (left, right) widths m (None: nothing
-    said, 0: none), "bus": {direction: lane numbers from the driver's left, or "kerb"}}}; and OSM's parking areas at
+    """Per OSM way what its tags say of parking and bus lanes: {way: {"park": (left, right) each (width m, ORIENT's index) (None: nothing
+    said, width 0: none), "bus": {direction: lane numbers from the driver's left, or "kerb"}, "taxi": the same of
+    `taxi:lanes`, "aisle": a car park's aisle (service=parking_aisle)}}; and OSM's parking areas at
     the street as polygons."""
     import osm_local
 
     def wanted(t):
         if "highway" not in t:
             return False
-        return any(k.startswith("parking:") or k.startswith("busway") or k.startswith("bus:lanes")
-                   or k.startswith("psv:lanes") for k in t)
+        return t.get("service") == "parking_aisle" or \
+            any(k.startswith("parking:") or k.startswith("busway") or k.startswith("bus:lanes")
+                or k.startswith("psv:lanes") or k.startswith("taxi:lanes") for k in t)
     out = {}
     for w in osm_local.ways(wanted):
         t, rec = w["tags"], {}
@@ -580,30 +659,31 @@ def osm_tags(F):
             if v is None:   # (the scheme before 2022: parking:lane:<side>=parallel|diagonal|perpendicular|no...)
                 old = t.get(f"parking:lane:{side}", t.get("parking:lane:both"))
                 if old in PARK_TAG:
-                    park.append(PARK_TAG[old])
+                    park.append((PARK_TAG[old], list(PARK_TAG).index(old) + 1))
                 elif old in ("no", "no_parking", "no_stopping"):
-                    park.append(0.0)
+                    park.append((0.0, 0))
                 else:
                     park.append(None)
                 continue
             if v in ("lane", "street_side", "half_on_kerb"):
                 o = t.get(f"parking:{side}:orientation", t.get("parking:both:orientation", "parallel"))
                 wdt = PARK_TAG.get(o, PARK_TAG["parallel"])
-                park.append(wdt / 2 if v == "half_on_kerb" else wdt)
+                park.append((wdt / 2 if v == "half_on_kerb" else wdt, list(PARK_TAG).index(o) + 1 if o in PARK_TAG else 1))
             elif v in ("no", "on_kerb", "shoulder", "separate"):
-                park.append(None if v == "separate" else 0.0)   # (separate: mapped as an area)
+                park.append(None if v == "separate" else (0.0, 0))   # (separate: mapped as an area)
             else:
                 park.append(None)
         if any(p is not None for p in park):
             rec["park"] = tuple(park)
-        bus = {}
-        for key in BUS_KEYS:
+        bus, taxi = {}, {}
+        for key in BUS_KEYS + ("taxi:lanes",):
             for sfx, d in (("", 1), (":forward", 1), (":backward", -1)):
                 v = t.get(key + sfx)
-                if v and d not in bus:
+                into = taxi if key == "taxi:lanes" else bus
+                if v and d not in into:
                     ix = [i for i, x in enumerate(v.split("|")) if x.strip() == "designated"]
                     if ix and len(ix) < len(v.split("|")):
-                        bus[d] = ix
+                        into[d] = ix
         left, right = side_tags(t, w, "busway")
         if t.get("busway") == "lane":
             left = right = "lane"
@@ -614,6 +694,10 @@ def osm_tags(F):
             bus.setdefault(1 if ow else -1, "kerb" if not ow else "left")
         if bus:
             rec["bus"] = bus
+        if taxi:
+            rec["taxi"] = taxi
+        if t.get("service") == "parking_aisle":
+            rec["aisle"] = True
         if rec:
             out[w["id"]] = rec
     areas = []
@@ -678,7 +762,7 @@ def read_inputs(log):
     t0 = time.perf_counter()
     tsk = tsk_parking(F)
     mk = tsk_classes(F)
-    log(f"TSK: {len(tsk) if tsk is not None else 'no'} parking polygons, {len(mk[0]) if mk else 'no'} sections in "
+    log(f"TSK: {len(tsk[0]) if tsk is not None else 'no'} parking polygons, {len(mk[0]) if mk else 'no'} sections in "
         f"{time.perf_counter() - t0:.1f} s")
     return {"R": R, "G": G, "survey": (polys, cls), "tags": tags, "osm_areas": osm_areas, "tsk": tsk, "mk": mk,
             "surface": Surface()}
@@ -737,14 +821,15 @@ def build(inp, box=None, log=print):
     sa, sb, s0, s1 = intervals(st, cross, polys)
     areas = grouped(sa, np.asarray(pcls, dtype=object)[sb] if len(sb) else [], s0, s1)
     park_iv = defaultdict(list)
-    for src, ps in ((1, inp["tsk"]), (2, inp["osm_areas"])):
+    for src, ps, known in ((1, inp["tsk"][0] if inp["tsk"] else None, inp["tsk"][1] if inp["tsk"] else None),
+                           (2, inp["osm_areas"], None)):
         if ps:
-            pa, _, p0, p1 = intervals(st, cross, ps)
-            for k, a, b in zip(pa.tolist(), p0.tolist(), p1.tolist()):
-                park_iv[k].append((a, b, src))
+            pa, pb, p0, p1 = intervals(st, cross, ps)
+            for k, j, a, b in zip(pa.tolist(), pb.tolist(), p0.tolist(), p1.tolist()):
+                park_iv[k].append((a, b, src, known[j] if known else orient_by_depth(b - a)))
     zone = np.zeros(n, dtype=bool)
     if inp["tsk"]:
-        zt = shapely.STRtree(np.asarray(inp["tsk"], dtype=object))
+        zt = shapely.STRtree(np.asarray(inp["tsk"][0], dtype=object))
         za, _ = zt.query(shapely.points(st["x"], st["y"]), predicate="dwithin", distance=ZONE)
         zone[np.unique(za)] = True
     mk_of = {}
@@ -805,23 +890,32 @@ def build(inp, box=None, log=print):
         for q in got:
             s, k = shares[q], ks[q]
             l, r = s["lim"]
+            trk = [t for t in s["tracks"] if l - TRAM_HALF < t < r + TRAM_HALF]
+            if r - l < MIN_LANE + 0.5 and trk:   # a strip of road cells along a track (a bus lane on the bed): the
+                t = min(trk, key=lambda t: abs(t - (l + r) / 2))   # road is the tram's space, its lane on the rails
+                l, r = min(l, t - TRAM_HALF), max(r, t + TRAM_HALF)
+                s["lim"], s["kerb"] = [l, r], [False, False]
+                trk = [t for t in s["tracks"] if l - TRAM_HALF < t < r + TRAM_HALF]
+                heur["a road narrower than a lane along a track: the tram's space is the road"] += 1
             if r - l < 1.0:
                 shares[q], src[q] = None, "o"
                 continue
-            trk = [t for t in s["tracks"] if l - TRAM_HALF < t < r + TRAM_HALF]
-            park, rows = parking(k, s, l, r, park_iv.get(k, ()), tag.get("park"), ow, base, trk, M[k], offs, bool(zone[k]),
-                           heur)
-            args[q] = dict(lo=l, hi=r, tracks=trk, oneway=ow, lanes=lanes, widest=widest, park=park, cyc=cyc,
+            along = float(st["s"][k])
+            at_end = (along < JUNCTION_CLEAR and E["a"][e] in node_j) or \
+                (E["length"][e] / 1000 - along < JUNCTION_CLEAR and E["b"][e] in node_j)
+            park, rows = parking(k, s, l, r, park_iv.get(k, ()), None if at_end else tag.get("park"), ow, base, trk,
+                                 M[k], offs, bool(zone[k]), heur)
+            args[q] = dict(lo=l, hi=r, tracks=trk, oneway=ow, lanes=lanes,
+                           widest=min(widest, AISLE_LANE) if s["lot"] or tag.get("aisle") else widest, park=park, cyc=cyc,
                            kerb=tuple(s["kerb"]), bed=s["bed"], inner=rows)
             res[q] = divide(**args[q])
         got = [q for q in got if shares[q]]
         count = None
         if got:
-            count = {}
-            for d in ((ow,) if ow else (1, -1)):
-                c = Counter(res[q]["fit"][d] for q in got)
-                top = max(c.values())
-                count[d] = min(v for v, m in c.items() if m == top)
+            # the edge's lanes: its stations' most common (one both ways or a count each way; the fewer where they tie)
+            c = Counter(tuple(sorted(res[q]["fit"].items())) for q in got)
+            top = max(c.values())
+            count = dict(min((f for f, m in c.items() if m == top), key=lambda f: (sum(v for _, v in f), f)))
             for q in got:
                 if res[q]["fit"] != count:
                     res[q] = {**divide(**args[q], force=count), "dropped": res[q]["dropped"]}
@@ -831,19 +925,37 @@ def build(inp, box=None, log=print):
         strips_at = []
         for q, k in enumerate(ks):
             if res[q]:
-                strips = res[q]["strips"]
+                strips = lot_parking(res[q]["strips"], shares[q]["lot"], bool(tag.get("aisle")))
             else:
                 strips = on_line(cls, ow, lanes, count)
-            strips = [bus_lane(s, bus, count or {}, strips) for s in strips]
+            strips = [bus_lane(s, bus, count or {}, strips, tag.get("taxi") or {}) for s in strips]
             strips_at.append(strips)
             r_ = res[q] or {}
             table.append({"k": k, "e": e, "src": src[q], "cls": base, "mk": mk_of.get(e, 0), "tram": r_.get("tram", 0),
                           "dropped": r_.get("dropped", 0), "narrow": bool(r_.get("narrow")), "strips": strips,
                           "lim": tuple(shares[q]["lim"]) if shares[q] else None, "tagged": bool(lanes[0] or lanes[1]),
-                          "moved": tuple(shares[q]["moved"]) if shares[q] else (False, False), "oneway": ow})
+                          "moved": tuple(shares[q]["moved"]) if shares[q] else (False, False), "oneway": ow,
+                          "lot": bool(shares[q] and (shares[q]["lot"] or tag.get("aisle")))})
         out.append(edge_record(e, ks, src, [r["tram"] if r else 0 for r in res], shares, strips_at))
     T["division"] = time.perf_counter() - t0
     return out, table, st, {"seconds": {k: round(v, 2) for k, v in T.items()}, "heuristics": dict(heur)}
+
+
+def lot_parking(strips, lot, aisle=False):
+    """A car park's aisle: what is left beside its lanes is its stalls. Where the edge's line runs through one of the
+    survey's parking areas (`lot`: its interval) the shoulders within it are parking strips of the survey's; on a way
+    OSM tags service=parking_aisle (`aisle`) every shoulder is one, of OSM's tag. Each by its depth."""
+    if not lot and not aisle:
+        return strips
+    out = []
+    for s in strips:
+        if s[0] == "shoulder":
+            if lot and s[3] >= lot[0] - 0.3 and s[4] <= lot[1] + 0.3:
+                s = ("parking", 0, s[2], s[3], s[4], 0 + 10 * orient_by_depth(s[4] - s[3]))
+            elif aisle:
+                s = ("parking", 0, s[2], s[3], s[4], 3 + 10 * orient_by_depth(s[4] - s[3]))
+        out.append(s)
+    return out
 
 
 def even(got, res, args, count):
@@ -851,7 +963,7 @@ def even(got, res, args, count):
     neighbours' limits (a kerb read a cell nearer there): a strip keeps its place from station to station. `got`: the
     edge's surveyed stations in order; returns how many were evened."""
     n = 0
-    for i in range(1, len(got) - 1):
+    for i in range(1, len(got) - 1 if 0 not in count else 0):
         p, q, r = got[i - 1], got[i], got[i + 1]
         if q - p != 1 or r - q != 1 or res[q]["tram"] != 3 or res[p]["tram"] != 2 or res[r]["tram"] != 2:
             continue
@@ -917,7 +1029,8 @@ def share(k, offs, mid, lo_i, hi_i, M, run_start, run_end, oneway, axes, tracks,
         between = [t for t in trk if o < t < 0]
         l, kerb[0], cut[0] = (sum(between) / len(between) if between else o / 2), False, None if between else "axis"
     parks = [(a, b) for c, a, b in areas if c == "parking" and not (a <= 0 <= b)]
-    return {"lim": [l, r], "kerb": kerb, "tracks": trk, "bed": bed, "median": medians, "parks": parks,
+    lot = next(((a, b) for c, a, b in areas if c == "parking" and a <= 0 <= b), None)
+    return {"lot": lot, "lim": [l, r], "kerb": kerb, "tracks": trk, "bed": bed, "median": medians, "parks": parks,
             "moved": [False, False], "cut": cut}
 
 
@@ -942,18 +1055,19 @@ def parking(k, s, l, r, polys, tagged, oneway, cls, tracks, row, offs, zone, heu
                 return 0.0
             return min(b, r) - edge
         found = None
-        for src, pieces in ((0, () if shared else s["parks"]), (1, [(a, b) for a, b, c in polys if c == 1]),
-                            (2, [(a, b) for a, b, c in polys if c == 2])):
-            w = max((strip(a, b) for a, b in pieces), default=0.0)
+        for src, pieces in ((0, () if shared else [(a, b, orient_by_depth(b - a)) for a, b in s["parks"]]),
+                            (1, [(a, b, o) for a, b, c, o in polys if c == 1]),
+                            (2, [(a, b, o) for a, b, c, o in polys if c == 2])):
+            w, o = max(((strip(a, b), o) for a, b, o in pieces), default=(0.0, 0))
             if w >= PARK_MIN:
-                found = (w, src)
+                found = (w, src + 10 * o)
                 break
         if shared:
             found = found or (0.0, None)
         if found is None and tagged and tagged[side] is not None:
-            found = (tagged[side], 3) if tagged[side] >= PARK_MIN else (0.0, None)
+            found = (tagged[side][0], 3 + 10 * tagged[side][1]) if tagged[side][0] >= PARK_MIN else (0.0, None)
         out.append(found)
-    if out[0] is None or out[1] is None:   # the estimate where nothing says anything of a kerb
+    if (out[0] is None or out[1] is None) and ESTIMATE_HOLDS:   # the estimate where nothing says anything of a kerb
         beyond = []
         for side in (0, 1):
             edge = r if side else l
@@ -966,23 +1080,29 @@ def parking(k, s, l, r, polys, tagged, oneway, cls, tracks, row, offs, zone, heu
                           beyond, zone)
         if el or er:
             heur["§ 25 estimate, stations"] += 1
-        out = [o if o is not None else ((w, 4) if w else (0.0, None)) for o, w in zip(out, (el, er))]
+        out = [o if o is not None else ((w, 4 + 10) if w else (0.0, None)) for o, w in zip(out, (el, er))]
+    out = [o if o is not None else (0.0, None) for o in out]
     rows = []
-    for a, b, c in polys:   # a row of parking inside the carriageway, at neither kerb and not on the edge's own line
-        if a > l + PARK_REACH and b < r - PARK_REACH and b - a >= 1.5 and not (a <= 0 <= b)                 and not any(a - RAIL < t < b + RAIL for t in tracks):
-            rows.append((a, b, c))
+    for a, b, c, o in polys:   # a row of parking inside the carriageway, at neither kerb and not on the edge's own line
+        if a <= l + PARK_REACH or b >= r - PARK_REACH or b - a < 1.5 or a <= 0 <= b:
+            continue
+        if not any(a - RAIL < t < b + RAIL for t in tracks):
+            rows.append((a, b, c + 10 * o))
     return tuple(out), rows
 
 
-def bus_lane(s, bus, count, strips):
-    """A driving lane OSM tags a bus lane becomes one."""
+def bus_lane(s, bus, count, strips, taxi=()):
+    """A driving lane OSM tags a bus lane becomes one; its extra is `t` where `taxi:lanes` designates it too."""
     if s[0] != "drive" or s[1] not in bus:
         return s
     which = bus[s[1]]
     n = sum(1 for x in strips if x[0] == "drive" and x[1] == s[1])
     hit = which == "all" or (which == "kerb" and s[2] == n - 1 and n > 1) or (which == "left" and s[2] == 0 and n > 1) \
         or (isinstance(which, list) and s[2] in which)
-    return ("bus",) + s[1:] if hit else s
+    if not hit:
+        return s
+    also = isinstance(taxi, dict) and s[2] in (taxi.get(s[1]) or ())
+    return ("bus",) + s[1:5] + ("t" if also else s[5],)
 
 
 def edge_record(e, ks, src, tram, shares, strips_at):
@@ -994,18 +1114,22 @@ def edge_record(e, ks, src, tram, shares, strips_at):
         for kind, d, i, a, b, extra in strips:
             key = (kind, d, i, seen[(kind, d, i)])
             seen[(kind, d, i)] += 1
-            rec = keys.setdefault(key, {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks)})
+            rec = keys.setdefault(key, {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks), "o": ["-"] * len(ks)})
             rec["a"][q], rec["b"][q] = cm(a), cm(b)
-            rec["x"][q] = str(extra) if extra is not None else "-"
+            if kind == "parking":
+                rec["x"][q], rec["o"][q] = str(src_of(extra)), ORIENT_LETTER[orient_of(extra)]
+            else:
+                rec["x"][q] = str(extra) if extra is not None else "-"
         if shares[q]:
             for j, (a, b) in enumerate(shares[q]["median"]):
-                rec = keys.setdefault(("median", 0, j, 0), {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks)})
+                rec = keys.setdefault(("median", 0, j, 0), {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks), "o": []})
                 rec["a"][q], rec["b"][q] = cm(a), cm(b)
     order = sorted(keys, key=lambda key: (KINDS.index(key[0]), -key[1], key[2], key[3]))
     return {"e": e, "n": len(ks), "src": "".join(src), "tram": "".join(str(t) for t in tram),
             "kerb": [[cm(s["lim"][0]) if s else None for s in shares], [cm(s["lim"][1]) if s else None for s in shares]],
             "strips": [[KINDS.index(key[0]), key[1], key[2], keys[key]["a"], keys[key]["b"]]
-                       + (["".join(keys[key]["x"])] if key[0] in ("drive", "bus", "parking") else []) for key in order]}
+                       + (["".join(keys[key]["x"])] if key[0] in ("drive", "bus", "parking") else [])
+                       + (["".join(keys[key]["o"])] if key[0] == "parking" else []) for key in order]}
 
 
 def counts(table, R, edges):
@@ -1015,7 +1139,7 @@ def counts(table, R, edges):
     for rec in edges:
         ds[rec["e"]] = E["length"][rec["e"]] / 1e6 / rec["n"]   # km a station
     km = Counter()
-    lanes_n, width, park, shoulder, src = Counter(), Counter(), Counter(), 0.0, Counter()
+    lanes_n, width, park, shoulder, src, turned, taxi = Counter(), Counter(), Counter(), 0.0, Counter(), Counter(), 0.0
     by_cls = defaultdict(Counter)
     dropped = narrow = moved = 0
     for t in table:
@@ -1033,14 +1157,16 @@ def counts(table, R, edges):
                 bin_ = "under 2.5" if w < 2.495 else "2.5-3.0" if w < 3.0 else "3.0-3.5" if w < 3.5 else \
                     "3.5-4.0" if w < 4.0 else "4.0-4.5" if w <= 4.505 else "over 4.5"
                 width[("on the rails" if extra == "1" else "bus lane" if kind == "bus" else bin_)] += d
+                taxi += d if extra == "t" else 0
             elif kind == "parking":
-                park[SOURCES[extra]] += d
+                park[SOURCES[src_of(extra)]] += d
+                turned[ORIENT[orient_of(extra)]] += d
             elif kind == "shoulder":
                 shoulder += d
             elif kind == "cycle":
                 km["cycle lane"] += d
         for dr, n in per.items():
-            lanes_n[n] += d
+            lanes_n[n if dr else "one for both ways"] += d
         dropped += t["dropped"]
         narrow += t["narrow"]
     r1 = lambda c: {str(k): round(v, 1) for k, v in sorted(c.items(), key=lambda kv: str(kv[0]))}   # noqa: E731
@@ -1048,7 +1174,8 @@ def counts(table, R, edges):
             "km by source": r1(src),
             "carriageway km by tram kind (the survey's stations)": r1({k: km[k] for k in TRAM}),
             "the same by OSM class": {c: r1(v) for c, v in sorted(by_cls.items())},
-            "parking strip km by source": r1(park),
+            "parking strip km by source": r1(park), "parking strip km by orientation": r1(turned),
+            "bus lane km open to taxis (taxi:lanes)": round(taxi, 1),
             "edge-direction km by lanes": r1(lanes_n),
             "lane km by width": r1(width),
             "shoulder km": round(shoulder, 1), "cycle lane km": round(km["cycle lane"], 1),
@@ -1094,6 +1221,9 @@ RULES = {
     "parking, estimate": "§ 25: a residential or unclassified street outside the paid zones wide enough for 3 m a "
                          "direction beside it has a 2 m parking strip at a kerb with a sidewalk",
     "lanes, do not fit": "fewer lanes than OSM counts fit at 2.5 m: the lanes that fit, or one narrow lane a direction",
+    "car park": "a car park's aisle (the line runs inside a parking area of the survey, or OSM tags the way "
+                "service=parking_aisle): what is left beside its lanes is its stalls",
+    "lanes, one both ways": "a two-way street with under 5 m to drive on is one lane used both ways",
     "lanes, shoulder": "the lanes are capped by the road's class and the rest is a shoulder at the kerb",
     "lanes, tagged": "OSM's lanes share the carriageway evenly",
     "lanes, untagged": "no lanes tagged: one lane a direction shares the carriageway evenly",
@@ -1109,18 +1239,42 @@ def class_of(t):
         return "tram shared"
     if t["tram"] == 2:
         return "tram reserved"
-    srcs = {x[5] for x in t["strips"] if x[0] == "parking"}
+    if t.get("lot"):
+        return "car park"
+    srcs = {src_of(x[5]) for x in t["strips"] if x[0] == "parking"}
     for i, name in ((4, "parking, estimate"), (1, "parking, TSK"), (2, "parking, OSM area"), (3, "parking, OSM tag"),
                     (0, "parking, survey")):
         if i in srcs:
             return name
     if t["tram"] == 1:
         return "tram bed"
+    if any(x[0] == "drive" and x[1] == 0 for x in t["strips"]):
+        return "lanes, one both ways"
     if t["dropped"] or t["narrow"]:
         return "lanes, do not fit"
     if any(x[0] == "shoulder" for x in t["strips"]):
         return "lanes, shoulder"
     return "lanes, tagged" if t["tagged"] else "lanes, untagged"
+
+
+def signature(strips):
+    """A station's division as text: a reading of it on the orthophoto holds while this is the same (each strip's kind,
+    direction, edges to 0.1 m, a lane on the rails and a parking strip's source; not what is derived from them)."""
+    def mark(k, x):
+        return "" if x is None else src_of(x) if k == "parking" else x
+    return "|".join(f"{k}{d}:{a:.1f}:{b:.1f}:{mark(k, x)}" for k, d, _, a, b, x in sorted(strips, key=lambda s: (s[3], s[4])))
+
+
+def readings(path, of):
+    """The set's readings that still hold: {id: {"v", "note", "sig"}} of `read` in the file at `path`, each a station
+    judged on an orthophoto close-up by whoever built the set (not the maintainer's answer), kept while the station is
+    a member (`of`: {id: station}) and its division is as it was read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            had = json.load(f).get("read") or {}
+    except (OSError, ValueError):
+        return {}
+    return {k: r for k, r in had.items() if k in of and r.get("sig") == signature(of[k]["strips"]) and r.get("v") in ANSWERS}
 
 
 def station_id(R, t, st):
@@ -1149,9 +1303,11 @@ def card(R, P, t, st, table_by_edge, cls):
             ux, uy = -float(st["ny"][k]), float(st["nx"][k])
             pts = [[round(x + st["nx"][k] * c - ux * 4, 2), round(y + st["ny"][k] * c - uy * 4, 2)],
                    [round(x + st["nx"][k] * c + ux * 4, 2), round(y + st["ny"][k] * c + uy * 4, 2)]]
-        name = "on the rails" if extra == "1" else f"parking ({SOURCES[extra]})" if kind == "parking" else \
-            {"drive": "lane", "bus": "bus lane", "cycle": "cycle lane", "shoulder": "shoulder", "tram": "tram space"}[kind]
-        arrow = " →" if d == 1 else " ←" if d == -1 else ""
+        name = "on the rails" if extra == "1" else \
+            f"{ORIENT[orient_of(extra)]} parking ({SOURCES[src_of(extra)]})".replace("unknown ", "") if kind == "parking" else \
+            {"drive": "lane", "bus": "bus and taxi lane" if extra == "t" else "bus lane", "cycle": "cycle lane",
+             "shoulder": "shoulder", "tram": "tram space"}[kind]
+        arrow = " →" if d == 1 else " ←" if d == -1 else " ↔" if kind == "drive" else ""
         label = f"{name}{arrow} {b - a:.1f} m"
         lines.append({"pts": pts, "w": round(max(0.3, b - a - 0.15), 2), "label": label,
                       "color": COLORS["rails" if extra == "1" else kind]})
@@ -1210,18 +1366,36 @@ def sample(inp, table, st, reviews, path=SET, log=print):
         members[c].append(key)
     got = verdicts(reviews, set(of))
     told = {k: (None if v[0] == "unsure" else v[0] == "right") for k, v in got.items()}
-    # (an answer against a rule does not split its class: the answers are the rule's score, not its decision)
-    classes, cards, _ = review_rule.plan(members, {c: RULES[c] for c in members}, {k: True for k in told if told[k] is not None},
-                                         n=review_rule.SAMPLE)
+    # the stations read on the orthophoto while the set was built: decided like an answer, but for the maintainer's own
+    read = readings(path, of)
+    seen = {k: r["v"] == "right" for k, r in read.items() if r["v"] != "unsure" and k not in told}
+    # (an answer against a rule does not split its class: the answers are the rule's score, not its decision.) A station
+    # read right is decided; one that could not be read (shadow, a yard) is passed over for the class's next (the
+    # maintainer, 2026-12-10: "if some images are hard to read then pick another similar place"); one read wrong keeps
+    # its card, for the maintainer to see what the rule does there
+    decided = {k: True for k in told if told[k] is not None} | {k: True for k in seen if seen[k]} \
+        | {k: None for k, r in read.items() if r["v"] == "unsure" and k not in told}
+    classes, cards, _ = review_rule.plan(members, {c: RULES[c] for c in members}, decided, n=review_rule.SAMPLE)
     for c in classes:
-        c["against"] = sum(1 for k in members[c["class"]] if told.get(k) is False)
-    found = [card(R, P, of[k], st, by_edge, c) for k, c in sorted(cards.items(), key=lambda kv: (list(RULES).index(kv[1]), kv[0]))]
+        mine = [k for k in members[c["class"]] if k in seen]
+        c["against"] = sum(1 for k in members[c["class"]] if told.get(k) is False or seen.get(k) is False)
+        c["read"] = {"right": sum(seen[k] for k in mine), "wrong": sum(not seen[k] for k in mine)}
+    found = []
+    for k, c in sorted(cards.items(), key=lambda kv: (list(RULES).index(kv[1]), kv[0])):
+        one = card(R, P, of[k], st, by_edge, c)
+        if k in read:   # (what was read there, on its card)
+            one["info"] += f" Read on the orthophoto: {read[k]['v']}" + (f" ({read[k]['note']})." if read[k].get("note") else ".")
+        found.append(one)
     doc = {"schema": 1, "issue": ISSUE, "line": "city", "roads": R["build"], "answer_key": "id",
            "title": "The carriageway's division: lanes, parking and the tram's space at sampled stations",
            "rule": "Each card is one station of a street with its strips drawn at their widths (white lanes, red a lane "
                    "on the rails, blue parking, violet the tram's space, grey a shoulder, green a cycle lane, amber a bus "
-                   "lane). Turn the orthophoto on and say whether the division is right; the answers are the rules' score.",
-           "classes": classes, "findings": found}
+                   "lane). Turn the orthophoto on and say whether the division is right; the answers are the rules' score. "
+                   "Each class's sample was read on orthophoto close-ups when the set was built (`read`, each class's "
+                   "count; a station that could not be read was passed over for the next): the cards are the stations "
+                   "read as wrong, each saying what was seen, and any not read yet.",
+           "classes": classes, "findings": found,
+           "read": {k: {**r, "class": class_of(of[k])} for k, r in sorted(read.items())}}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with replacing(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
@@ -1230,20 +1404,28 @@ def sample(inp, table, st, reviews, path=SET, log=print):
 
 
 def score(reviews, path=SET):
-    """The answers per class: {class: {answer: n}}, with the share right of those not unsure."""
+    """The answers per class: {class: {answer: n}}, with the share right of those not unsure; and beside them the
+    set's own readings on the orthophoto (`read`), which an answer to the same station replaces."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     cls = {c["id"]: c["class"] for c in doc["findings"]}
-    got = verdicts(reviews, set(cls))
-    out = defaultdict(Counter)
+    read = doc.get("read") or {}
+    got = verdicts(reviews, set(cls) | set(read))
+    out, mine = defaultdict(Counter), defaultdict(Counter)
     for k, (v, _, _) in got.items():
-        out[cls[k]][v] += 1
+        out[cls.get(k) or read[k]["class"]][v] += 1
+    for k, r in read.items():
+        if k not in got:
+            mine[r["class"]][r["v"]] += 1
     rows = {}
     for c in [x["class"] for x in doc["classes"]]:
-        n = out.get(c, Counter())
+        n, m = out.get(c, Counter()), mine.get(c, Counter())
         judged = sum(v for a, v in n.items() if a != "unsure")
+        both = judged + sum(v for a, v in m.items() if a != "unsure")
         rows[c] = {**{a: n.get(a, 0) for a in ANSWERS}, "cards": sum(1 for v in cls.values() if v == c),
-                   "right of judged": round(n.get("right", 0) / judged, 2) if judged else None}
+                   "right of judged": round(n.get("right", 0) / judged, 2) if judged else None,
+                   "read on the orthophoto": {a: v for a, v in m.items() if v},
+                   "right of answered and read": round((n.get("right", 0) + m.get("right", 0)) / both, 2) if both else None}
     return rows
 
 

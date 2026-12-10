@@ -65,10 +65,49 @@ class Divide(unittest.TestCase):
         self.assertEqual([s[4] - s[3] for s in of(r, "drive")], [2.0, 2.0])
         self.assertTrue(r["narrow"])
 
-    def test_a_narrow_two_way_street_keeps_a_lane_each_way(self):
+    def test_a_narrow_two_way_street_is_one_lane_used_both_ways(self):
         r = C.divide(-2.0, 2.0, [], 0, [0, 0], 4.5)
-        self.assertEqual(r["fit"], {1: 1, -1: 1})
-        self.assertTrue(r["narrow"])
+        self.assertEqual(r["fit"], {0: 1})
+        self.assertEqual([(s[1], s[2], s[3], s[4]) for s in of(r, "drive")], [(0, 0, -2.0, 2.0)])
+        self.assertFalse(r["narrow"])
+        # from SINGLE m a lane each way
+        r = C.divide(-2.5, 2.5, [], 0, [0, 0], 4.5)
+        self.assertEqual((r["fit"], r["narrow"]), ({1: 1, -1: 1}, False))
+        # parking takes its strip first: 6.4 m with a 2 m strip leaves one lane
+        self.assertEqual(C.divide(-3.2, 3.2, [], 0, [0, 0], 4.5, park=((0.0, None), (2.0, 1)))["fit"], {0: 1})
+        # a one-way street never; nor a street with a track, which parts the directions
+        self.assertEqual(C.divide(-1.5, 1.5, [], 1, [0, 0], 4.5)["fit"], {1: 1})
+        self.assertEqual(C.divide(-2.0, 2.0, [0.0], 0, [0, 0], 4.5)["fit"], {1: 1, -1: 1})
+
+    def test_the_edge_s_shape_holds_at_every_station(self):
+        wide = C.divide(-3.5, 3.5, [], 0, [0, 0], 4.5, force={0: 1})     # one lane both ways on a wider station
+        self.assertEqual([(s[1], s[4] - s[3]) for s in of(wide, "drive")], [(0, 4.5)])
+        self.assertEqual(len(of(wide, "shoulder")), 2)
+        tight = C.divide(-2.0, 2.0, [], 0, [0, 0], 4.5, force={1: 1, -1: 1})   # a lane each way on a narrow one
+        self.assertEqual(([s[1] for s in of(tight, "drive")], tight["narrow"]), ([1, -1], True))
+        tracked = C.divide(-2.0, 2.0, [0.0], 0, [0, 0], 4.5, force={0: 1})
+        self.assertEqual(sorted(s[1] for s in of(tracked, "drive")), [-1, 1])
+        self.assertEqual([(s[1], s[3], s[4]) for s in C.on_line("service", 0, [0, 0], {0: 1})], [(0, -1.375, 1.375)])
+
+    def test_a_shoulder_lies_outside_the_cycle_lane(self):
+        # (read on the orthophoto: a 6.7 m lane beside a cycle lane, the cap not applied)
+        r = C.divide(0.0, 10.0, [], 1, [1, 0], 4.0, cyc=(1, 0), kerb=(False, True))
+        self.assertEqual([s[3:5] for s in of(r, "drive")], [(0.0, 4.0)])
+        self.assertEqual([s[3:5] for s in of(r, "cycle")], [(4.0, 5.5)])
+        self.assertEqual([s[3:5] for s in of(r, "shoulder")], [(5.5, 10.0)])
+        self.assertTrue(covered(r, 0, 10))
+
+    def test_a_car_park_s_aisle_has_stalls_not_shoulders(self):
+        r = C.divide(-7.0, 7.0, [], 0, [0, 0], 4.5)
+        got = C.lot_parking(r["strips"], (-8.0, 9.0))
+        self.assertEqual(sorted((s[0], s[2], C.src_of(s[5]), C.ORIENT[C.orient_of(s[5])]) for s in got if s[0] == "parking"),
+                         [("parking", -1, 0, "parallel"), ("parking", 1, 0, "parallel")])
+        self.assertEqual([s for s in got if s[0] == "shoulder"], [])
+        self.assertIs(C.lot_parking(r["strips"], None), r["strips"])
+        # OSM's aisle where the survey has no parking area: the same stalls, of OSM's tag
+        got = C.lot_parking(r["strips"], None, True)
+        self.assertEqual(sorted(C.SOURCES[C.src_of(s[5])] for s in got if s[0] == "parking"), ["osm tag", "osm tag"])
+        self.assertEqual(C.class_of({"src": "s", "tram": 0, "lot": True, "strips": got}), "car park")
 
     def test_tracks_with_room_beside_them_are_reserved(self):
         r = C.divide(-7.0, 7.0, [-1.5, 1.5], 0, [1, 1], 3.75)
@@ -113,9 +152,9 @@ class Divide(unittest.TestCase):
 
     def test_parking_at_the_kerbs_is_a_strip_nobody_drives_on(self):
         r = C.divide(-5.0, 5.0, [], 0, [0, 0], 4.5, park=((2.0, 1), (4.5, 1)))
-        self.assertEqual(sorted((s[2], s[3], s[4], s[5]) for s in of(r, "parking")), [(-1, -5.0, -3.0, 1), (1, 2.0, 5.0, 1)])
-        # (the deeper one cut to leave 2.5 m each way)
-        self.assertEqual(sorted(s[3:5] for s in of(r, "drive")), [(-3.0, -0.5), (-0.5, 2.0)])
+        self.assertEqual(sorted((s[2], s[3], s[4], s[5]) for s in of(r, "parking")), [(-1, -5.0, -3.0, 1), (1, 0.5, 5.0, 1)])
+        # (3.5 m is left between them: one lane used both ways)
+        self.assertEqual([(s[1], s[3], s[4]) for s in of(r, "drive")], [(0, -3.0, 0.5)])
         self.assertTrue(covered(r, -5, 5))
 
     def test_parking_leaves_room_to_drive(self):
@@ -268,13 +307,13 @@ class Surface(unittest.TestCase):
 
 class Record(unittest.TestCase):
     def test_an_edge_s_strips_by_identity_with_null_where_absent(self):
-        a = [("drive", 1, 0, 0.0, 3.0, None), ("parking", 0, 1, 3.0, 5.0, 1)]
+        a = [("drive", 1, 0, 0.0, 3.0, None), ("parking", 0, 1, 3.0, 5.0, 1 + 10 * 2)]   # (TSK's, angled)
         b = [("drive", 1, 0, 0.0, 3.5, "1")]
         share = {"lim": [0.0, 5.0], "median": []}
         rec = C.edge_record(7, [0, 1], ["s", "o"], [0, 3], [share, None], [a, b])
         self.assertEqual((rec["e"], rec["n"], rec["src"], rec["tram"]), (7, 2, "so", "03"))
         self.assertEqual(rec["kerb"], [[0, None], [500, None]])
-        self.assertEqual(rec["strips"], [[0, 1, 0, [0, 0], [300, 350], "-1"], [3, 0, 1, [300, None], [500, None], "1-"]])
+        self.assertEqual(rec["strips"], [[0, 1, 0, [0, 0], [300, 350], "-1"], [3, 0, 1, [300, None], [500, None], "1-", "a-"]])
 
     def test_a_bus_lane_by_osm_s_tags(self):
         strips = [("drive", 1, 0, 0.0, 3.0, None), ("drive", 1, 1, 3.0, 6.0, None), ("drive", -1, 0, -3.0, 0.0, None)]
@@ -283,6 +322,16 @@ class Record(unittest.TestCase):
         self.assertEqual(kinds({1: [0]}), ["bus", "drive", "drive"])
         self.assertEqual(kinds({-1: "kerb"}), ["drive", "drive", "drive"])   # (a street's only lane that way stays)
         self.assertEqual(kinds({1: "all", -1: "all"}), ["bus", "bus", "bus"])
+        self.assertEqual(C.bus_lane(strips[1], {1: [1]}, {}, strips, {1: [1]})[5], "t")   # (taxis too, by taxi:lanes)
+        self.assertIsNone(C.bus_lane(strips[1], {1: [1]}, {}, strips, {1: [0]})[5])
+
+    def test_a_tsk_section_s_orientation_from_its_depth_and_stalls(self):
+        self.assertEqual(C.ORIENT[C.orient_tsk(2.2 * 60, 60, 10)], "parallel")       # under 3 m deep
+        self.assertEqual(C.ORIENT[C.orient_tsk(5.0 * 25, 25, 10)], "perpendicular")  # from 4.9 m deep
+        self.assertEqual(C.ORIENT[C.orient_tsk(4.6 * 72.7, 72.7, 18)], "angled")     # 4.0 m a stall
+        self.assertEqual(C.ORIENT[C.orient_tsk(4.0 * 30, 30, 10)], "perpendicular")  # 3 m a stall
+        self.assertEqual(C.ORIENT[C.orient_tsk(4.0 * 30, 30, 0)], "angled")          # no count: by the depth
+        self.assertEqual((C.src_of(21), C.orient_of(21)), (1, 2))
 
 
 class Sample(unittest.TestCase):
@@ -294,7 +343,7 @@ class Sample(unittest.TestCase):
         self.assertEqual(C.class_of(self.station()), "lanes, untagged")
         self.assertEqual(C.class_of(self.station(tagged=True)), "lanes, tagged")
         self.assertEqual(C.class_of(self.station(narrow=True)), "lanes, do not fit")
-        park = [("parking", 0, 1, 3.0, 5.0, 4), ("parking", 0, -1, -2.0, 0.0, 1)]
+        park = [("parking", 0, 1, 3.0, 5.0, 14), ("parking", 0, -1, -2.0, 0.0, 21)]
         self.assertEqual(C.class_of(self.station(strips=park)), "parking, estimate")
         self.assertEqual(C.class_of(self.station(strips=park, tram=3)), "tram shared")
         self.assertEqual(C.class_of(self.station(tram=1)), "tram bed")
@@ -319,6 +368,31 @@ class Sample(unittest.TestCase):
         self.assertEqual((got["tram shared"]["right"], got["tram shared"]["tram kind wrong"], got["tram shared"]["unsure"]), (1, 1, 1))
         self.assertEqual(got["tram shared"]["right of judged"], 0.5)
         self.assertEqual((got["parking, TSK"]["right"], got["parking, TSK"]["cards"], got["parking, TSK"]["right of judged"]), (1, 2, 1.0))
+
+    def test_a_reading_holds_while_the_division_is_as_read(self):
+        a = self.station(strips=[("drive", 1, 0, 0.0, 3.0, None), ("parking", 0, 1, 3.0, 5.0, 21)])
+        b = self.station()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "set.json")
+            with open(path, "w") as f:
+                json.dump({"read": {"a": {"v": "right", "sig": C.signature(a["strips"])},
+                                    "b": {"v": "parking wrong", "sig": "drive1:0.0:9.0:"},      # read of another division
+                                    "c": {"v": "right", "sig": C.signature(b["strips"])}}}, f)  # no member any more
+            self.assertEqual(list(C.readings(path, {"a": a, "b": b})), ["a"])
+            self.assertEqual(C.readings(os.path.join(d, "none.json"), {"a": a}), {})
+
+    def test_the_score_counts_the_readings_beside_the_answers(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "set.json")
+            with open(path, "w") as f:
+                json.dump({"classes": [{"class": "lanes, tagged"}], "findings": [{"id": "x", "class": "lanes, tagged"}],
+                           "read": {"y": {"v": "right", "class": "lanes, tagged"}, "z": {"v": "width off", "class": "lanes, tagged"},
+                                    "u": {"v": "unsure", "class": "lanes, tagged"}}}, f)
+            os.mkdir(os.path.join(d, "reviews"))
+            with open(os.path.join(d, "reviews", "city.json"), "w") as f:
+                json.dump({"items": {"1": {"kind": "carriageway", "id": "z", "v": "right", "t": 1}}}, f)   # the maintainer's wins
+            got = C.score(os.path.join(d, "reviews"), path)["lanes, tagged"]
+        self.assertEqual((got["right"], got["read on the orthophoto"], got["right of answered and read"]), (1, {"right": 1, "unsure": 1}, 1.0))
 
 
 if __name__ == "__main__":

@@ -1156,13 +1156,17 @@ tracks or more, its tracks marked where the first waiting tram stands and our gu
 answers from every page's file into `data/truth.json` `loopTracks`, a note saying "diverted" (or "odklon") recording the
 line as diverted on that track. Write the set again after a rebuild that moves the graph.
 `?line=city&review=reports/review/carriageway.json` is the calibration of the carriageway's division (#556;
-`python -P -E tools/carriageway.py --sample`, 2 min and 1.2 GB over the city, in the heavy queue as a shared job): ten
-stations of each class of the division (the tram's kind, the parking's source, how the lanes fit, OSM's line where the
-street surface has no carriageway), each with its strips drawn at their widths (a card line's `w`) and named on the
-card; turn the orthophoto on. The answers (right, lane count wrong, parking wrong, width off, tram kind wrong) are not
-imported into `data/truth.json`: `python -P -E tools/carriageway.py --score` counts them per class, the share right of
-those judged being the rule's score, and a change to a rule is measured on the same cards (a card is its OSM way and
-its place to the metre). `--picture=X,Y[,HALF]` draws the division over the orthophoto of a place
+`python -P -E tools/carriageway.py --sample`, 2 to 3 min and 1.4 GB over the city, in the heavy queue as a shared job): ten
+stations of each class of the division (the tram's kind, the parking's source, how the lanes fit, a car park's aisle,
+OSM's line where the street surface has no carriageway), each with its strips drawn at their widths (a card line's
+`w`) and named on the card; turn the orthophoto on. The answers (right, lane count wrong, parking wrong, width off,
+tram kind wrong) are not imported into `data/truth.json`: `python -P -E tools/carriageway.py --score` counts them per
+class, the share right of those judged being the rule's score, and a change to a rule is measured on the same cards
+(a card is its OSM way and its place to the metre). **The sample is read on orthophoto close-ups before it is asked**
+(maintainer, #556): the set's `read` holds each such reading (the answer, a note, who and when, and `sig`, the
+division it was read of: a rule change that moves the station drops it), a station read right is decided, one that
+could not be read is passed over for the class's next, and the cards are those read as wrong and any not read yet.
+`--score` counts the readings beside the answers; an answer replaces the reading of its station. `--picture=X,Y[,HALF]` draws the division over the orthophoto of a place
 (`reports/places/`), `--box` builds the edges with a station in a box, and the bare command writes
 `data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
 city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
