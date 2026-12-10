@@ -3155,6 +3155,12 @@ Review these when realism matters; most move into the build in M2.
   at a turn the graph's shortest way makes by reversing at a dead end, which a one-ended T3 cannot: Libuš (line 17,
   17×), Pankrác (19, 12×), Vysočanská (31, 13×). The graph has no forward way there (Vysočanská only through a
   depot's yard, 2.2 km); the city's other trams reverse there as a stand-in (`Ways` `deadEnds`).
+  A run is driven by the line game's stop rules (`src/stopRules.js`, #1184): each stop's departure is the feed's call
+  matched to the route's stop in order (`callsOn`, as the other trams' times); a trip's last stop is not timed; with
+  no passengers yet a request stop is not needed. On the autopilot run 12/1 drives its first three trips (24.7 km,
+  Lehovec's and Sídliště Barrandov's turns) with 46 of 46 needed stops served, none early, 4-36 s after the
+  timetable, 0 points lost. A contact in the wire counts the switch button's and the heating's current as the line
+  game does: the autopilot passes a turn's contact on the button, which the ride did not count before.
 - **Signals**: from OSM `traffic_signals` clusters near the route; never past the crossing they were
   made for (except along platforms, where the platform-head rules decide); two at one stop line are one.
   GO held for a tram in its dilemma zone (15 + v²/1.6 m). Distant signals where R < 110 m within 140 m.

@@ -154,7 +154,8 @@ export class FreeRide {
     const last = back.length - 2 + P.length;
     const q = P[P.length - 1];
     const pieces = [...back.slice(0, -1), ...P.slice(0, -1), ...walk(g, q[0], q[1], q[2], AHEAD)];
-    const stops = rec.stops.map(([id, s]) => ({ id, s: s0 + s, name: names?.get(id) ?? id }));
+    // (a run's record gives each stop its departure in the timetable and its trip, src/cityRun.js)
+    const stops = rec.stops.map(([id, s, , dep = null, trip = null], n) => ({ id, s: s0 + s, name: names?.get(id) ?? id, n, dep, trip }));
     this.line = { rec, s0, s1: s0 + rec.length, last, stops };
     this._make(pieces);
     this.place = new TrackPlace(this.route, Math.max(length, stops[0].s), length, true);
@@ -168,7 +169,8 @@ export class FreeRide {
     if (this.following) this.left = { s: this.s, why };
   }
 
-  // The route's stops ahead of s, each { id, name, target (where the front stops), request }: the placement's stop of
+  // The route's stops ahead of s, each { id, name, target (where the front stops), request, n (its index in the route's
+  // stops), dep and trip (a run's: its departure in the timetable or null, its trip's index) }: the placement's stop of
   // that id along the ride (src/rideLists.js `stops`) where there is one near, else the route's own `s`. [] off the route.
   lineStops(lists, s, slack = 3) {
     if (!this.following) return [];
@@ -178,7 +180,8 @@ export class FreeRide {
       // (a stop's sign is read on either pass of its edge, src/placementAlong.js sEither: where the ride passes it both
       // ways, the route and the track past its end, it may lie on the other pass; the stop's own point then)
       const target = !m ? st.s : Math.abs(m.target - m.s) < STOP_MATCH ? m.target : m.s;
-      if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m });
+      if (target >= s - slack) out.push({ id: st.id, name: m?.name ?? st.name, target, request: !!m?.request, placed: !!m, n: st.n, dep: st.dep, trip: st.trip,
+        p0: m?.p0, p1: m?.p1 });
     }
     return out;
   }

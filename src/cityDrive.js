@@ -8,7 +8,8 @@
 // (src/input.js, src/touch.js, src/gamepad.js) and the sound (src/audio.js: the built-in sounds, the frogs of the
 // route's switches and crossings). What those read of a shift's game the ride gives them (src/rideGame.js). Along its
 // route stand the city's stops and tram signals, and the desk shows the speed the track allows (src/rideLists.js).
-// No traffic or passengers yet, and no signal shows an aspect: no junction controller runs here (#33).
+// No traffic or passengers yet, and no signal shows an aspect: no junction controller runs here (#33). On a run the
+// stops are the run's with the line game's stop rules and points, and the autopilot (O) drives it (#1184).
 // The address: `&controls=advanced` (or `arcade`) and `&assist=0` over what the menu kept on this device.
 //
 // From the menu (#1146, src/freeMenu.js): `&from=` a platform (a stop record's id of data/city.placement.json): the
@@ -217,7 +218,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // ---------------------------------------------------------------- the game's cab round the ride (#1123)
   const audio = new TramAudio();
   const lamps = { indicate: null, high: false, held: false, lit: false, turns: [], kerb: [] };
-  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, opts: { assist } });
+  // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
+  const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist } });
   const hud = new Hud();
   hud.panel.foldKey = false; // (Tab is the ride's switch key)
   const page = {
@@ -226,8 +228,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   // Tab: the switch ahead to its next leg, at once (the game's switch iron, X, needs the tram standing by the switch;
   // the radio the ride has none of; a contact in the wire works as the pantograph passes under it, below)
-  // (set before the game's controls, and heard before them: the ride has no autopilot yet, so its key is not theirs
-  // to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners were set)
+  // (set before the game's controls, and heard before them: off a run the ride has no autopilot, so its key is not
+  // theirs to act on; a key sent to the window, as the touch buttons send theirs, is heard in the order the listeners
+  // were set)
   // A facing switch's overhead contact (the build's, src/rideLists.js; #1057): the pantograph passing under it with
   // current throws a two-way switch to its diverging leg, coasting to its straight one (src/game.js, D 1/2 § 25)
   const contactAhead = () => (lists && lists.made === ride.made ? lists.switches.find((w) => w.contact != null && w.contact > ride.s - PANTO_FROM_FRONT - 0.01) : null);
@@ -238,7 +241,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   };
   const worked = []; // (the contacts passed: { s, current }, for the page's test; api.contacts false: Tab alone)
   addEventListener('keydown', (e) => {
-    if (actionOf(e.key) === 'autopilot') { e.stopImmediatePropagation(); return; }
+    if (actionOf(e.key) === 'autopilot' && !game.onRun) { e.stopImmediatePropagation(); return; } // (on a run its controls turn it on, #1184)
     if (e.code !== 'Tab' && e.key !== 'Tab') return;
     if (e.target.closest?.('input, textarea, select')) return;
     e.preventDefault();
@@ -282,8 +285,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     // (a contact the pantograph passes under in this step works its switch, by the current the tram draws there)
     lists?.refresh();
     const w = contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
-    game.update(h, controls.input);
-    if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { worked.push({ s: w.s, current: tram.drawing }); work(w, tram.drawing); }
+    // (the autopilot drives a run: src/autopilot.js on the ride's game, as src/run.js steps it on a line's; off the
+    // run's route it lets go)
+    if (page.pilot && !game.onRun) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
+    if (page.pilot && !game.paused && !game.finished) page.pilot.step(game, h);
+    game.update(h, page.pilot ? page.pilot.input : controls.input);
+    // (the current as the line game counts it: the drive, the switch button or the heating, src/rideGame.js contactCurrent)
+    if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { const c = game.contactCurrent(); worked.push({ s: w.s, current: c }); work(w, c); }
     remade();
     // (the guide follows the tram along the way: a new way where it left it, the end stop reached)
     const ev = guide?.update();
@@ -298,7 +306,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   $('btnToMenu').addEventListener('click', () => { location.search = ''; }); // (the game's menu, the free ride picked in it: src/freeMenu.js)
   // the game's panels round the ride: the desk, the top bar (no line number, passengers or points), the minimap, the mirror
   // (the pause's Settings open the menu, which this page never builds)
-  for (const id of ['line', 'pax', 'score', 'btnSettings']) $(id).style.display = 'none';
+  for (const id of ['line', 'pax', ...(run ? [] : ['score']), 'btnSettings']) $(id).style.display = 'none'; // (a run's points shown)
   $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
   hud.show(true);
   $('mirror').classList.remove('hidden');
@@ -391,7 +399,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
   const api = { ride, tram, model, view, opened, lists, posts, trams, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, paused: false,
-    get time() { return time; }, set time(v) { time = v; },
+    get time() { return time; }, set time(v) { time = v; game.clock = v; },
+    get pilot() { return page.pilot; }, set pilot(v) { page.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) stepOnce(h); pose(); trams?.pose(); } };
   window.ride = api;
   requestAnimationFrame(frame);

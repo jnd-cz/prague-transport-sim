@@ -6,7 +6,10 @@ data/tram.gtfs.zip). Every vehicle of the pinned feed's first day is chained in 
 is one route the graph drives (src/graphRoute.js), every first trip is on the graph, and each chain ends at the
 vehicle's last trip or with its reason. Then a run is opened: the tram at its first trip's first stop, the clock a minute
 before it leaves, the run's tram not among the others; driven by its own steps through the trip's end and the
-terminus's turn, it stays on the run's route into the second trip with every faced switch in the route's leg."""
+terminus's turn, it stays on the run's route into the second trip with every faced switch in the route's leg.
+The stop rules (src/stopRules.js, #1184) give the line game's numbers; on the autopilot the run is driven again from its
+first stop through the turn into its third trip: every stop it must serve served, none left early, each needed one
+timed, no point lost and every faced switch in the run's leg (its contacts worked by the current the line game counts)."""
 import faulthandler
 import json
 import os
@@ -79,6 +82,29 @@ DRIVE = """async (past) => {
 }"""
 
 
+# the stop rules' numbers, the line game's (src/game.js before #1184)
+RULES = """async () => {
+  const R = await import('/src/stopRules.js');
+  return { arrived: [0, 2.9, -3.5, 3.5, 4.5].map((e) => R.arrived(e)), departed: [-10, -5, 0, 60, 61, 180, 181, 300, 1000].map((d) => R.departed(d)),
+    missed: R.missed('X'), zone: [R.stopZone({ target: 100 }, 30), R.stopZone({ target: 100, p0: 70, p1: 105 }, 30), R.stopZone({ target: 100, p0: 90, p1: 100 }, 30)] };
+}"""
+
+# the run on the autopilot from its first stop through `trips` trips' turns (src/autopilot.js on src/rideGame.js)
+AUTO = """async (trips) => {
+  const A = window.ride, G = A.game, R = A.ride, L = R.line;
+  A.paused = true;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.pilot = new Autopilot();
+  const goal = L.s0 + L.rec.trips[Math.min(trips, L.rec.trips.length - 1)].s0 + 50;
+  for (let i = 0; i < 400000 && R.s < goal && G.onRun && !G.finished; i++) A.step(0.05);
+  const st = G.stops;
+  return { at: R.s - L.s0, goal: goal - L.s0, onRun: G.onRun, left: R.left, score: G.score, penalties: G.penalties, wrong: R.place.log.wrong,
+    passed: R.place.log.passed, log: G.log, served: st.filter((x) => x.done && x.served).length, done: st.filter((x) => x.done).length,
+    needed: st.filter((x) => x.done && !x.request).length, timed: G.log.filter((x) => x.dev !== undefined).length,
+    worked: A.worked.length, pilot: !!A.pilot };
+}"""
+
+
 def main_test(base):
     errors = []
     with sync_playwright() as p:
@@ -110,6 +136,26 @@ def main_test(base):
         assert out["drove"]["at"] >= b["s2"] + 300 - 1, out["drove"]
         assert out["drove"]["log"].get("wrong", 0) == 0, out["drove"]["log"]
         assert f"trip 2 of {out['trips']}" in out["panel"], out["panel"]
+        # the stop rules' numbers (#1184)
+        r = page.evaluate(RULES)
+        pts = lambda e: e and (e["kind"], e["key"], round(e["pts"], 2))  # noqa: E731
+        assert [pts(e) for e in r["arrived"]] == [("bonus", "precise", 15), ("bonus", "precise", 15), None, None, ("penalty", "precision", 20)], r["arrived"]
+        assert [pts(e) for e in r["departed"]] == [("penalty", "early", 35), ("bonus", "onTime", 40), ("bonus", "onTime", 40), ("bonus", "onTime", 40),
+                                                  ("bonus", "departed", 10), ("bonus", "departed", 10), ("penalty", "late", 0.17), ("penalty", "late", 20),
+                                                  ("penalty", "late", 80)], r["departed"]
+        assert pts(r["missed"]) == ("penalty", "missed", 150)
+        assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
+        # the run again, on the autopilot through two turns (#1184)
+        page.goto(f"{base}/index.html?line=city&trip={b['trip']}&day={b['date']}&trams=0")
+        page.wait_for_function("() => window.ride && window.ride.ride.line")
+        a = page.evaluate(AUTO, 2)
+        print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))
+        assert a["pilot"] and a["onRun"] and a["at"] >= a["goal"] - 1, a
+        assert a["wrong"] == 0 and a["passed"] >= 3, a
+        assert a["needed"] >= 10 and a["served"] >= a["needed"], a
+        assert not any(x.get("missed") for x in a["log"]), a["log"]
+        assert a["timed"] >= a["needed"] - 3 and all(-5 <= x["dev"] <= 120 for x in a["log"] if "dev" in x), a["log"]
+        assert a["penalties"] == {} and a["score"] > 0, (a["penalties"], a["score"])
         browser.close()
     assert errors == [], errors
 
