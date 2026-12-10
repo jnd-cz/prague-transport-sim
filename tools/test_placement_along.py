@@ -157,7 +157,7 @@ class Along(unittest.TestCase):
                     # (a stop's platform as the build measured it, #1058: each stop read has it, its pole by its stop point)
                     if any("band" in st for st in pl["stops"]):
                         for k, g in got.items():
-                            bad = [st["name"] for st in g["stops"] if not (len(st.get("band") or ()) == 2 and "lane" in st and "wait" in st)
+                            bad = [st["name"] for st in g["stops"] if len(st.get("band") or ()) != 2
                                    or ("post" in st and abs(st["post"][0] - st.get("sign", st["s"])) > 2)
                                    or ("shelter" in st and not -40 < st["shelter"][0] - st["s"] < 0)]
                             if bad:

@@ -17,7 +17,7 @@ const DISTANT_BACK = 120, DISTANT_FIRST = 30;
 
 // a stop's platform fields the route reads as they are (tools/stop_platform.py record)
 const SHELTER_BACK = 12; // m: a rule's shelter behind its stop point (tools/stop_platform.py)
-const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band', 'lane', 'wait'];
+const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band'];
 
 export class PlacementAlong {
   // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
@@ -118,7 +118,7 @@ export class PlacementAlong {
   // The stops whose stop point the route passes their way, by s, as the line file's `stops` (their `s` the stop point):
   // { id, name, s, sign?, signSrc?, signOff?, p0?, p1?, side, off, request, vienna }, and its platform as the build
   // measured it along its own track (tools/stop_platform.py, #1058; data built before it: none of these): inner, outer,
-  // surveyed, standIn, shelterOuter, band, lane, wait (m right of the track), strip [s0, s1, inner, outer] (the strip
+  // surveyed, standIn, shelterOuter, band (m right of the track), strip [s0, s1, inner, outer] (the strip
   // the page draws), post [s, off] (its sign's pole), shelter [s, off, model] (a rule's shelter); a pole or a strip off the
   // route (a terminus's sign past its end) is left out.
   stops(list) {

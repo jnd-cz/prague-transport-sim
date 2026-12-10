@@ -64,7 +64,7 @@ export function stopOf({ stop, data, platforms }) {
     stop.standIn = !!c.standIn && !!N.zo;
     stop.shelterOuter = c.shelterOuter ?? null;
     stop.band = c.band;
-    stop.walk = { lane: c.lane, wait: c.wait, vienna: stop.vienna };
+    stop.walk = stopWalk(stop);
     return;
   }
   // our platform: the OSM one (built with both directions' platforms) where it covers the stop zone, also one the

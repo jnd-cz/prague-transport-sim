@@ -42,8 +42,8 @@ signal there. A route takes the first listed it passes (`leg` within AHEAD piece
 stop rules give (`point`: beside the sign, else STOP_AHEAD past the timetable's point), the sign (`sign`, `signSrc`,
 `signOff` where its pole stands clear of the track), the platform's ends along the track (`p0`, `p1`), the timetable
 point's side and offset (`side`, `off`), `request`, `vienna` (the kerb's offset or null); and its platform as the game
-reads it (#1058, tools/stop_platform.py: `inner`, `outer`, `surveyed`, `standIn`, `shelterOuter`, `band`, `lane`,
-`wait`, m right of the track; `strip`, the strip the page draws; `post` [place, off], its sign's pole; `shelter` [place, off, model], a rule's shelter
+reads it (#1058, tools/stop_platform.py: `inner`, `outer`, `surveyed`, `standIn`, `shelterOuter`, `band`, m right of
+the track; `strip`, the strip the page draws; `post` [place, off], its sign's pole; `shelter` [place, off, model], a rule's shelter
 where no surveyed one stands near).
 
 **Crossings** (`crossings`): OSM's pedestrian, tram and level crossings, each on every edge within its reach, no

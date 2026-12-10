@@ -115,10 +115,10 @@ class Rules(unittest.TestCase):
 
     def test_the_record(self):
         rec = sp.record(things(sign=99.0, sign_off=-2.6), lambda s: [7, round(s, 2)])
-        self.assertEqual(rec, {"inner": 1.5, "outer": 4.5, "shelterOuter": 4.25, "lane": 3.7, "wait": 3.25, "band": [1.5, 4.25],
+        self.assertEqual(rec, {"inner": 1.5, "outer": 4.5, "shelterOuter": 4.25, "band": [1.5, 4.25],
                                "surveyed": True, "post": [[7, 99.0], -2.6], "shelter": [[7, 88.0], -3.22, "P.3"]})
         rec = sp.record(things(Bands([]), plat=None), lambda s: [7, round(s, 2)])
-        self.assertEqual(rec, {"lane": 3.55, "wait": 3.1, "band": [1.5, 4.1], "standIn": True, "strip": [[7, 69.0], [7, 99.0], 1.5, 4.1],
+        self.assertEqual(rec, {"band": [1.5, 4.1], "standIn": True, "strip": [[7, 69.0], [7, 99.0], 1.5, 4.1],
                                "post": [[7, 100.5], -2.3]})
         self.assertEqual(sp.counts([rec, {"vienna": 4.0, "inner": 4.0, "band": [4, 6], "post": [], "signOff": -4.6, "sign": [7, 1]}]),
                          {"stops": 2, "Vienna-type": 1, "stand-in": 1, "own platform": 0, "no platform, the survey's": 0,

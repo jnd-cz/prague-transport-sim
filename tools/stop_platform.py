@@ -30,9 +30,9 @@ and their survey reads (tools/network.py `Stops`), along a walk of the graph in 
   platform), `street` makes the stop Vienna-type with the kerb the survey has (`kerb`).
 - **`shelterOuter`**: where a platform's shelter may stand out to: the platform's outer edge, no further than the
   survey's platform at the shelter's place (OSM's island at Palackého náměstí is 6.2 m out, the survey's 4.5 m).
-- **`band`** [from, to], m right of the track, where people stand; **`lane`**, **`wait`**: where those who got off walk
-  along, and the deepest row of those waiting (#249; the maintainer, 2026-11-29: those getting off "should keep walking
-  within the platform or sidewalk area, cross the road only when getting off at vienna/street level type of stop").
+- **`band`** [from, to], m right of the track, where people stand, as computed (not rounded). Where those who got off
+  walk along and the deepest row of those waiting are the game's rule on the band (src/platformRules.js stopWalk,
+  #249; `walk_lanes` here for the check).
 - **`post`** [place, off]: the sign's pole: at the sign where the build knows its pole clear of the track (`signOff`),
   else POST_AHEAD m past the stop point, POST_OFF m right (a Vienna-type stop's POST_KERB m past the kerb).
 - **`shelter`** [place, off, model]: a rule's shelter, only where OSM tags the stop's platform with one
@@ -170,7 +170,8 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
         if last is not None:
             shelter_outer = min(outer, last + 0.25)
     stand = not osm and vienna is None and cls(target - STAND_LEN / 2 - 1, -2.8) not in SURVEYED
-    band = [vienna, vienna + 2] if vienna is not None else [inner, shelter_outer] if osm else list(STAND if stand else BARE)
+    # (a platform's band out to its shelter's edge in whole centimetres, as a line's file keeps it: tools/network.py cm)
+    band = [vienna, vienna + 2] if vienna is not None else [inner, math.floor(shelter_outer * 100 + 0.5) / 100] if osm         else list(STAND if stand else BARE)
     lane, wait = walk_lanes(band, vienna)
     post = (sign, sign_off) if sign is not None and sign_off is not None else \
         (target + POST_AHEAD, -(vienna + POST_KERB) if vienna is not None else -POST_OFF)
@@ -184,14 +185,17 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
             "band": band, "lane": lane, "wait": wait, "post": post, "shelter": shelter}
 
 
-FIELDS = ("inner", "outer", "shelterOuter", "lane", "wait")
+FIELDS = ("inner", "outer", "shelterOuter")
 
 
 def record(t, at):
     """A stop's things as its record keeps them (data/city.placement.json `stops`): `at(s)` the place [edge, m] of the
     walk's s. Null widths are left out."""
     out = {k: r2(t[k]) for k in FIELDS if t[k] is not None}
-    out["band"] = [r2(v) for v in t["band"]]
+    # (the band as it was computed, not rounded: the passengers' places come from it, and a last digit's difference
+    # from the page's own value moved a boarding on some seeds: 3.3499999999999996 against 3.35 at Dvorce, line 17
+    # seeds 3 and 5. The lanes they walk are the game's rule on the band, src/platformRules.js stopWalk)
+    out["band"] = [float(v) for v in t["band"]]
     if t["surveyed"] is not None:
         out["surveyed"] = bool(t["surveyed"])
     if t["standIn"]:
@@ -314,7 +318,7 @@ def check_line(line, net, city, shelters, root=ROOT):
             a, b = p[k], c.get(k)
             if (a is None) != (b is None) or (a is not None and abs(a - b) > WIDTH_TOL + 0.005):
                 diffs.append((k, a and r2(a), b))
-        if any(abs(a - b) > WIDTH_TOL + 0.005 for a, b in zip(p["band"], c["band"])):
+        if any(abs(a - b) > WIDTH_TOL for a, b in zip(p["band"], c["band"])):
             diffs.append(("band", [r2(v) for v in p["band"]], c["band"]))
         for k in ("surveyed", "standIn"):
             a, b = p[k], c.get(k, False if k == "standIn" else None)
