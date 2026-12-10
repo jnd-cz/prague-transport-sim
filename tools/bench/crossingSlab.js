@@ -49,6 +49,35 @@ export function crossingEdgeHits(game, heads) {
   return { hits, samples };
 }
 
+// The line's survey area a deck's triangle of the tiles was drawn from (#1145): a tile keeps a run's class, not its
+// area, so the area of that class and of level 1 or more whose outline holds the point; null where none does.
+const deckBoxes = new WeakMap();
+export function deckArea(dtm, x, y, cls) {
+  if (!dtm) return null;
+  if (!deckBoxes.has(dtm)) {
+    deckBoxes.set(dtm, dtm.areas.map((a, id) => {
+      if (!(a.l > 0)) return null;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of a.ring) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+      return [id, x0, y0, x1, y1];
+    }).filter(Boolean));
+  }
+  const inside = (ring) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  };
+  for (const [id, x0, y0, x1, y1] of deckBoxes.get(dtm)) {
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const a = dtm.areas[id];
+    if (a.c === cls && inside(a.ring) && !a.holes.some(inside)) return id;
+  }
+  return null;
+}
+
 export function crossingReason(game, hit, source, way) {
   const r = game.route;
   if (!r.at) return null;
@@ -135,14 +164,16 @@ export async function run({ unfiltered = false } = {}) {
   };
   // DTM street meshes also contain millions of road triangles. Keep only pedestrian triangles
   // for ray casting; their vertices, materials, transforms and source-area identities stay exact.
-  const targets = [];
+  // (in the world's frame: a tile's decks stand at their tile's origin, #1145)
+  const targets = [], v = new THREE.Vector3();
   for (const mesh of footways) {
+    mesh.updateWorldMatrix(true, false);
     if (mesh.userData.surface !== 'dtm' || unfiltered) { targets.push(mesh); continue; }
     const pos = mesh.geometry.getAttribute('position'), vertices = [], areas = [];
     for (let i = 0; i < pos.count; i += 3) {
       const a = area(mesh, i / 3);
       if (!a) continue;
-      for (let j = 0; j < 3; j++) vertices.push(pos.getX(i + j), pos.getY(i + j), pos.getZ(i + j));
+      for (let j = 0; j < 3; j++) { v.fromBufferAttribute(pos, i + j).applyMatrix4(mesh.matrixWorld); vertices.push(v.x, v.y, v.z); }
       areas.push(a);
     }
     if (!areas.length) continue;
@@ -150,7 +181,7 @@ export async function run({ unfiltered = false } = {}) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.computeBoundingSphere();
     const filtered = new THREE.Mesh(geometry, mesh.material);
-    filtered.matrixAutoUpdate = false; filtered.matrixWorld.copy(mesh.matrixWorld);
+    filtered.matrixAutoUpdate = false;
     filtered.userData = { ...mesh.userData, walkAreas: areas };
     targets.push(filtered);
   }
@@ -159,10 +190,11 @@ export async function run({ unfiltered = false } = {}) {
   const bins = new Set();
   for (const mesh of targets) {
     const pos = mesh.geometry.getAttribute('position');
+    const o = mesh.matrixWorld.elements;
     for (let i = 0; i < pos.count; i += 3) {
       if (mesh.userData.surface === 'dtm' && !area(mesh, i / 3)) continue;
-      const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-      const y = -(pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+      const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3 + o[12];
+      const y = -((pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 + o[14]);
       const n = route.nearest(x, y);
       if (!n || n.d > 6) continue;
       for (let k = -3; k <= 3; k++) { const b = Math.round(n.s / 2) + k; if (b >= 0 && b * 2 < route.length) bins.add(b); }
@@ -190,7 +222,9 @@ export async function run({ unfiltered = false } = {}) {
     });
     const excess = surface ? surface.point.y - head.point.y : -Infinity, key = Math.round(s / 20);
     if (excess > 0.001) {
-      const source = surface.object.userData.surface === 'dtm' ? area(surface.object, surface.faceIndex) : null;
+      let source = surface.object.userData.surface === 'dtm' ? area(surface.object, surface.faceIndex) : null;
+      // (a tile's deck: its class and level, the area found by the place)
+      if (source && source[4] === null) source = [...source.slice(0, 4), deckArea(route.ground.dtm, head.point.x, -head.point.z, source[2])];
       const way = source ? null : surface.object.userData.footwayRanges?.find((r) => r[0] <= surface.faceIndex && surface.faceIndex < r[1])?.[2];
       const hit = { s, side, x: head.point.x, y: -head.point.z, railZ: head.point.y, surfaceZ: surface.point.y, way: way ?? null,
                   source: source ? 'dtm' : surface.object.userData.surface === 'ground' ? 'ground' : 'osm-footway', area: source?.[4] ?? null,

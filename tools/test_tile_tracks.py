@@ -110,6 +110,21 @@ class File(unittest.TestCase):
         self.assertEqual(sorted({round(p[5]): round(p[6], 2) for p in by[0]}.items()), [(0, 5.34), (50, 4.2), (100, 4.2)])
         self.assertEqual({p[6] for p in by[1]}, {5.34})
 
+    def test_a_pieces_stretches_under_a_structure(self):
+        # (the wire file's roofs at the edge's points 50 to 60 m, every 2 m: the stretch 49-61 m, in the piece's record
+        # after its first metre; an edge with none has no fifth value)
+        g = graph([[(400, 100), (450, 100), (500, 100)], [(0, 0), (10, 0)]])
+        heights = {"step": 2.0, "z": [[230000] * 51, [230000] * 6]}
+        none = {"step": 2.0, "unit": 1e-5, "crossLevel": [None, None], "cant": [None, None]}
+        wire = {"normal": 5.34, "step": 2.0, "unit": 0.001, "h": {}, "roofs": [[450.0 + k * 2, 100.0] for k in range(6)]}
+        out, _, _ = tt.build(g, heights, none, none, {}, T, E0, N0, wire)
+        by = {e: rest for pcs in out.values() for e, _, *rest in pcs}
+        self.assertEqual(by[0], [[[49.0, 61.0]]])
+        self.assertEqual(by[1], [[]])
+        pcs = [pc for pcs in out.values() for pc in pcs]
+        header, _ = tile_file.unpack(tt.tracks_file("e0_n0", "cafe", pcs, (0.0, 0.0, 500.0, 500.0)))
+        self.assertEqual({p[0]: p[4:] for p in header["pieces"]}, {0: [[[49.0, 61.0]]], 1: []})
+
 
 if __name__ == "__main__":
     unittest.main()

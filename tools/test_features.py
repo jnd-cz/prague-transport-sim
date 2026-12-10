@@ -152,6 +152,30 @@ class Railings(unittest.TestCase):
                          [("railing:zps:7+9:0", 1.0), ("railing:zps:7+9:1", 3.0), ("railing:zps:7+9:2", 5.0),
                           ("railing:zps:8:0", 8.5), ("railing:zps:8:1", 10.5), ("railing:zps:8:2", 12.0)])
 
+    def test_a_railing_over_the_platform_is_not_its(self):
+        # (a bridge's railing crossing over the platform 7.5 m up, as at Slánská, and its piece beyond: no module;
+        # a railing on the platform's edge sloping 0.4 m with it, the survey's heights as gpkg gives them: its modules)
+        track = [[[0, 0], [10, 0], [20, 0], [30, 0]]]
+        road = {"c": "road", "l": 0, "r": [[0, -6, 200], [30, -6, 200], [30, 1.5, 200], [0, 1.5, 200]]}
+        deck = {"c": "road", "l": 1, "r": [[8, -10, 207.5], [14, -10, 207.5], [14, 20, 207.5], [8, 20, 207.5]]}
+        bridge = [(5, [(10, -5, [207.6]), (11, 3, [207.5]), (12, 10, [207.4])]), (6, [(12, 10, [207.4]), (13, 18, [207.3])])]
+        self.assertEqual(F.railing_modules(bridge, [self.PLATFORM, road, deck], track), [])
+        ramp = dict(self.PLATFORM, r=[[0, 1.5, 200], [30, 1.5, 200.4], [30, 4.5, 200.4], [0, 4.5, 200]])
+        recs = F.railing_modules([(7, [(1, 4.6, [200.0]), (5, 4.6, [200.1])])], [ramp], track)
+        self.assertEqual([o["variant"] for o in recs], ["railing-glass", "railing-glass"])
+        # (a platform in a cutting, its railing on the sidewalk 3 m over it: on the ground, drawn as before)
+        walk = {"c": "sidewalk", "l": 0, "r": [[0, 4.5, 203], [30, 4.5, 203], [30, 9, 203], [0, 9, 203]]}
+        recs = F.railing_modules([(7, [(1, 4.7, [203.0]), (5, 4.7, [203.0])])], [self.PLATFORM, walk], track)
+        self.assertEqual(len(recs), 2)
+        # (on a bank the survey has no area of, 4 m over the platform: the lidar's ground there; under the bridge it
+        # reads the ground below the deck)
+        bank = [(7, [(1, 4.7, [204.0]), (5, 4.7, [204.0])])]
+        self.assertEqual(F.railing_modules(bank, [self.PLATFORM], track), [])
+        lidar = lambda xs, ys: [204.1 if y > 4.5 else 200.0 for y in ys]  # noqa: E731
+        self.assertEqual(len(F.railing_modules(bank, [self.PLATFORM], track, lidar)), 2)
+        self.assertEqual(F.railing_modules(bridge, [self.PLATFORM, road, deck], track, lidar), [])
+        self.assertTrue(F._at_level([(0, 0), (5, 0)], [], []))  # (no heights: taken at the level)
+
     def test_runs_break_at_corners_only(self):
         self.assertEqual(len(F._runs([(0, 0), (1, 0.05), (2, 0.1), (3, 0.1)])), 1)
         self.assertEqual(len(F._runs([(0, 0), (2, 0), (2, 2)])), 2)

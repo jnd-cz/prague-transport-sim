@@ -99,7 +99,7 @@ def pages(context, url, line, fails):
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)[:200]))
-    page.goto(f"{url}/?line={line}", timeout=180000)
+    page.goto(f"{url}/?line={line}&objects=line", timeout=180000)   # (the line's own feature layer: the tiles draw it by default, #1145)
     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden') && window.renderer && window.world", timeout=180000)
     page.click("#btnStart")
     page.wait_for_function("() => window.game && window.scene", timeout=120000)

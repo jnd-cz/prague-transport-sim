@@ -475,8 +475,12 @@ def hole_shelters(areas, stops, osm_shelters, faces, platforms=()):
 # lines 17 and 9: 9.3 and 11.9 km of the survey's railings within 15 m of a track, 449 and 1,079 m of them along a
 # platform or island; OSM has 2.5 and 3.3 km of railing-like barriers there (#889, 2026-11-29). Modules on the five
 # lines (9, 17, 22, 23, 37), platforms only: 551, 394, 617, 179, 135. The rest (an island's, an embankment's, a
-# stair's, a bridge's) is not drawn yet.
+# stair's, a bridge's) is not drawn yet. A railing by a platform is drawn only where its line stands on a surface there
+# (within RAIL_LEVEL m of the platform's height, the survey's ground areas' or the lidar's; the survey's railing lines
+# lie at their foot): the railings of the bridge over Slánská's platforms, 7-8 m over the ground, passed within 1 m in
+# plan and stood across both tracks (#1145); a railing on a bank 2-5 m over a platform in a cutting (line 17) stays.
 RAIL_ALONG, RAIL_LONG, RAIL_SHORT = 1.0, 2.0, 1.0  # (m: the modules' lengths)
+RAIL_LEVEL = 1.5
 RAIL_MODELS = ('railing-glass', 'railing-glass-short')  # (Z.6, Z.2: the default where nothing names the make)
 RAIL_AREAS = ('platform',)
 RAIL_JOIN = 0.5
@@ -533,21 +537,95 @@ def _along(run, cum, d):
     return run[-1]
 
 
-def railing_modules(lines, areas, tracks):
+def _z(p):
+    """A survey point's height or None (gpkg gives it as a list, [] without one)."""
+    z = p[2] if len(p) > 2 else None
+    if isinstance(z, (list, tuple)):
+        z = z[0] if z else None
+    return z
+
+
+def _z_near(loc, x, y):
+    """The height of polyline `loc` ([(x, y, z) ...]) at its point nearest (x, y), between its vertices; None where
+    its vertices have none."""
+    best = None
+    for a, b in zip(loc, loc[1:]):
+        za, zb = _z(a), _z(b)
+        if za is None or zb is None:
+            continue
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+        d = math.hypot(a[0] + t * dx - x, a[1] + t * dy - y)
+        if best is None or d < best[0]:
+            best = (d, za + t * (zb - za))
+    return best[1] if best else None
+
+
+def _at_level(loc, plats, refs, ground=None):
+    """Whether a railing's line (loc) stands on a surface where it passes a platform: at its points every metre within
+    RAIL_ALONG of a platform's polygon (`plats`), any within RAIL_LEVEL m of the height of a ring of `refs` ([(polygon,
+    ring with z)]: the platforms', the survey's ground areas') within RAIL_ALONG of it, or of `ground` there (f(xs,
+    ys) -> heights, NaN where none: the lidar's, which keeps the ground under a bridge and has the banks the survey
+    leaves out). A line without heights is taken at the level, and so is a point by no height to compare with."""
+    from shapely.geometry import Point
+    if all(_z(p) is None for p in loc):
+        return True
+    for a, b in zip(loc, loc[1:]):
+        n = max(1, int(math.dist(a[:2], b[:2])))
+        for k in range(n + 1):
+            x, y = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+            pt = Point(x, y)
+            if all(g.distance(pt) >= RAIL_ALONG for g in plats):
+                continue
+            zr = _z_near(loc, x, y)
+            zs = [_z_near(list(r) + [r[0]], x, y) for g, r in refs if g.distance(pt) < RAIL_ALONG]
+            if ground is not None:
+                zs.append(float(ground([x], [y])[0]))
+            zs = [z for z in zs if z is not None and math.isfinite(z)]
+            if zr is None or not zs or any(abs(zr - z) <= RAIL_LEVEL for z in zs):
+                return True
+    return False
+
+
+def lidar_ground():
+    """IPR's lidar in the city frame as it is (tools/ipr_dtm.py): f(xs, ys) -> heights, NaN where it has none; None
+    without the raster."""
+    from geo import Frame
+    from ipr_dtm import TIF, IprDtm
+    if not os.path.exists(TIF):
+        return None
+    D, F = IprDtm(fills=None), Frame()
+    return lambda xs, ys: D.sample(*F.to_jtsk(xs, ys))
+
+
+def railing_modules(lines, areas, tracks, ground=None):
     """The railing records: `lines` the survey's railings ([(ID, [(x, y, z) ...])], the city frame), `areas` dtm.json's,
-    `tracks` polylines; a module's front faces the nearest track."""
+    `tracks` polylines, `ground` the lidar's (lidar_ground) or None; a module's front faces the nearest track."""
     from shapely.geometry import LineString, Polygon
     from shapely.strtree import STRtree
-    polys = [Polygon([(p[0], p[1]) for p in a['r']]) for a in areas if a['c'] in RAIL_AREAS and len(a['r']) > 2]
-    polys = [g if g.is_valid else g.buffer(0) for g in polys]
+    def shape(r):
+        g = Polygon([(p[0], p[1]) for p in r])
+        return g if g.is_valid else g.buffer(0)
+    rings = [a['r'] for a in areas if a['c'] in RAIL_AREAS and len(a['r']) > 2]
+    polys = [shape(r) for r in rings]
     if not polys:
         return []
     tree = STRtree(polys)
+    grings = [a['r'] for a in areas if not a.get('l') and a['c'] not in RAIL_AREAS and len(a['r']) > 2]  # (the ground's)
+    gpolys = [shape(r) for r in grings]
+    gtree = STRtree(gpolys) if gpolys else None
     pts = [p for t in tracks for p in t]
     out = []
-    near = [(fid, loc) for fid, loc in lines
-            if any(polys[i].distance(ls) < RAIL_ALONG for ls in [LineString([(p[0], p[1]) for p in loc])]
-                   for i in tree.query(ls.buffer(RAIL_ALONG)))]
+    near = []
+    for fid, loc in lines:
+        ls = LineString([(p[0], p[1]) for p in loc])
+        by = [i for i in tree.query(ls.buffer(RAIL_ALONG)) if polys[i].distance(ls) < RAIL_ALONG]
+        if not by:
+            continue
+        near_ground = [i for i in gtree.query(ls.buffer(RAIL_ALONG))] if gtree is not None else []
+        refs = [(polys[i], rings[i]) for i in by] + [(gpolys[i], grings[i]) for i in near_ground]
+        if _at_level(loc, [polys[i] for i in by], refs, ground):
+            near.append((fid, loc))
     for fid, loc in _chains(near):
         k = 0
         runs = _runs(loc)
@@ -640,12 +718,13 @@ def records(groups):
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ()), railings=(), supports=()):
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ()), railings=(), supports=(),
+                 ground=None):
     """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
     raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
     inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
     each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings), the
-    catenary's supports by the game's rule (tools/catenary.py records)."""
+    catenary's supports by the game's rule (tools/catenary.py records), `ground` the lidar's (lidar_ground)."""
     pts, twin = twins(survey_points(raw, to_xy))
     pts, dropped = merge(pts)
     supports = [dict(o) for o in supports]
@@ -658,7 +737,7 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], faces, line.get('platforms', ()))
     have = {o['id'] for o in shel}
     shel += [o for o in holes if o['id'] not in have]
-    shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])])
+    shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])], ground)
     street = facing_ways(osm_points(osm, to_xy, inside or (lambda lat, lon: True)), line['roads'])
     recs, states = apply_facts(pts + shel + street + list(supports), facts, near_paths(paths))
     ids = [o['id'] for o in recs]
@@ -836,7 +915,8 @@ def city_main(a):
     inside = lambda lat, lon: near(*frame.xy(lat, lon))  # noqa: E731
     osm = osm_local.nodes(lambda t: osm_kind(t) is not None)
     out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
-                                       survey_railings(None, a.root, line, districts), city_supports(a.root, line['roads']))
+                                       survey_railings(None, a.root, line, districts), city_supports(a.root, line['roads']),
+                                       lidar_ground())
     out['graph'], out['points'], out['fetched'] = build, what, raw['fetched']
     out['provenance'] = sources.stamp('features.py', {'groups': sources.entry('furniture', counts, checks={'merged': out['merged']})},
                                       facts={'features': states})
@@ -880,7 +960,8 @@ def main(argv=None):
     walls = json.load(open(gp, encoding='utf-8')).get('walls', []) if os.path.exists(gp) else []
     import catenary
     out, counts, states = compile_line(raw, line, dtm, frame.xy, osm, inside, sources.overriding(truth, 'features'), transit(frame),
-                                       survey_railings(a.line, a.root, line) if dtm else (), catenary.records(line, walls, survey_of(a.root)))
+                                       survey_railings(a.line, a.root, line) if dtm else (), catenary.records(line, walls, survey_of(a.root)),
+                                       lidar_ground() if dtm else None)
     if a.geojson:
         with replacing(a.geojson, 'w', encoding='utf-8') as fh:
             json.dump(geojson(records(out['groups']), a.line), fh, ensure_ascii=False, separators=(',', ':'))

@@ -35,7 +35,7 @@ neighbours are in the window with it). A tile with none of a layer has no file o
   `k` (1 a bridge model) where any is one, `lift` (the passage's height, 0 none); the payload Int16 x, y, z per vertex
   of each building's triangles in turn (as data/city.bld.bin), from `o` in `q` m, lift and sinking applied;
 - `trees`: the header's `trees`, a tree [x, y, kind, z, bottom, top, radius] (the crown's bottom and top over z, its
-  radius, m), a bush or a container [x, y, kind, z, size] (tools/tile_trees.py);
+  radius, m), a bush or a container [x, y, kind, z, size] (tools/tile_trees.py); OSM's woods filled with their trees;
 - `walls`: the header's `walls` [{p: [[x, y, z]], h}].
 """
 import argparse
@@ -112,6 +112,54 @@ def decode_buildings(geo, blob):
     return out
 
 
+# A stop's shelter the survey has a footprint of is drawn as its model (src/platforms.js); IPR's LOD2 has some shelters
+# as solids of their own (Spojovaci A: one covering 11.81 of the footprint's 14.00 m2). A solid over at least
+# SURROGATE_COVER of a footprint, its box at most SURROGATE_BOX times the footprint's area and SURROGATE_TALL m high,
+# is that shelter, left out; a building beside it covers none of the footprint and stays (src/buildings.js, #889: a
+# line's world decided it at each start; here since #1145).
+SURROGATE_COVER, SURROGATE_BOX, SURROGATE_TALL = 0.5, 3.0, 4.5
+
+
+def shelter_boxes(recs):
+    """The feature layer's shelters as the solids are tested against them: [(sample points (n, 2) every 0.5 m over the
+    footprint, its area, its box)]. A record under 1 m long or a metre wide or less is no shelter (src/platforms.js
+    shelterOf)."""
+    out = []
+    for o in recs:
+        if o.get("kind") != "shelter" or o.get("length") is None or o.get("width") is None or o["length"] < 1 or o["width"] <= 1:
+            continue
+        h = math.radians(o.get("heading") or 0.0)
+        fx, fy = math.sin(h), math.cos(h)
+        lx, ly = fy, -fx
+        a = np.arange(-o["length"] / 2 + 0.25, o["length"] / 2, 0.5)
+        b = np.arange(-o["width"] / 2 + 0.25, o["width"] / 2, 0.5)
+        A, B = np.meshgrid(a, b, indexing="ij")
+        pts = np.column_stack([(o["x"] + A * lx + B * fx).ravel(), (o["y"] + A * ly + B * fy).ravel()])
+        r = math.hypot(o["length"], o["width"]) / 2
+        out.append((pts, o["length"] * o["width"], (o["x"] - r, o["y"] - r, o["x"] + r, o["y"] + r)))
+    return out
+
+
+def surrogate(P, shelters):
+    """Whether a building's solid (its triangles' corners, (n, 3)) is one of the shelters (shelter_boxes())."""
+    x0, y0, z0 = P.min(axis=0)
+    x1, y1, z1 = P.max(axis=0)
+    if z1 - z0 > SURROGATE_TALL:
+        return False
+    for pts, area, (sx0, sy0, sx1, sy1) in shelters:
+        if x1 < sx0 or x0 > sx1 or y1 < sy0 or y0 > sy1 or (x1 - x0) * (y1 - y0) > SURROGATE_BOX * area:
+            continue
+        a, b, c = P[0::3, :2], P[1::3, :2], P[2::3, :2]
+        px, py = pts[:, 0][:, None], pts[:, 1][:, None]
+        d1 = (px - b[:, 0]) * (a[:, 1] - b[:, 1]) - (a[:, 0] - b[:, 0]) * (py - b[:, 1])
+        d2 = (px - c[:, 0]) * (b[:, 1] - c[:, 1]) - (b[:, 0] - c[:, 0]) * (py - c[:, 1])
+        d3 = (px - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (py - a[:, 1])
+        inside = ~(((d1 < 0) | (d2 < 0) | (d3 < 0)) & ((d1 > 0) | (d2 > 0) | (d3 > 0)))
+        if inside.any(axis=1).sum() >= SURROGATE_COVER * len(pts):
+            return True
+    return False
+
+
 def place_building(P, kind, ground, near_track, kind_at, bridges=None):
     """A building's points with the passage lift and the sunk foundation applied, its class and lift: (P, class,
     lift). `ground(xs, ys)`: heights (NaN off the tiles); `near_track(xs, ys)`: bools; `kind_at(x, y)`: OSM's kind;
@@ -143,15 +191,19 @@ def place_building(P, kind, ground, near_track, kind_at, bridges=None):
     return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
 
 
-def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None):
+def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None, shelters=()):
     """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
     `plant(trees, placed buildings)`: the trees' records and what became of each (tools/tile_trees.py); without it a
-    tree is its place and its ground alone."""
+    tree is its place and its ground alone. `shelters`: shelter_boxes(); a building that is one of them is left out."""
     out = defaultdict(lambda: defaultdict(list))
     span = Counter()
     t0 = time.time()
+    surrogates = 0
     B = decode_buildings(geo["buildings"], blob)
     for i, (P, kind) in enumerate(B):
+        if kind != 1 and shelters and surrogate(P, shelters):
+            surrogates += 1
+            continue
         P2, cls, lift = place_building(P, kind, ground, near_track, kind_at, bridges)
         if not len(P2):
             continue     # (a model the cuts left nothing of)
@@ -184,6 +236,7 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None
                                                               for (x, y), z in zip(p[:, :2].tolist(), Z.tolist())],
                                                         "h": w.get("h")})
     return out, {"buildings": len(B), "span": dict(span), "trees": len(trees), "walls": len(geo.get("walls") or []),
+                 "surrogates": surrogates,
                  **({"planted": dict(planted)} if planted is not None else {})}
 
 
@@ -388,8 +441,6 @@ def bridge_cutter(ground, root=ROOT, log=print):
     """The bridge models' cutter over the city's tracks, the wire's height over them and the tiles' ground; None, with
     a line saying so, where the build has no data/city.wire.json yet (tools/edge_wire.py, a city step after the heights)."""
     import tile_bridges
-    import tile_tracks
-    import track_graph
 
     def read(name):
         with open(os.path.join(root, "data", f"city.{name}.json"), encoding="utf-8") as f:
@@ -400,16 +451,10 @@ def bridge_cutter(ground, root=ROOT, log=print):
     graph, heights, W = read("graph"), read("heights"), read("wire")
     if W.get("graph") != graph["build"] or heights.get("graph") != graph["build"]:
         raise SystemExit(f"tile_objects: city.wire.json of graph {W.get('graph')}, city.heights.json of {heights.get('graph')}, the graph is {graph['build']}")
-    edges = []
-    for e in range(len(graph["edges"]["a"])):
-        z = tile_tracks.heights_of(heights["z"][e])
-        pts = track_graph.edge_points(graph, e)
-        if z is None or len(pts) < 2:
-            continue
-        P = tile_tracks.edge_points(pts, z, heights["step"], [], None)
-        h = W["h"].get(str(e))
-        wh = [tile_tracks.along(h, W["step"], W["unit"], p[5]) for p in P] if h else [W["normal"]] * len(P)
-        edges.append((e, [(p[0], p[1]) for p in P], [p[2] for p in P], wh))
+    # (the edges with their top of rail, the wire over them and the rails' lift over their bed: a model's top in the
+    # trams' sweep goes under the bed, tools/tile_bridges.py)
+    import tile_decks
+    tracks = tile_decks.city_tracks(root)
     # (the survey's decks' carriageways: its areas of level 1 or more, tools/zps_decks.py)
     import shapely
     polys, areas = [], read("dtm").get("areas", [])
@@ -426,17 +471,37 @@ def bridge_cutter(ground, root=ROOT, log=print):
         if tree is not None and len(xy):
             hit[np.unique(tree.query(shapely.points(np.asarray(xy, float)), predicate="within")[0])] = True
         return hit
-    log(f"the bridge models' cutter: {len(edges)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
+    log(f"the bridge models' cutter: {len(tracks.E)} edges, {len(W.get('lifted') or [])} lifted points, {len(polys)} carriageways on decks")
     # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
     # tools/tile_decks.py)
-    import tile_decks
-    tracks = tile_bridges.Tracks(edges)
     decks = tile_decks.Decks(areas, tracks)
 
     def levels(xs, ys):
         a, b = ground.levels(xs, ys), decks.levels(xs, ys)
         return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
-    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck)
+    not_over = not_crossed(graph, root, log)
+    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck, not_over)
+
+
+def not_crossed(graph, root=ROOT, log=print):
+    """[(x, y, reach, {edge, ...})]: the tracks a place's structure does not cross (data/truth.json
+    `measuredClearances`, a place's `notOver`, DI records) as the graph's edges that carry them."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        places = (json.load(f).get("measuredClearances") or {}).get("places") or []
+    by = {}
+    for e, recs in enumerate(graph["edges"].get("records") or []):
+        for r in recs or ():
+            by.setdefault(str(r), set()).add(e)
+    out = []
+    for p in places:
+        if not p.get("notOver"):
+            continue
+        edges = set().union(*(by.get(str(r), set()) for r in p["notOver"]))
+        if not edges:
+            raise SystemExit(f"data/truth.json measuredClearances {p['id']}: none of its notOver records {p['notOver']} is on a track of the graph")
+        out.append((p["x"], p["y"], p["reach"], edges))
+        log(f"  {p['id']}: the model not over edges {sorted(edges)} within {p['reach']} m")
+    return out
 
 
 def tree_planter(ground, root=ROOT, log=print):
@@ -469,8 +534,17 @@ def tree_planter(ground, root=ROOT, log=print):
     except (OSError, ImportError, SystemExit) as e:
         log(f"the surface model not read ({e}): every tree's size by its place")
 
+    # (OSM's woods round the tracks: the register has no tree in them, tools/tile_trees.py wood_trees, #1145)
+    woods = []
+    try:
+        woods = tile_trees.wood_trees([g["p"] for g in city_osm.city_green(root) if g["t"] == "wood"])
+        log(f"the woods' trees: {len(woods)}")
+    except (OSError, SystemExit) as e:
+        log(f"OSM's woods not read ({e}): no tree in them")
+
     def plant(trees, buildings):
         t0 = time.time()
+        trees = list(trees) + woods   # (after the register's: a register tree keeps its cell)
         roofs = tile_trees.Roofs(buildings)
         log(f"the roofs over the trees: {len(roofs.t)} triangles in {len(roofs.grid)} cells ({time.time() - t0:.0f} s)")
         recs, what = tile_trees.plant(trees, ground, roofs, tracks, ground.surface, canopy)
@@ -512,7 +586,16 @@ def main():
     geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
     T, (E0, N0) = index["tile"], index["origin"]
     bridges = bridge_cutter(ground)
-    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges)
+    # (the stops' shelters of the feature layer: a solid of IPR's that is one of them is not drawn twice)
+    shelters = ()
+    try:
+        import features
+        with open(os.path.join(ROOT, "data", "city.features.json"), encoding="utf-8") as f:
+            shelters = shelter_boxes(features.records([g for g in json.load(f)["groups"] if g["kind"] == "shelter"]))
+    except OSError as e:
+        print(f"the feature layer not read ({e}): no solid left out for a shelter")
+    out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges,
+                      shelters=shelters)
     sizes = write(out, graph, geo["buildings"]["q"], index, bridges_cut=bridges is not None)
     m = measure(sizes, counts, index)
     print(f"{counts['buildings']} buildings, {counts['trees']} trees, {counts['walls']} walls to {len(out)} tiles "
@@ -524,6 +607,7 @@ def main():
     cls = Counter(c for layers in out.values() for _, c, _, _ in layers.get("buildings", ()))
     lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
     print("classes:", dict(cls), "lifted over a track:", lifted)
+    print(f"solids left out for the stop's shelter standing there: {counts['surrogates']} of {len(shelters)} shelters")
     if bridges is not None:
         print("the bridge models, cut for the tiles:", bridges.counts)
     if counts.get("planted"):

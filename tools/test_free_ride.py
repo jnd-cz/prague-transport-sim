@@ -96,11 +96,15 @@ DRIVE = """async () => {
     const sup = [{ kind: 'catenary_pole', x: 6, y: 5, gz: 200, edge: 7, span: 6, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 6, y: -5, gz: 200, edge: 7, span: 6, side: -1, lat: 5 },
       { kind: 'catenary_pole', x: 30, y: 5, gz: 200, edge: 7, span: 30, side: 1, lat: 5 }, { kind: 'catenary_pole', x: 30, y: -5, gz: 200, edge: 7, span: 30, side: -1, lat: 5 }];
     const o6 = buildOverhead(P6, sup), o5 = buildOverhead(P5, sup);
+    // (with the build's stretches under a structure, tools/tile_tracks.py: the low wire alone leaves no span out, the
+    // stretch does: 26-34 m holds the span at 30, the one at 6 under no structure)
+    const roofed = { o: [0, 0, 200], pieces: [[7, 21, 0, 0, [[26, 34]]]] }, bare = { o: [0, 0, 200], pieces: [[7, 21, 0, 0]] };
+    const oR = buildOverhead(pieces(roofed, Float32Array.from(vals), fields, true), sup), oB = buildOverhead(pieces(bare, Float32Array.from(vals), fields, true), sup);
     const ys = (o) => { const a = o.meshes.find((m) => m.isLineSegments).geometry.attributes.position, v = []; for (let i = 0; i < a.count; i++) v.push([a.getX(i), a.getY(i), a.getZ(i)]); return v; };
     const byE = new Map([[7, P6]]);
     out.overheadWire = { at6: trackAt(byE, 7, 6).wire, at30: trackAt(byE, 7, 30).wire, spans6: o6.spans, under6: o6.under, spans5: o5.spans, under5: o5.under,
       low: Math.min(...ys(o6).filter((v) => Math.abs(v[2]) < 1e-6 && v[0] >= 22).map((v) => v[1])), high: Math.min(...ys(o5).filter((v) => Math.abs(v[2]) < 1e-6).map((v) => v[1])),
-      poles6: o6.poles, poles5: o5.poles };
+      poles6: o6.poles, poles5: o5.poles, roofed: [oR.spans, oR.under], bare: [oB.spans, oB.under] };
   }
   // over the first switch faced, as it lies
   const past = (n, cap = 6000) => { for (let i = 0; i < cap && !(R.place.i > n.piece && R.s > n.s + 25); i++) A.step(0.05); };
@@ -314,6 +318,7 @@ def main():
         check(abs(w["at6"] - 5.34) < 1e-5 and abs(w["at30"] - 4.2) < 1e-5 and abs(w["low"] - 204.2) < 1e-4 and abs(w["high"] - 205.34) < 1e-4,
               f"the tiles' wire by its points' height: {w}")
         check((w["spans6"], w["under6"], w["poles6"]) == (1, 1, 2) and (w["spans5"], w["under5"], w["poles5"]) == (2, 0, 4), f"the spans under a low wire: {w}")
+        check(w["roofed"] == [1, 1] and w["bare"] == [2, 0], f"with the build's stretches under a structure, those decide: {w['roofed']}, none {w['bare']}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)
             check(r["objects0"]["fetched"].get("zebras", 0) > 0 and "zebras" in r["objects0"]["parts"],

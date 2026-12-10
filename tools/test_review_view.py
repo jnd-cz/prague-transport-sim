@@ -76,11 +76,12 @@ class Views(unittest.TestCase):
 
     def test_from_at_hide_xray_marks_paths_and_heights(self):
         page = self.load(VIEW)
-        r = page.evaluate('''() => {
+        r = page.evaluate('''async () => {
           const R = window.review, cam = R.camera, d = new cam.position.constructor();
           cam.getWorldDirection(d);
           const parts = {};
-          for (const o of R.world.children) {
+          // (the world's parts and the tiles' objects', the line's default, #1145)
+          for (const o of (await import('/src/reviewView.js')).partsOf(R.world)) {
             const p = parts[o.userData.part] ||= {visible: 0, hidden: 0, xray: 0, solid: 0};
             p[o.visible ? 'visible' : 'hidden']++;
             o.traverse((m) => { if (m.isMesh) p[m.material.transparent && m.material.opacity < 0.3 ? 'xray' : 'solid']++; });
@@ -100,8 +101,9 @@ class Views(unittest.TestCase):
         p = r['parts']
         self.assertEqual(p['buildings']['visible'], 0)
         self.assertGreater(p['buildings']['hidden'], 0)
-        self.assertEqual((p['DTM streets']['solid'], p['bridges + tunnels']['solid']), (0, 0))  # (decks: see-through)
-        self.assertGreater(p['DTM streets']['xray'], 0)
+        # (decks: see-through; the survey's decks are the tiles' on a line's page by default, #1145, as they come)
+        self.assertEqual((p['decks']['solid'], p['bridges + tunnels']['solid']), (0, 0))
+        self.assertGreater(p['decks']['xray'], 0)
         self.assertEqual(p['OSM roads']['xray'], 0)
         self.assertEqual(p['trees']['hidden'], 0)
         self.assertEqual(r['heights']['mode'], 'dem')

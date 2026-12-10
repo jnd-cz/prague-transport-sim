@@ -60,6 +60,25 @@ class Slice(unittest.TestCase):
         self.assertEqual([t["edge"] for t in C.slice_of(c, E, N, ring=0)["tracks"]], [0])
         self.assertEqual((sl["tile"], sl["graph"]), (geo.tile_name(E, N), "test"))
 
+    def test_a_tiles_survey_holds_the_lowered_kerbs_round_its_box(self):
+        # (a tile's ground read the areas alone, and every kerb at a crossing stood at its plain height: #1145)
+        import ground_mesh as gm
+        c = city()
+        rule = {"kerb": 0.02, "width": 4.0, "ramp": 0.125}
+        st = [{"x": X0 + 120, "y": Y0 + 95, "h": 0.02, "c": "sidewalk"},           # (in the tile)
+              {"x": X0 - geo.TILE - 3, "y": Y0 + 95, "h": 0.0, "c": "sidewalk"},  # (3 m past the ring's box: within reach)
+              {"x": X0 + 2 * geo.TILE + 50, "y": Y0 + 95, "h": 0.02, "c": "sidewalk"},  # (beyond)
+              {"x": X0 + 121, "y": Y0 + 95, "h": None, "c": "sidewalk"}]          # (a kerb=raised node: none)
+        c._kept["city.dtm.json"]["provenance"] = {"lists": {"areas": {"checks": {"kerbs": {"lowered": {"rule": rule, "stretches": st}}}}}}
+        sl = C.slice_of(c, E, N, ring=1)
+        D = C.survey_of(c, sl)
+        self.assertEqual(D["areas"], [a for _, a in sl["areas"]])
+        low, width, ramp = gm.lowered_kerbs(D)
+        self.assertEqual(low.tolist(), [[X0 + 120, Y0 + 95, 0.02], [X0 - geo.TILE - 3, Y0 + 95, 0.0]])
+        self.assertEqual((width, ramp), (4.0, 0.125))
+        del c._kept["city.dtm.json"]["provenance"]   # (a survey with no kerb report: none, as before)
+        self.assertEqual(len(gm.lowered_kerbs(C.survey_of(c, sl))[0]), 0)
+
     def test_a_slices_ground_is_the_citys_tiles_in_its_box(self):
         import city_tiles
         c = city()

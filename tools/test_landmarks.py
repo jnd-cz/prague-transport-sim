@@ -40,7 +40,7 @@ PROBE = r"""async () => {
   const out = { n: L?.list.length ?? 0, triangles: L?.triangles ?? 0, list: ruled.slice(0, 400), meshes: meshes.length,
     parts: [...new Set(meshes.map((m) => m.part))], buildings: meshes.every((m) => m.building), source: L?.source,
     passMeshes: L?.meshes ?? 0, occluders: L?.occluders ?? 0, rule: [lm.LANDMARK_TALL, lm.LANDMARK_HIGH, lm.LANDMARK_RISE], stretch: lm.LANDMARK_STRETCH,
-    base: L?.base };
+    base: L?.base, tiles: !!window.tileObjects };
   out.dry = { far: Math.round(window.camera.far), fog: window.scene.fog.far, haze: lm.LANDMARK_UNIFORMS.uLandmarkFar.value };
   // the copy alone, drawn by the pass: pixels other than the sky's colour
   const r = window.renderer, cam = window.camera;
@@ -96,13 +96,15 @@ def main():
     print(json.dumps({k: v for k, v in r.items() if k != "list"}))
     tall, high, rise = r["rule"]
     fails = []
-    if not r["n"] or not r["meshes"]:
+    # (the line's own buildings mark their landmarks' meshes; the tiles' buildings, the default since #1145, are drawn
+    # by the tiles and the pass alone is the landmarks')
+    if not r["n"] or (not r["tiles"] and not r["meshes"]):
         fails.append(f"no landmarks: {r['n']} buildings, {r['meshes']} meshes")
     # (the list's metres rounded: half a metre's slack)
     bad = [b for b in r["list"] if not (b[2] >= tall - 0.5 or (b[2] >= high - 0.5 and b[3] >= r["base"] + rise - 0.5))]
     if bad:
         fails.append(f"buildings outside the rule: {bad[:5]}")
-    if r["parts"] != ["buildings"] or not r["buildings"]:
+    if not r["tiles"] and (r["parts"] != ["buildings"] or not r["buildings"]):
         fails.append(f"landmark meshes: parts {r['parts']}, read as buildings {r['buildings']}")
     for w, fog in (("dry", 950), ("snow", 480)):
         x = r[w]
