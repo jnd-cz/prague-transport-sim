@@ -272,7 +272,10 @@ not built yet. The other tabs hold the settings, kept on this device:
 - **Data:** keep the settings on this device; the performance summary after a shift (ask, always or never);
   reset everything to the defaults (the language and the line stay); the timetable for the run cards: PID's zip
   (data.pid.cz/PID_GTFS.zip as you download it, or an older one), kept in the browser; a day is read from the
-  newest that covers it, else from the game's own.
+  newest that covers it, else from the game's own. The game's site also keeps PID's timetable each night in an
+  archive (the last month's days with their changes, and the days ahead): a day from an older timetable is marked
+  *(archive)* in the list and takes its run order from a timetable released on the same kind of day (PID orders the
+  trips by run only for the day type it released the timetable on).
 - **About:** version, credits and licences, what's new, the source code.
 
 During a shift, **Settings** on the pause panel (P) opens the same tabs: the graphics, sound and data apply at once,

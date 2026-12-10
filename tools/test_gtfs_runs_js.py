@@ -8,6 +8,7 @@ its trips, number, depots, digit, vehicle stretches and stitches.
 import datetime as dt
 import functools
 import http.server
+import json
 import os
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import test_vehicle_runs as T  # noqa: E402
+import tram_feed  # noqa: E402
 import vehicle_runs as V  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -239,6 +241,61 @@ class Page(unittest.TestCase):
         self.assertEqual(got["days"], ["2026-01-01:old", "2026-01-02:old", "2026-01-03:old", "2026-01-04:old"]
                          + [f"2026-01-{d:02d}:new" for d in range(5, 12)])
         self.assertEqual(got["left"], 0)
+
+    def test_a_day_from_the_hosts_archive_borrows_its_run_order(self):
+        # (#1201: tools/timetable.php's archive, made here by hand: A, a cut released on Monday 2026-01-05; B, only
+        # the order of a feed released on Saturday 01-10, whose release day is that Saturday's own timetable; C, a newer
+        # cut from 01-12. Saturday 01-10 is read from A (C does not cover it), marked as from the archive, and borrows
+        # B's order: one run, no stitch; Monday 01-05 keeps A's own order)
+        arch = os.path.join(self.tmp.name, "timetables")
+        os.makedirs(arch, exist_ok=True)
+        src = os.path.join(self.tmp.name, "arch-src.zip")
+        T.make_feed(src)
+        a = "20260105-20260111-0000000a.zip"
+        tram_feed.cut(src, os.path.join(arch, a))
+        days = {f"202601{d:02d}": "sat" if d in (10, 11) else "wk" for d in range(5, 12)}
+        orders = {"a": [["t1", "t2", "t3", "t4"], ["t5", "t6"]], "b": [["t1", "t7", "t8", "t4"]]}
+        for k, pcs in orders.items():
+            with open(os.path.join(arch, f"{k}.order.json"), "w", encoding="utf-8") as f:
+                json.dump({"pieces": pcs}, f)
+        index = {"format": 1, "versions": [
+            {"name": "20260112-20260118-0000000c.zip", "start": "20260112", "end": "20260118", "zip": True, "order": None,
+             "days": {f"202601{d:02d}": "wk" for d in range(12, 19)}},
+            {"name": "20260110-20260116-0000000b.zip", "start": "20260110", "end": "20260116", "zip": False,
+             "order": "b.order.json", "days": {"20260110": "sat", "20260111": "sat"}},
+            {"name": a, "start": "20260105", "end": "20260111", "zip": True, "order": "a.order.json", "days": days}]}
+        with open(os.path.join(arch, "index.json"), "w", encoding="utf-8") as f:
+            json.dump(index, f)
+        self.page.route("**/timetables/*", lambda route: route.fulfill(
+            path=os.path.join(arch, route.request.url.rsplit("/", 1)[1].split("?")[0])))
+        try:
+            got = self.page.evaluate("""async (facts) => {
+              const T = await import('/src/timetables.js');
+              const { readRuns } = await import('/src/runCards.js');
+              const archive = await T.archiveVersions();
+              const out = {};
+              for (const date of ['2026-01-10', '2026-01-05']) {
+                const { pick, archived } = T.dayTimetable([], null, date, archive);
+                const layouts = await T.layoutsFor(date, archive, []);
+                const day = await readRuns(await T.timetableBuffer(pick), facts, date, { layouts });
+                out[date] = { pick: pick.name, archived, layouts: layouts.map((l) => l.name), layout: day.layout,
+                  runs: day.runs.map((r) => [r.trips, r.stitched.length]) };
+              }
+              out.pool = T.timetablePool([], null, archive).map((v) => v.name);
+              out.none = (await T.archiveVersions('/nowhere/')).length;
+              return out;
+            }""", T.FACTS)
+        finally:
+            self.page.unroute("**/timetables/*")
+        b = "20260110-20260116-0000000b.zip"
+        self.assertEqual(got["pool"], ["20260112-20260118-0000000c.zip", a])  # (B has no cut)
+        self.assertEqual(got["none"], 0)
+        sat, mon = got["2026-01-10"], got["2026-01-05"]
+        self.assertEqual((sat["pick"], sat["archived"], sat["layouts"], sat["layout"]), (a, True, [b], b))
+        self.assertEqual(sat["runs"], [[["t1", "t7", "t8", "t4"], 0]])
+        # (Monday: A's order has the day's own timetable, and A's own release day holds it all: A's file order)
+        self.assertEqual((mon["pick"], mon["archived"], mon["layouts"], mon["layout"]), (a, True, [a], None))
+        self.assertEqual(mon["runs"], [[["t1", "t2", "t3", "t4"], 0], [["t5", "t6"], 0]])
 
     def test_the_run_picker_orders_and_places_the_days_trips(self):
         path = os.path.join(self.tmp.name, "pick.zip")

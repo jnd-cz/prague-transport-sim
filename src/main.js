@@ -37,7 +37,8 @@ import { Gamepad } from './gamepad.js';
 import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
 import { cardsFor, readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, dayTimetable, daysOf } from './timetables.js';
+import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveVersions, timetableBuffer,
+  timetablePool, layoutsFor, newestFirst } from './timetables.js';
 import { runUrl, runEnds, forward } from './cityRun.js';
 import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
@@ -482,19 +483,24 @@ function listGtfs(kept) {
   }
 }
 // (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
-let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [];
+let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, dayMarks = '';
 async function applyCards() {
   const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
+  archive ??= await archiveVersions(); // (the host's timetable archive, #1201: [] offline or without one)
   listGtfs(kept);
-  const all = gameTimetable ? [...kept, gameTimetable] : kept;
-  const { pick, date } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday());
-  fillDays(all, date);
+  const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive);
+  fillDays(timetablePool(kept, gameTimetable, archive), date);
   if (!pick) { data.runs = undefined; day = null; renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
   gtfsMsg = ['data.gtfsBusy', {}];
   showGtfs();
   try {
-    const buffer = pick === gameTimetable ? pick.buffer.slice(0) : pick.blob ? await pick.blob.arrayBuffer() : await readTimetable(pick.name);
-    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true });
+    const buffer = await timetableBuffer(pick, gameTimetable);
+    const layouts = date ? await layoutsFor(date, archive, kept) : [];
+    const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true, layouts });
+    // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order)
+    const lay = got.layout && layouts.find((l) => l.name === got.layout);
+    dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(pick.start) }) : '') +
+      (lay ? t('data.gtfsOrder', { date: isoDay(lay.start) }) : '');
     day = got;
     dayRows = tripRows(got);
     endsOf = await cityEnds(got);
@@ -502,9 +508,10 @@ async function applyCards() {
     renderPick();
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
     data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
-    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards }; // (the console and tests)
+    window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards, archived, layout: got.layout }; // (the console and tests)
     gtfsMsg = ['data.gtfsDone', { date: got.date, from: pick === gameTimetable ? t('data.gtfsGame') : span(pick),
-      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1) }];
+      runs: got.runs.length, found: cards.filter(Boolean).length, trips: data.timetable.length, s: (got.ms / 1000).toFixed(1),
+      marks: dayMarks }];
   } catch (e) {
     gtfsMsg = ['data.gtfsFail', { err: String(e?.message || e) }];
   }
@@ -516,7 +523,9 @@ async function applyCards() {
 function fillDays(all, date) {
   const sel = $('pickDay');
   sel.replaceChildren();
-  for (const d of daysOf(all).keys()) sel.add(new Option(d, d));
+  // (a day read from an older timetable than the newest known is marked as the archive's, #1201)
+  const newest = [...all].sort(newestFirst)[0];
+  for (const [d, tt] of daysOf(all)) sel.add(new Option(tt !== newest ? `${d} ${t('pick.archive')}` : d, d));
   sel.value = date ?? '';
 }
 function fillPickLists() {
@@ -588,7 +597,7 @@ function renderPick() {
     box.add(o);
   }
   $('pickNote').textContent = t('pick.note', { n: rows.length, ...count,
-    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' });
+    more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' }) + dayMarks;
 }
 for (const id of ['pickMode', 'pickLine']) $(id).addEventListener('change', renderPick);
 $('pickStop').addEventListener('change', renderPick);
