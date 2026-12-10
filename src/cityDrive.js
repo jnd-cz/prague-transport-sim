@@ -37,6 +37,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
+import { ruleShelter } from './platforms.js';
 import { speedFacts, FROG } from './speedRules.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
@@ -182,8 +183,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     const [tr, lm] = await Promise.all(['truth.json', 'city.limits.json'].map((f) => load.get(`data/${f}`)));
     if (tr.ok && lm.ok) lists = new RideLists(ride, await readPlacement(), speedFacts(await tr.json()), await lm.json());
   } catch (e) { console.warn('free ride: the stops, signals and limits not read', e); }
-  const posts = new THREE.Group();
-  world.add(posts);
+  const posts = new THREE.Group(), shelters = new THREE.Group();
+  world.add(posts, shelters);
   // a stop's post where the front stops, a signal's head at its stop line, on the track's right
   const stand = (obj, s, lateral, lift) => {
     const o = ride.offset(s, lateral);
@@ -200,13 +201,23 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   } catch (e) { console.warn('free ride: the platforms\' lines not read, the signs show none', e); }
   const setPosts = () => {
     posts.clear();
-    let lined = 0;
+    for (const sh of [...shelters.children]) { shelters.remove(sh); sh.dispose(); }
+    let lined = 0, poled = 0;
     for (const st of lists.stops) {
       const p = platformOf.get(st.id);
       if (p?.lines?.length) lined++;
-      stand(makeStopSign(st.name, st.request, p?.lines || [], p?.code || null), st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+      // (the sign at its pole and a rule's shelter where the build placed them, tools/stop_platform.py, #1058: the
+      // surveyed shelters are the tiles'; data built before it: the sign at the stop point, no rule's shelter)
+      const sign = makeStopSign(st.name, st.request, p?.lines || [], p?.code || null);
+      if (st.post) { poled++; stand(sign, st.post[0], st.post[1], 0.18); } else stand(sign, st.target, st.signOff ?? (st.side === 'left' ? 2.3 : -2.3), 0.18);
+      if (st.shelter) {
+        const sh = ruleShelter(st.shelter[2], st.name), o = ride.offset(st.shelter[0], st.shelter[1]);
+        sh.position.set(o.x, o.z + 0.18, -o.y);
+        sh.rotation.y = Math.atan2(o.hx, -o.hy) + Math.PI / 2; // (its front to the track, as src/platforms.js buildStop)
+        shelters.add(sh);
+      }
     }
-    posts.userData.signs = { stops: lists.stops.length, lined }; // (for the page's test)
+    posts.userData.signs = { stops: lists.stops.length, lined, poled, shelters: shelters.children.length }; // (for the page's test)
     for (const g of lists.signals) stand(makeTramSignal(), g.s, -2.4, 0);
   };
   if (lists) setPosts();
