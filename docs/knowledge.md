@@ -3103,6 +3103,26 @@ Review these when realism matters; most move into the build in M2.
   switch until the heading has turned 80 % of the way. On the five lines: 12 on line 9 (Anděl, Újezd, Lazarská, Flora,
   Karlovo náměstí …), 3 on 17 (Výstaviště, Ke Stírce, Vozovna Kobylisy), 6 on 22, 8 on 23, 3 on 37; two switches of
   one junction a few metres apart make overlapping turns. `game.lamps.turns` lists them.
+- **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
+  what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
+  road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
+  - **994 km have the survey's carriageway under them** (the street surface's road cells); 552 km lie on the surface
+    with no road cell within 3 m of OSM's line, 1,360 km outside the surface (it reaches round the tracks only), 71 km
+    on bridges and in tunnels, 66 km inside junctions. Those keep OSM's line, its lanes and the class's width.
+  - **The tram's kind** on the surveyed 994 km: a separate bed beside the carriageway 66 km, reserved (every counted
+    lane fits beside the axis ± 1.75 m at 2.5 m) 59 km, shared (a lane on the rails) 52 km.
+  - **Parking strips, 486 km:** TSK's sections and reserved stalls 399 km, the survey's parking areas in the
+    carriageway 35 km, OSM's parking areas 18 km and `parking:<side>` tags 17 km, the § 25 estimate 18 km (1,589
+    stations; residential and unclassified streets farther than 150 m from any TSK section). A row of TSK's stalls
+    between two of OSM's lines is shared by both.
+  - **Lanes:** one a direction on 4,436 km of edge and direction, two on 346, three or more on 107; 995 lanes OSM
+    counts have no place at 876 stations; a lane is under 2.5 m at 4,564 stations (a two-way street under 5 m keeps
+    one each way). 455 km of shoulder (the width left over the class's cap), 58 km of cycle lane, 43 km of bus lane.
+  - **A junction's mouth:** 13,189 kerb readings over 1.5 m from their five neighbours' median took the median.
+  - It reads the kerbs in 72 s of its 115 s (1.2 GB); the file is 15.6 MB, 1.4 MB brotli.
+  - Not calibrated yet: `reports/review/carriageway.json` asks 130 stations in 13 classes, and its score per class
+    decides which rule holds. Known before any answer: the estimate picks the right-hand kerb where one side fits, and
+    a kerb read to 0.25 m (half a cell of the surface).
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

@@ -1,0 +1,1332 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic.md §8): at stations
+along every road edge of data/city.roads.json open to cars or buses, the strips from kerb to kerb: driving lanes with
+widths, the tram space and its kind, parking strips nobody drives on, cycle and bus lanes, shoulders.
+
+    python -P -E tools/carriageway.py                     # data/city.carriageway.json and its counts
+    python -P -E tools/carriageway.py --box x0,y0,x1,y1   # the edges with a station in the box only (a day's try)
+    python -P -E tools/carriageway.py --no-write --json OUT   # the counts alone
+    python -P -E tools/carriageway.py --sample            # reports/review/carriageway.json, the calibration set
+    python -P -E tools/carriageway.py --score [--reviews reports/reviews]   # the rules' score per answer and class
+
+The rules are profily-ulic's (docs/research/profily-ulic/rules.md, MIT, (c) 2026 Bára Soukupová: its order of the
+division and its numbers), on our data and along the street, not at one cut:
+
+1. **Stations** every STATION m along each edge's line; across each, a line ACROSS m either side (offsets in m,
+   positive to the right of the edge's direction a to b).
+2. **The extent** (`reach`): the street surface's road cells (data/city.streets.bin, 0.5 m: the survey's road, tram and
+   parking areas) across the station, the run of them under the edge's line. A median or island of the survey
+   (data/city.dtm.json) beside a two-way edge with no other road's line beyond it is inside the carriageway, a strip
+   of its own. Another road edge's line in the same run (a street OSM maps as two) shares it: the run is cut half way
+   between them, or at the middle of the tracks between them. The survey's tram areas (a separate bed) cut it at their
+   edge. Along the edge a kerb that leaves its neighbours' median by over MOUTH m takes the median: a junction's mouth
+   does not widen a street. A station with no road cell under it (a bridge, a tunnel, outside the surface) and an edge
+   inside a junction keep OSM's line, its lanes and the class's width (SRC, a letter a station in the edge's `src`).
+3. **Parking** at each kerb, the first source that says so: the survey's parking area in the run (a bay), TSK's
+   sections and reserved stalls (raw/ipr-layers, the polygon's reach across the station), OSM's parking areas, OSM's
+   `parking:<side>` tags, then the estimate by § 25 of act 361/2000 (`estimate`: a residential or unclassified street
+   outside the paid zones with 3 m left per direction and 3.5 m to a rail, at a kerb with a sidewalk). A strip leaves
+   MIN_LANE m to drive on.
+4. **The tram space**: each of the track graph's axes in the share, not on a separate bed, ± TRAM_HALF m (data/truth.json
+   `carriageway.tramHalf`, the maintainer's word); spaces under MIN_LANE m apart are one. A two-way edge's directions
+   part at its middle.
+5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane) CYCLE m at their direction's kerb.
+6. **Driving lanes** per direction: OSM's count (one where it tags none), at most as many as fit beside the tram space
+   at MIN_LANE m; what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
+   edge has one count per direction from end to end: its stations' most common. A lane is an even share of its band,
+   at most the class's cap (`cap`: 3.75 m on TSK's MK I, a motorway or a trunk; 4.5 m on residential, unclassified
+   and service roads; else 4 m); what is left, from SHOULDER m, is a shoulder at the kerb. Bus lanes: OSM's
+   `bus:lanes` / `psv:lanes` where `designated`, `busway:<side>=lane`, a busway.
+   **The tram's kind** at a station: `bed` (a separate bed beside the carriageway), `reserved` (every lane fits beside
+   the space), `shared` (a lane on the rails), else none.
+
+**The file** (data/city.carriageway.json, the build's own: tools/city_lanes.py reads it for data/city.lanes.json,
+#1188; the page loads it only for the F8 overlay): `roads` the road graph's build, `station` m, `kinds`, `sources` (a
+parking strip's), `tram`, `srcs`, `edges`: per edge `e` its index, `n` stations, `src` a letter a station (s the
+survey's carriageway, the others OSM's line: o no carriageway under it, x outside the street surface, b a bridge or a
+tunnel, j inside a junction), `tram` a digit a station (TRAM), `kerb` [left, right] cm a station (null without the
+survey), `strips`: [kind, direction (1 a to b, -1 back, 0 none), number from the driver's left (for parking and
+shoulders the side: -1 left, 1 right, 0 inside), [left edge cm a station], [right edge cm], extra] where extra is a
+parking strip's source a station (a digit of `sources`, `-` none) and a driving lane's `1` where it is on the rails; a
+strip absent at a station has null there.
+
+**The calibration** (--sample; AGENTS.md: calibrate before it holds): stations in classes by the rule that decided them
+(the tram's kind, the parking's source, how the lanes fit), tools/review_rule.py's sample of each drawn on the city's
+page with every strip at its width over the orthophoto; the answers `right`, `lane count wrong`, `parking wrong`,
+`width off`, `tram kind wrong`. --score counts them per class: the share right is the rule's score, and each later
+change is measured on the same cards.
+"""
+import argparse
+import gzip
+import json
+import math
+import os
+import sys
+import time
+import zlib
+from collections import Counter, defaultdict
+
+import numpy as np
+import shapely
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from atomic import replacing  # noqa: E402
+
+OUT = os.path.join(ROOT, "data", "city.carriageway.json")
+SET = os.path.join(ROOT, "reports", "review", "carriageway.json")
+ISSUE = 556
+STATION = 10.0      # m between stations
+ACROSS = 20.0       # m either side the carriageway is looked for
+STEP = 0.25         # m between the cells read across (half the surface's grid)
+NEAR = 1.0          # m: the edge's line lies on the carriageway when a road cell is this near it
+OFF_LINE = 3.0      # m: else the run this near it is its carriageway (OSM's line drawn beside it, or on an island)
+ISLAND = 4.0        # m: the widest median or island inside one carriageway
+PARALLEL = math.cos(math.radians(35))   # another line across a station runs along the street within this
+MOUTH = 1.5         # m: a kerb this far from its neighbours' median takes the median (a junction's mouth, a driveway)
+WINDOW = 5          # stations of that median
+MIN_LANE = 2.5      # m: the narrowest lane that counts as fitting (rules.md 2)
+TRAM_HALF = 1.75    # m: a track's space either side of its axis (data/truth.json carriageway.tramHalf)
+SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
+CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
+PARK_MIN = 1.0      # m: a parking strip narrower than this in the carriageway is cars on the kerb: no strip
+PARK_TAG = {"parallel": 2.0, "diagonal": 4.0, "perpendicular": 5.0}   # m by OSM's orientation; untagged: parallel
+PARK_REACH = 0.75   # m: a parking polygon ending this near the kerb reaches it
+LAW_LANE = 3.0      # m a direction a parked car leaves free (§ 25 para. 3)
+LAW_RAIL = 3.5      # m from a parked car to the nearest rail (§ 25 para. 2)
+RAIL = 0.7175       # m: a rail from its track's axis (1,435 mm gauge)
+LAW_PARK = 2.0      # m: the estimate's parallel strip
+ZONE = 150.0        # m: a station this near one of TSK's sections is in a paid zone (TSK surveyed its parking)
+SIDEWALK = 3.0      # m beyond a kerb within which a sidewalk makes it an outer kerb
+TSK_NEAR = 12.0     # m: TSK's street section this near a station, along the street, gives its class
+CAP = {"motorway": 3.75, "trunk": 3.75, "residential": 4.5, "unclassified": 4.5, "service": 4.5, "living_street": 4.5,
+       "road": 4.5}
+CAP_ELSE = 4.0
+CAP_MK1 = 3.75
+# m a lane by OSM class where the survey is not read (tools/bench/city_lanes.py LANE_W)
+LANE_W = {"motorway": 3.5, "trunk": 3.5, "primary": 3.25, "secondary": 3.25, "tertiary": 3.0, "busway": 3.5}
+LANE_DEFAULT = 2.75
+KINDS = ("drive", "bus", "cycle", "parking", "shoulder", "tram", "median")
+SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate")
+TRAM = ("none", "bed", "reserved", "shared")
+# a station's source, a letter in the edge's `src`
+SRC = {"s": "the survey's carriageway", "o": "OSM's line: no carriageway under it on the street surface",
+       "x": "OSM's line: outside the street surface", "b": "OSM's line: a bridge or a tunnel", "j": "OSM's line: inside a junction"}
+ESTIMATE = {"residential", "unclassified"}
+TSK_PARKING = ("DOP_CUR_DOP_ZPS_USEKY_P", "DOP_CUR_DOP_ZPS_ZAS_P", "DOP_CUR_DOP_ZPS_SPEC_P", "DOP_CUR_DOP_ZPS_ZTP_SDR_P",
+               "DOP_CUR_DOP_ZPS_ZTP_RZ_P")
+TSK_CLASS = "DOP_CUR_DOP_TSK_ULICUSPAKOM_L"
+ANSWERS = ("right", "lane count wrong", "parking wrong", "width off", "tram kind wrong", "unsure")
+COLORS = {"drive": "#e8e8e8", "rails": "#ff5a36", "bus": "#ffb000", "cycle": "#3ad15b", "parking": "#3e9dff",
+          "shoulder": "#8a8f98", "tram": "#c04bff", "median": "#2f6f3a"}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the division of one station: plain numbers in, strips out (tools/test_carriageway.py)
+
+def cap(cls, mk=0):
+    """The widest lane of a road of OSM's class `cls`, TSK's class `mk` (1 to 4, 0 none)."""
+    c = cls.replace("_link", "")
+    return CAP_MK1 if mk == 1 else CAP.get(c, CAP_ELSE)
+
+
+def tram_spaces(tracks, lo, hi):
+    """The tram spaces of track axes at offsets `tracks`, cut to [lo, hi]: [(from, to, [axes])], those under MIN_LANE
+    apart as one."""
+    out = []
+    for t in sorted(tracks):
+        a, b = t - TRAM_HALF, t + TRAM_HALF
+        if out and a - out[-1][1] < MIN_LANE:
+            out[-1] = (out[-1][0], b, out[-1][2] + [t])
+        else:
+            out.append((a, b, [t]))
+    return [(max(a, lo), min(b, hi), ts) for a, b, ts in out if min(b, hi) - max(a, lo) > 0.05]
+
+
+def estimate(cls, oneway, width, tracks, lo, hi, kerb, sidewalk, zone):
+    """§ 25's estimate of parallel parking on a carriageway [lo, hi] no source says anything of: (left, right) strip
+    widths. `kerb` and `sidewalk`: per side whether the share ends at a kerb and has a sidewalk beyond it."""
+    if cls not in ESTIMATE or zone:
+        return 0.0, 0.0
+    one, both = ((LAW_LANE + LAW_PARK, LAW_LANE + 2 * LAW_PARK) if oneway else
+                 (2 * LAW_LANE + LAW_PARK, 2 * LAW_LANE + 2 * LAW_PARK))
+    ok = []
+    for side, edge in ((0, lo), (1, hi)):
+        inner = edge + LAW_PARK if side == 0 else edge - LAW_PARK
+        clear = all(abs(inner - t) - RAIL >= LAW_RAIL for t in tracks)
+        ok.append(bool(kerb[side] and sidewalk[side] and clear))
+    if width >= both and all(ok):
+        return LAW_PARK, LAW_PARK
+    if width >= one and any(ok):   # one side: the right-hand one where both would do (a driver parks on the right)
+        return (0.0, LAW_PARK) if ok[1] else (LAW_PARK, 0.0)
+    return 0.0, 0.0
+
+
+def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)), cyc=(0, 0), kerb=(True, True),
+           bed=False, force=None, inner=()):
+    """One station's strips on its edge's share [lo, hi] of the carriageway.
+
+    tracks: the track axes' offsets in the share (not on a separate bed); oneway: 1, -1 or 0; lanes: OSM's (a to b,
+    back), 0 not tagged; widest: the lane cap; park: (left, right) each (width m, source); cyc: (a to b, back) the
+    roads file's cycle lane kind; kerb: (left, right) whether the share ends at a kerb (not at another road's half or
+    a track's middle); bed: a separate bed lies beside the share; force: {direction: lanes} the edge's count; inner: [(from, to,
+    source)] parking inside the carriageway, away from its kerbs (a row between two carriageways).
+    Returns {"strips": [(kind, direction, number, from, to, extra)], "tram": TRAM's index, "fit": {direction: lanes
+    that fit}, "dropped": lanes OSM counts that have no place, "narrow": a lane under MIN_LANE}."""
+    strips, a0, b0 = [], lo, hi
+    for side, (w, src) in ((-1, park[0]), (1, park[1])):
+        w = min(w, max(0.0, (b0 - a0) - MIN_LANE * (1 if oneway else 2))) if w else 0.0
+        if w >= PARK_MIN:
+            if side < 0:
+                strips.append(("parking", 0, -1, a0, a0 + w, src))
+                a0 += w
+            else:
+                strips.append(("parking", 0, 1, b0 - w, b0, src))
+                b0 -= w
+    kerb = (kerb[0], kerb[1])
+    spaces = tram_spaces(tracks, a0, b0)
+    for k, (a, b, _) in enumerate(spaces):
+        strips.append(("tram", 0, k, a, b, None))
+    rows = []
+    for a, b, src in sorted(inner):   # (not over a tram space or another row)
+        a, b = max(a, a0), min(b, b0)
+        if b - a >= PARK_MIN and not any(a < sb and sa < b for sa, sb, _ in spaces) and not any(a < y and x < b for x, y in rows):
+            rows.append((a, b))
+            strips.append(("parking", 0, 0, a, b, src))
+    dirs = (oneway,) if oneway else (1, -1)
+    want = {d: max(1, (lanes[0] if d > 0 else lanes[1]) or (lanes[0] if oneway else 0)) for d in dirs}
+    if oneway:
+        zones = {oneway: (a0, b0)}
+    elif spaces:
+        g = min(spaces, key=lambda s: abs((s[0] + s[1]) / 2))
+        mid = (g[0] + g[1]) / 2
+        zones = {1: (mid, b0), -1: (a0, mid)}
+    else:
+        n = force or want
+        mid = a0 + (b0 - a0) * n[-1] / (n[1] + n[-1])
+        for a, b in rows:   # (a row of parking in the middle parts the directions)
+            if a - 0.5 <= mid <= b + 0.5 or (len(rows) == 1 and a > a0 + MIN_LANE and b < b0 - MIN_LANE):
+                mid = (a + b) / 2
+        zones = {1: (mid, b0), -1: (a0, mid)}
+    fit, dropped, narrow, on_rails = {}, 0, False, False
+    for d in dirs:
+        za, zb = zones[d]
+        # the free bands of the zone and its parts of the tram spaces; a band's end at the share's kerb takes the shoulder
+        cuts = sorted((max(a, za), min(b, zb), ts) for a, b, ts in spaces if min(b, zb) - max(a, za) > 0.05)
+        blocks = sorted([(a, b) for a, b, _ in cuts] + [(max(a, za), min(b, zb)) for a, b in rows if min(b, zb) - max(a, za) > 0.05])
+        bands, x = [], za
+        for a, b in blocks:
+            if a - x > 0.05:
+                bands.append([x, a])
+            x = b
+        if zb - x > 0.05:
+            bands.append([x, zb])
+        # the cycle lane at its direction's kerb (a contraflow lane: the kerb its riders keep to, the other one)
+        kind = cyc[0 if d > 0 else 1]
+        if oneway and not kind and cyc[1 if d > 0 else 0] == 5:
+            kind, c_side = 5, -d
+        else:
+            c_side = d
+        if kind in (1, 5) and bands:
+            bnd = bands[-1] if c_side > 0 else bands[0]
+            at_kerb = (bnd[1] >= b0 - 0.05 and kerb[1]) if c_side > 0 else (bnd[0] <= a0 + 0.05 and kerb[0])
+            if at_kerb and bnd[1] - bnd[0] - CYCLE >= MIN_LANE:
+                if c_side > 0:
+                    strips.append(("cycle", d if kind == 1 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
+                    bnd[1] -= CYCLE
+                else:
+                    strips.append(("cycle", d if kind == 1 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
+                    bnd[0] += CYCLE
+        room = [int((b - a + 0.01) / MIN_LANE) for a, b in bands]
+        n = (force or want)[d]
+        take = [0] * len(bands)
+        for i in sorted(range(len(bands)), key=lambda i: -(bands[i][1] - bands[i][0])):
+            take[i] = min(room[i], n - sum(take))
+        rails = n - sum(take)
+        placed = []   # (from, to, on the rails)
+        if rails and cuts:
+            if not force:   # one lane on the rails; OSM's others have no place
+                dropped += rails - 1
+                rails = 1
+            # the space's part nearest the zone's free band (the track a car of this direction drives on)
+            part = max(cuts, key=lambda c: c[1] - c[0])
+            axes = [t for t in part[2] if part[0] - 0.05 <= t <= part[1] + 0.05]
+            if rails == 1 and axes:
+                t = max(axes) if d > 0 else min(axes)
+                w = min(MIN_LANE + 0.5, part[1] - part[0])
+                a = min(max(t - w / 2, part[0]), part[1] - w)
+                placed.append((a, a + w, True))
+            else:
+                w = (part[1] - part[0]) / rails
+                placed += [(part[0] + i * w, part[0] + (i + 1) * w, True) for i in range(rails)]
+            on_rails = True
+        elif rails:   # no tracks to share: the lanes that do not fit
+            if force or not sum(take):
+                i = max(range(len(bands)), key=lambda i: bands[i][1] - bands[i][0]) if bands else None
+                if i is None:
+                    bands, take, i = [[za, zb]], [0], 0
+                take[i] += rails if force else 1
+                dropped += 0 if force else rails - 1
+                narrow = True
+            else:
+                dropped += rails
+        fit[d] = sum(take) + sum(1 for p in placed if p[2])
+        for (a, b), k in zip(bands, take):
+            if not k:
+                if b - a >= SHOULDER:
+                    side = 1 if b >= b0 - 0.05 else -1 if a <= a0 + 0.05 else 0
+                    strips.append(("shoulder", 0, side, a, b, None))
+                continue
+            w = min(widest, (b - a) / k)
+            rest = (b - a) - k * w
+            at_lim = [e for e, at in ((0, a <= a0 + 0.05), (1, b >= b0 - 0.05)) if at]
+            ends = [e for e in at_lim if kerb[e]] or at_lim   # (at a kerb first; else at the share's own limit)
+            if rest >= SHOULDER and ends:
+                each = rest / len(ends)
+                if 0 in ends:
+                    strips.append(("shoulder", 0, -1, a, a + each, None))
+                    a += each
+                if 1 in ends:
+                    strips.append(("shoulder", 0, 1, b - each, b, None))
+                    b -= each
+            w = (b - a) / k
+            if w < MIN_LANE - 0.01:
+                narrow = True
+            placed += [(a + i * w, a + (i + 1) * w, False) for i in range(k)]
+        placed.sort(key=lambda p: p[0] * d)   # from the driver's left
+        for i, (a, b, r) in enumerate(placed):
+            strips.append(("drive", d, i, a, b, "1" if r else None))
+    tram = 3 if on_rails else 2 if spaces else 1 if bed else 0
+    return {"strips": strips, "tram": tram, "fit": fit, "dropped": dropped, "narrow": narrow}
+
+
+def on_line(cls, oneway, lanes, count=None):
+    """The lanes about OSM's line where the survey has no carriageway: [("drive", direction, number, from, to, None)],
+    each the class's width (tools/bench/city_lanes.py lanes_of)."""
+    w = LANE_W.get(cls.replace("_link", ""), LANE_DEFAULT)
+    out = []
+    if oneway:
+        n = (count or {}).get(oneway) or max(1, (lanes[0] if oneway > 0 else lanes[1]) or lanes[0])
+        xs = sorted(((i - n / 2) * w for i in range(n)), key=lambda a: a * oneway)
+        return [("drive", oneway, i, a, a + w, None) for i, a in enumerate(xs)]
+    for d, tagged in ((1, lanes[0]), (-1, lanes[1])):
+        n = (count or {}).get(d) or max(1, tagged)
+        for i in range(n):
+            a = i * w if d > 0 else -(i + 1) * w
+            out.append(("drive", d, i, a, a + w, None))
+    return out
+
+
+def smooth(v):
+    """A kerb's offsets along an edge (NaN where it was not read): a value over MOUTH from the median of the WINDOW
+    stations round it takes that median, and so does a NaN that has one."""
+    v = np.asarray(v, dtype=float)
+    if not np.isfinite(v).any():
+        return v
+    n, h = len(v), WINDOW // 2
+    out = v.copy()
+    for k in range(n):
+        w = v[max(0, k - h): k + h + 1]
+        w = w[np.isfinite(w)]
+        if not len(w):
+            continue
+        m = float(np.median(w))
+        if not np.isfinite(v[k]) or abs(v[k] - m) > MOUTH:
+            out[k] = m
+    if not np.isfinite(out).all():   # (a gap longer than the window: from the nearest read)
+        idx = np.arange(n)
+        good = np.isfinite(out)
+        out[~good] = np.interp(idx[~good], idx[good], out[good])
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# reading the city's files
+
+def load(name):
+    with open(os.path.join(ROOT, "data", name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def points(flat):
+    """An edge's points in m from the file's mm differences."""
+    a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
+    return np.cumsum(a, axis=0) / 1000.0
+
+
+class Surface:
+    """The street surface's cells by place: 1 a road cell, 2 a sidewalk cell, 0 neither or no square."""
+
+    def __init__(self, meta=None, path=None):
+        self.meta = meta or load("city.streets.json")
+        self.path = path or os.path.join(ROOT, "data", "city.streets.bin")
+        self.cell, self.grid, self.side = self.meta["cell"], self.meta["grid"], self.meta["side"]
+        self.sq = {(q["i"], q["j"]): q for q in self.meta["squares"]}
+        self.held = {}
+
+    def square(self, key):
+        if key not in self.held:
+            q = self.sq[key]
+            with open(self.path, "rb") as f:
+                f.seek(q["offset"])
+                raw = zlib.decompress(f.read(q["bytes"]))
+            nb = self.side * self.side // 8
+            road = np.unpackbits(np.frombuffer(raw[:nb], dtype=np.uint8)).reshape(self.side, self.side)
+            walk = np.unpackbits(np.frombuffer(raw[nb:2 * nb], dtype=np.uint8)).reshape(self.side, self.side)
+            self.held[key] = (road | (walk << 1)).astype(np.uint8)
+        return self.held[key]
+
+    def at(self, x, y):
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        i = np.floor(x / self.cell).astype(np.int64)
+        j = np.floor(y / self.cell).astype(np.int64)
+        out = np.zeros(x.shape, dtype=np.uint8)
+        key = i * 100000 + j
+        for k in np.unique(key):
+            ki, kj = int(i.flat[np.argmax(key.flat == k)]), int(j.flat[np.argmax(key.flat == k)])
+            if (ki, kj) not in self.sq:
+                continue
+            m = key == k
+            col = np.clip(np.floor((x[m] - ki * self.cell) / self.grid).astype(int), 0, self.side - 1)
+            row = np.clip(np.floor(((kj + 1) * self.cell - y[m]) / self.grid).astype(int), 0, self.side - 1)
+            out[m] = self.square((ki, kj))[row, col]
+        return out
+
+
+def stations(P, edges):
+    """Every station of the edges: arrays edge, s, x, y, nx, ny (the normal to the right of a to b), and per edge its
+    slice."""
+    E, S, X, Y, NX, NY, where = [], [], [], [], [], [], {}
+    for e in edges:
+        p = P[e]
+        d = np.diff(p, axis=0)
+        ln = np.hypot(d[:, 0], d[:, 1])
+        cum = np.concatenate([[0], np.cumsum(ln)])
+        total = cum[-1]
+        if total <= 0:
+            continue
+        n = max(1, int(round(total / STATION)))
+        s = (np.arange(n) + 0.5) * total / n
+        k = np.clip(np.searchsorted(cum, s, side="right") - 1, 0, len(ln) - 1)
+        t = (s - cum[k]) / np.where(ln[k] > 0, ln[k], 1)
+        ux, uy = d[k, 0] / np.where(ln[k] > 0, ln[k], 1), d[k, 1] / np.where(ln[k] > 0, ln[k], 1)
+        where[e] = (len(E), len(E) + n)
+        E += [e] * n
+        S += s.tolist()
+        X += (p[k, 0] + d[k, 0] * t).tolist()
+        Y += (p[k, 1] + d[k, 1] * t).tolist()
+        NX += uy.tolist()
+        NY += (-ux).tolist()
+    return {k: np.asarray(v) for k, v in zip("e s x y nx ny".split(), (E, S, X, Y, NX, NY))}, where
+
+
+def cross_lines(st):
+    a = np.stack([st["x"] - st["nx"] * ACROSS, st["y"] - st["ny"] * ACROSS], axis=1)
+    b = np.stack([st["x"] + st["nx"] * ACROSS, st["y"] + st["ny"] * ACROSS], axis=1)
+    return shapely.linestrings(np.stack([a, b], axis=1))
+
+
+def crossings(st, cross, lines, skip=None):
+    """Where other lines cross the stations' cross lines along the street: (station, line, offset, cos of the line's
+    direction against the edge's) of each crossing within PARALLEL. skip: per station the line that is its own."""
+    lines = np.asarray(lines, dtype=object)
+    tree = shapely.STRtree(lines)
+    ia, ib = tree.query(cross, predicate="intersects")
+    if skip is not None:
+        keep = skip[ia] != ib
+        ia, ib = ia[keep], ib[keep]
+    if not len(ia):
+        z = np.zeros(0)
+        return z.astype(int), z.astype(int), z, z
+    pts = shapely.intersection(cross[ia], lines[ib])
+    c, idx = shapely.get_coordinates(pts, return_index=True)
+    ia, ib = ia[idx], ib[idx]
+    off = (c[:, 0] - st["x"][ia]) * st["nx"][ia] + (c[:, 1] - st["y"][ia]) * st["ny"][ia]
+    m = shapely.line_locate_point(lines[ib], shapely.points(c))
+    ln = shapely.length(lines[ib])
+    p0 = shapely.get_coordinates(shapely.line_interpolate_point(lines[ib], np.maximum(m - 0.5, 0)))
+    p1 = shapely.get_coordinates(shapely.line_interpolate_point(lines[ib], np.minimum(m + 0.5, ln)))
+    t = p1 - p0
+    tl = np.hypot(t[:, 0], t[:, 1])
+    tl[tl == 0] = 1
+    cos = (t[:, 0] * -st["ny"][ia] + t[:, 1] * st["nx"][ia]) / tl   # (the edge's direction is its normal turned left)
+    keep = np.abs(cos) >= PARALLEL
+    return ia[keep], ib[keep], off[keep], cos[keep]
+
+
+def intervals(st, cross, polys):
+    """Where polygons lie on the stations' cross lines: (station, polygon, from, to) of each piece."""
+    polys = np.asarray(polys, dtype=object)
+    if not len(polys):
+        z = np.zeros(0)
+        return z.astype(int), z.astype(int), z, z
+    tree = shapely.STRtree(polys)
+    ia, ib = tree.query(cross, predicate="intersects")
+    if not len(ia):
+        z = np.zeros(0)
+        return z.astype(int), z.astype(int), z, z
+    cut = shapely.intersection(cross[ia], polys[ib])
+    parts, idx = shapely.get_parts(cut, return_index=True)
+    line = shapely.get_type_id(parts) == 1
+    parts, idx = parts[line], idx[line]
+    ia, ib = ia[idx], ib[idx]
+    a = shapely.get_coordinates(shapely.get_point(parts, 0))
+    b = shapely.get_coordinates(shapely.get_point(parts, -1))
+    oa = (a[:, 0] - st["x"][ia]) * st["nx"][ia] + (a[:, 1] - st["y"][ia]) * st["ny"][ia]
+    ob = (b[:, 0] - st["x"][ia]) * st["nx"][ia] + (b[:, 1] - st["y"][ia]) * st["ny"][ia]
+    return ia, ib, np.minimum(oa, ob), np.maximum(oa, ob)
+
+
+def grouped(ia, *cols):
+    """{station: [tuple of the columns' values]} of parallel arrays."""
+    out = defaultdict(list)
+    for row in zip(ia.tolist(), *(c.tolist() if hasattr(c, "tolist") else c for c in cols)):
+        out[row[0]].append(row[1:])
+    return out
+
+
+def survey_areas(classes):
+    """The survey's level-0 areas of the classes as (polygons, their class)."""
+    polys, cls = [], []
+    for a in load("city.dtm.json")["areas"]:
+        if a["l"] != 0 or a["c"] not in classes or len(a["r"]) < 3:
+            continue
+        try:
+            g = shapely.Polygon([p[:2] for p in a["r"]], [[p[:2] for p in h] for h in a.get("h", ()) if len(h) >= 3])
+        except (ValueError, shapely.errors.GEOSException):
+            continue
+        if not g.is_valid:
+            g = g.buffer(0)
+        if g.is_empty:
+            continue
+        polys.append(g)
+        cls.append(a["c"])
+    return polys, cls
+
+
+def tsk_layer(name):
+    path = os.path.join(ROOT, "raw", "ipr-layers", name + ".json.gz")
+    if not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return json.load(f)["features"]
+
+
+def to_frame(rings, F):
+    """Rings or paths of [lon, lat] as arrays in the city frame."""
+    out = []
+    for r in rings:
+        a = np.asarray(r, dtype=float)
+        x, y = F.xy(a[:, 1], a[:, 0])
+        out.append(np.stack([np.asarray(x), np.asarray(y)], axis=1))
+    return out
+
+
+def tsk_parking(F):
+    """TSK's parking sections and reserved stalls as polygons in the city frame; None without the snapshot's layers."""
+    polys = []
+    for name in TSK_PARKING:
+        feats = tsk_layer(name)
+        if feats is None:
+            return None
+        for f in feats:
+            rings = to_frame((f.get("geometry") or {}).get("rings") or (), F)
+            if not rings or len(rings[0]) < 4:
+                continue
+            g = shapely.Polygon(rings[0])
+            polys.append(g if g.is_valid else g.buffer(0))
+    return [g for g in polys if not g.is_empty]
+
+
+def tsk_classes(F):
+    """TSK's street sections as (lines, their MK class 1 to 4 or 0); None without the layer."""
+    feats = tsk_layer(TSK_CLASS)
+    if feats is None:
+        return None
+    lines, mk = [], []
+    for f in feats:
+        for p in to_frame((f.get("geometry") or {}).get("paths") or (), F):
+            if len(p) >= 2:
+                lines.append(shapely.LineString(p))
+                mk.append(int(f["attributes"].get("tridamk") or 0))
+    return lines, mk
+
+
+BUS_KEYS = ("bus:lanes", "psv:lanes")
+
+
+def side_tags(t, way, key):
+    """A tag by side of a way: (left, right) from `<key>:left|right|both`."""
+    both = t.get(f"{key}:both")
+    return t.get(f"{key}:left", both), t.get(f"{key}:right", both)
+
+
+def osm_tags(F):
+    """Per OSM way what its tags say of parking and bus lanes: {way: {"park": (left, right) widths m (None: nothing
+    said, 0: none), "bus": {direction: lane numbers from the driver's left, or "kerb"}}}; and OSM's parking areas at
+    the street as polygons."""
+    import osm_local
+
+    def wanted(t):
+        if "highway" not in t:
+            return False
+        return any(k.startswith("parking:") or k.startswith("busway") or k.startswith("bus:lanes")
+                   or k.startswith("psv:lanes") for k in t)
+    out = {}
+    for w in osm_local.ways(wanted):
+        t, rec = w["tags"], {}
+        park = []
+        for side, v in zip(("left", "right"), side_tags(t, w, "parking")):
+            if v is None:   # (the scheme before 2022: parking:lane:<side>=parallel|diagonal|perpendicular|no...)
+                old = t.get(f"parking:lane:{side}", t.get("parking:lane:both"))
+                if old in PARK_TAG:
+                    park.append(PARK_TAG[old])
+                elif old in ("no", "no_parking", "no_stopping"):
+                    park.append(0.0)
+                else:
+                    park.append(None)
+                continue
+            if v in ("lane", "street_side", "half_on_kerb"):
+                o = t.get(f"parking:{side}:orientation", t.get("parking:both:orientation", "parallel"))
+                wdt = PARK_TAG.get(o, PARK_TAG["parallel"])
+                park.append(wdt / 2 if v == "half_on_kerb" else wdt)
+            elif v in ("no", "on_kerb", "shoulder", "separate"):
+                park.append(None if v == "separate" else 0.0)   # (separate: mapped as an area)
+            else:
+                park.append(None)
+        if any(p is not None for p in park):
+            rec["park"] = tuple(park)
+        bus = {}
+        for key in BUS_KEYS:
+            for sfx, d in (("", 1), (":forward", 1), (":backward", -1)):
+                v = t.get(key + sfx)
+                if v and d not in bus:
+                    ix = [i for i, x in enumerate(v.split("|")) if x.strip() == "designated"]
+                    if ix and len(ix) < len(v.split("|")):
+                        bus[d] = ix
+        left, right = side_tags(t, w, "busway")
+        if t.get("busway") == "lane":
+            left = right = "lane"
+        ow = t.get("oneway") in ("yes", "1", "true")
+        if right == "lane":
+            bus.setdefault(1, "kerb")
+        if left == "lane":
+            bus.setdefault(1 if ow else -1, "kerb" if not ow else "left")
+        if bus:
+            rec["bus"] = bus
+        if rec:
+            out[w["id"]] = rec
+    areas = []
+    for w in osm_local.ways(lambda t: t.get("amenity") == "parking"
+                            and t.get("parking") in ("street_side", "lane", "half_on_kerb")):
+        g = w["geometry"]
+        if len(g) < 4:
+            continue
+        x, y = F.xy(np.asarray([p["lat"] for p in g]), np.asarray([p["lon"] for p in g]))
+        poly = shapely.Polygon(np.stack([np.asarray(x), np.asarray(y)], axis=1))
+        if not poly.is_valid:
+            poly = poly.buffer(0)
+        if not poly.is_empty:
+            areas.append(poly)
+    return out, areas
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the build
+
+def reach(M):
+    """Per station the run of road cells under its line, from the cells across it (M: stations x cells, bit 0 road):
+    (from, to) cell indices, -1 where no road cell lies within OFF_LINE of the line; and whether the line itself is on
+    it (within NEAR)."""
+    road = (M & 1).astype(bool)
+    n, w = road.shape
+    mid = w // 2
+    start = np.zeros((n, w), dtype=np.int16)
+    end = np.zeros((n, w), dtype=np.int16)
+    start[:, 0] = 0
+    for j in range(1, w):
+        start[:, j] = np.where(road[:, j - 1], start[:, j - 1], j)
+    end[:, w - 1] = w - 1
+    for j in range(w - 2, -1, -1):
+        end[:, j] = np.where(road[:, j + 1], end[:, j + 1], j)
+    lo = np.full(n, -1, dtype=np.int32)
+    hi = np.full(n, -1, dtype=np.int32)
+    on = np.zeros(n, dtype=bool)
+    near, far = int(round(NEAR / STEP)), int(round(OFF_LINE / STEP))
+    for k in range(far + 1):   # the nearest road cell, the line's own side first
+        for j in ((mid,) if k == 0 else (mid + k, mid - k)):
+            take = (lo < 0) & road[:, j]
+            lo[take], hi[take] = start[take, j], end[take, j]
+            if k <= near:
+                on[take] = True
+    return lo, hi, on, start, end
+
+
+def read_inputs(log):
+    import geo
+    F = geo.Frame()
+    R = load("city.roads.json")
+    G = load("city.graph.json")
+    if R.get("graph") != G["build"]:
+        raise SystemExit("carriageway: data/city.roads.json is of another track graph: tools/street_graph.py first")
+    t0 = time.perf_counter()
+    polys, cls = survey_areas({"tram", "parking", "median", "island"})
+    log(f"survey areas {len(polys)} in {time.perf_counter() - t0:.1f} s")
+    t0 = time.perf_counter()
+    tags, osm_areas = osm_tags(F)
+    log(f"OSM tags of {len(tags)} ways, {len(osm_areas)} parking areas in {time.perf_counter() - t0:.1f} s")
+    t0 = time.perf_counter()
+    tsk = tsk_parking(F)
+    mk = tsk_classes(F)
+    log(f"TSK: {len(tsk) if tsk is not None else 'no'} parking polygons, {len(mk[0]) if mk else 'no'} sections in "
+        f"{time.perf_counter() - t0:.1f} s")
+    return {"R": R, "G": G, "survey": (polys, cls), "tags": tags, "osm_areas": osm_areas, "tsk": tsk, "mk": mk,
+            "surface": Surface()}
+
+
+def truth_half():
+    """The tram's half space from data/truth.json (the maintainer's figure); the module's where the section is absent."""
+    try:
+        t = load("truth.json").get("carriageway") or {}
+    except OSError:
+        return TRAM_HALF
+    return float((t.get("tramHalf") or {}).get("m", TRAM_HALF))
+
+
+def build(inp, box=None, log=print):
+    """The division of every edge open to cars or buses (those with a station in `box`): (edges for the file, the
+    stations' table for the counts and the sample)."""
+    global TRAM_HALF
+    TRAM_HALF = truth_half()
+    R, G, surf = inp["R"], inp["G"], inp["surface"]
+    E, cl = R["edges"], R["classes"]
+    car = [e for e in range(len(E["a"])) if E["car"][e] or E["psv"][e]]
+    P = {e: points(E["xy"][e]) for e in car}
+    T = {}
+    t0 = time.perf_counter()
+    st, where = stations(P, car)
+    if box:
+        inside = (st["x"] >= box[0]) & (st["x"] <= box[2]) & (st["y"] >= box[1]) & (st["y"] <= box[3])
+        pick = sorted(set(st["e"][inside].tolist()))
+        st, where = stations(P, pick)
+    n = len(st["e"])
+    T["stations"] = time.perf_counter() - t0
+    log(f"{len(where)} edges, {n} stations")
+    t0 = time.perf_counter()
+    offs = np.arange(-ACROSS, ACROSS + 1e-9, STEP)
+    M = np.zeros((n, len(offs)), dtype=np.uint8)
+    for a in range(0, n, 20000):
+        b = min(n, a + 20000)
+        M[a:b] = surf.at(st["x"][a:b, None] + st["nx"][a:b, None] * offs, st["y"][a:b, None] + st["ny"][a:b, None] * offs)
+    lo_i, hi_i, on, run_start, run_end = reach(M)
+    in_sq = np.asarray([(int(i), int(j)) in surf.sq for i, j in zip(np.floor(st["x"] / surf.cell), np.floor(st["y"] / surf.cell))])
+    T["kerbs"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    cross = cross_lines(st)
+    road_lines = [shapely.LineString(P[e]) for e in car]
+    car_ix = {e: k for k, e in enumerate(car)}
+    own = np.asarray([car_ix[e] for e in st["e"].tolist()])
+    ra, rb, roff, rcos = crossings(st, cross, road_lines, own)
+    lvl = np.asarray(E["level"])
+    same = lvl[np.asarray(car)[rb]] == lvl[st["e"][ra]] if len(ra) else np.zeros(0, bool)
+    axes = grouped(ra[same], roff[same], np.asarray(car)[rb][same])
+    track_lines = [shapely.LineString(points(x)) for x in G["edges"]["xy"]]
+    ta, _, toff, _ = crossings(st, cross, track_lines)
+    tracks = grouped(ta, toff)
+    polys, pcls = inp["survey"]
+    sa, sb, s0, s1 = intervals(st, cross, polys)
+    areas = grouped(sa, np.asarray(pcls, dtype=object)[sb] if len(sb) else [], s0, s1)
+    park_iv = defaultdict(list)
+    for src, ps in ((1, inp["tsk"]), (2, inp["osm_areas"])):
+        if ps:
+            pa, _, p0, p1 = intervals(st, cross, ps)
+            for k, a, b in zip(pa.tolist(), p0.tolist(), p1.tolist()):
+                park_iv[k].append((a, b, src))
+    zone = np.zeros(n, dtype=bool)
+    if inp["tsk"]:
+        zt = shapely.STRtree(np.asarray(inp["tsk"], dtype=object))
+        za, _ = zt.query(shapely.points(st["x"], st["y"]), predicate="dwithin", distance=ZONE)
+        zone[np.unique(za)] = True
+    mk_of = {}
+    if inp["mk"]:
+        ma, mb, moff, _ = crossings(st, cross, inp["mk"][0])
+        best = {}
+        for k, j, o in zip(ma.tolist(), mb.tolist(), moff.tolist()):
+            if abs(o) <= TSK_NEAR and (k not in best or abs(o) < best[k][0]):
+                best[k] = (abs(o), inp["mk"][1][j])
+        per = defaultdict(list)
+        for k, (_, c) in best.items():
+            per[int(st["e"][k])].append(c)
+        mk_of = {e: Counter(v).most_common(1)[0][0] for e, v in per.items()}
+    T["across"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    node_j = {nd: j for j, ns in enumerate(R["junctions"]) for nd in ns}
+    mid = len(offs) // 2
+    out, table, heur = [], [], Counter()
+
+    for e, (a, b) in where.items():
+        cls = cl[E["cls"][e]]
+        base = cls.replace("_link", "")
+        ow, lanes, cyc = E["oneway"][e], E["lanes"][e], E["cyc"][e]
+        tag = inp["tags"].get(E["way"][e], {})
+        widest = cap(cls, mk_of.get(e, 0))
+        inner = node_j.get(E["a"][e]) is not None and node_j.get(E["a"][e]) == node_j.get(E["b"][e])
+        ks = list(range(a, b))
+        src = ["s"] * len(ks)
+        shares = [None] * len(ks)
+        if inner or E["level"][e]:
+            src = ["j" if inner else "b"] * len(ks)
+        else:
+            for q, k in enumerate(ks):
+                if lo_i[k] < 0:
+                    src[q] = "o" if in_sq[k] else "x"
+                    continue
+                shares[q] = share(k, offs, mid, lo_i, hi_i, M, run_start, run_end, ow, axes.get(k, ()), tracks.get(k, ()),
+                                  areas.get(k, ()), E, e)
+            if sum(s is not None for s in shares) * 2 < len(ks):   # mostly off the survey: the whole edge by OSM
+                shares = [None] * len(ks)
+                src = ["o" if c == "s" else c for c in src]
+        got = [q for q, s in enumerate(shares) if s]
+        if got:   # the kerbs along the edge: a mouth takes its neighbours' median; a gap is filled from them
+            for side in (0, 1):
+                raw = np.asarray([shares[q]["lim"][side] if shares[q] and shares[q]["kerb"][side] else np.nan
+                                  for q in range(len(ks))])
+                if np.isfinite(raw).any():
+                    sm = smooth(raw)
+                    for q in range(len(ks)):
+                        if shares[q] is None:
+                            continue
+                        if shares[q]["kerb"][side] and abs(sm[q] - shares[q]["lim"][side]) > 1e-9:
+                            shares[q]["lim"][side] = float(sm[q])
+                            shares[q]["moved"][side] = True
+        # each station's parking, then the lanes that fit, the edge's count, and the strips with it
+        res = [None] * len(ks)
+        args = [None] * len(ks)
+        for q in got:
+            s, k = shares[q], ks[q]
+            l, r = s["lim"]
+            if r - l < 1.0:
+                shares[q], src[q] = None, "o"
+                continue
+            trk = [t for t in s["tracks"] if l - TRAM_HALF < t < r + TRAM_HALF]
+            park, rows = parking(k, s, l, r, park_iv.get(k, ()), tag.get("park"), ow, base, trk, M[k], offs, bool(zone[k]),
+                           heur)
+            args[q] = dict(lo=l, hi=r, tracks=trk, oneway=ow, lanes=lanes, widest=widest, park=park, cyc=cyc,
+                           kerb=tuple(s["kerb"]), bed=s["bed"], inner=rows)
+            res[q] = divide(**args[q])
+        got = [q for q in got if shares[q]]
+        count = None
+        if got:
+            count = {}
+            for d in ((ow,) if ow else (1, -1)):
+                c = Counter(res[q]["fit"][d] for q in got)
+                top = max(c.values())
+                count[d] = min(v for v, m in c.items() if m == top)
+            for q in got:
+                if res[q]["fit"] != count:
+                    res[q] = {**divide(**args[q], force=count), "dropped": res[q]["dropped"]}
+        bus = tag.get("bus") or ({1: "all", -1: "all"} if base == "busway" else {})
+        strips_at = []
+        for q, k in enumerate(ks):
+            if res[q]:
+                strips = res[q]["strips"]
+            else:
+                strips = on_line(cls, ow, lanes, count)
+            strips = [bus_lane(s, bus, count or {}, strips) for s in strips]
+            strips_at.append(strips)
+            r_ = res[q] or {}
+            table.append({"k": k, "e": e, "src": src[q], "cls": base, "mk": mk_of.get(e, 0), "tram": r_.get("tram", 0),
+                          "dropped": r_.get("dropped", 0), "narrow": bool(r_.get("narrow")), "strips": strips,
+                          "lim": tuple(shares[q]["lim"]) if shares[q] else None, "tagged": bool(lanes[0] or lanes[1]),
+                          "moved": tuple(shares[q]["moved"]) if shares[q] else (False, False), "oneway": ow})
+        out.append(edge_record(e, ks, src, [r["tram"] if r else 0 for r in res], shares, strips_at))
+    T["division"] = time.perf_counter() - t0
+    return out, table, st, {"seconds": {k: round(v, 2) for k, v in T.items()}, "heuristics": dict(heur)}
+
+
+def share(k, offs, mid, lo_i, hi_i, M, run_start, run_end, oneway, axes, tracks, areas, E, e):
+    """A station's share of the carriageway: {"lim": [left, right] offsets, "kerb": [left, right] whether each is a
+    kerb, "tracks": the track axes not on a bed, "bed": a separate bed beside it, "median": [(from, to)],
+    "parks": the survey's parking pieces}."""
+    lo, hi = int(lo_i[k]), int(hi_i[k])
+    half = STEP / 2
+    l, r = float(offs[lo]) - half, float(offs[hi]) + half
+    kerb = [lo > 0, hi < len(offs) - 1]   # (a run to the end of the cast: open, no kerb read)
+    others = sorted(o for o, _ in axes)
+    medians = []
+    if not oneway:   # a median or island beside a two-way edge, no other road's line beyond: inside its carriageway
+        for a, b in sorted((a, b) for c, a, b in areas if c in ("median", "island")):
+            if b - a > ISLAND:
+                continue
+            if a >= r - 0.5 and a - r <= 0.75:   # right of the run
+                j = int(np.searchsorted(offs, b + STEP))
+                if j < len(offs) and M[k, j] & 1:
+                    far = float(offs[run_end[k, j]]) + half
+                    if not any(b < o < far for o in others):
+                        medians.append((r, float(offs[j]) - half))
+                        r, kerb[1] = far, run_end[k, j] < len(offs) - 1
+            elif b <= l + 0.5 and l - b <= 0.75:
+                j = int(np.searchsorted(offs, a - STEP, side="right")) - 1
+                if j >= 0 and M[k, j] & 1:
+                    far = float(offs[run_start[k, j]]) - half
+                    if not any(far < o < a for o in others):
+                        medians.append((float(offs[j]) + half, l))
+                        l, kerb[0] = far, run_start[k, j] > 0
+    beds = sorted((a, b) for c, a, b in areas if c == "tram" and b - a > 1.0)
+    on_bed = lambda t: any(a - 0.1 <= t <= b + 0.1 for a, b in beds)   # noqa: E731
+    bed = False
+    for a, b in beds:   # a separate bed cuts the share at its edge (the line itself on a bed: left as it is)
+        if a <= 0 <= b:
+            continue
+        if 0 < a < r:
+            r, kerb[1], bed = a, False, True
+        elif l < b < 0:
+            l, kerb[0], bed = b, False, True
+    trk = sorted(float(t[0]) for t in tracks if not on_bed(float(t[0])))
+    # another road's line in the run: half way to it, or the middle of the tracks between
+    right = [o for o in others if 0.5 < o < r]
+    left = [o for o in others if l < o < -0.5]
+    cut = [None, None]   # ("axis": the limit is half way to another road's line, with nothing between)
+    if right:
+        o = min(right)
+        between = [t for t in trk if 0 < t < o]
+        r, kerb[1], cut[1] = (sum(between) / len(between) if between else o / 2), False, None if between else "axis"
+    if left:
+        o = max(left)
+        between = [t for t in trk if o < t < 0]
+        l, kerb[0], cut[0] = (sum(between) / len(between) if between else o / 2), False, None if between else "axis"
+    parks = [(a, b) for c, a, b in areas if c == "parking" and not (a <= 0 <= b)]
+    return {"lim": [l, r], "kerb": kerb, "tracks": trk, "bed": bed, "median": medians, "parks": parks,
+            "moved": [False, False], "cut": cut}
+
+
+def parking(k, s, l, r, polys, tagged, oneway, cls, tracks, row, offs, zone, heur):
+    """A station's parking at its two kerbs: ((width, source), (width, source)), the first source that says so."""
+    out = []
+    mid = (l + r) / 2
+    for side in (0, 1):
+        shared = not s["kerb"][side] and s["cut"][side] == "axis"   # (a row of parking between two roads' lines)
+        if not s["kerb"][side] and not shared:
+            out.append((0.0, None))
+            continue
+        edge = r if side else l
+
+        def strip(a, b, side=side, edge=edge):
+            """The width at this kerb of a piece [a, b] across the station; 0 when it is not at the kerb."""
+            if side:
+                if b < edge - PARK_REACH or a >= edge or a <= mid:
+                    return 0.0
+                return edge - max(a, l)
+            if a > edge + PARK_REACH or b <= edge or b >= mid:
+                return 0.0
+            return min(b, r) - edge
+        found = None
+        for src, pieces in ((0, () if shared else s["parks"]), (1, [(a, b) for a, b, c in polys if c == 1]),
+                            (2, [(a, b) for a, b, c in polys if c == 2])):
+            w = max((strip(a, b) for a, b in pieces), default=0.0)
+            if w >= PARK_MIN:
+                found = (w, src)
+                break
+        if shared:
+            found = found or (0.0, None)
+        if found is None and tagged and tagged[side] is not None:
+            found = (tagged[side], 3) if tagged[side] >= PARK_MIN else (0.0, None)
+        out.append(found)
+    if out[0] is None or out[1] is None:   # the estimate where nothing says anything of a kerb
+        beyond = []
+        for side in (0, 1):
+            edge = r if side else l
+            j0 = int(np.searchsorted(offs, edge))
+            js = range(j0, min(len(offs), j0 + int(SIDEWALK / STEP))) if side else range(max(0, j0 - int(SIDEWALK / STEP)), j0)
+            beyond.append(any(row[j] & 2 for j in js))
+        free = [out[i] is None for i in (0, 1)]
+        taken = sum(o[0] for o in out if o)
+        el, er = estimate(cls, oneway, (r - l) - taken, tracks, l, r, (s["kerb"][0] and free[0], s["kerb"][1] and free[1]),
+                          beyond, zone)
+        if el or er:
+            heur["§ 25 estimate, stations"] += 1
+        out = [o if o is not None else ((w, 4) if w else (0.0, None)) for o, w in zip(out, (el, er))]
+    rows = []
+    for a, b, c in polys:   # a row of parking inside the carriageway, at neither kerb and not on the edge's own line
+        if a > l + PARK_REACH and b < r - PARK_REACH and b - a >= 1.5 and not (a <= 0 <= b)                 and not any(a - RAIL < t < b + RAIL for t in tracks):
+            rows.append((a, b, c))
+    return tuple(out), rows
+
+
+def bus_lane(s, bus, count, strips):
+    """A driving lane OSM tags a bus lane becomes one."""
+    if s[0] != "drive" or s[1] not in bus:
+        return s
+    which = bus[s[1]]
+    n = sum(1 for x in strips if x[0] == "drive" and x[1] == s[1])
+    hit = which == "all" or (which == "kerb" and s[2] == n - 1 and n > 1) or (which == "left" and s[2] == 0 and n > 1) \
+        or (isinstance(which, list) and s[2] in which)
+    return ("bus",) + s[1:] if hit else s
+
+
+def edge_record(e, ks, src, tram, shares, strips_at):
+    """An edge's record for the file: its strips by identity, each with its edges at every station."""
+    cm = lambda v: None if v is None else int(round(v * 100))   # noqa: E731
+    keys = {}
+    for q, strips in enumerate(strips_at):
+        seen = Counter()
+        for kind, d, i, a, b, extra in strips:
+            key = (kind, d, i, seen[(kind, d, i)])
+            seen[(kind, d, i)] += 1
+            rec = keys.setdefault(key, {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks)})
+            rec["a"][q], rec["b"][q] = cm(a), cm(b)
+            rec["x"][q] = str(extra) if extra is not None else "-"
+        if shares[q]:
+            for j, (a, b) in enumerate(shares[q]["median"]):
+                rec = keys.setdefault(("median", 0, j, 0), {"a": [None] * len(ks), "b": [None] * len(ks), "x": ["-"] * len(ks)})
+                rec["a"][q], rec["b"][q] = cm(a), cm(b)
+    order = sorted(keys, key=lambda key: (KINDS.index(key[0]), -key[1], key[2], key[3]))
+    return {"e": e, "n": len(ks), "src": "".join(src), "tram": "".join(str(t) for t in tram),
+            "kerb": [[cm(s["lim"][0]) if s else None for s in shares], [cm(s["lim"][1]) if s else None for s in shares]],
+            "strips": [[KINDS.index(key[0]), key[1], key[2], keys[key]["a"], keys[key]["b"]]
+                       + (["".join(keys[key]["x"])] if key[0] in ("drive", "bus", "parking") else []) for key in order]}
+
+
+def counts(table, R, edges):
+    """The division's numbers: km by tram kind, parking by source, lanes by count and width, shoulders, the sources."""
+    E = R["edges"]
+    ds = {}
+    for rec in edges:
+        ds[rec["e"]] = E["length"][rec["e"]] / 1e6 / rec["n"]   # km a station
+    km = Counter()
+    lanes_n, width, park, shoulder, src = Counter(), Counter(), Counter(), 0.0, Counter()
+    by_cls = defaultdict(Counter)
+    dropped = narrow = moved = 0
+    for t in table:
+        d = ds[t["e"]]
+        src[SRC[t["src"]]] += d
+        if t["src"] == "s":
+            km[TRAM[t["tram"]]] += d
+            by_cls[t["cls"]][TRAM[t["tram"]]] += d
+            moved += sum(t["moved"])
+        per = Counter()
+        for kind, dr, i, a, b, extra in t["strips"]:
+            if kind in ("drive", "bus"):
+                per[dr] += 1
+                w = b - a
+                bin_ = "under 2.5" if w < 2.495 else "2.5-3.0" if w < 3.0 else "3.0-3.5" if w < 3.5 else \
+                    "3.5-4.0" if w < 4.0 else "4.0-4.5" if w <= 4.505 else "over 4.5"
+                width[("on the rails" if extra == "1" else "bus lane" if kind == "bus" else bin_)] += d
+            elif kind == "parking":
+                park[SOURCES[extra]] += d
+            elif kind == "shoulder":
+                shoulder += d
+            elif kind == "cycle":
+                km["cycle lane"] += d
+        for dr, n in per.items():
+            lanes_n[n] += d
+        dropped += t["dropped"]
+        narrow += t["narrow"]
+    r1 = lambda c: {str(k): round(v, 1) for k, v in sorted(c.items(), key=lambda kv: str(kv[0]))}   # noqa: E731
+    return {"edges": len(edges), "stations": len(table),
+            "km by source": r1(src),
+            "carriageway km by tram kind (the survey's stations)": r1({k: km[k] for k in TRAM}),
+            "the same by OSM class": {c: r1(v) for c, v in sorted(by_cls.items())},
+            "parking strip km by source": r1(park),
+            "edge-direction km by lanes": r1(lanes_n),
+            "lane km by width": r1(width),
+            "shoulder km": round(shoulder, 1), "cycle lane km": round(km["cycle lane"], 1),
+            "stations where a lane OSM counts has no place": sum(1 for t in table if t["dropped"]),
+            "lanes dropped there": dropped,
+            "stations with a lane under 2.5 m": narrow,
+            "kerbs moved to their neighbours' median (a mouth)": moved}
+
+
+def write(edges, R, numbers, path=OUT):
+    import sources
+    n_s = sum(rec["src"].count("s") for rec in edges)
+    n_o = sum(len(rec["src"]) for rec in edges) - n_s
+    park = Counter()
+    for rec in edges:
+        for s in rec["strips"]:
+            if KINDS[s[0]] == "parking":
+                for ch in s[5]:
+                    if ch != "-":
+                        park[int(ch)] += 1
+    doc = {"format": 1, "roads": R["build"], "station": STATION, "kinds": list(KINDS), "sources": list(SOURCES),
+           "tram": list(TRAM), "srcs": SRC, "edges": edges, "counts": numbers}
+    doc["provenance"] = sources.stamp("carriageway.py", {
+        "edges": sources.entry("streets", [n_s, 0, n_o], "stations"),
+        "parking": sources.entry("parking", [park[0], park[1], park[2] + park[3], park[4]], "stations with a strip")})
+    doc["attribution"] = sources.attribution(doc["provenance"])
+    with replacing(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    return os.path.getsize(path)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the calibration set
+
+RULES = {
+    "tram shared": "a lane OSM counts does not fit beside the tram's space at 2.5 m: cars drive on the rails",
+    "tram reserved": "every lane OSM counts fits beside the tram's space (the track's axis ± 1.75 m): nobody drives on the rails",
+    "tram bed": "the survey's tram area beside the carriageway is a separate bed: the carriageway ends at its edge",
+    "parking, survey": "the survey's parking area inside the carriageway is a parking strip",
+    "parking, TSK": "TSK's parking section or reserved stall at the kerb is a parking strip as deep as its polygon",
+    "parking, OSM area": "OSM's street-side parking area at the kerb is a parking strip as deep as its polygon",
+    "parking, OSM tag": "OSM's parking:<side> tag is a parking strip of 2 m (parallel), 4 m (diagonal) or 5 m (perpendicular)",
+    "parking, estimate": "§ 25: a residential or unclassified street outside the paid zones wide enough for 3 m a "
+                         "direction beside it has a 2 m parking strip at a kerb with a sidewalk",
+    "lanes, do not fit": "fewer lanes than OSM counts fit at 2.5 m: the lanes that fit, or one narrow lane a direction",
+    "lanes, shoulder": "the lanes are capped by the road's class and the rest is a shoulder at the kerb",
+    "lanes, tagged": "OSM's lanes share the carriageway evenly",
+    "lanes, untagged": "no lanes tagged: one lane a direction shares the carriageway evenly",
+    "OSM's line": "no surveyed carriageway under the line: OSM's lanes about its line at the class's width",
+}
+
+
+def class_of(t):
+    """The class of a station for the sample: the rule that decided the most about it."""
+    if t["src"] != "s":
+        return "OSM's line" if t["src"] == "o" else None   # (outside the surface, on a bridge: nothing to hold it to)
+    if t["tram"] == 3:
+        return "tram shared"
+    if t["tram"] == 2:
+        return "tram reserved"
+    srcs = {x[5] for x in t["strips"] if x[0] == "parking"}
+    for i, name in ((4, "parking, estimate"), (1, "parking, TSK"), (2, "parking, OSM area"), (3, "parking, OSM tag"),
+                    (0, "parking, survey")):
+        if i in srcs:
+            return name
+    if t["tram"] == 1:
+        return "tram bed"
+    if t["dropped"] or t["narrow"]:
+        return "lanes, do not fit"
+    if any(x[0] == "shoulder" for x in t["strips"]):
+        return "lanes, shoulder"
+    return "lanes, tagged" if t["tagged"] else "lanes, untagged"
+
+
+def station_id(R, t, st):
+    """A station's identity: OSM's way and its place to the metre (the same while the road graph's edges are)."""
+    return f"w{R['edges']['way'][t['e']]}@{round(float(st['x'][t['k']]))},{round(float(st['y'][t['k']]))}"
+
+
+def card(R, P, t, st, table_by_edge, cls):
+    """A station's card: every strip of its edge drawn at its width over ±3 stations, the station's own labelled."""
+    k, e = t["k"], t["e"]
+    x, y = float(st["x"][k]), float(st["y"][k])
+    rows = table_by_edge[e]
+    q = next(i for i, r in enumerate(rows) if r["k"] == k)
+    near = rows[max(0, q - 3): q + 4]
+    lines, legend = [], []
+    for kind, d, i, a, b, extra in t["strips"]:
+        pts = []
+        for r in near:
+            m = next((s for s in r["strips"] if s[:3] == (kind, d, i)), None)
+            if m:
+                c = (m[3] + m[4]) / 2
+                kk = r["k"]
+                pts.append([round(float(st["x"][kk] + st["nx"][kk] * c), 2), round(float(st["y"][kk] + st["ny"][kk] * c), 2)])
+        if len(pts) < 2:   # a strip of this station alone: a short piece along the street
+            c = (a + b) / 2
+            ux, uy = -float(st["ny"][k]), float(st["nx"][k])
+            pts = [[round(x + st["nx"][k] * c - ux * 4, 2), round(y + st["ny"][k] * c - uy * 4, 2)],
+                   [round(x + st["nx"][k] * c + ux * 4, 2), round(y + st["ny"][k] * c + uy * 4, 2)]]
+        name = "on the rails" if extra == "1" else f"parking ({SOURCES[extra]})" if kind == "parking" else \
+            {"drive": "lane", "bus": "bus lane", "cycle": "cycle lane", "shoulder": "shoulder", "tram": "tram space"}[kind]
+        arrow = " →" if d == 1 else " ←" if d == -1 else ""
+        label = f"{name}{arrow} {b - a:.1f} m"
+        lines.append({"pts": pts, "w": round(max(0.3, b - a - 0.15), 2), "label": label,
+                      "color": COLORS["rails" if extra == "1" else kind]})
+        legend.append(label)
+    E = R["edges"]
+    lanes = E["lanes"][e]
+    told = f"OSM: {R['classes'][E['cls'][e]]}, " + ("one-way, " if E["oneway"][e] else "two-way, ") + \
+        (f"lanes {lanes[0]}+{lanes[1]}" if lanes[0] or lanes[1] else "no lanes tagged")
+    wide = f"; kerb to kerb {t['lim'][1] - t['lim'][0]:.1f} m" if t["lim"] else ""
+    mk = f"; TSK MK {'I II III IV'.split()[t['mk'] - 1]}" if t["mk"] else ""
+    return {"kind": "carriageway", "id": station_id(R, t, st), "x": round(x, 2), "y": round(y, 2), "class": cls,
+            "title": f"{cls}: {told.split(',')[0][5:]}", "way": E["way"][e], "edge": e,
+            "info": f"{told}{mk}{wide}. From the left of the edge's direction: " + ", ".join(
+                lb for _, lb in sorted(zip([s[3] for s in t['strips']], legend))) + f". Tram: {TRAM[t['tram']]}.",
+            "lines": lines, "options": list(ANSWERS)}
+
+
+def verdicts(reviews, ids):
+    """{id: (answer, note)} of the newest answer to each of the set's cards, from the answer stores."""
+    out = {}
+    if not os.path.isdir(reviews):
+        return out
+    for f in sorted(os.listdir(reviews)):
+        if not f.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(reviews, f), encoding="utf-8") as fh:
+                items = json.load(fh).get("items", {})
+        except (OSError, ValueError):
+            continue
+        for rec in items.values():
+            if rec.get("kind") == "carriageway" and rec.get("id") in ids and rec.get("v") in ANSWERS:
+                if rec["id"] not in out or rec.get("t", 0) > out[rec["id"]][2]:
+                    out[rec["id"]] = (rec["v"], rec.get("note", ""), rec.get("t", 0))
+    return out
+
+
+def sample(inp, table, st, reviews, path=SET, log=print):
+    """reports/review/carriageway.json: review_rule's sample of each class of stations."""
+    import review_rule
+    R = inp["R"]
+    E = R["edges"]
+    P = {}
+    by_edge = defaultdict(list)
+    for t in table:
+        by_edge[t["e"]].append(t)
+    members, of = defaultdict(list), {}
+    for t in table:
+        c = class_of(t)
+        if c is None or E["length"][t["e"]] < 30000:   # (a short edge is a junction's: its mouths, not a street's profile)
+            continue
+        key = station_id(R, t, st)
+        if key in of:
+            continue
+        of[key] = t
+        members[c].append(key)
+    got = verdicts(reviews, set(of))
+    told = {k: (None if v[0] == "unsure" else v[0] == "right") for k, v in got.items()}
+    # (an answer against a rule does not split its class: the answers are the rule's score, not its decision)
+    classes, cards, _ = review_rule.plan(members, {c: RULES[c] for c in members}, {k: True for k in told if told[k] is not None},
+                                         n=review_rule.SAMPLE)
+    for c in classes:
+        c["against"] = sum(1 for k in members[c["class"]] if told.get(k) is False)
+    found = [card(R, P, of[k], st, by_edge, c) for k, c in sorted(cards.items(), key=lambda kv: (list(RULES).index(kv[1]), kv[0]))]
+    doc = {"schema": 1, "issue": ISSUE, "line": "city", "roads": R["build"], "answer_key": "id",
+           "title": "The carriageway's division: lanes, parking and the tram's space at sampled stations",
+           "rule": "Each card is one station of a street with its strips drawn at their widths (white lanes, red a lane "
+                   "on the rails, blue parking, violet the tram's space, grey a shoulder, green a cycle lane, amber a bus "
+                   "lane). Turn the orthophoto on and say whether the division is right; the answers are the rules' score.",
+           "classes": classes, "findings": found}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with replacing(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=1)
+    log(f"{len(found)} cards in {len(classes)} classes: " + ", ".join(f"{c['class']} {c['cards']}/{c['members']}" for c in classes))
+    return doc
+
+
+def score(reviews, path=SET):
+    """The answers per class: {class: {answer: n}}, with the share right of those not unsure."""
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    cls = {c["id"]: c["class"] for c in doc["findings"]}
+    got = verdicts(reviews, set(cls))
+    out = defaultdict(Counter)
+    for k, (v, _, _) in got.items():
+        out[cls[k]][v] += 1
+    rows = {}
+    for c in [x["class"] for x in doc["classes"]]:
+        n = out.get(c, Counter())
+        judged = sum(v for a, v in n.items() if a != "unsure")
+        rows[c] = {**{a: n.get(a, 0) for a in ANSWERS}, "cards": sum(1 for v in cls.values() if v == c),
+                   "right of judged": round(n.get("right", 0) / judged, 2) if judged else None}
+    return rows
+
+
+def picture(table, st, x0, y0, half, out):
+    """The division over the orthophoto round (x0, y0), `half` m each way: every strip a band of its colour between its
+    edge's stations (tools/place_picture.py's photo, cached beside the picture; looked at, never committed)."""
+    from PIL import Image, ImageDraw
+    import place_picture as pp
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    img = pp.ortho(x0, y0, half, os.path.splitext(out)[0] + ".ortho.png").convert("RGBA")
+    px = pp.to_px(x0, y0, half)
+    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))   # noqa: E731
+    by_edge = defaultdict(list)
+    for t in table:
+        by_edge[t["e"]].append(t)
+
+    def at(k, c):
+        return px(float(st["x"][k] + st["nx"][k] * c), float(st["y"][k] + st["ny"][k] * c))
+    for rows in by_edge.values():
+        if not any(abs(st["x"][r["k"]] - x0) < half + 15 and abs(st["y"][r["k"]] - y0) < half + 15 for r in rows):
+            continue
+        for q, r in enumerate(rows):
+            k = r["k"]
+            ux, uy = -float(st["ny"][k]), float(st["nx"][k])
+            for kind, dr, i, a, b, extra in r["strips"]:
+                col = rgb(COLORS["rails" if extra == "1" else kind])
+                # half a station either way (the strip as this station has it)
+                h = STATION / 2 * 0.96
+                quad = []
+                for c, sg in ((a + 0.08, -1), (b - 0.08, -1), (b - 0.08, 1), (a + 0.08, 1)):
+                    X = float(st["x"][k] + st["nx"][k] * c + ux * h * sg)
+                    Y = float(st["y"][k] + st["ny"][k] * c + uy * h * sg)
+                    quad.append(px(X, Y))
+                d.polygon(quad, fill=col + (110,), outline=col + (230,))
+            if r["lim"]:
+                for c in r["lim"]:
+                    d.line([at(k, c - 0.01), at(k, c + 0.01)], fill=(255, 255, 0, 255), width=4)
+            if r["src"] != "s":
+                d.ellipse([at(k, 0)[0] - 3, at(k, 0)[1] - 3, at(k, 0)[0] + 3, at(k, 0)[1] + 3], fill=(255, 0, 0, 255))
+    Image.alpha_composite(img, over).convert("RGB").save(out, quality=90)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--box", help="x0,y0,x1,y1 in the city frame: the edges with a station in it (write with --out)")
+    ap.add_argument("--out", help="write the file here instead of data/city.carriageway.json")
+    ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--json", help="the counts, written here")
+    ap.add_argument("--sample", action="store_true", help="write reports/review/carriageway.json")
+    ap.add_argument("--score", action="store_true", help="the answers per class; builds nothing")
+    ap.add_argument("--reviews", default=os.path.join(ROOT, "reports", "reviews"))
+    ap.add_argument("--picture", help="x,y[,half]: the division over the orthophoto there (reports/places/), written "
+                                      "to --picture-out; builds the box round it only, writes nothing else")
+    ap.add_argument("--picture-out")
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if a.score:
+        print(json.dumps(score(a.reviews), indent=1, ensure_ascii=False))
+        return 0
+    box = [float(v) for v in a.box.split(",")] if a.box else None
+    if a.picture:
+        v = [float(x) for x in a.picture.split(",")]
+        x0, y0, half = v[0], v[1], (v[2] if len(v) > 2 else 60.0)
+        _, table, st, _ = build(read_inputs(print), [x0 - half - 30, y0 - half - 30, x0 + half + 30, y0 + half + 30])
+        print(picture(table, st, x0, y0, half, a.picture_out or os.path.join(ROOT, "reports", "places",
+                                                                              f"carriageway_{x0:.0f}_{y0:.0f}.jpg")))
+        return 0
+    if box and not (a.out or a.no_write or a.sample):
+        raise SystemExit("carriageway: a --box build is not the city's file: give --out or --no-write")
+    t0 = time.perf_counter()
+    inp = read_inputs(print)
+    t_read = time.perf_counter() - t0
+    edges, table, st, extra = build(inp, box)
+    numbers = counts(table, inp["R"], edges)
+    numbers["heuristics"] = extra["heuristics"]
+    numbers["seconds"] = {"read": round(t_read, 1), **extra["seconds"]}
+    if not a.no_write and not (box and not a.out):
+        size = write(edges, inp["R"], numbers, a.out or OUT)
+        numbers["bytes"] = size
+        try:
+            import brotli
+            numbers["brotli"] = len(brotli.compress(open(a.out or OUT, "rb").read(), quality=9))
+        except ImportError:
+            pass
+    numbers["seconds"]["all"] = round(time.perf_counter() - t0, 1)
+    try:
+        import psutil
+        mi = psutil.Process().memory_info()
+        numbers["peak MB"] = round(getattr(mi, "peak_wset", mi.rss) / 2**20)
+    except ImportError:
+        pass
+    if a.sample:
+        sample(inp, table, st, a.reviews)
+    text = json.dumps(numbers, indent=1, ensure_ascii=False)
+    if a.json:
+        os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
+        with open(a.json, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text + "\n")
+    print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

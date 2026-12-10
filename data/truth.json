@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
   "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
   "tunnels": "tools/tile_tunnels.py facts_of: a tunnel's shape and name over the rule, a mouth's opening where the survey has none (opened); tools/ground_mesh.py tubes_of reads the same (#1152)",
   "vehicleRuns": "tools/vehicle_runs.py: the depots and their card digits, the lines a depot alone serves, the shared run sequences, and the observed run numbers that map the feed's order of runs onto real numbers and check the depots inferred (#985); tools/stop_depots.py: where the depots stand (their stops), src/gtfsRuns.js: the same in the page",
@@ -18704,5 +18705,13 @@
     "source": "Barrandov's west tunnel, east mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
    }
   ]
+ },
+ "carriageway": {
+  "note": "The carriageway's division (tools/carriageway.py, #556): figures the maintainer gave for its rules.",
+  "tramHalf": {
+   "m": 1.75,
+   "quote": "if not sitting on separate track bed then we can go with that figure",
+   "source": "maintainer, 2026-11-13, on #553 / PR #554 (the tram envelope of ±1.75 m, IPR's Manuál tvorby veřejných prostranství ch. C.2: a two-track strip of 6.5 m at 3 m spacing)"
+  }
  }
 }
