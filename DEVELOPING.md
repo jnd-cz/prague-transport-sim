@@ -1384,7 +1384,8 @@ the pinned #291 and only proposes.
   or `python -I tools/heavy.py … -- bash chain.sh`, ended with everything it started (heavy.py's Job Object). So a
   background task's program is `heavy.py` or the tool itself, never a bare shell script. (2026-11-22 had found the
   same of `bash chain.sh` and put it down to bash handing its process over.) `python -I tools/heavy.py --stop PID`
-  asks such a job to end with what it started; a job of another checkout only with `--force`.
+  asks such a job to end with what it started, a waiting or night-held one too (#1172); a job of another checkout
+  only with `--force`.
 
 ### Stacked work
 

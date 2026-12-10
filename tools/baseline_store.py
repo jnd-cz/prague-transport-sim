@@ -809,7 +809,7 @@ class HeavyJob:
                            "t": night_starts() if self.parked else self.t, "state": state,
                            "since": self.since, "share": self.share, "kind": self.kind, "expect": self.expect_s,
                            "warn": self.warn, "gb": self.gb, "watch": bool(self.thread) and self.limits,
-                           "stops": bool(self.thread), "in": self.within, "held": bool(self.parked), "queue": QUEUE,
+                           "stops": bool(self.thread) or state == "waiting", "in": self.within, "held": bool(self.parked), "queue": QUEUE,
                            "day": self.day}, f)
                 # (watch: it ends itself; stops: heavy.py --stop reaches it; in: the job whose turn it runs in, #844)
             for wait in (0.05, 0.2, 0.5, 1, 2, 0):  # (Windows refuses while a queue() in another process reads the
@@ -1111,6 +1111,15 @@ class HeavyJob:
         marks, looked, start, guessed = {}, 0.0, None, None
         while self.wait:
             now = time.time()
+            if os.path.exists(self.stop_path()):  # (its watch reads it once it runs; till then its wait, #1172)
+                for p in (self.path, self.stop_path()):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+                say(self.out, f"heavy jobs: {self.what} ended on request (heavy.py --stop) after waiting "
+                              f"{span(now - self.t)} for its turn; nothing of it ran (exit {ENDED})")
+                raise SystemExit(ENDED)
             if parked := self.night_hold(now):
                 if parked != self.parked:
                     say(self.out, f"heavy jobs: {self.what} waits for the night ({NIGHT[0]}:00): {parked}")

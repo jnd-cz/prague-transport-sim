@@ -194,6 +194,27 @@ class Files(unittest.TestCase):
             pass
         self.assertEqual(self.file.read_text(), '{}')
 
+    def test_the_manifests_tile_files_come_with_a_git_reference_and_no_path_leaves_data(self):
+        """#1172: a commit's manifest names the city's tiles under tiles/; shot.py --ref stopped on the first."""
+        tile = b'ground'
+        (self.root / 'tile.tmp').write_bytes(tile)
+        h = reference.digest(self.root / 'tile.tmp')
+        (self.cache / 'builds' / h).write_bytes(tile)
+        name = 'tiles/e-1465_n-2083.ground.bin'
+        self.man['files'][name] = {'size': len(tile), 'sha256': h}
+        (self.root / 'data/MANIFEST.json').write_text(json.dumps(self.man))
+        subprocess.run(['git', 'init', '-q'], cwd=self.root, check=True)
+        subprocess.run(['git', 'add', 'data/MANIFEST.json'], cwd=self.root, check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'tiles'],
+                       cwd=self.root, check=True)
+        with reference.checkout(self.root, 'HEAD', str(self.cache), line=17) as other:
+            self.assertEqual((other / 'data' / name).read_bytes(), tile)
+        for bad in ('../line17.dtm.json', 'tiles/../../x', 'other/a.bin', 'tiles/a/b.bin', '/etc/passwd', 'tiles\\a.bin',
+                    'C:/x.bin', 'tiles/', 'tiles/..', './line17.dtm.json'):
+            self.man['files'][bad] = {'size': len(tile), 'sha256': h}
+            with self.subTest(bad), self.assertRaisesRegex(ValueError, 'not a data filename'):
+                reference.published(self.root, bad, self.man, self.cache)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

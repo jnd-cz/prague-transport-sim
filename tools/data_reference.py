@@ -36,9 +36,17 @@ def digest(path):
     return h.hexdigest()
 
 
+def data_name(name):
+    """A name the manifest may give a published file: a file in data/, or one in data/tiles/ (the city's tiles,
+    #1149), never a path that leaves data/."""
+    parts = name.split('/')
+    return (len(parts) == 1 or (len(parts) == 2 and parts[0] == 'tiles')) and all(
+        p not in ('', '.', '..') and '\\' not in p and Path(p).name == p for p in parts)
+
+
 def published(root, name, man, cache=None, other=None):
     """Never restore over a working file; a matching local copy is also a verified reference."""
-    if Path(name).name != name:
+    if not data_name(name):
         raise ValueError(f'not a data filename: {name}')
     meta = man['files'].get(name)
     if meta is None:
