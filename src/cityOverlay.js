@@ -190,7 +190,7 @@ export function createCityOverlay(scene, ctx) {
             }
           }
         }
-      } catch (e) { console.warn('debug overlay: the carriageway's division not read', e); }
+      } catch (e) { console.warn('debug overlay: the division of the carriageway not read', e); }
       junctions = byTile;
       for (const [k, t] of perTile) { dispose(t.group); root?.remove(t.group); perTile.delete(k); } // (drawn again with them)
     } catch (e) { console.warn('debug overlay: the city\'s junction heads not read', e); junctions = new Map(); }

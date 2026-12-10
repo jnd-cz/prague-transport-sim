@@ -46,11 +46,11 @@
   {
    "class": "tram reserved",
    "rule": "every lane OSM counts fits beside the tram's space (the track's axis ± 1.75 m): nobody drives on the rails",
-   "members": 4981,
+   "members": 5003,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 4971
+   "byRule": 4993
   },
   {
    "class": "tram bed",
@@ -109,11 +109,11 @@
   {
    "class": "tram shared",
    "rule": "a lane OSM counts does not fit beside the tram's space at 2.5 m: cars drive on the rails",
-   "members": 4540,
+   "members": 4518,
    "answered": 0,
    "against": 0,
    "cards": 10,
-   "byRule": 4530
+   "byRule": 4508
   },
   {
    "class": "parking, estimate",

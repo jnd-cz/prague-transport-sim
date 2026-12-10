@@ -3119,6 +3119,8 @@ Review these when realism matters; most move into the build in M2.
     counts have no place at 876 stations; a lane is under 2.5 m at 4,564 stations (a two-way street under 5 m keeps
     one each way). 455 km of shoulder (the width left over the class's cap), 58 km of cycle lane, 43 km of bus lane.
   - **A junction's mouth:** 13,189 kerb readings over 1.5 m from their five neighbours' median took the median.
+    A lone station where a lane would go onto the rails between two where it fits beside them takes its
+    neighbours' limits (23 stations).
   - It reads the kerbs in 72 s of its 115 s (1.2 GB); the file is 15.6 MB, 1.4 MB brotli.
   - Not calibrated yet: `reports/review/carriageway.json` asks 130 stations in 13 classes, and its score per class
     decides which rule holds. Known before any answer: the estimate picks the right-hand kerb where one side fits, and

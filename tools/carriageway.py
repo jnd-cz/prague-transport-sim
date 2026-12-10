@@ -825,6 +825,8 @@ def build(inp, box=None, log=print):
             for q in got:
                 if res[q]["fit"] != count:
                     res[q] = {**divide(**args[q], force=count), "dropped": res[q]["dropped"]}
+            evened = even(got, res, args, count)
+            heur["a lane kept beside the rails at one narrow station"] += evened
         bus = tag.get("bus") or ({1: "all", -1: "all"} if base == "busway" else {})
         strips_at = []
         for q, k in enumerate(ks):
@@ -842,6 +844,25 @@ def build(inp, box=None, log=print):
         out.append(edge_record(e, ks, src, [r["tram"] if r else 0 for r in res], shares, strips_at))
     T["division"] = time.perf_counter() - t0
     return out, table, st, {"seconds": {k: round(v, 2) for k, v in T.items()}, "heuristics": dict(heur)}
+
+
+def even(got, res, args, count):
+    """A lone station where a lane goes onto the rails between two where every lane fits beside them takes its
+    neighbours' limits (a kerb read a cell nearer there): a strip keeps its place from station to station. `got`: the
+    edge's surveyed stations in order; returns how many were evened."""
+    n = 0
+    for i in range(1, len(got) - 1):
+        p, q, r = got[i - 1], got[i], got[i + 1]
+        if q - p != 1 or r - q != 1 or res[q]["tram"] != 3 or res[p]["tram"] != 2 or res[r]["tram"] != 2:
+            continue
+        a = dict(args[q], lo=(args[p]["lo"] + args[r]["lo"]) / 2, hi=(args[p]["hi"] + args[r]["hi"]) / 2)
+        if not all(a["lo"] < t < a["hi"] for t in a["tracks"]):
+            continue
+        new = divide(**a, force=count)
+        if new["tram"] == 2:
+            res[q] = {**new, "dropped": res[q]["dropped"]}
+            n += 1
+    return n
 
 
 def share(k, offs, mid, lo_i, hi_i, M, run_start, run_end, oneway, axes, tracks, areas, E, e):

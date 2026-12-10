@@ -192,6 +192,20 @@ class Along(unittest.TestCase):
         self.assertEqual(C.smooth([np.nan, 3.0, 3.0, np.nan, 3.0]).tolist(), [3.0] * 5)
         self.assertTrue(np.isnan(C.smooth([np.nan, np.nan])).all())
 
+    def test_a_lone_narrow_station_keeps_its_lane_beside_the_rails(self):
+        wide = dict(lo=-7.0, hi=7.0, tracks=[-1.5, 1.5], oneway=0, lanes=[1, 1], widest=3.75)
+        tight = dict(wide, hi=5.5)   # 2.25 m beside the space: the lane would go onto the rails
+        count = {1: 1, -1: 1}
+        args = {0: wide, 1: tight, 2: wide}
+        res = {q: C.divide(**a, force=count) for q, a in args.items()}
+        self.assertEqual([res[q]["tram"] for q in range(3)], [2, 3, 2])
+        self.assertEqual(C.even([0, 1, 2], res, args, count), 1)
+        self.assertEqual(res[1]["tram"], 2)
+        # two such stations in a row are a narrow stretch: they stay shared
+        args = {0: wide, 1: tight, 2: tight, 3: wide}
+        res = {q: C.divide(**a, force=count) for q, a in args.items()}
+        self.assertEqual(C.even([0, 1, 2, 3], res, args, count), 0)
+
     def test_lanes_about_osm_s_line(self):
         got = C.on_line("residential", 0, [0, 0])
         self.assertEqual([(s[1], s[3], s[4]) for s in got], [(1, 0.0, 2.75), (-1, -2.75, 0.0)])
