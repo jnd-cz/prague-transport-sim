@@ -180,6 +180,20 @@ class StepCacheTest(unittest.TestCase):
         self.assertEqual(self.build(), [0, 0])
         self.assertEqual(self.data()["k"], 22)
 
+    def test_the_list_of_what_is_published_is_no_input_of_a_step(self):
+        # (#1208: a step that reads data/MANIFEST.json to label what it read is not run again by a publish)
+        self.write("data/MANIFEST.json", "{\n}")
+        self.write("tools/helper.py", "import os\nK = len(open(os.path.join(os.path.dirname(__file__), '..', 'data', "
+                                      "'MANIFEST.json')).read()) * 0 + 1\n")
+        self.assertEqual(self.build(), [0, 0])
+        rec, why = rebuild.CACHE.match(rebuild.CACHE.name("line9", "a.py", ["--line", "9"]), env=rebuild.step_env("line"))
+        self.assertIsNone(why)
+        self.assertIn("data/MANIFEST.json", rec["inputs"])
+        self.write("data/MANIFEST.json", "{\n }")
+        self.assertEqual(self.build(), ["skip", "skip"])
+        self.write("raw/in.txt", "two")
+        self.assertEqual(self.build(), [0, 0])
+
     def test_same_output_stops_there(self):
         self.build()
         self.write("tools/helper.py", "K = 1  # (a comment)\n")

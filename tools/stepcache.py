@@ -56,6 +56,11 @@ SECTIONED = ("data/truth.json",)  # (files keyed by the top-level sections a ste
 # too. #1208: after #1173 changed both, 140 of a rebuild's 162 min built files that came out as they were.
 # tools/test_stepcache.py QueueTest holds what this rests on)
 QUEUE = ("tools/heavy.py", "tools/baseline_store.py")
+# (the list of what is published, which a step reads only to label what it read: tools/track_decks.py load_decks notes
+# with each survey file whether it is the published one, and no built file holds that. Every publish writes the list
+# anew, and the lines' heights, the one step that reads it, ran again after each, #1208. No input of a step, as it is
+# none of a ground tile: tools/tile_keys.py NOT_GROUND)
+PUBLISHED = ("data/MANIFEST.json",)
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -730,7 +735,7 @@ class Cache:
                 return f"{r} changed"
         out = rec["outputs"]
         for r, h in rec["inputs"].items():
-            if r in QUEUE:
+            if r in QUEUE or r in PUBLISHED:
                 continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)
