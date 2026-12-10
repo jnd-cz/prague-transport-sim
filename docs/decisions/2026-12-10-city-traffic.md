@@ -69,6 +69,27 @@ them in front of the cars; the mean ms a step over 40 s, and the cars' mean spee
 - The game steps 90 walkers at most (`MAX_WALKERS`); the bench steps more by calling its walkers' step once more per
   further 90. Lifting the limit is §8's step 6.
 
+**How far those counts reach in the city.** Within a radius of each of the 634 stops (p10 / median / p90 over the
+stops; the lanes from OSM's count):
+
+| radius | lane-km, all | lane-km without service roads and living streets | walked km of footway |
+|---|---|---|---|
+| 150 m | 1.7 / 2.6 / 4.0 | 1.2 / 2.0 / 3.2 | 2.2 / 3.3 / 4.3 |
+| 260 m (today's walkers) | 4.7 / 7.0 / 10.2 | 3.2 / 5.4 / 8.1 | 6.1 / 9.0 / 11.4 |
+| 420 m (today's cars) | 11.7 / 16.9 / 22.7 | 7.9 / 12.7 / 17.4 | 14.1 / 22.5 / 27.4 |
+| 600 m | 24.2 / 33.1 / 41.9 | 15.7 / 24.2 / 33.2 | 29.4 / 44.4 / 52.4 |
+
+Within 420 m: Národní divadlo 9.8 lane-km without service roads, Karlovo náměstí 16.4, Anděl 19.4, Náměstí Míru
+15.5, Sídliště Řepy 5.3, Nádraží Modřany 12.0, Divoká Šárka 12.1, Lehovec 14.2.
+
+- Today's 30 cars within 420 m are about 2 a lane-km at the median stop, a car every 400 m of lane; the 90 walkers
+  within 260 m are 10 a km of footway.
+- At the bench's flowing street (8 cars a lane-km, 30 km/h) the same 420 m hold 100 cars at the median stop (40 at
+  Sídliště Řepy, 155 at Anděl); at its busy street (23 a lane-km, 16 km/h) 290. So 100 to 300 cars is today's reach
+  filled as a street is, not a wider reach.
+- 300 walkers within today's 260 m are 33 a km of footway (one every 30 m), 600 are 67 a km (one every 15 m). The
+  bench's footways are denser than that (83 and 167 a km), so its walkers' cost is on the high side.
+
 Not in these numbers: drawing them (#705's frame budget, #251's instanced figures), and the ground under the wheels,
 which #245 measured at four lookups a car a step; §4
 stores the lanes' heights so that it goes. What decides it:
@@ -264,6 +285,15 @@ change.
 
 Steps 1 to 3 need no rebuild of the lines; 2 and 3 are published with a batch by the holder of `rebuild`. Passengers
 (#1183 piece 4) follow step 6.
+
+## The maintainer's answers (PR #1187, 2026-12-10)
+
+- **To 1: the lanes.** And the parking spaces and parking lanes are in the lane file as their own kind: nobody
+  drives there, also where no car stands now. (The division's parking strips, §1; a car moving across its strip
+  stops at their edge.)
+- **To 3 and 4: yes.** The traffic first in the strips' middle, then across; alpha-7 has passing a stopped vehicle,
+  keeping clear of the tram's band and lane changes on streets of two lanes or more.
+- **To 2:** open.
 
 ## Questions for the maintainer
 
