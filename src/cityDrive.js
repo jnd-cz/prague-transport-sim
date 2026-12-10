@@ -44,7 +44,7 @@ import { Ways, Fleet } from './cityRuns.js';
 import { CityTrams } from './cityTrams.js';
 import { readRuns } from './runCards.js';
 import { runRoute, tripAt, forward } from './cityRun.js';
-import { listTimetables, readTimetable, dayTimetable } from './timetables.js';
+import { listTimetables, dayTimetable, archiveVersions, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -470,15 +470,18 @@ async function readDay(load, graph, date) {
     const q = stops.stops.filter((x) => x.name === d.stop);
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
-  let buffer = await zip.arrayBuffer(), on = null;
+  let buffer = await zip.arrayBuffer(), on = null, layouts = [];
   if (date) {
-    const game = { ...(await feedDays(buffer)), buffer };
-    const { pick, date: d } = dayTimetable(await listTimetables().catch(() => []), game, date);
-    if (pick && pick !== game) buffer = await readTimetable(pick.name);
+    // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
+    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []), archive = await archiveVersions();
+    const { pick, date: d } = dayTimetable(kept, game, date, archive);
+    if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
+    if (d) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, layouts });
+  if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
   const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)

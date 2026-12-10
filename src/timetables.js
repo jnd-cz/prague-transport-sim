@@ -7,7 +7,15 @@
 // A day is read from the newest timetable that covers it (the latest first day, then the latest last day): a fresh
 // download adds the coming days and an older one keeps serving its past ones. Nothing is replaced on its own; the
 // Data tab lists them and removes one on the player's word.
+//
+// The host's archive (#1201, tools/timetable.php: timetables/ beside the page) adds its versions to these: a past day's
+// own timetable and the run orders of feeds released on each day type. PID's file lays out run by run only the day type
+// a feed is released on (#985), so a day borrows the order of the release day holding the most of its trips
+// (src/gtfsRuns.js chooseLayout): the archive's orders whose release day has the day's own timetable, or was the same
+// day of the week, and the player's kept timetables' own (each kept with its order). Offline, or on a host without an
+// archive, the game's and the player's timetables serve as before.
 import { tramCut, zipFiles } from './tramFeed.js';
+import { readFeed, pieces } from './gtfsRuns.js';
 import { crc32 } from './buildId.js';
 
 const DIR = 'timetables';
@@ -29,23 +37,38 @@ export async function listTimetables() {
 }
 
 export function newestFirst(a, b) {
-  return b.start.localeCompare(a.start) || b.end.localeCompare(a.end) || b.name.localeCompare(a.name);
+  return b.start.localeCompare(a.start) || b.end.localeCompare(a.end) || (b.name ?? '').localeCompare(a.name ?? ''); // (the game's has no name)
 }
 
 // keep a GTFS zip (its trams' part): resolves its entry as listTimetables gives it; the same timetable twice is one
+// (and its release day's run order beside it, <name without .zip>.order.json, as the host's archive keeps one)
 export async function keepTimetable(buffer) {
   const { files, start, end } = await tramCut(buffer);
   if (!files.has('trips.txt') || !start || !end) throw new Error('not a GTFS timetable with trams and feed_info.txt');
   const text = new TextEncoder().encode([...files.values()].join('\u0000'));
   const name = `${start}-${end}-${crc32(text)}.zip`; // (crc32: 8 hex digits)
   const blob = await zipFiles(files);
+  const order = await releaseOrder(await blob.arrayBuffer(), start);
   if (canKeep()) {
     navigator.storage.persist?.().catch(() => {});
-    const w = await (await (await home()).getFileHandle(name, { create: true })).createWritable();
-    await w.write(blob);
-    await w.close();
+    await writeFile(name, blob);
+    await writeFile(orderName(name), new Blob([JSON.stringify({ name, day: start, pieces: order })]));
   }
-  return { name, start, end, size: blob.size, added: Date.now(), blob };
+  return { name, start, end, size: blob.size, added: Date.now(), blob, order };
+}
+
+async function writeFile(name, blob) {
+  const w = await (await (await home()).getFileHandle(name, { create: true })).createWritable();
+  await w.write(blob);
+  await w.close();
+}
+
+const orderName = (name) => `${name.slice(0, -4)}.order.json`;
+const iso = (ymd) => `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+
+// rule 1's pieces of a feed's release day (its first), as lists of trip ids: the order other days may borrow
+export async function releaseOrder(buffer, start) {
+  return pieces((await readFeed(buffer, iso(start))).trips).map((p) => p.map((t) => t.id));
 }
 
 export async function readTimetable(name) {
@@ -54,6 +77,69 @@ export async function readTimetable(name) {
 
 export async function removeTimetable(name) {
   await (await home()).removeEntry(name);
+  await (await home()).removeEntry(orderName(name)).catch(() => {});
+}
+
+// ------------------------------------------------------------------ the host's archive (#1201)
+// its versions [{ name, start, end, days: {YYYYMMDD: signature}, trips, zip, order, archive: the folder's URL }];
+// [] where there is none
+export async function archiveVersions(base = 'timetables/') {
+  try {
+    const r = await fetch(`${base}index.json`, { cache: 'no-cache' });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.versions || []).filter((v) => NAME.test(v.name)).map((v) => ({ ...v, archive: base }));
+  } catch { return []; }
+}
+
+// a day's timetable as an ArrayBuffer: the game's, one the player loaded this visit, a kept one or an archive's cut
+// (fetched; the browser's HTTP cache keeps it)
+export async function timetableBuffer(pick, game = null) {
+  if (pick === game) return game.buffer.slice(0);
+  if (pick.blob) return pick.blob.arrayBuffer();
+  if (pick.archive) {
+    const r = await fetch(pick.archive + pick.name);
+    if (!r.ok) throw new Error(`${pick.archive}${pick.name}: ${r.status}`);
+    return r.arrayBuffer();
+  }
+  return readTimetable(pick.name);
+}
+
+const weekday = (ymd) => new Date(`${iso(ymd)}T12:00:00Z`).getUTCDay();
+
+// The run orders a day (YYYY-MM-DD) may borrow, [{ name, start, pieces }]: of the archive's, those whose release day
+// has the day's own timetable (its signature in the newest version covering it), then those released on the same day
+// of the week, newest first, at most `max`; and the kept timetables' own orders of those released on that day of the
+// week (an order missing for one kept before #1201 is made once and kept). src/gtfsRuns.js chooseLayout picks.
+export async function layoutsFor(date, archive = [], kept = [], max = 3) {
+  const ymd = date.replaceAll('-', ''), wd = weekday(ymd);
+  const own = [...archive].sort(newestFirst).find((v) => v.days?.[ymd])?.days[ymd];
+  const withOrder = archive.filter((v) => v.order).sort(newestFirst);
+  const picks = [...new Set([...withOrder.filter((v) => own && v.days?.[v.start] === own),
+    ...withOrder.filter((v) => weekday(v.start) === wd)])].slice(0, max);
+  const out = [];
+  for (const v of picks) {
+    try {
+      const r = await fetch(v.archive + v.order);
+      if (r.ok) out.push({ name: v.name, start: v.start, pieces: (await r.json()).pieces });
+    } catch { /* (an order not to be had: the day goes without it) */ }
+  }
+  for (const k of kept) {
+    if (weekday(k.start) !== wd || out.some((o) => o.name === k.name)) continue;
+    let pcs = k.order ?? null;
+    if (!pcs && canKeep()) {
+      try {
+        pcs = JSON.parse(await (await (await (await home()).getFileHandle(orderName(k.name))).getFile()).text()).pieces;
+      } catch {
+        try {
+          pcs = await releaseOrder(await readTimetable(k.name), k.start);
+          await writeFile(orderName(k.name), new Blob([JSON.stringify({ name: k.name, day: k.start, pieces: pcs })]));
+        } catch { pcs = null; }
+      }
+    }
+    if (pcs) out.push({ name: k.name, start: k.start, pieces: pcs });
+  }
+  return out;
 }
 
 // the timetable for a day (YYYY-MM-DD) among `list` (entries with start, end), or null
@@ -62,14 +148,22 @@ export function timetableFor(list, date) {
   return [...list].sort(newestFirst).find((t) => t.start <= ymd && ymd <= t.end) ?? null;
 }
 
-// The timetable a day is read from, as the menu's run picker and the city's page pick it: the newest of `kept` and
-// `game` (the game's own) covering `date` (YYYY-MM-DD), else the game's on its first day (else the newest kept one):
-// { pick, date }, pick null where there is none
-export function dayTimetable(kept, game, date) {
-  const pick = timetableFor(game ? [...kept, game] : kept, date);
-  if (pick) return { pick, date };
+// The timetable a day is read from, as the menu's run picker and the city's page pick it: the newest of `kept`, `game`
+// (the game's own) and the archive's cuts (`archive`, archiveVersions; one the player keeps too is theirs) covering
+// `date` (YYYY-MM-DD), else the game's on its first day (else the newest kept one): { pick, date, archived }, pick null
+// where there is none; archived: a newer timetable is known (the day's times are from an older feed, #1201)
+export function dayTimetable(kept, game, date, archive = []) {
+  const pool = timetablePool(kept, game, archive);
+  const pick = timetableFor(pool, date);
+  if (pick) return { pick, date, archived: newestFirst(pick, [...pool].sort(newestFirst)[0]) > 0 };
   const p = game ?? kept[0] ?? null;
-  return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}` };
+  return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}`, archived: false };
+}
+
+// the timetables a day may be read from: the kept ones, the game's and the archive's cuts the player does not keep
+export function timetablePool(kept, game, archive = []) {
+  const names = new Set(kept.map((k) => k.name));
+  return [...kept, ...(game ? [game] : []), ...archive.filter((v) => v.zip && !names.has(v.name))];
 }
 
 // every day the timetables cover, as YYYY-MM-DD, each with the timetable that serves it (for the run picker)
