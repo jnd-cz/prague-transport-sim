@@ -62,6 +62,16 @@ export function timetableFor(list, date) {
   return [...list].sort(newestFirst).find((t) => t.start <= ymd && ymd <= t.end) ?? null;
 }
 
+// The timetable a day is read from, as the menu's run picker and the city's page pick it: the newest of `kept` and
+// `game` (the game's own) covering `date` (YYYY-MM-DD), else the game's on its first day (else the newest kept one):
+// { pick, date }, pick null where there is none
+export function dayTimetable(kept, game, date) {
+  const pick = timetableFor(game ? [...kept, game] : kept, date);
+  if (pick) return { pick, date };
+  const p = game ?? kept[0] ?? null;
+  return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}` };
+}
+
 // every day the timetables cover, as YYYY-MM-DD, each with the timetable that serves it (for the run picker)
 export function daysOf(list) {
   const days = new Map();

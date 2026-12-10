@@ -38,6 +38,7 @@ NEEDS = {
     "test_panel.py": "data/line17.json",
     "test_gamepad.py": "data/line17.json",
     "test_run_picker.py": "data/line37.json",
+    "test_run_ride.py": "data/tram.gtfs.zip",
 }
 
 
