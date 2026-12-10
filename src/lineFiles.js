@@ -85,8 +85,23 @@ export async function loadLine(load, lineId, params) {
     }
   }
   setLine(data.line);
+  // (`?ground=tiles&objects=tiles`, #1145: the buildings, the trees and the bridge models are the tiles', the wire
+  // under the bridges the build's, data/city.wire.json with its low points, and the ways on bridges on the decks the
+  // build found on the tiles' models, data/city.bridgeways.json; the line's Geoportál files are then not read. A build
+  // before the file held them reads the line's as before.)
+  if (params?.get('ground') === 'tiles' && params.get('objects') === 'tiles') {
+    try {
+      const w = await load.get('data/city.wire.json');
+      const file = w.ok ? await w.json() : null;
+      if (file?.low && file.roofs) data.wire = file;
+    } catch (e) { console.warn('the city\'s wire not read', e); }
+    try {
+      const b = await load.get('data/city.bridgeways.json');
+      if (b.ok) data.bridgeWays = await b.json();
+    } catch (e) { console.warn('the city\'s bridge ways not read', e); }
+  }
   // optional Geoportál Praha import (tools/geoportal.py): LOD2 buildings, retaining walls, trees
-  try {
+  if (!data.wire) try {
     const geoRes = await load.get(`data/line${lineId}.geo.json`);
     if (geoRes.ok) {
       data.geo = await geoRes.json();
@@ -107,8 +122,10 @@ export async function loadLine(load, lineId, params) {
     if (r.ok) { data.osmSignals = await r.json(); built[`line${lineId}.signals.json`] = data.osmSignals; }
   } catch { /* none for this line */ }
   // the feature layer (#14, tools/features.py): the line's placed objects, each with its source's id, kind, place,
-  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints)
-  try {
+  // heading and mount (the archive survey's covers, lamps, poles and signs; the surveyed shelter footprints). With the
+  // tiles' objects and the city's placement holding the overhead line's supports the tiles draw them, and the game reads
+  // the supports and the shelters from the placement (#1145): not read.
+  if (!(params?.get('ground') === 'tiles' && params.get('objects') === 'tiles' && data.citySupports)) try {
     const r = await load.get(`data/line${lineId}.features.json`);
     if (r.ok) {
       const j = await r.json();

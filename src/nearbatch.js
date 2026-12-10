@@ -44,6 +44,12 @@ export class NearBatches {
     return mesh;
   }
 
+  // a mesh no longer drawn (a tile's, dropped: src/tileObjects.js): its set goes
+  remove(mesh) {
+    const i = this.sets.findIndex((s) => s.mesh === mesh);
+    if (i >= 0) this.sets.splice(i, 1);
+  }
+
   // before a draw: camera (its position, vertical field), the drawn picture's height (px), the fog's end (m);
   // true when a set was refilled (a cached picture, the mirror's, is out of date)
   update(camera, heightPx, fogFar) {

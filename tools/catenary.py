@@ -21,7 +21,7 @@ The city's (#973, `city_records`): the same rule along every track of the graph,
 joined into runs through the nodes (`runs`: on into the edge that turns least, no more than TURN degrees), the longest
 edges first, and each run is a route of its own. A station beside one that a run before it carries (within BESIDE m
 across its heading and ALONG m along it: the other track of a pair, the first metres of a turnout's leg) hangs from
-that one's supports and gets none. A record names its `edge` and the `span` along it (m from the edge's start), its
+that one's supports and gets none. A rule's support within FOLD m of another of its kind is that one (`fold`). A record names its `edge` and the `span` along it (m from the edge's start), its
 `side` by the edge's direction, and `also` holds [[edge, span, side, lat], ...]. No wall rosettes on retaining walls:
 the city has no walls yet.
 
@@ -56,6 +56,9 @@ SURVEY_CLEAR = 1.0  # m off the route: a surveyed support nearer is not of it (a
                     # from each: 247 of line 17's surveyed supports, 26 NB among them, were left out at TRACK_CLEAR, #277)
 SURVEY_GAP = 1.5  # intervals: a gap between surveyed spans longer than this gets the rule's, spaced evenly across it
 OTHER_ALONE = 20.0  # m: another owner's overhead line pole with a DPP pole this near is a lamp or DPP's own (`alone`)
+FOLD = 1.0  # m: a rule's support this near another of its kind is that one (`fold`)
+ARM_PAST = 0.8  # m: a bracket arm reaches past its track (src/catenary.js, src/tileOverhead.js)
+CROSS_NEAR = 1.0  # m along a track: a span crossing it this near one of its own is that one (`cross`)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
 
@@ -652,7 +655,89 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                        'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
                        'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
             out.append(at[fid])
+    out = fold(out)[0]
+    cross(out, pts)
     return out
+
+
+def cross(recs, pts, near=CROSS_NEAR, past=ARM_PAST):
+    """How many spans were added: a span over every other track it passes, in place (`also` of its supports). A run's
+    span crosses the street, and the run beside it places none where one stands (`free` in city_records), so the span
+    was its run's edge's alone: a page reading a route on the other track found no span there (line 9 on its way back
+    at Slánská), and the tiles hung no delta over that track's wire. The wire between the two anchors, or a lone
+    anchor's arm to `past` m beyond its track, crosses an edge at m: the span is that edge's too there, each anchor on its
+    side of it and as far off, unless the edge has a span within `near` m (#1145). `pts`: the edges' points."""
+    import shapely
+    lines = [shapely.LineString(p) if len(p) > 1 else None for p in pts]
+    ids = [e for e, g in enumerate(lines) if g is not None]
+    tree = shapely.STRtree([lines[e] for e in ids])
+    by, have = {}, {}
+    for o in recs:
+        for e, m, sd, lat in [[o.get("edge"), o.get("span"), o.get("side"), o.get("lat")], *(o.get("also") or [])]:
+            if e is None or m is None:
+                continue
+            by.setdefault((e, m), []).append((o, sd))
+            have.setdefault(e, []).append(m)
+    n = 0
+    for (e, m), anchors in by.items():
+        if lines[e] is None:
+            continue
+        L, R = next((o for o, sd in anchors if sd > 0), None), next((o for o, sd in anchors if sd < 0), None)
+        if L is not None and R is not None:
+            seg = shapely.LineString([(L["x"], L["y"]), (R["x"], R["y"])])
+        else:
+            a = L if L is not None else R
+            p = lines[e].interpolate(m)
+            dx, dy = p.x - a["x"], p.y - a["y"]
+            d = math.hypot(dx, dy)
+            if d < 1e-6:
+                continue
+            seg = shapely.LineString([(a["x"], a["y"]), (p.x + dx / d * past, p.y + dy / d * past)])
+        mid = seg.interpolate(0.5, normalized=True)
+        for k in tree.query(seg, predicate="intersects").tolist():
+            e2 = ids[k]
+            if e2 == e:
+                continue
+            hit = lines[e2].intersection(seg)
+            pts2 = [hit] if hit.geom_type == "Point" else [g for g in getattr(hit, "geoms", []) if g.geom_type == "Point"]
+            if not pts2:
+                continue
+            q = min(pts2, key=lambda g: g.distance(mid))
+            m2 = lines[e2].project(q)
+            if any(abs(m2 - v) <= near for v in have.get(e2, ())):
+                continue
+            ln = lines[e2].length
+            u, v = lines[e2].interpolate(max(0.0, m2 - 0.5)), lines[e2].interpolate(min(ln, m2 + 0.5))
+            hl = math.hypot(v.x - u.x, v.y - u.y) or 1.0
+            hx, hy = (v.x - u.x) / hl, (v.y - u.y) / hl
+            for o, _ in anchors:
+                c = hx * (o["y"] - q.y) - hy * (o["x"] - q.x)
+                o.setdefault("also", []).append([e2, round(m2, 2), 1 if c > 0 else -1, round(abs(c), 3)])
+            have.setdefault(e2, []).append(m2)
+            n += 1
+    return n
+
+
+def fold(recs, r=FOLD):
+    """(the records, how many were folded): a rule's support within r m of another support of its kind (surveyed,
+    placed by hand, or the rule's for a run before it) is that one: it goes, and the spans it carried hang from the one
+    kept (`also`). The runs place their supports apart, and a run beside another stood its own where the other's
+    surveyed pole carried only that track: 160 pairs 0.03-1.0 m apart in the city, 107 of two rule's poles, 46 a
+    surveyed and a rule's, 7 a placed and a rule's, none of them with spans on one edge (#1145)."""
+    cells, gone, n = {}, set(), 0
+    for k, o in sorted(enumerate(recs), key=lambda t: t[1]['source'] == 'rule:placement'):   # (stable: the runs' order)
+        i, j = math.floor(o['x'] / r), math.floor(o['y'] / r)
+        if o['source'] == 'rule:placement':
+            near = [p for di in (-1, 0, 1) for dj in (-1, 0, 1) for p in cells.get((o['kind'], i + di, j + dj), ())
+                    if math.hypot(p['x'] - o['x'], p['y'] - o['y']) <= r]
+            if near:
+                p = min(near, key=lambda p: math.hypot(p['x'] - o['x'], p['y'] - o['y']))
+                p.setdefault('also', []).extend([[o['edge'], o['span'], o['side'], o['lat']], *(o.get('also') or [])])
+                gone.add(k)
+                n += 1
+                continue
+        cells.setdefault((o['kind'], i, j), []).append(o)
+    return [o for k, o in enumerate(recs) if k not in gone], n
 
 
 def main(argv=None):

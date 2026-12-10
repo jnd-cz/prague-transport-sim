@@ -525,6 +525,27 @@ class Queue(unittest.TestCase):
         self.assertEqual(b.wait(10), 0)
         self.assertIn("b waits for cores (2 of 8 free, 4 needed) beside a in ", b.stderr.read())
 
+    def test_a_stop_request_ends_a_job_waiting_for_its_turn_or_held_for_the_night(self):
+        """#1172: the request was read only by the watch, which starts with the turn; --stop said 'still runs'."""
+        a, release_a = self.job("a")
+        self.assertEqual(a.stdout.readline().strip(), "in")
+        b, _ = self.job("b")
+        held, _ = self.job("held", "b.HeavyJob.night_hold = lambda self, now=None, records=None: 'a test'\n")
+        self.wait_for(lambda: self.states() == [("a", "running"), ("b", "waiting"), ("held", "waiting")])
+        self.assertTrue(all(j["stops"] for j in baseline_store.queue()))
+        for p, name in ((b, "b"), (held, "held")):
+            r = subprocess.run([sys.executable, "-I", os.path.join(TOOLS, "heavy.py"), "--stop", str(p.pid)],
+                               env=self.env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("ended on request", r.stderr)
+            self.assertEqual(p.wait(10), baseline_store.ENDED)
+            self.assertRegex(p.stderr.read(), rf"heavy jobs: {name} ended on request \(heavy.py --stop\) after waiting ")
+            self.assertNotIn("in", p.stdout.read())
+        self.assertEqual(self.states(), [("a", "running")])
+        self.assertEqual(sorted(os.listdir(baseline_store.LOCKS)), [f"{a.pid}.lock"])  # (no ticket, no request left)
+        open(release_a, "w").close()
+        self.assertEqual(a.wait(10), 0)
+
     def test_a_timing_waits_for_the_shared_jobs_and_holds_those_after_it(self):
         a, release_a = self.shared("a")
         self.assertEqual(a.stdout.readline().strip(), "in")

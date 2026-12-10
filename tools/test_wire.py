@@ -28,7 +28,7 @@ try:
         page = browser.new_page()
         page.goto(f'http://127.0.0.1:{server.server_port}/README.md')
         print(page.evaluate('''async () => {
-          const {Ceilings, makeWire, headroomAt, COLLECTOR, WIRE_UNDER, WIRE_MIN, WIRE_GRADE, WIRE_FROM, CLEARANCE, CLEAR_MARGIN, SLAB_LEFT, LIFT_REACH} = await import('/src/wire.js');
+          const {Ceilings, makeWire, wireFromFile, headroomAt, COLLECTOR, WIRE_UNDER, WIRE_MIN, WIRE_GRADE, WIRE_FROM, CLEARANCE, CLEAR_MARGIN, SLAB_LEFT, LIFT_REACH} = await import('/src/wire.js');
           const check = (ok, msg) => { if (!ok) throw Error(msg); };
           const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
           const N = 5.34;
@@ -140,7 +140,17 @@ try:
           C = deck(3.8, 5.0); C.lift(headroomAt([{p: [[-50, 0], [50, 0]], mh: 3.1}]));
           W = makeWire([track(0, 200)], C, N);
           check(near(C.lowest(1.5, 0, 203.6, 205.49), 200 + WIRE_MIN + WIRE_UNDER) && W.impossible.length === 0 && near(W.over(1.5, 0, 200), WIRE_MIN), 'a sign of 3.1 m, the model 3.8 m up: lifted to 4.05 m, the wire at its lowest');
-          return '10 wire cases pass';
+
+          // 11. the build's file: on a track the wire along its edge (`along`), the neighbour's at one height with it,
+          // not the low points' over another rail; beside the tracks and on another level the low points' (#1145)
+          const file = {unit: 0.001, normal: N, low: [[1.5, 0, 200000, 4170]], roofs: [], drops: [], impossible: [], lifts: [],
+            along: [[1.5, 0, 200000, 4170], [1.5, 4, 200200, 3970], [3.5, 4, 200200, 3971]]};
+          W = wireFromFile(file);
+          check(near(W.over(1.5, 0, 200), 4.17) && near(W.over(1.6, 4.1, 200.2), 3.97), 'on each track the wire of its own edge: ' + W.over(1.6, 4.1, 200.2));
+          check(near(W.over(1.5, 2, 200.1), Math.max(WIRE_MIN, 4.17 - 0.1 + 2 * WIRE_GRADE), 1e-6), 'between the tracks the rule of the low points');
+          check(near(W.over(1.5, 4, 206), Math.min(N, 4.17 + 4 * WIRE_GRADE), 1e-6) || W.over(1.5, 4, 206) === N, 'a track 6 m up reads no point of the edges below it');
+          check(W.over(300, 0, 200) > 5.0, 'far from every point the rule of the low points climbs back');
+          return '11 wire cases pass';
         }'''))
         browser.close()
 finally:

@@ -19,7 +19,7 @@ import { toLatLon } from './geo.js';
 import { Verdicts, readLineAnswers } from './verdicts.js';
 import { heightProfile } from './trackHeightProfile.js';
 import { fid, storedOf, loadFindings, answerOf } from './reviewFindings.js';
-import { ReviewView, parseView, orbitOf } from './reviewView.js';
+import { ReviewView, parseView, orbitOf, partsOf } from './reviewView.js';
 
 const CARR = new Set(['road', 'tram', 'parking']), RAISED = new Set(['sidewalk', 'island', 'median', 'platform']);
 const STREETS = new Set([...CARR, ...RAISED, 'paved', 'cycle']);
@@ -143,6 +143,8 @@ export class Review {
     // that does so; the address keeps them until the camera is moved by hand)
     this.view = parseView(location.search);
     this.views = new ReviewView(this, renderer, this.view);
+    // (the tiles' objects come with their tiles, after the layers were applied: each gets them as it comes)
+    for (const o of world?.children || []) if (o.userData.parts) o.userData.added = () => { if (this.credit) this._applyParts(); };
     if (this.view.from) {
       const [lx, ly, lz] = this.view.look;
       this.lookZ = lz ?? ground.at(lx, ly);
@@ -1087,18 +1089,25 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this.credit.style.display = L.ortho ? 'block' : 'none';
     if (this.sourceLines) this.sourceLines.visible = L.sources;
     this.$('rvTrackLegend').style.display = L.sources ? '' : 'none';
-    // (the world's meshes carry their build part, src/world.js buildWorld)
-    for (const o of this.world?.children || []) {
-      if (o.userData.part === 'buildings') o.visible = L.buildings;
-      else if (o.userData.part === 'trees' || o.userData.part === 'catenary') o.visible = L.trees;
-    }
     this.$('rvLegend').style.display = L.classes ? '' : 'none';
-    this.views?.applyParts(); // (&hide, &xray: after the layers, which show the buildings and the trees)
+    this._applyParts();
     // (flat, #1046: the photo alone, the world and the layers on it hidden; the selected finding's pins on the photo)
     if (L.flat) for (const o of [this.classMesh, this.wire, this.srcLines, this.srcDots, this.kerbLines, this.seamBars, this.markers, this.trackLine, this.sourceLines])
       if (o) o.visible = false;
     if (this.near) this.near.visible = !L.flat;
     if (this.world) this.world.visible = !L.flat;
+  }
+
+  // the buildings' and the trees' layers on the world's meshes and the tiles' objects (each carries its build part,
+  // src/world.js buildWorld, src/tileObjects.js; partsOf), then the address's &hide and &xray, which may hide them again
+  _applyParts() {
+    const L = this.layers;
+    for (const o of partsOf(this.world)) {
+      if (o.userData.litter) continue; // (the fallen leaves follow the weather)
+      if (o.userData.part === 'buildings') o.visible = L.buildings;
+      else if (o.userData.part === 'trees' || o.userData.part === 'catenary') o.visible = L.trees;
+    }
+    this.views?.applyParts();
   }
 
   // ------------------------------------------------------------------ camera and input

@@ -255,10 +255,10 @@ Run alone, `build_line`, `dtm`, `line_heights` and `import_track_heights` wait t
 | `edge_beds` (once) | `city.beds.json` | the bed of every edge: how far its style reaches to each side every 2 m, by `track_beds.py`'s rule with the city's survey and every other edge as the track beside (#715 step 4, stage C). 2.5 min; `--check` reads each built line's `tracks[].bed` against it: the sides within 5 cm at 82.5 to 93.1 % of a line's samples, within 20 cm at 90.2 to 98.0 % (main 8a3d9e6) |
 | `edge_cant` (once) | `city.cant.json` | the cant on every edge: `cant.py`'s rule on each edge's path, with the graph's posted speeds, the line's own dedicated-track test against the city's roads (`osm_speeds.dedicated`), the city's platforms, and level within 150 m along every timetable route from its ends (a line is level at its own route's two ends; `city.routes.json`), one value where edges meet (#715 step 4, stage C). 40 s: 984 edges, 50.9 km canted by 2 mm and more; `--check` reads each built line's `cant` against it: within 2 mm on 94.0 to 97.4 % of a line's samples (main 8a3d9e6), the rest where a road lies within a hair of the 5 m samples' test (line 9 at s 2264: 5.9 m against 6.0), the city's platforms against a line's stops, and another route's end |
 | `features --city` (once) | `city.features.json` | the placed objects round every track of the graph, records as a line's `features` are (below), from the city's survey, platforms, roads and OSM's nodes within 60 m of a track; the archive survey's points from `raw/dtmpoints/city.json`, else the lines' answers together (the five lines' corridors: `points` says which); the catenary's supports by the rule along the graph's edges (`catenary.py` `city_records`), from OSM's buildings within 25 m of a track and the graph's bridges. `--check` reads each built line's file against it (#973) |
-| `loop_rests` (once) | `city.rests.json` | where the timetable's trams rest at the termini between their trips (#1161): each terminus's tracks side by side over its lines' ways round, else the first stop, each track's front and room, each line's track by `loopTracks` or the maintainer's rule (the room its waiting trams take, `singleCars`); after `graph_routes` and `stop_depots` (the feed's runs, 4 s). The log compares the rule with the recorded facts; `tools/loop_tracks_review.py` cuts the cards from it |
-| `city_placement` (once) | `city.placement.json` | what stands on the track per edge and direction (#1025): the signals with their rules' outputs, the stops with their signs and stop points, OSM's crossings and the roads over the track, by `placement.py`'s rules along every timetable route and, for the edges no route takes, the track through them; after `city_platforms`, `dtm --city` and `tram_feed` (2.5 min). `--check` sets the five lines' own direction beside their line files, every difference with its case, and counts the second direction (`reports/city_placement.check.json`) |
+| `city_placement` (once) | `city.placement.json` | what stands on the track per edge and direction (#1025): the signals with their rules' outputs, the stops with their signs and stop points, OSM's crossings and the roads over the track, by `placement.py`'s rules along every timetable route and, for the edges no route takes, the track through them; the overhead line's supports with their spans per edge and the surveyed shelters' places, from `city.features.json` (#1145); after `city_platforms`, `dtm --city`, `tram_feed` and `features --city` (2.5 min). `--check` sets the five lines' own direction beside their line files, every difference with its case, and counts the second direction (`reports/city_placement.check.json`) |
 | `edge_limits` (once, after the lines' heights) | `city.limits.json` | the speed limits and boards on every edge per direction (#1056): the page's rules until then (`src/route.js` `speedLimits`, `src/speedRules.js`, `src/speedSigns.js` `planSigns`) once for every track. The limits as stretches [from, to, km/h] along the edge that may reach past its ends onto a route's next piece: the curves' and posted speeds (`base`, and `gentle` at the autopilot's milder curves), the switches', crossings' and places' stretches (`fine`) and the turning loops' paths; the boards planned along every timetable route, each a place [edge, m] with `dir` and the ends a route must come onto its edge by (`from`). It reads `city.heights.json` (the gradient boards), so it runs in CITY_AFTER; 15 s. The page reads both along its route (`src/edgeLimits.js`); `tools/test_edge_limits.py` holds them to the page's old rules (`tools/edge_limits_ref.js`) on the five lines, each metre and board that differs by its cause |
 | `street_graph` (once) | `city.roads.json`, `city.footways.json` | the city's road and footway graphs beside the track graph (#16): OSM's ways in the city's tiles split where two share a node, nodes by OSM's node IDs; one record per crossing of a road or a footway with the track, and of a footway with a road, with its places on each graph; the junctions (OSM's nodes joined by short edges) and each approach's stop place (OSM's, before a zebra, back along the street, else the junction's edge, #1035); the survey's sidewalks along the streets (its district packages in `raw/dtm`). 80 s; `--stats` gives the numbers per line |
+| `loop_rests` (once) | `city.rests.json` | where the timetable's trams rest at the termini between their trips (#1161): each terminus's tracks side by side over its lines' ways round, else the first stop, each track's front and room, each line's track by `loopTracks` or the maintainer's rule (the room its waiting trams take, `singleCars`); after `graph_routes`, `stop_depots`, `city_placement` and `street_graph` (the feed's runs, the placement's stops, the roads' crossings; 4 s). The log compares the rule with the recorded facts; `tools/loop_tracks_review.py` cuts the cards from it |
 | `city_heads` (once) | `city.heads.json` | the tram, car and walkers' heads where they stand, each with its controller (#1035, #33; the car and walkers' on the road and footway graphs, `tools/street_heads.py`): each tram head of `city.placement.json` in use tied to the crossings of `city.roads.json` it guards and to its pole (the maintainer's placed pole, else the survey's signal point nearest the spot it is expected at, else at the crossing it guards, else that spot); a car head per approach into a signalled junction, two walkers' heads per segment of a walk across a street (the survey's areas, `city.dtm.json`, part it at islands) (`--review`, `--street-review` and their `--import`: the sets by rule and sample that calibrate the rules). 10 s; `--stats` gives the counts per line |
 | `junctions` (once) | `city.junctions.json` | each junction's controller (#33, `src/junction.js`): its signal groups from `city.heads.json`, the conflicts between their movements, and the trolley wire contacts along the timetable's routes (check-in at the stop before, check-out past the junction). The line game runs each signal of one on that program (`src/lineJunctions.js`; `?junctions=0`, or without the file, the old fixed cycles). 50 s |
 | `city_names` (once) | `city.names.json` | a place's street and quarter on the page (#1107): OSM's named highway ways with a point within 120 m of a track edge (`streets`, as a line's `roads` carry them) and its place nodes of a suburb, a quarter or a neighbourhood (`places`: the nearest names a point's quarter, not a boundary); 9,227 ways of 1,939 names and 260 quarters, 1.1 MB |
@@ -986,7 +986,15 @@ leaves them out). Their heights are the build's, and so is which trees stand and
 (`tools/tile_trees.py`, in `tile_objects.py`: the rules a line's world applies at load, `src/trees.js`; a tree is 10
 to 15 m tall by its place, taller where IPR's surface model reads more over the ground: 12,687 of 53,362 trees on
 batch L's data; the model holds a crown as a spike and reads most trees too low, so it does not lower one; 59,245
-of the register's 76,601 plants stand). The bridge models are cut for the tiles by the build
+of the register's 76,601 plants stand). OSM's woods are filled by the build too (`tile_trees.wood_trees`, #1145: a
+tree per 90 m2, 400 a wood at most, each at its own place on a grid over the city's frame; the register has none
+there), and IPR's solid that is a stop's surveyed shelter is left out (`tile_objects.surrogate`, the rule of
+`src/buildings.js`, #889). **A line's world on the tiles' objects** (#1145), the default since #1145 (the user,
+2026-12-09; `?ground=line` the line's own world as built at the start before, `?objects=line` the line's own objects
+on the tiles' ground, which the checks compare): a line's page draws the buildings and the trees from the tiles, for every tile to the fog's end round the camera (the ground's detail
+window is 400 m; what stands on a tile needs none of its ground), and `buildWorld` then builds only the bridge models
+and no tree; the tiles' trees take the weather as the line's (`TileObjects.setWeather`);
+`tools/test_line_tile_objects.py` holds it. The bridge models are cut for the tiles by the build
 (`tools/tile_bridges.py`, in `tile_objects.py`, #1059: the trams' space of every track clipped out of a model, its
 underside lifted to the clearance, the vehicles' space over a deck's carriageway and what of its top lies in the
 tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/edge_wire.py`; on batch L's data the
@@ -1008,6 +1016,12 @@ its outline's heights, a slab under it as thin over a track as the wire asks, no
 outline only beside what it carries, nothing the ground already holds; 2,022 areas, 209 k triangles on top, 14.5 MB
 over 226 tiles, 93 s). The bridge models' tops go under these decks (`tools/tile_objects.py` `bridge_cutter`). Not
 written yet: the parapets, and a deck's kerbs.
+A way on a bridge the survey has no deck for stands on the tiles' model as the build found it
+(`data/city.bridgeways.json`, `python -P -E tools/bridge_ways.py`, after the tiles' decks, #1145): every 2 m along each
+chain of ways on bridges near a track, the tiles' models' level faces 1.5 m or more over the ground; a line's page with
+`objects=tiles` applies the page's rule to them (`src/terrain.js` `way`, the lowest face from 3 m under the span between
+the ground at its chain's ends to 15 m over it), of its own points (those within 1 m of its line) within 1.5 m
+(`builtWays`), and past them the survey's deck.
 Not drawn yet: the retaining walls. A tile's street detail (covers, inlets, hydrants) and furniture
 (benches, bins, stands, bollards, railings) are drawn from its records of the feature layer
 (`TILE.features.bin`, `python -P -E tools/tile_features.py`, after the tiles' ground in a batch: every record of
@@ -1018,8 +1032,12 @@ the file's `name` beside `stop`, 201 of the 298 shelters, from `data/city.stops.
 are in the files and not drawn yet. The overhead line is drawn over a tile's tracks from the same
 two files (`src/tileOverhead.js`): the contact wire 5.34 m over each piece of track, and the supports the build stood
 (`catenary_pole`, `wall_rosette`: `tools/catenary.py`) with each span's wire, its delta and a bracket arm where a span
-has one anchor, as a line's world draws them; not lowered under a structure yet, and the wire as a layer of the
-network is #1060.
+has one anchor, as a line's world draws them: at the build's wire height, no span where a structure stands in its way
+(the track pieces' stretches under one, `tools/tile_tracks.py`; 65 spans of 8,642, #1145). A rule's support within 1 m
+of another (surveyed, placed or the rule's for another run) is that one, and a span is every track it passes
+(`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
+street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
+city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
@@ -1366,7 +1384,8 @@ the pinned #291 and only proposes.
   or `python -I tools/heavy.py … -- bash chain.sh`, ended with everything it started (heavy.py's Job Object). So a
   background task's program is `heavy.py` or the tool itself, never a bare shell script. (2026-11-22 had found the
   same of `bash chain.sh` and put it down to bash handing its process over.) `python -I tools/heavy.py --stop PID`
-  asks such a job to end with what it started; a job of another checkout only with `--force`.
+  asks such a job to end with what it started, a waiting or night-held one too (#1172); a job of another checkout
+  only with `--force`.
 
 ### Stacked work
 

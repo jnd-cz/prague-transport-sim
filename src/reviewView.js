@@ -15,12 +15,21 @@ import { Grid } from './terrain.js';
 
 // the world's meshes by their build part (src/world.js buildWorld). On a review page with the ground file the survey's
 // surfaces drawn by buildDtm ('DTM streets') are those over the ground: the decks, the roofs, the raised ways
+// The tiles' objects name theirs too (src/tileObjects.js): 'decks', 'tunnels' with the line's decks and tunnels.
 export const PARTS = {
-  decks: ['DTM streets', 'bridges + tunnels'], buildings: ['buildings'], trees: ['trees'], wires: ['catenary'],
+  decks: ['DTM streets', 'bridges + tunnels', 'decks', 'tunnels'], buildings: ['buildings'], trees: ['trees'], wires: ['catenary'],
   roads: ['OSM roads', 'zebras'], tracks: ['tracks + tunnel roads', 'track bed + rails', 'track support'],
   ground: ['terrain mesh'],
 };
 export const HEIGHT_MODES = ['z', 'dem', 'survey'];
+
+// the world's meshes that carry their build part (src/world.js buildWorld), with the tiles' objects' (a group whose own
+// meshes carry theirs, src/tileObjects.js: on a line's page by default since #1145)
+export function partsOf(world) {
+  const out = [];
+  for (const o of world?.children || []) if (o.userData.parts) out.push(...o.children); else out.push(o);
+  return out;
+}
 const MARK = '#ff2bd6', PATH = '#00e5ff', GRID = '#ffffff';
 const XRAY = 0.22; // the opacity of a part seen through
 const HEIGHT_R = 60, HEIGHT_STEP = 1; // m: the height layer round the target, its cells
@@ -103,7 +112,7 @@ export class ReviewView {
     // (a section cuts the parts: they are drawn solid in it, seen through or not)
     const { hide } = this.view, xray = this.section ? [] : this.view.xray;
     const of = (o, names) => names.some((n) => PARTS[n].includes(o.userData.part));
-    for (const o of this.R.world?.children || []) {
+    for (const o of partsOf(this.R.world)) {
       if (of(o, hide)) o.visible = false;
       const see = of(o, xray);
       o.traverse((m) => {

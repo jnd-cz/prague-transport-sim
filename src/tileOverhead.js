@@ -7,9 +7,11 @@
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
 //   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
-// #1059: lower under a structure and near one), at its normal height on data without it. Where it runs LOW m or more
-// under normal a structure stands over the track: the wire hangs from it, and no span or pole is drawn there
-// (src/catenary.js leaves them out under what the span would stand in). Not here: the zig-zag.
+// #1059: lower under a structure and near one), at its normal height on data without it. Where a structure stands in
+// a span's or a pole's way over the track (the pieces' stretches under one, tools/tile_tracks.py: the build's test of
+// src/catenary.js) the wire hangs from it, and no span or pole is drawn there; on data without them, where the wire
+// runs LOW m or more under normal (which took every span on the wire's way back to normal too: 262 m round Slánská's
+// bridge, #1145). Not here: the zig-zag.
 // A span whose track point lies in another tile is drawn there; one with an anchor in another tile shows its one
 // anchor's pole here and no arm.
 import * as THREE from 'three';
@@ -30,24 +32,26 @@ function materials() {
   });
 }
 
-// the tile's pieces as lines: [{ edge, m: [metres along the edge], p: [[x, y, z]], w: [the wire's height over the rail] }];
-// `fields`: a point's values in their order (data/tiles.json layers.tracks.fields)
-export function pieces(header, A, fields = ['x', 'y', 'z', 'tilt', 'lift']) {
+// the tile's pieces as lines: [{ edge, m: [metres along the edge], p: [[x, y, z]], w: [the wire's height over the rail],
+// under: [[from, to] m along the edge under a structure], null on data without them }]; `fields`: a point's values in their
+// order (data/tiles.json layers.tracks.fields), `roofs` whether the pieces carry the stretches (layers.tracks.roofs)
+export function pieces(header, A, fields = ['x', 'y', 'z', 'tilt', 'lift'], roofs = false) {
   const [ox, oy, oz] = header.o, out = [], n5 = fields.length, iw = fields.indexOf('wire');
   let v = 0;
-  for (const [edge, n, , m0] of header.pieces) {
+  for (const [edge, n, , m0, under] of header.pieces) {
     const p = [], m = [], w = [];
     for (let i = 0; i < n; i++, v += n5) {
       p.push([ox + A[v], oy + A[v + 1], oz + A[v + 2]]);
       m.push(i ? m[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) : m0);
       w.push(iw < 0 ? CONTACT_WIRE : A[v + iw]);
     }
-    out.push({ edge, m, p, w });
+    out.push({ edge, m, p, w, under: roofs ? under || [] : null });
   }
   return out;
 }
 
-// the track's point at `m` m along an edge, in one of the tile's pieces: { x, y, z, hx, hy, wire }, or null
+// the track's point at `m` m along an edge, in one of the tile's pieces: { x, y, z, hx, hy, wire, roof (whether a
+// structure stands over it; undefined on data without the stretches) }, or null
 export function trackAt(byEdge, edge, m) {
   for (const pc of byEdge.get(edge) || []) {
     const n = pc.m.length;
@@ -57,7 +61,8 @@ export function trackAt(byEdge, edge, m) {
     const a = pc.p[i], b = pc.p[i + 1], u = Math.max(0, Math.min(1, (m - pc.m[i]) / ((pc.m[i + 1] - pc.m[i]) || 1)));
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const wire = pc.w ? pc.w[i] + (pc.w[i + 1] - pc.w[i]) * u : CONTACT_WIRE;
-    return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, z: a[2] + (b[2] - a[2]) * u, hx: (b[0] - a[0]) / l, hy: (b[1] - a[1]) / l, wire };
+    const roof = pc.under ? pc.under.some(([f, t]) => m >= f && m <= t) : undefined;
+    return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, z: a[2] + (b[2] - a[2]) * u, hx: (b[0] - a[0]) / l, hy: (b[1] - a[1]) / l, wire, roof };
   }
   return null;
 }
@@ -98,7 +103,7 @@ export function buildOverhead(tracks, supports) {
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
-    if (t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
+    if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
     const top = t.z + SPAN_OVER, zw = t.z + t.wire;
     for (const a of [sp.L, sp.R]) {
       if (!a) continue;
@@ -142,6 +147,7 @@ export function buildOverhead(tracks, supports) {
     roses.forEach(([x, h, y], i) => { m.makeTranslation(x, h, -y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }
-  for (const o of out) { o.userData.part = 'catenary'; o.frustumCulled = false; }
+  // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
+  for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); }
   return { meshes: out, spans: drawn, arms, poles: poles.size, rosettes: roses.length, elsewhere, under };
 }

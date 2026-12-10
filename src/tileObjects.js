@@ -19,10 +19,23 @@
 // floor, dry and lit from both sides, and the portals' stone in the weather): under the hill the tiles' ground has
 // nothing, it holds one level a place.
 //
-// Not here yet: the retaining walls, the trees' fallen leaves and their weather.
+// The trees take the weather as a line's world gives it them (src/trees.js, src/weather.js crownColor, crownThinning:
+// the autumn's colours by species, bare and thinner in winter), each by its place, so a tree looks the same whichever
+// tiles are held (#1145).
+//
+// `layers` (the constructor's option): only these layers are fetched and drawn; a line's world that still builds the
+// rest itself asks for the buildings and the trees (src/main.js `?objects=tiles`, #1145).
+//
+// The trees' fallen leaves in autumn (src/trees.js buildLeafLitter: patches of a leaf texture round each crown, more
+// under bigger trees, few on a carriageway, none on a track bed) are made on the page, for the tiles the ground draws
+// in detail and only once the weather is 'leaves': each patch lies on the ground's own height there (`lookup`, the
+// ground's), and as records they would be ten times the trees'.
+//
+// (The retaining walls are the ground's, tools/wall_lines.py, #765; TILE.walls.bin holds Geoportál's lines, which the
+// overhead line's anchors read.)
 import * as THREE from 'three';
 import { rng } from './random.js';
-import { weatherize, wetFactor } from './weather.js';
+import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, addRibbon, addSide } from './worldMesh.js';
@@ -33,6 +46,10 @@ import { buildShelters } from './platforms.js';
 import { buildOverhead, pieces } from './tileOverhead.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
+const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
+const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
+const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
+const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (a tile's files, as _load reads them)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
 
@@ -110,21 +127,36 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false) {
 
 export class TileObjects {
   // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
-  constructor(group, index, tiles) {
+  // `lookup`: the ground's (src/groundFile.js: kind, survey, hitZ), for the fallen leaves; without it there are none
+  // `rails` false: the tracks' layer for the overhead line over them only, the rails being a line's own (#1145)
+  // `near`: the world's NearBatches (src/nearbatch.js): the street detail and furniture drawn near the camera only, by
+  // the line world's rule (without it every instance of a held tile is drawn: 22 tiles' of line 17 at Národní divadlo
+  // were 290 draw calls and 0.6 M triangles more than the line's own, #1145)
+  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null } = {}) {
+    this.layers = layers && new Set(layers);
+    this.rails = rails;
+    this.near = near;
+    this.lookup = lookup;
+    this.littered = new Set(); // (the tiles whose leaves are made)
+    this.weather = 'dry';
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
+    // (its meshes carry their parts as the world's do and come and go with their tiles: review mode hides them or sees
+    // through them as each comes, `added`, src/reviewView.js partsOf)
+    this.group.userData.parts = true;
     group.add(this.group);
     this.tiles = tiles;
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => t.buildings || t.trees || t.tracks || t.features || t.zebras || t.tunnels || t.decks).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => LAYERS.some((l) => t[l] && this._wants(l))).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
     // (a point's values in the tracks' files, in their order: x, y, z, tilt, lift, and the wire's height where the
     // build has it, tools/tile_tracks.py)
     this.trackFields = index.layers.tracks?.fields || ['x', 'y', 'z', 'tilt', 'lift'];
+    this.trackRoofs = !!index.layers.tracks?.roofs; // (the pieces' stretches under a structure: src/tileOverhead.js)
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: glossy when wet, roughness set by the weather; src/world.js railMat)
     this.railMat = new THREE.MeshStandardMaterial({ color: 0xc4c7cc, metalness: 0.6, roughness: 0.4 });
@@ -149,25 +181,107 @@ export class TileObjects {
     this.crownGeo = new THREE.IcosahedronGeometry(CROWN, 0);
     this.trunkGeo = new THREE.CylinderGeometry(0.18, 0.25, 3, 5);
     this.bushGeo = new THREE.IcosahedronGeometry(1, 0);
+    // (plants in a container: a concrete planter with a small shrub, src/trees.js)
+    this.potGeo = new THREE.BoxGeometry(1, 0.6, 1);
+    this.shrubGeo = new THREE.IcosahedronGeometry(0.55, 0);
+    this.potMat = weatherize(new THREE.MeshLambertMaterial({ color: 0x9a968c }), { snow: GROUND_SNOW });
+    this.litterGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.litterMat = null; // (its texture is drawn the first autumn)
   }
 
-  // each frame: the tiles the ground draws get their objects, the ones it dropped lose them
-  tick(now = performance.now()) {
-    const drawn = this.tiles.drawn;
-    for (const key of drawn.keys()) {
+  // a tile's fallen leaves, once its ground is drawn in detail and the weather is 'leaves': round each tree of its
+  // crown mesh, as src/trees.js lays them (6 + 8 k patches within 1.3 crown radii, k the tree's size; 3 of 4 on a
+  // carriageway left out; none on a track's bed or off the ground held), each by its tree's place
+  _litter(key) {
+    const ms = this.held.get(key), crown = ms?.find((m) => m.userData.trees), lk = this.lookup;
+    this.littered.add(key);
+    if (!crown) return;
+    const list = [];
+    for (const [x, y, , , , R] of crown.userData.wx.dims) {
+      const k = R / (CROWN * 1.1), r = rng((Math.round(x * 10) * 83492791) ^ (Math.round(y * 10) * 2971215073)), reach = CROWN * 1.3 * k;
+      for (let j = Math.round(6 + k * 8); j > 0; j--) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r()) * reach, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+        const size = 2 + r() * 2.2, rot = r() * Math.PI * 2, light = 0.85 + r() * 0.3, keep = r();
+        const kind = lk.kind(px, py), z = lk.hitZ;
+        if (kind === null || kind === 'bed') continue;
+        if (kind === 'survey' && keep < 0.75 && ROAD.has(lk.survey(px, py)?.c)) continue;
+        list.push([px, py, z, size, rot, light]);
+      }
+    }
+    if (!list.length) return;
+    this.litterMat ??= new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mesh = new THREE.InstancedMesh(this.litterGeo, this.litterMat, list.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+    list.forEach(([x, y, z, size, rot, light], i) => {
+      p.set(x, z + 0.03, -y); q.setFromAxisAngle(up, rot); s.set(size, 1, size); m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, col.setScalar(light));
+    });
+    mesh.computeBoundingSphere();
+    Object.assign(mesh.userData, { part: 'trees', litter: true });
+    mesh.visible = this.weather === 'leaves';
+    this.group.add(mesh);
+    this.group.userData.added?.([mesh]);
+    ms.push(mesh);
+    this.fetched.litter = (this.fetched.litter || 0) + list.length;
+  }
+
+  _wants(layer) { return !this.layers || this.layers.has(layer); }
+
+  // the weather for the trees held and the ones to come (src/weather.js: SKY's keys)
+  setWeather(w) {
+    this.weather = w;
+    for (const ms of this.held.values()) for (const m of ms) { if (m.userData.wx) this._treeWeather(m); if (m.userData.litter) m.visible = w === 'leaves'; }
+  }
+
+  _treeWeather(mesh) {
+    const { ids, greens, place } = mesh.userData.wx, col = new THREE.Color();
+    for (let i = 0; i < ids.length; i++) {
+      mesh.setColorAt(i, crownColor(ids[i], this.weather, greens[i], col));
+      if (place) place(i, crownThinning(ids[i], this.weather));
+    }
+    mesh.instanceColor.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // each frame: the tiles the ground draws get their objects, the ones it dropped lose them. With `at` ([x, y]) and
+  // `reach` (m) also every tile within `reach` of `at`, as far as the fog lets one see: a line's world stood whole to
+  // the fog's end, and what stands on a tile needs no ground of it (its heights are the build's). Such a tile is
+  // dropped REACH_KEEP m past the reach, so that one at its edge does not come and go.
+  tick(now = performance.now(), at = null, reach = 0) {
+    const drawn = this.tiles.drawn, has = (k) => this.at.has(k);
+    this.want = at && reach ? this.tiles.near([at], reach, has) : null;
+    const keep = at && reach ? this.tiles.near([at], reach + REACH_KEEP, has) : null;
+    const wanted = (key) => drawn.has(key) || !!keep?.has(key);
+    for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (this.tiles.drawn.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!drawn.has(key)) { this._drop(ms); this.held.delete(key); this.feats.delete(key); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); }
+    // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
+    if (this.lookup && this.weather === 'leaves') {
+      for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
+    }
+  }
+
+  // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
+  // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
+  // the decks of the tiles round the start only: the crossing check 0 rail samples on line 23, #1145)
+  async whole() {
+    for (;;) {
+      this.tick();
+      if (this.settled) return;
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
   }
 
   // nothing asked for is still on its way (the page's tests wait for it)
-  get settled() { return !this.busy.size && [...this.tiles.drawn.keys()].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
+  get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
-  _drop(ms) { for (const m of ms) { this.group.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
+  _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
 
   async _file(t, layer) {
     const r = await fetch(`data/tiles/${t.name}.${layer}.bin?d=${t[layer].digest}`);
@@ -180,19 +294,19 @@ export class TileObjects {
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks'].map((layer) => (t[layer] && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(LAYERS.map((layer) => (t[layer] && this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const t0 = performance.now();
     out.push(...placed);
-    if (rails) out.push(...this._tracks(rails));
+    if (rails && this.rails) out.push(...this._tracks(rails));
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
-      const oh = buildOverhead(pieces(rails.header, A, this.trackFields), supports);
+      const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
@@ -203,6 +317,7 @@ export class TileObjects {
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
+    this.group.userData.added?.(out);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
     return out;
@@ -215,8 +330,9 @@ export class TileObjects {
     const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
-    for (const g of [buildStreetDetail(data, ground), await buildFurniture(data, ground), buildShelters(data, ground)]) {
-      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = false; out.push(m); }
+    // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
+    for (const g of [buildStreetDetail(data, ground, this.near), await buildFurniture(data, ground, this.near), buildShelters(data, ground)]) {
+      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
     return out;
@@ -247,6 +363,15 @@ export class TileObjects {
       m.updateMatrix();
       m.matrixAutoUpdate = false;
       Object.assign(m.userData, { part, own: true });
+      // (a deck is a surveyed surface to the checks, as a line's own was, src/groundDraw.js buildDtm: tools/lint.js
+      // reads what carries the rails; with ?keepgeo each run's class, the level 1, for tools/bench/crossingSlab.js)
+      if (part === 'decks') {
+        m.userData.surface = 'dtm';
+        if (KEEP && header.classes) {
+          let f = 0;
+          m.userData.surfaceRanges = header.runs.map(([n], k) => [f, (f += n / 3), header.classes[k], 1, null]);
+        }
+      }
       out.push(m);
     }
     this.fetched[part] += 1;
@@ -327,44 +452,73 @@ export class TileObjects {
   }
 
   // the register's kinds (tools/geoportal.py): 0 a deciduous tree, 1 a conifer, 2 a bush or hedge, 3 plants in a
-  // container, 4 a sample along a tree row; z null: off the tile's ground
+  // container, 4 a sample along a tree row; 5 a tree of one of OSM's woods (tools/tile_trees.py); z null: off the
+  // tile's ground
   _trees(list) {
-    const trees = list.filter((p) => p[3] !== null && (p[2] === 0 || p[2] === 1 || p[2] === 4));
-    const bushes = list.filter((p) => p[3] !== null && (p[2] === 2 || p[2] === 3));
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), out = [];
-    const seed = (x, y) => rng(Math.round(x * 10) * 73856093 ^ Math.round(y * 10) * 19349663);
+    const trees = list.filter((p) => p[3] !== null && (p[2] === 0 || p[2] === 1 || p[2] === 4 || p[2] === 5));
+    const bushes = list.filter((p) => p[3] !== null && p[2] === 2);
+    const pots = list.filter((p) => p[3] !== null && p[2] === 3);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), out = [];
+    const key = (x, y) => Math.round(x * 10) * 73856093 ^ Math.round(y * 10) * 19349663;
+    const seed = (x, y) => rng(key(x, y));
+    // (a plant's number for the weather's rules, src/weather.js: by its place, the same in every tile and at every load)
+    const id = (x, y) => (key(x, y) >>> 0) % 1000003;
+    const green = (r) => new THREE.Color().setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1);
+    const weathered = (mesh, recs, greens, place) => {
+      mesh.userData.wx = { ids: recs.map(([x, y]) => id(x, y)), greens, place, dims: null };
+      this._treeWeather(mesh);
+    };
     if (trees.length) {
       const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, trees.length), trunk = new THREE.InstancedMesh(this.trunkGeo, this.bark, trees.length);
+      const dims = [], greens = [];
       trees.forEach((rec, i) => {
         const [x, y, , z] = rec, r = seed(x, y);
         // (the crown the build gave it, tools/tile_trees.py: its bottom and top over the ground, its radius; a record
         // without one, data before the trees' rules were the build's: the unit tree by its place)
         let b = rec[4], t = rec[5], R = rec[6];
         if (rec.length < 7) { const k = 0.75 + r() * 0.6; b = 5.4 * k - CROWN * 1.4 * k; t = 5.4 * k + CROWN * 1.4 * k; R = CROWN * 1.1 * k; }
-        const half = (t - b) / 2;
-        s.set(R / CROWN, half / CROWN, R / CROWN); p.set(x, z + b + half, -y); m.compose(p, q, s);
-        crown.setMatrixAt(i, m);
-        crown.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));
+        dims.push([x, y, z, b, t, R]);
+        greens.push(green(r));
         // (the trunk reaches 0.17 of the crown's height into it; a tall tree's is thicker, src/trees.js)
         const h = b + (t - b) * 0.17, th = Math.max(1, t / 15);
         s.set(th, h / 3, th); p.set(x, z + h / 2, -y); m.compose(p, q, s);
         trunk.setMatrixAt(i, m);
       });
+      // (a thinner crown keeps its top lower, not its bottom: src/trees.js)
+      const place = (i, f) => {
+        const [x, y, z, b, t, R] = dims[i], half = (t - b) / 2;
+        s.set(R * f / CROWN, half * f / CROWN, R * f / CROWN); p.set(x, z + b + half + half * (f - 1) * 0.5, -y); m.compose(p, q, s);
+        crown.setMatrixAt(i, m);
+      };
+      weathered(crown, trees, greens, place);
+      crown.userData.wx.dims = dims;
       crown.userData.trees = true;
       out.push(crown, trunk);
     }
     if (bushes.length) {
-      const bush = new THREE.InstancedMesh(this.bushGeo, this.leaf, bushes.length);
+      const bush = new THREE.InstancedMesh(this.bushGeo, this.leaf, bushes.length), greens = [];
       bushes.forEach((rec, i) => {
         const [x, y, , z] = rec, r = seed(x, y), k = rec[4] ?? 0.8 + r() * 0.6;
         s.set(k, k * 0.8, k); p.set(x, z + 0.55 * k, -y); m.compose(p, q, s);
         bush.setMatrixAt(i, m);
-        bush.setColorAt(i, col.setHSL(0.24 + r() * 0.06, 0.35 + r() * 0.15, 0.25 + r() * 0.1));
+        greens.push(green(r));
       });
+      weathered(bush, bushes, greens, null);
       out.push(bush);
     }
+    if (pots.length) {
+      const pot = new THREE.InstancedMesh(this.potGeo, this.potMat, pots.length), shrub = new THREE.InstancedMesh(this.shrubGeo, this.leaf, pots.length), greens = [];
+      s.set(1, 1, 1);
+      pots.forEach(([x, y, , z], i) => {
+        p.set(x, z + 0.3, -y); m.compose(p, q, s); pot.setMatrixAt(i, m);
+        p.set(x, z + 0.95, -y); m.compose(p, q, s); shrub.setMatrixAt(i, m);
+        greens.push(green(seed(x, y)));
+      });
+      weathered(shrub, pots, greens, null);
+      out.push(pot, shrub);
+    }
     for (const o of out) { o.userData.part = 'trees'; o.frustumCulled = false; o.computeBoundingSphere?.(); o.frustumCulled = true; }
-    this.fetched.trees += trees.length + bushes.length;
+    this.fetched.trees += trees.length + bushes.length + pots.length;
     return out;
   }
 }

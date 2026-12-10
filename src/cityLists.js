@@ -19,6 +19,7 @@
 // - switches (#1057): the facing switches' contacts, indicators and speed switches the city places, read along the
 //   route (data.citySwitches; src/game.js _initSwitches takes them by their fork). Data built before them: none. The
 //   city's stop points along the route (data.cityStopPoints), which the game's contact rule keeps clear of.
+// - the overhead line's spans along the route (data.citySupports) and the surveyed shelters (data.cityShelters, #1145).
 // ?lists=line keeps the line file's lists (to compare: the seeded runs of both).
 import { GraphRoute } from './graphRoute.js';
 import { PlacementAlong } from './placementAlong.js';
@@ -96,6 +97,10 @@ export function applyCityLists(data, placement) {
   if (placement.switches) data.citySwitches = along.switches(placement.switches);
   data.cityStopPoints = cityStops.map((c) => c.s);
   out.switches = data.citySwitches?.length ?? null;
+  // the overhead line's spans along the route and the surveyed shelters (#1145): the game hangs its signs from the spans
+  // and keeps a rule's shelter off a surveyed one (src/catenary.js, src/gameView.js); data built before them: none
+  if (placement.supports) data.citySupports = along.supports(placement.supports);
+  if (placement.shelters) data.cityShelters = placement.shelters;
   // crossings
   const before = data.crossings.length;
   data.crossings = along.crossings(placement.crossings);
