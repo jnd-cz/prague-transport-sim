@@ -1,6 +1,7 @@
 # Cars, buses and walkers on the city's graphs: lanes with widths, junction paths, footways per tile (#1140)
 
-Status: **proposed** (draft PR; the questions at the end are open). Step 1 of #1140, piece 3 of alpha-7 (#1183). It
+Status: **accepted** with the maintainer's answers to its four questions (PR #1187, 2026-12-10), listed before
+them. Step 1 of #1140, piece 3 of alpha-7 (#1183). It
 decides #1036's questions 5-7 and where #556's division goes, and builds on [the network
 layer](2026-11-18-network-layer.md) (the network is the build's, heights stored), [the city data
 model](2026-11-29-city-data-model.md) (§1 identities, §3 what is the city's and what a tile's) and [the placement
@@ -290,16 +291,16 @@ change.
 
 ## 8. The steps, each a PR with its checks
 
-| | step | lane | checks |
-|---|---|---|---|
-| 1 | **The division for the city** (#556 on the city's stations): `tools/carriageway.py`, its sources snapshotted, the calibration sample as a `?review` set | world | its test; km by tram kind, parking by source, lanes by count and width; the sample's score per answer; build time and bytes |
-| 2 | **`data/city.lanes.json`** (`tools/city_lanes.py`): lanes, connectors with `turn:lanes`, groups, stop lines per lane, the track's intervals and crossings | world | its test; this record's counts again with the division; no signalled lane without a group or a reason; `lint` `lanes-realistic` on the city's lanes; the F8 overlay draws them |
-| 3 | **The tiles' `network` layer:** footway pieces with sides and heights, crossings with their lanes and groups, doors, platforms' accesses, the lanes' heights | world | `tools/test_tile_*.py`; bytes a tile; the three platforms apart joined; a page test that a tile's walks join its neighbours' |
-| 4 | **`src/traffic.js` on the city's lanes**, cars kept in their strip's middle | sim | the scenes step for step as before; the five lines by §7's rule |
-| 5 | **Across the strip:** passing a stopped vehicle, clear of the tram's band (#602), lane changes | sim | a scene for each; `giveway`; the five lines |
-| 6 | **Walkers on the tiles' footways,** crossings by their groups and buttons; cars and walkers put in by density to the level's caps, the walkers' reach 420 m, the menu's "Traffic" setting of three levels (§1) | sim | the walkers' scenes and `tools/bench/walkers.js`; `traffic` |
-| 7 | **The free ride and the runs with traffic** (`src/cityDrive.js`): cars on the track by (edge, offset) | sim | the page tests of the free ride; `tools/bench/city_traffic.py` on the page; frame time (#705) |
-| 8 | **The line game on the same files;** `tools/network.py` and `data/lineN.network.json` go | world | `tools/test_line_junctions.py` with no stand-in lane; checkpoint `T1` stored |
+| | issue | step | lane | checks |
+|---|---|---|---|---|
+| 1 | #556 | **The division for the city** (on the city's stations): `tools/carriageway.py`, its sources snapshotted, the calibration sample as a `?review` set | world | its test; km by tram kind, parking by source, lanes by count and width; the sample's score per answer; build time and bytes |
+| 2 | #1188 | **`data/city.lanes.json`** (`tools/city_lanes.py`): lanes, connectors with `turn:lanes`, groups, stop lines per lane, the track's intervals and crossings | world | its test; this record's counts again with the division; no signalled lane without a group or a reason; `lint` `lanes-realistic` on the city's lanes; the F8 overlay draws them |
+| 3 | #1189 | **The tiles' `network` layer:** footway pieces with sides and heights, crossings with their lanes and groups, doors, platforms' accesses, the lanes' heights | world | `tools/test_tile_*.py`; bytes a tile; the three platforms apart joined; a page test that a tile's walks join its neighbours' |
+| 4 | #1190 | **`src/traffic.js` on the city's lanes**, cars kept in their strip's middle | sim | the scenes step for step as before; the five lines by §7's rule |
+| 5 | #1191 | **Across the strip:** passing a stopped vehicle, clear of the tram's band (#602), lane changes | sim | a scene for each; `giveway`; the five lines |
+| 6 | #1192 | **Walkers on the tiles' footways,** crossings by their groups and buttons; cars and walkers put in by density to the level's caps, the walkers' reach 420 m, the menu's "Traffic" setting of three levels (§1) | sim | the walkers' scenes and `tools/bench/walkers.js`; `traffic` |
+| 7 | #1193 | **The free ride and the runs with traffic** (`src/cityDrive.js`): cars on the track by (edge, offset) | sim | the page tests of the free ride; `tools/bench/city_traffic.py` on the page; frame time (#705) |
+| 8 | #1194 | **The line game on the same files;** `tools/network.py` and `data/lineN.network.json` go | world | `tools/test_line_junctions.py` with no stand-in lane; checkpoint `T1` stored |
 
 Steps 1 to 3 need no rebuild of the lines; 2 and 3 are published with a batch by the holder of `rebuild`. Passengers
 (#1183 piece 4) follow step 6.
@@ -311,10 +312,11 @@ Steps 1 to 3 need no rebuild of the lines; 2 and 3 are published with a batch by
   stops at their edge.)
 - **To 3 and 4: yes.** The traffic first in the strips' middle, then across; alpha-7 has passing a stopped vehicle,
   keeping clear of the tram's band and lane changes on streets of two lanes or more.
-- **To 2:** open.
+- **To 2: yes, the road graph and the lanes are the city's.** The footways stay in the tiles until walkers'
+  destinations are simulated: they would be the city's then.
 - **How many:** by density with caps, the walkers' reach lifted to the cars', three levels of one setting (§1).
 
-## Questions for the maintainer
+## The questions asked
 
 1. **The road model: lanes with widths, a vehicle's place along and across its lane (§1), and walkers the same on
    their footways (§3)?** Recommended. The other way is free steering on the surface now: every traffic rule written
