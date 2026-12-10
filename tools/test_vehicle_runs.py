@@ -131,6 +131,26 @@ class Feed(unittest.TestCase):
         self.assertNotIn("timetable", V.observed_for(facts, "1", 7))  # (no list fits: the first, which does not apply)
         self.assertIsNone(V.observed_for(facts, "2", 1))
 
+    def test_a_day_borrows_the_order_of_a_feed_released_on_its_type(self):
+        # (#1201: the feed is released on a Monday; a Saturday-released feed's order holds all of Saturday's trips)
+        sat = ("sat.order.json", [["t1", "t7", "t8", "t4"], ["x9"]])
+        trips, stops, _ = V.load(self.zip, SATURDAY)
+        self.assertEqual(sorted(t.id for t in trips if t.active and t.release), ["t1", "t4"])
+        self.assertEqual(V.choose_layout(trips, [sat]), sat)
+        pcs, n = V.borrowed_pieces(trips, sat[1])
+        self.assertEqual(([[t.id for t in p] for p in pcs], n), ([["t1", "t7", "t8", "t4"]], 4))
+        res = V.runs(trips, stops, XY, FACTS, layout=sat[1])[0]
+        self.assertEqual([([t.id for t in r["trips"]], r["stitched"]) for r in res], [(["t1", "t7", "t8", "t4"], [])])
+        # Monday keeps its own: its release day holds all 6 of its trips, the Saturday order 2
+        trips, *_ = V.load(self.zip, MONDAY)
+        self.assertIsNone(V.choose_layout(trips, [sat]))
+        # an order holding part of the day: its pieces first, the rest by the file (t5 t6 after t1-t4's pieces)
+        pcs, n = V.borrowed_pieces(trips, [["t1", "t2"], ["t3", "t4"]])
+        self.assertEqual(([[t.id for t in p] for p in pcs], n), ([["t1", "t2"], ["t3", "t4"], ["t5", "t6"]], 4))
+        # an order going back in time is cut there
+        pcs, _ = V.borrowed_pieces(trips, [["t2", "t1"]])
+        self.assertEqual([[t.id for t in p] for p in pcs][:2], [["t2"], ["t1"]])
+
     def test_time_going_back_starts_a_piece(self):
         trips, _, _ = V.load(self.zip, MONDAY)
         self.assertEqual([len(p) for p in V.pieces(trips)], [4, 2])  # t5 leaves before t4 arrives
