@@ -843,9 +843,24 @@ def city_supports(root, roads):
     for name in ('curvature', 'structures'):
         if files[name].get('graph') != files['graph']['build']:
             raise SystemExit(f"data/city.{name}.json is of graph {files[name].get('graph')}, the graph is {files['graph']['build']}")
-    survey = survey_of(root)
+    survey = None
+    if os.path.exists(os.path.join(root, 'raw', 'dtm-ti-wms', 'supports.json')):
+        # (the surveyed supports, and on a bridge the lamp posts that carry the wire where no pole of a source stands
+        # near: catenary.bridge_lamps, #1174)
+        import track_graph
+        g = files['graph']
+        pts = catenary.survey_points(root)
+        edges = [[(x, y) for x, y, *_ in track_graph.edge_points(g, e)] for e in range(len(g['edges']['a']))]
+        lamps = catenary.bridge_lamps(catenary.archive_lamps(root), edges, files['structures']['bridges'], pts)
+        print(f"  supports: {len(pts)} surveyed, {len(lamps)} lamp posts on bridges carrying the wire")
+        survey = catenary.Survey(pts + lamps)
+    decks = None
+    if os.path.exists(os.path.join(root, 'data', 'city.dtm.json')):   # (a bridge's poles at its parapet: catenary.deck_edge)
+        with open(os.path.join(root, 'data', 'city.dtm.json'), encoding='utf-8') as fh:
+            decks = catenary.Decks.of(json.load(fh)['areas'])
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
-                                 files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']))
+                                 files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
+                                 decks=decks)
 
 
 def check(city, line, inside=None):

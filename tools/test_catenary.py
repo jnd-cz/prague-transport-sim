@@ -176,6 +176,26 @@ class City(unittest.TestCase):
         on = sorted(o["span"] for o in recs if o["lat"] == C.BRIDGE_LAT)
         self.assertEqual(on, [17, 17, 42, 42, 67, 67])  # (the run's 133, 158 and 183 m; within 4 m of the bridge's ends counts)
 
+    def test_on_a_bridge_the_rules_pole_stands_at_the_decks_edge(self):
+        # (#1174: a deck from y -5 to y 7 over x 100-200, the track on y 0; without the deck, BRIDGE_LAT from the track)
+        g = graph((0, 1, [(0, 0), (100, 0)]), (2, 1, [(200, 0), (100, 0)]))
+        deck = C.Decks.of([{"l": 1, "c": "deck", "r": [[100, -5, 0], [200, -5, 0], [200, 7, 0], [100, 7, 0]]},
+                           {"l": 0, "c": "road", "r": [[0, -20, 0], [300, -20, 0], [300, 20, 0], [0, 20, 0]]}])
+        recs = C.city_records(g, flat(g), [], spans=[[], [[20, 70]]], decks=deck)
+        lats = sorted({(o["side"], o["lat"]) for o in recs if o["edge"] == 1 and 20 <= o["span"] <= 70})
+        # (edge 1 runs west: its left is y < 0; the last 0.2 m step on the deck from 2.3 m, 4.9 and 6.9 m, less EDGE_IN)
+        self.assertEqual(lats, [(-1, 6.6), (1, 4.6)])
+        self.assertTrue(all(-5 < o["y"] < 7 for o in recs if o["edge"] == 1 and 20 <= o["span"] <= 70))
+
+    def test_a_bridges_lamp_posts_carry_the_wire_where_no_pole_of_a_source_stands_near(self):
+        # (#1174: edge 0 along x on y 0, a bridge from 20 to 80 m; a DPP pole at (70, 6))
+        pts = [[(0, 0), (100, 0)]]
+        survey = [(70.0, 6.0, False, {"sid": "ti:1", "source": "dtm-ti-wms"})]
+        lamps = [(40, 8, "on"), (40.5, 8.2, "twin"), (40, 15, "far"), (5, 5, "off the bridge"), (60, 8, "near a pole")]
+        got = C.bridge_lamps(lamps, pts, [[[20, 80]]], survey)
+        self.assertEqual([(q[0], q[1], q[3]["sid"], q[3]["source"]) for q in got], [(40, 8, "on", "dtmpoints:lamp")])
+        self.assertEqual(C.bridge_lamps(lamps, pts, [[]], survey), [])   # (no bridge: no lamp)
+
 
 def sv(*pts):
     """A Survey of (x, y, wall, sid[, label])."""

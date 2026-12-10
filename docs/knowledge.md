@@ -3236,6 +3236,18 @@ Review these when realism matters; most move into the build in M2.
   `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
   its own within 1 m along it, takes an arm from the pole, one a track (a switch's edges that run together are one).
   On batch N's data 815 of the city's 11,256 poles take 964 arms.
+- **A bridge's poles stand at its parapet** (#1174, `tools/catenary.py` `deck_edge`, `bridge_lamps`): the rule stood
+  them 8.4 m from one track (`BRIDGE_LAT`), wherever the deck's edge was. On the eight river bridges with trams 160 of
+  196 poles within 20 m of each bridge's road were the rule's; on Mánesův most its 32 stood at 6.9 m (on the sidewalk)
+  and 9.9 m from the road's axis, the lamp posts on the parapet at 8.3 m. The survey's decks (`data/city.dtm.json` areas of level 1 and more) measure these
+  bridges within 0.5 m of OSM's outlines (15–33 m across): the rule's pole now stands 0.3 m inside the deck's edge,
+  walked out from the track. A bridge's lamp posts carry the wire (the maintainer, 2026-12-02, #277), and were no
+  support of the build: the archive's lamp posts (plain and decorative) within 12 m of a bridge's track with no support
+  of a source within 20 m are now (76 in the city; Trojský most's 104 lamps stay lamps beside its 12 DPP poles). On the
+  eight bridges the rule's poles fell from 160 to 115 and 36 lamp posts carry the wire. The pole review made no card on
+  a bridge (it counted the lamps as supports known); the maintainer's review of where they stand is
+  `tools/bridge_poles_review.py` (`reports/review/bridge-poles.json`, 53 cards over 8.4 km of bridges' track), its
+  answers poles in `data/truth.json` `tractionPoles`.
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the

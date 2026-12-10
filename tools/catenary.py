@@ -42,7 +42,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -I lea
 from geo import ORIGIN, ROOT  # noqa: E402
 from route import Route  # noqa: E402
 
-BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet
+BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet (where the deck's edge is not known: `deck_edge`)
+EDGE_IN = 0.3  # m: on a bridge the rule's pole stands this far inside the deck's edge, on its parapet (#1174)
+LAMP_KODS = (606560, 606570)  # the archive's lamp posts, plain and decorative (tools/features.py KINDS)
+LAMP_REACH = 12.0  # m from a bridge's track: a lamp post there carries the wire (the maintainer, 2026-12-02, #277)
+LAMP_CLEAR = 20.0  # m: a lamp post with a support a source has this near is not one: the bridge's own poles carry it
 TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
 BESIDE, ALONG = 6.5, 16.0  # m across and along a station's heading: one a run before it carries there carries this one too
 TRACK_CLEAR = 2.3  # m from a track centre line: not a place for a pole
@@ -184,7 +188,9 @@ class Rule:
         self.bridges = line.get('spans') or []
         if place is not None:  # (a run of the city's: the tracks, streets, houses and walls are the city's, read once)
             self.tracks, self.roads, self.houses, self.walls = place.tracks, place.roads, place.houses, place.walls
+            self.decks = getattr(place, 'decks', None)
             return
+        self.decks = None
         self.tracks = Segments(10)
         for t in line['tracks']:
             self.tracks.add_line(t.get('smooth') or densify(t['p'], 1.5))
@@ -216,13 +222,32 @@ class Rule:
     def track_dist(self, x, y):
         return self.tracks.dist(x, y)
 
+    def deck_edge(self, s, side):
+        """On a bridge, the rule's pole's lat on one side (+1 left, -1 right) of route position s: EDGE_IN m inside the
+        deck's edge, walking out from the track over the deck (the survey's areas of level 1 and more, `decks`); None
+        where the deck is not known there or reaches past 16 m (BRIDGE_LAT then). On #1174's eight river bridges the
+        rule stood its poles 8.4 m from one track, wherever the parapet was: on Mánesův most 1.6 m past it, over the
+        river."""
+        if self.decks is None:
+            return None
+        on, lat = False, TRACK_CLEAR
+        while lat <= 16.0:
+            x, y = self.offset(s, side * lat)
+            inside = self.decks.inside(x, y)
+            if on and not inside:
+                return round(max(TRACK_CLEAR, lat - 0.2 - EDGE_IN), 2)
+            on = on or inside
+            lat += 0.2
+        return None
+
     def anchor(self, s, side):
         """(wall, lat, x, y) on one side (+1 left, -1 right) of route position s, or None."""
         def at(lat, wall=False):
             x, y = self.offset(s, side * lat)
             return wall, lat, x, y
         if self.on_bridge(s):
-            return at(BRIDGE_LAT)
+            lat = self.deck_edge(s, side)
+            return at(BRIDGE_LAT if lat is None else lat)
         lat = 2.4
         while lat <= 22:
             x, y = self.offset(s, side * lat)
@@ -596,19 +621,88 @@ def tube_runs(structures, join=6.0):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=()):
+class Decks:
+    """The survey's decks (data/city.dtm.json's areas of level 1 and more) as a point test: a bridge's outline, its
+    parapets included (#1174: on the eight river bridges with trams 15-33 m across, within 0.5 m of OSM's outlines)."""
+
+    def __init__(self, polys):
+        import shapely
+        self.polys = [p for p in polys if not p.is_empty]
+        self.tree = shapely.STRtree(self.polys)
+
+    @classmethod
+    def of(cls, areas):
+        import shapely
+        return cls([shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h") or () if len(h) >= 3]).buffer(0)
+                    for a in areas if a.get("l", 0) >= 1 and len(a.get("r") or ()) >= 3])
+
+    def inside(self, x, y):
+        import shapely
+        return len(self.tree.query(shapely.Point(x, y), predicate="intersects")) > 0
+
+
+def bridge_lamps(lamps, pts, spans, survey, reach=LAMP_REACH, clear=LAMP_CLEAR):
+    """The lamp posts that carry the wire on a bridge, as Survey's points (x, y, wall, meta): a bridge's lamp posts carry
+    it (the maintainer, 2026-12-02, #277), and the build stood its rule's poles beside them (#1174). `lamps`: [(x, y,
+    sid)] the archive's (LAMP_KODS); one within `reach` m of a track's bridge (`spans`: per edge [[from, to]] m along it,
+    `pts` the edges' points) and with no support of `survey` (Survey's points) within `clear` m: where a bridge has poles
+    of its own (Trojský most's DPP poles, the ones the maintainer placed), its lamps are lamps. Two within 1 m are one."""
+    import shapely
+    from shapely.ops import substring
+    runs = []
+    for e, rs in enumerate(spans or ()):
+        if len(pts[e]) > 1:
+            line = shapely.LineString(pts[e])
+            runs += [substring(line, u, v) for u, v, *_ in (rs or ()) if v > u]
+    if not runs or not lamps:
+        return []
+    tree = shapely.STRtree(runs)
+    sv = shapely.STRtree([shapely.Point(q[0], q[1]) for q in survey]) if survey else None
+    out, cells = [], {}
+    for x, y, sid in lamps:
+        p = shapely.Point(x, y)
+        if not len(tree.query(p, predicate="dwithin", distance=reach)):
+            continue
+        if sv is not None and len(sv.query(p, predicate="dwithin", distance=clear)):
+            continue
+        k = (math.floor(x), math.floor(y))
+        if any(math.hypot(q[0] - x, q[1] - y) <= 1.0 for i in (k[0] - 1, k[0], k[0] + 1) for j in (k[1] - 1, k[1], k[1] + 1)
+               for q in cells.get((i, j), ())):
+            continue
+        q = (x, y, False, {"sid": sid, "source": "dtmpoints:lamp"})
+        cells.setdefault(k, []).append(q)
+        out.append(q)
+    return out
+
+
+def archive_lamps(root=ROOT, frame=None):
+    """The archive's lamp posts (LAMP_KODS, raw/dtmpoints/city.json): [(x, y, sid)] in the city frame."""
+    from geo import Frame
+    F = frame or Frame()
+    with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as fh:
+        raw = json.load(fh)
+    out = []
+    for f in raw["features"]:
+        if f["attributes"].get("ctmtp_kod") in LAMP_KODS and "geometry" in f:
+            x, y = F.xy(f["geometry"]["y"], f["geometry"]["x"])
+            out.append((float(x), float(y), f"dtmp:{f['attributes']['objectid']}"))
+    return out
+
+
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
     [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`); tubes:
     the tunnels per edge (tube_runs): in one the rule stands no support, the wire hangs from the tube's roof (a pole of
     the rule's stood on the street over Barrandov's tunnels, 44 of them, #1152); a support a source has there stays, a
-    rosette on the tunnel's wall (Trebenicka's 9)."""
+    rosette on the tunnel's wall (Trebenicka's 9). decks: Decks, where a bridge's poles stand at its parapet (deck_edge)."""
     import track_graph
     a, b = graph['edges']['a'], graph['edges']['b']
     pts = [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)] for e in range(len(a))]
     curv, unit, step = curvature['curvature'], 1.0 / curvature['K'], curvature['step']
     place = Rule({'path': pts[0], 'curvature': {'path': [0], 'unit': unit}, 'tracks': [{'p': p} for p in pts],
                   'roads': roads, 'buildings': buildings}, walls)
+    place.decks = decks
     carried, cell = {}, 2 * ALONG
     out, at = [], {}
     made = sorted(runs(a, b, pts), key=lambda r: (-sum(graph['edges']['length'][e] for e, _ in r), r[0][0]))
