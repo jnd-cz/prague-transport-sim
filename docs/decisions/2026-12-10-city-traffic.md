@@ -9,7 +9,7 @@ record](2026-12-09-placement-record.md) (heads, stop lines and contacts are its 
 ## Why
 
 Measured on main `a425a9d7`, data 2026-12-09a. `python -P -E tools/bench/city_lanes.py` (2 min, 0.8 GB) and
-`python -P -E tools/bench/city_traffic.py` (20 s, run alone) print every number here that has no other source named.
+`python -P -E tools/bench/city_traffic.py --t 40` (6 min, run alone) print every number here that has no other source named.
 
 - **Cars and walkers run on a network per line.** `tools/network.py` writes `data/lineN.network.json` (47 MB for the
   five lines); it takes 19.6 s on line 37 and 41.5 s on line 17, 0.9 GB (`--no-write`). A car is a place along a line
@@ -40,23 +40,41 @@ Measured on main `a425a9d7`, data 2026-12-09a. `python -P -E tools/bench/city_la
 | what it reads beside the lane file | nothing | nothing | the carriageway's 0.5 m cells round the player, every step |
 | on the track: (edge, offset) | from the lane's intervals (§5) | the same | projected onto the track graph every step |
 | the rules (junction conflicts, give way, circles of waits, #560) | 1D intervals on paths | the same, with a body's reach across | rewritten on swept shapes |
-| movement and search alone, 300 cars | 0.03 ms a step | 0.03 ms | 0.23 ms |
-| the same, 1,000 cars | 0.10 ms | 0.09 ms | 0.93 ms |
+| movement and search alone, 300 cars | 0.03 ms a step | 0.03 ms | 0.20 ms |
+| the same, 1,000 cars | 0.07 ms | 0.07 ms | 0.88 ms |
+| the same, 4,000 cars | 0.52 ms | 0.54 ms | 5.40 ms |
 
-The stepping cost does not decide it: every model's movement is under a millisecond of the 33 ms step. **The rules
-are the cost.** Today's `Traffic.update` on a grid of 36 junctions 110 m apart (a flat ground, no tram):
+The stepping cost does not decide it: every model's movement is under a millisecond of the 33 ms step up to 1,000
+cars. **The rules are the cost.** Today's `Traffic.update` on a grid of 36 junctions 110 m apart (13.2 lane-km, a
+flat ground, no tram), with walkers on 3.6 km of footway round the nine middle blocks who cross the streets between
+them in front of the cars; the mean ms a step over 40 s, and the cars' mean speed with no walkers:
 
-| cars | 30 | 100 | 300 | 600 |
-|---|---|---|---|---|
-| ms a step, no walkers (mean, p95) | 0.17, 0.4 | 0.50, 0.8 | 2.28, 2.9 | 5.91, 6.3 |
-| ms a step, 90 walkers | 0.23, 0.4 | 0.59, 0.8 | 2.33, 2.5 | 6.28, 6.7 |
+| cars (a lane-km) | 30 (2) | 100 (8) | 300 (23) | 600 (45) | 900 (68) | 1,200 (91) |
+|---|---|---|---|---|---|---|
+| no walkers | 0.14 | 0.46 | 2.47 | 6.11 | 10.84 | 17.26 |
+| 90 walkers (25 a km) | 0.23 | 0.64 | 2.60 | 6.55 | 11.75 | 17.91 |
+| 300 walkers (83 a km) | 0.52 | 1.02 | 3.36 | 7.97 | 12.78 | 19.51 |
+| 600 walkers (167 a km) | 0.88 | 1.65 | 4.61 | 9.57 | 14.85 | 22.03 |
+| 1,200 walkers (333 a km) | 1.68 | 2.81 | 6.93 | 13.19 | 18.90 | 27.48 |
+| the cars' mean speed, km/h | 34 | 30 | 16 | 7 | 0 | 0 |
 
-So 300 cars cost 7 % of a step and 600 cost 18 %, growing faster than the count (20 times the cars, 34 times the
-time). Not in these numbers: the ground under the wheels, which #245 measured at four lookups a car a step; §4
+- **The streets fill before the step does.** At 300 cars the grid is busy (16 km/h, 74 % of the cars moving), at 600
+  it crawls (7 km/h) and from 900 every car stands: 45 cars a lane-km is a jam on a grid with no signals. So the
+  count worth having round the player is 100 to 300 cars, ten times today's 30 at most, for 0.5 to 2.5 ms of the 33.
+- **Cars cost more each as they grow:** 4.6 µs a car at 30 and 100, 8 at 300, 10 at 600, 14 at 1,200.
+- **A walker costs 1.3 µs where cars are few and 1.9 to 6 µs among 100 to 600 cars** (each car looks for walkers
+  ahead; 3 to 9 cars stood held by a walker at any time with 1,200 walkers). 300 walkers add 0.4 to 0.9 ms to a
+  street of 30 to 300 cars, and 600 add 0.7 to 2.1 ms.
+- **300 cars with 600 walkers take 4.6 ms a step (14 %)**; 600 with 1,200 take 13.2 ms (40 %).
+- The game steps 90 walkers at most (`MAX_WALKERS`); the bench steps more by calling its walkers' step once more per
+  further 90. Lifting the limit is §8's step 6.
+
+Not in these numbers: drawing them (#705's frame budget, #251's instanced figures), and the ground under the wheels,
+which #245 measured at four lookups a car a step; §4
 stores the lanes' heights so that it goes. What decides it:
 
-- **Free steering has no rules yet.** The kernel without rules stood still at the junctions: 139 of 300 cars still
-  moved after 20 s, against 282 on lanes. Every rule the five lines' checks hold today (junction order, the tram's
+- **Free steering has no rules yet.** The kernel without rules stood still at the junctions: 37 of 300 cars still
+  moved after 40 s, against 282 on lanes. Every rule the five lines' checks hold today (junction order, the tram's
   give-way, the waits graph) would be written again on swept shapes, and the seeded checks would follow headings in
   floating point.
 - **Lane strips keep those rules** and give what the maintainer asked of #1036: lanes as guides, not rails. A car
@@ -127,7 +145,7 @@ road class goes first, else the car from the right, as today (#560).
 - **A walker's place is (edge, m along, m across).** Across is free within the sidewalk the survey gives the edge
   (`side`, on the 948 km of sidewalks along streets) or the path's width, and walkers keep apart there: #1036's question 7, in the same
   shape as the cars' strip. Its height is its edge's stored height (§4). Free walking over an area (a square, a
-  platform's crowd) costs 0.18 µs a walker a step against 0.009 µs on the graph: 0.05 ms for 300, so a platform's
+  platform's crowd) costs 0.15 µs a walker a step against 0.008 µs on the graph: 0.05 ms for 300, so a platform's
   crowd may spread over the platform's outline (§6).
 - **Crossings are the roads file's one list** (19,474, #16). The build writes on each the lanes it crosses (lane, m)
   and the track places (edge, mm), so a car and a walker at one crossing read one record.
@@ -251,7 +269,7 @@ Steps 1 to 3 need no rebuild of the lines; 2 and 3 are published with a batch by
 
 1. **The road model: lanes with widths, a vehicle's place along and across its lane (§1), and walkers the same on
    their footways (§3)?** Recommended. The other way is free steering on the surface now: every traffic rule written
-   again, 8 times the movement's cost (still under a millisecond), the carriageway's cells read every step.
+   again, 7 to 13 times the movement's cost (under a millisecond up to 1,000 cars), the carriageway's cells read every step.
 2. **The road graph and the lanes are the city's, loaded at start (3.4 MB brotli); the footways and all heights lie
    in the tiles (§4)?** Recommended. It changes the data model's answer 3 for the roads and lanes; the footways
    whole would be 6.2 MB more at start and nothing city-wide reads them.

@@ -4,8 +4,11 @@
 // two-way streets, a ring of footway round each inner block):
 //
 // - `core(...)`: today's rules (src/traffic.js, through tools/bench/scenes.js as the traffic scenes drive it: a flat
-//   ground, no tram, no spawning) with so many cars and up to MAX_WALKERS walkers. Everything the game's traffic step
-//   does but the ground under the wheels (#245 measured that apart).
+//   ground, no tram, no spawning) with so many cars and walkers. Everything the game's traffic step does but the
+//   ground under the wheels (#245 measured that apart). The walkers' rings are joined across the streets between
+//   them (a link walk over the carriageway, as the build's crossings), so walkers cross in front of cars. The game
+//   steps MAX_WALKERS walkers at most (a constant of src/traffic.js): more are stepped here by its own walkers' step
+//   called once more per further MAX_WALKERS of them, while the cars see them all.
 // - `kernels(...)`: only the movement and the search for who is in front, with no rules, for the three road models and
 //   the two walker models the decision weighs:
 //     rail   a car is (lane, s): the car in front is the next on its lane;
@@ -41,6 +44,15 @@ function rings(n, gap, at, m, inset = 6) {
       d = [x0 + inset, y0 + gap - inset], k = walks.length, L = gap - 2 * inset;
     [[a, b], [b, c], [c, d], [d, a]].forEach(([p, q], e) => walks.push({ p: [p, q], link: false, links: [[[k + ((e + 3) % 4), L]], [[k + ((e + 1) % 4), 0]]] }));
   }
+  // a crossing straight on from each block's south side to the next block's, over the street between them (a walker
+  // takes the way on that continues its own, src/traffic.js: so those walking along the south sides cross)
+  const ringOf = (i, j) => ((i - lo) * m + (j - lo)) * 4;
+  for (let i = lo; i + 1 < lo + m; i++) for (let j = lo; j < lo + m; j++) {
+    const A = ringOf(i, j), B = ringOf(i + 1, j), k = walks.length, L = gap - 2 * inset;
+    walks.push({ p: [walks[A].p[1], walks[B].p[0]], link: true, links: [[[A, L]], [[B, 0]]] });
+    walks[A].links[1].push([k, 0]);
+    walks[B].links[0].push([k, 2 * inset]);
+  }
   return walks;
 }
 
@@ -60,17 +72,29 @@ export function core({ cars = 30, walkers = MAX_WALKERS, n = 6, gap = 110, t = 2
     const L = T.laneList.find((l) => l.k === r && l.dir === dir).path.length;
     addCar(T, { road: r, dir, s: 2 + ((c + rand() * 0.6) * (L - 8)) / per, v: 8 + rand() * 5, id: ++id });
   }
-  const W = Math.min(walkers, MAX_WALKERS);
-  for (let w = 0; w < W; w++) addWalker(T, { walk: w % walks.length, s: 4 + rand() * 80, dir: rand() < 0.5 ? 1 : -1, v: 1.1 + rand() * 0.5 });
-  const steps = Math.round(t / STEP), ms = new Float64Array(steps);
+  const W = walkers, rings4 = 36; // (the rings' own pieces: the crossings are entered from them)
+  T.slots = new Array(Math.max(W, MAX_WALKERS)).fill(null);
+  for (let w = 0; w < W; w++) addWalker(T, { walk: w % rings4, s: 4 + rand() * 80, dir: rand() < 0.5 ? 1 : -1, v: 1.1 + rand() * 0.5 });
+  const all = T.slots, steps = Math.round(t / STEP), ms = new Float64Array(steps);
+  let held = 0, onCross = 0;
   for (let k = 0; k < steps; k++) {
     T.game.clock += STEP;
     const t0 = performance.now();
-    T.update(STEP, [0, 0]);
+    T.update(STEP, [0, 0]); // (the cars, and the first MAX_WALKERS walkers)
+    for (let a = MAX_WALKERS; a < all.length; a += MAX_WALKERS) {
+      const part = all.slice(a, a + MAX_WALKERS);
+      T.slots = part;
+      T._updateWalkers(STEP, 0, 0);
+      for (let i = 0; i < part.length; i++) all[a + i] = part[i];
+    }
+    T.slots = all;
     ms[k] = performance.now() - t0;
+    if (k % 30 === 0) { for (const c of T.cars) if (c.active && c.seen?.walker && !(c.vNow > 0.5)) held++; for (const w of all) if (w && w.walk.link) onCross++; }
   }
   const sorted = [...ms].sort((a, b) => a - b);
-  return { cars, walkers: W, steps, mean: ms.reduce((a, b) => a + b, 0) / steps, median: sorted[steps >> 1], p95: sorted[Math.floor(steps * 0.95)],
+  const laneKm = (roads.length * 2 * gap) / 1000, walkKm = walks.reduce((a, w) => a + Math.hypot(w.p[1][0] - w.p[0][0], w.p[1][1] - w.p[0][1]), 0) / 1000;
+  return { cars, walkers: W, steps, carsPerLaneKm: cars / laneKm, walkersPerKm: W / walkKm, heldByWalkers: held / (steps / 30), walkersCrossing: onCross / (steps / 30),
+    meanSpeed: T.cars.filter((c) => c.active).reduce((a, c) => a + (c.vNow || 0), 0) / Math.max(1, T.cars.filter((c) => c.active).length), mean: ms.reduce((a, b) => a + b, 0) / steps, median: sorted[steps >> 1], p95: sorted[Math.floor(steps * 0.95)],
     driving: T.cars.filter((c) => c.active).length, moving: T.cars.filter((c) => c.active && c.vNow > 0.5).length,
     walking: T.slots.filter(Boolean).length };
 }

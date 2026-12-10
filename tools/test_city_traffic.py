@@ -22,7 +22,7 @@ class Stepping(unittest.TestCase):
             self.assertGreater(r["moving"], 30)
             self.assertGreater(r["mean"], 0)
         self.assertEqual([r["walkers"] for r in self.out["core"]], [0, 90])
-        self.assertGreater(self.out["core"][1]["walking"], 80)
+        self.assertGreater(self.out["core"][1]["walking"], 60)
 
     def test_every_model_runs(self):
         k = self.out["kernels"][0]
