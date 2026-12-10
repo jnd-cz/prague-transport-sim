@@ -96,7 +96,7 @@ TOP = """const topBar = async () => {
   const A = window.ride, L = A.ride.line, q = (id) => document.getElementById(id);
   const tr = L.rec.trips.find((x, k, all) => A.ride.s - L.s0 >= x.s0 - 1 && (!all[k + 1] || A.ride.s - L.s0 < all[k + 1].s0 - 1));
   return { top: { line: q('line').textContent, shown: q('line').style.display !== 'none', trip: q('trip').innerText, clock: q('clock').firstChild.textContent,
-    game: A.game.clock, want: tr && tr.line, head: tr && (tr.head || tr.to), bubble: q('rideBox').textContent }, signs: A.posts.userData.signs };
+    game: A.game.clock, want: tr && tr.line, head: tr && (tr.head || tr.to), bubble: q('rideBox').textContent }, signs: A.posts.userData.signs, labels: A.hud.labels || [] };
 };"""
 
 # the run on the autopilot from its first stop through `trips` trips' turns (src/autopilot.js on src/rideGame.js)
@@ -175,6 +175,13 @@ def main_test(base):
         h, m, sec = (int(x) for x in top["clock"].split(":"))
         assert abs((h * 3600 + m * 60 + sec) - top["game"] % 86400) <= 1, top
         assert a["signs"]["stops"] > 10 and a["signs"]["lined"] >= 0.9 * a["signs"]["stops"], a["signs"]
+        # the minimap's stop names: one label per stop name, none over another, inside the map (the user, 2026-12-10)
+        lab = a["labels"]
+        names = [x["name"] for x in lab]
+        assert lab and len(names) == len(set(names)), names
+        assert not [(p["name"], q["name"]) for i, p in enumerate(lab) for q in lab[i + 1:]
+                    if p["x0"] < q["x1"] and q["x0"] < p["x1"] and p["y0"] < q["y1"] and q["y0"] < p["y1"]], lab
+        assert all(x["x0"] >= -2 and x["y0"] >= -2 and x["x1"] <= 442 and x["y1"] <= 442 for x in lab), lab
         browser.close()
     assert errors == [], errors
 

@@ -37,6 +37,11 @@ function put(node, prop, v) {
 // their own, twice the minimap's side, round where the tram was; an update copies its part. It is drawn again once
 // the tram has gone LAYER_REACH from its centre (line 17: 356 tracks of 23,213 points were stroked 30 times a second).
 const MAP_W = 440, MAP_R = 700, LAYER_W = 2 * MAP_W, LAYER_REACH = 0.9 * MAP_R;
+// The stops' names (the user, 2026-12-10): one label per stop name, the stops of one name within GROUP_M m of each other
+// (a stop's platforms on both sides, the run's stop met again on its way back) sharing it; each label placed beside its
+// dots, inside the map, where it covers no other label, no other stop's dot and not the tram, the next stop's first,
+// then the nearest to the tram's; one with no free place, or whose stop is off the map, is left out.
+const GROUP_M = 300, LABEL_H = 20, LABEL_PAD = 2;
 
 export class Hud {
   constructor() {
@@ -51,7 +56,8 @@ export class Hud {
     };
     this.layer = null; // the minimap's tracks: { canvas, data, route, cx, cy }
     this.boxes = new WeakMap(); // a line's tracks -> their boxes (x0, y0, x1, y1 each)
-    this.places = new WeakMap(); // a signal, a switch or a stop -> where it stands, { x, y }
+    this.places = new WeakMap(); // a signal, a switch or a stop -> where it stands, { x, y, s, len }
+    this.widths = new Map(); // a stop's name -> its label's width (px)
   }
 
   show(on) {
@@ -217,11 +223,51 @@ export class Hud {
     return L;
   }
 
-  // where a signal, a switch or a stop stands (it does not move: found once)
+  // where a signal, a switch or a stop stands (it does not move: found once; again where its s moved, or where it lay
+  // past the end of the route made then: a run's stops are kept over the ride's remakes, src/rideGame.js)
   place(route, o, s) {
     let p = this.places.get(o);
-    if (!p) { const q = route.at(s); this.places.set(o, p = { x: q.x, y: q.y }); }
+    if (!p || p.s !== s || (p.len < s && route.length > p.len)) {
+      const q = route.at(s);
+      this.places.set(o, p = { x: q.x, y: q.y, s, len: route.length ?? Infinity });
+    }
     return p;
+  }
+
+  // the stops' labels, one per group of `groups` ({ name, xs, ys (its dots, px), next }), none over another, a dot of
+  // another group (`dots`) or the tram (GROUP_M above)
+  _labels(g, groups, dots, W) {
+    const t0 = W / 2 - 14, taken = [{ x0: t0, y0: t0, x1: t0 + 28, y1: t0 + 28 }]; // (the tram's arrow)
+    const hit = (r, a) => r.x0 < a.x1 && a.x0 < r.x1 && r.y0 < a.y1 && a.y0 < r.y1;
+    for (const G of groups) {
+      G.x0 = Math.min(...G.xs) - 7; G.x1 = Math.max(...G.xs) + 7; G.y0 = Math.min(...G.ys) - 7; G.y1 = Math.max(...G.ys) + 7;
+      G.d = Math.hypot((G.x0 + G.x1) / 2 - W / 2, (G.y0 + G.y1) / 2 - W / 2);
+    }
+    groups.sort((a, b) => b.next - a.next || a.d - b.d);
+    g.textBaseline = 'top';
+    this.labels = []; // (the labels drawn: { name, x0, y0, x1, y1 }, for the page's test)
+    for (const G of groups) {
+      let w = this.widths.get(G.name);
+      if (w === undefined) this.widths.set(G.name, w = g.measureText(G.name).width);
+      const mx = (G.x0 + G.x1) / 2, H = LABEL_H, P = LABEL_PAD;
+      // (beside its dots: right above, right below, left above, left below, above, below)
+      const at = [[G.x1 + 3, G.y0 - H + 6], [G.x1 + 3, G.y1 - 6], [G.x0 - 3 - w, G.y0 - H + 6], [G.x0 - 3 - w, G.y1 - 6], [mx - w / 2, G.y0 - H], [mx - w / 2, G.y1]];
+      const own = (d) => d.g === G;
+      const free = (x, y) => {
+        const r = { x0: x - P, y0: y - P, x1: x + w + P, y1: y + H + P };
+        return !taken.some((a) => hit(r, a)) && !dots.some((d) => !own(d) && hit(r, d)) ? r : null;
+      };
+      const inMap = ([x, y]) => x >= 0 && y >= 0 && x + w <= W && y + H <= W;
+      let best = null;
+      if (!G.xs.some((x, i) => x >= 0 && x <= W && G.ys[i] >= 0 && G.ys[i] <= W)) continue; // (a stop off the map: its dot only)
+      for (const c of at.filter(inMap)) { const r = free(c[0], c[1]); if (r) { best = { c, r }; break; } }
+      if (!best) continue;
+      taken.push(best.r);
+      this.labels.push({ name: G.name, ...best.r });
+      g.fillStyle = G.next ? 'rgba(255,210,74,.95)' : 'rgba(255,255,255,.85)';
+      g.fillText(G.name, best.c[0], best.c[1]);
+    }
+    g.textBaseline = 'alphabetic';
   }
 
   drawMinimap(game) {
@@ -254,17 +300,23 @@ export class Hud {
       g.stroke();
     }
     g.font = '600 20px system-ui';
+    // (the dots, each stop's; the labels, one per stop name near: GROUP_M above)
+    const groups = [], dots = [];
     for (const st of game.stops) {
       const p = this.place(route, st, st.target);
       const x = tx(p.x), y = ty(p.y);
       if (x < -50 || x > W + 50 || y < -50 || y > W + 50) continue;
-      g.fillStyle = st.i === game.nextStop ? '#ffd24a' : '#fff';
+      const next = st.i === game.nextStop;
+      g.fillStyle = next ? '#ffd24a' : '#fff';
       g.beginPath();
       g.arc(x, y, 7, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = 'rgba(255,255,255,.85)';
-      g.fillText(st.name, x + 10, y - 8);
+      let G = groups.find((q) => q.name === st.name && Math.hypot(q.mx - p.x, q.my - p.y) < GROUP_M);
+      if (!G) groups.push(G = { name: st.name, mx: p.x, my: p.y, xs: [], ys: [], next: false });
+      G.xs.push(x); G.ys.push(y); G.next ||= next;
+      dots.push({ g: G, x0: x - 7, y0: y - 7, x1: x + 7, y1: y + 7 });
     }
+    this._labels(g, groups, dots, W);
     // tram
     const h = route.heading(tram.s);
     g.save();
