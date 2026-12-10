@@ -9,9 +9,12 @@ data/city.junctions.json or the city's tiles).
   one controller by their pantographs, each gets its go, never both where they conflict, and no call is left
   when both have checked out; a
   tram group that goes on demand shows stop until a tram standing at its line calls by hand.
-- **A run among the day's trams** (line 23's route, 10 min of the game): the heads along the route are lit, the
+- **A run among the day's trams** (line 23's route, 10 min of the game): every junction's head within sight stands
+  and is lit, on our track and the others, the
   autopilot and the others pass none at stop, no two trams stand one inside another, no two conflicting groups are open
   together, and no tram is left standing.
+- **Not through one another** (line 23's route): driven by hand into the tram standing ahead, ours stops at its tail
+  and the run loses the line game's 300 points once.
 - **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
 """
@@ -112,23 +115,72 @@ MODULE = """async () => {
     for (let t = 0; t < 1500 && !after; t++) { Y.step(0.1); after = Y.aspect(dem) === 'go'; }
     out.goBefore = before; out.goAfter = after;
   }
+  // a stretch at the limits (src/cityRuns.js runProfile): 300 m at 36 km/h from a stand to a stand, 1 m/s² up and down
+  const { runProfile } = await import('/src/cityRuns.js');
+  const P = runProfile({ at: () => 36 }, 100, 400);
+  let mono = true, vmax = 0;
+  for (let t = 0.5; t <= P.total + 1; t += 0.5) { const d = P.pos(t) - P.pos(t - 0.5); if (d < -1e-6) mono = false; vmax = Math.max(vmax, d / 0.5); }
+  out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
+  // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
+  const T = window.ride.trams;
+  if (T) {
+    const line = (x0, y0, dx, dy, n, k0 = 0) => Array.from({ length: n }, (_, i) => [x0 + dx * (i + k0) * 2, y0 + dy * (i + k0) * 2]);
+    const mk = (id, body, way, more = {}) => ({ id: { line: id, run: 1 }, pts: body, way, held: false, sigRoom: Infinity, ...more });
+    // a from the west 20 m before the crossing at (0, 0), b from the south 40 m before it
+    const a = mk('a', line(-20, 0, -1, 0, 8), line(-20, 0, 1, 0, 60, 1)), b = mk('b', line(0, -40, 0, -1, 8), line(0, -40, 0, 1, 60, 1));
+    // (a is before b in the order: b waits for it, not a for b; nor b for an a that stands, has a head at stop before
+    // the crossing, or is far off with b the nearer; a waits for a b too near to stop)
+    const far = mk('a', line(-200, 0, -1, 0, 8), line(-200, 0, 1, 0, 150, 1));
+    out.way = { first: T._giveWay(a, b), second: T._giveWay(b, a), firstStands: T._giveWay(b, { ...a, held: true }),
+      red: T._giveWay(b, { ...a, sigRoom: 10 }), firstFar: T._giveWay(b, far), committed: T._giveWay(a, { ...b, v: 12 }),
+      // (b on the crossing: a waits before it)
+      inIt: T._giveWay(a, mk('b', line(0, 6, 0, -1, 8), line(0, 6, 0, 1, 60, 1))) };
+  }
   return out;
+}"""
+
+# driven into the tail of the tram ahead, by hand
+BUMP = """async () => {
+  const A = window.ride, G = A.game, T = A.trams, R = A.ride;
+  const { Autopilot } = await import('/src/autopilot.js');
+  A.paused = true;
+  A.pilot = new Autopilot();
+  let gap = null;
+  for (let i = 0; i < 60000 && G.onRun && !G.finished; i++) {
+    A.step(1 / 30);
+    gap = T.gapAhead(R.route, R.s);
+    if (gap !== null && gap < 40 && T.aheadOf && T.near.get(T.aheadOf)?.v < 0.1) break;
+  }
+  if (gap === null || gap >= 40) return { found: false };
+  const before = G.collisions || 0, pen = G.penalties.collision || 0;
+  A.pilot = null;
+  let least = gap, steps = 0;
+  for (; steps < 600; steps++) {
+    if (!G.touching) A.tram.v = Math.max(A.tram.v, 4);
+    A.step(1 / 30);
+    const g = T.gapAhead(R.route, R.s);
+    if (g === null) break;   // (it drove off)
+    least = Math.min(least, g);
+    if (G.touching && steps > 60) break;
+  }
+  return { found: true, gap, least, touching: !!G.touching, v: A.tram.v, collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
 }"""
 
 # the heads along the route lit (their lamps' colour, src/models.js makeTramSignal), after the frame drew them
 HEADS = """async () => {
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   const A = window.ride;
-  let lit = 0, near = 0;
+  let lit = 0, ours = 0, other = 0;
+  const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
-    const o = A.game.sigs.get(key);
-    if (!o || Math.abs(o.s - A.ride.s) > 1000) continue;
-    near++;
+    if (A.game.sigs.has(key)) ours++; else other++;
     let n = 0;
     m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
-    if (n) lit++;
+    // (the end of go blinks: dark for half a second)
+    const o = A.game.sigs.get(key);
+    if (n || A.junctions.show(o ? o.jn : m.userData.head).blink) lit++;
   }
-  return { heads: A.heads.length, near, lit, dropped: A.lists.signals.filter((x) => x.drop).length, placed: A.lists.signals.length };
+  return { heads: A.heads.size, ours, other, lit, missing: want.filter((h) => !A.heads.has(h.key)).length, within450: want.length };
 }"""
 
 # driven past the head at stop it stands at, by hand
@@ -195,6 +247,19 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(r["goBefore"], 0, "a tram group on demand went with nobody calling")
         self.assertTrue(r["calledByHand"])
         self.assertTrue(r["goAfter"], "called by hand, it never went")
+        p = r["profile"]
+        self.assertAlmostEqual(p["total"], 40.0, delta=0.6)   # (300 m / 10 m/s + 10 m/s / 1 m/s²)
+        self.assertAlmostEqual(p["half"], 150.0, delta=1.0)
+        self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
+        self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
+        w = r["way"]
+        self.assertIsNone(w["first"], "the first in the order gave way")
+        self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")
+        self.assertIsNone(w["firstStands"], "it waits for one that stands")
+        self.assertIsNone(w["red"], "it waits for one with a head at stop before the crossing")
+        self.assertIsNone(w["firstFar"], "it waits for one far off")
+        self.assertTrue(w["committed"] is not None and 12 <= w["committed"] <= 20, f"the first waits for one too near to stop: {w}")
+        self.assertTrue(w["inIt"] is not None and 12 <= w["inIt"] <= 20, f"one on the crossing: {w}")
 
     def test_2_run_among_the_trams(self):
         self.open("23")
@@ -214,9 +279,11 @@ class CitySignals(unittest.TestCase):
         self.assertGreaterEqual(r["nearMax"], 5)
         self.assertGreaterEqual(r["controllers"], 5)
         self.assertLess(r["lateMax"], 240, f"a tram left standing: {r['latest']}")
-        self.assertEqual(h["heads"], h["placed"] - h["dropped"], "a dropped signal's head stands, or a live one's does not")
-        self.assertGreater(h["near"], 0)
-        self.assertEqual(h["lit"], h["near"], "a head near the tram shows no aspect")
+        self.assertGreater(h["within450"], 0)
+        self.assertEqual(h["missing"], 0, "a junction's head within 450 m of the tram does not stand")
+        self.assertGreater(h["other"], 0, "no head of another track stands")
+        self.assertEqual(h["lit"], h["heads"], "a head shows no aspect")
+        self.assertEqual(r["collisions"], 0, "the autopilot drove into a tram")
 
     def test_3_passed_at_stop(self):
         self.open("37")
@@ -229,6 +296,18 @@ class CitySignals(unittest.TestCase):
         self.assertGreater(r["stoodAt"], 2.5, "it stands past the stop point (3 m before the head)")
         self.assertEqual((r["passed"], r["penalty"], round(r["lost"])), (1, 200, 200))
         self.assertTrue(r["key"])
+
+    def test_4_into_the_tram_ahead(self):
+        self.open("23")
+        r = self.page.evaluate(BUMP)
+        print(f"\n  driven into the tram ahead: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        if not r["found"]:
+            self.skipTest("no tram stood ahead on our track on the whole run")
+        self.assertTrue(r["touching"])
+        self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
+        self.assertEqual((r["collisions"], round(r["lost"])), (1, 300))
+        self.assertLess(r["v"], 0.2)
 
 
 if __name__ == "__main__":

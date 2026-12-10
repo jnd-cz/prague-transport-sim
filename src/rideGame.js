@@ -38,6 +38,7 @@ const IRON_REACH = 40;  // m ahead the driver walks to a switch with the iron (s
 const COARSE = 10;      // m between the points of our route on the minimap
 const STAND = 15;       // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const SIGNAL_PENALTY = 200; // points for a head passed at stop (src/game.js)
+const COLLISION_PENALTY = 300; // points for a collision (src/game.js _collision)
 
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
@@ -363,7 +364,31 @@ export class RideGame {
   }
   heatingDraws() { return this.climate.saloon > 0 || this.climate.cab > 1; }
   // m from our front to the tail of the nearest of the timetable's trams ahead on our track, or null (src/game.js)
-  tramAheadGap() { return this.trams ? this.trams.gapAhead(this.ride.route, this.tram.s) : null; }
+  // (or to where one on a merging or crossing track is in our way)
+  // (and where we give way to one whose way shares a stretch with ours: src/cityTrams.js, right of way)
+  tramAheadGap() {
+    if (!this.trams) return null;
+    const room = this.trams.roomAhead(this.ride.route, this.tram.s, this.tram.v), give = this.trams.yieldAhead(this.tram.s);
+    return room === null ? give : give === null ? room : Math.min(room, give);
+  }
+
+  // Our tram against the timetable's (#1195): it does not drive into one. Touching one (its tail on our track, or its
+  // body in our way at a merge or a crossing) it stands; driven into one at more than a walking pace it is a
+  // collision, with the line game's points on a run (src/game.js _collision)
+  _stepTrams() {
+    if (!this.trams) return false;
+    const tram = this.tram, room = this.trams.roomAhead(this.ride.route, tram.s, tram.v);
+    if (room === null || room > 0.3) { if (room === null || room > 2) this.touching = false; return false; }
+    if (tram.v > 1.4 && !this.touching) {
+      this.audio.emit('crash');
+      this.collisions = (this.collisions || 0) + 1;
+      if (this.onRun) this.penalty('collision', COLLISION_PENALTY, t('msg.collision', { what: t('obj.tramAhead', { line: this.trams.aheadOf?.line ?? '' }) }));
+      else this.msg(t('msg.collision', { what: t('obj.tramAhead', { line: this.trams.aheadOf?.line ?? '' }) }), 'bad', 5);
+    }
+    this.touching = true;
+    if (tram.v > 0) tram.v = 0;
+    return true; // (held: the drive is cut while it touches)
+  }
   doorwayClear() { return this.onRun; } // (no passengers yet: on a run the doorway is clear, #1183 question 1)
   get atPlatform() { return false; }
 
@@ -469,6 +494,7 @@ export class RideGame {
     tram.loadW = ([0, 3000, 10000][this.climate.saloon] * tram.cars + [0, 0, 2000, 4000][this.climate.cab]) * (input.cutout ? 0 : 1);
     tram.buttonA = input.switchBtn && tram.eq.buttonLive ? tram.voltage / 5.5 : 0;
     const radius = R.radiusAt(tram.s - 4), prevS = tram.s;
+    if (this._stepTrams()) tram.forcedStop = true;
     tram.update(dt, { grade: R.grade(tram.s - tram.length / 2), radius, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
     // held at the track's end
     if (tram.s >= R.end - 0.5 && tram.v > 0) {

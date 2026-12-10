@@ -40,6 +40,7 @@ import { Tram, PANTO_FROM_FRONT } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, makeStopSign, makeTramSignal, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
+import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet } from './cityRuns.js';
@@ -196,7 +197,27 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   } catch (e) { console.warn('free ride: the junctions not read, no signal shows an aspect', e); }
   const posts = new THREE.Group();
   world.add(posts);
-  let heads = []; // [a signal's key, its head's model]
+  // The tram heads (#1195): with the junctions read, every head of theirs within HEADS_NEAR m of the tram, on whatever
+  // track, each at its stop line on the right of its own way; without them, the route's own, unlit
+  const heads = new Map(); // a head's key -> its model
+  const headGroup = new THREE.Group();
+  world.add(headGroup);
+  const HEADS_NEAR = 500, HEADS_AWAY = 600;
+  const lookHeads = (x, y) => {
+    for (const h of junctions.heads) {
+      const d = Math.hypot(h.x - x, h.y - y), m = heads.get(h.key);
+      if (m && d > HEADS_AWAY) { headGroup.remove(m); heads.delete(h.key); }
+      if (m || d > HEADS_NEAR) continue;
+      const a = graph.pointAlong(h.edge, 0, Math.max(0, h.off - 1)), b = graph.pointAlong(h.edge, 0, h.off + 1);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = (b[0] - a[0]) / l * h.dir, hy = (b[1] - a[1]) / l * h.dir;
+      const o = makeTramSignal(), lat = -2.4;
+      o.position.set(h.x - hy * lat, ride._z(h.edge, h.off), -(h.y + hx * lat));
+      o.rotation.y = Math.atan2(-hx, hy);
+      o.userData.head = h;
+      headGroup.add(o);
+      heads.set(h.key, o);
+    }
+  };
   // a stop's post where the front stops, a signal's head at its stop line, on the track's right
   const stand = (obj, s, lateral, lift) => {
     const o = ride.offset(s, lateral);
@@ -221,8 +242,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     }
     posts.userData.signs = { stops: lists.stops.length, lined }; // (for the page's test)
     // (a signal the build dropped stands no head, as in the line game: src/game.js `live`)
-    heads = [];
-    for (const g of lists.signals) if (!g.drop) { const m = makeTramSignal(); stand(m, g.s, -2.4, 0); heads.push([g.key, m]); }
+    if (!junctions) for (const g of lists.signals) if (!g.drop) stand(makeTramSignal(), g.s, -2.4, 0);
   };
   if (lists) setPosts();
 
@@ -230,8 +250,11 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const hm = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get('time') || '');
   let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? run.trips[0].dep - 60 : 8 * 3600;
   let trams = null;
+  // (m to the head at stop our tram would stand at, or Infinity: the others' right of way reads it)
+  const sigRoom = () => { const g = gameRef.game?.signals.find((x) => x.s > ride.s); return g && g.state === 'stop' ? g.s - ride.s : Infinity; };
+  const gameRef = { game: null };
   if (wantTrams && dayCtx) try { const pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : tram.length), run?.run,
-    { junctions, player: () => ({ route: ride.route, s: ride.s, length: tram.length }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+    { junctions, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }) }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
   let guide = null;
@@ -253,11 +276,12 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, opts: { assist }, junctions });
   game.trams = trams;
+  gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
   let lookedAt = -Infinity;
   const stepJunctions = (h) => {
     if (!junctions) return;
-    if (Math.abs(time - lookedAt) >= 0.5) { lookedAt = time; const q = ride.at(ride.s); junctions.look(q[0], q[1]); }
+    if (Math.abs(time - lookedAt) >= 0.5) { lookedAt = time; const q = ride.at(ride.s); junctions.look(q[0], q[1]); lookHeads(q[0], q[1]); }
     if (h > 0) junctions.step(h);
   };
   stepJunctions(0);
@@ -457,7 +481,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     model.visible = view.chase; // (the cab view draws its frame, not the car round the eye)
     trams?.pose();
     // (the heads' aspects, where a controller runs)
-    if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key); if (o) m.userData.set(o.show.aspect, o.show); }
+    // (a head of our route shows the way our route takes past it)
+    if (junctions) for (const [key, m] of heads) { const o = game.sigs.get(key), sh = junctions.show(o ? o.jn : m.userData.head); m.userData.set(sh.aspect, sh); }
     poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt, t: clock });
     if (view.chase) hud.panel.setLook(0);
     else {
@@ -491,9 +516,10 @@ const clockOf = (t) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, Math.floo
 // the game's, src/timetables.js dayTimetable); without one, the game's (data/tram.gtfs.zip) on its first day.
 async function readDay(load, graph, date) {
   const get = async (u) => { const r = await load.get(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r; };
-  const [rs, sp, tr, dp, st, zip] = await Promise.all(['data/city.routes.json', 'data/city.speeds.json', 'data/truth.json',
-    'data/city.depots.json', 'data/city.stops.json', 'data/tram.gtfs.zip'].map(get));
-  const [routes, speeds, truth, depots, stops] = await Promise.all([rs, sp, tr, dp, st].map((r) => r.json()));
+  const [rs, sp, tr, dp, st, zip, lm] = await Promise.all(['data/city.routes.json', 'data/city.speeds.json', 'data/truth.json',
+    'data/city.depots.json', 'data/city.stops.json', 'data/tram.gtfs.zip', 'data/city.limits.json'].map(get));
+  const [routes, speeds, truth, depots, stops, limits] = await Promise.all([rs, sp, tr, dp, st, lm].map((r) => r.json()));
+  checkLimits(limits, graph.build);
   for (const [u, d] of [['city.routes.json', routes], ['city.speeds.json', speeds], ['city.depots.json', depots]]) {
     if (d.graph !== graph.build) throw new Error(`data/${u} is of graph build ${d.graph}, data/city.graph.json is ${graph.build}`);
   }
@@ -518,14 +544,15 @@ async function readDay(load, graph, date) {
     rests = await rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
-  return { routes, speeds, truth, depots, stops, day, rests, ways: new Ways(graph, speeds.dir, places) };
+  return { routes, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), the near ones driven (src/cityTrams.js); `mine`: the player's
 // run (its vehicles are the player's tram, not among these)
-function timetableTrams({ routes, truth, day, rests, ways }, graph, ride, world, length, mine = null, opts = {}) {
+function timetableTrams({ routes, truth, day, rests, ways, limits }, graph, ride, world, length, mine = null, opts = {}) {
   const others = mine ? { ...day, runs: day.runs.filter((r) => r !== mine) } : day;
-  const fleet = new Fleet(ways, routes.routes, others, { rests, single: truth.singleCars });
+  // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)
+  const fleet = new Fleet(ways, routes.routes, others, { rests, single: truth.singleCars, limits });
   const t0 = performance.now(), w = fleet.restStats().all;
   console.log(`free ride: ${fleet.vehicles.length} vehicles of ${day.date}'s timetable (read in ${day.ms} ms, planned in ${Math.round(performance.now() - t0)} ms); ` +
     `${w.stands} waits on the termini's tracks: ${w.preferred} on their line's, ${w.moved} moved to another, ${w.held} held behind one leaving later ` +

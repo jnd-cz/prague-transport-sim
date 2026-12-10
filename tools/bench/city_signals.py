@@ -5,7 +5,7 @@ pinned feed's first day from the line game's first stop to its last (the one lea
 line whose route the feed has no such trip of takes the trip of that line from the first stop that runs furthest.
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
-    python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M]
+    python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
 
 Per run: heads passed, heads the tram stood at and the seconds there, the seconds held by what the autopilot stopped
 for (the line game's `stops` check counts `held.signal` the same way), heads passed at stop (ours, the others'), calls
@@ -129,6 +129,7 @@ def row(r):
             f" passed at stop: ours {r['passedAtStop']}, others {r['othersAtStop']}; by hand {r['byHand']}; overlaps {r['overlaps']} s, conflicting groups open {r['conflictsOpen']} s;"
             f" stops {r['stops']['served']}/{r['stops']['done']} (needed {r['stops']['needed']}), late mean {r['devMean']} s, max {r['devMax']} s;"
             f" near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), their longest stands at a head {r['otherWaits'][:3]};"
+            f" stood before a crossing tram {r['crossHeld']} s, stops served from behind {r['servedBehind']}, our collisions {r['collisions']};"
             f" {r['controllers']} controllers; {r['wallS']} s")
 
 
@@ -139,10 +140,11 @@ def main(argv=None):
     ap.add_argument("--time", default="08:00")
     ap.add_argument("--trams", default="1")
     ap.add_argument("--in-back", type=float, default=0.0, help="m every check-in contact is read further back")
+    ap.add_argument("--secs", type=float, default=7200.0, help="s of the game's time a run may take (a run not done by then says so)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     hh, mm = a.time.split(":")
-    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back)
+    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs})
     for e in out.get("errors", []):
         print("page error:", e)
     if a.json:
@@ -150,7 +152,7 @@ def main(argv=None):
         with open(a.json, "w", encoding="utf-8", newline="\n") as f:
             json.dump(out, f, indent=1)
             f.write("\n")
-    bad = [r for r in out["runs"] if "error" in r or not r["done"] or r["passedAtStop"] or r["othersAtStop"] or r["overlaps"] or r["conflictsOpen"]]
+    bad = [r for r in out["runs"] if "error" in r or not r["done"] or r["passedAtStop"] or r["othersAtStop"] or r["overlaps"] or r["conflictsOpen"] or r["collisions"]]
     return 1 if bad or out.get("errors") else 0
 
 

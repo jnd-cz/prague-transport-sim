@@ -10,8 +10,10 @@
 // go), `waits` the seconds at each of them, `byHand` calls by hand (no call lit after 10 s; every tram's), `overlaps`
 // the seconds two trams near stood or drove one inside another on one track (ours among them), `conflictsOpen` the
 // seconds two conflicting groups of one controller were open together, `lateMax` the most a near tram was behind its
-// timetable (`latest`: which, and what held it), `otherWaits` the longest stands of the others at a head, and the
-// run's stops as the page's test reads them.
+// timetable (`latest`: which, and what held it), `otherWaits` the longest stands of the others at a head, `crossHeld`
+// the seconds the others stood before a tram on a merging or crossing track, `servedBehind` the stops one of them
+// served standing behind another on the platform, `collisions` ours with another tram, and the run's stops as the
+// page's test reads them.
 // opts: `secs` of the game's time at most; `untilRed`: it ends with our tram standing at a head at stop.
 export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infinity, untilRed = false } = {}) {
   const A = window.ride, G = A.game, R = A.ride, L = R.line, T = A.trams, J = A.junctions;
@@ -23,7 +25,7 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   const goal = L.s0 + L.rec.trips[0].s1 - 1, t0 = G.clock, s0 = R.s, wall = performance.now();
   const res = { trip: L.rec.trips[0].id, line: L.rec.trips[0].line, from: L.rec.trips[0].from, to: L.rec.trips[0].to, km: 0, minutes: 0,
     signals: 0, metStop: 0, waits: [], held: {}, passedAtStop: 0, othersAtStop: 0, byHand: 0, overlaps: 0, conflictsOpen: 0, latest: null,
-    lateMax: 0, nearMax: 0, controllers: 0, otherWaits: [], aspects: {}, atRed: false, done: false };
+    lateMax: 0, crossHeld: 0, servedBehind: 0, collisions: 0, nearMax: 0, controllers: 0, otherWaits: [], aspects: {}, atRed: false, done: false };
   const stood = new Map(); // a signal's key -> s it stood there
   let steps = 0, lastSecond = -Infinity;
   const hand = J.stand;
@@ -49,6 +51,7 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
       for (const [v, n] of T.near) {
         if ((n.late || 0) > res.lateMax) { res.lateMax = n.late; res.latest = `${v.line}/${v.run} ${n.move.kind}, held by ${n.why}`; }
         // (its stand at a head: the longest are kept)
+        if (n.why === 'cross' && n.v < 0.1) res.crossHeld += h;
         if (n.why === 'signal' && n.v < 0.1) n.benchStood = (n.benchStood || 0) + h;
         else if (n.benchStood) { res.otherWaits.push(Math.round(n.benchStood)); n.benchStood = 0; }
       }
@@ -70,6 +73,7 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
       for (const c of J.ctl.values()) for (const [a, m] of c.J.conf) for (const b of m.keys()) if (a < b && c.J.open(a) && c.J.open(b)) res.conflictsOpen++;
     }
     res.controllers = Math.max(res.controllers, J.ctl.size);
+    if (T) for (const n of T.near.values()) if (n.served) { res.servedBehind += n.served; n.served = 0; }
   };
   await new Promise((resolve) => {
     const tick = () => {
@@ -96,6 +100,8 @@ export async function run({ h = 1 / 30, chunk = 600, limit = 400000, secs = Infi
   res.others = T ? T.redRuns.slice(0, 8) : [];
   res.otherWaits = res.otherWaits.sort((a, b) => b - a).slice(0, 8);
   res.lateMax = Math.round(res.lateMax);
+  res.crossHeld = Math.round(res.crossHeld);
+  res.collisions = G.collisions || 0;
   res.stops = { done: stops.length, served: stops.filter((x) => x.served).length, needed: stops.filter((x) => !x.request).length };
   const devs = G.log.filter((x) => x.dev !== undefined).map((x) => x.dev);
   res.devMean = devs.length ? Math.round(devs.reduce((a, v) => a + v, 0) / devs.length) : null;

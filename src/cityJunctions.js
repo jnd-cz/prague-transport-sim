@@ -46,6 +46,7 @@ export class CityJunctions {
     Object.assign(this, { placement, graph, seed });
     this.byHead = new Map();   // a tram head's id -> [its controller's record, its group]
     this.recs = [];            // the records with a tram group: { rec, x, y } (where its tram heads' stop lines lie)
+    this.heads = [];           // every tram head: { key, ctl, g, goDir, edge, off, dir, x, y } (its stop line's place)
     const placed = new Map(placement.signals.map((d) => [keyOf(d), d]));
     for (const rec of file.junctions) {
       let n = 0, x = 0, y = 0;
@@ -55,6 +56,7 @@ export class CityJunctions {
         if (!d) continue;
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
+        if (!d.drop) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
@@ -100,8 +102,9 @@ export class CityJunctions {
     }
   }
 
-  // A route's signals with a junction, by s: [{ s (the stop line), key, cross, goDir, distant, ctl, g }], and its
-  // check-in and check-out points; read once a route
+  // A route's signals with a junction, by s: [{ s (the stop line), key, cross, goDir, distant, ctl, g }], its
+  // check-in and check-out points, and the placement's stops along it (`stops`: each with its platform's ends p0, p1 at
+  // the route's s where the placement has them); read once a route
   bind(route) {
     let b = this.routes.get(route);
     if (b) return b;
@@ -117,7 +120,7 @@ export class CityJunctions {
     }
     signals.sort((a, c) => a.s - c.s);
     points.sort((a, c) => a.s - c.s);
-    b = { along, signals, points };
+    b = { along, signals, points, stops: along.stops(this.placement.stops) };
     this.routes.set(route, b);
     return b;
   }

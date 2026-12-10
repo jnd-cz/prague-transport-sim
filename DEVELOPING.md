@@ -1087,9 +1087,14 @@ of the player runs its controller (`src/junction.js`, bound by `src/cityJunction
 for every tram through it. Each tram's pantographs call it and check out on the tram's own route; `&seed=N` fixes
 the controllers' phases (a stream per controller, so the phase does not depend on which were made first). The ride's
 game lists the route's signals for the autopilot and the heads (`src/rideGame.js`): the line game's rules, 200 points
-for a head passed at stop on a run. The timetable's trams stop at a head at stop and behind a tram ahead on their
-track, ours too (`src/cityTrams.js`); one held up runs its own timetable time 1.15 times as fast until it has caught
-up. A tram asks for the switches ahead only as far as the tram before it. No cars or walkers are on the page yet
+for a head passed at stop on a run. Every junction's head within 500 m stands and is lit, on whatever track.
+The timetable's trams drive each stretch at the track's limits (`data/city.limits.json`, `src/cityRuns.js`
+`runProfile`: median 30.7 km/h moving, 83 % of the limit, against 18.9 km/h when the stretch was spread over its
+time) and wait at the stop for their departure; a late one stands 15 s there and goes. They stop at a head at stop,
+behind a tram ahead on their track and before one in their way on another (a merge, a crossing, a single track:
+`src/cityTrams.js`, right of way), ours too; our tram stops at one it touches, a collision at more than a walking
+pace (300 points on a run). The second tram at a stop serves it from behind the first where it fits the platform
+(D 1/2 § 27.6). A tram asks for the switches ahead only as far as the tram before it. No cars or walkers are on the page yet
 (#1190 to #1193): their groups keep their stages in each program, so a tram still waits out a car stage nobody
 drives in. `python -P -E tools/test_city_signals.py` holds the module and a run among the day's trams;
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
