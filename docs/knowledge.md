@@ -44,7 +44,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   those of 11-06), 3,385 register trees on the survey's carriageways, seen in the free ride (#1155, 2026-12-08;
   orthophotos of Na Maninách, Rohanské nábřeží, Kardašovská). Since #1155 the register is asked for lat/lon and
   **every build of the trees holds them to the tree rows** (`tools/tree_fit.py`: a build whose trees fit the rows
-  better at a shift stops). The tree rows and the archived DTM street points are right as
+  better at a shift stops). **The new publication holds a tree in several records** (fetched 2026-12-08; #1199): of
+  143,500 single-point tree records 94,232 pairs lie on one spot under different `objectid`, most differing in
+  `aktualizace` alone, some 2,500 more pairs 0.05–0.5 m apart; `id_strom` is no identity (none on 59,330 records,
+  3,407 ids on records 10 m or more apart). The build's one plant a 1.5 m cell takes out those on one spot, and since
+  #1199 two trees stand no nearer than half the larger one's crown radius (`tools/tile_trees.py` `thin`: the
+  register's before a row's sample before a wood's; bushes stand together): of the 102,847 trees of data 2026-12-09a
+  4,276 go (rebuilt: 98,571 trees), the pairs of trees under 2 m fall from 3,335 to 128 and the trees with another
+  within 2 m from 6,060 to 251 (the woods' trees, 45,985, were put in with no look at the register's: 792 pairs under
+  3 m, now 312). The tree rows and the archived DTM street points are right as
   lat/lon (asking those for S-JTSK puts them 6–10 m off: −6.24, −7.67 m at Trojanova; naming a
   `datumTransformation` makes it 170–300 m, 2026-11-05, #258). A new Geoportál layer gets measured both ways
   before use. The current DTM's JVF packages (DI, TI, ZPS) are S-JTSK natively.

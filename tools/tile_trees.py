@@ -16,6 +16,9 @@ Used by tools/tile_objects.py; no command of its own.
 - a crown that reaches into the trams' band (TRAM_BAND m from a track) starts WIRE_CLEAR m over the rail there, on a
   bare trunk, taller (LIFT_TALL) and wider (LIFT_WIDE).
 
+And one of the build's own (`thin`, the maintainer, 2026-12-10): two trees stand no nearer than APART of the larger
+one's crown radius, the register's before a row's before a wood's; bushes and containers stand together as they are.
+
 **A wood's trees** (wood_trees(), #1145): the register covers streets and parks, not woods, and a line's world filled
 OSM's woods itself (src/trees.js: a tree per 90 m2 of a wood's ring, 400 a wood at most, at random places of its
 box). Here each wood gets the same number, min(WOOD_MOST, area / WOOD_AREA), on a grid of that spacing over the
@@ -52,6 +55,7 @@ CROWN_MIN = 0.8    # m: the narrowest crown radius next to a facade
 ROW_DUP = 4.0      # m: a row sample this near a register tree is that tree
 ROW_SNAP = 5.0     # m: how far a row sample on a carriageway may move off it
 CELL = 1.5         # m: one plant per cell
+APART = 0.5        # of the larger crown's radius: two trees' trunks stand no nearer (`thin`: 2.1 m at the median crown)
 ROOF_CELL = 4.0    # m: the roofs' grid
 TOP_AT_1 = 5.4 + 1.4 * CROWN   # m: a crown's top over the ground at size 1
 CANOPY = 3.0       # m round the trunk the surface model is read (at half of it too)
@@ -259,7 +263,7 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
             w *= 0.85
         return 0.0
 
-    out = []
+    out, said = [], {}   # (said: a tree's place in `out` -> what the log says of it, once it is known to stand: `thin`)
     for (x, y, kind), z, h in zip(kept, Z.tolist(), H.tolist()):
         if not math.isfinite(z):
             log["off the tiles' ground"] += 1
@@ -285,6 +289,7 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
         R, half = CROWN * 1.1 * k, CROWN * 1.4 * k
         b = 5.4 * k - half
         w = fit(x, y, z + b, R)
+        keys = []
         if w and d - R * w < TRAM_BAND:
             rail = tracks.rail(x, y)
             rail = z if rail is None else rail
@@ -292,14 +297,51 @@ def plant(trees, ground, roofs, tracks, surface=None, canopy=None):
                 b, half, R = rail + WIRE_CLEAR - z, half * LIFT_TALL, R * LIFT_WIDE
                 w = fit(x, y, z + b, R)
                 if w:
-                    log["lifted over the wire"] += 1
+                    keys.append("lifted over the wire")
         if not w:
             log["no room at a facade"] += 1
             continue
         if w < 1:
-            log["narrowed at a facade"] += 1
-        log["trees raised to the model's height" if measured else "trees by their place"] += 1
+            keys.append("narrowed at a facade")
+        keys.append("trees raised to the model's height" if measured else "trees by their place")
         if kind == WOOD:
-            log["a wood's trees"] += 1
+            keys.append("a wood's trees")
+        said[len(out)] = keys
         out.append([round(x, 2), round(y, 2), kind, round(z, 2), round(b, 2), round(b + 2 * half, 2), round(R * w, 2)])
-    return out, log
+    gone = thin(out, said)
+    for i, keys in said.items():
+        for key in ([f"{'a wood' if out[i][2] == WOOD else 'a row' if out[i][2] == 4 else 'the register'}'s tree too near another"]
+                    if i in gone else keys):
+            log[key] += 1
+    return [r for i, r in enumerate(out) if i not in gone], log
+
+
+def thin(recs, trees):
+    """The places in `recs` of the trees that stand too near another: of two trees with their trunks nearer than
+    APART of the larger one's crown radius, one goes (a larger tree needs more room; bushes and containers stand
+    together as they are, the maintainer, 2026-12-10). The register's trees stay before a row's samples and those
+    before a wood's, a larger crown before a smaller; `trees`: the places of the trees among `recs`.
+
+    One plant a CELL was the only rule: a grid, so two trees 0.3 m apart on two sides of a cell's line both stood, and
+    a wood's trees were put in with no look at the register's or at each other (data 2026-12-09a: 874 pairs of plants
+    under 1 m, 5,047 under 2 m; IPR's register itself holds a tree in several records since its new publication, 94,232
+    pairs of its tree records on one spot, which the cell rule takes out, and more a few decimetres apart). On that
+    data's 102,847 trees (crown radius 4.1 m at the median, 3.3 to 5.1 m for eight in ten): 4,276 go (4.2 %: 3,133 of
+    the register's, 12 rows' samples, 1,131 of the woods'), the tree pairs under 2 m fall from 3,335 to 128 and the
+    trees with another within 2 m from 6,060 to 251. At 0.4 of the radius 2,536 would go and 795 pairs stay; at 0.6,
+    6,325 and 39."""
+    rank = {0: 0, 1: 0, 4: 1, WOOD: 2}
+    order = sorted(trees, key=lambda i: (rank.get(recs[i][2], 3), -recs[i][6], recs[i][0], recs[i][1]))
+    if not order:
+        return set()
+    cell = APART * max(recs[i][6] for i in order) or 1.0
+    grid, gone = {}, set()
+    for i in order:
+        x, y, r = recs[i][0], recs[i][1], recs[i][6]
+        ci, cj = math.floor(x / cell), math.floor(y / cell)
+        if any(math.hypot(x - qx, y - qy) < APART * max(r, qr) for a in (ci - 1, ci, ci + 1) for b in (cj - 1, cj, cj + 1)
+               for qx, qy, qr in grid.get((a, b), ())):
+            gone.add(i)
+            continue
+        grid.setdefault((ci, cj), []).append((x, y, r))
+    return gone
