@@ -39,9 +39,10 @@
 // A tram that comes within reach appears where the timetable has it, or behind the tail of one standing there; not
 // while that place is in another's way and the other in its own (a single track taken the other way).
 //
-// Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move), and so
-// is a tram's next move where another stands at its start; trams the opposite ways on one track (a single-track
-// stretch) do not see each other.
+// Its next move (another way: a terminus's turn, its trip) it comes onto the same way, so it may be away for a while
+// where another stands at the move's start.
+//
+// Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
 import { makeT3, placeConsist } from './models.js';
 import { REQUEST } from './freeRide.js';
@@ -134,13 +135,13 @@ export class CityTrams {
         if (n.dwell >= EXCHANGE) { tau1 = Math.min(t, Math.max(tau1, w.until)); w = this.fleet.where(v, tau1); }
       } else if (!w || w.until === undefined) n.dwell = 0;
       if (!w || this._dist(n.R, n.place.s, x, y) > LEAVE) { this._drop(v, n); continue; }
-      if (w.R !== n.R || w.move !== n.move) { // (the next move: another way, a reversal)
-        n.place._release(true);
-        n.place.unlock();
-        this.junctions?.forget(v);
-        Object.assign(n, { place: new TrackPlace(w.R, w.s, this.length(v.cars ?? 1), true), R: w.R, move: w.move, tau: tau1, v: 0, why: null, go: null, stopFor: null, behind: 0, serve: null });
-        n.pts = this._pts(n.R, n.place.s, n.place.length);
-        n.late = t - n.tau;
+      if (w.R !== n.R || w.move !== n.move) {
+        // (the next move: another way, a reversal. It is put on it as one coming into reach is, where that is free:
+        // put there unseen, a tram of line 3 and one of line 30 came onto our track right before our front at
+        // 28 and 48 km/h, the autopilot's two collisions on line 37's route. Till then it is away)
+        this._drop(v, n);
+        const now = this.fleet.where(v, t);
+        if (now && this._dist(now.R, now.s, x, y) < NEAR) this._add(v, now, t);
         continue;
       }
       this._drive(v, n, w, tau1, dt, me);
@@ -180,14 +181,15 @@ export class CityTrams {
     let lead = Infinity; // m to the tail of the nearest tram ahead
     const look = Math.min(SIGHT, (n.v * n.v) / (2 * BRAKE) + 25);
     const ahead = (R, s, l, tie, who, pts) => {
-      const front = this._sOn(A, R, s), tail = this._sOn(A, R, s - l);
-      if (front === null && tail === null) {
-        // (not on its track: on a track that merges into its way, crosses it or comes the other way)
+      const tail = this._sOn(A, R, s - l), front = this._front(A, R, s, l, tail);
+      if (tail === null) {
+        // (not on its track with its whole length: on a track that merges into its way, crosses it or comes the other
+        // way; its body's place on the ground decides)
         const d = this._fouled(n.R, s0, look, pts);
         if (d !== null) hold(d - GAP, 'cross', who);
         return;
       }
-      const f = front ?? tail + l, b = tail ?? front - l;
+      const f = front, b = tail;
       if (f < s0 - 1e-6 || b - s0 > SIGHT || (Math.abs(f - s0) <= 1e-6 && !tie)) return;
       lead = Math.min(lead, Math.max(0, b - s0));
       hold(b - GAP - s0, 'tram', who);
@@ -245,11 +247,10 @@ export class CityTrams {
       held: n.v < 0.1 && n.why !== 'cross' };
   }
 
-  // whether b's front or tail is on a's route (one track: the one behind follows, the rule above)
+  // whether one's tail is on the other's route (one track: the one behind follows, the rule above)
   _sameTrack(a, b) {
     const A = this._along(a.R), B = this._along(b.R);
-    return this._sOn(A, b.R, b.s) !== null || this._sOn(A, b.R, b.s - b.length) !== null ||
-      this._sOn(B, a.R, a.s) !== null || this._sOn(B, a.R, a.s - a.length) !== null;
+    return this._sOn(A, b.R, b.s - b.length) !== null || this._sOn(B, a.R, a.s - a.length) !== null;
   }
 
   // a tram's way ahead as points, WAY_STEP m apart, WAY_LOOK m on (not past its route's end)
@@ -327,7 +328,7 @@ export class CityTrams {
     let room = this.gapAhead(route, s);
     const A = this._along(route), look = Math.min(SIGHT, (v * v) / (2 * BRAKE) + 25);
     for (const [u, m] of this.near) {
-      if (this._sOn(A, m.R, m.place.s) !== null || this._sOn(A, m.R, m.place.s - m.place.length) !== null) continue;
+      if (this._sOn(A, m.R, m.place.s - m.place.length) !== null) continue;
       const d = this._fouled(route, s, look, m.pts || this._pts(m.R, m.place.s, m.place.length));
       if (d !== null && (room === null || d < room)) { room = d; this.aheadOf = u; }
     }
@@ -372,15 +373,26 @@ export class CityTrams {
     return q ? A.sOf(q.edge, q.off, q.dir) : null;
   }
 
+  // Where the front of a tram whose tail is at `tail` on reader A's route lies there: its front's place on that route
+  // where it is the tail's and a length on, else a length past the tail (its front has left the route at a switch: read
+  // by its own place it lay where A's route comes over that branch again, 230 km on on a ride's route made round its
+  // loops, and a tram 500 m behind ours, turning off, counted as before our front: the autopilot's two "collisions" on
+  // line 37's route)
+  _front(A, R, s, l, tail) {
+    if (tail === null) return null;
+    const f = this._sOn(A, R, s);
+    return f !== null && Math.abs(f - tail - l) < 3 ? f : tail + l;
+  }
+
   // m from route position s on `route` to the tail of the nearest near tram ahead on it, or null
   gapAhead(route, s) {
     const A = this._along(route);
     let gap = null;
     this.aheadOf = null; // (the vehicle that is: for the collision's message)
     for (const [u, m] of this.near) {
-      const front = this._sOn(A, m.R, m.place.s), tail = this._sOn(A, m.R, m.place.s - m.place.length);
-      if (front === null && tail === null) continue;
-      const f = front ?? tail + m.place.length, b = tail ?? front - m.place.length;
+      const tail = this._sOn(A, m.R, m.place.s - m.place.length);
+      if (tail === null) continue; // (one merging in is not on the track yet: roomAhead reads its body)
+      const f = this._front(A, m.R, m.place.s, m.place.length, tail), b = tail;
       if (f <= s || b - s > SIGHT) continue;
       if (gap === null || b - s < gap) { gap = Math.max(0, b - s); this.aheadOf = u; }
     }
@@ -402,18 +414,23 @@ export class CityTrams {
     for (let pass = 0; pass < 4; pass++) {
       let moved = false;
       for (const b of this._bodies()) {
-        const front = this._sOn(A, b.R, b.s), tail = this._sOn(A, b.R, b.s - b.l);
-        if (front === null && tail === null) continue;
-        const f = front ?? tail + b.l, r = tail ?? front - b.l;
+        const tail = this._sOn(A, b.R, b.s - b.l);
+        if (tail === null) continue;
+        const f = this._front(A, b.R, b.s, b.l, tail), r = tail;
         if (s - len < f + GAP && s > r - GAP) { s = r - GAP; moved = true; }
       }
       if (!moved) break;
     }
     if (s < len || w.s - s > BACK) return;
+    // (nor just ahead of one that drives: within what it needs to stop)
+    for (const b of this._bodies()) {
+      const f = this._sOn(A, b.R, b.s);
+      if (f !== null && s - len >= f - 1e-6 && s - len - f < (b.v * b.v) / 1.6 + b.v + 5) return;
+    }
     // (nor onto a merging or crossing track's tram)
     const mine = this._pts(w.R, s, len);
     for (const b of this._bodies()) {
-      if (this._sOn(A, b.R, b.s) !== null || this._sOn(A, b.R, b.s - b.l) !== null) continue;
+      if (this._sOn(A, b.R, b.s - b.l) !== null) continue;
       const theirs = this._pts(b.R, b.s, b.l);
       if (mine.some((p) => theirs.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < FOUL))) return;
       // (nor into a stretch it shares with one already in it the other way: the timetable knows no single track, and
@@ -430,9 +447,9 @@ export class CityTrams {
 
   // the trams on the track: the near ones and the player's, each { R, s (its front), l }
   _bodies() {
-    const out = [...this.near.values()].map((n) => ({ R: n.R, s: n.place.s, l: n.place.length }));
+    const out = [...this.near.values()].map((n) => ({ R: n.R, s: n.place.s, l: n.place.length, v: n.v }));
     const me = this.player?.();
-    if (me) out.push({ R: me.route, s: me.s, l: me.length });
+    if (me) out.push({ R: me.route, s: me.s, l: me.length, v: me.v ?? 0 });
     return out;
   }
 
