@@ -120,6 +120,17 @@ class Feed(unittest.TestCase):
         self.assertEqual(r["stitched"], [("t1", "t7"), ("t8", "t4")])
         self.assertEqual((r["depot"], r["number"], r["numberBy"]), ("Depo", 1, "order"))  # (1 run, 2 observed)
 
+    def test_a_group_takes_the_observed_list_of_its_timetable(self):
+        # (#1200: a weekday's list and a weekend's for one group; the one with the feed's count of runs applies)
+        facts = {**FACTS, "observed": FACTS["observed"] + [{"group": "1", "timetable": "weekend", "runs": {"5": "Depo"}}]}
+        for day, want in ((MONDAY, [(1, "observed"), (3, "observed")]), (SATURDAY, [(5, "observed")])):
+            trips, stops, _ = V.load(self.zip, day)
+            res = V.runs(trips, stops, XY, facts)[0]
+            self.assertEqual([(r["number"], r["numberBy"]) for r in res], want)
+        self.assertEqual(V.observed_for(facts, "1", 1)["timetable"], "weekend")
+        self.assertNotIn("timetable", V.observed_for(facts, "1", 7))  # (no list fits: the first, which does not apply)
+        self.assertIsNone(V.observed_for(facts, "2", 1))
+
     def test_time_going_back_starts_a_piece(self):
         trips, _, _ = V.load(self.zip, MONDAY)
         self.assertEqual([len(p) for p in V.pieces(trips)], [4, 2])  # t5 leaves before t4 arrives
