@@ -3338,8 +3338,9 @@ Review these when realism matters; most move into the build in M2.
   stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
   2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
   OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
-  strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 470, at 164 it
-  gives way to a surveyed one. Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
+  OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
   the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
   them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
   ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.

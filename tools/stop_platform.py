@@ -32,10 +32,13 @@ and their survey reads (tools/network.py `Stops`), along a walk of the graph in 
   within the platform or sidewalk area, cross the road only when getting off at vienna/street level type of stop").
 - **`post`** [place, off]: the sign's pole: at the sign where the build knows its pole clear of the track (`signOff`),
   else POST_AHEAD m past the stop point, POST_OFF m right (a Vienna-type stop's POST_KERB m past the kerb).
-- **`shelter`** [place, off, model]: a rule's shelter, SHELTER_BACK m behind the stop point at the platform's back (a
-  Vienna-type stop's SHELTER_KERB m past the kerb, a stop's without a platform SHELTER_OFF m right), its front to the
-  track; none where a surveyed shelter stands within SHELTER_NEAR m along the track on its side, within SHELTER_ACROSS
-  m across (the survey's own is drawn by its tile).
+- **`shelter`** [place, off, model]: a rule's shelter, only where OSM tags the stop's platform with one
+  (`shelter=yes`) and no surveyed shelter stands within SHELTER_NEAR m along the track on its side, within
+  SHELTER_ACROSS m across (the survey's own is drawn by its tile): SHELTER_BACK m behind the stop point at the
+  platform's back (a Vienna-type stop's SHELTER_KERB m past the kerb), its front to the track. A stop with neither has
+  none (maintainer, PR #1198, 2026-12-10: "Put them where the survey marked space for them and when OSM tags it,
+  leave the rest without shelter"; before, the page's rule stood one at every stop of ours: 470 of 634, 267 of them
+  where OSM tags none).
 """
 import argparse
 import json
@@ -121,10 +124,11 @@ def near_shelter(shelters, x, y, hx, hy, lat):
     return False
 
 
-def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, shelters=()):
+def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, shelters=(), tagged=None):
     """One stop's things along the route `R` (tools/placement.py Route) at its stop point `target`: `vienna` its kerb's
     offset or None, `P` its bound platform along R (platform_along) or None, `plat` the platform's record ({area, w}),
-    `sign`, `sign_off` its sign's s and its pole's offset where known, `shelters` the surveyed ones' [x, y]. Returns
+    `sign`, `sign_off` its sign's s and its pole's offset where known, `shelters` the surveyed ones' [x, y], `tagged`
+    whether OSM tags the platform with a shelter (None: the platform's record says, `shelter`). Returns
     {inner, outer, surveyed, standIn, shelterOuter, strip, band, lane, wait, post: (s, off), shelter: (s, off, model) or None}
     (inner, outer, surveyed None where the stop has no platform of its own and is no Vienna type)."""
     cls = lambda s, lat: survey.class_at(*pl.offset(R, s, lat))  # noqa: E731
@@ -153,7 +157,8 @@ def stop_things(R, survey, target, vienna, P, plat, sign=None, sign_off=None, sh
         (target + POST_AHEAD, -(vienna + POST_KERB) if vienna is not None else -POST_OFF)
     lat = -(vienna + SHELTER_KERB) if vienna is not None else -(shelter_outer - 0.1 - RULE_DEPTH / 2) if osm else -SHELTER_OFF
     x, y, hx, hy = R.at(target - SHELTER_BACK)
-    shelter = None if near_shelter(shelters, x, y, hx, hy, lat) else (target - SHELTER_BACK, lat, RULE_MODEL)
+    tagged = bool((plat or {}).get("shelter")) if tagged is None else tagged
+    shelter = (target - SHELTER_BACK, lat, RULE_MODEL) if tagged and not near_shelter(shelters, x, y, hx, hy, lat) else None
     # (the strip the page draws: the stop's platform where the survey draws none, else a stand-in)
     strip = (osm["s0"], osm["s1"], inner, outer) if osm and not surveyed else (target - STAND_LEN - 1, target - 1, *STAND) if stand else None
     return {"inner": inner, "outer": outer, "surveyed": surveyed, "standIn": stand, "shelterOuter": shelter_outer, "strip": strip,
@@ -251,7 +256,8 @@ WHY = {"begins": "the line's route begins at the stop: the page sees nothing beh
 
 def check_line(line, net, city, shelters, root=ROOT):
     """A line's own stops, the page's against the city's records: {stops, matched, same, differences: [{stop, s, field,
-    page, city, why}], unmatched: [{stop, s, why}]} (`city`: data/city.placement.json `stops`; `net`:
+    page, city, why}], unmatched: [{stop, s, why}], untagged: the stops where the page's rule stands a shelter and the
+    build none (OSM tags none; not a difference)} (`city`: data/city.placement.json `stops`; `net`:
     tools/city_placement.py Net). `why`: the reason a difference is expected (WHY's key), None where it has none."""
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     data = rd(f"line{line}.json")
@@ -268,7 +274,7 @@ def check_line(line, net, city, shelters, root=ROOT):
         hx, hy = net.heading(*place)
         return x - hy * lat * d, y + hx * lat * d
 
-    out = {"stops": 0, "matched": 0, "same": 0, "differences": [], "unmatched": []}
+    out = {"stops": 0, "matched": 0, "same": 0, "untagged": 0, "differences": [], "unmatched": []}
     for p in page_stops(data, rd(f"line{line}.network.json")):
         out["stops"] += 1
         tx, ty, hx, hy = R.at(p["target"])
@@ -280,7 +286,7 @@ def check_line(line, net, city, shelters, root=ROOT):
             continue
         dist, c = best
         out["matched"] += 1
-        diffs = []
+        diffs, untagged = [], False
         if dist > PLACE_TOL:
             diffs.append(("stop point", 0.0, r2(dist)))
         if (p["kerb"] is None) != (c.get("vienna") is None) or (p["kerb"] is not None and abs(p["kerb"] - c["vienna"]) > WIDTH_TOL):
@@ -302,10 +308,13 @@ def check_line(line, net, city, shelters, root=ROOT):
         x, y, hx, hy = R.at(p["shelter"][0])
         ps = None if near_shelter(shelters, x, y, hx, hy, p["shelter"][1]) else xy(*p["shelter"])
         cs = city_xy(c["shelter"][0], c["shelter"][1], c["dir"]) if c.get("shelter") else None
-        if (ps is None) != (cs is None) or (ps and math.hypot(ps[0] - cs[0], ps[1] - cs[1]) > PLACE_TOL):
+        if ps and cs is None:
+            untagged = True
+        elif (ps is None) != (cs is None) or (ps and math.hypot(ps[0] - cs[0], ps[1] - cs[1]) > PLACE_TOL):
             diffs.append(("shelter", ps and [r2(v) for v in ps], cs and [r2(v) for v in cs]))
         if not diffs:
             out["same"] += 1
+        out["untagged"] += untagged
         why = "begins" if p["target"] < BEGINS else "point" if dist > PLACE_TOL else None
         out["differences"] += [{"stop": p["name"], "id": c["id"], "s": round(p["target"]), "field": k, "page": a, "city": b,
                                 "why": why or next((w for w in ("borrowed", "several") if p[w] and k in ("outer", "shelterOuter", "band", "lane", "wait", "shelter")), None)}
@@ -331,7 +340,7 @@ def main():
     for line in cp.LINES:
         r = res[line] = check_line(line, net, plc["stops"], plc.get("shelters") or [])
         by = Counter(d["field"] for d in r["differences"])
-        print(f"{line:>4}  {r['stops']:5d}  {r['matched']:7d}  {r['same']:4d}  " + ", ".join(f"{k} {v}" for k, v in sorted(by.items())))
+        print(f"{line:>4}  {r['stops']:5d}  {r['matched']:7d}  {r['same']:4d}  (the page's rule's shelter and none built: {r['untagged']})  " + ", ".join(f"{k} {v}" for k, v in sorted(by.items())))
         stops = {}
         for d in r["differences"] + r["unmatched"]:
             stops.setdefault((d["stop"], d.get("id", "no city stop within 30 m"), d["why"]), []).append(d.get("field", "-"))

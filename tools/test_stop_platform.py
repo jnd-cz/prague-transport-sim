@@ -32,11 +32,11 @@ class Bands:
 R = pl.Route([(0, 0), (200, 0)])
 ISLAND = Bands([(1.4, 4.2, "platform")])
 P = {"s0": 60.0, "s1": 100.0, "side": -1, "far": 3.0}
-LINE = {"area": 0, "w": 0}
+LINE = {"area": 0, "w": 0, "shelter": 1}
 
 
 def things(survey=ISLAND, target=100.0, vienna=None, plat=P, **kw):
-    return sp.stop_things(R, survey, target, vienna, plat, LINE, **kw)
+    return sp.stop_things(R, survey, target, vienna, plat, LINE if plat else {}, **kw)
 
 
 class Rules(unittest.TestCase):
@@ -86,14 +86,19 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(t["lane"], 4.9)
         self.assertAlmostEqual(t["wait"], 3.5)
         self.assertEqual(t["post"], (100.5, -4.6))
-        self.assertAlmostEqual(t["shelter"][1], -6.4)
+        self.assertIsNone(t["shelter"])                           # no platform OSM tags with one
+        self.assertAlmostEqual(things(Bands([(4.0, 8.0, "sidewalk")]), vienna=4.0, plat=None, tagged=True)["shelter"][1], -6.4)
 
     def test_a_stop_without_a_platform(self):
         t = things(Bands([]), plat=None)                          # nothing surveyed: a stand-in
         self.assertEqual((t["inner"], t["standIn"], t["band"], t["strip"]), (None, True, [1.5, 4.1], (69.0, 99.0, 1.5, 4.1)))
         t = things(Bands([(1.4, 6.0, "sidewalk")]), plat=None)    # the survey's sidewalk: no strip
         self.assertEqual((t["standIn"], t["band"], t["strip"]), (False, [1.5, 3.9], None))
-        self.assertAlmostEqual(t["shelter"][1], -3.4)
+        self.assertIsNone(t["shelter"])
+
+    def test_a_rules_shelter_only_where_osm_tags_one(self):
+        self.assertIsNone(sp.stop_things(R, ISLAND, 100.0, None, P, {"area": 0, "w": 0, "shelter": 0})["shelter"])
+        self.assertIsNotNone(things()["shelter"])
 
     def test_a_rules_shelter_gives_way_to_a_surveyed_one(self):
         self.assertIsNone(things(shelters=[[95.0, -3.0]])["shelter"])              # on its side, 7 m along
@@ -107,11 +112,11 @@ class Rules(unittest.TestCase):
                                "surveyed": True, "post": [[7, 99.0], -2.6], "shelter": [[7, 88.0], -3.22, "P.3"]})
         rec = sp.record(things(Bands([]), plat=None), lambda s: [7, round(s, 2)])
         self.assertEqual(rec, {"lane": 3.55, "wait": 3.1, "band": [1.5, 4.1], "standIn": True, "strip": [[7, 69.0], [7, 99.0], 1.5, 4.1],
-                               "post": [[7, 100.5], -2.3], "shelter": [[7, 88.0], -3.4, "P.3"]})
+                               "post": [[7, 100.5], -2.3]})
         self.assertEqual(sp.counts([rec, {"vienna": 4.0, "inner": 4.0, "band": [4, 6], "post": [], "signOff": -4.6, "sign": [7, 1]}]),
                          {"stops": 2, "Vienna-type": 1, "stand-in": 1, "own platform": 0, "no platform, the survey's": 0,
                           "drawn by the survey": 0, "band": 2, "post at the sign's pole": 1, "post by rule": 1,
-                          "strip drawn by the page": 1, "rule's shelter": 1, "sign": 1, "platform ends": 0})
+                          "strip drawn by the page": 1, "rule's shelter": 0, "sign": 1, "platform ends": 0})
 
 
 class PageRules(unittest.TestCase):
@@ -127,7 +132,8 @@ class PageRules(unittest.TestCase):
         for k in ("lane", "wait"):
             self.assertAlmostEqual(p[k], t[k])
         self.assertEqual(p["post"], t["post"])
-        self.assertEqual(tuple(p["shelter"]), t["shelter"][:2])
+        if t["shelter"]:
+            self.assertEqual(tuple(p["shelter"]), t["shelter"][:2])
 
     def test_an_island(self):
         p = self.page({"name": "A", "s": 94.0, "sign": 100.0, "signOff": -2.6, "vienna": None},
