@@ -25,10 +25,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PINNED = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 LIMIT_MS = 30000  # the pinned feed in the worker (2.7 s on the 4-core Linux machine; #985 asks 5 s on the reference PC)
 
-RUN_IN_WORKER = """async ([url, date, facts]) => {
+RUN_IN_WORKER = """async ([url, date, facts, layouts]) => {
   const buffer = await (await fetch(url)).arrayBuffer();
   const w = new Worker('/src/gtfsRunsWorker.js', { type: 'module' });
-  const out = await new Promise((done) => { w.onmessage = (e) => done(e.data); w.postMessage({ id: 1, buffer, date, facts }, [buffer]); });
+  const out = await new Promise((done) => { w.onmessage = (e) => done(e.data); w.postMessage({ id: 1, buffer, date, facts, layouts }, [buffer]); });
   w.terminate();
   return out;
 }"""
@@ -39,9 +39,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def python_runs(path, date, xy=None, facts=None):
+def python_runs(path, date, xy=None, facts=None, layouts=()):
     trips, stops, d = V.load(path, date)
-    res, *_ = V.runs(trips, stops, xy if xy is not None else V.places(stops), facts or V.read_facts())
+    lay = V.choose_layout(trips, [(x["name"], x["pieces"]) for x in layouts])
+    res, *_ = V.runs(trips, stops, xy if xy is not None else V.places(stops), facts or V.read_facts(),
+                     layout=lay[1] if lay else None)
     return d, [norm({"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "night": r["night"],
                      "depot": r["depot"], "depotIn": r["depotIn"], "digit": r["digit"], "how": r["how"],
                      "trips": [t.id for t in r["trips"]], "stitched": [list(p) for p in r["stitched"]],
@@ -75,9 +77,10 @@ class Page(unittest.TestCase):
         cls.server.server_close()
         cls.tmp.cleanup()
 
-    def page_runs(self, url, date, facts):
-        out = self.page.evaluate(RUN_IN_WORKER, [url, date.isoformat() if date else None, facts])
+    def page_runs(self, url, date, facts, layouts=()):
+        out = self.page.evaluate(RUN_IN_WORKER, [url, date.isoformat() if date else None, facts, list(layouts)])
         self.assertNotIn("error", out, out.get("error"))
+        self.last_layout = out["layout"]
         return out["date"], [norm(r) for r in out["runs"]], out["ms"]
 
     def compare(self, name, py, js):
@@ -98,15 +101,24 @@ class Page(unittest.TestCase):
         track = {**T.FACTS, "depots": T.FACTS["depots"] + [{"name": "Museum", "stop": "Beta", "digit": 6, "lines": ["23"]}],
                  "track": {"A2": {"out": [["Museum", 900], ["Depo", 1200]]}, "A1": {"in": [["Depo", 1000]]}}}
         cases.append(("base", T.TRIPS, T.MONDAY, track))
-        for name, trips, date, *facts in cases:
-            facts = facts[0] if facts else T.FACTS
+        # (a weekend's run order borrowed from a feed released on a Saturday, #1201: Saturday takes it, Monday keeps
+        # its own; the Saturday comes back as one run without a stitch)
+        sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
+        cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        for name, trips, date, *more in cases:
+            facts = more[0] if more else T.FACTS
+            layouts = more[1] if len(more) > 1 else ()
             path = os.path.join(self.tmp.name, f"{name}.zip")
             T.make_feed(path, trips)
-            d, py = python_runs(path, date, T.XY, facts)
-            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, facts)
+            d, py = python_runs(path, date, T.XY, facts, layouts)
+            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, facts, layouts)
             self.assertEqual(jd, d.isoformat())
             self.compare(f"{name} {d}", py, js)
             self.assertTrue(py, name)
+            if layouts:
+                self.assertEqual(self.last_layout, "sat.order.json" if date == T.SATURDAY else None)
+                if date == T.SATURDAY:
+                    self.assertEqual([(r["trips"], r["stitched"]) for r in js], [(["t1", "t7", "t8", "t4"], [])])
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_the_pinned_feed_on_a_weekday_and_a_saturday(self):

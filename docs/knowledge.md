@@ -316,6 +316,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   dated trip replacing one of a run is filed apart too (2026-12-14, line 2's pull-out of run 13). The stitching,
   calibrated by cutting a weekday's runs where the service changes, rejoins 81 % of the cuts right; no tram turns at a
   terminus in under 3 min (37 of 6,110 layovers at 3 min, 94 % at 6 or more).
+- **Which days are in pieces follows the feed's release day** (#985, #1201): a feed lays out run by run only the day
+  type it was released on. The feed of Wed 2026-12-02 has 482 pieces for a Wednesday and 641 for Saturday 12-05; the
+  feed of Sat 12-05 has 365 for that Saturday and 780 for Monday 12-07. Against 72 h of GTFS realtime, rule 2's stitches
+  are right for about 6 in 10 (Saturday 127 of 215 against the Saturday feed's own runs), and a day read from a feed of
+  the other type gets 1 trip in 5 its run number (Tue 12-08 from the Sunday feed: 1270 of 6571). Trip ids stay across
+  feeds (12-05 and 12-06 share all of Sunday's 5630; Oct 21 and Dec 5, 6688 of 7286 Tuesday trips), so a day borrows
+  the run order of the release day holding the most of its trips (`tools/vehicle_runs.py` `choose_layout`,
+  `src/gtfsRuns.js` `chooseLayout`; the orders kept by `tools/timetable.php`): Tue 12-08 and Wed 12-09 from the Sunday
+  feed with Wednesday 12-02's order, every day-run trip numbered as the realtime reports (6540, 4019) and 1 join wrong;
+  Monday 12-07, 6267 of 6560 (Monday's own 46 trips and its file in pieces even in Wednesday's feed: 560). A weekend
+  order holds 12 % of a weekday's trips, so it is never borrowed for one.
 - **A two-line run's `pathBack` holds both directions** of the streets the run covers twice (9 → 10
   leaves Řepy and returns to it over the same tracks: s 0–8 km and 20–28 km): the closest piece of it can be our own track. Matching
   onto another route takes the heading into account (`Route.nearestOnHeading`); plain `nearest` there

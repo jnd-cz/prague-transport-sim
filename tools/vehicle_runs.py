@@ -4,11 +4,16 @@
     python -P -E tools/vehicle_runs.py                       # the pinned feed (raw/PID_GTFS.zip), its first day
     python -P -E tools/vehicle_runs.py --gtfs FEED.zip --date 2026-12-05 --lines 9,17 --json OUT.json
     python -P -E tools/vehicle_runs.py --calibrate           # how well the stitching restores cut runs
+    python -P -E tools/vehicle_runs.py --gtfs FEED.zip --date D --layout OTHER.zip --layout X.order.json  # borrow an order
 
 The rule (docs/knowledge.md, PID timetable; measured on #985):
 1. **Pieces.** The tram trips active on the date, in `trips.txt` order (the operator's vehicle schedules, grouped by
    line, then day type, then run). A trip that starts before the previous one ended, or an inactive tram trip lying
-   between two active ones, starts a new piece.
+   between two active ones, starts a new piece. A feed lays out run by run only the day type it was released on: a
+   day of another type borrows the order of a feed released on its type (`--layout`: of those given, the one holding
+   the most of the day's trips, if more than the feed's own release day; its pieces first, the day's other trips by
+   rule 1 after them; #1201). With Wednesday's order, a weekday read from a Sunday feed gets every run number the
+   realtime reports, against 1 in 5 (docs/knowledge.md).
 2. **Stitching.** A piece's end is closed where the vehicle goes to a depot (the last row's `trip_operation_type` 8),
    its start where it comes from one (7); midday breaks stay inside a piece. (A depot's gate stop does not close a
    piece: several termini are gates, Vozovna Kobylisy, Starý Hloubětín, and a tram turning there goes on.) Open ends
@@ -58,7 +63,8 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 
 class Trip:
-    __slots__ = ("id", "line", "service", "block", "dep", "arr", "first", "last", "op0", "op1", "rows", "active", "night")
+    __slots__ = ("id", "line", "service", "block", "dep", "arr", "first", "last", "op0", "op1", "rows", "active", "night",
+                 "release")
 
     def __init__(self, tid, line, service, block, night=False):
         self.id, self.line, self.service, self.block, self.night = tid, line, service, block, night
@@ -67,6 +73,7 @@ class Trip:
         self.op0 = self.op1 = 1
         self.rows = 0
         self.active = False
+        self.release = False  # (runs on the feed's first day, its release day, which its file lays out run by run)
 
 
 def seconds(hms):
@@ -117,6 +124,8 @@ def load(path, date=None):
                 raise SystemExit("the feed has no feed_info.txt: give --date")
             date = dt.date(int(fd[0][:4]), int(fd[0][4:6]), int(fd[0][6:]))
         active = active_services(z, date)
+        fd = feed_dates(z)
+        released = active_services(z, dt.date(int(fd[0][:4]), int(fd[0][4:6]), int(fd[0][6:]))) if fd else set()
         routes = [r for r in _dicts(z, "routes.txt") if r["route_type"] == "0"]
         tram = {r["route_id"]: r["route_short_name"] for r in routes}
         night = {r["route_id"] for r in routes if r.get("is_night") == "1"}
@@ -126,6 +135,7 @@ def load(path, date=None):
                 trip = Trip(t["trip_id"], tram[t["route_id"]], t["service_id"], t.get("block_id", ""),
                             t["route_id"] in night)
                 trip.active = t["service_id"] in active
+                trip.release = t["service_id"] in released
                 trips.append(trip)
                 by_id[trip.id] = trip
         r = _rows(z, "stop_times.txt")
@@ -222,6 +232,64 @@ def pieces(trips):
     return out
 
 
+def read_layout(path):
+    """A run order to borrow (#1201): rule 1's pieces of a feed's release day, as lists of trip ids, from that feed's
+    zip or from its order file (tools/timetable.php's <name>.order.json). Returns (name, pieces)."""
+    if path.endswith(".json"):
+        with open(path, encoding="utf-8") as f:
+            return os.path.basename(path), json.load(f)["pieces"]
+    trips, _, _ = load(path)
+    return os.path.basename(path), [[t.id for t in p] for p in pieces(trips)]
+
+
+def choose_layout(trips, layouts):
+    """The order a day borrows (#1201): of `layouts` [(name, pieces)], the one holding the most of the day's active trips,
+    if it holds more of them than the feed's own release day runs (whose order the file gives); else None (the feed's
+    own order). PID's file lays out run by run only the day type a feed is released on (#985)."""
+    act = {t.id for t in trips if t.active}
+    own = sum(1 for t in trips if t.active and t.release)
+    best, bn = None, own
+    for name, pcs in layouts:
+        n = sum(1 for p in pcs for i in p if i in act)
+        if n > bn:
+            best, bn = (name, pcs), n
+    return best
+
+
+def borrowed_pieces(trips, order):
+    """Rule 1 with a borrowed order (#1201): the order's pieces with the day's active trips in them, cut where time goes
+    back; then the day's other active trips as rule 1 cuts them in the feed's file order (a borrowed trip between two
+    cuts them). Returns (pieces, how many trips were borrowed)."""
+    by_id = {t.id: t for t in trips if t.active}
+    out, used = [], set()
+    for ids in order:
+        cur = []
+        for i in ids:
+            t = by_id.get(i)
+            if t is None or i in used:
+                continue
+            if cur and t.dep < cur[-1].arr:
+                out.append(cur)
+                cur = []
+            cur.append(t)
+            used.add(i)
+        if cur:
+            out.append(cur)
+    cur, broken = [], False
+    for t in trips:
+        if not t.active or t.id in used:
+            broken = True
+            continue
+        if cur and (broken or t.dep < cur[-1].arr):
+            out.append(cur)
+            cur = []
+        broken = False
+        cur.append(t)
+    if cur:
+        out.append(cur)
+    return out, len(used)
+
+
 def closed_start(piece, depots):
     return piece[0].op0 == 7
 
@@ -289,10 +357,11 @@ def vehicles(ts, depots, gap=GAP):
     return out
 
 
-def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP):
-    """Rules 1-3: a list of runs (dicts), each with its group, number, depot and trips, in file order."""
+def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP, layout=None):
+    """Rules 1-3: a list of runs (dicts), each with its group, number, depot and trips, in file order (`layout`: the
+    pieces of an order to borrow, choose_layout, #1201)."""
     depots = Depots(facts, stops, xy)
-    pcs = pieces(trips)
+    pcs = borrowed_pieces(trips, layout)[0] if layout else pieces(trips)
     nxt = stitch(pcs, depots, xy, radius, gap)
     out = []
     for c in chains(pcs, nxt):
@@ -460,11 +529,18 @@ def main(argv=None):
     ap.add_argument("--lines", help="list these lines' runs, e.g. 9,17")
     ap.add_argument("--json", help="write the runs to this file (outside the checkout or in reports/)")
     ap.add_argument("--calibrate", action="store_true", help="cut runs where the service changes and stitch them back")
+    ap.add_argument("--layout", action="append", default=[],
+                    help="a feed zip or an .order.json whose run order the day may borrow (#1201; repeatable)")
     a = ap.parse_args(argv)
     trips, stops, date = load(a.gtfs, a.date)
     xy = places(stops)
     facts = read_facts()
-    result, pcs, nxt, depots = runs(trips, stops, xy, facts)
+    lay = choose_layout(trips, [read_layout(p) for p in a.layout])
+    if a.layout:
+        act = sum(t.active for t in trips)
+        print(f"run order: borrowed from {lay[0]}, {borrowed_pieces(trips, lay[1])[1]} of {act} trips" if lay else
+              f"run order: the feed's own ({sum(t.active and t.release for t in trips)} of {act} trips run on its release day)")
+    result, pcs, nxt, depots = runs(trips, stops, xy, facts, layout=lay[1] if lay else None)
     report(result, trips, stops, pcs, nxt, depots, facts, date, a.lines.split(",") if a.lines else None)
     if a.calibrate:
         c = calibrate(trips, stops, xy, facts)
