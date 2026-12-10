@@ -3149,12 +3149,14 @@ Review these when realism matters; most move into the build in M2.
   and the free ride's console
   give the counts.
 - **The player's run over the graph** (#985 step 3; `src/cityRun.js`, `?line=city&trip=…&day=…`): the trip picked
-  and its vehicle's next trips, each by its shape's route, joined by the shortest forward way from one trip's end to
-  the next one's start (no terminus track chosen: the player's tram is alone on its turn). On 2026-10-21's feed: 571
-  vehicle stretches, every first trip on the graph, 529 chained to their last trip (6,602 of 7,286 trips); 42 end
-  at a turn the graph's shortest way makes by reversing at a dead end, which a one-ended T3 cannot: Libuš (line 17,
-  17×), Pankrác (19, 12×), Vysočanská (31, 13×). The graph has no forward way there (Vysočanská only through a
-  depot's yard, 2.2 km); the city's other trams reverse there as a stand-in (`Ways` `deadEnds`).
+  and its vehicle's next trips, each by its shape's route, joined by the shortest way a one-ended car may drive from
+  one trip's end to the next one's start (`forward`: no reversing at a dead end nor in a yard; no terminus track
+  chosen: the player's tram is alone on its turn). On 2026-10-21's feed: 571 vehicle stretches, every first trip on the
+  graph, 542 chained to their last trip (6,848 of 7,286 trips); 29 end where the track ends for two-way trams, Libuš
+  (line 17, 17×) and Pankrác (19, 12×): real single-track ends (maintainer, 2026-12-10, #1185). There the player is
+  warned (the menu's ⚠ on 447 trips, the ride at its start and 800 m before): a one-ended car has no way back and
+  driving in reverse is not implemented. The city's other trams reverse there as a stand-in (`Ways` `deadEnds`), and
+  the shortest way with reversals also turned at Vysočanská (31, 13×), where the forward way round its loop is longer.
   A run is driven by the line game's stop rules (`src/stopRules.js`, #1184): each stop's departure is the feed's call
   matched to the route's stop in order (`callsOn`, as the other trams' times); a trip's last stop is not timed; with
   no passengers yet a request stop is not needed. On the autopilot run 12/1 drives its first three trips (24.7 km,

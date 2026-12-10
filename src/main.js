@@ -38,7 +38,8 @@ import { runStreetBot, showBotPanel } from './streetbot.js';
 import { t, getLang, setLang, applyStatic, onLangChange, setLine } from './i18n.js';
 import { cardsFor, readRuns, pragueToday } from './runCards.js';
 import { canKeep, keepTimetable, listTimetables, readTimetable, removeTimetable, dayTimetable, daysOf } from './timetables.js';
-import { runUrl } from './cityRun.js';
+import { runUrl, runEnds, forward } from './cityRun.js';
+import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, hereIndex, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
 import { Loader } from './loading.js';
@@ -387,11 +388,15 @@ if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json
 $('line').textContent = data.line;
 $('menuLine').textContent = data.line;
 const selLine = $('selLine');
+// (the built lines as legacy, under the free ride: the user, 2026-12-10, #1185)
+const legacyLines = document.createElement('optgroup');
+legacyLines.label = t('menu.legacyLines');
 for (const l of lines.length ? lines : [{ line: data.line, from: data.stops[0].name, to: data.stops[data.stops.length - 1].name }]) {
   // a run that changes its number on the way: "9 → 10: Sídliště Řepy → Sídliště Řepy (via …)"
   const label = l.then ? `${l.line} → ${l.then}: ${l.from} → ${l.to} (${l.via})` : `${l.line}: ${l.from} → ${l.to}`;
-  selLine.add(new Option(label, l.line));
+  legacyLines.append(new Option(label, l.line));
 }
+selLine.append(legacyLines);
 selLine.value = data.line;
 // "Free ride" first in the list (#1146, src/freeMenu.js): its own form in the Drive tab; Start opens the ride
 const freeMenu = initFreeMenu({ selLine, graph: data.trackGraph || null });
@@ -407,7 +412,7 @@ $('optLang').value = getLang();
 $('optLang').addEventListener('change', () => setLang($('optLang').value));
 initHelp();
 initPackages({ onChange: () => vehicleMenu.refresh() });
-onLangChange(() => { menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
+onLangChange(() => { legacyLines.label = t('menu.legacyLines'); menuTexts(); vehicleMenu.refresh(); const v = selTrip.value; fillTrips(); selTrip.value = v; touch.labels(); });
 // on-screen controls on a phone or tablet (src/touch.js): buttons that send the keys
 const touch = new TouchControls({ deadman: () => game?.opts.deadman, sheet: () => hud.panel.toggleSheet() });
 // a gamepad (src/gamepad.js): its buttons and triggers send the keys too
@@ -492,6 +497,7 @@ async function applyCards() {
     const got = await readRuns(buffer, { ...truth.vehicleRuns, track: depotTrack }, date, { calls: true });
     day = got;
     dayRows = tripRows(got);
+    endsOf = await cityEnds(got);
     fillPickLists();
     renderPick();
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
@@ -533,6 +539,20 @@ function offDrawn(shape) {
   }
   return offDrawnOf.get(shape);
 }
+// Where each trip's run ends for the player on the city's page (src/cityRun.js runEnds: a turn with no way forward for a
+// one-ended car, a track's end for two-way trams): Map(trip id -> the stop), empty without the city's files
+let endsOf = new Map(), speedsDir = null;
+async function cityEnds(got) {
+  if (!data.trackGraph || !data.routeFile) return new Map();
+  try {
+    if (!speedsDir) {
+      const sp = await (await fetch('data/city.speeds.json')).json();
+      if (sp.graph !== data.trackGraph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
+      speedsDir = sp.dir;
+    }
+    return runEnds(got, data.routeFile.byShape, forward(Ways, data.trackGraph, speedsDir));
+  } catch (e) { console.warn('the runs\' ends not found: the picker warns of none', e); return new Map(); }
+}
 // null where the city's graph covers a shape's route (data/city.routes.json), else why not
 function onGraph(shape) {
   if (!data.routeFile) return 'no data/city.routes.json';
@@ -558,9 +578,12 @@ function renderPick() {
     const text = mode === 'line'
       ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
       : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
-    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}` : w.city ? ` — ${t('pick.city')}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
+    const end = w.city ? endsOf.get(r.id) : null;
+    const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}`
+      : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
     const o = new Option(text + why, n);
     if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
+    if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)
     o.disabled = !!w.not;
     box.add(o);
   }

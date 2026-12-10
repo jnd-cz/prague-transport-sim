@@ -2,10 +2,13 @@
 // The player's run on the city's page (#985 step 3, #1183): a trip of the day's timetable picked in the menu
 // (src/runPicker.js) and the trips its vehicle drives after it, one after another, as one route over the city's graph.
 // Each trip's route is its shape's (data/city.routes.json, tools/graph_routes.py); between two trips the way from the
-// last one's end to the next one's start, round the terminus's loop, is the shortest the trams may drive (src/cityRuns.js
-// Ways: forward the way trams run on each edge). The chain stops at the vehicle's last trip (its pull-in, a depot break)
-// or where it cannot go on: a trip whose shape the graph does not cover, or a turn with no way forward (it would need a
-// reversal). `why` says which; the ride goes on free past the chain's end (src/freeRide.js).
+// last one's end to the next one's start, round the terminus's loop, is the shortest a one-ended car may drive
+// (src/cityRuns.js Ways without reversing at a track's dead end: forward the way trams run on each edge, `forward`). The
+// chain stops at the vehicle's last trip (its pull-in, a depot break) or where it cannot go on: a trip whose shape the
+// graph does not cover, or a turn with no way forward. There the track ends at the terminus for two-way trams (Libuš and
+// Pankrác, the maintainer, 2026-12-10, #1185): the one-ended car has no way back and driving in reverse is not
+// implemented, so the run ends there for the player (`endAt`, the stop's name, for the warning). `why` says which; the
+// ride goes on free past the chain's end (src/freeRide.js).
 // Pure: no DOM. The record has the form of a route of data/city.routes.json, so src/freeRide.js follows it as it does
 // one, with the trips along it (`trips`, each its stretch [s0, s1] of the record) and each stop's departure in the
 // timetable and trip (`stops` [[id, s, metres aside, departure or null, trip's index in `trips`], ...]; a route's
@@ -36,17 +39,24 @@ export function runOf(day, id) {
   return null;
 }
 
-// The route the player drives from trip `id` on: { rec, run, vehicle, trips, why } or { error }. `day`: the worker's
-// answer (trips [[id, line, first, dep, last, arr, head, shape], ...]); `byShape`: Map(shape -> route of
-// data/city.routes.json); `ways`: src/cityRuns.js Ways (null: the first trip alone); `max`: the most trips chained.
+// The ways a one-ended car may take between two trips: src/cityRuns.js Ways forward only (no reversing at a track's
+// dead end, nor in a depot's yard: no yards given). `graph`: TrackGraph; `dir`: data/city.speeds.json `dir`
+export const forward = (Ways, graph, dir) => new Ways(graph, dir, [], { deadEnds: false });
+
+// The route the player drives from trip `id` on: { rec, run, vehicle, trips, why, endAt } or { error }. `day`: the
+// worker's answer (trips [[id, line, first, dep, last, arr, head, shape], ...]); `byShape`: Map(shape -> route of
+// data/city.routes.json); `ways`: `forward` (null: the first trip alone); `max`: the most trips chained. `endAt`: the
+// stop where the chain ends at a turn with no way forward, else null.
+const byId = new WeakMap(); // a day's trips and their indices by their id, made once a day
 export function runRoute(day, byShape, ways, id, max = Infinity) {
-  const trip = new Map(day.trips.map((t) => [t[0], t])), index = new Map(day.trips.map((t, i) => [t[0], i]));
+  if (!byId.has(day)) byId.set(day, { trip: new Map(day.trips.map((t) => [t[0], t])), index: new Map(day.trips.map((t, i) => [t[0], i])) });
+  const { trip, index } = byId.get(day);
   const t0 = trip.get(id);
   if (!t0) return { error: `no trip ${id} in the timetable of ${day.date}` };
   const at = runOf(day, id);
   const ids = at ? at.vehicle.trips.slice(at.k) : [id];
   const edges = [], stops = [], trips = [];
-  let length = 0, why = null;
+  let length = 0, why = null, endAt = null;
   const add = (pieces) => {
     for (const p of pieces) {
       const q = p.slice(0, 4), z = edges[edges.length - 1];
@@ -68,7 +78,8 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
       const z = edges[edges.length - 1], e0 = r.edges[0];
       const segs = ways ? ways.find({ edge: z[0], dir: z[1], off: z[3] }, { edge: e0[0], dir: e0[1], off: e0[2] }) : null;
       if (!segs || segs.length !== 1) {
-        why = `no way forward from trip ${ids[k - 1]}'s end to trip ${tid}'s start${segs ? ' (it needs a reversal)' : ''}`;
+        endAt = trips[trips.length - 1].to;
+        why = `the track ends at ${endAt}: no way forward from trip ${ids[k - 1]}'s end to trip ${tid}'s start`;
         break;
       }
       add(segs[0]);
@@ -84,7 +95,23 @@ export function runRoute(day, byShape, ways, id, max = Infinity) {
   const run = at?.run ?? null;
   const rec = { shape: run ? `run ${run.group}/${run.number}` : `trip ${id}`, route: t0[1], direction: 0, status: 'covered',
     length, edges, stops, trips };
-  return { rec, run, vehicle: at?.vehicle ?? null, trips, why };
+  return { rec, run, vehicle: at?.vehicle ?? null, trips, why, endAt };
+}
+
+// Where each trip's run ends for the player (the menu's warning): Map(trip id -> the stop's name) for the trips whose
+// chain (runRoute from them on) ends at a turn with no way forward. Each vehicle is chained from its first trip, and
+// again from the trip after each such end.
+export function runEnds(day, byShape, ways) {
+  const out = new Map();
+  for (const run of day.runs) for (const v of run.vehicles) {
+    for (let k = 0; k < v.trips.length;) {
+      const x = runRoute(day, byShape, ways, v.trips[k]);
+      if (x.error) { k++; continue; }
+      if (x.endAt) for (const t of x.trips) out.set(t.id, x.endAt);
+      k += x.trips.length;
+    }
+  }
+  return out;
 }
 
 // the trip of the record under route position s (the record's own s: the ride's minus its s0): the last one begun

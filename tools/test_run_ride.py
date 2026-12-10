@@ -24,7 +24,7 @@ import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.routes.json", "city.speeds.json", "city.depots.json", "tram.gtfs.zip"]
-KINDS = ("the vehicle's last trip", "no way forward from", "trip ")  # (the reasons a chain ends, src/cityRun.js)
+KINDS = ("the vehicle's last trip", "the track ends at ", "trip ")  # (the reasons a chain ends, src/cityRun.js)
 
 
 class Quiet(serve.NoCache):
@@ -34,18 +34,14 @@ class Quiet(serve.NoCache):
 
 # every vehicle of the day chained from its first trip, as the page reads them
 CHAIN = """async () => {
-  const { runRoute } = await import('/src/cityRun.js');
+  const { runRoute, runEnds, forward } = await import('/src/cityRun.js');
   const { readRuns } = await import('/src/runCards.js');
   const { Ways } = await import('/src/cityRuns.js');
   const { GraphRoute } = await import('/src/graphRoute.js');
   const j = async (u) => (await fetch(u)).json();
-  const [routes, speeds, depots, stops, truth] = await Promise.all([...['routes', 'speeds', 'depots', 'stops'].map((n) => j(`/data/city.${n}.json`)), j('/data/truth.json')]);
+  const [routes, speeds, depots, truth] = await Promise.all([...['routes', 'speeds', 'depots'].map((n) => j(`/data/city.${n}.json`)), j('/data/truth.json')]);
   const g = window.ride.ride.graph;
-  const places = truth.vehicleRuns.depots.map((d) => {
-    const q = stops.stops.filter((x) => x.name === d.stop);
-    return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
-  }).filter(Boolean);
-  const ways = new Ways(g, speeds.dir, places);
+  const ways = forward(Ways, g, speeds.dir); // (as a one-ended car turns: forward only)
   const day = await readRuns(await (await fetch('/data/tram.gtfs.zip')).arrayBuffer(), { ...truth.vehicleRuns, track: depots.stops }, null, { calls: true, ids: true });
   const byShape = new Map(routes.routes.map((r) => [r.shape, r]));
   const out = { date: day.date, runs: day.runs.length, vehicles: 0, trips: 0, full: 0, chained: 0, errors: [], whys: {}, unbuilt: [], best: null };
@@ -56,11 +52,16 @@ CHAIN = """async () => {
     if (x.error) { out.errors.push(x.error); continue; }
     out.chained += x.trips.length;
     if (x.trips.length === v.trips.length) out.full++;
-    out.whys[x.why] = (out.whys[x.why] || 0) + 1;
+    const why = x.endAt ? `the track ends at ${x.endAt}` : x.why;
+    out.whys[why] = (out.whys[why] || 0) + 1;
     try { new GraphRoute(g, x.rec.edges); } catch (e) { out.unbuilt.push(`${v.trips[0]}: ${e.message}`); }
     // (the run to drive: two trips or more chained, the shortest first trip)
     if (x.trips.length > 1 && (!out.best || x.trips[0].s1 < out.best.s1)) out.best = { trip: v.trips[0], date: day.date, s1: x.trips[0].s1, s2: x.trips[1].s0, group: r.group, number: r.number };
   }
+  // (where each trip's run ends for the player: the menu's warning)
+  const ends = runEnds(day, byShape, ways);
+  out.ends = {};
+  for (const at of ends.values()) out.ends[at] = (out.ends[at] || 0) + 1;
   return out;
 }"""
 
