@@ -141,6 +141,9 @@ export class TileObjects {
     this.weather = 'dry';
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
+    // (its meshes carry their parts as the world's do and come and go with their tiles: review mode hides them or sees
+    // through them as each comes, `added`, src/reviewView.js partsOf)
+    this.group.userData.parts = true;
     group.add(this.group);
     this.tiles = tiles;
     this.graph = index.graph;
@@ -217,6 +220,7 @@ export class TileObjects {
     Object.assign(mesh.userData, { part: 'trees', litter: true });
     mesh.visible = this.weather === 'leaves';
     this.group.add(mesh);
+    this.group.userData.added?.([mesh]);
     ms.push(mesh);
     this.fetched.litter = (this.fetched.litter || 0) + list.length;
   }
@@ -311,6 +315,7 @@ export class TileObjects {
     if (b) out.push(...this._buildings(b));
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
+    this.group.userData.added?.(out);
     this.fetched.tiles++;
     this.fetched.ms += performance.now() - t0;
     return out;
