@@ -302,7 +302,7 @@ export class TileObjects {
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
       const feats = ft ? new Features(ft.header) : null;
-      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette')] : [];
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
       const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
       out.push(...oh.meshes);

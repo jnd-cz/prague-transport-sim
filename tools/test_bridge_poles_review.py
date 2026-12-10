@@ -60,7 +60,7 @@ class Import(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             for d in ("data", os.path.join("reports", "review"), os.path.join("reports", "reviews")):
                 os.makedirs(os.path.join(root, d))
-            old = [{"id": "poles@x", "x": 7.0, "y": 8.0, "source": "old"}, {"id": "poles@y", "x": 500.0, "y": 8.0, "source": "old"}]
+            old = [{"id": "poles@x", "x": 7.0, "y": 8.0, "source": "old"}, {"id": "poles@y", "x": 500.0, "y": 8.0, "source": "old", "on": "archive"}]
             with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
                 json.dump({"readers": {"tractionPoles": "r"}, "tractionPoles": {"note": "n", "poles": old, "walls": []}}, f, indent=1)
             cards = [{"id": "bridge@a", "x": 70.0, "y": 70.0, "supports": [[1, 2, "rule:placement"], [5, 6, "dtm-ti-wms"]]},
@@ -73,14 +73,18 @@ class Import(unittest.TestCase):
                      "3": {"kind": B.KIND, "id": "bridge@b", "v": B.POLES, "t": 1, "pts": [[200, 71], [230, 69]], "rm": [[7.0, 8.0]]},
                      "4": {"kind": B.KIND, "id": "bridge@c", "v": B.POLES, "t": 1, "px": 300, "py": 70},   # (one point: held)
                      "5": {"kind": "pole gap", "id": "bridge@c", "v": B.POLES, "t": 5, "pts": [[1, 1]]}}
-            with open(os.path.join(root, "reports", "reviews", "line17.json"), "w", encoding="utf-8") as f:
-                json.dump({"items": items}, f)
-            self.assertEqual(B.do_import(root=root), 2)
+            # (the newest answer over the city's store and the lines': bridge@a's in the city's)
+            for name, keys in (("line17.json", "2345"), ("city.json", "1")):
+                with open(os.path.join(root, "reports", "reviews", name), "w", encoding="utf-8") as f:
+                    json.dump({"items": {k: items[k] for k in keys}}, f)
+            # (a pole placed before on a support known keeps its `on`: the import's dedupe sets it again)
+            self.assertEqual(B.do_import(root=root, known_src={"archive": np.array([[500.0, 8.0]])}), 2)
             with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
                 sec = json.load(f)["tractionPoles"]
         self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]],
                          [("bridge@a", 1, 2), ("bridge@b", 200.0, 71.0), ("bridge@b", 230.0, 69.0), ("poles@y", 500.0, 8.0)])
         self.assertEqual(sec["note"], "n")
+        self.assertEqual([q.get("on") for q in sec["poles"]], [None, None, None, "archive"])
 
 
 if __name__ == "__main__":

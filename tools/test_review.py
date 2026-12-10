@@ -344,6 +344,13 @@ def main():
                 return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
               return { at: [at(-6), at(0), at(6)], flat: R.layers.flat, world: R.world ? R.world.visible : null, lines: (f.lines || []).length };
             }""")
+            # (#1174: the card's lines drawn, and the layer "Card lines" hides them and shows them again)
+            many["shown"] = page.evaluate("""() => {
+              const R = window.review, b = document.querySelector('#rvLayers [data-layer="lines"]');
+              const n = R.cardLines ? R.cardLines.children.length : null, on = R.cardLines?.visible;
+              b.click(); const off = R.cardLines?.visible; b.click();
+              return { n, on, off, again: R.cardLines?.visible };
+            }""")
             page.click("#rvCard button[data-v='0']")
             for q in many["at"]:
                 page.mouse.click(*q)
@@ -554,6 +561,8 @@ def main():
         fails.append(f"an answer of many points placed on the map (want pts ≈ 144, 150, 156 at y ≈ 0, saved by the button): {m}")
     if m.get("lines") != 1:
         fails.append(f"a card's lines read (one of two: the other has one point, #1046): {m.get('lines')}")
+    if m.get("shown") != {"n": 1, "on": True, "off": False, "again": True}:
+        fails.append(f"a card's line drawn, hidden and shown again by the layer \"Card lines\" (#1174): {m.get('shown')}")
     if not m["flat"] or m["world"] is not False:
         fails.append(f"a card placing many points opens on the flat photo, the world hidden (#1046): {m}")
     taken = [q[0] for q in m.get("taken") or []]

@@ -31,6 +31,12 @@ docs/decisions/2026-12-05-catenary-supports.md). Such a record's `id` is the kin
 service's object, `dtmp:` the archive's, `placed:` the maintainer's), `source` its source (tools/sources.py: `dtm-ti-wms`,
 `dtmpoints`, `truth`), and `label` DPP's pole
 number, `NB n` or `ÚD n` where the service gives one.
+
+**Air nodes** (#1174, the city's only: `Rule.air_nodes`): on a bridge the poles may stand farther apart than a span, and
+the spans between them hang from nodes in the air, each held by a wire from the pole or node before it to the one after
+it (the maintainer's drawing, 2026-12-10). A gap between two surveyed stations on one bridge over NODE_SPAN intervals
+gets up to NODE_MAX such stations; a record `kind` `catenary_node`, `mount` `air`, `source` `rule:node`, its `ties`
+[[x, y], [x, y]] the two points that wire runs to (src/tileOverhead.js draws it).
 """
 import json
 import math
@@ -67,6 +73,11 @@ OUTER = 6.0  # m: a track this near a pole on its side away from the pole's own 
 SAME_TRACK = 1.0  # m: two edges' points this near are one track (a switch's two edges run together past its node)
 TROLLEYBUS_SERIES = 600  # DPP's pole numbers from 600 are the trolleybus's (6xx-8xx: 832 of 834 along its routes;
                          # the tram's 0xx-2xx: 6,572 of 6,609 of the archive's poles, 2026-12-05, #277)
+NODE_SPAN = 1.2  # intervals: on a bridge, a gap between two stations of surveyed poles longer than this is hung from air
+                 # nodes, spaced evenly, no span longer than this (the maintainer's drawing, 2026-12-10, #1174)
+NODE_MAX = 2     # air nodes in one gap at most (the drawing has one or two): a longer gap gets the rule's poles
+NODE_IN = 1 / 3  # an air node stands this far from its outer track to the line between its poles (the drawing)
+NODE_OUT = 1.0   # m past its outer track at least
 
 
 def _round(v):
@@ -330,12 +341,45 @@ class Rule:
             out.append([[s], {side: a}, s])
         return [(sum(ss) / len(ss), sides) for ss, sides, _ in out]
 
-    def supports(self, keep=None, survey=None):
+    def over_bridge(self, a, b):
+        """Whether route positions a and b lie on one bridge."""
+        return any(a > u - 4 and b < v + 4 for u, v in self.bridges)
+
+    def outer_track(self, s, side):
+        """m from the route to its outermost track on one side (+1 left, -1 right) at s (0: the route's own)."""
+        tl = self.tracks_lat(s)
+        return max(tl) if side > 0 else -min(tl)
+
+    def air_nodes(self, a, b, A, B, keep=None):
+        """[(s, side, (False, lat, x, y, meta))]: the anchors of the spans between two stations of surveyed poles on a
+        bridge, a and b, whose anchors are A and B ({side: anchor}, a pole past the outer track on each side): air nodes
+        (meta {"source": "rule:node", "ties": [[x, y], [x, y]]}: the wire that holds the node runs from the pole or node
+        before it to the one after it, the maintainer's drawing, #1174), NODE_IN of the way out from the outer track to
+        the line between the poles. The gap's stations spaced evenly, no span over NODE_SPAN intervals."""
+        n = math.ceil((b - a) / (NODE_SPAN * self.interval((a + b) / 2)))
+        ss = [s for s in (a + (b - a) * k / n for k in range(1, n)) if not keep or keep(s)]
+        out = []
+        for side in (1, -1):
+            pa, pb = A[side], B[side]
+            chain = []
+            for s in ss:
+                track = self.outer_track(s, side)
+                pole = pa[1] + (pb[1] - pa[1]) * (s - a) / (b - a)
+                lat = track + max(NODE_OUT, NODE_IN * (pole - track))
+                chain.append((s, lat, *self.offset(s, side * lat)))
+            at = [(pa[2], pa[3]), *((x, y) for _, _, x, y in chain), (pb[2], pb[3])]
+            for i, (s, lat, x, y) in enumerate(chain):
+                ties = [[round(at[i][0], 2), round(at[i][1], 2)], [round(at[i + 2][0], 2), round(at[i + 2][1], 2)]]
+                out.append((s, side, (False, lat, x, y, {"source": "rule:node", "ties": ties})))
+        return out
+
+    def supports(self, keep=None, survey=None, nodes=False):
         """[(s, side, (wall, lat, x, y[, meta]))]: the anchors each span hangs from, in the page's order; only the
         stations keep(s) passes, where given. With `survey` (a Survey), the spans hang from the surveyed supports where
         they stand (meta: their source), a side without one from the rule's anchor, and the rule's stations fill only
-        where no surveyed one stands within SURVEY_FILL of their interval."""
-        out = []
+        where no surveyed one stands within SURVEY_FILL of their interval. With `nodes`, a gap on a bridge between two
+        surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
+        out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
         marks = [q[0] for q in sv]
         for s, sides in sv:
@@ -358,7 +402,22 @@ class Rule:
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
-        for s in (self.fill(marks) if marks else self.stations()):
+                    got.setdefault(s, {})[side] = a
+        fills = self.fill(marks) if marks else self.stations()
+        if nodes and marks:
+            # (a gap with a pole past the outer track at both its ends on both sides, as the drawing has them: between
+            # centre poles, Trojský most's, the wire hangs from their arms, #1174)
+            def outside(s, side):
+                q = got[s].get(side)
+                return q is not None and not q[0] and q[1] > self.outer_track(s, side) + NODE_OUT
+            gaps = [(a, b) for a, b in zip(marks, marks[1:]) if a in got and b in got and self.over_bridge(a, b)
+                    and NODE_SPAN * self.interval((a + b) / 2) < b - a <= (NODE_MAX + 1) * NODE_SPAN * self.interval((a + b) / 2)
+                    and all(outside(s, side) for s in (a, b) for side in (1, -1))]
+            if gaps:
+                fills = [s for s in fills if not any(a < s < b for a, b in gaps)]
+                for a, b in gaps:
+                    out += self.air_nodes(a, b, got[a], got[b], keep)
+        for s in fills:
             if keep and not keep(s):
                 continue
             L, R = self.anchor(s, 1), self.anchor(s, -1)
@@ -732,24 +791,27 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                             return False
             return True
 
-        for s, side, (wall, lat, x, y, *meta) in rule.supports(free, survey):
+        for s, side, (wall, lat, x, y, *meta) in rule.supports(free, survey, nodes=True):
             cx, cy, _, _ = rule.route.at(s)
             key = (math.floor(cx / cell), math.floor(cy / cell))
             if (cx, cy, ri) not in carried.get(key, ()):
                 carried.setdefault(key, []).append((cx, cy, ri))
             s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
-            kind = 'wall_rosette' if wall else 'catenary_pole'
             m = meta[0] if meta else None
-            if not m and tubes and any(u <= pos <= v for u, v in tubes[e]):
+            node = bool(m and m.get('ties'))   # (an air node between a bridge's poles: Rule.air_nodes)
+            kind = 'wall_rosette' if wall else 'catenary_node' if node else 'catenary_pole'
+            if (not m or node) and tubes and any(u <= pos <= v for u, v in tubes[e]):
                 continue
-            fid = f"{kind}:{m['sid']}" if m else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
+            fid = f"{kind}:{m['sid']}" if m and m.get('sid') else f'{kind}:rule:{round(x + ORIGIN[0], 1)},{round(y + ORIGIN[1], 1)}'
             if fid in at:   # (one support at one place: it carries this span too)
                 at[fid].setdefault('also', []).append([e, round(pos, 2), sd, round(lat, 3)])
                 continue
-            at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'mount': 'wall' if wall else 'ground',
+            at[fid] = {'id': fid, 'kind': kind, 'x': round(x, 3), 'y': round(y, 3),
+                       'mount': 'wall' if wall else 'air' if node else 'ground',
                        'source': m['source'] if m else 'rule:placement', 'edge': e, 'span': round(pos, 2), 'side': sd,
-                       'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {})}
+                       'lat': round(lat, 3), **({'label': m['label']} if m and m.get('label') else {}),
+                       **({'ties': m['ties']} if node else {})}
             out.append(at[fid])
     out = fold(out)[0]
     cross(out, pts)

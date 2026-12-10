@@ -274,6 +274,35 @@ class Surveyed(unittest.TestCase):
         sup = C.Rule(line()).supports(survey=sv((100, -1.5, False, "centre"), (150, -0.6, False, "on the axis")))
         self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(100, -1, "centre")])
 
+    def test_on_a_bridge_air_nodes_hang_the_spans_between_poles_far_apart(self):
+        # (#1174, the maintainer's drawing: a bridge from 20 to 200 m over the tracks on y 0 and y -3, poles on both sides
+        # at 50, 90 and 160 m: 40 m, one node; 70 m, two; a third of the way out from the outer track to the poles)
+        r = C.Rule(line(spans=[[20, 200]]))
+        poles = sv(*[(s, y, False, f"{s},{y}") for s in (50, 90, 160) for y in (8, -9)])
+        sup = r.supports(survey=poles, nodes=True)
+        nodes = [(round(s, 1), side, round(a[1], 2), a[4]["ties"]) for s, side, a in sup if len(a) == 5 and a[4].get("ties")]
+        self.assertEqual(nodes, [
+            (70.0, 1, 2.67, [[50, 8], [90, 8]]), (70.0, -1, 5.0, [[50, -9], [90, -9]]),
+            (113.3, 1, 2.67, [[90, 8], [136.67, 2.67]]), (113.3, -1, 5.0, [[90, -9], [136.67, -5.0]]),
+            (136.7, 1, 2.67, [[113.33, 2.67], [160, 8]]), (136.7, -1, 5.0, [[113.33, -5.0], [160, -9]])])
+        self.assertFalse([s for s, _, a in sup if 50 < s < 160 and len(a) == 4])   # (no pole of the rule between them)
+        # (without nodes, and off a bridge, the rule's poles fill the gaps over 1.5 intervals: 40 m one, 70 m two)
+        for rr, kw in ((r, {}), (C.Rule(line()), {"nodes": True})):
+            got = sorted({round(s, 1) for s, _, a in rr.supports(survey=poles, **kw) if 50 < s < 160 and len(a) == 4})
+            self.assertEqual(got, [70.0, 113.3, 136.7])
+        # (centre poles between the tracks on one side, or a side with none: no node, the rule's poles as before)
+        centre = sv(*[(s, y, False, f"{s},{y}") for s in (50, 90) for y in (8, -1.5)])
+        lone = sv(*[(s, 8, False, f"{s}") for s in (50, 90)])
+        for p in (centre, lone):
+            self.assertFalse([s for s, _, a in r.supports(survey=p, nodes=True) if len(a) == 5 and a[4].get("ties")])
+        # (the city's records: an air node is a catenary_node in the air, its wire's ties with it)
+        g = graph((0, 1, [(0, 0), (200, 0)]))
+        recs = C.city_records(g, flat(g), [], spans=[[[20, 200]]], survey=poles)
+        air = sorted((o["span"], o["side"], o["lat"], o["mount"], o["source"]) for o in recs if o["kind"] == "catenary_node")
+        self.assertEqual(air[:2], [(70.0, -1, 3.0, "air", "rule:node"), (70.0, 1, 2.667, "air", "rule:node")])
+        self.assertEqual(len(air), 6)
+        self.assertTrue(all(len(o["ties"]) == 2 for o in recs if o["kind"] == "catenary_node"))
+
     def test_the_rule_fills_a_gap_between_surveyed_spans_evenly(self):
         r = C.Rule(line())
         self.assertEqual(r.fill([50.0, 80.0, 170.0]), [25.0, 102.5, 125.0, 147.5, 195.0])  # (30 m: none; 90 m: three)

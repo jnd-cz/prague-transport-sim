@@ -70,7 +70,8 @@ CELL = 20.0  # m: the street segments are looked up by their middle's cell, the 
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
 COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'edge', 'span', 'side', 'lat', 'also',
-           'label', 'on', 'ids')   # (a surveyed support's number, NB n or ÚD n; a light's support; the records it is, #277)
+           'label', 'on', 'ids', 'ties')   # (a surveyed support's number, NB n or ÚD n; a light's support; the records it
+                                           # is, #277; an air node's two points its wire runs to, #1174)
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.

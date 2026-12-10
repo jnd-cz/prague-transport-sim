@@ -3,7 +3,7 @@
 track, the supports the build stands there marked, the answers into data/truth.json `tractionPoles`.
 
     python -P -E tools/bridge_poles_review.py            # reports/review/bridge-poles.json
-    python -P -E tools/bridge_poles_review.py --import   # the answers (reports/reviews/line*.json) into data/truth.json
+    python -P -E tools/bridge_poles_review.py --import   # the answers (reports/reviews/city.json, line*.json) into data/truth.json
 
 **Why** (the maintainer, 2026-12-10): on the river bridges the poles are to stand at the edges, the parapets or the
 places a source has for them. The pole review (tools/pole_review.py, `pole-gaps.json`) counted a bridge's lamp posts as
@@ -17,7 +17,8 @@ and more), keyed by its centre in S-JTSK to the metre, as the pole review's: the
 round its target. Its marks are the supports the build stands there (data/city.features.json: DPP's poles from the map
 service, the lamp posts that carry the wire, the rule's poles, the poles placed before), the archive's other lamp posts
 and, with IPR's surface model in raw/, its pole-like spikes no source explains (pink, a hint only); its lines the
-bridge's track and the deck's outline (the survey's areas of level 1 and more).
+bridge's track and, thin, the deck's outline (the survey's areas of level 1 and more; the review's layer "Card lines"
+hides them). The cards open on the city's tiles (`?line=city&review=...`), their answers in the city's store.
 
 **The answers:** right as marked (the rule's poles and the lamp posts that carry the wire in the card's square become
 placed poles; DPP's and the ones placed before are sources already), or the poles clicked on the map (the pole review's
@@ -38,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P lea
 import pole_review as PR  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ISSUE, LINE, KIND = 1174, "17", "bridge poles"
+ISSUE, LINE, KIND = 1174, "city", "bridge poles"   # (on the city's tiles: ?line=city&review=…, the maintainer, 2026-12-10)
 SET = os.path.join("reports", "review", "bridge-poles.json")
 HALF = PR.HALF          # m: half a window's side
 CELL_MIN = 10.0         # m of a bridge's track in a window for a card
@@ -146,7 +147,7 @@ def cards(pieces, sup, lamps, decks, frame, names=None, half=HALF, marks=MARKS, 
             g = p.intersection(box)
             for q in getattr(g, "geoms", [g]):
                 if q.geom_type == "LineString" and q.length > 0:
-                    lines.append({"pts": [[round(a, 2), round(b, 2)] for a, b in q.coords], "color": "#ff9e31",
+                    lines.append({"pts": [[round(a, 2), round(b, 2)] for a, b in q.coords], "color": "#ff9e31", "w": 0.4,
                                   "label": "the bridge's track"})
         if decks is not None:
             for k in decks.tree.query(box, predicate="intersects").tolist():
@@ -154,7 +155,7 @@ def cards(pieces, sup, lamps, decks, frame, names=None, half=HALF, marks=MARKS, 
                 for q in getattr(g, "geoms", [g]):
                     if q.geom_type == "Polygon" and q.area > 20:
                         lines.append({"pts": [[round(a, 2), round(b, 2)] for a, b in q.exterior.coords], "color": "#3e9dff",
-                                      "label": "the deck's outline (the survey)"})
+                                      "w": 0.15, "label": "the deck's outline (the survey)"})
         here = [q for q in mk if q.get("src") and abs(q["x"] - x) <= half and abs(q["y"] - y) <= half]
         by = {}
         for q in here:
@@ -229,9 +230,10 @@ def facts_of(card, r, source):
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
 
 
-def do_import(root=ROOT, reviews=None):
+def do_import(root=ROOT, reviews=None, known_src=None):
     """Each card's newest answer into data/truth.json `tractionPoles` `poles`, the card's earlier facts replaced; a pole
-    placed twice (two cards' squares overlap on the page's photo) kept once (tools/pole_review.py dedupe)."""
+    placed twice (two cards' squares overlap on the page's photo) kept once, and one on a support known (`known_src`, as
+    tools/pole_review.py's import has it) marked `on` (tools/pole_review.py dedupe)."""
     from city_stops_review import write_section
     folder = reviews or os.path.join(root, "reports", "reviews")
     truth_p = os.path.join(root, "data", "truth.json")
@@ -240,7 +242,8 @@ def do_import(root=ROOT, reviews=None):
     with open(os.path.join(root, SET), encoding="utf-8") as f:
         found = {c["id"]: c for c in json.load(f)["findings"]}
     answers = {}
-    for path in sorted(glob.glob(os.path.join(folder, "line*.json"))):
+    # (the city's store, where the cards open since 2026-12-10, and the lines' stores, where the first answers went)
+    for path in sorted(glob.glob(os.path.join(folder, "line*.json"))) + glob.glob(os.path.join(folder, "city.json")):
         with open(path, encoding="utf-8") as f:
             a = json.load(f)
         items = a.get("items", a) if isinstance(a, dict) else a
@@ -259,7 +262,7 @@ def do_import(root=ROOT, reviews=None):
         sec["poles"] = [q for q in sec["poles"] if q not in gone]
         n += 1
         print(f"  {i}: {r['v']} ({len(got['poles'])} poles)" + (f", {len(gone)} taken away" if gone else ""))
-    sec["poles"], dropped = PR.dedupe(sorted(sec["poles"], key=lambda q: (q["id"], q["x"], q["y"])))
+    sec["poles"], dropped = PR.dedupe(sorted(sec["poles"], key=lambda q: (q["id"], q["x"], q["y"])), known_src)
     for q, why in dropped:
         print(f"  left out: {q['id']} ({q['x']}, {q['y']}): {why}")
     write_section(truth_p, "tractionPoles", {"note": sec.get("note", PR.NOTE), "poles": sec["poles"], "walls": sec.get("walls", [])})
@@ -274,7 +277,8 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.imp:
-        do_import(reviews=a.reviews)
+        _, sources, _, _ = PR.load()
+        do_import(reviews=a.reviews, known_src={k: v for k, v in sources.items() if k != "placed"})
     else:
         write_set()
     return 0

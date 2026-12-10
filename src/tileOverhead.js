@@ -5,7 +5,9 @@
 // has one anchor, as a line's world draws them (src/catenary.js), from the tile's own files alone:
 // - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
-//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`.
+//   drawn), `lat` (m off the track), `also` [[edge, span, side, lat], ...] for the further spans a support carries, `gz`;
+//   a catenary_node is an air node between a bridge's poles (#1174): no pole, the span from it, and its `ties`, the two
+//   points the wire that holds it runs to.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
 // #1059: lower under a structure and near one), at its normal height on data without it. Where a structure stands in
 // a span's or a pole's way over the track (the pieces' stretches under one, tools/tile_tracks.py: the build's test of
@@ -76,7 +78,8 @@ export function spans(supports) {
       if (edge === undefined || span === undefined) continue;
       const key = `${edge}:${span}`;
       if (!out.has(key)) out.set(key, { edge, span, L: null, R: null });
-      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat };
+      out.get(key)[side > 0 ? 'L' : 'R'] = { x: o.x, y: o.y, gz: o.gz ?? null, wall: o.kind === 'wall_rosette', lat,
+        ...(o.kind === 'catenary_node' ? { air: true, ties: o.ties || [] } : {}) };
     }
   }
   return out;
@@ -87,7 +90,8 @@ export function spans(supports) {
 // so that the span does not start inside the hill
 export const anchorZ = (top, zg) => Math.max(top, zg + RISE);
 
-// The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole and wall_rosette records
+// The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
+// records
 export function buildOverhead(tracks, supports) {
   const M = materials(), wire = [], poles = new Map(), roses = [];
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
@@ -106,15 +110,24 @@ export function buildOverhead(tracks, supports) {
   const byEdge = new Map();
   for (const pc of tracks) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
   let drawn = 0, arms = 0, elsewhere = 0, under = 0;
+  const tied = new Set();
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) { elsewhere++; continue; }
     if (t.roof ?? t.wire < CONTACT_WIRE - LOW) { under++; continue; } // (under a structure: the wire hangs from it)
     const top = t.z + SPAN_OVER, zw = t.z + t.wire;
-    const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's the span's)
+    const hung = new Map(); // (each anchor's height: a pole's by anchorZ, a rosette's and an air node's the span's)
     for (const a of [sp.L, sp.R]) {
       if (!a) continue;
       if (a.wall) { roses.push([a.x, top, a.y]); hung.set(a, top); continue; }
+      if (a.air) {
+        // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
+        // height; once a node, however many spans it carries)
+        hung.set(a, top);
+        const k = `${a.x},${a.y}`;
+        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, top, a.y), V(x, top, y)); }
+        continue;
+      }
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z, z = anchorZ(top, zg);
       hung.set(a, z);

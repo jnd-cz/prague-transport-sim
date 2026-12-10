@@ -156,7 +156,7 @@ export class Review {
     this.cur = -1;
     this.T = { x: 0, y: 0, z: 0 };
     this.yaw = 0; this.pitch = 0.75; this.dist = 90;
-    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false };
+    this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false, lines: true };
     this.look = { contrast: false, lines: false }; // the orthophoto's (orthoLook)
     this.held = new Set();
     this.group = new THREE.Group();
@@ -392,7 +392,7 @@ body.review #gl { touch-action: none }
     this.credit.id = 'rvCredit';
     document.body.appendChild(this.credit);
     const $ = (id) => box.querySelector(`#${id}`);
-    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources', flat: 'Flat photo' };
+    const names = { classes: 'Classes', wire: 'Wireframe', source: 'Source', kerbs: 'Kerbs', seams: 'Seams', findings: 'Pins', track: 'Track', buildings: 'Buildings', trees: 'Trees, wires', ortho: 'Orthophoto', sources: 'Track sources', flat: 'Flat photo', lines: 'Card lines' };
     for (const [k, label] of Object.entries(names)) {
       const b = document.createElement('button');
       b.textContent = label;
@@ -958,12 +958,16 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     ring.position.set(f.x, (this.layers.flat ? this._planeZ() : f.z) + 0.3, -f.y);
     ring.renderOrder = 7;
     this.hl.add(ring);
-    // (a finding's lines, as its marks on the photo: a pole gap's track with no support known, #1046)
+    // (a finding's lines, as its marks on the photo: a pole gap's track with no support known, #1046; `w` its width in
+    // m, 0.9 unless the card says, a deck's outline thin over the photo; the layer "Card lines" hides them, #1174)
+    this.cardLines = new THREE.Group();
+    this.cardLines.visible = this.layers.lines;
+    this.hl.add(this.cardLines);
     for (const l of f.lines || []) {
       const pts = (l.pts || []).map(([x, y]) => [x, y, this._markZ(x, y)]);
       if (pts.length < 2) continue;
-      const o = new THREE.Mesh(band(pts, 0.9, 0.15), new THREE.MeshBasicMaterial({ color: l.color || '#ffffff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
-      o.renderOrder = 8; this.hl.add(o);
+      const o = new THREE.Mesh(band(pts, l.w || 0.9, 0.15), new THREE.MeshBasicMaterial({ color: l.color || '#ffffff', depthTest: false, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+      o.renderOrder = 8; this.cardLines.add(o);
     }
     // (flat, the city's track graph over the photo: where its tracks run against the photo's rails, #1046)
     const G = this.data.trackGraph;
@@ -1085,6 +1089,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     if (this.seamBars) this.seamBars.visible = L.seams;
     if (this.markers) this.markers.visible = L.findings;
     if (this.trackLine) this.trackLine.visible = L.track;
+    if (this.cardLines) this.cardLines.visible = L.lines;
     if (this.orthoMesh) this.orthoMesh.visible = L.ortho;
     this.credit.style.display = L.ortho ? 'block' : 'none';
     if (this.sourceLines) this.sourceLines.visible = L.sources;

@@ -71,7 +71,8 @@ GROUPS = {   # a kind's group, for the decisions on decks and the review set's c
     **dict.fromkeys(("pole", "traffic_sign", "signal", "stop_sign", "light_signal", "bollard", "pole_low_voltage",
                      "warning_beacon", "lattice_mast"), "post"),
 }
-NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "light_on_building", "signal_on_building")   # (their own rules, or a wall's)
+# (their own rules, a wall's, the air's)
+NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "light_on_building", "signal_on_building")
 
 
 def columns(group):

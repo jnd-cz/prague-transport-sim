@@ -3248,6 +3248,16 @@ Review these when realism matters; most move into the build in M2.
   a bridge (it counted the lamps as supports known); the maintainer's review of where they stand is
   `tools/bridge_poles_review.py` (`reports/review/bridge-poles.json`, 53 cards over 8.4 km of bridges' track), its
   answers poles in `data/truth.json` `tractionPoles`.
+- **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
+  poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
+  from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles
+  stand 42–46 m apart on most Legií and 33–36 m on Palackého most (the bridge pole review's first two cards), where the
+  rule stood its own every 25 m. A gap between two surveyed stations on one bridge over 1.2 intervals (30 m on the
+  straight), with a pole past the outer track at both its ends on both sides, gets evenly spaced nodes, no span over
+  1.2 intervals, two at most (a longer gap gets the rule's poles); a node stands a third of the way out from the outer
+  track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
+  arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
+  from 115 to 85 (with the 18 poles of those two cards).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
