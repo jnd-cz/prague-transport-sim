@@ -47,7 +47,8 @@
   "streetJunctions": "tools/street_graph.py junction_facts: two of OSM's road nodes one junction or two, whatever the rule; tools/junction_review.py --import writes it (#16)",
   "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
-  "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)"
+  "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)",
+  "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058)"
  },
  "t3PhotoModel": [
   {
@@ -18945,5 +18946,9 @@
     "source": "Barrandov's west tunnel, east mouth: the parapet round the cutting's end, a U in plan, traced from IPR Praha's orthophoto (leaf-off flight 2026, CC BY 4.0) on the maintainer's marking of it (#1152); its arms carried on straight to 12 m out. The survey's walls there stop short of it"
    }
   ]
+ },
+ "stopPlatforms": {
+  "note": "What stands at a stop whose platform OSM draws and the survey does not, as the maintainer said in the review (tools/city_stops_review.py, #1058), by the timetable's stop ID; tools/city_placement.py reads it (tools/stop_platform.py). `kind`: platform (raised, where OSM draws it: the build lays its strip), ground (no platform of its own: the sidewalk or paving beside the track is the platform, no strip), street (boarding from the road across a lane: a Vienna-type stop, stopTypes). `way`: OSM's platform; `survey`: what the survey had there.",
+  "stops": []
  }
 }

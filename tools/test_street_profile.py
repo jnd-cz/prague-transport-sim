@@ -147,6 +147,84 @@ class Junctions(unittest.TestCase):
         self.assertGreater(drawn[:, 17].mean() - 200, 0.05)  # (without the kerb the road climbs to the bed)
         self.assertLess(np.abs(kept[:, :18] - 200).max(), 0.005)
 
+    @staticmethod
+    def whole_grid_fill(known, free, data, lam, iters=3000, tol=1e-7, kerb=None):
+        """fill_2d as it was before #1175: the same conjugate gradients, matrix-free over the whole grid."""
+        act = free | np.isfinite(known)
+        ref = np.where(np.isfinite(known), known, data)
+        kerb = np.zeros(known.shape, bool) if kerb is None else kerb
+        pairs = []
+        for sl_a, sl_b in (((slice(1, None), slice(None)), (slice(None, -1), slice(None))),
+                           ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+                           ((slice(None), slice(1, None)), (slice(None), slice(None, -1))),
+                           ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+            apart = (kerb[sl_a] & free[sl_b]) | (free[sl_a] & kerb[sl_b])
+            pairs.append((sl_a, sl_b, act[sl_a] & act[sl_b] & ~(np.abs(ref[sl_a] - ref[sl_b]) > sp.STEP_CUT) & ~apart))
+
+        def lap(v):
+            out, deg = np.zeros_like(v), np.zeros_like(v)
+            for sl_a, sl_b, both in pairs:
+                out[sl_a] += np.where(both, v[sl_b], 0)
+                deg[sl_a] += both
+            return np.where(act, out - deg * v, 0)
+
+        w = np.where(free & np.isfinite(data), 1.0, 0.0)
+        d0, zk = np.where(np.isfinite(data), data, 0.0), np.where(np.isfinite(known), known, 0.0)
+
+        def A(v):
+            return np.where(free, w * v + lam * lap(lap(v)), 0)
+
+        b = np.where(free, w * d0 - lam * lap(lap(zk)), 0)
+        start = np.nanmean(np.where(np.isfinite(known), known, np.nan)) if np.isfinite(known).any() else np.nanmean(data)
+        x = np.where(free, start, 0.0)
+        r = b - A(x)
+        p, rr, nb = r.copy(), (r * r).sum(), max((b * b).sum(), 1e-12)
+        for _ in range(iters):
+            Ap = A(p)
+            a = rr / max((p * Ap).sum(), 1e-30)
+            x += a * p
+            r -= a * Ap
+            rn = (r * r).sum()
+            if rn < tol * tol * nb:
+                break
+            p, rr = r + (rn / rr) * p, rn
+        return np.where(free, x, known)
+
+    def test_the_sparse_fill_is_the_whole_grids_solve(self):
+        # (#1175: the solve on the free cells alone gives the old fill's surface, to far under the 2 mm the streets' file
+        # keeps: a road held at one edge with a kerbed bed in it, a wall's step over STEP_CUT, cells IPR has no height
+        # for, and cells neither free nor held: a corner and a hole)
+        rng = np.random.default_rng(7)
+        n = 50
+        Y, X = np.mgrid[0:n, 0:n].astype(float)
+        plane = 240 + 0.03 * X - 0.015 * Y
+        data = plane + rng.normal(0, 0.04, plane.shape)
+        data[X > 38] += 1.2                      # (a wall's step in IPR)
+        data[5:9, 20:30] = np.nan                # (no height in IPR)
+        known = np.full(plane.shape, np.nan)
+        known[:, :2] = plane[:, :2]
+        known[22:26, 10:14] = plane[22:26, 10:14] + 0.15   # (a raised bed)
+        free = np.isnan(known)
+        free[40:, 40:] = False                   # (neither street nor held)
+        free[30:33, 30:33] = False
+        kerb = np.zeros_like(free)
+        kerb[22:26, 10:14] = True
+        lam = (sp.JUNCTION_WAVE / (2 * math.pi)) ** 4
+        for kb in (None, kerb):
+            old, new = self.whole_grid_fill(known, free, data, lam, kerb=kb), sp.fill_2d(known, free, data, lam, kerb=kb)
+            self.assertTrue(np.array_equal(np.isnan(old), np.isnan(new)))
+            self.assertLess(np.nanmax(np.abs(old - new)), 1e-6)
+            self.assertTrue(np.array_equal(new[~free], known[~free], equal_nan=True))
+        none = np.zeros_like(free)
+        self.assertTrue(np.array_equal(sp.fill_2d(known, none, data, lam), known, equal_nan=True))
+        # (a walkway with neither a reading nor a held cell keeps the start, IPR's mean round it: the solve went 120 m
+        # off when the Laplacian of that constant summed to 1e-13, not 0)
+        walk = np.zeros((5, 41), bool)
+        walk[1:4] = True
+        got = sp.fill_2d(np.full(walk.shape, np.nan), walk, np.where(walk, np.nan, 200.2), lam)
+        self.assertLess(np.abs(got[walk] - 200.2).max(), 1e-9)
+        self.assertTrue(np.isnan(got[~walk]).all())
+
     def test_raised_reads_ipr_not_the_track_heights(self):
         # a 3 m corridor 0.2 m over the road in IPR, the tracks' heights 0.13 m under its top (Hartigova): raised; a
         # level corridor, the tracks' heights 0.25 m over it (Olšanské hřbitovy, #606): not
@@ -799,6 +877,33 @@ class Roofs(unittest.TestCase):
                 self.assertEqual(len(whole.query(shapely.Point(p), predicate="within")), 1 if p != (9.0, 9.0) else 0)
             self.assertIsNone(sp.lod2_plan("9", d, (500.0, 500.0, 600.0, 600.0)))
 
+    def test_the_trusted_walks_take_the_roofs_reaching_them_alone(self):
+        # (#1175: a building over the sidewalk, one 40 m on and one in a chunk 2 km away; only the first is in the
+        # tree, and a sidewalk under it is not on the lidar's ground; no trusted sidewalk, no roofs read)
+        import json
+        import tempfile
+        q = 0.05
+        tri = lambda x, y: [[x, y, 0], [x + 4, y, 0], [x, y + 4, 0]]  # noqa: E731
+        chunks, raw, at = [], b"", 0
+        for o, tris in (((0.0, 0.0, 200.0), [tri(1, 1), tri(41, 1)]), ((2000.0, 0.0, 200.0), [tri(2, 2)])):
+            v = np.round(np.array(tris, float).reshape(-1, 3) / q).astype("<i2")
+            chunks.append({"o": list(o), "v": at, "n": len(v), "b": [3] * len(tris), "k": [0] * len(tris)})
+            raw += v.tobytes()
+            at += len(v)
+        lidar = lambda x, y: np.full(len(np.atleast_1d(x)), 200.0)  # noqa: E731
+        walk = {"c": "sidewalk", "l": 0, "r": [[0, 0, 200.0], [10, 0, 200.0], [10, 4, 200.0], [0, 4, 200.0]]}
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "line9.geo.json"), "w", encoding="utf-8") as f:
+                json.dump({"buildings": {"file": "line9.bld.bin", "q": q, "chunks": chunks}}, f)
+            with open(os.path.join(d, "data", "line9.bld.bin"), "wb") as f:
+                f.write(raw)
+            t = sp.TrustedWalks({"areas": [walk]}, [], lidar, "9", d)
+            self.assertEqual(len(t.roofs.geometries), 1)
+            self.assertEqual(t.ok(np.array([1.5, 8.0, 42.0]), np.array([1.5, 2.0, 2.0])).tolist(), [False, True, False])
+            off = {**walk, "r": [[x, y, 198.6] for x, y, _ in walk["r"]]}
+            self.assertIsNone(sp.TrustedWalks({"areas": [off]}, [], lidar, "9", d).roofs)
+
 
 class CitySquares(unittest.TestCase):
     def test_a_long_tunnel_is_cut_to_the_squares_tiles_and_their_window(self):
@@ -821,6 +926,34 @@ class CitySquares(unittest.TestCase):
         self.assertTrue(got[1].equals(near_way))
         # (what a cover reads of a passage: the tiles' windows and the passage's reach lie inside the cut)
         self.assertGreaterEqual(-sp.CITY_ROUND - x0, covers.WINDOW + covers.LIMIT)
+
+    def test_a_square_no_street_area_reaches_is_left_before_its_context(self):
+        # (#1175: a level-0 road in square (0, 0), a deck's road over square (1, 0), grass in square (0, 1) and a
+        # sidewalk in square (2, 0) whose bounds touch square (3, 0)'s west edge; a street cell lies only in a level-0
+        # street area)
+        def area(c, level, x0, y0, x1, y1):
+            return {"c": c, "l": level, "r": [[x0, y0, 200.0], [x1, y0, 200.0], [x1, y1, 200.0], [x0, y1, 200.0]]}
+        areas = [area("road", 0, 10, 10, 50, 50), area("road", 1, 310, 10, 350, 50), area("grass", 0, 10, 310, 50, 350),
+                 area("sidewalk", 0, 860, 10, 900, 50)]
+        b = np.array([[a["r"][0][0], a["r"][0][1], a["r"][2][0], a["r"][2][1]] for a in areas], float)
+        saved, context = dict(sp._CITY), sp.context
+
+        def no_context(*a, **k):
+            raise AssertionError("a context built for a square without a street area")
+        try:
+            sp._CITY.clear()
+            sp._CITY.update(root=sp.ROOT, dtm={"areas": areas}, bounds=b, streets=b[sp.street_rows(areas)], strings=None,
+                            tubes=None)
+            sq = lambda i, j: [(i * 300.0, j * 300.0), ((i + 1) * 300.0, (j + 1) * 300.0)]  # noqa: E731
+            self.assertEqual([sp.city_streets_reach(sq(*ij)) for ij in ((0, 0), (1, 0), (0, 1), (2, 0), (3, 0), (3, 3))],
+                             [True, False, False, True, True, False])
+            sp.context = no_context
+            for ij in ((1, 0), (0, 1), (3, 3)):
+                self.assertIsNone(sp.build_square(sp.CITY, 300.0, ij))
+        finally:
+            sp.context = context
+            sp._CITY.clear()
+            sp._CITY.update(saved)
 
 
 if __name__ == "__main__":

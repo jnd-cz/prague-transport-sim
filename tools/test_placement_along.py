@@ -154,6 +154,14 @@ class Along(unittest.TestCase):
                             i = next((i for i, (x, y) in enumerate(zip(g["records"], want)) if x != y), min(len(want), len(g["records"])))
                             fails.append(f"line {line} {k}: the page's signal records differ from the tool's at {i} of "
                                          f"{len(g['records'])} / {len(want)}: {g['records'][i:i + 1]} / {want[i:i + 1]}")
+                    # (a stop's platform as the build measured it, #1058: each stop read has it, its pole by its stop point)
+                    if any("band" in st for st in pl["stops"]):
+                        for k, g in got.items():
+                            bad = [st["name"] for st in g["stops"] if len(st.get("band") or ()) != 2
+                                   or ("post" in st and abs(st["post"][0] - st.get("sign", st["s"])) > 2)
+                                   or ("shelter" in st and not -40 < st["shelter"][0] - st["s"] < 0)]
+                            if bad:
+                                fails.append(f"line {line} {k}: stops read without their platform's fields or with them off their stop point: {bad[:5]}")
                     g = got["path"]
                     ls, cs = d["signals"], [x for x in g["signals"]]
                     same_sig = sum(1 for x in ls if any(abs(x["s"] - y["s"]) <= 3 and x.get("rule") == y["rule"] for y in cs))

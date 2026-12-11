@@ -222,6 +222,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   99.5-99.9 % reliable), older spring ones (from the switches' blocking contacts, built for 15 km/h, they bend and
   break), a few double springs, infrared (STOD 1) or inductive sensors. A 2×T3 checks in and out twice; at a stop the
   check-in is at the stop sign, so its second collector checks in only as it leaves (Kobylisy, the maintainer). The
+  contact hangs about 6 m before the sign (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy), so the
+  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). The
   tram's way is told by the electric switch's setting (EOV outputs: the call goes to the direction the switch is
   locked for, or the lock itself is the check-in) or by a remote radio in the track that hears the tram's switch
   signal earlier (Národní divadlo, 200 m out, since 2011). Track circuits at three junctions of the Barrandov line;
@@ -3429,6 +3431,29 @@ Review these when realism matters; most move into the build in M2.
   remain #166.
 - **Vienna-type stops**: carriageway on the doors' side 2.2–3.4 m from the track along the stop (the
   tram bed is not a car lane); facts per stop and direction in `truth.json` `stopTypes`.
+- **A stop's platform for any track and direction** (#1058; `tools/stop_platform.py`, written by
+  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): the page's rules
+  (`src/platformRules.js`, `src/platforms.js` `buildStop`) with their survey reads (`tools/network.py` `Stops`), run
+  along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
+  stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
+  2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
+  OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
+  strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
+  OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
+  them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
+  ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
+  **A walk that begins at a stop sees nothing behind it**: a stop's record was measured along the route with the most
+  trips through it, and where that route starts at the stop (36 stops) the platform and the 30 m before the stop
+  point lay before the walk's first metre. There the stop is now measured on the track through it continued 300 m
+  behind (`stop_behind`): 33 more stops have their platform's ends (583 → 616), and of the 7 that read as Vienna-type
+  with the rule's fallback kerb of 6.0 m, five are none (Karlovo náměstí B, an island; Nádraží Holešovice, Náměstí
+  Bratří Synků, Sídliště Ďáblice, Čechovo náměstí) and two have their kerb (Vysočanská 3.4, Vozovna Žižkov 4.8 m).
+  A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
+  platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
+  platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
+  swap; no kerb of the five lines' own stops differs from its line file's).
 - **Bridges on the model deck**: on tagged spans with model samples, the model deck is fixed like a
   surveyed bed (floor and ceiling, ±3.3 m sideways search on our own bridges); not on surveyed beds.
 - **Tunnel mouths**: chains < 60 m are open roads; longer ones get a portal with a 24 m throat, heights

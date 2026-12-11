@@ -4,7 +4,8 @@ two review sets with a card a stop, keyed by the stop's ID, and their answers in
 (docs/decisions/2026-12-01-world-and-service.md, "What is flagged").
 
     python -P -E tools/city_platforms.py               # first: data/city.platforms.json and data/city.stops.json
-    python -P -E tools/city_stops_review.py            # reports/review/city-platforms.json, city-stop-points.json
+    python -P -E tools/city_stops_review.py            # reports/review/city-platforms.json, city-stop-points.json,
+                                                       # city-platforms-undrawn.json
     python -P -E tools/city_stops_review.py --import   # the answers (reports/reviews/line*.json) into data/truth.json
 
 **The stops with no platform** (city-platforms.json, kind "stop with no platform"; tools/city_platforms.py --flags):
@@ -27,6 +28,13 @@ data/truth.json `stopPlaces` is on its card, with only the answers left (KNOWN);
   five lines' review, a survey sign within 1.5 m of the track's centre): every stop, the sign placed where it stands.
 A card offers the survey's sign, OSM's stop position, the timetable's point on the track and the platform's front
 end where it has them, and a mark placed on the map.
+
+**The platforms the survey does not draw** (city-platforms-undrawn.json, kind "platform the survey does not draw",
+#1058): a card for each stop whose own platform OSM draws while the survey has no platform, island or sidewalk at its
+middle (data/city.placement.json `strip`, tools/stop_platform.py: the build would lay a raised strip there), pinned at
+the timetable's point with the ends of OSM's platform (blue). It asks what is there: a raised platform, the ground
+beside the track, or a street-level stop; the answer is a fact of data/truth.json `stopPlatforms`, which
+tools/city_placement.py reads, and the stop gets no card again.
 
 **The import** takes each card's newest answer, wherever it was saved (the sets open on line LINE's page; an answer is
 found by its kind and the stop's ID in every line's answers); unsure ones, those whose points were not all placed and
@@ -57,8 +65,9 @@ ISSUE = 967
 # the page the sets open on: the review page shows a line's world, and a city card off it shows the orthophoto (Layers)
 # and its marks on the line's terrain at its edge; line 17 runs through the centre, north to south
 LINE = "17"
-SETS = {"platforms": "city-platforms.json", "points": "city-stop-points.json"}
-KIND = {"platforms": "stop with no platform", "points": "stop point"}
+SETS = {"platforms": "city-platforms.json", "points": "city-stop-points.json", "undrawn": "city-platforms-undrawn.json"}
+KIND = {"platforms": "stop with no platform", "points": "stop point", "undrawn": "platform the survey does not draw"}
+ISSUES = {"undrawn": 1058}   # (a set of another issue than ISSUE)
 SAMPLE = 10     # cards a class of the stop points by rule (#729: 10-20)
 MOVED = 0.5     # m: an answer given on a card whose pin lies this far from the card's now is held (another build's)
 SAME = 2.0      # m: a misplaced stop's placed sign this near a point of the world is that point (tools/stop_points.py SAME)
@@ -80,6 +89,12 @@ KNOWN = {"new": ("built, not in OSM yet", [PLATFORM2, UNSURE]),
          "misplaced": ("the timetable's point is wrong", None),
          "not built": ("not built yet", None),
          "osm": ("OSM's platform is misdrawn, corrected there", None)}
+
+# the platforms the survey does not draw: the answers, and the kind each says (data/truth.json stopPlatforms)
+RAISED = "a raised platform where OSM draws it (between the blue marks)"
+GROUND = "no platform of its own: the sidewalk or paving beside the track is the platform"
+STREET = "street-level: boarding from the road, across a lane"
+UNDRAWN = {RAISED: "platform", GROUND: "ground", STREET: "street"}
 
 # the stop points: the answers, and the source each names (`how` in the fact)
 SIGN = "the survey's sign (red)"
@@ -279,6 +294,32 @@ def sampled(stops):
     return sorted(stops, key=lambda s: hashlib.sha1(s["id"].encode()).hexdigest())
 
 
+def undrawn_cards(W, S, placement, truth):
+    """A card for each stop whose own platform OSM draws and the survey does not (data/city.placement.json `strip`,
+    tools/stop_platform.py: the page would draw a strip of its own there), unless the maintainer said what it is
+    (data/truth.json stopPlatforms). A stop with no platform bound is the first set's."""
+    said = {f["id"] for f in truth.get("stopPlatforms", {}).get("stops", [])}
+    by = {st["id"]: st for st in S["stops"]}
+    out = []
+    for rec in placement.get("stops", []):
+        st = by.get(rec["id"])
+        if "strip" not in rec or st is None or st.get("platform") is None or st["id"] in said:
+            continue
+        pl = W["platforms"][st["platform"]]
+        a, b = max(((p, q) for p in pl["p"] for q in pl["p"]), key=lambda e: math.dist(e[0][:2], e[1][:2]))
+        marks = [{"x": st["q"][0], "y": st["q"][1], "label": "the timetable's point", "color": GTFS_C},
+                 *({"x": q[0], "y": q[1], "label": "OSM's platform, an end", "color": OSM_C} for q in (a, b))]
+        out.append({"kind": KIND["undrawn"], "id": st["id"], "title": f"{st['name']} {st['code']}", "x": st["q"][0], "y": st["q"][1],
+                    "stop": st["name"], "code": st["code"], "lines": st["lines"], "status": "review", "mag": 1, "pick": True,
+                    "marks": marks, "options": [*UNDRAWN, UNSURE], "way": pl.get("way"),
+                    "width": [rec["strip"][2], rec["strip"][3]],
+                    "info": f"{st['name']} {st['code']} ({st['id']}; lines {', '.join(st['lines'])}): OSM draws a platform here "
+                            f"(way {pl.get('way')}), and the survey has no platform, island or sidewalk at its middle. The build "
+                            f"would lay a raised strip {rec['strip'][2]}-{rec['strip'][3]} m right of the track along it. What "
+                            f"is there?"})
+    return out
+
+
 def cards(W, S, T, beside, truth, named):
     """(the stops with no platform's cards, the stop points' cards, the stop points' classes)."""
     places = {f["id"]: f for f in truth.get("stopPlaces", {}).get("stops", [])}
@@ -322,7 +363,12 @@ def write_sets(root=ROOT):
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         truth = json.load(f)
     a, b, classes = cards(W, S, T, beside, truth, named_positions(Frame()))
-    for key, found, extra in (("platforms", a, {}), ("points", b, {"classes": classes})):
+    pp = os.path.join(root, "data", "city.placement.json")
+    placement = json.load(open(pp, encoding="utf-8")) if os.path.exists(pp) else {}
+    if placement.get("graph") not in (None, S["graph"]):
+        sys.exit("data/city.placement.json is not of the graph's build: tools/city_placement.py first")
+    u = undrawn_cards(W, S, placement, truth)
+    for key, found, extra in (("platforms", a, {}), ("points", b, {"classes": classes}), ("undrawn", u, {})):
         path = os.path.join(root, "reports", "review", SETS[key])
         if not found:   # (no set without a card)
             if os.path.exists(path):
@@ -330,9 +376,10 @@ def write_sets(root=ROOT):
             print(f"{SETS[key]}: no card")
             continue
         title = {"platforms": "The city's stops with no platform: their type and platform",
-                 "points": "The city's stop points: where the front stops"}[key]
+                 "points": "The city's stop points: where the front stops",
+                 "undrawn": "The platforms OSM draws and the survey does not: what is there"}[key]
         with replacing(path, "w", encoding="utf-8", newline="\n") as fh:   # (LF on every system, as the repository keeps it)
-            json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "graph": S["graph"], "title": title, **extra,
+            json.dump({"schema": 1, "issue": ISSUES.get(key, ISSUE), "line": LINE, "graph": S["graph"], "title": title, **extra,
                        "findings": found}, fh, ensure_ascii=False, indent=1)
             fh.write("\n")
         print(f"{SETS[key]}: {len(found)} cards: " + ", ".join(f"{c['stop']} {c['code']}" for c in found))
@@ -383,8 +430,11 @@ def facts_of(key, card, r, world_points=()):
     placed = [rounded((r[f"px{s}"], r[f"py{s}"])) for s in ("", "2") if f"px{s}" in r]
     if PLACES.get(v, 1 if v == OWN else 0) > len(placed):
         return "its points were not all placed"
-    source = f"maintainer, review reports/review/{SETS[key]}, {day} (#{ISSUE}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
+    source = f"maintainer, review reports/review/{SETS[key]}, {day} (#{ISSUES.get(key, ISSUE)}): {v}" + (f"; note: {r['note']}" if r.get("note") else "")
     stop = {"id": card["id"], "stop": card["stop"], "code": card["code"]}
+    if key == "undrawn":
+        return {"stopPlatforms": [{**stop, "kind": UNDRAWN[v], "way": card.get("way"),
+                                   "survey": "no platform, island or sidewalk at the platform's middle", "source": source}]}
     if key == "points":
         x, y = placed[0] if v == OWN else card["points"][v]
         return {"stopSigns": [{"x": x, "y": y, "how": HOW[v], **stop, "class": card["class"], "gtfs": card["feed"],
@@ -408,6 +458,12 @@ def facts_of(key, card, r, world_points=()):
 
 
 NOTES = {
+    "stopPlatforms": "What stands at a stop whose platform OSM draws and the survey does not, as the maintainer said in the "
+                     "review (tools/city_stops_review.py, #1058), by the timetable's stop ID; tools/city_placement.py reads "
+                     "it (tools/stop_platform.py). `kind`: platform (raised, where OSM draws it: the build lays its strip), "
+                     "ground (no platform of its own: the sidewalk or paving beside the track is the platform, no strip), "
+                     "street (boarding from the road across a lane: a Vienna-type stop, stopTypes). `way`: OSM's platform; "
+                     "`survey`: what the survey had there.",
     "cityPlatforms": "Platforms OSM lacks, as the maintainer gave them in the review of the city's stops with no platform "
                      "(tools/city_stops_review.py, #967); tools/city_platforms.py reads each as a platform of the world beside "
                      "OSM's. By place: `ends` its two ends, or `front` (the point on the track the stretch counts back from) and "
@@ -437,9 +493,10 @@ def do_import(root=ROOT, reviews=None):
     except OSError:
         world_points = []
     lists = {"stopSigns": truth["stopSigns"]["signs"], "cityPlatforms": truth.get("cityPlatforms", {}).get("platforms", []),
-             "stopPlaces": truth.get("stopPlaces", {}).get("stops", [])}
+             "stopPlaces": truth.get("stopPlaces", {}).get("stops", []),
+             "stopPlatforms": truth.get("stopPlatforms", {}).get("stops", [])}
     changed, n = set(), 0
-    for key in ("platforms", "points"):
+    for key in ("platforms", "points", "undrawn"):
         path = os.path.join(root, "reports", "review", SETS[key])
         if not os.path.exists(path):
             continue

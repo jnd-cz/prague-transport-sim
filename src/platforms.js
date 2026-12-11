@@ -62,6 +62,9 @@ class OneLevelLOD extends THREE.LOD {
   }
 }
 
+// a rule's shelter of the catalogue's `variant` with its stop's name (the city's page stands the build's, src/cityDrive.js)
+export const ruleShelter = (variant, name) => iprShelter(variant, name);
+
 function iprShelter(variant, name = '', opts = {}) {
   const lod = new OneLevelLOD();
   for (const [level, d] of SHELTER_LEVELS) lod.addLevel(makeIprShelter(variant, level, name, opts), d);
@@ -261,19 +264,22 @@ export function buildStop({ stop, data, route, group, log, surveyed = [] }) {
   // knows it on our side, the maintainer's placed sign or the DTM's (#685), else half a metre past the stop point (a
   // Vienna-type stop's at the kerb, on the sidewalk's height)
   const sign = makeStopSign(stop.name, stop.request, data.stops[stop.i].lines || [String(data.line)], platformCode(data, route, data.stops[stop.i]));
-  const { sign: at, signOff: off } = data.stops[stop.i];
-  if (off !== undefined) place(sign, route, at, off, 0.18, true, cm(N.zs));
+  const { sign: at, signOff: off, city } = data.stops[stop.i];
+  // (the build's pole and shelter where the stop has its city record, #1058: tools/stop_platform.py)
+  if (city?.post) place(sign, route, city.post[0], city.post[1], 0.18, true, cm(N.zs));
+  else if (off !== undefined) place(sign, route, at, off, 0.18, true, cm(N.zs));
   else place(sign, route, stop.target + 0.5, stop.vienna ? -(stop.kerb + 0.6) : -2.3, 0.18, true, cm(N.zs));
   g.add(sign);
   // the shelter: a P.3 at the back of the OSM platform where there is one (stop.shelterOuter), its front to the track,
   // where the survey has none near (buildSurveyedShelters)
   const lat = stop.vienna ? -(stop.kerb + 2.4) : stop.shelterOuter !== null ? -(stop.shelterOuter - 0.1 - RULE_DEPTH / 2) : -3.4;
-  if (!nearOne(surveyed, route, stop.target - 12, lat)) {
-    const shelter = iprShelter('P.3', stop.name);
-    place(shelter, route, stop.target - 12, lat, 0.18, false, cm(N.zh));
+  const sh = city ? city.shelter || null : nearOne(surveyed, route, stop.target - 12, lat) ? null : [stop.target - 12, lat, 'P.3'];
+  if (sh) {
+    const shelter = ruleShelter(sh[2], stop.name);
+    place(shelter, route, sh[0], sh[1], 0.18, false, cm(N.zh));
     shelter.rotation.y += Math.PI / 2; // (place() turns +Z along the track; the front faces it, to the left)
     g.add(settle(shelter));
-    log.shelters?.rule.push({ stop: stop.name, variant: 'P.3' });
+    log.shelters?.rule.push({ stop: stop.name, variant: sh[2] });
   }
   group.add(g);
   return sign;

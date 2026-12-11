@@ -13,7 +13,8 @@
 //   Its way out (`goDir`), distant signal (`distant`, its s or null) and the opposite track's crossing (`backCross`, read
 //   along the line's back route) are the city's where the build placed them (#1057; src/game.js takes them).
 // - stops: each line stop (by name, its stop point within STOP_NEAR m) takes the city's stop point (`sign`, where the
-//   front stops), its platform's ends (p0, p1) and the sign's offset; the timetable's point (`s`) stays. A terminus
+//   front stops), its platform's ends (p0, p1) and the sign's offset; the timetable's point (`s`) stays; and its
+//   platform's widths, kind, band, walk lanes, sign's pole and rule's shelter (`city`, #1058). A terminus
 //   the route's pieces stop short of keeps the line's (listed).
 // - crossings: the city's, every place merged as the line file's were.
 // - switches (#1057): the facing switches' contacts, indicators and speed switches the city places, read along the
@@ -52,6 +53,8 @@ export function applyCityLists(data, placement) {
     if (c.signSrc) st.signSrc = c.signSrc;
     // (a platform end past the route's own is null: the line's ends stay)
     if (c.p0 != null && c.p1 != null) { st.p0 = Math.min(c.p0, c.p1); st.p1 = Math.max(c.p0, c.p1); }
+    // (its platform as the build measured it, #1058: src/platformRules.js stopOf and src/platforms.js buildStop read it)
+    if (c.band) st.city = c;
     out.stops.matched++;
   }
   // signals: the city's records as this route reads them (the opposite track's crossing at the back route's s)
