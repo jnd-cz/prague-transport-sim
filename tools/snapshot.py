@@ -779,6 +779,16 @@ def data_fetch(store, cache=None):
     if cache:
         cache.protect(os.path.join(cache.root, "builds"))
     store.download("builds", need, cache)
+    # a tiles' folder keeps only what the build names (#1149): files of an older layout would be deployed and published
+    # again. After the download, so a fetch that failed has removed nothing.
+    for sub in DATA_DIRS:
+        d = os.path.join(ROOT, "data", sub)
+        old = [f for f in (os.listdir(d) if os.path.isdir(d) else ())
+               if f"{sub}/{f}" not in man["files"] and os.path.isfile(os.path.join(d, f))]
+        for f in old:
+            os.remove(os.path.join(d, f))
+        if old:
+            print(f"data/{sub}: {len(old)} files the build does not name removed ({old[0]}{', …' if len(old) > 1 else ''})")
 
 
 def verify(store, sid, base="main"):

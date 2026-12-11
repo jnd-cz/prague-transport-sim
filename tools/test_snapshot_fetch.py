@@ -144,5 +144,53 @@ class Fetch(unittest.TestCase):
         self.assertTrue(self.there(old["path"]))
 
 
+class DataFetch(unittest.TestCase):
+    """data-fetch leaves in data/tiles/ only what the manifest names (#1149), and nothing else goes."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "data" / "tiles").mkdir(parents=True)
+        for name, value in (("ROOT", self.root), ("DATA_MANIFEST", self.root / "data" / "MANIFEST.json")):
+            p = patch.object(snapshot, name, str(value))
+            p.start()
+            self.addCleanup(p.stop)
+        files = {}
+        for f in ("line9.json", "tiles/a.ground.bin", "tiles/a.objects.bin"):
+            data = f.encode()
+            (self.root / "data" / f).write_bytes(data)
+            files[f] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        (self.root / "data" / "MANIFEST.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+        for f in ("tiles/a.tracks.bin", "tiles/b.trees.bin", "local.json"):
+            (self.root / "data" / f).write_bytes(b"old")
+        (self.root / "data" / "tiles" / "kept").mkdir()
+
+    def fetch(self, store=None):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            snapshot.data_fetch(store or Store())
+        return out.getvalue()
+
+    def names(self):
+        return sorted(p.relative_to(self.root / "data").as_posix() for p in (self.root / "data").rglob("*"))
+
+    def test_unnamed_tile_files_go_and_are_counted(self):
+        out = self.fetch()
+        self.assertEqual(self.names(), ["MANIFEST.json", "line9.json", "local.json", "tiles", "tiles/a.ground.bin",
+                                        "tiles/a.objects.bin", "tiles/kept"])
+        self.assertIn("data/tiles: 2 files the build does not name removed", out)
+
+    def test_nothing_to_remove_says_nothing(self):
+        self.fetch()
+        self.assertNotIn("removed", self.fetch())
+
+    def test_a_failed_download_removes_nothing(self):
+        before = self.names()
+        with self.assertRaises(SystemExit):
+            self.fetch(Store(fails=True))
+        self.assertEqual(self.names(), before)
+
+
 if __name__ == "__main__":
     unittest.main()
