@@ -3504,14 +3504,15 @@ Review these when realism matters; most move into the build in M2.
   sidewalk at half the places is the survey's platform, its outer edge the median of where the area ends, no further
   than OSM's. Where that finds none, paving along the track counts too: the survey draws some platforms as plain
   paving (Perunova B, a strip 1.3-3.0 m out between the track and the road, as the orthophoto has it; Lihovar A and
-  the timetable's Lihovar). 621 of the 634 are drawn by the survey (602 before). **A platform the survey does not draw takes from
+  the timetable's Lihovar). 622 of the 634 are drawn by the survey (602 before). **A platform the survey does not draw takes from
   OSM only its ends along the track** (maintainer, #1058, 2026-12-11: OSM's rectangle is not where the edge stands):
-  across it is the standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. Four are left:
-  Hodkovičky A and B (the survey has the track bed to 3.0 m, then grass), Přístaviště B (a cycle path) and the
-  timetable's Staroměstská (on a bridge: the survey's ground there is water). The tiles draw them: the `platforms`
+  across it is the standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. Three are left:
+  Hodkovičky A and B (the survey has the track bed to 3.0 m, then grass) and Přístaviště B (a cycle path); the
+  timetable's Staroměstská is a temporary stop, a sign on Mánesův most's sidewalk with no platform of its own
+  (maintainer, PR #1221; a fact of `stopPlatforms`). The tiles draw them: the `platforms`
   layer of a tile's objects file (`tools/tile_platforms.py`, `src/tileObjects.js`), the page's `platformStrip` run
-  in the build, 259 m over 3 tiles. The cards' answers are facts
-  (`data/truth.json` `stopPlatforms`: 20 raised, Laurová B the survey's sidewalk). On the five lines 160 of 173 are
+  in the build, 227 m over 2 tiles. The cards' answers are facts
+  (`data/truth.json` `stopPlatforms`: 20 raised, Laurová B the survey's sidewalk, Staroměstská the bridge's). On the five lines 160 of 173 are
   the same as the page's rules; the four more (Hodkovičky A, Výstaviště B, Průběžná B, Malostranská A) are these.
   **A walk that begins at a stop sees nothing behind it**: a stop's record was measured along the route with the most
   trips through it, and where that route starts at the stop (36 stops) the platform and the 30 m before the stop

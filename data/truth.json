@@ -19113,6 +19113,14 @@
     "source": "maintainer, review reports/review/city-platforms-undrawn.json, 2026-12-11 (#1058): a raised platform where OSM draws it (between the blue marks)"
    },
    {
+    "id": "U703Z8P",
+    "stop": "Staroměstská",
+    "code": "",
+    "kind": "ground",
+    "survey": "water under the bridge at level 0; the stop stands on the bridge",
+    "source": "maintainer, PR #1221, 2026-12-11: a temporary stop, a stop sign on the bridge's existing sidewalk, no platform of its own; it goes with a timetable update"
+   },
+   {
     "id": "U144Z5P",
     "stop": "Starý Hloubětín",
     "code": "F",
