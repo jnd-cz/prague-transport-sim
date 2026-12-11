@@ -110,6 +110,7 @@
   select, button { font: inherit; background: #2c3631; color: var(--ink); border: 1px solid #4a5a50; border-radius: 6px; padding: 7px 10px; }
   button.primary { background: #b5161c; border-color: #d43; font-weight: 700; padding: 10px 26px; cursor: pointer; font-size: 16px; }
   button.primary:hover { background: #cf2026; }
+  button.primary:disabled { opacity: .45; cursor: default; background: #b5161c; }
   /* (three buttons with ⛶, #691: in a row where they fit, else wrapped round the middle) */
   #pausePanel { position: fixed; top: calc(40% + 36px); left: 50%; transform: translateX(-50%); display: none; gap: 10px; z-index: 5;
     width: max-content; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }

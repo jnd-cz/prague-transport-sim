@@ -592,6 +592,7 @@ async function rideCity(S, q) {
     if (menuOn !== inMenu) {
       inMenu = menuOn;
       hud.show(!menuOn);
+      box.classList.toggle('hidden', menuOn);
       $('mirror').classList.toggle('hidden', menuOn);
       document.body.classList.toggle('shift', !menuOn);
     }
