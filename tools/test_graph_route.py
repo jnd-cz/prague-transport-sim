@@ -37,7 +37,11 @@ RUN = """async (line) => {
   const { TrackPlace } = await import('/src/trackPlace.js');
   const { Route } = await import('/src/route.js');
   const { RouteFile, lineRoutes } = await import('/src/routeFile.js');
-  const graph = window.__graph ||= new TrackGraph(await (await fetch('/data/city.graph.json')).json());
+  const graphFile = window.__graphFile ||= await (await fetch('/data/city.graph.json')).json();
+  const graph = window.__graph ||= new TrackGraph(graphFile);
+  // how far the graph draws a node from DI's (a switch's node moved back to where its branch leaves, #1220): a line
+  // file's switch is at DI's node, the graph's as drawn, so the two may lie this far apart besides their rounding
+  const moved = (n) => { const N = graphFile.nodes; return N.di ? Math.hypot(N.xy[2 * n] - N.di[2 * n], N.xy[2 * n + 1] - N.di[2 * n + 1]) / 1000 : 0; };
   const rf = window.__routes ||= new RouteFile(await (await fetch('/data/city.routes.json')).json(), graph);
   const data = await (await fetch(`/data/line${line}.json`)).json();
   checkGraph(data, graph);
@@ -92,7 +96,7 @@ RUN = """async (line) => {
     if (Math.abs(a.s - b.s) > 0.1) what.push(`s ${a.s}`);
     if (a.routeDiverging !== b.routeDiverging) what.push(`routeDiverging ${a.routeDiverging}`);
     if (a.routeSide !== b.routeSide) what.push(`routeSide ${a.routeSide}`);
-    if (Math.hypot(a.alt[0] - b.alt[0], a.alt[1] - b.alt[1]) > 0.2) what.push(`alt ${a.alt}`);
+    if (Math.hypot(a.alt[0] - b.alt[0], a.alt[1] - b.alt[1]) > 0.2 + moved(a.node)) what.push(`alt ${a.alt}`);
     if ((a.frog ?? null) === null ? b.frog !== undefined : Math.abs(a.frog - (b.frog ?? -9)) > 0.5) what.push(`frog ${a.frog}`);
     if (what.length) fail(`facing switch at s ${b.s} (${JSON.stringify(b)}): ${what.join(', ')}`);
   }
@@ -103,7 +107,7 @@ RUN = """async (line) => {
   if (tw.trailing.length !== wt.trailing.length) fail(`trailing switches: ${tw.trailing.length} from the graph, ${wt.trailing.length} in the line file`);
   for (let i = 0; i < Math.min(tw.trailing.length, wt.trailing.length); i++) {
     const a = tw.trailing[i], b = wt.trailing[i];
-    if (Math.abs(a.s - b.s) > 0.1 || a.fromDiverging !== b.fromDiverging ||
+    if (Math.abs(a.s - b.s) > 0.1 + 1e-6 || a.fromDiverging !== b.fromDiverging ||   // (both written to 0.1 m)
         ((a.frog ?? null) === null ? b.frog !== undefined : Math.abs(a.frog - (b.frog ?? -9)) > 0.5)) fail(`trailing switch ${JSON.stringify(b)}: the graph's ${JSON.stringify(a)}`);
   }
   if (JSON.stringify(tw.crossings) !== JSON.stringify(wt.crossings)) {

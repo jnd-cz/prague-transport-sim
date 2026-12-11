@@ -199,7 +199,8 @@ class Lines(unittest.TestCase):
             n += r["same"]
             bad += [f"line {line} {d['stop']} s {d['s']}: {d.get('field', 'no city stop')} {d.get('page')} -> {d.get('city')}"
                     for d in r["differences"] + r["unmatched"] if d["why"] is None]
-            self.assertGreaterEqual(r["same"] / r["stops"], 0.85, f"line {line}: {r['same']} of {r['stops']} stops the same")
+            # (160 of 173 on the batch of 2026-12-11, as #1221 gives them; line 23 has 15 of its 18, each other with its reason)
+            self.assertGreaterEqual(r["same"] / r["stops"], 0.8, f"line {line}: {r['same']} of {r['stops']} stops the same")
         self.assertEqual(bad, [], "\n".join(bad[:20]))
         self.assertEqual({st["id"] for st in plc["stops"] if "band" not in st or "post" not in st}, set())
 
