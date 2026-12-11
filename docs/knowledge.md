@@ -3141,6 +3141,63 @@ Review these when realism matters; most move into the build in M2.
   switch until the heading has turned 80 % of the way. On the five lines: 12 on line 9 (Anděl, Újezd, Lazarská, Flora,
   Karlovo náměstí …), 3 on 17 (Výstaviště, Ke Stírce, Vozovna Kobylisy), 6 on 22, 8 on 23, 3 on 37; two switches of
   one junction a few metres apart make overlapping turns. `game.lamps.turns` lists them.
+- **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
+  what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
+  road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
+  - **994 km have the survey's carriageway under them** (the street surface's road cells); 552 km lie on the surface
+    with no road cell within 3 m of OSM's line, 1,360 km outside the surface (it reaches round the tracks only), 71 km
+    on bridges and in tunnels, 66 km inside junctions. Those keep OSM's line, its lanes and the class's width.
+  - **The tram's kind** on the surveyed 994 km: a separate bed beside the carriageway 66 km, reserved (every counted
+    lane fits beside the axis ± 1.75 m at 2.5 m) 59 km, shared (a lane on the rails) 52 km. A strip of road cells
+    narrower than a lane along a track is a road on the bed (a busway on the rails): the tram's space is the road and
+    its lane lies on the rails, 3 m (503 stations; before, a lane of 1.4 to 1.6 m beside them).
+  - **Parking strips, 537 km:** TSK's sections and reserved stalls 415 km, the survey's parking areas 81 km, OSM's
+    parking areas 18 km and tags 23 km. A row of TSK's stalls between two of OSM's lines is shared by both. **No
+    source states how the cars stand**: TSK's layers carry the stall count, the tariff and the zone, not the
+    orientation. It is derived (`orient_tsk`: a polygon 4.9 m deep or more is perpendicular, under 3 m parallel,
+    between them by the section's metres a stall), from OSM's `orientation` tag, or from the strip's depth: 373 km
+    parallel, 114 km perpendicular, 50 km angled, stored per strip. Cars angled half on the kerb read as parallel
+    (TSK's polygon there is 2.3 m deep at 6 m a stall; two of ten sampled TSK strips).
+  - **The § 25 estimate is written and not applied** (`ESTIMATE_HOLDS`): of its ten sampled stations two were right
+    on the orthophoto, six wrong (a junction's mouth, the other kerb's cars, a turning lane). It had made 18 km.
+    OSM's tag makes no strip within 8 m of a junction's end of its edge (two of ten sampled lay across a mouth).
+  - **A car park's aisle** (the edge's line inside one of the survey's parking areas, or OSM's
+    `service=parking_aisle`; 3,067 surveyed stations): a lane of 3 m at most, and what is left beside the lanes is
+    stalls. Before, its stalls were shoulders or the lanes took 9 m of a 15 m car park.
+  - **Lanes:** one a direction on 4,252 km of edge and direction, two on 346, three or more on 107; **one lane used
+    both ways on 92 km** (a two-way carriageway with under 5 m to drive on and no track: direction 0 in the file; all
+    ten sampled stations of the earlier rule, a lane of 1.2 to 2.4 m each way, were one-lane roads). An edge has one
+    shape, its stations' most common. 974 lanes OSM counts have no place at 858 stations; a lane is under 2.5 m at
+    2,013 stations (4,564 before). 457 km of shoulder (the width left over the class's cap), 58 km of cycle lane (a
+    shoulder lies outside it, at the kerb), 43 km of bus lane, 10 km of it open to taxis (`taxi:lanes`).
+  - **A junction's mouth:** 13,189 kerb readings over 1.5 m from their five neighbours' median took the median.
+    A lone station where a lane would go onto the rails between two where it fits beside them takes its
+    neighbours' limits (23 stations).
+  - It reads the kerbs in 73 to 103 s of its 117 to 149 s (1.4 GB at its peak); the file is 15.8 MB, 1.4 MB brotli.
+  - **Read on the orthophoto, then answered by the maintainer** (2026-12-10; `reports/review/carriageway.json`
+    `read`, each reading tied to the division it was read of; a station that could not be read, in shadow or in a
+    yard, was passed over for the class's next). Right of those judged, ten or more a class: lanes OSM counts 10/10,
+    tram shared 10/10, tram reserved 9/10, tram bed 9/10, one lane both ways 9/10, parking by OSM's area 9/10 and tag
+    9/10, by the survey 8/10, by TSK 7/10 (two angled half on the kerb, one street with cars at both kerbs and one
+    side's section), OSM's line 8/10, shoulders 6/10 and lanes OSM does not count 5/10 (cars parked where no source
+    has parking: 8 of those 9), lanes that do not fit 4/10 (a one-lane street of a wider edge, a carriageway shared
+    with a joining road's lanes, a road on another level), car parks 5/11 (the aisle's line on a row of stalls). The
+    32 cards left were the stations read as wrong, each saying what was seen. Known besides: a kerb is read to 0.25 m
+    (half a cell of the surface), and one sampled lane lay on a railway's ballast beside its street.
+  - **The maintainer's answers to the 32 cards** (2026-12-11, PR #1196; `--score`): none right. The 25 judged name
+    the fault the reading named (parking wrong 20, width off 5); 7 are unsure, with a note of what is there. Those
+    seven were read again on close-ups with the lanes outlined in magenta, not white, so that the painted marks show
+    (the maintainer: "when unsure you can read them again close up with different color highlight to see the white
+    road marks"), and all seven stay wrong: three painted lanes and a cycle lane where two lanes and a shoulder are
+    given, four one-lane roads given a lane each way, three lanes of 2.4 m where the painted ones are 3.3 m, a car
+    park's lane on its marked stalls. An unsure answer leaves the reading standing, so every class's share is as
+    read. The notes name what the rules lack: a narrow two-way street with parking is "parking plus one lane for both
+    directions" (the rule gives one lane both ways only where there is no parking, so such a street has a lane each
+    way under 2.5 m), a narrow stretch of a wider edge is a "single lane bidirectional street with one direction
+    priority" (the edge's lane count holds at every station), a service road to garages is "used for both
+    direction". The lane marks that looked off on four cards are the division's: a lane's edges jump from station to
+    station where a kerb reading does (a junction's mouth, a gore, a car park), and one lane lies on a railway's
+    ballast. A reading of "right" was shown on no card, so those are not checked by the answers.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
@@ -3436,6 +3493,48 @@ Review these when realism matters; most move into the build in M2.
   remain #166.
 - **Vienna-type stops**: carriageway on the doors' side 2.2–3.4 m from the track along the stop (the
   tram bed is not a car lane); facts per stop and direction in `truth.json` `stopTypes`.
+- **A stop's platform for any track and direction** (#1058; `tools/stop_platform.py`, written by
+  `tools/city_placement.py` into each stop's record of `data/city.placement.json`): the page's rules
+  (`src/platformRules.js`, `src/platforms.js` `buildStop`) with their survey reads (`tools/network.py` `Stops`), run
+  along the stop's own track: the platform's widths, whether the survey draws it, the Vienna type, the band people
+  stand in and the lanes they walk, the sign's pole and a rule's shelter. Measured on graph 5aebb959 (snapshot
+  2026-12-09a), 634 stops: 40 Vienna-type, 585 with a platform of their own (14 of them the timetable's point's, no
+  OSM platform bound), 9 where the survey alone draws one, no stand-in; the survey draws 602 of them and the page a
+  strip at 23; the pole stands at the sign's at 623 and by the rule at 11; a rule's shelter stands at 190: only where
+  OSM tags the stop's platform with one and no surveyed shelter stands near (maintainer, PR #1198, 2026-12-10; the
+  page's rule for our own stops stood one at every stop, which over the city gave 470, 267 of them where OSM tags none). Against the page's rules on the five lines' files (`stop_platform.py --check`), 164 of
+  the 173 stops matched are the same to 1 cm and 1 m; the rest: the four lines' first stops whose route begins at
+  them (below), three whose stop points the two builds place 1.4-2.8 m apart (#1026), Flora A (OSM draws it as two
+  ways, 4.88 and 4.75 m out), and Královka, whose city stop point lies 20 and 57 m before its signs.
+  **Whether the survey draws a stop's platform is read along the platform, not at one point** (maintainer, PR #1221,
+  2026-12-11): the page's rule reads the survey at the middle of OSM's rectangle, and of the 23 platforms that found
+  undrawn (the review's 21 cards and two the timetable alone knows) the survey draws 19: a shelter's roof cuts a hole
+  in the survey's area at the middle (Výstaviště B, Kolbenova B, Pankrác B, Větrník B), or OSM's rectangle is wider
+  than the platform and its middle lies past it (Lotyšská A: the survey's platform 1.4-3.6 m out, the middle 4.5 m;
+  Malostranská A). `drawn_edge` reads 2.5 m right of the track every 2 m along it: a platform, an island or a
+  sidewalk at half the places is the survey's platform, its outer edge the median of where the area ends, no further
+  than OSM's. Where that finds none, paving along the track counts too: the survey draws some platforms as plain
+  paving (Perunova B, a strip 1.3-3.0 m out between the track and the road, as the orthophoto has it; Lihovar A and
+  the timetable's Lihovar). 622 of the 634 are drawn by the survey (602 before). **A platform the survey does not draw takes from
+  OSM only its ends along the track** (maintainer, #1058, 2026-12-11: OSM's rectangle is not where the edge stands):
+  across it is the standard strip, 1.5-4.1 m right (`STAND`), and so are the stop's widths and band. Three are left:
+  Hodkovičky A and B (the survey has the track bed to 3.0 m, then grass) and Přístaviště B (a cycle path); the
+  timetable's Staroměstská is a temporary stop, a sign on Mánesův most's sidewalk with no platform of its own
+  (maintainer, PR #1221; a fact of `stopPlatforms`). The tiles draw them: the `platforms`
+  layer of a tile's objects file (`tools/tile_platforms.py`, `src/tileObjects.js`), the page's `platformStrip` run
+  in the build, 227 m over 2 tiles. The cards' answers are facts
+  (`data/truth.json` `stopPlatforms`: 20 raised, Laurová B the survey's sidewalk, Staroměstská the bridge's). On the five lines 160 of 173 are
+  the same as the page's rules; the four more (Hodkovičky A, Výstaviště B, Průběžná B, Malostranská A) are these.
+  **A walk that begins at a stop sees nothing behind it**: a stop's record was measured along the route with the most
+  trips through it, and where that route starts at the stop (36 stops) the platform and the 30 m before the stop
+  point lay before the walk's first metre. There the stop is now measured on the track through it continued 300 m
+  behind (`stop_behind`): 33 more stops have their platform's ends (583 → 616), and of the 7 that read as Vienna-type
+  with the rule's fallback kerb of 6.0 m, five are none (Karlovo náměstí B, an island; Nádraží Holešovice, Náměstí
+  Bratří Synků, Sídliště Ďáblice, Čechovo náměstí) and two have their kerb (Vysočanská 3.4, Vozovna Žižkov 4.8 m).
+  A line's file has the same gap at its first stop (Levského, Bílá Hora, Spojovací, Sídliště Řepy: the page finds no
+  platform there, the build does). A stop with no platform bound takes its Vienna type over the timetable's
+  platform, as a line's does, in place of the 30 m before its stop point (5 stops' kerbs move: Staroměstská's two
+  swap; no kerb of the five lines' own stops differs from its line file's).
 - **Bridges on the model deck**: on tagged spans with model samples, the model deck is fixed like a
   surveyed bed (floor and ceiling, ±3.3 m sideways search on our own bridges); not on surveyed beds.
 - **Tunnel mouths**: chains < 60 m are open roads; longer ones get a portal with a 24 m throat, heights

@@ -101,8 +101,11 @@ SOURCES = [
      "source": "IPR Praha, hosted layers of its planning data (mp.iprpraha.cz/arcgis/rest/services/Hosted/<name>/FeatureServer/0), "
                "each whole: storeys and roof kind per building (URK_SS_PODLAZNOST_P), a building's period (URK_STARIZASTAVBY_P), "
                "the localities (URK_LOKALITYSTAV_P), the built-up area by year (URK_VYVOJZASTAVBY_P), noise walls with heights "
-               "(HM_HLUKOCHR_BARIERY_L), fences and barriers (URK_SS_PREKPROST_L); addresses, dates, counts and hashes in "
-               "raw/ipr-layers/provenance.json; no build reads them yet (#1113)",
+               "(HM_HLUKOCHR_BARIERY_L), fences and barriers (URK_SS_PREKPROST_L), no build reads them yet (#1113); and TSK's "
+               "layers there (#556, tools/carriageway.py): the paid zones' parking sections (DOP_ZPS_USEKY_P), reserved "
+               "stalls (DOP_ZPS_ZAS_P, _SPEC_P, _ZTP_SDR_P, _ZTP_RZ_P), no-parking sections (DOP_ZPS_ZM_P) and street "
+               "sections with their road class (DOP_TSK_ULICUSPAKOM_L); addresses, dates, counts and hashes in "
+               "raw/ipr-layers/provenance.json",
      "licence": "CC BY as each layer's portal item states it (no version); IPR's open-data page: CC BY with "
                 "„datový podklad © IPR Praha“",
      "refresh": "python -I tools/ipr_layers.py --fetch NAME (a layer again), or --fetch (those not held); the maintainer approves a run"},

@@ -125,7 +125,7 @@ decision. The index `data/tiles.json` holds every tile's box, the bytes and dige
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
 the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
-`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`). A layer's step writes
+`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`). A layer's step writes
 its files into the build's own folder (`reports/tile-layers/TILE.LAYER.bin`, not published) and ends by packing the
 objects files (`tile_file.pack_objects`): a layer whose digest is the index's comes from that folder, one not built
 in this checkout from the tile's objects file as it stands, and a tile whose file would be the same bytes is not
@@ -404,6 +404,16 @@ the counts and the hash in `raw/ipr-layers/provenance.json`. The bare command li
 them yet: they wait for the buildings' types (#55, #986), a place's character (#1097) and the placed objects (#14).
 What each holds and what was measured on it: `docs/research/prague-building-attributes.md` and
 `docs/research/prague-geodata-2026-12.md` (#1100).
+
+**TSK's layers** on the same portal are fetched the same way (#556; the maintainer, 2026-12-10), 11.3 MB in all, each
+"CC BY" by its portal item: the paid zones' parking sections, a polygon per stretch of kerb with its stall count
+(`DOP_CUR_DOP_ZPS_USEKY_P`, 16,876, last edited 2026-09-07), the reserved stalls (`…_ZPS_ZAS_P` deliveries 1,145,
+`…_ZPS_SPEC_P` special 1,079, `…_ZPS_ZTP_SDR_P` and `…_ZPS_ZTP_RZ_P` disabled 1,456 and 2,037), the no-parking sections
+(`…_ZPS_ZM_P`, 13,141) and the street sections with their road class (`DOP_CUR_DOP_TSK_ULICUSPAKOM_L`, 51,361 lines,
+`tridamk` 1 to 4 for MK I to IV, 0 where none; last edited 2026-12-02). `tools/carriageway.py` reads the parking
+sections, the reserved stalls and the classes (`tools/sources.py` `tsk-parking`, `tsk-streets`; layers `parking` and
+`roadclass`); the no-parking sections are held and not read (gaps of a few metres inside a stretch of parking:
+`docs/research/profily-ulic/rules.md`).
 
 ### Archived DTMP track heights
 

@@ -569,6 +569,7 @@ body.review #gl { touch-action: none }
 <div>${esc(f.info)}</div>
 ${f.cls ? `<div class="dim" id="rvRule">${ruleText(f.cls)}</div>` : ''}
 ${f.marks ? `<div class="dim">${f.marks.map((m) => `<span style="color:${esc(m.color || '#fff')}">●</span> ${esc(m.label || '')}`).join(' · ')}</div>` : ''}
+${(f.lines || []).some((l) => l.w && l.label) ? `<div class="dim">${f.lines.filter((l) => l.w && l.label).map((l) => `<span style="color:${esc(l.color || '#fff')}">▬</span> ${esc(l.label)}`).join(' · ')}</div>` : ''}
 ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>
 <div class="dim" id="rvPlace">${esc(place) || '—'}<br>${along ? `${along} · ` : ''}x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>

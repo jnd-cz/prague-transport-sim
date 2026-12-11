@@ -1027,7 +1027,10 @@ tiles' ground taken out; the wire's height from `data/city.wire.json`, `tools/ed
 `python -P -E tools/tile_zebras.py`, after the tiles' ground in a batch, #1059: the page's rule, `src/streets.js`
 `buildZebras`, for every painted crossing way near a track, each bar's corners on the tiles' ground; 44,238 bars of
 4,343 crossings over 318 tiles, 2.2 MB, 65 s; a signalled crossing OSM maps as a node alone gets its way made across the
-nearest car road, as the page makes it: 180 of 1,281 such nodes).
+nearest car road, as the page makes it: 180 of 1,281 such nodes). A stop's platform the survey does not draw is a
+tile's own strip (the `platforms` layer, `python -P -E tools/tile_platforms.py`, after the placement and the tiles'
+ground, #1058: the page's `platformStrip`, 0.18 m over the top of rail between the ends `data/city.placement.json`
+gives it, a platform to the checks; 3 strips over 2 tiles on a local build, 1 s).
 A tunnel through rock is a tile's own vault, floor and portal faces (the `tunnels` layer,
 `python -P -E tools/tile_tunnels.py`, #1059: under a hill the tiles' ground, one level a place, has nothing, and the
 rails hung in the open; a stretch OSM has in a tunnel with the ground 8 m or more over the rails, its width and floor
@@ -1062,6 +1065,13 @@ of another (surveyed, placed or the rule's for another run) is that one, and a s
 (`tools/catenary.py` `fold`, `cross`, #1145). The line game on the tiles draws these and its
 street detail, furniture and shelters from the tiles too, and hangs its signs from the spans along its route in the
 city's placement (`supports`), not reading its `lineN.features.json`. The wire as a layer of the network is #1060.
+**A line's track from the city** (#715 stage D), the default since that PR (`?tracks=line` the line file's own tracks,
+which `?ground=line` keeps): the line's page draws every edge of the city's track graph in the tiles its own tracks lie
+in (`src/cityTracks.js`), on the heights, beds, styles and lean of the city's per-edge files the tiles' ground was built
+with (`data/city.heights.json`, `.beds`, `.styles`, `.crosslevel`, `.cant`), and the tram leans as those rails do: the
+route's cant and cross level are the edges' read along its pieces (`src/lineFiles.js` `routeLean`), not the line
+build's (`tools/cant.py`, `tools/cross_level.py`; up to 9.4 cm of cross level apart on line 9, 2-6 cm on the other
+lines, measured by `--checks heights`, `roll`).
 
 **The free ride** (#715, #32): `index.html?line=city&at=x,y` without `review` puts the player's tram on the edge of
 the city's track graph nearest to that place (the frame's origin without `at`), on the same world: the tiles round
@@ -1206,6 +1216,24 @@ tracks or more, its tracks marked where the first waiting tram stands and our gu
 `python -P -E tools/loop_tracks_review.py`, from `data/city.rests.json`: tools/loop_rests.py); `--import` takes the
 answers from every page's file into `data/truth.json` `loopTracks`, a note saying "diverted" (or "odklon") recording the
 line as diverted on that track. Write the set again after a rebuild that moves the graph.
+`?line=city&review=reports/review/carriageway.json` is the calibration of the carriageway's division (#556;
+`python -P -E tools/carriageway.py --sample`, 2 to 3 min and 1.4 GB over the city, in the heavy queue as a shared job): ten
+stations of each class of the division (the tram's kind, the parking's source, how the lanes fit, a car park's aisle,
+OSM's line where the street surface has no carriageway), each with its strips drawn at their widths (a card line's
+`w`) and named on the card; turn the orthophoto on. The answers (right, lane count wrong, parking wrong, width off,
+tram kind wrong) are not imported into `data/truth.json`: `python -P -E tools/carriageway.py --score` counts them per
+class, the share right of those judged being the rule's score, and a change to a rule is measured on the same cards
+(a card is its OSM way and its place to the metre). **The sample is read on orthophoto close-ups before it is asked**
+(maintainer, #556): the set's `read` holds each such reading (the answer, a note, who and when, and `sig`, the
+division it was read of: a rule change that moves the station drops it), a station read right is decided, one that
+could not be read is passed over for the class's next, and the cards are those read as wrong and any not read yet.
+`--score` counts the readings beside the answers; an answer replaces the reading of its station, but "unsure" leaves
+it standing: such a station is read again (maintainer, PR #1196). `--picture=X,Y[,HALF]` draws the division over the
+orthophoto of a place (`reports/places/`), each strip its outline and a lane's in magenta, so that the painted
+marks under them stay visible (white lanes hid them on the first readings), `--box` builds the edges with a station in a box, and the bare command writes
+`data/city.carriageway.json`, the build's own file that `tools/city_lanes.py` (#1188) reads; the F8 overlay on the
+city's page draws its strips where the file is there. It is no step of `tools/rebuild.py` yet: #1188 adds both tools to the
+city's steps, after the street surface and the road graph.
 `?line=17&review=reports/review/city-platforms.json` and `city-stop-points.json` ask about the city's stops, wherever they
 are (a card off line 17's world shows the orthophoto, **Layers**, and its marks): the stops with no OSM platform, their
 type and platform (a platform's two ends placed on the map, or a street-level stop's length in T3 cars), and the stop

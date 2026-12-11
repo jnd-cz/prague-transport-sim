@@ -53,7 +53,8 @@ export function fileFindings(json, label) {
       // on the map, #258; place_options: the answers that place points, and how many, one or two: a platform's
       // two ends, #967; "many": the poles along a stretch, #277)
       const marks = Array.isArray(o.marks) ? o.marks.filter((m) => typeof m?.x === 'number' && typeof m?.y === 'number') : undefined;
-      // (lines: polylines to show with it, {pts: [[x, y], ...], color, label}: a pole gap's track, #1046)
+      // (lines: polylines to show with it, {pts: [[x, y], ...], color, label}: a pole gap's track, #1046; `w` m: a strip
+      // drawn at that width, named in the card, #556)
       const lines = Array.isArray(o.lines) ? o.lines.filter((l) => Array.isArray(l?.pts) && l.pts.length > 1
         && l.pts.every((q) => Array.isArray(q) && typeof q[0] === 'number' && typeof q[1] === 'number')) : undefined;
       const places = o.place_options && typeof o.place_options === 'object'

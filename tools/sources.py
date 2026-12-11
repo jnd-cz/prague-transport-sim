@@ -82,11 +82,18 @@ SOURCES = {
     # what each track is laid in, read off a published drawing: the class per stretch is kept, not the drawing (#1112)
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
                          "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state"),
+    # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
+    "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
+                          "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
+    "tsk-streets": Source("TSK Praha, street sections with their road class", "ipr-layers",
+                          "Road classes: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state"),
     "gtfs": Source("PID GTFS timetable", "gtfs", "Timetable: PID GTFS, data.pid.cz (CC BY 4.0)", "@gtfs", "state"),
     # rules: what a heuristic decided where no source says (knowledge.md, "Heuristics …")
     "rule:assumed": Source("a default value (no data)", None, "", "", ""),
+    "rule:parking": Source("parallel parking where the carriageway leaves § 25's widths (tools/carriageway.py estimate)",
+                           None, "", "", ""),
     "rule:placement": Source("placement rules (spacing, offsets from tracks and kerbs)", None, "", "", ""),
     "rule:curvature": Source("limits from track curvature and switches", None, "", "", ""),
     "truth": Source("the user's answers and facts (data/truth.json, each with its quote)", None, "", "", "records"),
@@ -126,6 +133,9 @@ LAYERS = {
     "headroom": ("osm",),  # the clearance posted for the way that runs under a structure with the track (#71)
     "crossings": ("osm",),  # where roads and paths cross the tracks (#24)
     "areas": ("osm",),  # water, green, landuse
+    # the carriageway's division (#556, tools/carriageway.py): where cars park at the kerb, and the class that caps a lane
+    "parking": ("zps", "tsk-parking", "osm", "rule:parking"),
+    "roadclass": ("tsk-streets", "osm"),
 }
 
 

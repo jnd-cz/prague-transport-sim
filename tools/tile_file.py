@@ -55,7 +55,7 @@ def unpack(blob):
 OBJECTS = "objects"
 PUBLISHED = ("ground", OBJECTS)   # the two files a tile has in data/tiles/
 # (the sections' order in an objects file; a layer not named here follows them, by its name)
-ORDER = ("buildings", "trees", "walls", "tracks", "features", "zebras", "tunnels", "decks")
+ORDER = ("buildings", "trees", "walls", "tracks", "features", "zebras", "tunnels", "decks", "platforms")
 
 
 def name_of(tile, layer):
