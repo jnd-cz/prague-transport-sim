@@ -10,8 +10,8 @@ costs, not the display's rate). Two cases, both unless one is asked for:
             náměstí's towards Výtoň without), the timetable's trams running round it at --time;
   --run N   a run of the day's timetable driven by the autopilot: line N's trip leaving nearest --time, from its
             first stop (the tiles arrive as it drives: the slowest frames are printed with what they spent).
---cpu slows the page's processor that many times (Chromium's own throttle; 4 is about the N100 by #908's reading of
-the line game, 1 this machine). Prints, per case and slowing, the frame interval, the page's own time a frame and its
+--cpu slows the page's processor (Chromium's own throttle, its rate nominal: at 4 the draws' calls took 9 to 12 times
+as long on the Arc A770 PC, a machine weaker than the N100; it compares a change, not a machine). Prints, per case and slowing, the frame interval, the page's own time a frame and its
 parts, what a frame draws and the slowest frames; --json writes the rows. It takes no turn among the heavy jobs by
 itself: run it through tools/heavy.py with --expect (a bare bench of unknown time is held for the night).
 """

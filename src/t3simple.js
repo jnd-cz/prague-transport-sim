@@ -903,7 +903,7 @@ export function poseSimple(model, { collector, braking, signals, highBeam } = {}
 // A set's small parts by their size on screen (#705; the rule of src/nearbatch.js, the maintainer's of #610: a thing
 // goes when it would stand under DETAIL_PX pixels). `pxPerM`: the pixels a metre takes at the set's distance. Under
 // it the plates, the cards, the fleet numbers and the couplers (0.3 m) go first, then the running gear, the collector
-// and the lamps (0.7 m); the body and its parts stay. A two-car set draws 22 meshes whole, 12 and 4 without them:
+// and the lamps (0.7 m); the body and its parts stay. A two-car set draws 21 meshes whole, 12 and 4 without them:
 // the city's page has every tram of the timetable within 800 m in its scene, 27 of them at Palackého náměstí at
 // 8:00, whose 228 draw calls were 63 % of the frame's.
 const DETAIL_PX = 1.5, DETAIL = { plate: 0.3, display: 0.3, fleet: 0.3, couplers: 0.3, lamps: 0.7, bogies: 0.7, wheels: 0.7, pantograph: 0.7 };
