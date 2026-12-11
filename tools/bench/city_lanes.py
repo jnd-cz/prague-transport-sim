@@ -37,7 +37,6 @@ width against the lanes OSM gives, the time per station, and that time over ever
 """
 import argparse
 import json
-import math
 import os
 import sys
 import time
@@ -49,15 +48,13 @@ import shapely
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+# (what the bench measured first is the tool's now, tools/city_lanes.py, #1188: this module has its name, so it is run
+# as a script or loaded by its path, never imported by it)
+from city_lanes import ALONG, ON_RAILS, ON_TURN, connectors, offset_line, points, turn  # noqa: E402, F401
 
 # m a lane by OSM class where the survey is not read (ČSN 73 6110's 3.5, 3.25 and 3.0 m lanes, 2.75 on a service road)
 LANE_W = {"motorway": 3.5, "trunk": 3.5, "primary": 3.25, "secondary": 3.25, "tertiary": 3.0, "busway": 3.5}
 LANE_DEFAULT = 2.75
-TURN = math.radians(40)     # a connector turning more than this is a turn, from the lane on its side
-BACK = math.radians(150)    # and more than this, in a junction of several nodes, the way back: none
-ALONG = 4.0                 # m between a lane's points tested against the track
-ON_RAILS = 1.6              # m from a track's axis: a car there drives on the rails (#556's comment, Karmelitská)
-ON_TURN = math.cos(math.radians(30))
 STATION = 10.0              # m between the division's stations
 ACROSS = 20.0               # m either side the carriageway is looked for
 FOOT_NEAR = (2.0, 5.0, 15.0)
@@ -66,12 +63,6 @@ FOOT_NEAR = (2.0, 5.0, 15.0)
 def load(name):
     with open(os.path.join(ROOT, "data", name), encoding="utf-8") as f:
         return json.load(f)
-
-
-def points(flat):
-    """An edge's points in m from the file's mm differences."""
-    a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
-    return np.cumsum(a, axis=0) / 1000.0
 
 
 def lanes_of(cls, oneway, tagged, car=1, psv=1):
@@ -91,35 +82,6 @@ def lanes_of(cls, oneway, tagged, car=1, psv=1):
         for i in range(max(1, n)):
             out.append((d, i, d * (i + 0.5) * w, w))
     return out
-
-
-def offset_line(p, off):
-    """A polyline moved `off` m to the right of its direction (each point along its two segments' mean normal)."""
-    d = np.diff(p, axis=0)
-    ln = np.hypot(d[:, 0], d[:, 1])
-    ln[ln == 0] = 1
-    n = np.stack([d[:, 1] / ln, -d[:, 0] / ln], axis=1)
-    nn = np.vstack([n[:1], (n[:-1] + n[1:]) / 2, n[-1:]])
-    l2 = np.hypot(nn[:, 0], nn[:, 1])
-    l2[l2 == 0] = 1
-    return p + nn / l2[:, None] * off
-
-
-def turn(h_in, h_out):
-    """The turn from heading h_in to h_out, radians, left positive."""
-    return math.atan2(h_in[0] * h_out[1] - h_in[1] * h_out[0], h_in[0] * h_out[0] + h_in[1] * h_out[1])
-
-
-def connectors(n_in, n_out, angle, several=False):
-    """The lane pairs [(lane in, lane out)] of one movement, lanes numbered from the driver's left: straight on lane to
-    lane (the lanes over share the last), a turn from the lane on its side into the lane on that side."""
-    if several and abs(angle) > BACK:
-        return []
-    if angle > TURN:
-        return [(0, 0)]
-    if angle < -TURN:
-        return [(n_in - 1, n_out - 1)]
-    return [(min(i, n_in - 1), min(i, n_out - 1)) for i in range(max(n_in, n_out))]
 
 
 def components(n, pairs, weight):
