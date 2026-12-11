@@ -17,6 +17,7 @@ import { feedDays } from './gtfsRuns.js';
 const $ = (id) => document.getElementById(id);
 const isoDay = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
 const span = (tt) => `${isoDay(tt.start)} – ${isoDay(tt.end)}`;
+const MAX = 500; // rows listed at once
 
 // `vehicleRuns`: data/truth.json's; `lines`: data/lines.json's; `routeFile`: the city's routes (src/routeFile.js) and
 // `graph` the track graph they run on, or null; `line`: the page's line ('' on the city's page: every line listed);
@@ -139,7 +140,9 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       count[w.here !== undefined ? 'here' : w.line ? 'other' : w.city ? 'city' : 'not']++;
       return w;
     });
-    pickShown = rows.slice(0, 500).map((r, n) => ({ r, w: where[n] }));
+    // (the city's page, #1202: the rows listed round the run it picks, past the first MAX where that one lies further)
+    const k = next?.() ? pickIndex(rows, where, mode) : -1, from = k >= MAX ? Math.max(0, Math.min(k - 10, rows.length - MAX)) : 0;
+    pickShown = rows.slice(from, from + MAX).map((r, n) => ({ r, w: where[from + n] }));
     for (const [n, { r, w }] of pickShown.entries()) {
       const run = r.run != null ? `${r.group}/${r.run}` : '–';
       const time = hm(mode === 'stop' ? r.at : r.dep);
@@ -156,24 +159,29 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
       box.add(o);
     }
     // (the city's page has no line's own trips: its note counts the others)
-    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count,
-      more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' }) + dayMarks;
-    if (next?.()) pickAgain();
+    const more = rows.length <= pickShown.length ? '' : from ? t('pick.moreFrom', { shown: pickShown.length, at: hm(mode === 'stop' ? rows[from].at : rows[from].dep) })
+      : t('pick.more', { shown: pickShown.length });
+    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count, more }) + dayMarks;
+    if (k >= 0) pickAt(k - from);
   }
-  // The run picked before where the list still shows it, else the one leaving next by the device's clock (the earliest
-  // once the day's last has left), among those driven on the city's page (the user, 2026-12-11, #1202)
+  // The run picked before where the list still has it, else the one leaving next by the device's clock (the earliest
+  // once the day's last has left), among those driven on the city's page (the user, 2026-12-11, #1202): its index in
+  // `rows` (all of them, not the MAX listed), or -1
   let chosen = null;
-  function pickAgain() {
-    const mode = $('pickMode').value, d = new Date(), now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
-    let n = pickShown.findIndex((x) => x.r.id === chosen && x.w.city), wait = Infinity;
+  function pickIndex(rows, where, mode) {
+    const d = new Date(), now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    let n = rows.findIndex((r, k) => r.id === chosen && where[k].city), wait = Infinity;
     if (n < 0) {
-      pickShown.forEach(({ r, w }, k) => {
+      rows.forEach((r, k) => {
         const m = ((((mode === 'stop' ? r.at : r.dep) - now) % 86400) + 86400) % 86400; // (a feed's times pass 24:00)
-        if (w.city && m < wait) { wait = m; n = k; }
+        if (where[k].city && m < wait) { wait = m; n = k; }
       });
     }
-    if (n < 0) return;
-    const box = $('pickList');
+    return n;
+  }
+  // row n of those listed picked, as the player would
+  function pickAt(n) {
+    const box = $('pickList'), mode = $('pickMode').value;
     box.value = String(n);
     box.options[n].scrollIntoView?.({ block: 'nearest' });
     chosen = pickShown[n].r.id;

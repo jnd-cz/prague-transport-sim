@@ -62,11 +62,14 @@ DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.
 # stop field
 NEXT = """() => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
   const now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+  const waitOf = (dep) => (((dep - now) % 86400) + 86400) % 86400;
   let next = null, wait = Infinity;
-  P.shown.forEach(({ r, w }, k) => { const m = (((r.dep - now) % 86400) + 86400) % 86400; if (w.city && m < wait) { wait = m; next = k; } });
+  P.shown.forEach(({ r, w }, k) => { const m = waitOf(r.dep); if (w.city && m < wait) { wait = m; next = k; } });
+  const first = Math.min(...P.day.trips.map((x) => waitOf(x[3]))), k = $('pickList').value === '' ? -1 : +$('pickList').value;
   return { mode: $('pickMode').value, day: $('pickDay').value, today, covered: [...$('pickDay').options].some((o) => o.value === today),
     picked: $('pickList').value === '' ? null : +$('pickList').value, next, what: $('startWhat').textContent, from: $('pickFrom').value,
-    calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden }; }"""
+    calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden, wait: k < 0 ? null : waitOf(P.shown[k].r.dep), first,
+    note: $('pickNote').textContent }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
 PAD = """(() => {
   const state = { buttons: {}, axes: [0, 0, 0, 0] };
@@ -152,7 +155,8 @@ def main():
         n = page.evaluate(NEXT)
         check(n["mode"] == "hour" and (n["day"] == n["today"] or not n["covered"]),
               f"the run picker by time, on today where a timetable covers it: {n['mode']}, {n['day']} (today {n['today']}, covered {n['covered']})")
-        check(n["picked"] == n["next"] and n["picked"] is not None and n["what"].startswith("Starts: run ") and n["from"] == "0" and n["calls"] >= 2 and n["shown"],
+        check(n["picked"] == n["next"] and n["picked"] is not None and n["wait"] is not None and n["wait"] - n["first"] < 600
+              and n["what"].startswith("Starts: run ") and n["from"] == "0" and n["calls"] >= 2 and n["shown"],
               f"the run leaving next by the device's clock picked, Start says it, begun at its first stop: {n}")
         page.wait_for_function(PLAN, timeout=60000)
         find(page, "freeFrom", FROM[0])
