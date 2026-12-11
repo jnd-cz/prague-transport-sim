@@ -405,6 +405,16 @@ them yet: they wait for the buildings' types (#55, #986), a place's character (#
 What each holds and what was measured on it: `docs/research/prague-building-attributes.md` and
 `docs/research/prague-geodata-2026-12.md` (#1100).
 
+**TSK's layers** on the same portal are fetched the same way (#556; the maintainer, 2026-12-10), 11.3 MB in all, each
+"CC BY" by its portal item: the paid zones' parking sections, a polygon per stretch of kerb with its stall count
+(`DOP_CUR_DOP_ZPS_USEKY_P`, 16,876, last edited 2026-09-07), the reserved stalls (`…_ZPS_ZAS_P` deliveries 1,145,
+`…_ZPS_SPEC_P` special 1,079, `…_ZPS_ZTP_SDR_P` and `…_ZPS_ZTP_RZ_P` disabled 1,456 and 2,037), the no-parking sections
+(`…_ZPS_ZM_P`, 13,141) and the street sections with their road class (`DOP_CUR_DOP_TSK_ULICUSPAKOM_L`, 51,361 lines,
+`tridamk` 1 to 4 for MK I to IV, 0 where none; last edited 2026-12-02). `tools/carriageway.py` reads the parking
+sections, the reserved stalls and the classes (`tools/sources.py` `tsk-parking`, `tsk-streets`; layers `parking` and
+`roadclass`); the no-parking sections are held and not read (gaps of a few metres inside a stretch of parking:
+`docs/research/profily-ulic/rules.md`).
+
 ### Archived DTMP track heights
 
 `python -P -E tools/dtmp_tracks.py --fetch --acquire-only` acquires the archived tram-axis layer
