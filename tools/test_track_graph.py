@@ -50,6 +50,17 @@ class Graph(unittest.TestCase):
     def test_nodes_in_order_of_their_points_and_unused_ones_left_out(self):
         self.assertEqual(self.g["nodes"]["xy"], [-100000, 0, -80000, -30000, 0, 0, 100000, 0])
         self.assertEqual(len(self.g["nodes"]["kind"]), 4)
+        self.assertEqual(self.g["nodes"]["di"], self.g["nodes"]["xy"])   # (nothing drawn: the network's places)
+
+    def test_a_node_is_written_where_it_is_drawn_and_ordered_by_the_networks_place(self):
+        # (#1220: a switch slid 2.5 m back along its through track; its number and the others' stay, `di` keeps DI's place)
+        at = {n: d["xy"] for n, d in self.net.nodes.items()}
+        moved = next(n for n in at if at[n] == (0, 0) or at[n] == (0.0, 0.0))
+        g, _ = track_graph.graph(self.net, pos={**at, moved: (-2.5, 0.0)})
+        self.assertEqual(g["nodes"]["xy"], [-100000, 0, -80000, -30000, -2500, 0, 100000, 0])
+        self.assertEqual(g["nodes"]["di"], self.g["nodes"]["xy"])
+        self.assertEqual(g["edges"]["a"], self.g["edges"]["a"])
+        self.assertEqual(g["passes"], self.g["passes"])
 
     def test_edges_run_from_the_lower_node_and_are_ordered(self):
         e = self.g["edges"]

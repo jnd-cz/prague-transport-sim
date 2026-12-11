@@ -684,16 +684,24 @@ class Network:
                 points in their class, the stem bent with it."""
                 n, i0 = seq[j], node_at[j]
                 m = seq[1] if j == 0 else seq[-2]
-                if continues is None or n in fast or node[n].get('off') or len(node[n]['at']) != 1:
-                    return None
+                if continues is None or not any(m in pr for pr in passing(n)):
+                    return None   # (no tram passes onto this track here: it meets the others at its own angle)
+
+                def left(why, reach=0.0):
+                    if n not in slid:
+                        unslid[n] = {'why': why, 'm': round(reach, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]}
+                if n in fast or node[n].get('off'):
+                    return left('a crossing, or a node off its track')
+                if len(node[n]['at']) != 1:
+                    return left('other tracks pass or end here')
                 cc, jj = node[n]['at'][0]
                 if not 0 < jj < len(chains[cc]) - 1:
-                    return None
+                    return left('no track through')
                 f, t0 = fitted[cc], node[n]['dirs'][0]
                 fwd = d[0] * t0[0] + d[1] * t0[1] > 0   # (this track leaves the way the through track's samples run)
                 stem = chains[cc][jj - 1] if fwd else chains[cc][jj + 1]
                 if frozenset((m, stem)) not in passing(n):
-                    return None
+                    return left('passes only towards the side it leaves by')
                 seg, far = f['cut'][jj][0], f['cut'][jj - 1 if fwd else jj + 1][0]
                 back = [node[n]['pos']]   # the through track from the node towards the stem's node
                 for i in (range(seg, far, -1) if fwd else range(seg + 1, far + 1)):
@@ -730,9 +738,7 @@ class Network:
                         node[n]['pos'] = p
                         return p, u, beyond
                     t += SLIDE_STEP
-                if n not in slid:
-                    unslid[n] = {'m': round(reach, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]}
-                return None
+                return left('no place within reach', reach)
             # a track continuing one fitted before (a diverging track, a track's end at a joint) leaves along the
             # track through the node nearest its own direction (a node of a crossing and a switch at Strossmayerovo
             # náměstí: the first track through it lay 11° off the one the branch leaves)
