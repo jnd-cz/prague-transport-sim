@@ -159,16 +159,17 @@ class Tool(unittest.TestCase):
     def test_a_cross_of_two_way_streets(self):
         R, P, C = self.cross()
         L, into, out_of = T.lanes_from(C)
-        pairs, joins, st, _ = T.junction_paths(R, {"heads": []}, into, out_of, P)
+        pairs, joins, st, _, ends = T.junction_paths(R, {"heads": []}, into, out_of, P)
         self.assertEqual((st["movements"], len(pairs), st["dead ends"], joins), (12, 12, 4, []))
         self.assertTrue(all(L["dir"][a] == 1 and L["dir"][b] == -1 for a, b in pairs))   # (in by a to b, out against it)
+        self.assertEqual(set(ends), {(1, 1)})   # (each path from its lane's end at b to the next lane's end at b)
 
     def test_a_head_s_group_its_exits_the_stop_line_and_a_reason_where_none(self):
         R, P, C = self.cross()
         R["approaches"][0]["kind"] = R["approaches"][1]["kind"] = "signals"
         L, into, out_of = T.lanes_from(C)
         H = {"heads": [{"kind": "car", "stop": [0, 45000, 1], "exits": [[1, -1]], "group": "g"}]}
-        pairs, _, _, head = T.junction_paths(R, H, into, out_of, P)
+        pairs, _, _, head, _ = T.junction_paths(R, H, into, out_of, P)
         self.assertEqual([p for p in pairs if p[0] == into[(0, 1)][0]], [(into[(0, 1)][0], out_of[(1, -1)][0])])
         st, lane_group, _, stops, unlit = T.lights(R, H, {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}, into, head)
         self.assertEqual(lane_group, {into[(0, 1)][0]: "g"})
@@ -248,6 +249,93 @@ class Tool(unittest.TestCase):
         self.assertEqual(M[(3, 0)], 6.0)
         self.assertNotIn((0, 0), M)          # (the street's far end: no street meets it there)
         self.assertEqual(T.junction_inner({"edges": {"a": [0, 1], "b": [1, 2]}, "junctions": [[1, 2]]}), {1})
+
+    def test_a_stub_in_a_junction_takes_its_street_s_width(self):
+        # a stub of 2 m whose one station reads the wide street it lies in, then its own street; a third edge whose
+        # last stations flare out
+        xy = [[0, 0, 2000, 0], [2000, 0, 60000, 0], [62000, 0, 80000, 0]]
+        R = {"edges": {"a": [0, 1, 2], "b": [1, 2, 3], "xy": xy, "length": [2000, 60000, 80000]}}
+        C = {"edges": [{"e": 0, "kerb": [[-2000], [2000]]}, {"e": 1, "kerb": [[-500] * 6, [500] * 6]},
+                       {"e": 2, "kerb": [[-400] * 5 + [-1000] * 3, [400] * 8]}]}
+        P = {e: T.points(xy[e]) for e in range(3)}
+        self.assertEqual(T.half_widths(C)[(0, 0)], 20.0)
+        half = T.half_widths(C, R, P)
+        self.assertEqual((half[(0, 0)], half[(0, 1)], half[(1, 0)]), (5.0, 5.0, 5.0))
+        self.assertEqual((half[(2, 0)], half[(2, 1)]), (4.0, 6.0))   # (no more than one and a half of the whole edge's)
+
+    def test_a_turn_is_an_arc_inside_its_headings_and_a_shift_an_s(self):
+        o, east, north = np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0])
+        k0, k1, kind = T.curve(o, east, np.array([8.0, 8.0]), north)
+        self.assertEqual(kind, "arc")
+        q = T.bezier(o, east, np.array([8.0, 8.0]), north, k0, k1, 33)
+        self.assertLess(np.abs(np.hypot(q[:, 0], q[:, 1] - 8) - 8).max(), 0.01)   # (equal legs: the circle about (0, 8))
+        k0, k1, kind = T.curve(o, east, np.array([20.0, 5.0]), north)             # unequal legs: it turns one way only
+        d = np.diff(T.bezier(o, east, np.array([20.0, 5.0]), north, k0, k1, 33), axis=0)
+        self.assertEqual(kind, "arc")
+        self.assertTrue((d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0] > -1e-9).all())
+        self.assertTrue((d[:, 0] >= -1e-9).all() and (d[:, 1] >= -1e-9).all())    # (never back, never past its end)
+        self.assertEqual(T.curve(o, east, np.array([12.0, 2.0]), east), (4.0, 4.0, "shift"))
+        self.assertEqual(T.curve(o, east, np.array([-2.0, 5.0]), north)[2], "cramped")   # (the next lane starts behind)
+        self.assertEqual(T.curve(o, east, np.array([0.0, 6.0]), -east)[2], "back")
+        self.assertEqual(T.curve(o, east, o, north)[2], "none")
+
+    def test_a_path_s_room(self):
+        o, east, north = np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0])
+        np.testing.assert_allclose(T.room(o, east, np.array([2.0, 2.0]), north), (4.0, 4.0))   # (legs of R_TURN at 90 degrees)
+        np.testing.assert_allclose(T.room(o, east, np.array([9.0, 9.0]), north), (0.0, 0.0))
+        np.testing.assert_allclose(T.room(o, east, np.array([6.0, 2.0]), east), (3.0, 3.0))    # (2 m across wants 12 along)
+        np.testing.assert_allclose(T.room(o, east, np.array([0.0, 0.2]), east), (0.0, 0.0))
+
+    def staggered(self, one_way=False):
+        # a street west to east (edges 0, 1, 2) with a side street from the south at node 1 and one to the north at
+        # node 2, 8 m on: edge 1 between them is the junction's inside
+        xy = [[-50000, 0, 50000, 0], [0, 0, 8000, 0], [8000, 0, 50000, 0], [0, -40000, 0, 40000], [8000, 0, 0, 40000]]
+        R = {"classes": ["residential"], "junctions": [[1], [2]], "build": "r1", "approaches": [], "crossings": [],
+             "edges": {"a": [0, 1, 2, 4, 2], "b": [1, 2, 3, 1, 5], "cls": [0] * 5, "xy": xy,
+                       "length": [50000, 8000, 50000, 40000, 40000]}}
+        two = lambda n: [("drive", 1, 0, [0] * n, [300] * n, "-" * n)] + ([] if one_way and n == 1 else [("drive", -1, 0, [-300] * n, [0] * n, "-" * n)])  # noqa: E731
+        return R, division({0: two(5), 1: two(1), 2: two(5), 3: two(4), 4: two(4)})
+
+    def test_an_edge_its_mouths_leave_nothing_of_is_its_junction_s_inside(self):
+        R, C = self.staggered()
+        P = {e: T.points(R["edges"]["xy"][e]) for e in range(5)}
+        M = T.mouths(C, R, P)
+        self.assertEqual((M[(1, 0)], M[(1, 1)], M[(0, 1)]), (3.0, 3.0, 3.0))
+        short, node_g = T.groups(R, M, set(P))
+        self.assertEqual((short, node_g[1] == node_g[2], len(node_g)), ({1}, True, 2))
+        self.assertEqual(T.groups(R, M, set(P), ring={1})[0], set())   # (a roundabout's ring keeps its lanes)
+        doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[0, 900000, 1000, 0]]}}, log=lambda *_: None)
+        J = numbers["junctions"]
+        self.assertEqual((numbers["lanes"]["lanes"], J["junctions"], J["junctions of several nodes"], J["movements"]), (8, 1, 1, 12))
+        self.assertNotIn(1, doc["lanes"]["edge"])
+        self.assertEqual(J["paths by their curve"].get("cramped", 0), 0)
+        # (a turn's room: the lanes end at least R_TURN from where their two headings meet)
+        self.assertGreaterEqual(min(doc["lanes"]["from"][ln] for ln, e in enumerate(doc["lanes"]["edge"]) if e == 2), 300)
+        self.assertEqual(len(doc["connectors"]["c"]), 5 * 12)
+
+    def test_a_path_leads_only_where_the_inside_s_directions_do(self):
+        R, C = self.staggered(one_way=True)   # the inside edge is driven west to east only
+        doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[0, 900000, 1000, 0]]}}, log=lambda *_: None)
+        self.assertEqual(numbers["junctions"]["movements"], 8)   # (from node 2 nothing reaches node 1's streets)
+
+    def test_no_way_back_where_another_leads_on(self):
+        # into node 0 from the west; one street leaves straight on, another back beside the way in (170 degrees)
+        R = {"junctions": [[0]], "approaches": [],
+             "edges": {"a": [1, 0, 0], "b": [0, 2, 3], "length": [50000] * 3}}
+        back = np.array([[0.0, 0.0], [-50 * math.cos(math.radians(10)), 50 * math.sin(math.radians(10))]])
+        P = {0: np.array([[-50.0, 0], [0, 0]]), 1: back, 2: np.array([[0.0, 0], [50, 0]])}
+        one = [("drive", 1, 0, [-150] * 5, [150] * 5, "-----")]
+        L, into, out_of = T.lanes_from(division({e: one for e in range(3)}))
+        pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P)
+        self.assertEqual((pairs, st["ways back left out"]), ([(into[(0, 1)][0], out_of[(2, 1)][0])], 1))
+
+    def test_a_lane_s_span_between_its_ends(self):
+        p = np.array([[0.0, 0.0], [40.0, 0.0]])
+        L = {"edge": [0, 0, 0], "off": [[100, 100, None, 300], 200, [None, 100, 100, None]]}
+        fr = lambda e, n: T.station_frame(p, n)   # noqa: E731
+        np.testing.assert_allclose(T.lane_span(L, 0, {0: p}, fr, 2, 38), [[2, -1], [5, -1], [15, -1], [35, -3], [38, -3]])
+        np.testing.assert_allclose(T.lane_span(L, 1, {0: p}, fr, 2, 38), [[2, -2], [38, -2]])
+        np.testing.assert_allclose(T.lane_span(L, 2, {0: p}, fr, 0, 40), [[10, -1], [15, -1], [25, -1], [30, -1]])   # (half a station either side)
 
     def test_the_file_s_content(self):
         R, P, C = self.cross()

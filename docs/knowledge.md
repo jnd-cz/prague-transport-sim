@@ -3229,6 +3229,24 @@ Review these when realism matters; most move into the build in M2.
     railway's ballast: "was different level in the ortophoto, not a real defect of the road underneath, similar to
     other bridges"). The survey's areas of level 1 and up (decks, the rails and roads on them) are that level: the
     offsets under one are not read for paint, and a station under one is in no class of the sample (`under`).
+- **The lanes through a junction** (`tools/city_lanes.py`, #1188; measured 2026-12-11 on the city's division without
+  the photo's paint, roads build 7465eb37; places in the city's frame, m):
+  - *A junction is not the roads file's.* The lanes end at each edge's mouth (where its kerbs clear the crossing
+    streets' kerbs), and an edge its two mouths leave under 6 m of is the junction's inside: 8,739 edges hold no
+    lane, and 5,226 of the 21,977 junctions are of several nodes. A street of four parallel ways (two carriageways,
+    two busways of the track) crosses another at four nodes 3 m apart: one junction (-1145, -1509).
+  - *A stub reads its junction, not its street.* An edge of 2 m between a side street and the node on the main
+    street's line has one station, in the middle of the main street: its kerbs read 20 m either way. Taken as the
+    side street's half width it cut the main street's lanes back 20 m at every side street and made 140 m of it one
+    junction (-1389, -1052). An edge under 25 m takes its street's next longer edge's width; an
+    end's width is held within two thirds and one and a half of the whole edge's.
+  - *A fork is no crossing.* A slip road leaving at 15 to 30 degrees gave (w + h cos t) / sin t of 30 m and more
+    (-1410, -1830): four lanes ended 30 m early and the paths ran over a block. An edge at under 30
+    degrees cuts no mouth; the two branches' lanes run on from the node.
+  - *The curves*, of 112,574 paths: 71,869 arcs inside their two headings, 36,504 shifts across, 3,588 (3.2 %) with
+    no room for either (the next lane starts beside or behind the lane's end: short edges in a junction's middle,
+    lanes the division set apart on two edges), 94 ways back (72 approaches have no other way out; 5,525 ways back
+    left out). 11,937 arcs are tighter than 6 m, 3,098 paths over 40 m. The file is 9.2 MB, 2.4 MB as brotli.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as
