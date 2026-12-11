@@ -321,6 +321,64 @@ def lights(R, H, J, into, head):
     return ({**st, "signalled approaches with no head, by class": dict(none.most_common())}, lane_group, groups, stops, unlit)
 
 
+MOUTH_MAX = 30.0   # m: a lane ends no further than this before its edge's end
+MOUTH_SHARE = 0.45  # and no further than this share of its edge
+MOUTH_ANGLE = 0.26  # sine of 15 degrees: an edge going on at less than this is no crossing street
+MOUTH_HALF = 3.5    # m: half a street the division has no station of
+
+
+def junction_inner(R):
+    """The road edges with both ends in one junction: a path through passes over them, they hold no lane."""
+    E, node_j = R["edges"], {n: j for j, ns in enumerate(R["junctions"]) for n in ns}
+    return {e for e in range(len(E["a"])) if E["a"][e] in node_j and node_j[E["a"][e]] == node_j.get(E["b"][e])}
+
+
+def mouths(C, R, P):
+    """Where each edge's lanes end before a node where streets meet: {(edge, 0 at a | 1 at b): m back from the node}.
+    Back to where the edge's own kerbs clear the kerbs of every street crossing it there: for a crossing street of
+    half width w at angle t to an edge of half width h, (w + h |cos t|) / sin t; half widths are the division's kerbs
+    at the edge's last three stations there. No more than MOUTH_MAX m and MOUTH_SHARE of the edge."""
+    E = R["edges"]
+    half = {}
+    for ed in C["edges"]:
+        k = ed.get("kerb")
+        if not k:
+            continue
+        for end, sl in ((0, slice(0, 3)), (1, slice(-3, None))):
+            v = [float(np.median([abs(x) for x in side[sl] if x is not None])) for side in k
+                 if any(x is not None for x in side[sl])]
+            if v:
+                half[(ed["e"], end)] = max(v) / 100   # (the wider side: the lanes clear both kerbs)
+    at = defaultdict(list)
+    for e in range(len(E["a"])):
+        at[E["a"][e]].append((e, 0)), at[E["b"][e]].append((e, 1))
+
+    def away(e, end):
+        p = P.get(e)
+        if p is None:
+            p = points(E["xy"][e])
+        v = p[1] - p[0] if end == 0 else p[-2] - p[-1]
+        return v / (np.hypot(*v) or 1)
+    out = {}
+    for n, es in at.items():
+        if len(es) < 3:
+            continue
+        u = {x: away(*x) for x in es}
+        for x in es:
+            if x[0] not in P:
+                continue
+            h, d = half.get(x, MOUTH_HALF), 0.0
+            for y in es:
+                if y == x:
+                    continue
+                sin, cos = abs(u[x][0] * u[y][1] - u[x][1] * u[y][0]), abs(u[x][0] * u[y][0] + u[x][1] * u[y][1])
+                if sin >= MOUTH_ANGLE:
+                    d = max(d, (half.get(y, MOUTH_HALF) + h * cos) / sin)
+            if d:
+                out[x] = round(float(min(d, MOUTH_MAX, MOUTH_SHARE * E["length"][x[0]] / 1000)), 2)
+    return out
+
+
 def lane_line(L, ln, P, frames):
     """A lane's middle as points (m) in its edge's direction a to b, and the m along the edge of each: the stations
     where it is there, each moved across by its offset; a lane of one figure is its edge's line moved across."""
@@ -509,8 +567,13 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print):
         nonlocal t0
         T[name] = round(time.perf_counter() - t0, 2)
         t0 = time.perf_counter()
-    L, into, out_of = lanes_from(C)
+    inner = junction_inner(R)
+    L, into, out_of = lanes_from({**C, "edges": [ed for ed in C["edges"] if ed["e"] not in inner]})
     P = {e: points(E["xy"][e]) for e in set(L["edge"])}
+    M = mouths(C, R, P)
+    # (each lane's span along its edge, cm: from the mouth at a to the mouth at b)
+    L["from"] = [int(round(M.get((e, 0), 0) * 100)) for e in L["edge"]]
+    L["to"] = [int(round(E["length"][e] / 10 - M.get((e, 1), 0) * 100)) for e in L["edge"]]
     held = {}
 
     def frames(e, n):
@@ -530,13 +593,18 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print):
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
                          "driving lanes used both ways": sum(1 for ln in range(len(L["edge"])) if L["dir"][ln] == 0 and KINDS[L["kind"][ln]] in DRIVEN),
-                         "edge directions by driving lanes at their far end": dict(sorted(per.items()))}}
+                         "edge directions by driving lanes at their far end": dict(sorted(per.items())),
+                         "edges inside a junction, with no lane": len(inner & {ed["e"] for ed in C["edges"]}),
+                         "edge ends cut back to their junction's mouth": len(M),
+                         "m cut back, median and 90th percentile": [round(float(np.percentile(list(M.values()), q)), 1) for q in (50, 90)] if M else []}}
     lap("lanes")
     pairs, joins, numbers["junctions"], head = junction_paths(R, H, into, out_of, P, turns)
     lap("junctions")
     numbers["lights"], lane_group, groups, stops, unlit = lights(R, H, J, into, head)
     lap("lights")
     iv, numbers["track"], track = on_rails(G, L, P, frames)
+    # (the stretches on the rails inside the lane's span; the mouth's part is the connectors', `over`)
+    iv = [[ln, max(a, L["from"][ln]), min(b, L["to"][ln]), *rest] for ln, a, b, *rest in iv if min(b, L["to"][ln]) > max(a, L["from"][ln])]
     lap("rails")
     cross, numbers["crossings"] = crossed(R, L, P, frames)
     over = over_track(pairs + joins, L, P, frames, track)
@@ -547,6 +615,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print):
     gi = {g: i for i, g in enumerate(sorted(set(lane_group.values())))}
     doc = {"format": 1, "roads": R["build"], "carriageway": C.get("roads"), "station": C["station"], "kinds": list(KINDS),
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
+                     "from": L["from"], "to": L["to"],
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins]},

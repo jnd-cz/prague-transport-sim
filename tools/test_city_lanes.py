@@ -235,6 +235,20 @@ class Tool(unittest.TestCase):
         self.assertEqual(got["stop"], 2)      # (the first station of lane 0 and of edge 1's lane lie in the platform)
         self.assertEqual(got["doubled"], 8)   # (edge 1's lane lies on lane 0's first two stations and 1.5 m from the others)
 
+    def test_a_lane_ends_at_its_junction_s_mouth(self):
+        # a cross: edge 0 comes from the west into node 1, edges 1 and 2 leave north and south, edge 3 goes on east
+        xy = [[-50000, 0, 50000, 0], [0, 0, 0, 40000], [0, 0, 0, -40000], [0, 0, 60000, 0]]
+        R = {"edges": {"a": [0, 1, 1, 1], "b": [1, 2, 3, 4], "xy": xy, "length": [50000, 40000, 40000, 60000]},
+             "junctions": [[1]]}
+        C = {"edges": [{"e": 0, "kerb": [[-400] * 5, [400] * 5]}, {"e": 1, "kerb": [[-600] * 4, [500] * 4]}]}
+        P = {e: T.points(xy[e]) for e in range(4)}
+        M = T.mouths(C, R, P)
+        self.assertEqual(M[(0, 1)], 6.0)     # (back to the wider crossing street's kerb, 6 m from its middle)
+        self.assertEqual(M[(1, 0)], 4.0)     # (the crossing street back to this one's, 4 m)
+        self.assertEqual(M[(3, 0)], 6.0)
+        self.assertNotIn((0, 0), M)          # (the street's far end: no street meets it there)
+        self.assertEqual(T.junction_inner({"edges": {"a": [0, 1], "b": [1, 2]}, "junctions": [[1, 2]]}), {1})
+
     def test_the_file_s_content(self):
         R, P, C = self.cross()
         R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
