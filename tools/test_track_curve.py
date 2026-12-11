@@ -245,6 +245,28 @@ class Network(unittest.TestCase):
         self.assertLess(max(off(p, net.pts[(2, 4)]) for p in branch[2:]), tc.class_errors()['3'] + 0.005)
         self.assertIsNone(net.report['switches_slid'][0]['di_curve_m'])
 
+    def test_two_branches_at_one_node_each_leave_the_through_track_at_their_own_place(self):
+        # (a three-way switch, I. P. Pavlova: DI ends both branches at one node. The node goes to the place furthest
+        # back; the other branch runs on along the through track to its own, whichever was fitted first)
+        through = [(float(x), 0.0) for x in range(0, 101, 2)]
+        left = [(47 + 25 * math.sin(a), 25 * (1 - math.cos(a))) for a in [0.24 + 0.06 * i for i in range(17)]]      # touches 3 m before
+        right = [(48 + 40 * math.sin(a), -40 * (1 - math.cos(a))) for a in [0.15 + 0.04 * i for i in range(30)]]    # touches 2 m before
+        for le, ri in ((left, right[:12]), (left[:8], right)):
+            pos = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: le[-1], 5: ri[-1]}
+            pts = {(1, 2): through[:26], (2, 3): through[25:], (2, 4): [(50.0, 0.0)] + le, (2, 5): [(50.0, 0.0)] + ri}
+            net = tc.Network(pos, pts, {e: 'di' for e in pts},
+                             continues={2: {frozenset((1, 3)), frozenset((1, 4)), frozenset((1, 5))}})
+            self.assertLess(abs(net.pos[2][0] - 47.0), 0.6)
+            self.assertEqual(net.report['switches_left'], [])
+            for e, curve in (((2, 4), le), ((2, 5), ri)):
+                self.assertEqual(net.pts[e][0], net.pos[2])
+                self.assertLess(abs(math.degrees(tangent(net.pts[e]))), 1.0)
+                way = net.pts[(1, 2)] + net.pts[e][1:]
+                self.assertGreaterEqual(min(tc.radii([q[0] for q in way], [q[1] for q in way])), tc.MIN_RADIUS * tc.SLACK)
+                self.assertLess(max(off(q, net.pts[e]) for q in curve[1:]), 0.06)
+            # the right one runs on the through track to its own place, 1 m and more past the node
+            self.assertLess(max(abs(y) for x, y in net.pts[(2, 5)] if x <= 48.0), 0.005)
+
     def test_a_track_that_only_meets_another_at_an_angle_stays(self):
         # no tram passes from the through track onto it: it keeps the node and its own angle
         pos, pts, kind, curve = self._switch_with_a_chord()

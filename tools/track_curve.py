@@ -621,6 +621,7 @@ class Network:
         # node -> {'pos', 'dirs': directions of the tracks through it, 'at': [(track, index in its seq)]}
         node, fitted, found = {}, {}, {}
         slid, unslid = {}, {}   # node -> a switch moved back along its through track (`slide`), or left at DI's angle
+        leads = {}   # (track, the index of its end node) -> the through track's points from the node to where it leaves
         fast = {find(n) for n in solid}
 
         def passing(n):
@@ -726,18 +727,28 @@ class Network:
                         unslid[n] = {'why': why, 'm': round(reach, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]}
                 if n in fast or node[n].get('off'):
                     return left('a crossing, or a node off its track')
-                if len(node[n]['at']) != 1:
-                    return left('other tracks pass or end here')
-                cc, jj = node[n]['at'][0]
-                if not 0 < jj < len(chains[cc]) - 1:
-                    return left('no track through')
-                f, t0 = fitted[cc], node[n]['dirs'][0]
+                thru = [x for x, (cc, jj) in enumerate(node[n]['at']) if 0 < jj < len(chains[cc]) - 1]
+                if len(thru) != 1:
+                    return left('other tracks pass here' if thru else 'no track through')
+                k0 = thru[0]
+                cc, jj = node[n]['at'][k0]
+                f, t0 = fitted[cc], node[n]['dirs'][k0]
                 fwd = d[0] * t0[0] + d[1] * t0[1] > 0   # (this track leaves the way the through track's samples run)
                 stem = chains[cc][jj - 1] if fwd else chains[cc][jj + 1]
                 if frozenset((m, stem)) not in passing(n):
                     return left('passes only towards the side it leaves by')
-                seg, far = f['cut'][jj][0], f['cut'][jj - 1 if fwd else jj + 1][0]
-                back = [node[n]['pos']]   # the through track from the node towards the stem's node
+                # the other tracks ending at the node: branches that slid it before (a three-way switch: I. P. Pavlova's
+                # second branch, left at 10.7° and bent 0.4 m off its points while the node could move for one only).
+                # Each branch leaves the through track at its own place: the node lies at the one furthest back, and
+                # the others run on along the through track from it to theirs (`leads`).
+                ends = [a for x, a in enumerate(node[n]['at']) if x != k0]
+                if node[n].get('stem', stem) != stem:
+                    return left('branches leave both ways')
+                free = all(a in node[n].get('branches', ()) for a in ends)   # (else the node stays: a track only meets it)
+                now = node[n].get('back', 0.0)   # m the node lies back from DI's already
+                seg, pos0 = node[n].get('from', (f['cut'][jj][0], node[n]['pos']))
+                far = f['cut'][jj - 1 if fwd else jj + 1][0]
+                back = [pos0]   # the through track from DI's node towards the stem's node
                 for i in (range(seg, far, -1) if fwd else range(seg + 1, far + 1)):
                     q = (f['px'][i], f['py'][i])
                     if math.dist(q, back[-1]) > 1e-6:
@@ -745,19 +756,19 @@ class Network:
                 cum = [0.0]
                 for a, b in zip(back, back[1:]):
                     cum.append(cum[-1] + math.dist(a, b))
-                reach = min(SLIDE_MAX, cum[-1] / 2)
+                reach = min(SLIDE_MAX, cum[-1] / 2) if free else now
                 near = int(SLIDE_NEAR / STEP)
                 # DI's own bend where this track's points begin: the circle through the first of them, one SLIDE_ON / 2 on
                 # and one SLIDE_ON on (None: it runs straight there, DI_CURVE and more, or has too few points)
                 mine = [pts_c[i] for i in (range(len(pts_c)) if j == 0 else range(len(pts_c) - 1, -1, -1)) if i != i0 and tol[i] is not None]
                 di_radius = None
                 if len(mine) >= 3:
-                    a = mine[0]
-                    b = next((q for q in mine if math.dist(q, a) >= SLIDE_ON / 2), None)
-                    c = next((q for q in mine if math.dist(q, a) >= SLIDE_ON), None)
-                    area2 = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) if b and c else 0.0
+                    q0 = mine[0]
+                    q1 = next((q for q in mine if math.dist(q, q0) >= SLIDE_ON / 2), None)
+                    q2 = next((q for q in mine if math.dist(q, q0) >= SLIDE_ON), None)
+                    area2 = abs((q1[0] - q0[0]) * (q2[1] - q0[1]) - (q1[1] - q0[1]) * (q2[0] - q0[0])) if q1 and q2 else 0.0
                     if area2 > 1e-9:
-                        r = math.dist(a, b) * math.dist(b, c) * math.dist(c, a) / (2 * area2)
+                        r = math.dist(q0, q1) * math.dist(q1, q2) * math.dist(q2, q0) / (2 * area2)
                         di_radius = r if r < DI_CURVE else None
                 t, tried = 0.0, []
                 while t <= reach + 1e-9 and len(back) > 1:
@@ -803,16 +814,30 @@ class Network:
                 # for a break of 3.9°.
                 good = max(TOL, min(x[0] for x in tried)) + 1e-9 if di_radius else math.inf
                 _, _, t, p, u, beyond, lead = min((x for x in tried if x[0] <= good), key=lambda x: (round(x[1], 4), x[2]))
-                if t > 0.0:   # (the node on the through track's line: its cut and its direction there)
+                def between(a, b):
+                    """The through track's points between a and b m back from DI's node, from a's side to b's."""
+                    q = [x for x, y in zip(back, cum) if min(a, b) + 1e-3 < y < max(a, b) - 1e-3]
+                    return q if a < b else q[::-1]
+                slid.setdefault(n, {'m': round(t, 1), 'xy': [round(pos0[0], 1), round(pos0[1], 1)],
+                                    'starts_at_m': round(min(999.0, 1 / (abs(lead) or 1e-9))), 'di_curve_m': di_radius and round(di_radius)})
+                unslid.pop(n, None)
+                node[n].setdefault('from', (seg, pos0))
+                node[n]['stem'] = stem
+                node[n].setdefault('branches', set()).add((c, j))
+                leads.pop((c, j), None)
+                if t > now + 1e-9:   # the node goes back to this branch's place, on the through track's line
                     _, sg, tt = nearest(f['px'], f['py'], min(seg, far) - 1, max(seg, far) + 1, p)
                     f['cut'][jj] = (sg, tt)
                     a, b = (f['px'][sg], f['py'][sg]), (f['px'][min(len(f['px']) - 1, sg + 1)], f['py'][min(len(f['py']) - 1, sg + 1)])
                     l = math.dist(a, b) or 1.0
-                    node[n]['dirs'][0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
-                slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)],
-                                    'starts_at_m': round(min(999.0, 1 / (abs(lead) or 1e-9))), 'di_curve_m': di_radius and round(di_radius)})
-                unslid.pop(n, None)
-                node[n]['pos'] = pts_c[i0] = p
+                    node[n]['dirs'][k0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+                    for e in ends:   # (the branches before run on along the through track from it to their places)
+                        leads[e] = between(t, now) + [node[n]['pos']] + leads.get(e, [])
+                    node[n]['pos'], node[n]['back'] = p, t
+                    slid[n]['m'] = round(t, 1)
+                elif t < now - 1e-9:   # the node stays further back: this branch runs on along the through track to its place
+                    leads[(c, j)] = between(now, t)
+                pts_c[i0] = p
                 return p, u, beyond
             # a track continuing one fitted before (a diverging track, a track's end at a joint) leaves along the
             # track through the node nearest its own direction (a node of a crossing and a switch at Strossmayerovo
@@ -942,6 +967,9 @@ class Network:
                 for n in set(seq):
                     keep = [(a, d) for a, d in zip(node[n]['at'], node[n]['dirs']) if a[0] != c]
                     node[n]['at'], node[n]['dirs'] = [a for a, _ in keep], [d for _, d in keep]
+                    node[n].get('branches', set()).difference_update({(c, 0), (c, len(seq) - 1)})
+                leads.pop((c, 0), None)
+                leads.pop((c, len(seq) - 1), None)
                 fit_chain(c, seq)
                 self.refitted = getattr(self, 'refitted', 0) + 1
         misses = [m for c in found for m in found[c][0]]
@@ -950,14 +978,17 @@ class Network:
         widened = sum(found[c][3] for c in found)
         # the edges: each track's samples between its nodes' cuts, ending at the nodes' final positions
         out_pts = {}
-        for seq, f in zip(chains, (fitted[c] for c in range(len(chains)))):
+        for c, (seq, f) in enumerate(zip(chains, (fitted[c] for c in range(len(chains))))):
             px, py, cut = f['px'], f['py'], f['cut']
             for j, (a, b) in enumerate(zip(seq, seq[1:])):
                 p0, p1 = f['own'].get(j, node[a]['pos']), f['own'].get(j + 1, node[b]['pos'])
                 piece = [p0]
-                for i in range(cut[j][0] + 1, cut[j + 1][0] + 1):
-                    if math.dist((px[i], py[i]), piece[-1]) > 1e-3 and math.dist((px[i], py[i]), p1) > 1e-3:
-                        piece.append((px[i], py[i]))
+                # (a branch that leaves the through track past its node: along that track first, `leads`)
+                head = leads.get((c, 0), []) + [(px[0], py[0])] if j == 0 and (c, 0) in leads else []
+                tail = [(px[-1], py[-1])] + leads[(c, len(seq) - 1)][::-1] if j == len(seq) - 2 and (c, len(seq) - 1) in leads else []
+                for q in head + [(px[i], py[i]) for i in range(cut[j][0] + 1, cut[j + 1][0] + 1)] + tail:
+                    if math.dist(q, piece[-1]) > 1e-3 and math.dist(q, p1) > 1e-3:
+                        piece.append(q)
                 piece.append(p1)
                 out_pts[k(a, b)] = piece if k(a, b) == (a, b) else piece[::-1]
         self.pos = {n: node[find(n)]['pos'] if find(n) in node else p for n, p in pos.items()}
