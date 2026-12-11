@@ -465,6 +465,7 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None):
             st["movements"] += n_moves
             st["approaches with no way out"] += not n_moves
     for n, es in at.items():
+        es = [e for e in es if e in P]    # (the edges with lanes: one closed to cars is no third street)
         if n in node_g or len(es) != 2:
             st["dead ends"] += len(es) == 1 and n not in node_g
             continue
@@ -935,7 +936,7 @@ def realistic(R, L, P, frames, surface=None, platforms=None):
     return dict(n)
 
 
-def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=()):
+def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ring=(), by_area=False):
     """The lanes file's content and its counts."""
     E = R["edges"]
     T, t0 = {}, time.perf_counter()
@@ -948,8 +949,13 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     # are no junction's inside)
     _, into0, out0 = lanes_from(C)
     P = {ed["e"]: points(E["xy"][ed["e"]]) for ed in C["edges"]}
-    M = mouths(C, R, P, ring)
-    short, node_g = groups(R, M, set(P), ring, before_stop(R))
+    if by_area:
+        # (a junction as an area with arms: tools/junction_areas.py; every lane of an arm ends at its throat)
+        import junction_areas
+        short, node_g, M, _, area_counts = junction_areas.areas(C, R, P, ring)
+    else:
+        M = mouths(C, R, P, ring)
+        short, node_g = groups(R, M, set(P), ring, before_stop(R))
     L, into, out_of = lanes_from({**C, "edges": [ed for ed in C["edges"] if ed["e"] not in short]})
     P = {e: P[e] for e in set(L["edge"])}
     held = {}
@@ -972,7 +978,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M))
     both = pairs + joins
 
-    stops_at = stop_lines(R, M, P, short)
+    stops_at = dict(M) if by_area else stop_lines(R, M, P, short)
     m_in = {**M, **stops_at}
 
     def spans(m_in, m_out):
@@ -987,6 +993,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     # (each path's room: the lanes' ends moved back once more where a turn or a shift across needs it)
     m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at)
     moved["approaches ending at their stop line or crossing"] = len(stops_at)
+    if by_area:
+        moved["areas"] = area_counts
     span = spans(m_in, M2)
     L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
     L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]
@@ -1104,6 +1112,7 @@ def main(argv=None):
     ap.add_argument("--carriageway", help="the division's file (data/city.carriageway.json)")
     ap.add_argument("--out", help="write here instead of data/city.lanes.json")
     ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--areas", action="store_true", help="the junctions as areas with arms (tools/junction_areas.py; the pilot of #1188's plan)")
     ap.add_argument("--json", help="the counts, written here")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1120,7 +1129,7 @@ def main(argv=None):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
     import carriageway
     doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]), carriageway.Surface(), load("city.platforms.json"),
-                         ring=ring_edges(R["edges"]))
+                         ring=ring_edges(R["edges"]), by_area=a.areas)
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:
