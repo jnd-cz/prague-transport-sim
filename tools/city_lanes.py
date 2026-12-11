@@ -445,7 +445,62 @@ def over_track(pairs, L, P, frames, track):
     return out
 
 
-def build(C, R, H, J, G, turns=None, log=print):
+NARROW = 2.3    # m: a driving lane narrower than this (rules.md: under 2.3 m no lane fits)
+KINK = 1.0      # m: a lane's middle moving more than this across from one station to the next
+DOUBLED = 2.2   # m: another edge's lane the same way this near (two lanes where one is)
+
+
+def realistic(R, L, P, frames, surface=None, platforms=None):
+    """The driving lanes against the street surface, the platforms and each other, at their stations: what tools/lint.js
+    `lanes-realistic` counts on a line's network, on the city's lanes. Counted, not judged:
+      narrow    a station where a lane is under NARROW m wide
+      kink      a step from one station to the next where a lane's middle moves over KINK m across
+      off       a station whose lane's middle is on no road cell of the street surface (where the surface has its square)
+      stop      a station whose lane's middle lies in a tram platform's outline
+      doubled   a station with another edge's lane the same way within DOUBLED m"""
+    from scipy.spatial import cKDTree
+    X, Y, HX, HY, ED, n = [], [], [], [], [], Counter()
+    for ln in range(len(L["edge"])):
+        if KINDS[L["kind"][ln]] not in DRIVEN:
+            continue
+        e, off, w = L["edge"][ln], L["off"][ln], L["w"][ln]
+        m = len(off) if isinstance(off, list) else max(1, int(round(R["edges"]["length"][e] / 1000 / R.get("station", 10.0))))
+        x, y, nx, ny, _ = frames(e, m) if isinstance(off, list) else station_frame(P[e], m)
+        o = np.asarray([np.nan if v is None else v / 100 for v in off]) if isinstance(off, list) else np.full(m, off / 100)
+        ws = np.asarray([np.nan if v is None else v / 100 for v in w]) if isinstance(w, list) else np.full(m, w / 100)
+        ok = np.isfinite(o)
+        n["stations"] += int(ok.sum())
+        n["narrow"] += int((ws[ok] < NARROW - 0.005).sum())
+        both = ok[1:] & ok[:-1]
+        n["steps"] += int(both.sum())
+        n["kink"] += int((np.abs(np.diff(o))[both] > KINK).sum())
+        d = L["dir"][ln] or 1
+        X += (x[ok] + nx[ok] * o[ok]).tolist()
+        Y += (y[ok] + ny[ok] * o[ok]).tolist()
+        HX += (-ny[ok] * d).tolist()
+        HY += (nx[ok] * d).tolist()
+        ED += [e] * int(ok.sum())
+    X, Y, HX, HY, ED = (np.asarray(v) for v in (X, Y, HX, HY, ED))
+    if surface is not None and len(X):
+        cells = np.concatenate([surface.at(X[a:a + 50000], Y[a:a + 50000]) for a in range(0, len(X), 50000)])
+        has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(X / surface.cell), np.floor(Y / surface.cell))])
+        n["stations on the street surface's squares"] = int(has.sum())
+        n["off"] = int((has & ((cells & 1) == 0)).sum())
+    if platforms and len(X):
+        polys = [shapely.Polygon(p["p"]) for p in platforms["platforms"] if len(p["p"]) > 2]
+        tree = shapely.STRtree(np.asarray(polys, dtype=object))
+        hit, _ = tree.query(shapely.points(X, Y), predicate="within")
+        n["stop"] = len(set(hit.tolist()))
+    if len(X) > 1:
+        pairs = cKDTree(np.stack([X, Y], axis=1)).query_pairs(DOUBLED, output_type="ndarray")
+        if len(pairs):
+            a, b = pairs[:, 0], pairs[:, 1]
+            same = (ED[a] != ED[b]) & (HX[a] * HX[b] + HY[a] * HY[b] > 0.9)
+            n["doubled"] = len(set(a[same].tolist()) | set(b[same].tolist()))
+    return dict(n)
+
+
+def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print):
     """The lanes file's content and its counts."""
     E = R["edges"]
     T, t0 = {}, time.perf_counter()
@@ -487,6 +542,8 @@ def build(C, R, H, J, G, turns=None, log=print):
     over = over_track(pairs + joins, L, P, frames, track)
     numbers["track"]["connectors and joins over a track"] = len({c for c, _, _ in over})
     lap("crossings")
+    numbers["lanes-realistic"] = realistic({**R, "station": C["station"]}, L, P, frames, surface, platforms)
+    lap("realistic")
     gi = {g: i for i, g in enumerate(sorted(set(lane_group.values())))}
     doc = {"format": 1, "roads": R["build"], "carriageway": C.get("roads"), "station": C["station"], "kinds": list(KINDS),
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
@@ -532,7 +589,8 @@ def main(argv=None):
         raise SystemExit("city_lanes: the division is of another road graph: tools/carriageway.py first")
     if a.carriageway and not (a.out or a.no_write):
         raise SystemExit("city_lanes: another division's lanes are not the city's file: give --out or --no-write")
-    doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]))
+    import carriageway
+    doc, numbers = build(C, R, H, J, G, turn_tags(R["edges"]), carriageway.Surface(), load("city.platforms.json"))
     if not a.no_write:
         numbers["bytes"] = write(doc, numbers, C, a.out or OUT)
         try:

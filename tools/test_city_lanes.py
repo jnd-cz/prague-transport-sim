@@ -223,6 +223,18 @@ class Tool(unittest.TestCase):
         L["off"][1] = [None, 400, None, None]
         self.assertEqual(T.crossed(R, L, {0: p}, None)[0], [[0, 0, 1200], [0, 1, 1200], [1, 0, 3500]])
 
+    def test_the_lanes_measured_against_each_other_and_the_platforms(self):
+        p0, p1 = np.array([[0.0, 0.0], [40.0, 0.0]]), np.array([[0.0, -1.0], [40.0, -1.0]])
+        R = {"edges": {"length": [40000, 40000]}, "station": 10.0}
+        L = {"edge": [0, 0, 1, 0], "dir": [1, -1, 1, 0], "kind": [0, 0, 0, 3],
+             "off": [[150, 150, 300, 300], -150, 50, 400], "w": [[300, 300, 200, 300], 300, 300, 200]}
+        P = {0: p0, 1: p1}
+        plats = {"platforms": [{"p": [[0, -3], [9, -3], [9, 0], [0, 0]]}]}
+        got = T.realistic(R, L, P, lambda e, n: T.station_frame(P[e], n), None, plats)
+        self.assertEqual((got["stations"], got["narrow"], got["steps"], got["kink"]), (12, 1, 9, 1))   # (the parking strip is none)
+        self.assertEqual(got["stop"], 2)      # (the first station of lane 0 and of edge 1's lane lie in the platform)
+        self.assertEqual(got["doubled"], 8)   # (edge 1's lane lies on lane 0's first two stations and 1.5 m from the others)
+
     def test_the_file_s_content(self):
         R, P, C = self.cross()
         R["edges"]["xy"] = [[int(v * 1000) for v in (P[e][0][0], P[e][0][1], P[e][1][0] - P[e][0][0], P[e][1][1] - P[e][0][1])] for e in range(4)]
