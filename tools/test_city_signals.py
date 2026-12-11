@@ -19,6 +19,7 @@ data/city.junctions.json or the city's tiles).
   line game's 200 points once.
 """
 import faulthandler
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -308,6 +309,27 @@ class CitySignals(unittest.TestCase):
         self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
         self.assertEqual((r["collisions"], round(r["lost"])), (1, 300))
         self.assertLess(r["v"], 0.2)
+
+    def test_5_the_shared_section(self):
+        # (Letenská's interlaced track at Malostranské náměstí, #1218: half an hour of the morning's trams round it, no
+        # drawing; with its controller no two of opposite ways are in it at once, and none passes a head at stop)
+        with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
+            if not any(j.get("sections") for j in json.load(f)["junctions"]):
+                self.skipTest("data/city.junctions.json has no shared section: built before #1218 (python -P -E tools/junctions.py)")
+        self.open("23")
+        r = self.page.evaluate("async () => { const { run } = await import('/tools/bench/shared_section.js'); "
+                               "return await run({ from: 7.5 * 3600, to: 8 * 3600 }); }")
+        print(f"\n  the shared section {r['section']} of {r['ctl']}, 07:30 to 08:00: {[(w['trams'], w['addedMean'], w['queue']) for w in r['ways']]} "
+              f"(trams, s behind a tram, queue) each way; taken {round(r['busy'] * 100)} % of the time, both ways in {r['both']} s, "
+              f"the longest stand {r['stuck']} s ({r['stuckWho']})", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        self.assertEqual(r["both"], 0, "trams of both ways in the section at once")
+        self.assertEqual(r["redRuns"], 0)
+        for w in r["ways"]:
+            self.assertGreater(w["trams"], 8, w)
+            self.assertLess(w["addedMean"], 30, w)
+            self.assertLessEqual(w["queue"], 3, w)
+        self.assertLess(r["stuck"], 240, r["stuckWho"])
 
 
 if __name__ == "__main__":

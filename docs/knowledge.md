@@ -230,6 +230,17 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   a contact lock on the pole where the driver turns a square key to call by hand (#1099); car loops, infrared and
   video for cars; walkers' buttons with a "Čekej" lamp lit from the press to their green. Controllers: SBH/Swarco
   on about two thirds (the right bank and Holešovice) in 0.5 s steps, Siemens/Yunex on the rest in 1.0 s steps.
+- **A track two directions share** (#1218; the maintainer on #1197, 2026-12-11: one controller that lets a direction
+  in only when the common track is empty, "connected to the cycle of junction at Malostranské náměstí"): on the
+  city's graph the tracks of opposite directions lie under 2.6 m apart (a T3's width) for 25 m or more at one place,
+  Letenská's interlaced track, 75 m (edges 639 and 645; `tools/junctions.py` `shared_sections`). Two more stretches
+  of 16 and 17 m are tracks crossing at a flat angle, and one edge the timetable runs both ways is Libuš's stub
+  (edge 1446, 85 m), with no head before either end: no controller, listed by the build. Letenská's entry heads are
+  OSM's own: the northbound one at Malostranské náměstí's stop (62 m before the tracks close up) and the southbound
+  one 1 m before them at the far end; the head of Malostranské náměstí's junction on the southbound way stands at
+  the section's end, so a tram held there stands in the section. The build makes the two ends' junctions one
+  controller (`j21257748`, of it and `j8399943154`). How the real controller counts trams in the section is not
+  known to us; ours counts collectors in at a contact 2 m past each entry head and out 15 m past the far end.
   src/junction.js has the wire contacts (tools/junctions.py places them by default) and the buttons; the switch's
   setting, the radio and car loops are later steps.
 - **A walk across a street in segments** (#1035, 2026-12-07): of 2,118 signalled crossing records 758 lie in walks of
