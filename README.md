@@ -23,8 +23,11 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 
 ### Vaše směna
 
-- Linku vyberete v menu (každá linka načítá vlastní svět). Označníky uvádějí denní linky, které na
-  zastávce staví; tramvaje těchto linek jedou před vámi.
+- Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
+  načte rychle). Pořadí z jízdního řádu
+  nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
+  nad ní. Hry na pěti postavených linkách zůstávají v seznamu linek jako starší režim: každá načítá vlastní svět.
+  Jejich označníky uvádějí denní linky, které na zastávce staví; tramvaje těchto linek jedou před vámi.
 - **Volná jízda** (první v seznamu linek v menu): celá síť, bez jízdního řádu. Napište název výchozí zastávky (klidně
   bez diakritiky), vyberte nástupiště podle zastávek, které po něm následují, a Zahájit: tramvaj stojí u toho
   nástupiště čelem tím směrem. Výhybky stavíte sami: Tab jako rádio postaví křižovatku před vozem do dalšího směru,
@@ -32,8 +35,8 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
   druhé. Stavěcí klíč a kontakty v troleji přestavují po jedné výhybce. Zadáte-li i cílovou zastávku, menu ukáže cestu
   (km a výhybky proti hrotu), nebo proč žádná nevede (T3 má stanoviště jen na jednom konci, takže nikdy necouvá); za
   jízdy je cesta modře na mapě a před každou výhybkou proti hrotu obrazovka řekne, kam jet a zda výhybka tak leží.
-  Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. „Zpět do menu“ se vrátí k
-  volbě volné jízdy, uložené v tomto zařízení.
+  Sjedete-li z cesty, najde se nová z místa, kde jste. Autopilot volnou jízdu zatím neřídí. Volba volné jízdy zůstává
+  uložená v tomto zařízení.
 - Zastávky mají skutečné časy odjezdů. Otevřete dveře, počkejte na nástup a odjeďte včas; předčasný odjezd
   stojí nejvíc bodů. Zastávky na znamení (✋) můžete projet, když nikdo nečeká.
 - Zastávku obsloužíte, když tramvaj stojí v místě určeném podle čela vozu:
@@ -249,15 +252,18 @@ tmavé sklo je hra.
 
 ### Volby v menu
 
-Menu se otevře na kartě **Jízda** (linka, zastávka, odkud začít, a spoj); Zahájit směnu a Nápověda zůstávají dole
-a jazyk nahoře, ať je otevřená kterákoli karta. **Vybrat pořadí z jízdního řádu** ukáže všechny tramvajové spoje dne
-s jejich pořadím, podle linky a pořadí, podle času nebo podle zastávky (všechny linky, které jí projíždějí), i
-nepravidelné (zkrácené, výjezdy a zátahy); spoj této linky nastaví zastávku a spoj, spoj jiné postavené linky otevře
-její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená v tomto zařízení:
+Menu se otevře na kartě **Jízda** (pořadí z jízdního řádu, volná jízda a hry na linkách); Zahájit směnu a Nápověda
+zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. **Jet pořadí z jízdního řádu** ukáže všechny
+tramvajové spoje dne s jejich pořadím, podle linky a pořadí, podle času nebo podle zastávky (všechny linky, které jí
+projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu nad městem se spoj, jehož trasu síť pokrývá,
+vybere a Zahájit směnu (nebo Enter či dvojklik v seznamu) ho rozjede; vedle tlačítka je napsáno, co se spustí. Ve hře
+na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
+linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
+v tomto zařízení:
 
 - **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
   teplota.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu a Referenční test.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (ve hře na lince) a Referenční test.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky:** model tramvaje, evidenční číslo, nátěr, zvuky a souprava; balíčky.
 - **Ovládání:** Jednoduché nebo Pokročilé, všechny klávesy, gamepad nakreslený s tím, co které tlačítko dělá,

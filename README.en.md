@@ -23,8 +23,11 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 
 ### Your shift
 
-- Line selection in the menu (each line loads its own world). Stop posts list the day lines serving
-  each stop; trams of those lines run ahead of you.
+- The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
+  surroundings load quickly). A run of the
+  timetable or the free ride from the menu begins right there, with no page load; "Back to menu" pauses the ride and
+  shows the menu over it. The games on the five built lines stay in the line list as legacy: each loads its own world.
+  Their stop posts list the day lines serving each stop; trams of those lines run ahead of you.
 - **Free ride** (first in the menu's line list): the whole network, no timetable. Type a start stop's name (without
   diacritics is fine), pick its platform by the stops that follow it, and Start: the tram stands at that platform,
   facing that way. You set the switches: Tab, like the radio, sets the junction ahead to its next way out, left,
@@ -33,7 +36,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
   way there (km and facing switches), or why there is none (a T3 has a cab at one end only, so it never reverses); in
   the ride the way is drawn on the map in blue and, before each facing switch, the screen says which side to take and
   whether the switch lies so. Leave the way and a new one is found from where you are. The autopilot does not drive
-  the free ride yet. "Back to menu" returns to the free ride's choice, which is kept on this device.
+  the free ride yet. The free ride's choice is kept on this device.
 - Stops come with real departure times. Open the doors, wait for boarding and depart on time; early
   departures cost the most. Request stops (✋) can be passed when nobody waits.
 - You serve a stop when the tram stands in the place set by its front:
@@ -257,15 +260,18 @@ tram, dark glass is the game.
 
 ### Menu options
 
-The menu opens on **Drive** (the line, the stop to start at and the trip); Start and Help stay at its foot and the
-language at its top whatever the tab. **Pick a run from the timetable** lists every tram trip of the day with its run,
-by line and run, by time or by stop (every line through it), irregular ones too (short turns, pull-outs, pull-ins); a
-trip of this line sets the stop and the trip, one of another built line opens its world, the rest say their route is
-not built yet. The other tabs hold the settings, kept on this device:
+The menu opens on **Drive** (a run of the timetable, the free ride and the line games); Start and Help stay at its foot
+and the language at its top whatever the tab. **Drive a run of the timetable** lists every tram trip of the day with
+its run, by line and run, by time or by stop (every line through it), irregular ones too (short turns, pull-outs,
+pull-ins). In the menu over the city a trip whose route the network covers is picked, and Start (or Enter or a double
+click in the list) begins it; beside the button it says what starts. In a line game a trip of this line sets the stop
+and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
+their route is not built yet. The other tabs hold the settings, kept on this device:
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
   outdoor temperature.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance and Reference tests.
+- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game) and the
+  Reference test.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons:** the tram model, fleet number, livery, sounds and set; the packages.
 - **Controls:** Simple or Advanced, every key, the gamepad drawn with what each button does, the touch buttons.

@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The game's menu over the city's page (#1202): index.html's menu, its tabs as the line game's page has them
+// (src/menu.js), over the city where the player is (src/cityDrive.js). The Drive tab: the run picker (src/runMenu.js)
+// and the free ride (src/freeMenu.js); Start begins on this page, with no page load, the run last picked in the list
+// (Enter or a double click on it begins it at once), else the free ride, the line beside Start saying which. The line
+// list's legacy line games load their own page (#1185). The settings as on the line game's page: kept on this device,
+// read by the next ride; the performance test runs a line game's shift, so its button waits there.
+import { t, getLang, setLang, onLangChange } from './i18n.js';
+import { initMenu } from './menu.js';
+import { initHelp } from './help.js';
+import { initPackages } from './packagesMenu.js';
+import { loadInstalled } from './packages.js';
+import { loadRegistry } from './vehicles.js';
+import { VehicleMenu } from './vehicleMenu.js';
+import { initFreeMenu, FREE } from './freeMenu.js';
+import { initRunPicker } from './runMenu.js';
+import { hm } from './runPicker.js';
+import { runUrl } from './cityRun.js';
+import { RouteFile } from './routeFile.js';
+import { GFX, setting, setSetting, gfxQuery } from './gfx.js';
+import { REF_LINE } from './perfTest.js';
+
+const $ = (id) => document.getElementById(id);
+
+// `load`: the page's loader (src/loading.js); `audio`: the page's TramAudio (the Audio tab's volume); `graph`: the
+// city's TrackGraph; `lines`: data/lines.json's; `attribution`: the city's files' credits; `renderer`: the page's (the
+// drawing's scale); `start(url)`: a ride begun by its address part (src/cityDrive.js begin). Returns { open(why) }.
+export function initCityMenu({ load, audio, graph, lines = [], attribution = '', renderer, start }) {
+  const selLine = $('selLine'), what = $('startWhat');
+  // the line games, legacy (the user, 2026-12-10, #1185): picking one loads its page
+  const legacy = document.createElement('optgroup');
+  legacy.label = t('menu.legacyLines');
+  for (const l of lines) legacy.append(new Option(l.then ? `${l.line} → ${l.then}: ${l.from} → ${l.to} (${l.via})` : `${l.line}: ${l.from} → ${l.to}`, l.line));
+  selLine.append(legacy);
+  let picked = null, free = null; // (a run picked in the list: { url, label })
+  // what Start begins, said beside it (a reason the last one did not begin, in red, until the next choice)
+  const showStart = (why = null) => {
+    const w = picked ? picked.label : free?.label();
+    what.textContent = why ?? (w ? t('menu.startWhat', { what: w }) : t('menu.startNone'));
+    what.classList.toggle('bad', !!why);
+    $('btnStart').disabled = !w;
+  };
+  // the ride begun (the page closes the menu)
+  const begin = (url) => start(url);
+  free = initFreeMenu({ selLine, graph, city: true, read: (u) => load.get(u), go: (url) => { void begin(url); },
+    onEdit: () => { picked = null; showStart(); }, onChange: () => showStart(), canStart: () => !!picked });
+  selLine.addEventListener('change', () => {
+    free.toggle();
+    if (selLine.value === FREE) return;
+    try { localStorage.setItem('tram.line', selLine.value); } catch { /* storage unavailable */ }
+    location.search = `?line=${encodeURIComponent(selLine.value)}`; // (a line game's own world)
+  });
+  $('btnStart').addEventListener('click', () => { if (picked) void begin(picked.url); else free.start(); });
+
+  // the run picker: a run the city's graph covers picked for Start, one of a line game loads its page as there
+  let picker = null;
+  const go = () => { if (picked) void begin(picked.url); };
+  $('pickList').addEventListener('dblclick', go);
+  $('pickList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && picked) { e.preventDefault(); go(); } });
+  void (async () => {
+    let truth = null, routeFile = null;
+    try { truth = await (await load.get('data/truth.json')).json(); } catch (e) { console.warn('the run picker: data/truth.json not read', e); }
+    try { routeFile = new RouteFile(await (await load.get('data/city.routes.json')).json(), graph); } catch (e) { console.warn('the run picker: the city\'s routes not read', e); }
+    picker = initRunPicker({ vehicleRuns: truth?.vehicleRuns ?? {}, lines, routeFile, graph, onPick: (x, stop) => {
+      if (x.w.city) {
+        const r = x.r, run = r.run != null ? `${r.group}/${r.run}` : r.line;
+        picked = { url: runUrl(r.id, picker.day.date), label: t('menu.run', { run, line: r.line, time: hm(r.dep), from: r.from, to: r.to }) };
+        showStart();
+      } else if (x.w.line) {
+        try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
+        location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
+      }
+    } });
+    window.cityPicker = picker; // (the page's tests)
+  })();
+
+  // ---------------------------------------------------------------- the settings, as on the line game's page
+  $('optLang').value = getLang();
+  $('optLang').addEventListener('change', () => setLang($('optLang').value));
+  initHelp();
+  // (the Vehicles tab: the models and the packages installed, kept for the line games; the city's tram is the built-in car)
+  let vehicleMenu = null;
+  void (async () => {
+    try { await loadInstalled(); } catch (e) { console.warn('installed packages not read', e); }
+    try { vehicleMenu = new VehicleMenu(await loadRegistry((u) => load.get(u)), async () => {}); } catch (e) { console.warn('the vehicles not read', e); }
+  })();
+  initPackages({ onChange: () => vehicleMenu?.refresh() });
+  // the drawing's scale (src/gfx.js) at once; no automatic one here yet (src/autoscale.js measures a line game's
+  // shift): "auto" draws at the full ratio. The antialiasing is the canvas's: a change loads the page again.
+  const scale = () => {
+    const s = setting('scale');
+    GFX.scale = GFX.fixed || s === 'auto' ? 1 : +s;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio) * GFX.scale);
+    dispatchEvent(new Event('resize'));
+  };
+  $('optScale').value = setting('scale');
+  $('optScale').addEventListener('change', () => { setSetting('scale', $('optScale').value); scale(); });
+  scale();
+  $('optAA').checked = setting('aa') === 'on';
+  $('optAA').addEventListener('change', () => {
+    const want = $('optAA').checked ? 'on' : 'off';
+    setSetting('aa', want);
+    if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
+  });
+  $('btnPerfTest').hidden = true;
+  $('btnPerfRef').addEventListener('click', () => { location.search = `?line=${REF_LINE}&reftest=city${gfxQuery}`; });
+  // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
+  $('attrib').textContent = attribution;
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
+    if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
+    window.deployVersion = v;
+  }).catch(() => { /* not deployed */ });
+  onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); vehicleMenu?.refresh(); });
+  // (last: a kept setting is put back through its control's own change handler, every one of them set by now)
+  initMenu({ audio });
+  showStart();
+  return {
+    // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
+    open(why = null) {
+      window.menu.open();
+      if (why) showStart(why);
+    },
+  };
+}

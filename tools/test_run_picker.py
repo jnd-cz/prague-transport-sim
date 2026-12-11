@@ -2,8 +2,8 @@
 """The run picker in the game (#985 step 3): the day's trips listed with where each is driven, the city's page first
 wherever the graph covers the trip's route (the user, 2026-12-10): a trip of line 37 or of a line not built opens the
 city's page on its run at its time. The picker is on top and open; the line list has the free ride first and the built
-lines under the legacy group; a fresh visit without a line asked for opens on the free ride. The runs that end for a
-one-ended car at a track's end (Libuš) say so.
+lines under the legacy group; a fresh visit without a line asked for opens the city's page, its menu on the free ride
+(#1202). The runs that end for a one-ended car at a track's end (Libuš) say so.
 
     python -P -E tools/test_run_picker.py    (serves the checkout on a free port; needs data/ and raw/PID_GTFS.zip)
 

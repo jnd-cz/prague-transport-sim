@@ -15,7 +15,7 @@ python -P -E tools/test_free_menu.py
 - Tab at a junction's corner (two switches within src/freeRide.js GROUP m on the timetable's tracks): each press the
   corner's next way out, left, straight, right, every switch of it set together; so too at a loop no timetable route
   runs on (Spojovací); in a depot one switch at a time.
-- The ride's "Back to menu": the menu with the free ride and its stops picked.
+- The ride's "Back to menu": the menu over the ride with the free ride and its stops picked, no page loaded (#1202).
 """
 import faulthandler
 import os
@@ -259,13 +259,15 @@ def main():
                     check(s["after"], f"the switch set as the way needs: {s}")
                 check(any(not s["lies"] for s in r["seen"]), "a switch on the way lay against it (the chip's other state seen)")
                 check(r["arrived"] and any("You are at Čechův most" in m for m in r["msgs"]), f"arrived at {JUNCTION[1]}: {r['arrived']}, left {r['left']:.0f} m, {r['msgs']}")
-                # the ride's "Back to menu": the menu with the free ride picked
-                page.evaluate(f"() => localStorage.setItem('tram.line', '{LINE}')")
+                # the ride's "Back to menu": the menu over the ride with the free ride picked, no page loaded (#1202),
+                # whatever line game was kept
+                page.evaluate(f"() => {{ localStorage.setItem('tram.line', '{LINE}'); window.__mark = 1; }}")
                 page.evaluate("() => document.getElementById('btnToMenu').click()")
                 page.wait_for_function(MENU, timeout=240000)
                 page.wait_for_function(PLAN, timeout=60000)
                 f = page.evaluate(FORM)
-                check(f["free"] and f["from"] == "Malostranská" and f["to"] == JUNCTION[1], f"Back to menu: the free ride picked: {f['line']}, {f['from']}, {f['to']}")
+                check(f["free"] and f["from"] == "Malostranská" and f["to"] == JUNCTION[1] and page.evaluate("window.__mark === 1"),
+                      f"Back to menu: the free ride picked, no page loaded: {f['line']}, {f['from']}, {f['to']}")
                 check(not page.errors, f"the ride's page errors: {page.errors[:3]}")
             ctx.close()
 
