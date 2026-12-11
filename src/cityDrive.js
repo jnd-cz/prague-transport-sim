@@ -57,7 +57,7 @@ import { CityTrams } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { runSeed } from './random.js';
 import { readRuns } from './runCards.js';
-import { runRoute, tripAt, forward } from './cityRun.js';
+import { runRoute, tripAt, forward, startStop } from './cityRun.js';
 import { listTimetables, dayTimetable, archiveVersions, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame } from './rideGame.js';
@@ -82,7 +82,7 @@ const FIRST = 250;    // m round the tram held before the page opens (tiles of 5
 const LEFT = { thrown: 'a switch thrown against it', end: 'its end passed' };
 // where the last ride stood on this device: { build (the graph's), edge, off, dir (the way along it), x, y }
 const KEPT = 'tram.cityPlace';
-const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place']; // an address's ride; its other switches go on with each ride
+const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 // The menu's first place on a device that kept none: a quiet one whose tiles load quickly (the user, 2026-12-11).
 // Dědina A: of the 284 stops the fewest bytes of tiles round it, 0.70 MB within FIRST and 2.3 MB within the fog's
@@ -223,7 +223,7 @@ async function rideCity(S, q) {
   };
   // a run of the day's timetable asked for (`&trip=`, `&day=`): the day read before the ride, its trams with it
   const q0 = q, tripId = q0.get('trip');
-  let dayCtx = null, run = null;
+  let dayCtx = null, run = null, first = 0;
   const wantTrams = q0.get('trams') !== '0';
   if (tripId || wantTrams) {
     // (a day read once a page: the next ride on it starts sooner)
@@ -238,6 +238,7 @@ async function rideCity(S, q) {
       run = runRoute(dayCtx.day, new Map(dayCtx.routes.routes.map((r) => [r.shape, r])), forward(Ways, graph, dayCtx.speeds.dir), tripId);
       if (run.error) throw new Error(run.error);
       line = run.rec;
+      first = startStop(run.rec, +q0.get('stop') || 0); // (`&stop=`: the call of the trip it begins at, the menu's, #1202)
       names = new Map(dayCtx.stops.stops.map((st) => [st.id, st.name]));
       console.log(`free ride: trip ${tripId} of ${dayCtx.day.date}${run.run ? `, run ${run.run.group}/${run.run.number}` : ''}: ${run.trips.length} trips over the graph, ` +
         `${(run.rec.length / 1000).toFixed(1)} km; then free (${run.why})`);
@@ -274,7 +275,7 @@ async function rideCity(S, q) {
   }
   // (`&place=edge,off`: the front on an edge, metres along it, as the page kept where the last ride stood, #1202)
   const [pe, po] = (q.get('place') || '').split(',').map(Number), placed = Number.isInteger(pe) && pe >= 0 && pe < graph.edgeCount && Number.isFinite(po);
-  const start = line ? { edge: line.edges[0][0], off: line.edges[0][2], d: 0 }
+  const start = line ? { edge: line.edges[0][0], off: line.edges[0][2], d: 0, stop: first }
     : platform ? { edge: platform.edge, off: platform.off, d: 0 } : placed ? { edge: pe, off: Math.max(0, Math.min(graph.length[pe], po)), d: 0 }
       : nearestEdge(graph, at ? at[0] : 0, at ? at[1] : 0);
   if (!start) throw new Error('the city\'s graph has no edge to stand a tram on');
@@ -391,7 +392,7 @@ async function rideCity(S, q) {
 
   // the timetable's trams: the feed's day (its first), the ways over the graph, the clock
   const hm = /^(\d{1,2}):(\d{2})$/.exec(q.get('time') || '');
-  let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? run.trips[0].dep - 60 : 8 * 3600;
+  let time = hm ? +hm[1] * 3600 + +hm[2] * 60 : run ? (line.stops[first][3] ?? run.trips[0].dep) - 60 : 8 * 3600;
   let trams = null;
   // (m to the head at stop our tram would stand at, or Infinity: the others' right of way reads it)
   const sigRoom = () => { const g = gameRef.game?.signals.find((x) => x.s > ride.s); return g && g.state === 'stop' ? g.s - ride.s : Infinity; };
@@ -544,7 +545,7 @@ async function rideCity(S, q) {
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
-    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
+    run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), length: run.rec.length, why: run.why } : null,
     from: platform ? { id: platform.id, name: platform.name, code: platform.code } : null, to: toName, way: guide ? (guide.way ? { length: guide.way.length, switches: guide.way.switches } : { why: guide.why }) : null };
   console.log(line ? `free ride: on route ${line.shape} (line ${line.route}, direction ${line.direction}), at its first stop; opened on ${opened.tiles} tiles`
     : platform ? `free ride: at platform ${platform.id} (${platform.name} ${platform.code}), edge ${start.edge}${guide ? `; to ${toName}: ${guide.way ? `${(guide.way.length / 1000).toFixed(1)} km, ${guide.way.switches} facing switches` : `no way (${guide.why})`}` : ''}; opened on ${opened.tiles} tiles`

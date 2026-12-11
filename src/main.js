@@ -485,7 +485,7 @@ const picker = initRunPicker({
     } else if (x.w.line) {
       try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
       location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;
-    } else if (x.w.city) location.search = runUrl(x.r.id, picker.day.date);
+    } else if (x.w.city) location.search = runUrl(x.r.id, picker.day.date, x.r.si ?? 0); // (by a stop: from it, #1202)
   },
 });
 

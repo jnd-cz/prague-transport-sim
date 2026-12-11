@@ -132,7 +132,7 @@ export class FreeRide {
     this.left = null;   // where and why the ride left it: { s, why: 'thrown' | 'end' }
     this.thrown = 0;
     this.yard = null;   // the depots' and sidings' edges (a Set, depotEdges, src/cityDrive.js), or null: every switch by itself
-    if (line) { this._follow(line, length, names); return; }
+    if (line) { this._follow(line, length, names, start?.stop ?? 0); return; }
     // (the route begins a tram's length and a little behind its front: the track behind walked back as the switches
     // lie, turned round, so a front at a platform near an edge's start has its body on the edge before, #1146)
     const back = walk(graph, start.edge, -start.dir, start.off, length + 10).map(([e, d, a, b]) => [e, -d, b, a]).reverse();
@@ -144,8 +144,9 @@ export class FreeRide {
   }
 
   // the ride on a timetable's route: the track behind its first piece for the tram's body (walked back from it as the
-  // switches lie, turned round), the route's pieces, the track past its end; the tram's front at its first stop
-  _follow(rec, length, names) {
+  // switches lie, turned round), the route's pieces, the track past its end; the tram's front at its first stop, or at
+  // stop `from` (an index into the record's stops: the menu's start stop, #1202)
+  _follow(rec, length, names, from = 0) {
     const g = this.graph, P = rec.edges.map((p) => p.slice(0, 4));
     const [e0, d0, f0] = P[0];
     const back = walk(g, e0, -d0, f0, length + 10).map(([e, d, a, b]) => [e, -d, b, a]).reverse();
@@ -156,9 +157,9 @@ export class FreeRide {
     const pieces = [...back.slice(0, -1), ...P.slice(0, -1), ...walk(g, q[0], q[1], q[2], AHEAD)];
     // (a run's record gives each stop its departure in the timetable and its trip, src/cityRun.js)
     const stops = rec.stops.map(([id, s, , dep = null, trip = null], n) => ({ id, s: s0 + s, name: names?.get(id) ?? id, n, dep, trip }));
-    this.line = { rec, s0, s1: s0 + rec.length, last, stops };
+    this.line = { rec, s0, s1: s0 + rec.length, last, stops, from };
     this._make(pieces);
-    this.place = new TrackPlace(this.route, Math.max(length, stops[0].s), length, true);
+    this.place = new TrackPlace(this.route, Math.max(length, (stops[from] ?? stops[0]).s), length, true);
     this.place.requestAhead(REQUEST); // (before the first step: a route's first switch may lie a few metres on)
   }
 

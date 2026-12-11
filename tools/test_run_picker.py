@@ -71,6 +71,9 @@ class Picker(unittest.TestCase):
             self.assertIn("37", menu["lines"])
             self.assertEqual(menu["value"], "37")  # (a line asked for in the address: its legacy game picked)
             self.assertEqual(page.input_value("#pickLine"), "37")
+            # (by time by default, #1202; by line and run below: each row's run number first)
+            self.assertEqual(page.input_value("#pickMode"), "hour")
+            page.select_option("#pickMode", "line")
             note = page.inner_text("#pickNote")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
             city = [o for o in options if "on the city's page" in o[1]]

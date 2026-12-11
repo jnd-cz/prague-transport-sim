@@ -255,9 +255,11 @@ tmavé sklo je hra.
 
 Menu se otevře na kartě **Jízda** (pořadí z jízdního řádu, volná jízda a hry na linkách); Zahájit směnu a Nápověda
 zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. **Jet pořadí z jízdního řádu** ukáže všechny
-tramvajové spoje dne s jejich pořadím, podle linky a pořadí, podle času nebo podle zastávky (všechny linky, které jí
-projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu nad městem se spoj, jehož trasu síť pokrývá,
-vybere a Zahájit směnu (nebo Enter či dvojklik v seznamu) ho rozjede; vedle tlačítka je napsáno, co se spustí. Ve hře
+tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich pořadím, podle času (výchozí), podle linky a
+pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
+nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
+**Výchozí zastávka** pod seznamem ho rozjede z pozdější zastávky jeho spoje (výchozí je první) a Zahájit směnu (nebo
+Enter či dvojklik v seznamu) ho rozjede; vedle tlačítka je napsáno, co se spustí. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

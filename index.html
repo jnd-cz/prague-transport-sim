@@ -297,11 +297,13 @@
           <summary data-i18n="pick.title"></summary>
           <div class="row">
             <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
-            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour"></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
+            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour" selected></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
             <label><span data-i18n="pick.line"></span><select id="pickLine" data-shift></select></label>
             <label id="pickStopBox" hidden><span data-i18n="pick.stop"></span><input id="pickStop" list="pickStops" data-shift><datalist id="pickStops"></datalist></label>
           </div>
           <select id="pickList" size="12" style="width:100%;font-family:monospace" data-shift></select>
+          <!-- the picked run's start stop, the city's page's (src/cityMenu.js; the user, 2026-12-11, #1202) -->
+          <div class="row" id="pickFromBox" hidden><label><span data-i18n="pick.from"></span><select id="pickFrom" data-shift></select></label></div>
           <p class="dim" id="pickNote"></p>
         </details>
         <p class="dim" id="legacyNote" data-line-only data-i18n="menu.legacyNote"></p>

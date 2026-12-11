@@ -23,9 +23,10 @@ const span = (tt) => `${isoDay(tt.start)} – ${isoDay(tt.end)}`;
 // `here()`: Map of its timetable's rows (src/runPicker.js hereIndex); `offDrawn(shape)`: null where a shape runs along its
 // drawn route; `stopName()`: the stop field's first name; `onDay(got)`: a day read, what the page makes of it: { found,
 // trips } (its line's trips given their run cards) or null; `onNone()`: no timetable for the day; `onPick(x, stop)`: a
-// row picked ({ r: the trip, w: where it is driven }, the stop field's name in the stop order)
+// row picked ({ r: the trip, w: where it is driven }, the stop field's name in the stop order); `next()`: whether the
+// list, drawn again, picks a run by itself (the city's page, #1202: the one picked before, else the one leaving next)
 export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph = null, line = '', here = () => new Map(),
-  offDrawn = () => null, stopName = () => '', onDay = () => null, onNone = () => {}, onPick }) {
+  offDrawn = () => null, stopName = () => '', onDay = () => null, onNone = () => {}, onPick, next = null }) {
   let gtfsMsg = ['data.gtfsAbout', {}], gameTimetable = null;
   const session = []; // (the timetables loaded where this browser keeps none: for this visit)
   const showGtfs = () => { $('gtfsStatus').textContent = t(gtfsMsg[0], gtfsMsg[1]); };
@@ -157,12 +158,39 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     // (the city's page has no line's own trips: its note counts the others)
     $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count,
       more: rows.length > pickShown.length ? t('pick.more', { shown: pickShown.length }) : '' }) + dayMarks;
+    if (next?.()) pickAgain();
   }
+  // The run picked before where the list still shows it, else the one leaving next by the device's clock (the earliest
+  // once the day's last has left), among those driven on the city's page (the user, 2026-12-11, #1202)
+  let chosen = null;
+  function pickAgain() {
+    const mode = $('pickMode').value, d = new Date(), now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    let n = pickShown.findIndex((x) => x.r.id === chosen && x.w.city), wait = Infinity;
+    if (n < 0) {
+      pickShown.forEach(({ r, w }, k) => {
+        const m = ((((mode === 'stop' ? r.at : r.dep) - now) % 86400) + 86400) % 86400; // (a feed's times pass 24:00)
+        if (w.city && m < wait) { wait = m; n = k; }
+      });
+    }
+    if (n < 0) return;
+    const box = $('pickList');
+    box.value = String(n);
+    box.options[n].scrollIntoView?.({ block: 'nearest' });
+    chosen = pickShown[n].r.id;
+    onPick(pickShown[n], mode === 'stop' ? $('pickStop').value.trim() : '');
+  }
+  // a trip's calls: [{ name, at (its time there, s), si (the call's place in the trip) }]
+  const callsOf = (r) => {
+    const c = day?.calls?.[r.i] ?? [], out = [];
+    for (let k = 0; k < c.length; k += 2) out.push({ name: day.names[c[k]], at: c[k + 1], si: k / 2 });
+    return out;
+  };
   for (const id of ['pickMode', 'pickLine']) $(id).addEventListener('change', renderPick);
   $('pickStop').addEventListener('change', renderPick);
   $('pickDay').addEventListener('change', () => { wantDay = $('pickDay').value; void applyCards(); });
   $('pickList').addEventListener('change', () => {
     const x = pickShown[+$('pickList').value];
+    if (x) chosen = x.r.id;
     if (x) onPick(x, $('pickMode').value === 'stop' ? $('pickStop').value.trim() : '');
   });
   showGtfs();
@@ -199,5 +227,5 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     } catch { /* no timetable in the data: the placeholder cards */ }
     await applyCards();
   })();
-  return { apply: applyCards, render: renderPick, get day() { return day; }, get shown() { return pickShown; } };
+  return { apply: applyCards, render: renderPick, calls: callsOf, get day() { return day; }, get shown() { return pickShown; } };
 }

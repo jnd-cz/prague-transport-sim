@@ -2,7 +2,8 @@
 // The game's menu over the city's page (#1202): index.html's menu, its tabs as the line game's page has them
 // (src/menu.js), over the city where the player is (src/cityDrive.js). The Drive tab: the run picker (src/runMenu.js)
 // and the free ride (src/freeMenu.js); Start begins on this page, with no page load, the run last picked in the list
-// (Enter or a double click on it begins it at once), else the free ride, the line beside Start saying which. The line
+// (the one leaving next by the device's clock until the player picks; Enter or a double click on it begins it at once)
+// from the start stop picked under it, else the free ride, the line beside Start saying which. The line
 // list's legacy line games load their own page (#1185). The settings as on the line game's page: kept on this device,
 // read by the next ride; the performance test runs a line game's shift, so its button waits there.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
@@ -34,6 +35,16 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   for (const l of lines) legacy.append(new Option(l.then ? `${l.line} → ${l.then}: ${l.from} → ${l.to} (${l.via})` : `${l.line}: ${l.from} → ${l.to}`, l.line));
   selLine.append(legacy);
   let picked = null, free = null; // (a run picked in the list: { url, label })
+  // The run picked: its trip, day and calls, begun at the stop picked under the list, the first unless the list was by a
+  // stop (the user, 2026-12-11, #1202). The list picks the run leaving next by itself until the player edits the free ride.
+  let run = null, freeLast = false;
+  const fromSel = $('pickFrom'), fromBox = $('pickFromBox');
+  const runPicked = () => {
+    const r = run.r, k = +fromSel.value || 0, c = run.calls[k], no = r.run != null ? `${r.group}/${r.run}` : r.line;
+    picked = { url: runUrl(r.id, run.date, k), label: t('menu.run', { run: no, line: r.line, time: hm(c ? c.at : r.dep), from: c ? c.name : r.from, to: r.to }) };
+    showStart();
+  };
+  fromSel.addEventListener('change', runPicked);
   // what Start begins, said beside it (a reason the last one did not begin, in red, until the next choice)
   const showStart = (why = null) => {
     const w = picked ? picked.label : free?.label();
@@ -44,7 +55,8 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   // the ride begun (the page closes the menu)
   const begin = (url) => start(url);
   free = initFreeMenu({ selLine, graph, city: true, read: (u) => load.get(u), go: (url) => { void begin(url); },
-    onEdit: () => { picked = null; showStart(); }, onChange: () => showStart(), canStart: () => !!picked });
+    onEdit: () => { picked = null; freeLast = true; fromBox.hidden = true; $('pickList').selectedIndex = -1; showStart(); },
+    onChange: () => showStart(), canStart: () => !!picked });
   selLine.addEventListener('change', () => {
     free.toggle();
     if (selLine.value === FREE) return;
@@ -62,11 +74,14 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     let truth = null, routeFile = null;
     try { truth = await (await load.get('data/truth.json')).json(); } catch (e) { console.warn('the run picker: data/truth.json not read', e); }
     try { routeFile = new RouteFile(await (await load.get('data/city.routes.json')).json(), graph); } catch (e) { console.warn('the run picker: the city\'s routes not read', e); }
-    picker = initRunPicker({ vehicleRuns: truth?.vehicleRuns ?? {}, lines, routeFile, graph, onPick: (x, stop) => {
+    picker = initRunPicker({ vehicleRuns: truth?.vehicleRuns ?? {}, lines, routeFile, graph, next: () => !freeLast, onPick: (x, stop) => {
       if (x.w.city) {
-        const r = x.r, run = r.run != null ? `${r.group}/${r.run}` : r.line;
-        picked = { url: runUrl(r.id, picker.day.date), label: t('menu.run', { run, line: r.line, time: hm(r.dep), from: r.from, to: r.to }) };
-        showStart();
+        freeLast = false;
+        run = { r: x.r, date: picker.day.date, calls: picker.calls(x.r) };
+        fromSel.replaceChildren(...run.calls.map((c) => new Option(`${hm(c.at)} ${c.name}`, c.si)));
+        fromSel.value = String(x.r.si ?? 0); // (by a stop: the stop asked for)
+        fromBox.hidden = !run.calls.length;
+        runPicked();
       } else if (x.w.line) {
         try { localStorage.setItem('tram.line', x.w.line); } catch { /* storage unavailable */ }
         location.search = `?line=${encodeURIComponent(x.w.line)}&dep=${x.r.dep}${stop ? `&from=${encodeURIComponent(stop)}` : ''}`;

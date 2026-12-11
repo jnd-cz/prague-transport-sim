@@ -10,7 +10,10 @@ python -P -E tools/test_city_menu.py
   page loaded (a mark left on the page stays), the tram at the platform, the desk shown; still no line's file.
 - "Back to menu": the menu over the ride with no page loaded, the ride paused and its tram where it stood, the world
   drawn behind at the idle rate (#149: a few draws a second).
-- A run from the run picker: picked, Start says which; begun with no page loaded, the run's own at its time.
+- The run picker (#1202, the user, 2026-12-11): by time, on today where a timetable covers it, the run leaving next by
+  the device's clock picked by itself and begun at its first stop.
+- A run from the run picker: picked, Start says which; begun at its fourth stop, picked under the list, with no page
+  loaded: the run's own, its tram at that stop a minute before its departure.
 - The keyboard: the menu's tabs by their arrows; a run picked in the list by the arrows and begun by Enter. A setting
   read by the next ride: the Controls tab's advanced controls drive its tram.
 - The page opened again: the menu over the place the last ride left.
@@ -53,6 +56,16 @@ DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.
   return { radio: $('optAutoSwitch').checked, irc: !!R.game.opts.autoIrc, model: $('optModel').value, vehicle: R.model.userData.vehicle,
     kind: R.model.userData.kind ?? null, sounds: $('optSounds').value, pack: R.audio.pack?.id ?? null,
     credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') }; }"""
+# the run picker's defaults (#1202): its order and day (today where a timetable covers it); the row picked and the one
+# leaving next by the device's clock among the city's (the shortest wait, past 24:00 round to the morning); the start
+# stop field
+NEXT = """() => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
+  const now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+  let next = null, wait = Infinity;
+  P.shown.forEach(({ r, w }, k) => { const m = (((r.dep - now) % 86400) + 86400) % 86400; if (w.city && m < wait) { wait = m; next = k; } });
+  return { mode: $('pickMode').value, day: $('pickDay').value, today, covered: [...$('pickDay').options].some((o) => o.value === today),
+    picked: $('pickList').value === '' ? null : +$('pickList').value, next, what: $('startWhat').textContent, from: $('pickFrom').value,
+    calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
 PAD = """(() => {
   const state = { buttons: {}, axes: [0, 0, 0, 0] };
@@ -133,6 +146,13 @@ def main():
         d = page.evaluate(DEFAULTS)
         check(d == {"radio": True, "irc": True, "model": "t3h", "vehicle": "t3h", "kind": "rigged", "sounds": "jnd.t2r6004", "pack": "jnd.t2r6004", "credit": True},
               f"the defaults (the user, 2026-12-11): the radio, the detailed animated model, the T2R 6004 sounds, each in the menu and in the ride: {d}")
+        page.wait_for_function(PICKER)
+        page.wait_for_function("() => document.getElementById('pickList').value !== ''")
+        n = page.evaluate(NEXT)
+        check(n["mode"] == "hour" and (n["day"] == n["today"] or not n["covered"]),
+              f"the run picker by time, on today where a timetable covers it: {n['mode']}, {n['day']} (today {n['today']}, covered {n['covered']})")
+        check(n["picked"] == n["next"] and n["picked"] is not None and n["what"].startswith("Starts: run ") and n["from"] == "0" and n["calls"] >= 2 and n["shown"],
+              f"the run leaving next by the device's clock picked, Start says it, begun at its first stop: {n}")
         page.wait_for_function(PLAN, timeout=60000)
         find(page, "freeFrom", FROM[0])
         page.select_option("#freeDir", FROM[2])
@@ -159,6 +179,7 @@ def main():
 
         # ---------------------------------------------------------------- a run from the run picker
         page.wait_for_function(PICKER)
+        page.select_option("#pickMode", "line")  # (by line and run: the run's number first in each row)
         lines37 = page.evaluate("[...document.getElementById('pickLine').options].map((o) => o.value)")
         if "37" in lines37:
             page.select_option("#pickLine", "37")
@@ -168,6 +189,12 @@ def main():
         page.select_option("#pickList", city[5][0])
         s = state(page)
         check(f"run {run}," in s["what"] and shown in s["what"], f"a run picked, Start says it: {s['what']!r} ({run} at {shown})")
+        # (begun at its fourth stop: the field under the list, Start saying it)
+        stops = page.evaluate("[...document.getElementById('pickFrom').options].map((o) => [o.value, o.text])")
+        page.select_option("#pickFrom", stops[3][0])
+        at, name = stops[3][1].split(" ", 1)
+        s = state(page)
+        check(stops[0][0] == "0" and f"from {name} at {at}" in s["what"], f"its fourth stop picked, Start says it: {s['what']!r} ({stops[:4]})")
         page.click("#btnStart")
         page.wait_for_function("() => window.ride && window.ride.opened.run")
         page.wait_for_function(READY)
@@ -175,6 +202,15 @@ def main():
         o = s["ride"]["run"]
         check(s["marked"] and not s["menu"] and f"{o['group']}/{o['number']}" == run and f"{o['dep'] // 3600 % 24:02d}:{o['dep'] // 60 % 60:02d}" == shown,
               f"Start: run {run} at {shown} begun with no page loaded: {o and {k: o[k] for k in ('group', 'number', 'dep', 'trip')}}")
+        page.evaluate(FRAMES)
+        b = page.evaluate("""() => { const R = window.ride, G = R.game, st = G.stops[G.nextStop];
+          return { stop: R.opened.run.stop, next: st?.id ?? null, name: st?.name ?? null, time: R.time, skipped: G.stops.filter((x) => x.skipped).length,
+            nextStop: G.nextStop, score: G.score }; }""")
+        dep = b["stop"]["dep"]
+        check(b["stop"]["call"] == 3 and b["next"] == b["stop"]["id"] and b["name"] == name and dep is not None
+              and f"{dep // 3600 % 24:02d}:{dep // 60 % 60:02d}" == at and dep - 90 <= b["time"] <= dep,
+              f"begun at its fourth stop, {name} at {at}, a minute before its departure: {b}")
+        check(b["skipped"] == b["nextStop"] == 3 and b["score"] == 0, f"the three stops before it passed, not scored: {b}")
 
         # ---------------------------------------------------------------- the keyboard; a setting read by the next ride
         to_menu(page)

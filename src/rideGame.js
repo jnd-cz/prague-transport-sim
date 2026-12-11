@@ -214,6 +214,8 @@ export class RideGame {
     return L.map((x, k) => {
       let o = this.runStops.get(x.n);
       if (!o) { o = { arrived: false, served: false, departClock: null, done: false, dev: null }; this.runStops.set(x.n, o); }
+      // (the stops before the one the run begins at, the menu's, #1202: passed, not scored)
+      if (!o.done && x.n < (this.ride.line?.from ?? 0)) o.done = o.skipped = true;
       Object.assign(o, { id: x.id, name: x.name, target: x.target, request: x.request, p0: x.p0, p1: x.p1, n: x.n, sched: x.dep,
         trip: x.trip, last: L[k + 1]?.trip !== x.trip });
       o.zone = stopZone(o, this.tram.length);

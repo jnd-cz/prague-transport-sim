@@ -262,10 +262,12 @@ tram, dark glass is the game.
 ### Menu options
 
 The menu opens on **Drive** (a run of the timetable, the free ride and the line games); Start and Help stay at its foot
-and the language at its top whatever the tab. **Drive a run of the timetable** lists every tram trip of the day with
-its run, by line and run, by time or by stop (every line through it), irregular ones too (short turns, pull-outs,
-pull-ins). In the menu over the city a trip whose route the network covers is picked, and Start (or Enter or a double
-click in the list) begins it; beside the button it says what starts. In a line game a trip of this line sets the stop
+and the language at its top whatever the tab. **Drive a run of the timetable** lists every tram trip of the day
+(today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
+through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
+your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
+later stop of its trip (the first by default), and Start (or Enter or a double click in the list) begins it; beside
+the button it says what starts. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
