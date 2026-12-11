@@ -117,6 +117,24 @@ class Tiles(unittest.TestCase):
             self.assertTrue(got[0, 1, 2] > 80 and got[1, 1, 2] < 20)        # north blue
             self.assertIsNone(P.at(np.asarray([[450.0]]), np.asarray([[-110.0]])))
 
+    def test_the_cached_tiles_go_to_the_snapshot_s_folder_with_when_they_were_taken(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            P = L.Photo("leafoff", os.path.join(d, "cache"), fetch=False)
+            os.makedirs(P.dir)
+            for name in ("1_2.jpg", "3_4.jpg"):
+                with open(os.path.join(P.dir, name), "wb") as f:
+                    f.write(b"\xff\xd8tile")
+            n, size = L.to_raw(P, {(1, 2), (9, 9)}, os.path.join(d, "raw"))
+            self.assertEqual((n, size), (1, 6))   # (the tile asked for that the cache holds; (9, 9) was never fetched)
+            self.assertTrue(os.path.exists(os.path.join(d, "raw", "leafoff", "1_2.jpg")))
+            with open(os.path.join(d, "raw", "provenance.json"), encoding="utf-8") as f:
+                rec = json.load(f)
+        fl = rec["flights"]["leafoff"]
+        self.assertIn("5.3.2025", fl["taken, as the service's description has it"])
+        self.assertEqual((fl["tiles"], fl["bytes"], len(fl["fetched"])), (1, 6, 2))
+        self.assertIn("CC BY 4.0", rec["licence"])
+
     def test_the_file_holds_a_station_by_its_way_and_place(self):
         st = {"x": np.asarray([10.0]), "y": np.asarray([20.0]), "nx": np.asarray([1.0]), "ny": np.asarray([0.0])}
         pl = {"st": st, "where": {5: (0, 1)}, "E": {"way": {5: 77}}, "roads": "abc"}

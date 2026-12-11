@@ -10,12 +10,19 @@ lanes' edges onto. No layer of the survey, of TSK or of OSM holds the paint; onl
     python -P -E tools/lane_marks.py --priority main --tiles    # how many tiles that needs and how many are cached
     python -P -E tools/lane_marks.py --strip x,y                # the street straightened at the station nearest (x, y)
                                                                 # with its marks ticked (reports/places/, looked at)
+    python -P -E tools/lane_marks.py --priority main --to-raw   # the cached tiles of those streets into raw/ortho-tiles/
+                                                                # with their record, for the snapshot's next publish
 
 **The photo**: IPR Praha's leaf-off orthophoto (ImageServer `ort/mimovegetacni_letecke_snimkovani`, 0.05 m a pixel,
-CC BY 4.0), asked in tiles of TILE m of the city frame, one request at a time, each kept as the JPEG the service sent
-under the machine's cache (TRAMDATA_CACHE/ortho-tiles/, else reports/ortho-tiles/): looked at, never committed and not
-a snapshot's. What is kept of it is this tool's reading, raw/lane-marks/ (a snapshot source with the service, the
-flight and the day in provenance.json), so that a build needs no photo. --no-fetch reads the cached tiles only.
+CC BY 4.0), asked in tiles of TILE m of the city frame, one request at a time, each kept as the JPEG the service sent:
+read from raw/ortho-tiles/<flight>/ where the snapshot has it, else from the machine's cache
+(TRAMDATA_CACHE/ortho-tiles/, else reports/ortho-tiles/), where a fetch puts it. Never committed. The tiles may be
+kept in the data store with when they were taken (the maintainer, 2026-12-11: "fetched ortophotos can be saved on the
+storage server, noting when were they taken"): --to-raw links the planned streets' cached tiles into
+raw/ortho-tiles/<flight>/ and writes raw/ortho-tiles/provenance.json (the service, its own words on the flight's days,
+each tile's day fetched, the licence), for the holder of `rebuild` to publish. The service states the flight's days for
+the whole mosaic (5, 8, 9 and 10 March 2025) and none per sheet: its catalogue has no date field. This tool's reading
+is raw/lane-marks/ (its own snapshot source), so that a build needs no photo. --no-fetch reads the tiles held only.
 
 **The reading**, at every station of tools/carriageway.py's (its `stations`: the same places) with a road cell of the
 street surface across it:
@@ -62,6 +69,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from atomic import replacing  # noqa: E402
 
 OUT = os.path.join(ROOT, "raw", "lane-marks", "marks.json.gz")
+RAW_TILES = os.path.join(ROOT, "raw", "ortho-tiles")
 ISSUE = 556
 FLIGHTS = {
     "leafoff": ("https://gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer",
@@ -69,6 +77,10 @@ FLIGHTS = {
     "summer": ("https://gs-pub.praha.eu/imgs/rest/services/ort/letecke_snimkovani/ImageServer",
                "IPR Praha, orthophoto, 0.1 m a pixel (the service's description: flown 8 June 2024)"),
 }
+# (the services' descriptions as read 2026-12-11: what states when the photos were taken; no date per sheet)
+FLIGHT_WORDS = {"leafoff": "Barevná mimovegetační ortofotomapa Prahy. Rozlišení je 5 cm/px  Datumy snímkování: 5.3.2025, 8.3.2025, "
+                           "9.3.2025 a 10.3.2025.",
+                "summer": "Barevná ortofotomapa Prahy. Rozlišení je 10 cm/px  Datum snímkování: 8.6.2024"}
 TILE = 100.0     # m a tile's side, in the city frame
 PX = 0.05        # m a pixel asked of the service (the leaf-off flight's own; at 0.1 m a quarter of the marks are lost)
 PAUSE = 0.3      # s between two requests
@@ -106,11 +118,14 @@ class Photo:
     def __init__(self, flight="leafoff", cache=None, fetch=True, log=print):
         self.flight, self.fetch, self.log = flight, fetch, log
         self.dir = os.path.join(cache or cache_dir(), flight)
+        self.raw = os.path.join(RAW_TILES, flight) if cache is None else self.dir   # (the snapshot's, read first)
         self.held = OrderedDict()
         self.asked = 0
 
     def path(self, i, j):
-        return os.path.join(self.dir, f"{i}_{j}.jpg")
+        """Where the tile is: the snapshot's copy, else the cache's (where a fetch writes it)."""
+        p = os.path.join(self.raw, f"{i}_{j}.jpg")
+        return p if os.path.exists(p) else os.path.join(self.dir, f"{i}_{j}.jpg")
 
     def has(self, i, j):
         return os.path.exists(self.path(i, j))
@@ -455,6 +470,42 @@ def write(pl, marks, numbers, flight, path=OUT):
     return os.path.getsize(path)
 
 
+def to_raw(photo, need, root=None):
+    """The tiles `need` that the cache holds, linked (copied where a link cannot be made) into raw/ortho-tiles/<flight>/,
+    and the folder's record of every flight there: (tiles there now, their bytes)."""
+    import shutil
+    root = root or RAW_TILES
+    dst = os.path.join(root, photo.flight)
+    os.makedirs(dst, exist_ok=True)
+    for i, j in sorted(need):
+        src, to = os.path.join(photo.dir, f"{i}_{j}.jpg"), os.path.join(dst, f"{i}_{j}.jpg")
+        if os.path.exists(src) and not os.path.exists(to):
+            try:
+                os.link(src, to)
+            except OSError:
+                shutil.copyfile(src, to)
+    record = {"licence": "CC BY 4.0, datový podklad © IPR Praha", "tool": "tools/lane_marks.py",
+              "tile": f"{TILE:.0f} m squares of the city frame (tools/geo.py): <i>_<j>.jpg covers x in [i, i + 1) * {TILE:.0f} m, y likewise, "
+                      f"north up, {PX} m a pixel, the JPEG as the service sent it (compressionQuality 90)",
+              "flights": {}}
+    n = size = 0
+    for flight in sorted(os.listdir(root)):
+        d = os.path.join(root, flight)
+        if not os.path.isdir(d) or flight not in FLIGHTS:
+            continue
+        files = [f for f in os.listdir(d) if f.endswith(".jpg")]
+        days = sorted({time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(os.path.join(d, f)))) for f in files})
+        b = sum(os.path.getsize(os.path.join(d, f)) for f in files)
+        record["flights"][flight] = {"service": FLIGHTS[flight][0], "taken": FLIGHTS[flight][1],
+                                     "taken, as the service's description has it": FLIGHT_WORDS.get(flight, ""),
+                                     "fetched": [days[0], days[-1]] if days else [], "tiles": len(files), "bytes": b}
+        n, size = n + len(files), size + b
+    with replacing(os.path.join(root, "provenance.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(record, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    return n, size
+
+
 def load(path=OUT):
     """The file, or None where there is none (the division then goes by its rules alone)."""
     if not os.path.exists(path):
@@ -515,6 +566,8 @@ def main(argv=None):
     ap.add_argument("--no-fetch", action="store_true", help="the cached tiles only: a station without its tiles is not read")
     ap.add_argument("--tiles", action="store_true", help="count the tiles needed and those cached; reads nothing")
     ap.add_argument("--cache", help="the tiles' folder (TRAMDATA_CACHE/ortho-tiles, else reports/ortho-tiles)")
+    ap.add_argument("--to-raw", action="store_true", help="link the planned streets' cached tiles into raw/ortho-tiles/ "
+                    "and write its record; fetches and reads nothing")
     ap.add_argument("--strip", help="x,y: the straightened street at the nearest station, to --strip-out")
     ap.add_argument("--strip-out")
     ap.add_argument("--json", help="the counts, written here")
@@ -532,12 +585,16 @@ def main(argv=None):
         return 0
     if not (a.priority or box):
         raise SystemExit("lane_marks: say which streets: --priority tram|main|all, or --box")
-    if box and not a.out and not a.tiles:
+    if box and not a.out and not a.tiles and not a.to_raw:
         raise SystemExit("lane_marks: a --box reading is not the city's file: give --out")
     pl = plan(a.priority, box)
     need = tiles_of(pl)
     have = sum(1 for i, j in need if photo.has(i, j))
     print(f"lane_marks: {len(need)} tiles of {TILE:.0f} m, {have} cached in {photo.dir}")
+    if a.to_raw:
+        n, size = to_raw(photo, need)
+        print(f"lane_marks: raw/ortho-tiles/ holds {n} tiles, {size / 2**30:.2f} GB, and provenance.json")
+        return 0
     if a.tiles:
         return 0
     t0 = time.perf_counter()

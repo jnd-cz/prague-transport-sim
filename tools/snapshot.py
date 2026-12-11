@@ -136,10 +136,19 @@ SOURCES = [
      "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer): six tiles of the lane-marking pilot on line 17 "
                "(#309); no build reads them. tools/lane_marks.py keeps its tiles outside the snapshot",
      "licence": "CC BY 4.0, IPR Praha", "refresh": "none (kept as fetched)"},
+    {"name": "ortho-tiles", "globs": ["raw/ortho-tiles/*/*.jpg", "raw/ortho-tiles/provenance.json"],
+     "source": "IPR Praha's orthophoto under the streets tools/lane_marks.py read (#556): tiles of 100 m of the city frame "
+               "at 0.05 m a pixel, as the ImageServer sent them (ort/mimovegetacni_letecke_snimkovani: the leaf-off "
+               "flight of 5, 8, 9 and 10 March 2025 by the service's own description; it states no day per sheet). "
+               "Kept in the store on the maintainer's word (2026-12-11), never in the repository; the service, the "
+               "flight's days, the days fetched and the counts in raw/ortho-tiles/provenance.json",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lane_marks.py --priority main (fetches what the cache lacks; the maintainer approves a "
+                "run), then --priority main --to-raw"},
     {"name": "lane-marks", "globs": ["raw/lane-marks/*"],
      "source": "The painted lines along the streets, read by tools/lane_marks.py from IPR Praha's leaf-off orthophoto "
                "(gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer, 0.05 m a pixel): "
-               "the reading only, per OSM way and place; the photo's tiles are not kept. The flight, the day read and "
+               "the reading only, per OSM way and place (the tiles it read are the group ortho-tiles). The flight, the day read and "
                "the counts in raw/lane-marks/provenance.json (#556)",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/lane_marks.py --priority main (2.1 GB of tiles into the machine's cache, 1.5 h; the "
