@@ -3232,8 +3232,8 @@ Review these when realism matters; most move into the build in M2.
 - **The lanes through a junction** (`tools/city_lanes.py`, #1188; measured 2026-12-11 on the city's division without
   the photo's paint, roads build 7465eb37; places in the city's frame, m):
   - *A junction is not the roads file's.* The lanes end at each edge's mouth (where its kerbs clear the crossing
-    streets' kerbs), and an edge its two mouths leave under 6 m of is the junction's inside: 8,739 edges hold no
-    lane, and 5,226 of the 21,977 junctions are of several nodes. A street of four parallel ways (two carriageways,
+    streets' kerbs), and an edge its two mouths leave under 6 m of is the junction's inside: 9,569 edges hold no
+    lane, and 5,397 of the 21,815 junctions are of several nodes. A street of four parallel ways (two carriageways,
     two busways of the track) crosses another at four nodes 3 m apart: one junction (-1145, -1509).
   - *A stub reads its junction, not its street.* An edge of 2 m between a side street and the node on the main
     street's line has one station, in the middle of the main street: its kerbs read 20 m either way. Taken as the
@@ -3243,10 +3243,20 @@ Review these when realism matters; most move into the build in M2.
   - *A fork is no crossing.* A slip road leaving at 15 to 30 degrees gave (w + h cos t) / sin t of 30 m and more
     (-1410, -1830): four lanes ended 30 m early and the paths ran over a block. An edge at under 30
     degrees cuts no mouth; the two branches' lanes run on from the node.
-  - *The curves*, of 112,574 paths: 71,869 arcs inside their two headings, 36,504 shifts across, 3,588 (3.2 %) with
+  - *The turn starts at the stop line* (the maintainer, 2026-12-11: after the stop line, sometimes at or after the
+    crossing, not much further where there is road). A direction's lanes end at the roads file's stop where it is
+    OSM's stop line or the crossing before the junction (6,891 approaches; the 46,868 with `src` `edge` are a rule's
+    13 m, no evidence: those end at the mouth), and the edges between that stop and the junction are its inside
+    (`before_stop`). Before this the lanes of Švandovo divadlo's junction (-1348, -781) ended up to 12 m before
+    their crossings on one arm and ran 15 m past the stop line on another, and the paths crowded its north side.
+  - *The curves*, of 112,761 paths: 71,465 arcs inside their two headings, 36,422 shifts across, 4,255 (3.8 %) with
     no room for either (the next lane starts beside or behind the lane's end: short edges in a junction's middle,
-    lanes the division set apart on two edges), 94 ways back (72 approaches have no other way out; 5,525 ways back
-    left out). 11,937 arcs are tighter than 6 m, 3,098 paths over 40 m. The file is 9.2 MB, 2.4 MB as brotli.
+    lanes the division set apart on two edges), 84 ways back (72 approaches have no other way out; 5,412 ways back
+    left out). Counted as suspicious, not judged: 6,366 sharp turns (under 6 m, not a turn right from the right
+    lane), 9,087 ways straight on moving over 1.5 m across, 3,544 paths over 40 m, and 27,877 paths with a point on
+    no road cell of the street surface (29,252 before a curve over a kerb is tried with shorter and longer handles;
+    not calibrated: the tram's own body in a junction is no road cell, and half the stations have no square). The
+    file is 9.1 MB, 2.5 MB as brotli; the build 58 s.
 - **Turning loops** (`tools/track_loops.py`, #211): a path from a switch entered by its toe to one left by its toe,
   turning 170°+ street to street, its switches within 150 m, mean radius 18 m+. It finds 47 loops on DI's network,
   all real by the maintainer's review; it names each by its nearest GTFS stop, so Špejchar's loop shows as

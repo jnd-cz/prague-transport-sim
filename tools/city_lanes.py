@@ -18,9 +18,12 @@ lane more for a stretch). The stations are the division's: n = max(1, round(leng
 edge, at (k + 0.5) / n of its length. A lane's `on` says per station whether it lies on the rails (1) where the
 division read the survey.
 
-**A lane's span** (`from`, `to`, cm along its edge): a lane ends where its junction begins, its mouth: where the
-edge's kerbs clear those of every street crossing it there (`mouths`), and further back where a path through the
-junction needs the room (`give_room`: a turn a circle of R_TURN m, a shift across TAPER times its width along). An
+**A lane's span** (`from`, `to`, cm along its edge): a lane ends where its junction begins. A direction's driving
+lanes end at its stop line or the crossing before the junction where the roads file has one of OSM's (`stop_lines`:
+a driver turns from there on; the edges past it are the junction's, `before_stop`), else at the mouth: where the
+edge's kerbs clear those of every street crossing it there (`mouths`). They start at the mouth, further on where a
+path needs the room (`give_room`: a turn a circle of R_TURN m, a shift across TAPER times its width along; before a
+junction no more than IN_ROOM m). An
 edge its two mouths leave under SPAN m of holds no lane: it is its junction's inside, and the nodes it joins are one
 junction (`groups`; a roundabout's ring keeps its lanes). `lane_span` is the lane's line between its two ends.
 **Connectors** (`connectors`, lane to lane): the paths through a junction, from each entering edge's driving lanes
@@ -33,9 +36,11 @@ only to the exits its car head leads to (data/city.heads.json); never back into 
 lane to the exit lane over the whole junction, no needless ways back or switchbacks): `c`, five figures a path: the
 two handles of a cubic Bezier, dm from the first lane's end and from the next lane's (x, y, x, y), and which end of
 each lane it runs between (1: the first lane's is at its edge's b; 2: the next lane's is). The handles lie along the
-edge's direction at each end; a turn's are those of the arc inside the two headings (`curve`). Counted: the paths
-with no room for it (`cramped`: the next lane starts beside or behind), the arcs tighter than R_TURN, the paths over
-LONG m.
+edge's direction at each end; a turn's are those of the arc inside the two headings (`curve`). A curve over a kerb (a point on no road
+cell of the street surface) is tried with shorter and longer handles (HANDLES). Counted as suspicious, not judged:
+the paths with no room (`cramped`: the next lane starts beside or behind), the sharp turns (under R_TURN, but for a
+turn right from the right lane), the ways straight on moving over WIDE m across, the paths over LONG m, those
+still over a kerb.
 **Lights and stop lines**: `group` [lane, index into `groups`] the group of the lane's approach's car head
 (data/city.junctions.json); `stops` [lane, mm along its edge] the approach's stop place for each of its lanes;
 `unlit` [lane, reason] a lane of an approach OSM signals with no head: `inner` (an edge inside its junction) or
@@ -262,6 +267,8 @@ R_TURN = 6.0      # m: the radius a turn is given room for (a car's turning circ
 ROOM = 12.0       # m: the most a lane's end is moved back for a turn's room or a shift's length
 TAPER = 6.0       # a lane moving 1 m across does so over this many m along
 SHIFT = 0.3       # m across: under this two lanes meet as they are
+WIDE = 1.5        # m across over which a way straight on is counted (it leaves its line)
+HANDLES = (0.75, 1.3, 0.5, 1.7)   # a curve over a kerb is tried with its handles this much shorter or longer
 LONG = 40.0       # m from a path's start to its end over which it is counted (a junction that wide is rare)
 SMALL = math.sin(math.radians(12))   # the headings' sine under which a path is a shift across, not an arc
 
@@ -320,14 +327,15 @@ def bezier(p0, t0, p1, t1, k0, k1, n=16):
     return (1 - u) ** 3 * p0 + 3 * (1 - u) ** 2 * u * c1 + 3 * (1 - u) * u ** 2 * c2 + u ** 3 * p1
 
 
-def groups(R, M, lanes_on, ring=()):
+def groups(R, M, lanes_on, ring=(), inside=()):
     """The junctions as the lanes see them: (short, node_g). short: the edges with under SPAN m left between their two
     mouths, which hold no lane (a path through the junction passes over them); node_g: {node: group} of the nodes
     where three or more edge ends meet or a short edge ends, the nodes a short edge joins in one group. A roundabout's
-    ring (`ring`) is never short: its lanes are the ring."""
+    ring (`ring`) is never short: its lanes are the ring. inside: edges short whatever their mouths (`before_stop`)."""
     E = R["edges"]
     short = {e for e in lanes_on if e not in ring and E["a"][e] != E["b"][e]
              and E["length"][e] / 1000 - M.get((e, 0), 0) - M.get((e, 1), 0) < SPAN and ((e, 0) in M or (e, 1) in M)}
+    short |= {e for e in inside if e in lanes_on and e not in ring and E["a"][e] != E["b"][e]}
     ends = Counter()
     for e in range(len(E["a"])):
         ends[E["a"][e]] += 1
@@ -500,31 +508,97 @@ def shape(pairs, ends, L, P, frames, span):
     return out
 
 
-def give_room(pairs, ends, shapes, L, M, R, ring=()):
-    """The mouths moved back so that each path has its room (`room`): {(edge, end): m}, no more than ROOM m further and
-    never leaving an edge under SPAN m of lane; a roundabout's ring is left whole. Returns (the mouths, the counts)."""
-    E, want = R["edges"], defaultdict(float)
+IN_ROOM = 3.0     # m: the most a lane's end is moved back before its junction (a driver turns from the stop line on)
+
+
+def give_room(pairs, ends, shapes, L, m_in, m_out, R, ring=(), fixed=()):
+    """The lanes' ends moved back so that each path has its room (`room`): (the ends of the lanes entering, of those
+    leaving: {(edge, end): m}, the counts). A lane entering is moved no more than IN_ROOM m, and not at all where its
+    stop line or crossing is known (`fixed`): the turn starts there; one leaving no more than ROOM m. Never leaving
+    an edge under SPAN m of lane; a roundabout's ring is left whole."""
+    E, want_in, want_out = R["edges"], defaultdict(float), defaultdict(float)
     for (a, b), (ea, eb), sh in zip(pairs, ends, shapes):
         if sh is None:
             continue
         ra, rb = room(*sh)
-        if ra > 0.05:
-            want[(L["edge"][a], ea)] = max(want[(L["edge"][a], ea)], min(ROOM, ra))
+        ka, kb = (L["edge"][a], ea), (L["edge"][b], eb)
+        if ra > 0.05 and ka not in fixed:
+            want_in[ka] = max(want_in[ka], min(IN_ROOM, ra))
         if rb > 0.05:
-            want[(L["edge"][b], eb)] = max(want[(L["edge"][b], eb)], min(ROOM, rb))
-    out, n = dict(M), Counter()
-    for e in {e for e, _ in want}:
+            want_out[kb] = max(want_out[kb], min(ROOM, rb))
+    o_in, o_out, n = dict(m_in), dict(m_out), Counter()
+    for e in {e for e, _ in want_in} | {e for e, _ in want_out}:
         if e in ring:
             continue
-        left = E["length"][e] / 1000 - M.get((e, 0), 0) - M.get((e, 1), 0) - SPAN
-        w0, w1 = want.get((e, 0), 0.0), want.get((e, 1), 0.0)
-        k = min(1.0, max(0.0, left) / (w0 + w1))
-        n["edge ends moved back for a path's room"] += (w0 > 0) + (w1 > 0)
-        n["of them by less than the room asked (the edge is short)"] += k < 1 and (w0 > 0) + (w1 > 0)
-        for end, w in ((0, w0), (1, w1)):
-            if w * k > 0.05:
-                out[(e, end)] = round(M.get((e, end), 0) + w * k, 2)
-    return out, dict(n)
+        at = [max(m_in.get((e, end), 0), m_out.get((e, end), 0)) for end in (0, 1)]
+        w = [max(want_in.get((e, end), 0.0), want_out.get((e, end), 0.0)) for end in (0, 1)]
+        left = E["length"][e] / 1000 - at[0] - at[1] - SPAN
+        k = min(1.0, max(0.0, left) / (w[0] + w[1]))
+        n["edge ends moved back for a path's room"] += (w[0] > 0) + (w[1] > 0)
+        n["of them by less than the room asked (the edge is short)"] += k < 1 and (w[0] > 0) + (w[1] > 0)
+        for end in (0, 1):
+            for want, src, out in ((want_in, m_in, o_in), (want_out, m_out, o_out)):
+                if want.get((e, end), 0) * k > 0.05:
+                    out[(e, end)] = round(src.get((e, end), 0) + want[(e, end)] * k, 2)
+    return o_in, o_out, dict(n)
+
+
+def before_stop(R):
+    """The edges between a junction and the stop line or crossing before it: from each approach of the roads file whose
+    stop lies on an edge before its own (`stopEdge`), the edges back to that one, by nodes where two edges meet, up
+    to MOUTH_MAX m in all. A driver past the stop line is in the junction: these edges are its inside."""
+    E, at = R["edges"], defaultdict(list)
+    for e in range(len(E["a"])):
+        at[E["a"][e]].append(e), at[E["b"][e]].append(e)
+    out = set()
+    for a in R["approaches"]:
+        if "stopEdge" not in a or a["stopEdge"][0] == a["edge"] or a.get("src") not in ("osm", "zebra"):
+            continue
+        e, d, chain, m = a["edge"], a["dir"], [], 0.0
+        while e != a["stopEdge"][0] and len(chain) < 6:
+            chain.append(e)
+            m += E["length"][e] / 1000
+            n = E["a"][e] if d > 0 else E["b"][e]      # the node the direction comes from
+            nxt = [x for x in at[n] if x != e]
+            if len(nxt) != 1 and a["stopEdge"][0] not in nxt:
+                chain = None
+                break
+            e = a["stopEdge"][0] if a["stopEdge"][0] in nxt else nxt[0]
+            d = 1 if E["b"][e] == n else -1
+        if chain and e == a["stopEdge"][0] and m <= MOUTH_MAX:
+            out.update(chain)
+    return out
+
+
+def stop_lines(R, M, P, short=()):
+    """{(edge, end): m before the node} where a direction's lanes end by the roads file's approach: its stop line or
+    the crossing before the junction (`src` osm or zebra; `edge` is a rule's 13 m, no evidence), on the approach's
+    own edge or the one before it (`stopEdge`: then that edge's). No further than MOUTH_MAX m, and leaving SPAN m of the edge."""
+    E, out = R["edges"], {}
+    for a in R["approaches"]:
+        e, d = a.get("stopEdge", (a["edge"], a["dir"]))
+        if a.get("src") not in ("osm", "zebra") or e not in P or e in short:
+            continue
+        length, end = E["length"][e] / 1000, 1 if d > 0 else 0
+        back = length - a["stop"] / 1000 if d > 0 else a["stop"] / 1000
+        if 0 <= back <= min(MOUTH_MAX, length - M.get((e, 1 - end), 0) - SPAN):
+            out[(e, end)] = round(back, 2)
+    return out
+
+
+def on_road(lines, surface):
+    """Per path (its curve's points, or None) the share of its points on no road cell of the street surface, where
+    the surface has their square (a kerb, a sidewalk, an island)."""
+    idx = [c for c, q in enumerate(lines) if q is not None]
+    out = np.zeros(len(lines))
+    if surface is None or not idx:
+        return out
+    pts = np.concatenate([lines[c] for c in idx])
+    n = len(lines[idx[0]])
+    cells = np.concatenate([surface.at(pts[a:a + 50000, 0], pts[a:a + 50000, 1]) for a in range(0, len(pts), 50000)])
+    has = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(pts[:, 0] / surface.cell), np.floor(pts[:, 1] / surface.cell))])
+    out[idx] = (has & ((cells & 1) == 0)).reshape(-1, n).mean(axis=1)
+    return out
 
 
 def lights(R, H, J, into, head):
@@ -875,7 +949,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     _, into0, out0 = lanes_from(C)
     P = {ed["e"]: points(E["xy"][ed["e"]]) for ed in C["edges"]}
     M = mouths(C, R, P, ring)
-    short, node_g = groups(R, M, set(P), ring)
+    short, node_g = groups(R, M, set(P), ring, before_stop(R))
     L, into, out_of = lanes_from({**C, "edges": [ed for ed in C["edges"] if ed["e"] not in short]})
     P = {e: P[e] for e in set(L["edge"])}
     held = {}
@@ -898,11 +972,22 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M))
     both = pairs + joins
 
-    def spans(mouth):
-        return {ln: (mouth.get((e, 0), 0.0), E["length"][e] / 1000 - mouth.get((e, 1), 0.0)) for ln, e in enumerate(L["edge"])}
+    stops_at = stop_lines(R, M, P, short)
+    m_in = {**M, **stops_at}
+
+    def spans(m_in, m_out):
+        """Each lane's span: a driving lane ends where its direction's lanes do before their junction (the stop line
+        or crossing where known, else the mouth) and starts at its edge's mouth; any other lane keeps to the mouths."""
+        out = {}
+        for ln, e in enumerate(L["edge"]):
+            far = None if not L["dir"][ln] or KINDS[L["kind"][ln]] not in DRIVEN else (1 if L["dir"][ln] > 0 else 0)
+            b0, b1 = ((m_in if far == end else m_out).get((e, end), 0.0) for end in (0, 1))
+            out[ln] = (b0, max(b0, E["length"][e] / 1000 - b1))
+        return out
     # (each path's room: the lanes' ends moved back once more where a turn or a shift across needs it)
-    M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(M)), L, M, R, ring)
-    span = spans(M2)
+    m_in, M2, moved = give_room(both, ends, shape(both, ends, L, P, frames, spans(m_in, M)), L, m_in, M, R, ring, stops_at)
+    moved["approaches ending at their stop line or crossing"] = len(stops_at)
+    span = spans(m_in, M2)
     L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
     L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]
     span = {ln: (L["from"][ln] / 100, L["to"][ln] / 100) for ln in range(len(L["edge"]))}
@@ -919,7 +1004,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         both, ends, shapes = [both[c] for c in keep], [ends[c] for c in keep], [shapes[c] for c in keep]
         numbers_j["ways back left out"] = numbers_j.get("ways back left out", 0) + len(drop)
         numbers_j["connectors"] = len(pairs)
-    handles, lines, how, tight, long = [], [], [Counter(), Counter()], 0, 0
+    handles, lines, how, tight, long, wide, parts, scaled = [], [], [Counter(), Counter()], 0, 0, 0, [], {}
+    rightmost = {v[-1] for v in into.values() if v}
     for c, sh in enumerate(shapes):
         which = how[c >= len(pairs)]
         if sh is None:
@@ -930,13 +1016,32 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         p0, t0_, p1, t1 = sh
         k0, k1, kind = curve(p0, t0_, p1, t1)
         which[kind] += 1
-        if kind == "arc":
-            ang = abs(turn(t0_, t1))
-            tight += min(k0, k1) / (4 / 3 * math.tan(ang / 4)) < R_TURN - 0.5
-        handles.append([int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
-                        ends[c][0] + 2 * ends[c][1]])
+        if kind == "arc" and c < len(pairs):
+            ang = turn(t0_, t1)
+            # (a sharp turn, but for the turn right from the right lane: the kerb's own corner)
+            tight += min(k0, k1) / (4 / 3 * math.tan(abs(ang) / 4)) < R_TURN - 0.5 and not (ang < 0 and pairs[c][0] in rightmost)
+        if kind == "shift" and c < len(pairs):
+            wide += abs(float((p1 - p0)[0] * t0_[1] - (p1 - p0)[1] * t0_[0])) > WIDE
+        parts.append((c, p0, t0_, p1, t1, k0, k1, kind))
+        handles.append(None)
         lines.append(bezier(p0, t0_, p1, t1, k0, k1) if kind != "none" else None)
         long += c < len(pairs) and float(np.hypot(*(p1 - p0))) > LONG
+    # (a curve over a kerb: the handles shorter or longer, the first that keeps it on the road cells, else the least off)
+    off = on_road(lines, surface)
+    off_first = int((off[:len(pairs)] > 0).sum())
+    for scale in HANDLES:
+        bad = [pt for pt in parts if off[pt[0]] > 0 and pt[7] != "none"]
+        if not bad:
+            break
+        tried = [bezier(p0, t0_, p1, t1, k0 * scale, k1 * scale) for _, p0, t0_, p1, t1, k0, k1, _ in bad]
+        got = on_road(tried, surface)
+        for (c, *_), q, g in zip(bad, tried, got):
+            if g < off[c] - 1e-9:
+                off[c], lines[c], scaled[c] = g, q, scale
+    for c, p0, t0_, p1, t1, k0, k1, kind in parts:
+        k0, k1 = k0 * scaled.get(c, 1.0), k1 * scaled.get(c, 1.0)
+        handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
+                      ends[c][0] + 2 * ends[c][1]]
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
@@ -946,7 +1051,13 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                          "edge ends cut back to their junction's mouth": len(M2),
                          "m cut back, median and 90th percentile": [round(float(np.percentile(list(M2.values()), q)), 1) for q in (50, 90)] if M2 else []}}
     numbers["junctions"] = {**numbers_j, **moved, "paths by their curve": dict(how[0]), "joins by their curve": dict(how[1]),
-                            "arcs tighter than the turn's radius": tight, f"paths over {LONG:.0f} m from end to end": long}
+                            "sharp turns (under the turn's radius, not a turn right from the right lane)": tight,
+                            f"ways straight on moving over {WIDE} m across": wide,
+                            f"paths over {LONG:.0f} m from end to end": long}
+    if surface is not None:
+        numbers["junctions"]["paths over a kerb (a point on no road cell)"] = {
+            "by the first curve": off_first, "by the curve kept": int((off[:len(pairs)] > 0).sum()),
+            "curves kept with other handles": len(scaled)}
     lap("junctions")
     numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
     lap("lights")

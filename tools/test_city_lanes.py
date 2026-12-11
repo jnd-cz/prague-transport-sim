@@ -313,6 +313,18 @@ class Tool(unittest.TestCase):
         self.assertGreaterEqual(min(doc["lanes"]["from"][ln] for ln, e in enumerate(doc["lanes"]["edge"]) if e == 2), 300)
         self.assertEqual(len(doc["connectors"]["c"]), 5 * 12)
 
+    def test_a_lane_ends_at_its_stop_line_and_the_edges_past_it_are_the_junction_s(self):
+        # a street west to east: edge 0 with the stop line 4 m before its end, edges 1 and 2 (3 m each) up to node 3,
+        # where a street crosses; the approach is edge 2's, its stop on edge 0
+        R = {"edges": {"a": [0, 1, 2, 3, 3], "b": [1, 2, 3, 4, 5], "length": [50000, 3000, 3000, 40000, 40000]},
+             "approaches": [{"edge": 2, "dir": 1, "src": "osm", "stop": 46000, "stopEdge": [0, 1]},
+                            {"edge": 3, "dir": -1, "src": "edge", "stop": 13000}, {"edge": 4, "dir": -1, "src": "zebra", "stop": 9000}]}
+        self.assertEqual(T.before_stop(R), {1, 2})
+        P = {e: None for e in range(5)}
+        self.assertEqual(T.stop_lines(R, {}, P, short={1, 2}), {(0, 1): 4.0, (4, 0): 9.0})   # (a rule's 13 m is no evidence)
+        short, node_g = T.groups(R, {}, set(P), inside={1, 2})
+        self.assertEqual((short, len({node_g[n] for n in (1, 2, 3)})), ({1, 2}, 1))
+
     def test_a_path_leads_only_where_the_inside_s_directions_do(self):
         R, C = self.staggered(one_way=True)   # the inside edge is driven west to east only
         doc, numbers = T.build(C, R, {"heads": []}, {"junctions": []}, {"edges": {"xy": [[0, 900000, 1000, 0]]}}, log=lambda *_: None)
