@@ -358,7 +358,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (page.pilot && !game.onRun) { page.pilot = null; game.autopilot = false; controls.takeOver(); }
     stepJunctions(h);
     if (page.pilot && !game.paused && !game.finished) page.pilot.step(game, h);
-    if (trams) ride.lead = trams.gapAhead(ride.route, ride.s) ?? Infinity; // (our requests of the switches reach to the tram ahead)
+    // (our requests of the switches reach to the tram ahead, or to where we wait for one on another track)
+    if (trams) ride.lead = Math.min(trams.roomAhead(ride.route, ride.s, tram.v) ?? Infinity, trams.yieldAhead(ride.s) ?? Infinity);
     game.update(h, page.pilot ? page.pilot.input : controls.input);
     // (the current as the line game counts it: the drive, the switch button or the heating, src/rideGame.js contactCurrent)
     if (api.contacts && w && p0 < w.contact && ride.s - PANTO_FROM_FRONT >= w.contact) { const c = game.contactCurrent(); worked.push({ s: w.s, current: c }); work(w, c); }

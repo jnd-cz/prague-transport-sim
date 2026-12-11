@@ -178,7 +178,7 @@ export class CityTrams {
     }
     // the tram ahead on its track: another near one, or the player's
     const A = this._along(n.R);
-    let lead = Infinity; // m to the tail of the nearest tram ahead
+    let lead = Infinity; // m to the tail of the nearest tram ahead, or to where it waits for one on another track
     const look = Math.min(SIGHT, (n.v * n.v) / (2 * BRAKE) + 25);
     const ahead = (R, s, l, tie, who, pts) => {
       const tail = this._sOn(A, R, s - l), front = this._front(A, R, s, l, tail);
@@ -186,7 +186,7 @@ export class CityTrams {
         // (not on its track with its whole length: on a track that merges into its way, crosses it or comes the other
         // way; its body's place on the ground decides)
         const d = this._fouled(n.R, s0, look, pts);
-        if (d !== null) hold(d - GAP, 'cross', who);
+        if (d !== null) { hold(d - GAP, 'cross', who); lead = Math.min(lead, Math.max(0, d)); }
         return;
       }
       const f = front, b = tail;
@@ -197,7 +197,10 @@ export class CityTrams {
     for (const [u, m] of this.near) if (m !== n) ahead(m.R, m.place.s, m.place.length, `${u.line}/${u.run}` < `${v.line}/${v.run}`, u, m.pts);
     if (me) ahead(me.route, me.s, me.length, true, 'us', me.pts);
     // (one it gives way to: before the stretch their ways share)
-    if (n.yieldAt != null && n.yieldAt > s0 - 1) hold(n.yieldAt - GAP - s0, 'cross', n.yieldTo);
+    // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
+    // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
+    // and both stood for an hour)
+    if (n.yieldAt != null && n.yieldAt > s0 - 1) { hold(n.yieldAt - GAP - s0, 'cross', n.yieldTo); lead = Math.min(lead, Math.max(0, n.yieldAt - s0)); }
     n.sigRoom = why === 'signal' ? room : Infinity;
     // (a switch another tram holds; its own requests reach no further than the tram ahead: one queued behind another
     // asked for the switch before both, held it for its own leg, and the first could not take its own: line 2 behind
