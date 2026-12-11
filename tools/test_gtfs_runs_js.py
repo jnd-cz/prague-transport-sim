@@ -8,6 +8,7 @@ its trips, number, depots, digit, vehicle stretches and stitches.
 import datetime as dt
 import functools
 import http.server
+import json
 import os
 import sys
 import tempfile
@@ -19,16 +20,17 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import test_vehicle_runs as T  # noqa: E402
+import tram_feed  # noqa: E402
 import vehicle_runs as V  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PINNED = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 LIMIT_MS = 30000  # the pinned feed in the worker (2.7 s on the 4-core Linux machine; #985 asks 5 s on the reference PC)
 
-RUN_IN_WORKER = """async ([url, date, facts]) => {
+RUN_IN_WORKER = """async ([url, date, facts, layouts]) => {
   const buffer = await (await fetch(url)).arrayBuffer();
   const w = new Worker('/src/gtfsRunsWorker.js', { type: 'module' });
-  const out = await new Promise((done) => { w.onmessage = (e) => done(e.data); w.postMessage({ id: 1, buffer, date, facts }, [buffer]); });
+  const out = await new Promise((done) => { w.onmessage = (e) => done(e.data); w.postMessage({ id: 1, buffer, date, facts, layouts }, [buffer]); });
   w.terminate();
   return out;
 }"""
@@ -39,9 +41,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def python_runs(path, date, xy=None, facts=None):
+def python_runs(path, date, xy=None, facts=None, layouts=()):
     trips, stops, d = V.load(path, date)
-    res, *_ = V.runs(trips, stops, xy if xy is not None else V.places(stops), facts or V.read_facts())
+    lay = V.choose_layout(trips, [(x["name"], x["pieces"]) for x in layouts])
+    res, *_ = V.runs(trips, stops, xy if xy is not None else V.places(stops), facts or V.read_facts(),
+                     layout=lay[1] if lay else None)
     return d, [norm({"group": r["group"], "number": r["number"], "numberBy": r["numberBy"], "night": r["night"],
                      "depot": r["depot"], "depotIn": r["depotIn"], "digit": r["digit"], "how": r["how"],
                      "trips": [t.id for t in r["trips"]], "stitched": [list(p) for p in r["stitched"]],
@@ -75,9 +79,10 @@ class Page(unittest.TestCase):
         cls.server.server_close()
         cls.tmp.cleanup()
 
-    def page_runs(self, url, date, facts):
-        out = self.page.evaluate(RUN_IN_WORKER, [url, date.isoformat() if date else None, facts])
+    def page_runs(self, url, date, facts, layouts=()):
+        out = self.page.evaluate(RUN_IN_WORKER, [url, date.isoformat() if date else None, facts, list(layouts)])
         self.assertNotIn("error", out, out.get("error"))
+        self.last_layout = out["layout"]
         return out["date"], [norm(r) for r in out["runs"]], out["ms"]
 
     def compare(self, name, py, js):
@@ -98,15 +103,24 @@ class Page(unittest.TestCase):
         track = {**T.FACTS, "depots": T.FACTS["depots"] + [{"name": "Museum", "stop": "Beta", "digit": 6, "lines": ["23"]}],
                  "track": {"A2": {"out": [["Museum", 900], ["Depo", 1200]]}, "A1": {"in": [["Depo", 1000]]}}}
         cases.append(("base", T.TRIPS, T.MONDAY, track))
-        for name, trips, date, *facts in cases:
-            facts = facts[0] if facts else T.FACTS
+        # (a weekend's run order borrowed from a feed released on a Saturday, #1201: Saturday takes it, Monday keeps
+        # its own; the Saturday comes back as one run without a stitch)
+        sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
+        cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        for name, trips, date, *more in cases:
+            facts = more[0] if more else T.FACTS
+            layouts = more[1] if len(more) > 1 else ()
             path = os.path.join(self.tmp.name, f"{name}.zip")
             T.make_feed(path, trips)
-            d, py = python_runs(path, date, T.XY, facts)
-            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, facts)
+            d, py = python_runs(path, date, T.XY, facts, layouts)
+            jd, js, _ = self.page_runs(f"/_feed/{name}.zip", date, facts, layouts)
             self.assertEqual(jd, d.isoformat())
             self.compare(f"{name} {d}", py, js)
             self.assertTrue(py, name)
+            if layouts:
+                self.assertEqual(self.last_layout, "sat.order.json" if date == T.SATURDAY else None)
+                if date == T.SATURDAY:
+                    self.assertEqual([(r["trips"], r["stitched"]) for r in js], [(["t1", "t7", "t8", "t4"], [])])
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_the_pinned_feed_on_a_weekday_and_a_saturday(self):
@@ -228,6 +242,61 @@ class Page(unittest.TestCase):
                          + [f"2026-01-{d:02d}:new" for d in range(5, 12)])
         self.assertEqual(got["left"], 0)
 
+    def test_a_day_from_the_hosts_archive_borrows_its_run_order(self):
+        # (#1201: tools/timetable.php's archive, made here by hand: A, a cut released on Monday 2026-01-05; B, only
+        # the order of a feed released on Saturday 01-10, whose release day is that Saturday's own timetable; C, a newer
+        # cut from 01-12. Saturday 01-10 is read from A (C does not cover it), marked as from the archive, and borrows
+        # B's order: one run, no stitch; Monday 01-05 keeps A's own order)
+        arch = os.path.join(self.tmp.name, "timetables")
+        os.makedirs(arch, exist_ok=True)
+        src = os.path.join(self.tmp.name, "arch-src.zip")
+        T.make_feed(src)
+        a = "20260105-20260111-0000000a.zip"
+        tram_feed.cut(src, os.path.join(arch, a))
+        days = {f"202601{d:02d}": "sat" if d in (10, 11) else "wk" for d in range(5, 12)}
+        orders = {"a": [["t1", "t2", "t3", "t4"], ["t5", "t6"]], "b": [["t1", "t7", "t8", "t4"]]}
+        for k, pcs in orders.items():
+            with open(os.path.join(arch, f"{k}.order.json"), "w", encoding="utf-8") as f:
+                json.dump({"pieces": pcs}, f)
+        index = {"format": 1, "versions": [
+            {"name": "20260112-20260118-0000000c.zip", "start": "20260112", "end": "20260118", "zip": True, "order": None,
+             "days": {f"202601{d:02d}": "wk" for d in range(12, 19)}},
+            {"name": "20260110-20260116-0000000b.zip", "start": "20260110", "end": "20260116", "zip": False,
+             "order": "b.order.json", "days": {"20260110": "sat", "20260111": "sat"}},
+            {"name": a, "start": "20260105", "end": "20260111", "zip": True, "order": "a.order.json", "days": days}]}
+        with open(os.path.join(arch, "index.json"), "w", encoding="utf-8") as f:
+            json.dump(index, f)
+        self.page.route("**/timetables/*", lambda route: route.fulfill(
+            path=os.path.join(arch, route.request.url.rsplit("/", 1)[1].split("?")[0])))
+        try:
+            got = self.page.evaluate("""async (facts) => {
+              const T = await import('/src/timetables.js');
+              const { readRuns } = await import('/src/runCards.js');
+              const archive = await T.archiveVersions();
+              const out = {};
+              for (const date of ['2026-01-10', '2026-01-05']) {
+                const { pick, archived } = T.dayTimetable([], null, date, archive);
+                const layouts = await T.layoutsFor(date, archive, []);
+                const day = await readRuns(await T.timetableBuffer(pick), facts, date, { layouts });
+                out[date] = { pick: pick.name, archived, layouts: layouts.map((l) => l.name), layout: day.layout,
+                  runs: day.runs.map((r) => [r.trips, r.stitched.length]) };
+              }
+              out.pool = T.timetablePool([], null, archive).map((v) => v.name);
+              out.none = (await T.archiveVersions('/nowhere/')).length;
+              return out;
+            }""", T.FACTS)
+        finally:
+            self.page.unroute("**/timetables/*")
+        b = "20260110-20260116-0000000b.zip"
+        self.assertEqual(got["pool"], ["20260112-20260118-0000000c.zip", a])  # (B has no cut)
+        self.assertEqual(got["none"], 0)
+        sat, mon = got["2026-01-10"], got["2026-01-05"]
+        self.assertEqual((sat["pick"], sat["archived"], sat["layouts"], sat["layout"]), (a, True, [b], b))
+        self.assertEqual(sat["runs"], [[["t1", "t7", "t8", "t4"], 0]])
+        # (Monday: A's order has the day's own timetable, and A's own release day holds it all: A's file order)
+        self.assertEqual((mon["pick"], mon["archived"], mon["layouts"], mon["layout"]), (a, True, [a], None))
+        self.assertEqual(mon["runs"], [[["t1", "t2", "t3", "t4"], 0], [["t5", "t6"], 0]])
+
     def test_the_run_picker_orders_and_places_the_days_trips(self):
         path = os.path.join(self.tmp.name, "pick.zip")
         T.make_feed(path)
@@ -241,9 +310,13 @@ class Page(unittest.TestCase):
           const here = P.hereIndex('1', 'Alfa', [[360 * 60, 0]]);
           const built = [{ line: '2', from: 'Alfa', to: 'Beta' }];
           const where = Object.fromEntries(rows.map((r) => [r.id, P.whereDriven(r, here, built)]));
+          // (the city's page: a trip whose shape the graph covers, also one of this line whose route leaves the drawn one)
+          const t1 = rows.find((r) => r.id === 't1'), t5 = rows.find((r) => r.id === 't5'), graph = (s) => (s === 'S' ? null : 'not covered');
+          const city = { t1: P.whereDriven({ ...t1, shape: 'S' }, here, built, () => null, graph), t1x: P.whereDriven({ ...t1, shape: 'X' }, here, built, () => null, graph),
+            t5: P.whereDriven({ ...t5, shape: 'S' }, here, built, () => 'leaves it', graph), t5x: P.whereDriven({ ...t5, shape: 'X' }, here, built, () => 'leaves it', graph) };
           return { line: ids('line'), hour: ids('hour'), beta: ids('stop', { stop: 'Beta' }), one: ids('line', { line: '2' }),
             at: P.pickRows(rows, day, { mode: 'stop', stop: 'Beta' }).map((r) => P.hm(r.at)), where,
-            t3: rows.find((r) => r.id === 't3'), names: P.stopNames(day) };
+            t3: rows.find((r) => r.id === 't3'), names: P.stopNames(day), city };
         }""", T.FACTS)
         # (group "1" holds lines 1 and 2; run 1 = t1-t4, run 3 (the observed gap) = t5, t6)
         self.assertEqual(got["line"], ["t1", "t2", "t3", "t4", "t5", "t6"])
@@ -253,7 +326,9 @@ class Page(unittest.TestCase):
         self.assertEqual(got["one"], ["t3"])
         self.assertEqual(got["where"]["t5"], {"here": 0})
         self.assertEqual(got["where"]["t3"], {"line": "2"})
-        self.assertEqual(got["where"]["t1"], {"not": True})  # (line 1 from the depot: no built line starts there)
+        self.assertEqual(got["where"]["t1"], {"not": True, "why": "the trip has no shape"})  # (line 1 from the depot: no built line starts there)
+        self.assertEqual(got["city"], {"t1": {"city": True}, "t1x": {"not": True, "why": "not covered"},
+                                       "t5": {"city": True}, "t5x": {"not": True, "why": "leaves it"}})
         self.assertEqual((got["t3"]["group"], got["t3"]["run"], got["t3"]["digit"], got["t3"]["nth"], got["t3"]["of"]),
                          ("1", 1, 3, 3, 4))
         self.assertEqual(got["names"], ["Alfa", "Beta", "Depo"])

@@ -51,10 +51,15 @@
   /* the driver's panel (#dash): src/panel.css */
 
   /* top bar */
-  #top { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; pointer-events: none; }
+  #top { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; pointer-events: none;
+    width: max-content; max-width: calc(100vw - 20px); } /* (as wide as its boxes: left at 50% it would shrink to half the screen) */
   #top > div { background: rgba(15,20,17,.82); border: 1px solid #000; border-radius: 6px; padding: 6px 12px; }
   #line { background: #7a0603 !important; color: #fff; font: 800 24px/1.1 system-ui; display: flex; align-items: center; }
   #nextstop .name { font-weight: 700; font-size: 16px; }
+  /* the direction and the run beside the line, where the screen has room (src/hud.js showTrip) */
+  #trip .dir { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  #trip .sub { color: var(--dim); font-size: 12px; }
+  @media (max-width: 900px) { #trip { display: none; } }
   #nextstop .sub { color: var(--dim); font-size: 12px; }
   #clock { font: 700 20px/1.2 ui-monospace, monospace; text-align: center; }
   #clock .dev { font-size: 13px; }
@@ -241,6 +246,7 @@
 
 <div id="top" class="hidden">
   <div id="line">22</div>
+  <div id="trip" class="hidden"><div class="dir">&nbsp;</div><div class="sub">&nbsp;</div></div>
   <div id="nextstop"><div class="name">–</div><div class="sub">–</div></div>
   <div id="pax"><div class="n">0</div><div class="bar"><i></i><b></b></div><div class="sub">&nbsp;</div></div>
   <div id="clock">--:--:--<div class="dev">&nbsp;</div></div>
@@ -282,6 +288,19 @@
     </div>
     <div id="menuPanels">
       <section role="tabpanel" data-panel="drive">
+        <!-- the run picker on top: the timetable's runs on the city's page, the city mode first (the user, 2026-12-10) -->
+        <details id="pickBox" open>
+          <summary data-i18n="pick.title"></summary>
+          <div class="row">
+            <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
+            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour"></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
+            <label><span data-i18n="pick.line"></span><select id="pickLine" data-shift></select></label>
+            <label id="pickStopBox" hidden><span data-i18n="pick.stop"></span><input id="pickStop" list="pickStops" data-shift><datalist id="pickStops"></datalist></label>
+          </div>
+          <select id="pickList" size="12" style="width:100%;font-family:monospace" data-shift></select>
+          <p class="dim" id="pickNote"></p>
+        </details>
+        <p class="dim" id="legacyNote" data-line-only data-i18n="menu.legacyNote"></p>
         <div class="sub" id="routeName" data-line-only></div>
         <div class="row">
           <label style="flex:0 0 auto;min-width:150px"><span data-i18n="menu.line"></span><select id="selLine" data-shift></select></label>
@@ -302,17 +321,6 @@
           <p class="dim" data-i18n="free.hint"></p>
         </div>
         <p class="dim" data-i18n="menu.driveHint"></p>
-        <details id="pickBox" data-line-only>
-          <summary data-i18n="pick.title"></summary>
-          <div class="row">
-            <label><span data-i18n="pick.day"></span><select id="pickDay" data-shift></select></label>
-            <label><span data-i18n="pick.mode"></span><select id="pickMode" data-shift><option value="line" data-i18n="pick.byLine"></option><option value="hour" data-i18n="pick.byHour"></option><option value="stop" data-i18n="pick.byStop"></option></select></label>
-            <label><span data-i18n="pick.line"></span><select id="pickLine" data-shift></select></label>
-            <label id="pickStopBox" hidden><span data-i18n="pick.stop"></span><input id="pickStop" list="pickStops" data-shift><datalist id="pickStops"></datalist></label>
-          </div>
-          <select id="pickList" size="12" style="width:100%;font-family:monospace" data-shift></select>
-          <p class="dim" id="pickNote"></p>
-        </details>
       </section>
       <section role="tabpanel" data-panel="gameplay" hidden>
         <div class="checks col">

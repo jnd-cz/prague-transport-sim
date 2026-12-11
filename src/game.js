@@ -13,6 +13,7 @@ import { limitsAlong, signsAlong } from './edgeLimits.js';
 import { toLatLon } from './geo.js';
 import { junctionTurns } from './indicators.js';
 import { t } from './i18n.js';
+import { stopZone, arrived, missed, departed, needed as neededStop } from './stopRules.js';
 
 const DOOR_OPEN_TIME = 2.0, DOOR_CLOSE_TIME = 3.0;
 // (#942) the doors are passable from this far open (0..1): those at the steps go up, those in the doorway down, before the leaves are
@@ -22,7 +23,6 @@ const FRONT_ONLY = [{ Front: true }]; // (the passengers' doors with Dveře I: t
 const STOP_AHEAD = 6;          // without a stop sign in the data: the front stops this far past the GTFS point
 // Without a platform (_stopZone): any front position this far either side of the sign counts.
 // Stopping within 3 m of the sign earns a bonus; overshooting > 4 m is served but penalised.
-const STOP_TOL_BEHIND = 20, STOP_TOL_AHEAD = 12;
 const PHASE_HOLD = 10;        // s: the most a junction holds its phase for each tram committed to it (_runController)
 
 import { rng } from './random.js';
@@ -950,6 +950,14 @@ export class Game {
     if (text) this.msg(`${text} (+${pts})`, 'good', 3);
   }
 
+  // what a rule of src/stopRules.js decided (null: nothing), scored and said
+  scored(ev) {
+    if (!ev) return;
+    const a = ev.args?.dev !== undefined ? { ...ev.args, t: fmtDev(ev.args.dev) } : ev.args;
+    if (ev.kind === 'bonus') this.bonus(ev.pts, t(ev.msg, a));
+    else this.penalty(ev.key, ev.pts, t(ev.msg, a));
+  }
+
   get currentLimit() { return this.limitUnder(this.limits); }
 
   // the lowest limit under the tram in `lim` (the game's limits, or the autopilot's milder ones, #242): the whole tram length
@@ -1363,14 +1371,7 @@ export class Game {
   // at most 4 m past its end), so on a long platform a second tram can stop behind the first one, and it always reaches
   // 2.5 m before and 3 m past the sign. Otherwise 20 m behind to 12 m past the stop sign.
   _stopZone(st) {
-    const L = this.tram.length;
-    if (st.p0 !== undefined && st.p1 - st.p0 >= 15) {
-      const hi = st.p1 + 4;
-      const lo = Math.min(hi - 8, st.p1 - st.p0 + 3 >= L ? st.p0 + L - 3 : st.p1 - 8); // at least 8 m to aim at
-      // (before #694 the stop point moved into this zone: 9.5 m on at Královka, whose path begins 5.2 m behind the
-      // sign, for two cars; 0.5 m at Vozovna Kobylisy)
-      st.zone = [Math.min(lo, st.target - 2.5), Math.max(hi, st.target + 3)];
-    } else st.zone = [st.target - STOP_TOL_BEHIND, st.target + STOP_TOL_AHEAD];
+    st.zone = stopZone(st, this.tram.length); // (src/stopRules.js, #1184)
   }
 
   _updateDoors(dt) {
@@ -1432,9 +1433,7 @@ export class Game {
       st.arrived = true;
       st.arriveClock = this.clock;
       this._comeTo(st);
-      const err = tram.s - st.target;
-      if (Math.abs(err) < 3) this.bonus(15, t('msg.precise'));
-      else if (err > 4) this.penalty('precision', 20, t('msg.overshot', { d: Math.round(err) }));
+      this.scored(arrived(tram.s - st.target));
     }
     // on arrival the share of those aboard to alight here, the nearest to the doors (the maintainer's rule, #249), with any who could
     // not get off at the stop before; the waiting queue at the doors
@@ -1483,7 +1482,7 @@ export class Game {
   _finishStop(st) {
     st.done = true;
     // (#249: whoever still waits for this tram stays on the platform; the counts and places checked once a stop)
-    const needed = !st.request || st.waiting > 0 || st.alightFrac > 0;
+    const needed = neededStop(st); // (src/stopRules.js)
     this.pax.hold(false);
     if (st.alightSet || st.crowdBound) {
       // (one who walked or ran in and was still at the doors: back on the platform, where their door was, the same figure)
@@ -1504,7 +1503,7 @@ export class Game {
         this.log.push({ name: st.name, skipped: true });
         return;
       }
-      this.penalty('missed', 150, t('msg.missed', { stop: st.name }));
+      this.scored(missed(st.name));
       this.log.push({ name: st.name, missed: true });
       return;
     }
@@ -1516,10 +1515,7 @@ export class Game {
     this.log.push({ name: st.name, dev });
     const last = st.i === this.stops.length - 1;
     if (last) return;
-    if (dev < -5) this.penalty('early', 20 + Math.min(200, -dev * 1.5), t('msg.early', { t: fmtDev(dev) }));
-    else if (dev <= 60) this.bonus(40, t('msg.onTime', { t: fmtDev(dev) }));
-    else if (dev <= 180) this.bonus(10, t('msg.departed', { t: fmtDev(dev) }));
-    else this.penalty('late', Math.min(80, (dev - 180) / 6), t('msg.lateDep', { t: fmtDev(dev) }));
+    this.scored(departed(dev));
   }
 
   _updateSwitches(prevS) {

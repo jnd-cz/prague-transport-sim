@@ -211,8 +211,10 @@ class Paths(unittest.TestCase):
         rec = merge()
         self.assertIn(frozenset(("tS", "tE")), pairs(rec))
         cs = {(c["kind"], tuple(c["groups"])): c for c in rec["contacts"]}
-        # (check-in at the stop sign 40 m before tS's head; on tE's free track FREE_IN m out)
-        self.assertEqual(cs[("in", ("tS",))]["at"], [0, 150000, 1])
+        # (check-in IN_BACK m before the stop sign 40 m before tS's head: a tram at the sign has its first collector,
+        # 4.5 m behind its front, past it and its second, 15 m on, before it; on tE's free track FREE_IN m out)
+        self.assertEqual(cs[("in", ("tS",))]["at"], [0, round((150 - jn.IN_BACK) * 1000), 1])
+        self.assertTrue(4.5 < jn.IN_BACK < 4.5 + 15)
         self.assertEqual(cs[("in", ("tE",))]["at"], [2, round((190 - jn.FREE_IN) * 1000), 1])
         # (past the merging switch one check-out for both ways in, OUT_PAST m past where they meet at least)
         out = cs[("out", ("tE", "tS"))]

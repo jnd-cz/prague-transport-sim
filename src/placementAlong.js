@@ -15,6 +15,10 @@ const CROSSING_GAP = 25;
 // of the route's start (src/game.js _initDistantSignals; tools/city_placement.py DISTANT_BACK, DISTANT_FIRST)
 const DISTANT_BACK = 120, DISTANT_FIRST = 30;
 
+// a stop's platform fields the route reads as they are (tools/stop_platform.py record)
+const SHELTER_BACK = 12; // m: a rule's shelter behind its stop point (tools/stop_platform.py)
+const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band'];
+
 export class PlacementAlong {
   // `route`: src/graphRoute.js GraphRoute (its pieces: edge, dir, from, to, s0, s1)
   constructor(route) {
@@ -112,7 +116,11 @@ export class PlacementAlong {
   }
 
   // The stops whose stop point the route passes their way, by s, as the line file's `stops` (their `s` the stop point):
-  // { id, name, s, sign?, signSrc?, signOff?, p0?, p1?, side, off, request, vienna }.
+  // { id, name, s, sign?, signSrc?, signOff?, p0?, p1?, side, off, request, vienna }, and its platform as the build
+  // measured it along its own track (tools/stop_platform.py, #1058; data built before it: none of these): inner, outer,
+  // surveyed, standIn, shelterOuter, band (m right of the track), strip [s0, s1, inner, outer] (the strip
+  // the page draws), post [s, off] (its sign's pole), shelter [s, off, model] (a rule's shelter); a pole or a strip off the
+  // route (a terminus's sign past its end) is left out.
   stops(list) {
     const out = [];
     for (const st of list) {
@@ -122,6 +130,17 @@ export class PlacementAlong {
       if (st.sign) { d.sign = this.sEither(st.sign); d.signSrc = st.signSrc; if (st.signOff !== undefined) d.signOff = st.signOff; }
       if (st.p0) d.p0 = this.sEither(st.p0);
       if (st.p1) d.p1 = this.sEither(st.p1);
+      if (st.band) {
+        const at = (q) => this.sOf(q[0], q[1], st.dir) ?? this.sEither(q);
+        for (const k of THINGS) if (st[k] !== undefined) d[k] = st[k];
+        const ps = st.post && at(st.post[0]), sh = st.shelter && at(st.shelter[0]);
+        if (ps != null) d.post = [ps, st.post[1]];
+        // (a shelter behind the route's first metre, at a stop the route begins at: SHELTER_BACK m before the stop point,
+        // where the route's start holds it, as the page's own rule stood it)
+        if (st.shelter) d.shelter = [sh ?? s - SHELTER_BACK, st.shelter[1], st.shelter[2]];
+        const a = st.strip && at(st.strip[0]), b = st.strip && at(st.strip[1]);
+        if (a != null && b != null) d.strip = [Math.min(a, b), Math.max(a, b), st.strip[2], st.strip[3]];
+      }
       out.push(d);
     }
     return out.sort((a, b) => a.s - b.s);

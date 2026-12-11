@@ -36,17 +36,19 @@ KINDS = [
     ("docs", ("*.md", "docs/*", ".claude/*", ".github/*", "LICENSE", "ruff.toml", "CLAUDE.md"),
      "nothing; the PR says so", "all"),
     ("review", ("src/review.js", "src/reviewFindings.js", "src/reviewIndex.js", "src/verdicts.js", "src/reviewView.js",
-                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/rideGame.js", "src/tileObjects.js", "src/tileOverhead.js", "tools/tile_zebras.py", "tools/test_tile_zebras.py", "tools/tile_tunnels.py", "tools/test_tile_tunnels.py", "tools/tile_decks.py", "tools/test_tile_decks.py", "src/cityRails.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "src/freeMenu.js", "src/ridePlan.js", "src/rideGuide.js", "tools/test_free_menu.py", "src/cityRuns.js", "src/cityTrams.js", "tools/loop_rests.py", "tools/test_loop_rests.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
+                "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/cityOverlay.js", "src/rideGame.js", "src/tileObjects.js", "src/tileOverhead.js", "tools/tile_zebras.py", "tools/test_tile_zebras.py", "tools/tile_tunnels.py", "tools/test_tile_tunnels.py", "tools/tile_decks.py", "tools/test_tile_decks.py", "src/cityRails.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "src/freeMenu.js", "src/ridePlan.js", "src/rideGuide.js", "tools/test_free_menu.py", "src/cityRuns.js", "src/cityTrams.js", "tools/loop_rests.py", "tools/test_loop_rests.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py, tools/test_review_view.py, tools/test_review_city.py and tools/test_overview_page.py (phone and desktop sizes)", "headless"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js",
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "tools/test_run_picker.py",
-                   "tools/stop_depots.py", "tools/test_stop_depots.py"),
+                   "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py",
+                   "src/cityJunctions.js", "tools/test_city_signals.py"),  # (the city's signals, read on a run, #1195)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
-     "tools/test_run_picker.py (the picker in the game)", "headless"),
+     "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
+     "driven on the city's page); the city's signals: tools/test_city_signals.py and tools/test_city_trams.py", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -82,7 +84,7 @@ KINDS = [
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
     ("simulation", ("src/traffic.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
-                    "src/game.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js",
+                    "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/run.js",
                     "src/input.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",

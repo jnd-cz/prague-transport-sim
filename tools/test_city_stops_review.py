@@ -185,6 +185,33 @@ class Answers(unittest.TestCase):
             self.assertEqual([(f.get("id"), f["how"]) for f in t["stopSigns"]["signs"]], [(None, "placed on the map"), ("A", "the survey's sign")])
 
 
+class Undrawn(unittest.TestCase):
+    """The platforms OSM draws and the survey does not (#1058)."""
+
+    def setUp(self):
+        self.W, self.S, *_ = city()
+        self.placement = {"stops": [{"id": "A", "strip": [[0, 100.0], [0, 160.0], 1.5, 4.5]}, {"id": "B"},
+                                    {"id": "N", "strip": [[0, 350.0], [0, 381.0], 1.5, 3.9]}]}
+
+    def test_a_card_for_a_stop_whose_strip_the_build_would_lay(self):
+        cards = R.undrawn_cards(self.W, self.S, self.placement, {})
+        # (B has no strip; N has no platform bound: the first set's)
+        self.assertEqual([(c["id"], c["kind"], c["options"], c["width"]) for c in cards],
+                         [("A", R.KIND["undrawn"], [R.RAISED, R.GROUND, R.STREET, R.UNSURE], [1.5, 4.5])])
+        self.assertEqual([(m["x"], m["y"]) for m in cards[0]["marks"][1:]], [(100.0, -3.0), (160.0, -3.0)])
+        said = {"stopPlatforms": {"stops": [{"id": "A", "kind": "ground"}]}}
+        self.assertEqual(R.undrawn_cards(self.W, self.S, self.placement, said), [])   # (answered: no card again)
+
+    def test_an_answer_is_a_fact_by_the_stop(self):
+        (card,) = R.undrawn_cards(self.W, self.S, self.placement, {})
+        rec = {"x": card["x"], "y": card["y"], "t": 1764590400000}
+        for v, kind in R.UNDRAWN.items():
+            (f,) = R.facts_of("undrawn", card, {**rec, "v": v})["stopPlatforms"]
+            self.assertEqual((f["id"], f["kind"], f["way"]), ("A", kind, 1))
+            self.assertIn("reports/review/city-platforms-undrawn.json, 2025-12-01 (#1058)", f["source"])
+        self.assertEqual(R.facts_of("undrawn", card, {**rec, "v": R.UNSURE}), "unsure")
+
+
 class Writer(unittest.TestCase):
     def test_a_section_replaced_or_added_the_rest_as_it_was(self):
         # (#351 added substations behind stopSigns, and an import that cut everything after its own section lost them)

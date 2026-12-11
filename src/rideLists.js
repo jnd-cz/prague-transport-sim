@@ -5,7 +5,7 @@
 // #1056) read along the route as a line's are (src/edgeLimits.js): the curves with their cant, the posted speeds, the
 // switches faced or trailed, the crossings, the loops and the places' rules. Made again with the route.
 //
-// Not here: a signal's aspect (no junction controller runs on this page yet, #33).
+// Not here: a signal's aspect, which is its junction's (src/cityJunctions.js, #1195).
 import { PlacementAlong } from './placementAlong.js';
 import { checkLimits, limitsAlong } from './edgeLimits.js';
 import { T3 } from './tram.js';
@@ -30,6 +30,8 @@ export class RideLists {
     this.signals = along.signals(this.placement.signals);
     // the limits along the route, a metre each (under the car's top speed)
     this.lim = limitsAlong(this.limits, R.route.pieces, R.route.length, { top: T3.vMax * 3.6 });
+    // (and as a driver with time in hand takes them: the autopilot's, src/game.js gentleLimits)
+    this.gentle = limitsAlong(this.limits, R.route.pieces, R.route.length, { top: T3.vMax * 3.6, gentle: true });
     this.end = Math.ceil(R.route.length);
     this.limit = this.lim.values; // (the 5 m bins, each its lowest: the panel's and the tests' view)
     // (the frogs the axles sound over and the switches' contacts; their speeds are in the build's limits)

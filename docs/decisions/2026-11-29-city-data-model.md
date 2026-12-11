@@ -263,6 +263,8 @@ The order, each a PR with its checks:
 3. ~~**The road, lane and footway graphs lie in the tiles, joined at their edges by OSM node IDs; only the track
    graph, the junctions, stops and routes are the city's** (§3).~~ **Answered:** yes: what stands still for display
    is per tile, what is simulated in wider relations has a city-wide reference (the maintainer, 2026-11-29).
+   Changed for the roads and lanes (the maintainer, 2026-12-10, PR #1187): they are the city's, the footways stay in
+   the tiles ([cars, buses and walkers on the city's graphs](2026-12-10-city-traffic.md) §4).
 4. ~~**A platform's lines are its lines in normal service.**~~ **Answered:** no fixed list: what runs is the
    timetable's at the game's date and time, regular or diverted, with the state for the next hour ahead; a platform
    shows its regular lines and the long-term changes, as finely as the traffic is simulated (the maintainer,

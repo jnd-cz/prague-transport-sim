@@ -125,6 +125,18 @@ export class TrackPlace {
     return null;
   }
 
+  // let go of the switches its requests hold further than `reach` m ahead (a tram came between it and them, #1195:
+  // src/cityTrams.js; they were asked for within `within` m)
+  unlockBeyond(reach, within) {
+    if (!this.locks?.size || this.beyond) return;
+    const P = this.route.pieces;
+    for (let i = this.i; i < P.length - 1; i++) {
+      const p = P[i], d = p.s1 - this._s;
+      if (d > within) break;
+      if (d > reach && p.facing?.lock === this) { p.facing.lock = null; this.locks.delete(p.facing); }
+    }
+  }
+
   // let go of the switches its requests hold (a place left, a repositioning)
   unlock() {
     if (!this.locks) return;

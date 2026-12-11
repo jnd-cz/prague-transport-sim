@@ -1056,47 +1056,54 @@ def bed_kerb(g, pts):
 def fill_2d(known, free, data, lam, iters=3000, tol=1e-7, kerb=None):
     """A smooth surface over the `free` cells of a grid: nearest `data` (NaN: no pull) under a curvature penalty `lam`
     (the graph Laplacian squared over the free and known cells), meeting the `known` cells (finite: held), except those
-    behind a kerb (`kerb`: a raised bed's cells, not joined to a free neighbour). Conjugate gradients, matrix-free (no
-    scipy here)."""
+    behind a kerb (`kerb`: a raised bed's cells, not joined to a free neighbour). Conjugate gradients on the free cells
+    alone, the Laplacian a sparse matrix over the free and known cells: matrix-free over the whole grid the same solve
+    took 14.7 of a city square's 27 s (#1175)."""
+    import scipy.sparse as ss
+    if not free.any():
+        return np.array(known, float)
     act = free | np.isfinite(known)
     # (neighbours across a step in IPR over STEP_CUT are not joined: a wall between the bus terminal by Palmovka and the
     # street under it, smeared, set the terminal's edge 2.5 m off)
     ref = np.where(np.isfinite(known), known, data)
     kerb = np.zeros(known.shape, bool) if kerb is None else kerb
 
-    pairs = []
+    idx = np.full(known.shape, -1, np.int64)   # (each active cell's row of the matrix, in the grid's order)
+    n = int(act.sum())
+    idx[act] = np.arange(n)
+    rows, cols = [], []
     for sl_a, sl_b in (((slice(1, None), slice(None)), (slice(None, -1), slice(None))),
                        ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
                        ((slice(None), slice(1, None)), (slice(None), slice(None, -1))),
                        ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
         apart = (kerb[sl_a] & free[sl_b]) | (free[sl_a] & kerb[sl_b])
-        pairs.append((sl_a, sl_b, act[sl_a] & act[sl_b] & ~(np.abs(ref[sl_a] - ref[sl_b]) > STEP_CUT) & ~apart))
+        both = act[sl_a] & act[sl_b] & ~(np.abs(ref[sl_a] - ref[sl_b]) > STEP_CUT) & ~apart
+        rows.append(idx[sl_a][both])
+        cols.append(idx[sl_b][both])
+    rows, cols = np.concatenate(rows), np.concatenate(cols)
+    adj = ss.csr_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n))
+    lap = (adj - ss.diags(np.asarray(adj.sum(1)).ravel())).tocsr()
+    lap2 = (lap @ lap).tocsr()
 
-    def lap(v):
-        out = np.zeros_like(v)
-        deg = np.zeros_like(v)
-        for sl_a, sl_b, both in pairs:
-            out[sl_a] += np.where(both, v[sl_b], 0)
-            deg[sl_a] += both
-        return np.where(act, out - deg * v, 0)
-
-    w = np.where(free & np.isfinite(data), 1.0, 0.0)
-    d0 = np.where(np.isfinite(data), data, 0.0)
-    zk = np.where(np.isfinite(known), known, 0.0)
-
-    def A(v):  # v on the free cells only
-        return np.where(free, w * v + lam * lap(lap(v)), 0)
-
-    b = np.where(free, w * d0 - lam * lap(lap(zk)), 0)
-    # (start from the known cells' mean: the solve converges from there, not from 0 m)
+    fa = free[act]   # (the free cells among the active, in the grid's order: free[free] below)
+    w = np.where(np.isfinite(data[free]), 1.0, 0.0)
+    d0 = np.where(np.isfinite(data[free]), data[free], 0.0)
+    zk = np.where(np.isfinite(known), known, 0.0)[act]
+    rows = lap2[fa]
+    A = (ss.diags(w) + lam * rows[:, fa]).tocsr()
+    b = w * d0 - lam * (lap2 @ zk)[fa]
+    # (start from the known cells' mean: the solve converges from there, not from 0 m. It solves for the difference to
+    # the start, whose residual takes the Laplacian of a constant as zero: from the held cells' columns alone, exact
+    # where none lies within two cells. Free cells with neither an IPR reading nor a held cell round them keep the
+    # start: A @ start summed to 1e-13 there instead of 0, and the solve went 120 m off on such a walkway)
     start = np.nanmean(np.where(np.isfinite(known), known, np.nan)) if np.isfinite(known).any() else np.nanmean(data)
-    x = np.where(free, start, 0.0)
-    r = b - A(x)
+    x = np.zeros(len(b))
+    r = b - start * (w - lam * np.asarray(rows[:, ~fa].sum(1)).ravel())
     p = r.copy()
     rr = (r * r).sum()
     nb = max((b * b).sum(), 1e-12)
     for _ in range(iters):
-        Ap = A(p)
+        Ap = A @ p
         a = rr / max((p * Ap).sum(), 1e-30)
         x += a * p
         r -= a * Ap
@@ -1105,7 +1112,9 @@ def fill_2d(known, free, data, lam, iters=3000, tol=1e-7, kerb=None):
             break
         p = r + (rn / rr) * p
         rr = rn
-    return np.where(free, x, known)
+    out = np.array(known, float)
+    out[free] = start + x
+    return out
 
 
 def junctions(cs, F, ipr, road, box, cell=1.0):
@@ -1743,7 +1752,9 @@ class TrustedWalks:
         self.walks = shapely.union_all(keep) if keep else None
         if self.walks is not None:
             shapely.prepare(self.walks)
-        self.roofs = lod2_plan(ln, root) if ln is not None else None
+        # (only the roofs reaching the walks' bounds: ok() asks about points inside the walks alone. The city's square
+        # built the whole city's 2.6 M triangles, 3.2 s and 0.5 GB of each of its 2,580 squares, #1175)
+        self.roofs = lod2_plan(ln, root, box=self.walks.bounds) if ln is not None and self.walks is not None else None
 
     def ok(self, x, y):
         import shapely
@@ -2219,8 +2230,10 @@ _CITY = {}
 # (a worker of the city's build: 1.3 GB with the city's survey read, 2.8 GB steady and 4.0 at the most over six dense
 # squares (build_square clears each square's context), 2026-12-03. Counted at 1 GB each, twelve workers took the
 # machine's 64 GB in 4 minutes and the heavy job's watch ended them. The squares go to a pool CITY_TASKS a worker at
-# a time: a line of progress a batch, and what a worker still gathers goes with it)
-CITY_WORKER_GB, CITY_TASKS = 5.0, 25
+# a time: a line of progress a batch, and what a worker still gathers goes with it. Counted at 5 GB, nine workers
+# held 28.5 GB at the most on 2026-12-09, 3.2 GB each with the parent; the whole city's roof tree, 0.5 GB a square, is
+# no longer built (TrustedWalks, #1175): at 3.5 GB twelve fit where 45 GB are free)
+CITY_WORKER_GB, CITY_TASKS = 3.5, 25
 # (a square's key, #715: the city's records within this of it, tools/tile_keys.py: the survey areas its build takes,
 # CITY_ROUND, and the rules' reach past them, REACH and SW_REACH 15 m)
 STREET_REACH = CITY_ROUND + 20.0
@@ -2259,13 +2272,32 @@ def city_inputs(box=None, root=ROOT):
             dtm = json.load(fh)
         b = np.array([[min(q[0] for q in a["r"]), min(q[1] for q in a["r"]), max(q[0] for q in a["r"]), max(q[1] for q in a["r"])]
                       for a in dtm["areas"]], float).reshape(-1, 4)
-        _CITY.update(root=root, dtm=dtm, bounds=b, strings=edge_strings.Strings.load(root), tubes=city_tubes(root, dtm))
+        _CITY.update(root=root, dtm=dtm, bounds=b, streets=b[street_rows(dtm["areas"])],
+                     strings=edge_strings.Strings.load(root), tubes=city_tubes(root, dtm))
     dtm, b = _CITY["dtm"], _CITY["bounds"]
     if box is not None:
         m = CITY_ROUND
         keep = (b[:, 0] <= box[1][0] + m) & (b[:, 2] >= box[0][0] - m) & (b[:, 1] <= box[1][1] + m) & (b[:, 3] >= box[0][1] - m)
         dtm = {**dtm, "areas": [a for a, k in zip(dtm["areas"], keep) if k]}
     return dtm, _CITY["strings"]
+
+
+STREET_CLASSES = ("road", "tram", "parking", "sidewalk")   # (the survey's level-0 classes a street cell lies in:
+# surface_raster's carriageway (street_areas, parking_area) and its sidewalks (kerb_edges))
+
+
+def street_rows(areas):
+    """Which of the survey's areas a street cell may lie in: level 0, of STREET_CLASSES, an outline of three points."""
+    return np.array([a["l"] == 0 and a["c"] in STREET_CLASSES and len(a["r"]) >= 3 for a in areas], bool)
+
+
+def city_streets_reach(box, root=ROOT):
+    """Whether a level-0 area of STREET_CLASSES in the city's survey reaches the square `box` ((x0, y0), (x1, y1)) by
+    its bounds. A square none reaches holds no street, so build_square leaves it before its context: 1,335 of the
+    city's 2,580 squares, each 0.6-3 s for nothing (#1175)."""
+    city_inputs(root=root)
+    b = _CITY["streets"]
+    return bool(((b[:, 0] <= box[1][0]) & (b[:, 2] >= box[0][0]) & (b[:, 1] <= box[1][1]) & (b[:, 3] >= box[0][1])).any())
 
 
 def context(ln, box=None):
@@ -2677,6 +2709,8 @@ def build_square(ln, cell, ij, ctx=None):
         # process until a collection, about 1.5 GB a square. Six squares in a row: 5.3 GB at the most, 2.8 GB steady
         # and 4.0 at the most with the context cleared and collected; a worker left alone passed 10 GB, 2026-12-03)
         import gc
+        if not city_streets_reach(box):
+            return None
         ctx = context(CITY, box)
         try:
             return _square(ln, cell, ij, ctx, at, radius, box)
