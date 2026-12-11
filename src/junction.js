@@ -490,7 +490,7 @@ export class Junction {
         this.stretched.delete(id);
         if (this.sect.has(id)) this.wentAt.set(id, now);
         // (one that joined its stage late, the section empty at last: its minimum from now)
-        if (this.next === null) this.until = Math.max(this.until, now + MIN_GREEN[this.byId.get(id).kind]);
+        if (this.next === null && this.sect.has(id)) this.until = Math.max(this.until, now + MIN_GREEN[this.byId.get(id).kind]);
         this._served(id);
       }
     }
