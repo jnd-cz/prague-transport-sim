@@ -602,6 +602,39 @@ class Network:
             else:
                 cut.append(seq)
         chains = cut
+        # two switches head to head, their tips at one node (the maintainer on the cards of #1220, 2026-12-11: Vozovna
+        # Střešovice, Vozovna Hloubětín, Červený Vrch, as at Dvorce's loop, where a line's build runs its route through
+        # as one curve): two tracks pass through the node and a tram may pass from one onto the other. All four ways
+        # leave the node in one direction: the shorter track is cut there and both its halves are held tangent to the
+        # longer at the node, which stays where it is. (Fitted as two tracks through, they crossed at 1.0-2.5 degrees
+        # and a tram changing track turned by that at the node.)
+        headed = set()
+        if continues is not None:
+            hard = {find(n) for n in solid}
+            inner = defaultdict(list)
+            for c, seq in enumerate(chains):
+                for i in range(1, len(seq) - 1):
+                    inner[seq[i]].append((c, i))
+            split = defaultdict(set)
+            for n, lst in inner.items():
+                if len(lst) < 2 or n in hard:
+                    continue
+                pr = {frozenset(find(x) for x in q) for m0 in members[n] for q in continues.get(m0, ())}
+                lst.sort(key=lambda ci: -length(chains[ci[0]]))
+                c0, i0 = lst[0]
+                nb0 = (chains[c0][i0 - 1], chains[c0][i0 + 1])
+                for c, i in lst[1:]:
+                    if any(frozenset((a, b)) in pr for a in nb0 for b in (chains[c][i - 1], chains[c][i + 1])):
+                        split[c].add(i)
+                        headed.add(n)
+            cut = []
+            for c, seq in enumerate(chains):
+                last = 0
+                for i in sorted(split.get(c, ())):
+                    cut.append(seq[last:i + 1])
+                    last = i
+                cut.append(seq[last:])
+            chains = cut
         chains.sort(key=lambda s: -length(s))
         # longest first, but a track passing through a node before a track ending there: the one through it fixes it
         # (Holešovice: a longer track ending at a node 2 m off its own line fixed it, and the track through it bent
@@ -626,7 +659,7 @@ class Network:
         slid, unslid = {}, {}   # node -> a switch moved back along its through track (`slide`), or left at DI's angle
         leads = {}   # (track, the index of its end node) -> the through track's points from the node to where it leaves
         fast = {find(n) for n in solid}
-        placed = {find(n) for n in placed}
+        placed = {find(n) for n in placed} | headed
 
         def passing(n):
             """The pairs of neighbours the network lets a tram pass between through node n (`continues`)."""
@@ -761,8 +794,10 @@ class Network:
                 cum = [0.0]
                 for a, b in zip(back, back[1:]):
                     cum.append(cum[-1] + math.dist(a, b))
-                # (a tip the maintainer placed stays; else up to SLIDE_MAX, 1 m short of the stem's own node at most)
-                reach = 0.0 if n in placed else min(SLIDE_MAX, max(cum[-1] / 2, cum[-1] - 1.0)) if free else now
+                # (a tip the maintainer placed and two switches' shared one stay; else up to SLIDE_MAX, half a metre
+                # short of the stem's own node at most: two forks DI draws 3.0 and 4.8 m apart toe to toe are head to
+                # head in the street, Vozovna Žižkov and Vozovna Hloubětín, the maintainer's pins on #1220's cards)
+                reach = 0.0 if n in placed else min(SLIDE_MAX, max(cum[-1] / 2, cum[-1] - 0.5)) if free else now
                 near = int(SLIDE_NEAR / STEP)
                 # DI's own bend where this track's points begin: the circle through the first of them, one SLIDE_ON / 2 on
                 # and one SLIDE_ON on (None: it runs straight there, DI_CURVE and more, or has too few points)
@@ -867,7 +902,7 @@ class Network:
                 # (a track measured on the orthophoto always joins tangent, smoothly at both ends where it can, at the
                 # smallest angle (maintainer); its points start metres from the switch)
                 photo = edges[k(n, seq[1] if j == 0 else seq[-2])][1] == 'ortho'
-                within = abs(dot) >= math.cos(math.radians(START))
+                within = abs(dot) >= math.cos(math.radians(START)) or n in placed
                 # (a switch's branch within START too: tangent at the node is its first place, and it moves back where
                 # that does not hold)
                 hit = None if photo else slide(j, d, fixed, heading, behind, quiet=within)
@@ -975,8 +1010,13 @@ class Network:
             for j in first[c]:
                 n = seq[j]
                 mine = [d for (cc, jj), d in zip(node[n]['at'], node[n]['dirs']) if cc == c]
+                m = seq[1] if j == 0 else seq[-2]
                 for (cc, jj), d in zip(node[n]['at'], node[n]['dirs']):
-                    if cc != c and 0 < jj < len(chains[cc]) - 1 and mine and                             abs(mine[0][0] * d[0] + mine[0][1] * d[1]) >= math.cos(math.radians(START)):
+                    # (or a switch's branch at any angle: `slide` moves its node; Vozovna Hloubětín's fork, fitted
+                    # before its through track, stayed at DI's 10.6 degrees)
+                    if cc != c and 0 < jj < len(chains[cc]) - 1 and mine and (
+                            abs(mine[0][0] * d[0] + mine[0][1] * d[1]) >= math.cos(math.radians(START))
+                            or any(frozenset((m, chains[cc][x])) in passing(n) for x in (jj - 1, jj + 1))):
                         again = True
             if again:
                 for n in set(seq):

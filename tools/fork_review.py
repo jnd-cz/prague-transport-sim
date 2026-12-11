@@ -162,8 +162,17 @@ def city_cards(g, frame, limit=CITY_KINK):
     identity, whatever the fit did with the node)."""
     import track_graph
     di = g['nodes'].get('di') or g['nodes']['xy']
+    # (two switches head to head, a node of four tracks a tram may change between: the tip is the node, and the fit
+    # holds all four tangent there, track_curve; the maintainer on this set's first cards, 2026-12-11)
+    E, P = g['edges'], g['passes']
+    ways = {}
+    for i in range(0, len(P), 4):
+        n = E['a'][P[i]] if P[i + 1] == 0 else E['b'][P[i]]
+        ways[n] = ways.get(n, 0) + 1
     worst = {}
     for kink, n, xy, _ in track_graph.pass_kinks(g):
+        if g['nodes']['kind'][n] != 'crossing' and ways.get(n, 0) >= 4:
+            continue
         if kink > limit and kink > worst.get(n, (0.0, None))[0]:
             worst[n] = (kink, xy)
     cards = []
