@@ -106,6 +106,7 @@ SLIDE_NEAR = 15.0  # m of the branch from its start that must hold MIN_RADIUS wi
 SLIDE_LEAD = 3.0   # m: the branch's first metres, whose bend is held against DI's own curve
 SLIDE_ON = 8.0     # m of DI's points from their first, whose circle is DI's own curve of the branch
 DI_CURVE = 100.0   # m: a circle of this radius and more is a straight (its sagitta over SLIDE_ON is 8 cm, DI's scatter 2)
+SWITCH_RADIUS = 20.0  # m: the radius a switch's branch leaves at (read off the orthophoto, `slide`)
 THIN = 0.003       # m: the written points leave out samples a chord passes within this of
 THIN_MAX = 10.0    # m: at most this far apart
 KEEP = 2.5         # m from an edge's ends where every sample is kept
@@ -804,16 +805,15 @@ class Network:
                     t += SLIDE_STEP
                 if not tried:
                     return left('no place within reach', reach)
-                # where DI draws the branch's own curve: of the places where its points lie as near the curve as anywhere
-                # (within TOL where any is), the one from which the branch starts at that curve's radius (DI's curve
-                # continued back onto the through track: 3.0 m back for a curve of 25 m touching 3 m before the node).
-                # Where DI draws it straight from the node: the nearest place that holds 18 m with its points in their
-                # class (the radius of such a switch is not in the data, and the points by DI's corner say least: held
-                # to TOL a straight 12° off went 6 m back). The place where the curve bends least is as far back as
-                # it may go wherever DI has no point near the switch: 8 of 51 switches went 4-6 m, Vysočanská's 5.5 m
-                # for a break of 3.9°.
-                good = max(TOL, min(x[0] for x in tried)) + 1e-9 if di_radius else math.inf
-                _, _, t, p, u, beyond, lead = min((x for x in tried if x[0] <= good), key=lambda x: (round(x[1], 4), x[2]))
+                # the place nearest SWITCH_RADIUS tan(a / 2) back, a the angle DI's branch makes with the through track at
+                # the node: DI's node is about where the branch's own line, run back, meets the through track's, and the
+                # real branch is a curve touching both. Read off the orthophoto's rails at 15 branches (#1220): they leave
+                # 0.0-3.8 m before DI's node, median 1.3 m, at 14-70 m, median 20 m (quartiles 18-27); this place is off
+                # the read one by 0.7 m at the median (worst 2.1), DI's node by 1.3 (3.8). Before, the place was chosen
+                # by how the fitted curve bent: off by 1.1 m at the median and 4.4 at worst (Vozovna Vokovice went 5.0 m
+                # back, the rails leave 0.6 m before the node).
+                want = SWITCH_RADIUS * math.tan(math.acos(max(-1.0, min(1.0, abs(d[0] * t0[0] + d[1] * t0[1])))) / 2)
+                _, _, t, p, u, beyond, lead = min(tried, key=lambda x: (abs(x[2] - want), x[2]))
                 def between(a, b):
                     """The through track's points between a and b m back from DI's node, from a's side to b's."""
                     q = [x for x, y in zip(back, cum) if min(a, b) + 1e-3 < y < max(a, b) - 1e-3]
