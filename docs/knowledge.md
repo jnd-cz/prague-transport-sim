@@ -222,6 +222,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   99.5-99.9 % reliable), older spring ones (from the switches' blocking contacts, built for 15 km/h, they bend and
   break), a few double springs, infrared (STOD 1) or inductive sensors. A 2×T3 checks in and out twice; at a stop the
   check-in is at the stop sign, so its second collector checks in only as it leaves (Kobylisy, the maintainer). The
+  contact hangs about 6 m before the sign (the maintainer on #1195's PR, 2026-12-10, from a photo of Kobylisy), so the
+  first collector, 4.5 m behind the front, is past it while the tram stands (tools/junctions.py IN_BACK). The
   tram's way is told by the electric switch's setting (EOV outputs: the call goes to the direction the switch is
   locked for, or the lock itself is the check-in) or by a remote radio in the track that hears the tram's switch
   signal earlier (Národní divadlo, 200 m out, since 2011). Track circuits at three junctions of the Barrandov line;
