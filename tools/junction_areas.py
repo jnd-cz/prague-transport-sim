@@ -188,30 +188,36 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
             if len(ins) == 1 or len(outs) == 1:
                 one, rest = (ins[0], outs) if len(ins) == 1 else (outs[0], ins)
                 fork = bool(rest) and all(float(u[one] @ u[i]) < -math.cos(math.radians(75)) for i in rest)
-    info = []
+    # (an edge that comes back to the junction through nodes where two edges meet is inside, with them)
+    kept, chains = [], []
     for e, end in links:
-        q, cum, pieces, far = chain(e, end, R, at, P, node_j)
+        c = chain(e, end, R, at, P, node_j)
+        if node_j.get(c[3]) == j and e not in ring:
+            inside.update(x for x, _, _ in c[2])
+        else:
+            kept.append((e, end))
+            chains.append(c)
+    links = kept
+    if not links:
+        return [], inside
+    info = []
+    for (e, end), (q, cum, pieces, far) in zip(links, chains):
         lo, hi = min(ARM_LOOK[0], cum[-1] / 4), min(ARM_LOOK[1], float(cum[-1]))
         v = np.array([np.interp(hi, cum, q[:, 0]) - np.interp(lo, cum, q[:, 0]), np.interp(hi, cum, q[:, 1]) - np.interp(lo, cum, q[:, 1])])
         info.append((v / (np.hypot(*v) or 1), q[0], q, cum, pieces, far))
-    up = list(range(len(links)))
-
-    def find(i):
-        while up[i] != i:
-            up[i] = up[up[i]]
-            i = up[i]
-        return i
-    for i in range(len(links)):
-        for k in range(i):
-            (u, a), (v, b) = info[i][:2], info[k][:2]
-            if float(u @ v) > math.cos(ARM_ANGLE) and links[i][0] not in ring and links[k][0] not in ring:
-                side = abs(float((b - a)[0] * u[1] - (b - a)[1] * u[0]))
-                if side < ARM_APART and abs(float((b - a) @ u)) < 2 * ARM_APART:
-                    up[find(i)] = find(k)
+    # (an edge joins an arm only if it runs with every edge of it: by pairs a street's edges would chain round a
+    # square into one arm, Palackého náměstí)
+    def together(i, k):
+        (u, a), (v, b) = info[i][:2], info[k][:2]
+        if float(u @ v) <= math.cos(ARM_ANGLE) or links[i][0] in ring or links[k][0] in ring:
+            return False
+        side = abs(float((b - a)[0] * u[1] - (b - a)[1] * u[0]))
+        return side < ARM_APART and abs(float((b - a) @ u)) < 2 * ARM_APART
     groups = defaultdict(list)
-    for i in range(len(links)):
-        groups[find(i)].append(i)
-    arms = []
+    for i in sorted(range(len(links)), key=lambda i: math.atan2(info[i][0][1], info[i][0][0])):
+        g = next((g for g, idx in groups.items() if all(together(i, k) for k in idx)), None)
+        groups[len(groups) if g is None else g].append(i)
+    arms, ringed = [], any(e in ring for e, _ in links)
     for idx in groups.values():
         axis = np.sum([info[i][0] for i in idx], axis=0)
         axis /= np.hypot(*axis) or 1
@@ -227,6 +233,9 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=()):
                 kerbs.append(0.0)
                 continue
             mouth = min(M.get((e, end), 0.0), float(cum[-1]))
+            if ringed:     # (a roundabout's entry: its lanes end at the ring's edge, past the crossing)
+                kerbs.append(float((np.array([np.interp(mouth, cum, q[:, 0]), np.interp(mouth, cum, q[:, 1])]) - origin) @ axis))
+                continue
             where = lambda t, q=q, cum=cum, origin=origin, axis=axis: float(   # noqa: E731
                 (np.array([np.interp(t, cum, q[:, 0]), np.interp(t, cum, q[:, 1])]) - origin) @ axis)
             kerbs.append(where(mouth))
@@ -324,6 +333,8 @@ def areas(C, R, P, ring=(), log=None):
         for j, ns in members.items():
             arms, ins = arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring)
             inside |= ins
+            for x in ins:
+                node_g[E["a"][x]] = node_g[E["b"][x]] = j
             rec = {"id": j, "nodes": ns, "arms": [], "fork": bool(arms and arms[0]["fork"])}
             for arm in arms:
                 links = []
