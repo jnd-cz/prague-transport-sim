@@ -97,6 +97,11 @@ OFF = 0.2          # m: a node off a track through it by more than this, where t
                    # exactly (Čechův most 2 cm: the route broke there). DI's branches start up to 0.18 m apart at a
                    # fork: at 0.1 m Strossmayerovo náměstí's crossover branches began 0.15-0.17 m beside their
                    # through tracks, which broke 1.2-1.3° there
+SLIDE_MAX = 6.0    # m: a switch's node moves at most this far back along its through track (`Network` slide: at 18 m a
+                   # branch leaving 18° off, the most DI draws, is tangent 2.9 m before the corner), and at most half
+                   # the way to the through track's next node
+SLIDE_STEP = 0.5   # m between the places tried
+SLIDE_NEAR = 15.0  # m of the branch from its start that must hold MIN_RADIUS with its points in their class
 THIN = 0.003       # m: the written points leave out samples a chord passes within this of
 THIN_MAX = 10.0    # m: at most this far apart
 KEEP = 2.5         # m from an edge's ends where every sample is kept
@@ -581,6 +586,12 @@ class Network:
 
         # node -> {'pos', 'dirs': directions of the tracks through it, 'at': [(track, index in its seq)]}
         node, fitted, found = {}, {}, {}
+        slid, unslid = {}, {}   # node -> a switch moved back along its through track (`slide`), or left at DI's angle
+        fast = {find(n) for n in solid}
+
+        def passing(n):
+            """The pairs of neighbours the network lets a tram pass between through node n (`continues`)."""
+            return {frozenset(find(x) for x in pr) for m0 in members[n] for pr in (continues or {}).get(m0, ())}
 
         def fit_chain(c, seq):
             # the points and their tolerance: a node off its surveyed tracks is no data point (the point nearest
@@ -661,6 +672,67 @@ class Network:
                     while 0 <= i < len(pts_c) and math.dist(pts_c[i], pts_c[i0]) < CLEAR:
                         tol[i] = None
                         i += inward
+            def slide(j, d, fixed, heading, behind):
+                """Where this track's end at its j-th node, leaving in direction d more than START off the one track through
+                it, is a switch's branch (the network lets a tram pass from the through track's side behind it onto this
+                track): the least distance back along the through track from which this track, held tangent there, reaches
+                its own points at MIN_RADIUS or more with none moved past its class. The node moves there (the through
+                track's line stays, its cut moves). (the held position, the heading, the track behind), or None. DI ends a
+                branch with a straight piece onto the through track, 5-18° off it at 56 nodes of the city (#1220: 41 of
+                them in the depots, the Hlubočepy loop's switch 11.5°); held tangent at DI's node the branch turned at
+                10-14 m, while the route of a line's build, one curve through such a switch, turned at 18-19 m with its
+                points in their class, the stem bent with it."""
+                n, i0 = seq[j], node_at[j]
+                m = seq[1] if j == 0 else seq[-2]
+                if continues is None or n in fast or node[n].get('off') or len(node[n]['at']) != 1:
+                    return None
+                cc, jj = node[n]['at'][0]
+                if not 0 < jj < len(chains[cc]) - 1:
+                    return None
+                f, t0 = fitted[cc], node[n]['dirs'][0]
+                fwd = d[0] * t0[0] + d[1] * t0[1] > 0   # (this track leaves the way the through track's samples run)
+                stem = chains[cc][jj - 1] if fwd else chains[cc][jj + 1]
+                if frozenset((m, stem)) not in passing(n):
+                    return None
+                seg, far = f['cut'][jj][0], f['cut'][jj - 1 if fwd else jj + 1][0]
+                back = [node[n]['pos']]   # the through track from the node towards the stem's node
+                for i in (range(seg, far, -1) if fwd else range(seg + 1, far + 1)):
+                    q = (f['px'][i], f['py'][i])
+                    if math.dist(q, back[-1]) > 1e-6:
+                        back.append(q)
+                cum = [0.0]
+                for a, b in zip(back, back[1:]):
+                    cum.append(cum[-1] + math.dist(a, b))
+                reach = min(SLIDE_MAX, cum[-1] / 2)
+                near = int(SLIDE_NEAR / STEP)
+                t = 0.0
+                while t <= reach + 1e-9 and len(back) > 1:
+                    s = max(i for i in range(len(back) - 1) if cum[i] <= t + 1e-9)
+                    w = (t - cum[s]) / ((cum[s + 1] - cum[s]) or 1.0)
+                    p = (back[s][0] + (back[s + 1][0] - back[s][0]) * w, back[s][1] + (back[s + 1][1] - back[s][1]) * w)
+                    l = math.dist(back[s], back[s + 1]) or 1.0
+                    u = ((back[s][0] - back[s + 1][0]) / l, (back[s][1] - back[s + 1][1]) / l)   # (towards the node: into this track)
+                    beyond = [q for q, c in zip(back[s + 1:], cum[s + 1:]) if 0.05 < c - t <= BEHIND]
+                    fx, hd, bh = {**fixed, i0: p}, {**heading, i0: u}, {**behind, i0: beyond}
+                    samples, at, tol_out, rad = fit(pts_c, tol, fx, hd, limit=lim, behind=bh)
+                    zone = range(0, min(len(rad), near)) if j == 0 else range(max(0, len(rad) - near), len(rad))
+                    tight = any(rad[i] < MIN_RADIUS * SLACK for i in zone)
+                    past = any(tol[i] is not None and at[i] in zone and tol_out[i] > lim[i] + 1e-9 for i in range(len(pts_c)))
+                    if not tight and not past:
+                        if t > 0.0:   # (the node on the through track's line: its cut and its direction there)
+                            _, sg, tt = nearest(f['px'], f['py'], min(seg, far) - 1, max(seg, far) + 1, p)
+                            f['cut'][jj] = (sg, tt)
+                            a, b = (f['px'][sg], f['py'][sg]), (f['px'][min(len(f['px']) - 1, sg + 1)], f['py'][min(len(f['py']) - 1, sg + 1)])
+                            l = math.dist(a, b) or 1.0
+                            node[n]['dirs'][0] = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
+                        slid.setdefault(n, {'m': round(t, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]})
+                        unslid.pop(n, None)
+                        node[n]['pos'] = p
+                        return p, u, beyond
+                    t += SLIDE_STEP
+                if n not in slid:
+                    unslid[n] = {'m': round(reach, 1), 'xy': [round(node[n]['pos'][0], 1), round(node[n]['pos'][1], 1)]}
+                return None
             # a track continuing one fitted before (a diverging track, a track's end at a joint) leaves along the
             # track through the node nearest its own direction (a node of a crossing and a switch at Strossmayerovo
             # náměstí: the first track through it lay 11° off the one the branch leaves)
@@ -693,6 +765,10 @@ class Network:
                         if d > 0.05:
                             back.append(q)
                     behind[node_at[j]] = back
+                else:
+                    hit = slide(j, d, fixed, heading, behind)
+                    if hit:
+                        fixed[node_at[j]], heading[node_at[j]], behind[node_at[j]] = hit
             samples, at, tol_out, rad = fit(pts_c, tol, fixed, heading, limit=lim, behind=behind)
             px, py = [q[0] for q in samples], [q[1] for q in samples]
             for j in crossing:
@@ -813,6 +889,9 @@ class Network:
             piece = out_pts[k(ra, rb)]
             self.pts[(a, b)] = thin([tuple(q) for q in (piece if k(ra, rb) == (ra, rb) else piece[::-1])])
         self.report = {'through_tracks': len(chains), 'refitted': getattr(self, 'refitted', 0), 'points_widened': widened, 'missed_over_cm': len(misses),
+                       'switches_slid': sorted((v for v in slid.values() if v['m'] > 0), key=lambda v: -v['m']),
+                       'switches_held_tangent': sum(v['m'] == 0 for v in slid.values()),
+                       'switches_left': sorted(unslid.values(), key=lambda v: -v['m']),
                        'missed_unwidened': sum(not m['widened'] for m in misses),
                        'misses': self._places(misses, 'm', -1)[:15],
                        'held_to_network_radius': self._places(held, 'm', -1),
