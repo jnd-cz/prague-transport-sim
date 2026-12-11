@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What stands on a tile, drawn with the tile (#31, #715 stage D step 5): the buildings and the trees of the city's tile
-// files (data/tiles/TILE.buildings.bin, TILE.trees.bin, tools/tile_objects.py) and its tracks' rails (TILE.tracks.bin,
-// tools/tile_tracks.py: each point with its top of rail and lean) and its street detail and furniture (TILE.features.bin,
-// tools/tile_features.py: the feature layer's records with the ground under each), fetched when the ground's window draws
-// the tile and dropped when it drops it. Their heights are the build's: a building's passage lift and sunk foundation
-// are in its vertices, a tree's ground in its record, so nothing here asks the ground.
+// What stands on a tile, drawn with the tile (#31, #715 stage D step 5): the layers of the tile's objects file
+// (data/tiles/TILE.objects.bin, tools/tile_file.py, #1149: one file a tile beside its ground, each layer a section of
+// it read by the header's table), fetched once when the ground's window draws the tile and dropped when it drops it:
+// the buildings and the trees (`buildings`, `trees`, tools/tile_objects.py), its tracks' rails (`tracks`,
+// tools/tile_tracks.py: each point with its top of rail and lean) and its street detail and furniture (`features`,
+// tools/tile_features.py: the feature layer's records with the ground under each). Their heights are the build's: a
+// building's passage lift and sunk foundation are in its vertices, a tree's ground in its record, so nothing here
+// asks the ground.
 //
 // The trees stand as the build decided (tools/tile_trees.py: the rules a line's world applies at load, src/trees.js,
 // and each one's size from the surface model where it reads one).
@@ -12,10 +14,10 @@
 // The bridge models (`k` 1) are drawn where the build cut them for the tiles (tools/tile_bridges.py, #1059: the trams'
 // space of every track out of them, their tops under the ground; data/tiles.json layers.buildings.bridges).
 //
-// The pedestrian crossings' zebra paint is a tile's own bars (TILE.zebras.bin, tools/tile_zebras.py, #1059: each bar's
+// The pedestrian crossings' zebra paint is a tile's own bars (`zebras`, tools/tile_zebras.py, #1059: each bar's
 // four corners on the tile's ground), one mesh a tile.
 //
-// A tunnel through rock is a tile's own triangles (TILE.tunnels.bin, tools/tile_tunnels.py, #1059: the vault and the
+// A tunnel through rock is a tile's own triangles (`tunnels`, tools/tile_tunnels.py, #1059: the vault and the
 // floor, dry and lit from both sides, and the portals' stone in the weather): under the hill the tiles' ground has
 // nothing, it holds one level a place.
 //
@@ -31,7 +33,7 @@
 // in detail and only once the weather is 'leaves': each patch lies on the ground's own height there (`lookup`, the
 // ground's), and as records they would be ten times the trees'.
 //
-// (The retaining walls are the ground's, tools/wall_lines.py, #765; TILE.walls.bin holds Geoportál's lines, which the
+// (The retaining walls are the ground's, tools/wall_lines.py, #765; the `walls` section holds Geoportál's lines, which the
 // overhead line's anchors read.)
 import * as THREE from 'three';
 import { rng } from './random.js';
@@ -49,17 +51,27 @@ const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
-const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (a tile's files, as _load reads them)
+const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks']; // (the sections of a tile's objects file that _load reads)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
 
-// a tile file's header and its payload's offset
-export function readTile(buf) {
-  const v = new DataView(buf);
+// a tile file's header, its payload's offset and its end; the file is the buffer from `from` on, `bytes` long (a
+// layer inside an objects file: readObjects)
+export function readTile(buf, from = 0, bytes = buf.byteLength - from) {
+  const v = new DataView(buf, from, bytes);
   if (v.getUint32(0, true) !== MAGIC) throw new Error('not a tile\'s file');
   if (v.getUint32(4, true) !== 1) throw new Error(`a tile's file of version ${v.getUint32(4, true)}, the page reads 1`);
   const n = v.getUint32(8, true);
-  return { header: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, n))), at: 12 + n };
+  return { header: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, from + 12, n))), at: from + 12 + n, end: from + bytes };
+}
+
+// A tile's objects file (tools/tile_file.py objects_file): its header, and per layer of `sections` [[layer, offset,
+// bytes], ...] where its own file lies in the buffer (the offsets from the payload's start, multiples of 8, so a
+// layer's arrays are read in place). A layer is parsed only when `layer(name)` asks for it: { header, at, end, buf },
+// or null where the tile has none.
+export function readObjects(buf) {
+  const f = readTile(buf), where = new Map(f.header.sections.map(([name, at, n]) => [name, [f.at + at, n]]));
+  return { header: f.header, layers: [...where.keys()], layer: (name) => (where.has(name) ? { ...readTile(buf, ...where.get(name)), buf } : null) };
 }
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
@@ -149,7 +161,7 @@ export class TileObjects {
     this.graph = index.graph;
     this.classes = index.layers.buildings?.classes || [];
     this.bridgesCut = index.layers.buildings?.bridges === 1; // (tools/tile_bridges.py: the models as the tiles draw them)
-    this.at = new Map(index.tiles.filter((t) => LAYERS.some((l) => t[l] && this._wants(l))).map((t) => [`${t.e},${t.n}`, t]));
+    this.at = new Map(index.tiles.filter((t) => t.objects && LAYERS.some((l) => t[l] && this._wants(l))).map((t) => [`${t.e},${t.n}`, t]));
     // (the placed objects, tools/tile_features.py: read where the page reads their version)
     this.hasFeatures = index.layers.features?.version === FEATURES_VERSION;
     this.half = index.layers.tracks?.half ?? 0.72;
@@ -164,7 +176,7 @@ export class TileObjects {
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
+    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, spans: 0, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
@@ -283,18 +295,21 @@ export class TileObjects {
 
   _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
 
-  async _file(t, layer) {
-    const r = await fetch(`data/tiles/${t.name}.${layer}.bin?d=${t[layer].digest}`);
-    if (!r.ok) throw new Error(`${t.name}.${layer}.bin: HTTP ${r.status}`);
-    const buf = await r.arrayBuffer(), f = readTile(buf);
-    if (this.graph && f.header.graph !== this.graph) throw new Error(`${t.name}.${layer}.bin is of graph ${f.header.graph}, the index of ${this.graph}`);
+  // a tile's objects file, fetched once for every layer of it
+  async _file(t) {
+    const r = await fetch(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
+    if (!r.ok) throw new Error(`${t.name}.objects.bin: HTTP ${r.status}`);
+    const buf = await r.arrayBuffer(), f = readObjects(buf);
+    if (this.graph && f.header.graph !== this.graph) throw new Error(`${t.name}.objects.bin is of graph ${f.header.graph}, the index of ${this.graph}`);
+    this.fetched.files++;
     this.fetched.bytes += buf.byteLength;
-    return { ...f, buf };
+    return f;
   }
 
   async _load(key) {
     const t = this.at.get(key), out = [];
-    const [b, tr, rails, ft, zb, tn, dk] = await Promise.all(LAYERS.map((layer) => (t[layer] && this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? this._file(t, layer) : null)));
+    const file = await this._file(t);
+    const [b, tr, rails, ft, zb, tn, dk] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     const placed = ft ? await this._features(ft.header) : [];
     const feats = ft ? new Features(ft.header) : null;
@@ -305,7 +320,7 @@ export class TileObjects {
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
       const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [];
-      const A = new Float32Array(rails.buf, rails.at, (rails.buf.byteLength - rails.at) >> 2);
+      const A = new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2);
       const oh = buildOverhead(pieces(rails.header, A, this.trackFields, this.trackRoofs), supports);
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
@@ -340,8 +355,8 @@ export class TileObjects {
 
   // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh
   // and the portals' in another. A tile's decks (tools/tile_decks.py) are the same file, all in one mesh.
-  _tunnels({ header, at, buf }, part = 'tunnels') {
-    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, out = [];
+  _tunnels({ header, at, end, buf }, part = 'tunnels') {
+    const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, out = [];
     for (const inside of [1, 0]) {
       const pos = [], col = [];
       let v = 0;
@@ -379,8 +394,8 @@ export class TileObjects {
   }
 
   // a tile's zebra bars: four corners a bar (x, y, z from the tile's origin, tools/tile_zebras.py), two triangles each
-  _zebras({ header, at, buf }) {
-    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), n = header.bars, [ox, oy, oz] = header.o;
+  _zebras({ header, at, end, buf }) {
+    const A = new Float32Array(buf, at, (end - at) >> 2), n = header.bars, [ox, oy, oz] = header.o;
     if (!n) return [];
     const pos = new Float32Array(n * 12), idx = new Uint32Array(n * 6);
     for (let i = 0; i < n * 4; i++) { pos[i * 3] = A[i * 3]; pos[i * 3 + 1] = A[i * 3 + 2]; pos[i * 3 + 2] = -A[i * 3 + 1]; }
@@ -402,8 +417,8 @@ export class TileObjects {
 
   // a tile's rails: two heads `half` m either side of each piece's line on its top of rail, leaning by its tilt, with
   // their sides where the piece's rails stand over their bed (src/world.js "track bed + rails")
-  _tracks({ header, at, buf }) {
-    const A = new Float32Array(buf, at, (buf.byteLength - at) >> 2), [ox, oy, oz] = header.o, H = this.half;
+  _tracks({ header, at, end, buf }) {
+    const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, H = this.half;
     const cg = new ChunkedGeometry(this.railMat), tmp = new THREE.Group();
     let v = 0;
     for (const [, n, sides] of header.pieces) {
@@ -426,8 +441,8 @@ export class TileObjects {
     return out;
   }
 
-  _buildings({ header, at, buf }) {
-    const xyz = new Int16Array(buf, at, (buf.byteLength - at) >> 1), [ox, oy, oz] = header.o;
+  _buildings({ header, at, end, buf }) {
+    const xyz = new Int16Array(buf, at, (end - at) >> 1), [ox, oy, oz] = header.o;
     const A = buildingArrays(header, xyz, this.classes, this.sizes, this.bridgesCut), out = [];
     const mk = (a, mat) => {
       if (!a.pos.length) return;

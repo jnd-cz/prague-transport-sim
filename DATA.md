@@ -114,12 +114,25 @@ snapshot: `geoportal.py`, `city_terrain.py` and `build_line.py` (its 10 m terrai
 covers less than half of its margin around the route) stop at an answer, tile or grid missing from `raw/` and name it,
 and download it only with `--fetch` (#223).
 
-**Tiles** (#715 stage D): the city's tiles as the page fetches them, a file per tile and layer in `data/tiles/`
-(`TILE.LAYER.bin`: a small JSON header, then the layer's payload 8-byte aligned; `tools/tile_file.py`), and the index
-`data/tiles.json` (every tile's box, and per layer its file's bytes and digest). A rebuild of every line writes the
-ground's (`city_ground.py --city --build --changed --publish`), then the buildings', trees' and retaining walls' on
-that ground (`tile_objects.py`: `TILE.buildings.bin`, `.trees.bin`, `.walls.bin`, each object in the tile of its
-middle, its heights from the build). The manifest lists them as `tiles/NAME`
+**Tiles** (#715 stage D): the city's tiles as the page fetches them, two files a tile in `data/tiles/` (maintainer,
+2026-12-08, #1149): `TILE.ground.bin`, the base everything stands on, and `TILE.objects.bin`, every other layer of
+the tile (a tile of the ground alone has no second file). A file is a small JSON header, then its payload 8-byte
+aligned (`tools/tile_file.py`). The objects file's header lists its layers as `sections` (`[layer, offset, bytes]`,
+the offsets from the payload's start), and its payload is the layers' own files one after another, each as its step
+wrote it and read alone by its entry of the table; a new layer is one more section, and a third file a tile needs a
+decision. The index `data/tiles.json` holds every tile's box, the bytes and digest of its two files (`ground`,
+`objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
+ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
+the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
+`tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`). A layer's step writes
+its files into the build's own folder (`reports/tile-layers/TILE.LAYER.bin`, not published) and ends by packing the
+objects files (`tile_file.pack_objects`): a layer whose digest is the index's comes from that folder, one not built
+in this checkout from the tile's objects file as it stands, and a tile whose file would be the same bytes is not
+written, so a step that changed one layer rewrites the tiles whose layer changed and no others. `python -I
+tools/tile_file.py` packs them again by itself (data of a file per layer, from before #1149: packed and the layers'
+files removed from `data/tiles/`), `--check` says whether every file is its index entry's.
+`python -P -E tools/bench/tile_files.py` counts the files and their bytes, raw and as the host's brotli. The manifest
+lists them as `tiles/NAME`
 (`snapshot.DATA_DIRS`), so publish, fetch and deploy take them as any other built file. Two files there are the city's
 whole, loaded at Start: `far.bin`, every tile's far ground (`city_ground.py`), and `landmarks.bin`, the landmarks and
 the terrain's silhouette past the far plane (`city_landmarks.py --build`, a city step of `rebuild.py`; it reads the

@@ -2,7 +2,7 @@
 """The city's placed objects cut to its 500 m tiles, each with the height of the ground it stands on (#715 stage D,
 #31): what the page draws a tile's street detail and furniture from, so that Start needs only the window's tiles.
 
-    python -P -E tools/tile_features.py    # data/tiles/TILE.features.bin, their part of data/tiles.json, the measure
+    python -P -E tools/tile_features.py    # the tiles' features layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
 
 **From** the city's feature layer (data/city.features.json, tools/features.py --city: the covers, inlets and hydrants,
 the benches, bins, stands, bollards and railings, the lights, poles, signs and shelters; 312,639 records on batch L's
@@ -241,28 +241,25 @@ def write(out, graph, version, index, root=ROOT):
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep, sizes, total = set(), [], 0
     for (e, n), groups in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in tile_box(e, n)]})
         count = sum(len(g["id"]) for g in groups)
         blob = tile_file.pack({"tile": name, "layer": LAYER, "graph": graph, "version": version, "groups": groups}, b"")
-        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
-            fh.write(blob)
+        tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": count}
         sizes.append(len(blob))
         total += count
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no record now: its old file)
-        if f.endswith(f".{LAYER}.bin") and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune((LAYER,), keep, root)    # (a tile with no record now: its old file)
     index.setdefault("layers", {})[LAYER] = {"version": version}
     import sources
     index["provenance"] = sources.stamp("tile_features.py", prev=index.get("provenance"), lists={
         "features": sources.single("furniture", "dtmpoints", total, "features, cut to the tiles, on the tiles' ground")}, root=root)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

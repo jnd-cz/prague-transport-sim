@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31; by rule, #1152).
 
-    python -P -E tools/tile_tunnels.py    # data/tiles/TILE.tunnels.bin, their part of data/tiles.json, the measure
+    python -P -E tools/tile_tunnels.py    # the tiles' tunnels layer (data/tiles/TILE.objects.bin), its part of data/tiles.json, the measure
 
 The tiles' ground holds one level a place, the highest: over a tunnel it is the street, the car park or the hill over
 it, and under that the tiles have nothing, the rails lie under the ground. Here each tunnel is built once, as a
@@ -809,27 +809,24 @@ def write(out, graph, index, root=ROOT):
     entries = {t["name"]: t for t in index.get("tiles") or []}
     for t in entries.values():
         t.pop(LAYER, None)
-    os.makedirs(os.path.join(root, "data", "tiles"), exist_ok=True)
     keep, sizes = set(), []
     for (e, n), tunnels in sorted(out.items()):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
         blob = tunnels_file(name, graph, [r for r, _ in tunnels], box, [w for _, w in tunnels])
-        with replacing(tile_file.path(name, LAYER, root), "wb") as fh:
-            fh.write(blob)
+        tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": len(tunnels)}
         sizes.append(len(blob))
-    for f in os.listdir(os.path.join(root, "data", "tiles")):    # (a tile with no tunnel now: its old file)
-        if f.endswith(f".{LAYER}.bin") and f not in keep:
-            os.remove(os.path.join(root, "data", "tiles", f))
+    tile_file.prune((LAYER,), keep, root)    # (a tile with no tunnel now: its old file)
     index.setdefault("layers", {})[LAYER] = {}
     import sources
     index["provenance"] = sources.stamp("tile_tunnels.py", prev=index.get("provenance"), lists={
         "tunnels": sources.single("structures", "osm", sum(len(t) for t in out.values()), "tunnels: the tube, the floor, the portals")})
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
+    tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
     with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
     return sizes

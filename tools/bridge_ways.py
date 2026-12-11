@@ -13,7 +13,7 @@ over 0.3 m off the line's own world, nearly all of them footbridges.
 **From** the city's roads and footways round its tracks (tools/city_osm.py city_roads: OSM's ways within ROAD_REACH m
 of a track, as a line's `roads`), chained as the page chains them (tools/ground_at.py chain_ways: a bridge's pieces
 end to end, an end open where an ordinary road comes within 4.5 m), the tiles' ground (data/tiles/TILE.ground.bin) and
-the tiles' bridge models as they are drawn, cut and lifted (data/tiles/TILE.buildings.bin, class "bridge",
+the tiles' bridge models as they are drawn, cut and lifted (the buildings layer of data/tiles/TILE.objects.bin, class "bridge",
 tools/tile_objects.py).
 
 **The rule** (src/terrain.js `way`, `bridgeModel` deckAt): the span runs straight between the ground at the chain's
